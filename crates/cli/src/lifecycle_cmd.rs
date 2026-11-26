@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::error::Error;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
@@ -81,6 +82,87 @@ impl From<CliFaultMode> for FaultInjection {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ExpEntryToxicMode {
+    Admit,
+    AdmitCancel,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct EntryToxicityConfig {
+    spread_threshold_micro: u64,
+    flow_window_ms: u64,
+    cancel_resting: bool,
+}
+
+/// Replay-only trailing trade-flow and spread toxicity detector for flat Leg-1 admission.
+#[derive(Debug, Clone)]
+struct EntryToxicityTracker {
+    config: EntryToxicityConfig,
+    trades: VecDeque<(u64, Outcome, OrderSide, u64)>,
+}
+
+impl EntryToxicityTracker {
+    fn new(config: EntryToxicityConfig) -> Self {
+        Self {
+            config,
+            trades: VecDeque::with_capacity(64),
+        }
+    }
+
+    fn reset(&mut self) {
+        self.trades.clear();
+    }
+
+    fn record_trade(&mut self, ts_ms: u64, outcome: Outcome, side: OrderSide, size_micro: u64) {
+        if size_micro > 0 {
+            self.trades.push_back((ts_ms, outcome, side, size_micro));
+        }
+        self.prune(ts_ms);
+    }
+
+    fn prune(&mut self, now_ms: u64) {
+        let cutoff = now_ms.saturating_sub(self.config.flow_window_ms);
+        while let Some(&(ts, _, _, _)) = self.trades.front() {
+            if ts < cutoff {
+                self.trades.pop_front();
+            } else {
+                break;
+            }
+        }
+    }
+
+    fn adverse_flow_micro(&self, outcome: Outcome, now_ms: u64) -> i128 {
+        let cutoff = now_ms.saturating_sub(self.config.flow_window_ms);
+        let mut net: i128 = 0;
+        for &(ts, tr_out, tr_side, size_micro) in &self.trades {
+            if ts < cutoff || ts > now_ms {
+                continue;
+            }
+            let is_adverse = (tr_out == outcome && tr_side == OrderSide::Sell)
+                || (tr_out != outcome && tr_side == OrderSide::Buy);
+            if is_adverse {
+                net += i128::from(size_micro);
+            } else {
+                net -= i128::from(size_micro);
+            }
+        }
+        net
+    }
+
+    fn is_toxic(&mut self, outcome: Outcome, now_ms: u64, book: &FixedBook<10>) -> bool {
+        self.prune(now_ms);
+        let (Some(bid), Some(ask)) = (book.best_bid(), book.best_ask()) else {
+            return false;
+        };
+        if ask.price <= bid.price {
+            return false;
+        }
+        let spread = ask.price.0.saturating_sub(bid.price.0);
+        spread >= self.config.spread_threshold_micro && self.adverse_flow_micro(outcome, now_ms) > 0
+    }
+}
+
 pub(crate) struct LifecycleArgs {
     pub(crate) source: LifecycleSourceMode,
     pub(crate) display: LifecycleDisplayMode,
@@ -98,6 +180,9 @@ pub(crate) struct LifecycleArgs {
     pub(crate) pinning: CorePinning,
     pub(crate) source_filter: SourceFilter,
     pub(crate) min_book_quality: BookQualityFilter,
+    pub(crate) exp_entry_toxic_spread_micro: Option<u64>,
+    pub(crate) exp_entry_toxic_flow_window_ms: u64,
+    pub(crate) exp_entry_toxic_mode: ExpEntryToxicMode,
     pub(crate) jsonl: PathBuf,
 }
 
@@ -116,6 +201,9 @@ struct PricingJob {
     active_bid_up: Option<MicroUsdc>,
     active_bid_dn: Option<MicroUsdc>,
     cost_context: CostContext,
+    entry_toxic_up: bool,
+    entry_toxic_dn: bool,
+    entry_toxic_cancel_resting: bool,
     spot_ticks: Vec<(u64, f64)>,
     up_trade_sizes: Vec<SharesMicro>,
     reset_epoch: bool,
@@ -265,6 +353,9 @@ fn pricing_actor_loop(
                     defensive_cancel: trace.flags.defensive_cancel,
                     defensive_cancel_up: trace.flags.defensive_cancel_up,
                     defensive_cancel_dn: trace.flags.defensive_cancel_dn,
+                    entry_toxic_up: job.entry_toxic_up,
+                    entry_toxic_dn: job.entry_toxic_dn,
+                    entry_toxic_cancel_resting: job.entry_toxic_cancel_resting,
                     total_compute_ns: trace.timings.total_compute_ns,
                 });
                 let suppression_ctx = trace.pricer.map(|p| SuppressionContext {
@@ -382,6 +473,19 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
 
     if args.input.is_some() && args.source != LifecycleSourceMode::Replay {
         return Err("`--input` is only valid with `--source replay`".into());
+    }
+    if let Some(spread_micro) = args.exp_entry_toxic_spread_micro {
+        if args.source != LifecycleSourceMode::Replay {
+            return Err(
+                "`--exp-entry-toxic-spread-micro` is replay-only (`--source replay`)".into(),
+            );
+        }
+        if spread_micro == 0 {
+            return Err("`--exp-entry-toxic-spread-micro` must be > 0".into());
+        }
+        if args.exp_entry_toxic_flow_window_ms == 0 {
+            return Err("`--exp-entry-toxic-flow-window-ms` must be > 0".into());
+        }
     }
     if args.source == LifecycleSourceMode::SimEpoch && args.math.is_any_set() {
         return Err(
@@ -576,6 +680,9 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
             defensive_cancel: args.fault == CliFaultMode::Disconnect,
             defensive_cancel_up: args.fault == CliFaultMode::Disconnect,
             defensive_cancel_dn: args.fault == CliFaultMode::Disconnect,
+            entry_toxic_up: false,
+            entry_toxic_dn: false,
+            entry_toxic_cancel_resting: false,
             total_compute_ns: 12_500,
         };
         harness.publish_quote(proposal);
@@ -1159,6 +1266,7 @@ struct LivePaperSimulator {
     tier1_hedge_trigger_micro: Option<MicroUsdc>,
     cap_tier1_reducing_to_delta: bool,
     deficit_hedge_latch: DeficitHedgeOverrideLatch,
+    entry_toxicity: Option<EntryToxicityTracker>,
     cumulative_merged_cost_micro: u64,
     step_count: u64,
     current_phase: Option<EpochPhase>,
@@ -1195,6 +1303,7 @@ impl LivePaperSimulator {
         max_entry_price: Option<f64>,
         tier1_hedge_trigger_price: Option<f64>,
         cap_tier1_reducing_to_delta: bool,
+        entry_toxicity_cfg: Option<EntryToxicityConfig>,
         display: LifecycleDisplayMode,
         verbose_latency: bool,
         harness: ActorPipelineHarness,
@@ -1242,6 +1351,7 @@ impl LivePaperSimulator {
             tier1_hedge_trigger_micro,
             cap_tier1_reducing_to_delta,
             deficit_hedge_latch: DeficitHedgeOverrideLatch::new(),
+            entry_toxicity: entry_toxicity_cfg.map(EntryToxicityTracker::new),
             cumulative_merged_cost_micro: 0,
             step_count: 0,
             current_phase: None,
@@ -1491,6 +1601,9 @@ impl LivePaperSimulator {
             } => {
                 if outcome == Outcome::Up {
                     self.pending_up_trades.push(size);
+                }
+                if let Some(tracker) = self.entry_toxicity.as_mut() {
+                    tracker.record_trade(now_ms, outcome, side, size.0);
                 }
                 let fills = self
                     .broker
@@ -2212,6 +2325,16 @@ impl LivePaperSimulator {
             .map(|o| o.price);
 
         self.step_count = self.step_count.saturating_add(1);
+        let (entry_toxic_up, entry_toxic_dn, entry_toxic_cancel_resting) =
+            if let Some(tracker) = self.entry_toxicity.as_mut() {
+                (
+                    tracker.is_toxic(Outcome::Up, now_ms, &snap_up),
+                    tracker.is_toxic(Outcome::Down, now_ms, &snap_dn),
+                    tracker.config.cancel_resting,
+                )
+            } else {
+                (false, false, false)
+            };
         let pricing_job = PricingJob {
             seq: self.step_count,
             now_ms,
@@ -2246,6 +2369,9 @@ impl LivePaperSimulator {
                     ) || deficit_hedge_active
                 },
             },
+            entry_toxic_up,
+            entry_toxic_dn,
+            entry_toxic_cancel_resting,
             spot_ticks: std::mem::take(&mut self.pending_spot_ticks),
             up_trade_sizes: std::mem::take(&mut self.pending_up_trades),
             reset_epoch: std::mem::take(&mut self.pending_reset_epoch),
@@ -2737,6 +2863,9 @@ impl LivePaperSimulator {
         self.current_phase = None;
         self.current_tier = RiskTier::Tier1Normal;
         self.deficit_hedge_latch.reset();
+        if let Some(tracker) = self.entry_toxicity.as_mut() {
+            tracker.reset();
+        }
         self.market_resolved_flag = false;
         self.epoch_settled = false;
         self.window_max_abs_unpaired_micro = 0;
@@ -3007,6 +3136,13 @@ fn spawn_managed_session(
         cancel_latency_ms: args.latency_ms,
         queue_decay_policy: args.queue_decay,
     };
+    let entry_toxicity_cfg = args
+        .exp_entry_toxic_spread_micro
+        .map(|spread_threshold_micro| EntryToxicityConfig {
+            spread_threshold_micro,
+            flow_window_ms: args.exp_entry_toxic_flow_window_ms,
+            cancel_resting: args.exp_entry_toxic_mode == ExpEntryToxicMode::AdmitCancel,
+        });
     let sim = LivePaperSimulator::new(
         desc,
         broker_cfg,
@@ -3016,6 +3152,7 @@ fn spawn_managed_session(
         cfg.max_entry_price,
         cfg.tier1_hedge_trigger_price,
         cfg.cap_tier1_reducing_to_delta,
+        entry_toxicity_cfg,
         args.display,
         args.verbose_latency,
         harness.clone(),
@@ -4492,6 +4629,7 @@ mod tests {
             cfg.max_entry_price,
             cfg.tier1_hedge_trigger_price,
             cfg.cap_tier1_reducing_to_delta,
+            None,
             LifecycleDisplayMode::Stream,
             false,
             harness.clone(),
@@ -5373,6 +5511,9 @@ mod tests {
             pinning: CorePinning::default(),
             source_filter: SourceFilter::All,
             min_book_quality: BookQualityFilter::Any,
+            exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_flow_window_ms: 5_000,
+            exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             jsonl: temp_jsonl_path("sim_epoch_rejects_math"),
         })
         .unwrap_err();
@@ -5401,6 +5542,9 @@ mod tests {
             pinning: CorePinning::default(),
             source_filter: SourceFilter::All,
             min_book_quality: BookQualityFilter::Any,
+            exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_flow_window_ms: 5_000,
+            exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             jsonl: temp_jsonl_path("sim_epoch_rejects_latency"),
         })
         .unwrap_err();
@@ -5617,6 +5761,9 @@ mod tests {
             pinning: CorePinning::default(),
             source_filter: SourceFilter::All,
             min_book_quality: BookQualityFilter::Any,
+            exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_flow_window_ms: 5_000,
+            exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             jsonl: out.clone(),
         })
         .unwrap_err();
@@ -5640,6 +5787,9 @@ mod tests {
             pinning: CorePinning::default(),
             source_filter: SourceFilter::All,
             min_book_quality: BookQualityFilter::Any,
+            exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_flow_window_ms: 5_000,
+            exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             jsonl: fixture.clone(),
         })
         .unwrap_err();
@@ -5674,6 +5824,9 @@ mod tests {
             pinning: CorePinning::default(),
             source_filter: SourceFilter::All,
             min_book_quality: BookQualityFilter::Any,
+            exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_flow_window_ms: 5_000,
+            exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             jsonl: out.clone(),
         });
         assert!(ok_res.is_ok(), "replay failed: {ok_res:?}");
@@ -5714,6 +5867,9 @@ mod tests {
             pinning: CorePinning::default(),
             source_filter: SourceFilter::All,
             min_book_quality: BookQualityFilter::Any,
+            exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_flow_window_ms: 5_000,
+            exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             jsonl,
         };
 
@@ -5772,6 +5928,9 @@ mod tests {
             pinning: CorePinning::default(),
             source_filter: SourceFilter::All,
             min_book_quality: BookQualityFilter::Any,
+            exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_flow_window_ms: 5_000,
+            exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             jsonl: out.clone(),
         })
         .unwrap();
@@ -5966,6 +6125,9 @@ mod tests {
             pinning: CorePinning::default(),
             source_filter: SourceFilter::PmdataOnly,
             min_book_quality: BookQualityFilter::DirectBothRequired,
+            exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_flow_window_ms: 5_000,
+            exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             jsonl: out_path.clone(),
         })
         .unwrap();
@@ -6104,6 +6266,9 @@ mod tests {
             pinning: CorePinning::default(),
             source_filter: SourceFilter::PmdataOnly,
             min_book_quality: BookQualityFilter::DirectBothRequired,
+            exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_flow_window_ms: 5_000,
+            exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             jsonl: out_path.clone(),
         })
         .unwrap();
@@ -6572,5 +6737,64 @@ mod tests {
         assert!(!log_contents.contains("\"event\":\"flatten\""));
         assert!(log_contents.contains("\"event\":\"flatten_unfilled\""));
         assert!(log_contents.contains("Book crossed; deferred FAK matching"));
+    }
+
+    #[test]
+    fn entry_toxicity_tracker_and_replay_only_cli_guard() {
+        let mut tracker = EntryToxicityTracker::new(EntryToxicityConfig {
+            spread_threshold_micro: 30_000,
+            flow_window_ms: 5_000,
+            cancel_resting: false,
+        });
+
+        let narrow_book = test_book(Outcome::Up, 490_000, 510_000, 10, 10_000);
+        let wide_book = test_book(Outcome::Up, 480_000, 510_000, 10, 10_000);
+
+        // Adverse sell on Up +30sh at t=9_000 -> adverse flow +30sh for Up, -30sh for Down.
+        tracker.record_trade(9_000, Outcome::Up, OrderSide::Sell, 30 * ONE_SHARE_MICRO);
+        assert_eq!(
+            tracker.adverse_flow_micro(Outcome::Up, 10_000),
+            i128::from(30 * ONE_SHARE_MICRO)
+        );
+        assert_eq!(
+            tracker.adverse_flow_micro(Outcome::Down, 10_000),
+            -i128::from(30 * ONE_SHARE_MICRO)
+        );
+        assert!(!tracker.is_toxic(Outcome::Up, 10_000, &narrow_book));
+        assert!(tracker.is_toxic(Outcome::Up, 10_000, &wide_book));
+
+        // Adverse buy on Down +20sh at t=11_000 adds to Up's adverse flow; t=9_000 expires by t=15_000.
+        tracker.record_trade(11_000, Outcome::Down, OrderSide::Buy, 20 * ONE_SHARE_MICRO);
+        assert!(tracker.is_toxic(Outcome::Up, 15_000, &wide_book));
+        // At t=17_000 (> 11_000 + 5_000), all trades have expired -> flow = 0 -> not toxic.
+        assert!(!tracker.is_toxic(Outcome::Up, 17_000, &wide_book));
+
+        // Hard replay-only CLI validation guard rejects Live and SimEpoch.
+        for src in [LifecycleSourceMode::Live, LifecycleSourceMode::SimEpoch] {
+            let err = run(LifecycleArgs {
+                source: src,
+                display: LifecycleDisplayMode::Stream,
+                verbose_latency: false,
+                input: None,
+                duration: "10s".to_string(),
+                allow_mid_window: false,
+                fast_forward: true,
+                fault: CliFaultMode::None,
+                v_max: 50,
+                base_size: 20,
+                latency_ms: 40,
+                queue_decay: paper_sim::QueueDecayPolicy::Conservative,
+                math: crate::MathOverrides::default(),
+                pinning: CorePinning::default(),
+                source_filter: SourceFilter::All,
+                min_book_quality: BookQualityFilter::Any,
+                exp_entry_toxic_spread_micro: Some(30_000),
+                exp_entry_toxic_flow_window_ms: 5_000,
+                exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+                jsonl: temp_jsonl_path("toxic_reject_non_replay"),
+            })
+            .unwrap_err();
+            assert!(err.to_string().contains("replay-only"), "err={err}");
+        }
     }
 }

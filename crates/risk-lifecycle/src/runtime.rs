@@ -64,6 +64,16 @@ pub struct QuoteProposal {
     /// Per-side Binance lead-lag cancel / cooldown flag for DOWN bids.
     #[serde(default)]
     pub defensive_cancel_dn: bool,
+    /// Replay-only entry toxicity flag for UP leg (only enforced when inventory is flat).
+    #[serde(default)]
+    pub entry_toxic_up: bool,
+    /// Replay-only entry toxicity flag for DOWN leg (only enforced when inventory is flat).
+    #[serde(default)]
+    pub entry_toxic_dn: bool,
+    /// When `true`, flat toxic entries also cancel resting quotes (`admit-cancel`);
+    /// when `false`, only suppresses new quote admission/replace (`admit`).
+    #[serde(default)]
+    pub entry_toxic_cancel_resting: bool,
     /// Nanosecond latency from pricing ingress to proposal publish.
     pub total_compute_ns: u64,
 }
@@ -89,6 +99,9 @@ impl Default for QuoteProposal {
             defensive_cancel: false,
             defensive_cancel_up: false,
             defensive_cancel_dn: false,
+            entry_toxic_up: false,
+            entry_toxic_dn: false,
+            entry_toxic_cancel_resting: false,
             total_compute_ns: 0,
         }
     }
@@ -782,7 +795,8 @@ impl RiskActor {
                 let (trace_flatten, cancel_all_reason) =
                     self.send_risk_flatten(risk_decision.flatten, now_ns);
 
-                let (auth_size_up, auth_size_dn) = self.apply_size_overlay(
+                let is_flat = snapshot.unhedged_up == snapshot.unhedged_dn;
+                let (mut auth_size_up, mut auth_size_dn) = self.apply_size_overlay(
                     &snapshot,
                     &risk_decision,
                     prohibit_accumulation,
@@ -790,6 +804,21 @@ impl RiskActor {
                     proposal.hedge_only_up,
                     proposal.hedge_only_dn,
                 );
+                let (block_entry_up, block_entry_dn) = if is_flat {
+                    if proposal.entry_toxic_cancel_resting {
+                        if proposal.entry_toxic_up {
+                            auth_size_up = None;
+                        }
+                        if proposal.entry_toxic_dn {
+                            auth_size_dn = None;
+                        }
+                        (false, false)
+                    } else {
+                        (proposal.entry_toxic_up, proposal.entry_toxic_dn)
+                    }
+                } else {
+                    (false, false)
+                };
 
                 let (cancel_up, cancel_dn) =
                     if proposal.defensive_cancel_up || proposal.defensive_cancel_dn {
@@ -815,6 +844,7 @@ impl RiskActor {
                     tick_size_micro: proposal.tick_size_micro,
                     best_ask: proposal.best_ask_up,
                     defensive_cancel: cancel_up,
+                    block_new_entry: block_entry_up,
                     now_ns,
                     next_seq: proposal.seq.saturating_mul(2),
                 };
@@ -838,6 +868,7 @@ impl RiskActor {
                     tick_size_micro: proposal.tick_size_micro,
                     best_ask: proposal.best_ask_dn,
                     defensive_cancel: cancel_dn,
+                    block_new_entry: block_entry_dn,
                     now_ns,
                     next_seq: proposal.seq.saturating_mul(2).saturating_add(1),
                 };
@@ -2690,5 +2721,97 @@ mod tests {
             p_end.try_recv().unwrap(),
             ExecutionCommand::ExecuteFlattenFak { .. }
         ));
+    }
+
+    #[test]
+    fn entry_toxicity_gate_respects_admit_vs_cancel_and_nonflat_exemption() {
+        let build = || {
+            let (harness, p_rx, r_rx) = ActorPipelineHarness::new(16, 16);
+            let engine = DollarNotionalRiskEngine::new(RiskConfig::default()).unwrap();
+            let hysteresis = HysteresisGate::new(HysteresisConfig::default()).unwrap();
+            let lifecycle = EpochLifecycleController::new(LifecycleConfig::default()).unwrap();
+            let breakers = CircuitBreakers::new(BreakerConfig::default(), MicroUsdc(10_000), 0);
+            let actor = RiskActor::new(
+                harness.clone(),
+                engine,
+                hysteresis,
+                lifecycle,
+                breakers,
+                FaultInjection::None,
+            );
+            (actor, harness, p_rx, r_rx)
+        };
+
+        let make_prop = |toxic_up: bool, cancel_resting: bool| QuoteProposal {
+            seq: 1,
+            now_ms: 100_000,
+            expiry_ms: 300_000,
+            tick_size_micro: MicroUsdc(10_000),
+            quote: QuoteOutput::Active {
+                bid_up: Some(MicroUsdc(480_000)),
+                bid_dn: Some(MicroUsdc(490_000)),
+                pair_cost_micro: Some(MicroUsdc(970_000)),
+                gross_margin_bps: Some(300),
+            },
+            bid_up_raw: 0.48,
+            bid_dn_raw: 0.49,
+            best_bid_up: Some(MicroUsdc(470_000)),
+            best_ask_up: Some(MicroUsdc(500_000)),
+            best_bid_dn: Some(MicroUsdc(480_000)),
+            best_ask_dn: Some(MicroUsdc(510_000)),
+            entry_toxic_up: toxic_up,
+            entry_toxic_dn: false,
+            entry_toxic_cancel_resting: cancel_resting,
+            ..Default::default()
+        };
+
+        // 1. Flat + admit mode (cancel_resting=false): Idle UP is suppressed, DN submits.
+        let (mut a1, h1, _, _) = build();
+        h1.publish_registry_snapshot(OrderRegistrySnapshot {
+            available_usdc_micro: MicroUsdc(100_000_000),
+            ..Default::default()
+        });
+        h1.publish_quote(make_prop(true, false));
+        let t1 = a1.step(1_000_000, 0).unwrap().unwrap();
+        assert_eq!(t1.action_up, OrderAction::Hold);
+        assert!(matches!(t1.action_dn, OrderAction::SubmitNew { .. }));
+
+        // 2. Flat + Live UP + admit mode: UP stays Live (Hold), not canceled.
+        a1.hysteresis.set_state(
+            Outcome::Up,
+            OrderSlotState::Live {
+                order_id: "up_1".to_string(),
+                price: MicroUsdc(480_000),
+                original_size: SharesMicro::from_raw(20 * core_types::ONE_SHARE_MICRO),
+                remaining_size: SharesMicro::from_raw(20 * core_types::ONE_SHARE_MICRO),
+            },
+        );
+        h1.publish_quote(make_prop(true, false));
+        let t2 = a1.step(2_000_000, 0).unwrap().unwrap();
+        assert_eq!(t2.action_up, OrderAction::Hold);
+
+        // 3. Flat + Live UP + admit-cancel mode: UP cancels via RiskSuppressed.
+        h1.publish_quote(make_prop(true, true));
+        let t3 = a1.step(3_000_000, 0).unwrap().unwrap();
+        assert_eq!(
+            t3.action_up,
+            OrderAction::Cancel {
+                outcome: Outcome::Up,
+                order_id: "up_1".to_string(),
+                reason: CancelReason::RiskSuppressed,
+            }
+        );
+
+        // 4. Non-flat (long 20 DN) + toxic UP + admit-cancel mode: UP is reducing leg -> NOT blocked!
+        let (mut a4, h4, _, _) = build();
+        h4.publish_registry_snapshot(OrderRegistrySnapshot {
+            unhedged_dn: SharesMicro::from_raw(20 * core_types::ONE_SHARE_MICRO),
+            unhedged_cost_dn_micro: MicroUsdc(9_800_000),
+            available_usdc_micro: MicroUsdc(100_000_000),
+            ..Default::default()
+        });
+        h4.publish_quote(make_prop(true, true));
+        let t4 = a4.step(1_000_000, 0).unwrap().unwrap();
+        assert!(matches!(t4.action_up, OrderAction::SubmitNew { .. }));
     }
 }
