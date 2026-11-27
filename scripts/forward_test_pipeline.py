@@ -1230,6 +1230,7 @@ def run_replay_variant(
     capture_path: Path,
     out_jsonl: Path,
     variant: str,
+    stream_output: bool = False,
     cwd: Path = REPO_ROOT,
 ) -> dict[str, Any]:
     manifest_path, fin_path = _sidecar_paths(out_jsonl)
@@ -1247,17 +1248,28 @@ def run_replay_variant(
         raise PipelineError(f"Unknown variant: {variant}")
 
     t0 = time.perf_counter()
-    proc = subprocess.run(
-        [str(binary), *cli_args],
-        cwd=cwd,
-        env=safe_env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
+    if stream_output:
+        proc = subprocess.run(
+            [str(binary), *cli_args],
+            cwd=cwd,
+            env=safe_env,
+        )
+    else:
+        proc = subprocess.run(
+            [str(binary), *cli_args],
+            cwd=cwd,
+            env=safe_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
     elapsed_s = round(time.perf_counter() - t0, 3)
     if proc.returncode != 0:
+        if stream_output:
+            raise PipelineError(
+                f"{variant} replay failed (rc={proc.returncode}); see streamed terminal output above."
+            )
         raise PipelineError(
             f"{variant} replay failed (rc={proc.returncode}):\n"
             f"STDOUT tail:\n{proc.stdout[-1500:]}\nSTDERR tail:\n{proc.stderr[-1500:]}"
@@ -1775,6 +1787,27 @@ def cmd_verify_capture(args: argparse.Namespace) -> int:
     return 0 if metadata["integrity_ok"] else 1
 
 
+def _fmt_usd_signed(micro: int) -> str:
+    sign = "+" if micro > 0 else ("-" if micro < 0 else "")
+    return f"{sign}${abs(micro) / MICRO_PER_USD:.4f}"
+
+
+def _print_replay_stage_done(capture_id: str, stage: str, run: dict[str, Any]) -> None:
+    summary = run["parsed"]["summary"]
+    gate_part = (
+        f" gate_acts={summary['entry_gate_activations']}"
+        if stage == "candidate_run1"
+        else ""
+    )
+    print(
+        f"[paired-replay] {capture_id} | stage={stage} | done in {run['elapsed_secs']:.1f}s | "
+        f"ticks={summary['ticks_evaluated']} fills={summary['fills_count']} "
+        f"merges={summary['merges_count']} realized={_fmt_usd_signed(int(summary['realized_pnl_micro']))}"
+        f"{gate_part} recon_diff={summary['reconciliation_diff_micro']}",
+        flush=True,
+    )
+
+
 def cmd_paired_replay(args: argparse.Namespace) -> int:
     dirs = prepare_experiment_dirs(args.out_root, args.experiment_id)
     capture_path = assert_not_holdout_or_dev_path(args.capture, allow_inprogress=False)
@@ -1784,38 +1817,65 @@ def cmd_paired_replay(args: argparse.Namespace) -> int:
 
     cap_dir = dirs.manifests / capture_path.stem
     cap_dir.mkdir(parents=True, exist_ok=True)
+    capture_id = capture_path.stem
+    stream_output = bool(getattr(args, "stream_output", False))
 
+    print(
+        f"[paired-replay] {capture_id} | stage=baseline_run1 | starting (stream_output={stream_output})...",
+        flush=True,
+    )
     baseline1 = run_replay_variant(
         binary=args.binary,
         capture_path=capture_path,
         out_jsonl=cap_dir / "baseline_run1.jsonl",
         variant="baseline",
+        stream_output=stream_output,
         cwd=REPO_ROOT,
+    )
+    _print_replay_stage_done(capture_id, "baseline_run1", baseline1)
+
+    print(
+        f"[paired-replay] {capture_id} | stage=candidate_run1 | starting (stream_output={stream_output})...",
+        flush=True,
     )
     candidate = run_replay_variant(
         binary=args.binary,
         capture_path=capture_path,
         out_jsonl=cap_dir / "candidate_run1.jsonl",
         variant="candidate",
+        stream_output=stream_output,
         cwd=REPO_ROOT,
     )
-    baseline2 = (
-        run_replay_variant(
+    _print_replay_stage_done(capture_id, "candidate_run1", candidate)
+
+    if args.repeat_baseline:
+        print(
+            f"[paired-replay] {capture_id} | stage=baseline_run2 | starting (stream_output={stream_output})...",
+            flush=True,
+        )
+        baseline2 = run_replay_variant(
             binary=args.binary,
             capture_path=capture_path,
             out_jsonl=cap_dir / "baseline_run2.jsonl",
             variant="baseline",
+            stream_output=stream_output,
             cwd=REPO_ROOT,
         )
-        if args.repeat_baseline
-        else None
-    )
+        _print_replay_stage_done(capture_id, "baseline_run2", baseline2)
+    else:
+        baseline2 = None
 
+    print(f"[paired-replay] {capture_id} | stage=verify_bundle | starting...", flush=True)
     verification = verify_paired_replay_bundle(
         capture_path=capture_path,
         baseline1=baseline1,
         candidate=candidate,
         baseline2=baseline2,
+    )
+    print(
+        f"[paired-replay] {capture_id} | stage=verify_bundle | done | "
+        f"all_passed={verification['all_passed']} errors={len(verification['errors'])}",
+        flush=True,
     )
     report_path = dirs.reports / f"{capture_path.stem}.paired_verification.json"
     write_immutable_json(report_path, verification)
@@ -1863,6 +1923,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_rep.add_argument("--experiment-id", required=True)
     p_rep.add_argument("--capture", type=Path, required=True)
     p_rep.add_argument("--repeat-baseline", action="store_true")
+    p_rep.add_argument(
+        "--stream-output",
+        action="store_true",
+        help="Stream child poly-as lifecycle stdout/stderr directly to the terminal.",
+    )
     p_rep.add_argument("--binary", type=Path, default=DEFAULT_DEBUG_BINARY)
     p_rep.add_argument("--out-root", type=Path, default=DEFAULT_OUT_ROOT)
 

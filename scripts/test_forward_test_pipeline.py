@@ -777,3 +777,156 @@ def test_experiment_identity_allows_only_allowlisted_tooling_drift_with_same_bin
     monkeypatch.setattr(ftp, "resolve_git_state", lambda _cwd=None: (head_sha, True))
     with pytest.raises(ftp.PipelineError, match="uncommitted changes"):
         ftp.ensure_or_verify_experiment_identity(dirs, "exp-drift-v1", fake_bin, cwd=tmp_path)
+
+
+def test_paired_replay_parser_stream_output_default_and_flag() -> None:
+    parser = ftp.build_arg_parser()
+    default_args = parser.parse_args(
+        ["paired-replay", "--experiment-id", "exp1", "--capture", "cap.jsonl"]
+    )
+    assert default_args.stream_output is False
+
+    stream_args = parser.parse_args(
+        ["paired-replay", "--experiment-id", "exp1", "--capture", "cap.jsonl", "--stream-output"]
+    )
+    assert stream_args.stream_output is True
+
+
+def test_run_replay_variant_stream_output_mode_and_failure_message(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "cap_smoke.jsonl"
+    capture.write_text('{"ts_unix_ms":1,"mono_ns":1,"event":"market_discovered","payload":{}}\n', encoding="utf-8")
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_bytes(b"bin")
+    monkeypatch.setattr(ftp, "assert_no_dotenv", lambda _cwd=None: None)
+
+    recorded_calls: list[tuple[list[str], dict[str, Any]]] = []
+
+    def _fake_fail(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[Any]:
+        recorded_calls.append((cmd, kwargs))
+        if kwargs.get("capture_output"):
+            return subprocess.CompletedProcess(
+                args=cmd, returncode=3, stdout="out-tail", stderr="err-tail"
+            )
+        return subprocess.CompletedProcess(args=cmd, returncode=3, stdout=None, stderr=None)
+
+    monkeypatch.setattr(ftp.subprocess, "run", _fake_fail)
+
+    with pytest.raises(ftp.PipelineError, match="STDOUT tail:\nout-tail\nSTDERR tail:\nerr-tail"):
+        ftp.run_replay_variant(
+            binary=fake_bin,
+            capture_path=capture,
+            out_jsonl=tmp_path / "b_default.jsonl",
+            variant="baseline",
+            stream_output=False,
+            cwd=tmp_path,
+        )
+
+    with pytest.raises(ftp.PipelineError, match="see streamed terminal output above"):
+        ftp.run_replay_variant(
+            binary=fake_bin,
+            capture_path=capture,
+            out_jsonl=tmp_path / "b_stream.jsonl",
+            variant="baseline",
+            stream_output=True,
+            cwd=tmp_path,
+        )
+
+    assert len(recorded_calls) == 2
+    default_cmd, default_kwargs = recorded_calls[0]
+    stream_cmd, stream_kwargs = recorded_calls[1]
+    assert default_kwargs.get("capture_output") is True
+    assert default_kwargs.get("text") is True
+    assert "capture_output" not in stream_kwargs
+    assert default_cmd[:-1] == stream_cmd[:-1] or len(default_cmd) == len(stream_cmd)
+    # Identical CLI flags apart from output --jsonl path.
+    assert [a for a in default_cmd if "b_default" not in a] == [
+        a for a in stream_cmd if "b_stream" not in a
+    ]
+
+
+def test_cmd_paired_replay_prints_stage_progress_and_forwards_stream_output(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_bytes(b"binary-v1")
+    monkeypatch.setattr(ftp, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(ftp, "resolve_git_state", lambda _cwd=None: ("1" * 40, False))
+
+    for exp_id, stream_flag in (("exp-default-v1", False), ("exp-stream-v1", True)):
+        out_root = tmp_path / "out"
+        dirs = ftp.prepare_experiment_dirs(out_root, exp_id)
+        capture = dirs.raw / "cap_smoke.jsonl"
+        capture.write_text(
+            '{"ts_unix_ms":1,"mono_ns":1,"event":"market_discovered","payload":{}}\n',
+            encoding="utf-8",
+        )
+        input_sha = ftp.sha256_file(capture)
+
+        seen_kwargs: list[dict[str, Any]] = []
+
+        def _fake_replay(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[Any]:
+            seen_kwargs.append(kwargs)
+            out_jsonl = Path(cmd[cmd.index("--jsonl") + 1])
+            is_cand = "--exp-entry-toxic-mode" in cmd
+            _write_valid_lifecycle_bundle(
+                out_jsonl.parent,
+                out_jsonl.stem,
+                input_sha=input_sha,
+                cand_settings=(
+                    ftp.FROZEN_CANDIDATE_SETTINGS if is_cand else ftp.FROZEN_BASELINE_SETTINGS
+                ),
+            )
+            return subprocess.CompletedProcess(
+                args=cmd,
+                returncode=0,
+                stdout=None if stream_flag else "",
+                stderr=None if stream_flag else "",
+            )
+
+        monkeypatch.setattr(ftp.subprocess, "run", _fake_replay)
+
+        argv = [
+            "paired-replay",
+            "--experiment-id",
+            exp_id,
+            "--capture",
+            str(capture),
+            "--repeat-baseline",
+            "--binary",
+            str(fake_bin),
+            "--out-root",
+            str(out_root),
+        ]
+        if stream_flag:
+            argv.append("--stream-output")
+
+        args = ftp.build_arg_parser().parse_args(argv)
+        rc = ftp.cmd_paired_replay(args)
+        assert rc == 0
+
+        captured = capsys.readouterr().out
+        expected_markers = [
+            f"[paired-replay] cap_smoke | stage=baseline_run1 | starting (stream_output={stream_flag})...",
+            "[paired-replay] cap_smoke | stage=baseline_run1 | done in ",
+            f"[paired-replay] cap_smoke | stage=candidate_run1 | starting (stream_output={stream_flag})...",
+            "[paired-replay] cap_smoke | stage=candidate_run1 | done in ",
+            "gate_acts=1",
+            f"[paired-replay] cap_smoke | stage=baseline_run2 | starting (stream_output={stream_flag})...",
+            "[paired-replay] cap_smoke | stage=baseline_run2 | done in ",
+            "[paired-replay] cap_smoke | stage=verify_bundle | starting...",
+            "[paired-replay] cap_smoke | stage=verify_bundle | done | all_passed=True errors=0",
+            "[paired-replay] cap_smoke | all_passed=True | report=",
+        ]
+        positions = [captured.find(marker) for marker in expected_markers]
+        assert all(pos >= 0 for pos in positions), f"Missing marker in output:\n{captured}"
+        assert positions == sorted(positions), f"Out-of-order markers in output:\n{captured}"
+
+        assert len(seen_kwargs) == 3
+        if stream_flag:
+            assert all("capture_output" not in kw for kw in seen_kwargs)
+        else:
+            assert all(kw.get("capture_output") is True for kw in seen_kwargs)
