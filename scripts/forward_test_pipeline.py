@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import ctypes
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
@@ -369,6 +370,94 @@ def promote_capture_file(src_path: Path, directory: Path, base_name: str, ext: s
     raise PipelineError(f"Exhausted unique capture filename suffixes for {base_name}{ext}")
 
 
+def _is_pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if sys.platform == "win32":
+        process_query_limited_info = 0x1000
+        still_active = 259
+        error_access_denied = 5
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(process_query_limited_info, False, int(pid))
+        if not handle:
+            return kernel32.GetLastError() == error_access_denied
+        try:
+            exit_code = ctypes.c_ulong(0)
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                return False
+            return exit_code.value == still_active
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def acquire_record_lock(dirs: ExperimentDirs, experiment_id: str) -> Path:
+    lock_path = dirs.root / ".record.lock"
+    payload = (
+        json.dumps(
+            {
+                "pid": os.getpid(),
+                "started_utc": utc_now_iso(),
+                "experiment_id": experiment_id,
+            },
+            indent=2,
+        ).encode("utf-8")
+        + b"\n"
+    )
+    for attempt in range(2):
+        try:
+            fd = os.open(str(lock_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        except FileExistsError:
+            existing_pid: int | None = None
+            try:
+                existing = json.loads(lock_path.read_text(encoding="utf-8"))
+                raw_pid = existing.get("pid")
+                if isinstance(raw_pid, int):
+                    existing_pid = raw_pid
+            except (OSError, json.JSONDecodeError, ValueError):
+                existing_pid = None
+
+            if existing_pid is not None and not _is_pid_alive(existing_pid) and attempt == 0:
+                try:
+                    lock_path.unlink()
+                    continue
+                except OSError as exc:
+                    raise PipelineError(
+                        f"Failed to clear stale record lock {lock_path} (dead pid={existing_pid}): {exc}"
+                    ) from exc
+
+            pid_desc = f"pid={existing_pid}" if existing_pid is not None else "unknown pid"
+            raise PipelineError(
+                f"Another record session ({pid_desc}) holds lock {lock_path}; "
+                f"refusing concurrent recording for experiment_id={experiment_id}"
+            )
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(payload)
+            fh.flush()
+        return lock_path
+
+    raise PipelineError(f"Unable to acquire record lock {lock_path}")
+
+
+def release_record_lock(lock_path: Path) -> None:
+    try:
+        if not lock_path.is_file():
+            return
+        data = json.loads(lock_path.read_text(encoding="utf-8"))
+        if data.get("pid") == os.getpid():
+            lock_path.unlink()
+    except (OSError, json.JSONDecodeError):
+        pass
+
+
 def ensure_or_verify_experiment_identity(
     dirs: ExperimentDirs,
     experiment_id: str,
@@ -615,6 +704,7 @@ def verify_capture_file(
         }
     )
 
+    requested_windows = (feeds_summary or {}).get("requested_windows")
     summary_windows = list((feeds_summary or {}).get("windows") or [])
     observed_windows = int((feeds_summary or {}).get("observed_windows", len(discovered_markets)))
     completed_windows = int((feeds_summary or {}).get("completed_windows", 0))
@@ -658,6 +748,13 @@ def verify_capture_file(
         issues.append(f"feeds_replay_failed(rc={proc.returncode})")
     if feeds_summary is None:
         issues.append("missing_feeds_summary")
+    else:
+        if incomplete_windows > 0:
+            issues.append(f"incomplete_windows={incomplete_windows}")
+        if requested_windows is not None and completed_windows < int(requested_windows):
+            issues.append(f"completed_lt_requested({completed_windows}<{requested_windows})")
+        if requested_windows is not None and shutdown_reason != "completed_requested_windows":
+            issues.append(f"unexpected_shutdown_reason={shutdown_reason}")
     if outer_non_monotonic > 0:
         issues.append(f"outer_non_monotonic={outer_non_monotonic}")
     if clock_drift_exceeded:
@@ -1280,22 +1377,31 @@ def build_progress_report(
     sha_counts: Counter[str] = Counter(str(c.get("capture_sha256", "")) for c in captures)
     slug_to_caps: dict[str, list[str]] = {}
     distinct_days: set[str] = set()
+    seen_valid_shas: set[str] = set()
     complete_windows = 0
+    raw_complete_windows = 0
     incomplete_windows = 0
     feed_interruptions = 0
     data_quality_failures = 0
 
     for cap in captures:
         cid = str(cap.get("capture_id", ""))
-        for day in cap.get("utc_days") or []:
-            distinct_days.add(str(day))
+        cap_sha = str(cap.get("capture_sha256", ""))
+        cap_complete = int(cap.get("completed_windows", 0))
+        raw_complete_windows += cap_complete
         for slug in cap.get("window_slugs") or []:
             slug_to_caps.setdefault(str(slug), []).append(cid)
-        complete_windows += int(cap.get("completed_windows", 0))
         incomplete_windows += int(cap.get("incomplete_windows", 0))
         feed_interruptions += int(cap.get("stale_timeouts", 0)) + int(cap.get("disconnects", 0))
+        is_valid_unique = bool(cap.get("integrity_ok")) and (not cap_sha or cap_sha not in seen_valid_shas)
         if not cap.get("integrity_ok"):
             data_quality_failures += 1
+        if is_valid_unique:
+            if cap_sha:
+                seen_valid_shas.add(cap_sha)
+            complete_windows += cap_complete
+            for day in cap.get("utc_days") or []:
+                distinct_days.add(str(day))
 
     duplicate_shas = {sha: cnt for sha, cnt in sha_counts.items() if sha and cnt > 1}
     overlapping_slugs = {slug: cids for slug, cids in slug_to_caps.items() if len(cids) > 1}
@@ -1395,6 +1501,7 @@ def build_progress_report(
             "total_recordings": len(captures),
             "distinct_captures": len({c.get("capture_sha256") for c in captures if c.get("capture_sha256")}),
             "complete_5m_windows": complete_windows,
+            "raw_complete_5m_windows_all_recordings": raw_complete_windows,
             "incomplete_5m_windows": incomplete_windows,
             "distinct_utc_days": len(distinct_days),
             "utc_days_list": sorted(distinct_days),
@@ -1431,7 +1538,7 @@ def render_progress_markdown(report: dict[str, Any]) -> str:
         "| Metric | Value | Target / Notes |",
         "|---|---|---|",
         f"| Total recordings | {t['total_recordings']} | Distinct captures: {t['distinct_captures']} |",
-        f"| Complete 5m windows | {t['complete_5m_windows']} | Mechanism bar: 400–500 (80% power: 1,500–3,000) |",
+        f"| Complete 5m windows | {t['complete_5m_windows']} | Valid unique captures (raw all: {t['raw_complete_5m_windows_all_recordings']}); bar: 400–500 (80% power: 1,500–3,000) |",
         f"| Incomplete windows | {t['incomplete_5m_windows']} | Excluded from realized PnL |",
         f"| Distinct UTC days | {t['distinct_utc_days']} | Target: 7–10 UTC days |",
         f"| Duplicate captures | {t['duplicate_captures']} | Must be 0 |",
@@ -1445,19 +1552,52 @@ def render_progress_markdown(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _atomic_write_text(path: Path, text: str) -> None:
+    tmp_path = path.with_name(f"{path.name}.tmp.{os.getpid()}")
+    tmp_path.write_text(text, encoding="utf-8")
+    os.replace(tmp_path, path)
+
+
 def write_or_refresh_progress_reports(
     dirs: ExperimentDirs,
     *,
     include_performance: bool = False,
 ) -> dict[str, Any]:
     report = build_progress_report(dirs, include_performance=include_performance)
-    (dirs.reports / "collection_progress.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    _atomic_write_text(
+        dirs.reports / "collection_progress.json",
+        json.dumps(report, indent=2) + "\n",
     )
-    (dirs.reports / "collection_progress.md").write_text(
-        render_progress_markdown(report), encoding="utf-8"
+    _atomic_write_text(
+        dirs.reports / "collection_progress.md",
+        render_progress_markdown(report),
     )
     return report
+
+
+def _wait_for_interrupted_child(proc: subprocess.Popen[Any], grace_secs: float = 15.0) -> int:
+    if sys.platform != "win32":
+        try:
+            proc.send_signal(signal.SIGINT)
+        except OSError:
+            pass
+    deadline = time.monotonic() + grace_secs
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        try:
+            return proc.wait(timeout=remaining)
+        except KeyboardInterrupt:
+            continue
+        except subprocess.TimeoutExpired:
+            break
+    proc.terminate()
+    try:
+        return proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        return proc.wait(timeout=5)
 
 
 def cmd_record(args: argparse.Namespace) -> int:
@@ -1470,91 +1610,95 @@ def cmd_record(args: argparse.Namespace) -> int:
     assert_no_dotenv(REPO_ROOT)
     ensure_or_verify_experiment_identity(dirs, args.experiment_id, args.binary, cwd=REPO_ROOT)
     safe_env = build_safe_env()
+    lock_path = acquire_record_lock(dirs, args.experiment_id)
 
-    for session_idx in range(1, args.sessions + 1):
-        stamp = utc_now_stamp()
-        base_stem = f"{stamp}_{args.windows}w"
-        inprogress_path = reserve_unique_path(dirs.raw, base_stem, ".inprogress.jsonl")
-        inprogress_path.unlink()  # `feeds --discover` creates the file itself via JsonlWriter::create.
+    try:
+        for session_idx in range(1, args.sessions + 1):
+            stamp = utc_now_stamp()
+            base_stem = f"{stamp}_{args.windows}w"
+            inprogress_path = reserve_unique_path(dirs.raw, base_stem, ".inprogress.jsonl")
 
-        cmd = [
-            str(args.binary),
-            "feeds",
-            "--discover",
-            "--windows",
-            str(args.windows),
-            "--jsonl",
-            str(inprogress_path),
-        ]
-        print(
-            f"[record] Session {session_idx}/{args.sessions}: writing to {inprogress_path}",
-            flush=True,
-        )
-        t0 = time.monotonic()
-        proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=safe_env)
-        interrupted = False
-        try:
-            rc = proc.wait()
-        except KeyboardInterrupt:
-            interrupted = True
-            print("\n[record] Interrupt received; forwarding to poly-as for clean flush...", flush=True)
-            if sys.platform == "win32":
-                proc.send_signal(signal.CTRL_C_EVENT)
-            else:
-                proc.send_signal(signal.SIGINT)
-            rc = proc.wait(timeout=15)
-
-        elapsed_s = time.monotonic() - t0
-        if not inprogress_path.exists():
-            raise PipelineError(
-                f"Expected capture file was not created (rc={rc}): {inprogress_path}"
+            cmd = [
+                str(args.binary),
+                "feeds",
+                "--discover",
+                "--windows",
+                str(args.windows),
+                "--jsonl",
+                str(inprogress_path),
+            ]
+            print(
+                f"[record] Session {session_idx}/{args.sessions}: writing to {inprogress_path}",
+                flush=True,
             )
+            t0 = time.monotonic()
+            proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=safe_env)
+            interrupted = False
+            try:
+                rc = proc.wait()
+            except KeyboardInterrupt:
+                interrupted = True
+                print(
+                    "\n[record] Interrupt received; waiting for poly-as clean flush...",
+                    flush=True,
+                )
+                rc = _wait_for_interrupted_child(proc, grace_secs=15.0)
 
-        existing_meta = load_existing_metadata(dirs)
-        probe = verify_capture_file(
-            inprogress_path,
-            binary=args.binary,
-            feeds_replay_out=None,
-            existing_metadata=existing_meta,
-            cwd=REPO_ROOT,
-        )
-        obs_w = max(1, int(probe["observed_windows"]))
-        dur_label = format_duration_compact(elapsed_s)
-        final_stem = f"{stamp}_{dur_label}_{obs_w}w"
-        clean_final = rc == 0 and not interrupted and probe["integrity_ok"]
-        ext = ".jsonl" if clean_final else ".incomplete.jsonl"
-        final_path = promote_capture_file(inprogress_path, dirs.raw, final_stem, ext)
+            elapsed_s = time.monotonic() - t0
+            if not inprogress_path.exists() or inprogress_path.stat().st_size == 0:
+                if inprogress_path.exists():
+                    inprogress_path.unlink()
+                reason = "interrupted before first event" if interrupted else f"exited with rc={rc}"
+                raise PipelineError(
+                    f"Capture produced no events ({reason}): {inprogress_path}"
+                )
 
-        replay_out = reserve_unique_path(dirs.metadata, final_path.stem, ".feeds_replay.jsonl")
-        replay_out.unlink()
-        metadata = verify_capture_file(
-            final_path,
-            binary=args.binary,
-            feeds_replay_out=replay_out,
-            existing_metadata=existing_meta,
-            cwd=REPO_ROOT,
-        )
-        metadata["session_index"] = session_idx
-        metadata["record_exit_code"] = rc
-        metadata["interrupted"] = interrupted
-        metadata_path = dirs.metadata / f"{final_path.stem}.metadata.json"
-        write_immutable_json(metadata_path, metadata)
-        write_or_refresh_progress_reports(dirs, include_performance=False)
-
-        print(
-            f"[record] Finalized {final_path.name} | observed={metadata['observed_windows']} "
-            f"complete={metadata['completed_windows']} incomplete={metadata['incomplete_windows']} "
-            f"integrity_ok={metadata['integrity_ok']}",
-            flush=True,
-        )
-        if not clean_final:
-            raise PipelineError(
-                f"Capture did not finalize cleanly (rc={rc}, interrupted={interrupted}, issues={metadata['issues']})"
+            existing_meta = load_existing_metadata(dirs)
+            probe = verify_capture_file(
+                inprogress_path,
+                binary=args.binary,
+                feeds_replay_out=None,
+                existing_metadata=existing_meta,
+                cwd=REPO_ROOT,
             )
+            obs_w = max(1, int(probe["observed_windows"]))
+            dur_label = format_duration_compact(elapsed_s)
+            final_stem = f"{stamp}_{dur_label}_{obs_w}w"
+            clean_final = rc == 0 and not interrupted and probe["integrity_ok"]
+            ext = ".jsonl" if clean_final else ".incomplete.jsonl"
+            final_path = promote_capture_file(inprogress_path, dirs.raw, final_stem, ext)
 
-        if session_idx < args.sessions and args.gap_secs > 0:
-            print(f"[record] Sleeping {args.gap_secs}s before next session...", flush=True)
-            time.sleep(args.gap_secs)
+            replay_out = reserve_unique_path(dirs.metadata, final_path.stem, ".feeds_replay.jsonl")
+            metadata = verify_capture_file(
+                final_path,
+                binary=args.binary,
+                feeds_replay_out=replay_out,
+                existing_metadata=existing_meta,
+                cwd=REPO_ROOT,
+            )
+            metadata["session_index"] = session_idx
+            metadata["record_exit_code"] = rc
+            metadata["interrupted"] = interrupted
+            metadata_path = dirs.metadata / f"{final_path.stem}.metadata.json"
+            write_immutable_json(metadata_path, metadata)
+            write_or_refresh_progress_reports(dirs, include_performance=False)
+
+            print(
+                f"[record] Finalized {final_path.name} | observed={metadata['observed_windows']} "
+                f"complete={metadata['completed_windows']} incomplete={metadata['incomplete_windows']} "
+                f"integrity_ok={metadata['integrity_ok']}",
+                flush=True,
+            )
+            if not clean_final:
+                raise PipelineError(
+                    f"Capture did not finalize cleanly (rc={rc}, interrupted={interrupted}, issues={metadata['issues']})"
+                )
+
+            if session_idx < args.sessions and args.gap_secs > 0:
+                print(f"[record] Sleeping {args.gap_secs}s before next session...", flush=True)
+                time.sleep(args.gap_secs)
+    finally:
+        release_record_lock(lock_path)
 
     return 0
 
@@ -1568,7 +1712,6 @@ def cmd_verify_capture(args: argparse.Namespace) -> int:
         m for m in load_existing_metadata(dirs) if m.get("capture_id") != capture_path.stem
     ]
     replay_out = reserve_unique_path(dirs.metadata, capture_path.stem, ".feeds_replay.jsonl")
-    replay_out.unlink()
     metadata = verify_capture_file(
         capture_path,
         binary=args.binary,

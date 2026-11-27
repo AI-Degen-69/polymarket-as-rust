@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -513,10 +515,98 @@ def test_progress_report_detects_duplicates_overlaps_and_gates_performance(
     assert report["totals"]["distinct_captures"] == 1
     assert report["totals"]["duplicate_captures"] == 1
     assert report["totals"]["overlapping_window_slugs"] == 1
-    assert report["totals"]["complete_5m_windows"] == 3
+    assert report["totals"]["complete_5m_windows"] == 2
+    assert report["totals"]["raw_complete_5m_windows_all_recordings"] == 3
     assert report["totals"]["incomplete_5m_windows"] == 1
-    assert report["totals"]["distinct_utc_days"] == 2
+    assert report["totals"]["distinct_utc_days"] == 1
     assert report["totals"]["data_quality_failures"] == 1
 
     with pytest.raises(ftp.PipelineError, match="zero sessions have passed paired verification"):
         ftp.build_progress_report(dirs, include_performance=True)
+
+
+def test_verify_capture_file_rejects_incomplete_and_truncated_captures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "partial.jsonl"
+    rows = [
+        {
+            "ts_unix_ms": 1795800000000,
+            "mono_ns": 100,
+            "event": "market_discovered",
+            "payload": {"slug": "btc-updown-5m-1795800000", "start_ts_ms": 1795800000000},
+        },
+        {
+            "ts_unix_ms": 1795800000100,
+            "mono_ns": 200,
+            "event": "feed_health",
+            "payload": {"Ready": {"feed": "PolymarketClob"}},
+        },
+        {
+            "ts_unix_ms": 1795800000200,
+            "mono_ns": 300,
+            "event": "feed_health",
+            "payload": {"Ready": {"feed": "BinanceSpot"}},
+        },
+        {
+            "ts_unix_ms": 1795800301000,
+            "mono_ns": 400,
+            "event": "feeds_summary",
+            "payload": {
+                "requested_windows": 4,
+                "observed_windows": 2,
+                "completed_windows": 1,
+                "incomplete_windows": 1,
+                "shutdown_reason": "interrupted",
+                "health": {"ring_overflows": 0, "stale_timeouts": 0, "disconnects": 0},
+            },
+        },
+    ]
+    capture.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_bytes(b"bin")
+    monkeypatch.setattr(ftp, "assert_no_dotenv", lambda _cwd=None: None)
+    monkeypatch.setattr(
+        ftp.subprocess,
+        "run",
+        lambda *a, **kw: subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
+    )
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+    assert meta["integrity_ok"] is False
+    assert any("incomplete_windows=1" in i for i in meta["issues"])
+    assert any("completed_lt_requested(1<4)" in i for i in meta["issues"])
+    assert any("unexpected_shutdown_reason=interrupted" in i for i in meta["issues"])
+
+
+def test_record_lock_blocks_live_pid_and_recovers_from_dead_pid(tmp_path: Path) -> None:
+    dirs = ftp.prepare_experiment_dirs(tmp_path, "exp-lock-v1")
+    lock_path = ftp.acquire_record_lock(dirs, "exp-lock-v1")
+    assert lock_path.is_file()
+
+    # Live current PID must block a second concurrent acquirer.
+    with pytest.raises(ftp.PipelineError, match="refusing concurrent recording"):
+        ftp.acquire_record_lock(dirs, "exp-lock-v1")
+
+    ftp.release_record_lock(lock_path)
+    assert not lock_path.exists()
+
+    # Stale lock holding a guaranteed-dead PID must be cleaned up automatically.
+    lock_path.write_text(
+        json.dumps({"pid": 999_999_999, "started_utc": "2026-11-27T00:00:00Z", "experiment_id": "exp-lock-v1"}),
+        encoding="utf-8",
+    )
+    reacquired = ftp.acquire_record_lock(dirs, "exp-lock-v1")
+    assert reacquired.is_file()
+    assert json.loads(reacquired.read_text(encoding="utf-8"))["pid"] == os.getpid()
+    ftp.release_record_lock(reacquired)
+
+
+def test_atomic_progress_report_writes_cleanly_without_tmp_leftovers(tmp_path: Path) -> None:
+    dirs = ftp.prepare_experiment_dirs(tmp_path, "exp-atomic-v1")
+    report = ftp.write_or_refresh_progress_reports(dirs, include_performance=False)
+    assert report["totals"]["total_recordings"] == 0
+    assert (dirs.reports / "collection_progress.json").is_file()
+    assert (dirs.reports / "collection_progress.md").is_file()
+    assert not list(dirs.reports.glob("*.tmp.*"))
