@@ -1315,6 +1315,7 @@ struct LivePaperSimulator {
     epoch_settled: bool,
     pending_settlement: Option<PendingEpochSettlement>,
     pending_flatten: Option<PendingFlattenFak>,
+    live_ordering_stats: LiveEventOrderingStats,
     epoch_num: usize,
     window_start_realized_micro: i64,
     window_start_fees_micro: u64,
@@ -1401,6 +1402,7 @@ impl LivePaperSimulator {
             epoch_settled: false,
             pending_settlement: None,
             pending_flatten: None,
+            live_ordering_stats: LiveEventOrderingStats::default(),
             epoch_num: 1,
             window_start_realized_micro: 0,
             window_start_fees_micro: 0,
@@ -3730,6 +3732,69 @@ fn print_engine_config_banner(cfg: &EngineConfig) {
     }
 }
 
+/// Deterministic priority order when two live ingress events share identical `rx_mono_ns`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum LiveEventPriority {
+    Health = 0,
+    Poly = 1,
+    Binance = 2,
+    Oracle = 3,
+}
+
+#[derive(Debug, Clone)]
+#[allow(clippy::large_enum_variant)]
+enum LiveIngressEvent {
+    Health(FeedHealthEvent),
+    Poly(PolyMarketEvent),
+    Binance(BinanceSpotEvent),
+    Oracle(OracleTwapEvent),
+}
+
+#[derive(Debug, Clone)]
+struct TimedLiveEvent {
+    rx_mono_ns: u64,
+    priority: LiveEventPriority,
+    source_seq: u64,
+    event: LiveIngressEvent,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct LiveEventOrderingStats {
+    out_of_order_events: u64,
+    max_out_of_order_ns: u64,
+}
+
+/// Orders drained live ingress events by `rx_mono_ns`, breaking ties deterministically by
+/// `(priority, source_seq)`.
+fn sort_live_events(events: &mut [TimedLiveEvent]) {
+    events.sort_by_key(|ev| (ev.rx_mono_ns, ev.priority, ev.source_seq));
+}
+
+/// Resolves monotonic simulator `(ev_ts_ms, eff_mono_ns, was_out_of_order)` for an ingress event.
+/// Out-of-order late events increment `stats` without regressing the simulator clock.
+fn resolve_monotonic_event_time(
+    rx_mono_ns: u64,
+    last_processed_mono_ns: &mut u64,
+    base_adj_ms: u64,
+    base_mono_ns: u64,
+    stats: &mut LiveEventOrderingStats,
+) -> (u64, u64, bool) {
+    if rx_mono_ns < *last_processed_mono_ns {
+        let delta_ns = last_processed_mono_ns.saturating_sub(rx_mono_ns);
+        stats.out_of_order_events = stats.out_of_order_events.saturating_add(1);
+        stats.max_out_of_order_ns = stats.max_out_of_order_ns.max(delta_ns);
+        let eff_mono_ns = *last_processed_mono_ns;
+        let ev_ts_ms =
+            base_adj_ms.saturating_add(eff_mono_ns.saturating_sub(base_mono_ns) / 1_000_000);
+        (ev_ts_ms, eff_mono_ns, true)
+    } else {
+        *last_processed_mono_ns = rx_mono_ns;
+        let ev_ts_ms =
+            base_adj_ms.saturating_add(rx_mono_ns.saturating_sub(base_mono_ns) / 1_000_000);
+        (ev_ts_ms, rx_mono_ns, false)
+    }
+}
+
 async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(), Box<dyn Error>> {
     let mut cfg = EngineConfig::from_env()?;
     args.math.apply_to(&mut cfg)?;
@@ -3829,7 +3894,13 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
     tokio::pin!(sleep_deadline);
     let ctrl_c = tokio::signal::ctrl_c();
     tokio::pin!(ctrl_c);
-    let mut interval = tokio::time::interval(Duration::from_millis(100));
+    // Drain all ingress queues on a 10ms cadence so cross-feed events are ordered by rx_mono_ns
+    // with minimal latency skew while strategy evaluation keeps a fixed 100ms (10 Hz) grid.
+    let mut poll_interval = tokio::time::interval(Duration::from_millis(10));
+    let mut next_step_ns = base_mono_ns.saturating_add(100_000_000);
+    let mut last_processed_mono_ns = base_mono_ns;
+    let mut source_seq = 0_u64;
+    let mut batch: Vec<TimedLiveEvent> = Vec::with_capacity(256);
     let mut last_rollover_probe: Option<tokio::time::Instant> = None;
     let mut loop_error: Option<String> = None;
 
@@ -3850,29 +3921,115 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
                 );
                 break;
             }
-            _ = interval.tick() => {
-                let now_ns = clock.now_ns()?;
-                let now_ms = base_adj_ms.saturating_add(now_ns.saturating_sub(base_mono_ns) / 1_000_000);
-                let clock_offset_ms = offset_est.offset_ms().unwrap_or(0);
-
-                while let Ok(ev) = binance_cons.pop() {
-                    let rx_ns = match ev {
-                        BinanceSpotEvent::BookTicker { rx_mono_ns, .. }
-                        | BinanceSpotEvent::AggTrade { rx_mono_ns, .. } => rx_mono_ns,
-                    };
-                    let ev_ts_ms = base_adj_ms.saturating_add(rx_ns.saturating_sub(base_mono_ns) / 1_000_000);
-                    sess.sim.on_binance_event(ev, ev_ts_ms, rx_ns);
-                }
-                while let Ok(ev) = oracle_cons.pop() {
-                    sess.sim.on_oracle_event(ev);
+            _ = poll_interval.tick() => {
+                batch.clear();
+                while let Ok(ev) = health_rx.try_recv() {
+                    let rx_mono_ns = ev.mono_ns();
+                    source_seq = source_seq.saturating_add(1);
+                    batch.push(TimedLiveEvent {
+                        rx_mono_ns,
+                        priority: LiveEventPriority::Health,
+                        source_seq,
+                        event: LiveIngressEvent::Health(ev),
+                    });
                 }
                 while let Ok(ev) = poly_cons.pop() {
-                    sess.sim.on_poly_event(ev, now_ms, now_ns, &mut jsonl)?;
+                    let rx_mono_ns = ev.rx_mono_ns();
+                    source_seq = source_seq.saturating_add(1);
+                    batch.push(TimedLiveEvent {
+                        rx_mono_ns,
+                        priority: LiveEventPriority::Poly,
+                        source_seq,
+                        event: LiveIngressEvent::Poly(ev),
+                    });
                 }
-                while let Ok(ev) = health_rx.try_recv() {
-                    let h_ns = ev.mono_ns();
-                    sess.sim.on_health_event(ev, h_ns);
+                while let Ok(ev) = binance_cons.pop() {
+                    let rx_mono_ns = ev.rx_mono_ns();
+                    source_seq = source_seq.saturating_add(1);
+                    batch.push(TimedLiveEvent {
+                        rx_mono_ns,
+                        priority: LiveEventPriority::Binance,
+                        source_seq,
+                        event: LiveIngressEvent::Binance(ev),
+                    });
                 }
+                while let Ok(ev) = oracle_cons.pop() {
+                    let rx_mono_ns = ev.rx_mono_ns();
+                    source_seq = source_seq.saturating_add(1);
+                    batch.push(TimedLiveEvent {
+                        rx_mono_ns,
+                        priority: LiveEventPriority::Oracle,
+                        source_seq,
+                        event: LiveIngressEvent::Oracle(ev),
+                    });
+                }
+
+                sort_live_events(&mut batch);
+
+                for item in batch.drain(..) {
+                    let (ev_ts_ms, eff_mono_ns, _) = resolve_monotonic_event_time(
+                        item.rx_mono_ns,
+                        &mut last_processed_mono_ns,
+                        base_adj_ms,
+                        base_mono_ns,
+                        &mut sess.sim.live_ordering_stats,
+                    );
+                    match item.event {
+                        LiveIngressEvent::Health(ev) => {
+                            if let Err(err) =
+                                sess.sim.advance_sim_time(ev_ts_ms, eff_mono_ns, &mut jsonl)
+                            {
+                                loop_error = Some(err.to_string());
+                                break;
+                            }
+                            sess.sim.on_health_event(ev, item.rx_mono_ns);
+                        }
+                        LiveIngressEvent::Poly(ev) => {
+                            if let Err(err) =
+                                sess.sim
+                                    .on_poly_event(ev, ev_ts_ms, eff_mono_ns, &mut jsonl)
+                            {
+                                loop_error = Some(err.to_string());
+                                break;
+                            }
+                        }
+                        LiveIngressEvent::Binance(ev) => {
+                            if let Err(err) =
+                                sess.sim.advance_sim_time(ev_ts_ms, eff_mono_ns, &mut jsonl)
+                            {
+                                loop_error = Some(err.to_string());
+                                break;
+                            }
+                            sess.sim.on_binance_event(ev, ev_ts_ms, item.rx_mono_ns);
+                        }
+                        LiveIngressEvent::Oracle(ev) => {
+                            if let Err(err) =
+                                sess.sim.advance_sim_time(ev_ts_ms, eff_mono_ns, &mut jsonl)
+                            {
+                                loop_error = Some(err.to_string());
+                                break;
+                            }
+                            sess.sim.on_oracle_event(ev);
+                        }
+                    }
+                }
+                if loop_error.is_some() {
+                    break;
+                }
+
+                let now_ns = clock.now_ns()?;
+                if now_ns < next_step_ns {
+                    continue;
+                }
+                while next_step_ns <= now_ns {
+                    next_step_ns = next_step_ns.saturating_add(100_000_000);
+                }
+
+                let step_mono_ns = now_ns.max(last_processed_mono_ns);
+                last_processed_mono_ns = step_mono_ns;
+                let now_ms = base_adj_ms
+                    .saturating_add(step_mono_ns.saturating_sub(base_mono_ns) / 1_000_000);
+                let clock_offset_ms = offset_est.offset_ms().unwrap_or(0);
 
                 let mut latencies = LiveLatencies {
                     pricing: &mut pricing_lat,
@@ -3887,7 +4044,7 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
                     .sim
                     .step_tick(
                         now_ms,
-                        now_ns,
+                        step_mono_ns,
                         clock_offset_ms,
                         &actors,
                         &mut latencies,
@@ -3901,7 +4058,7 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
 
                 let tau_secs = sess.sim.desc.expiry_ts_ms.saturating_sub(now_ms) / 1000;
                 if now_ms >= sess.sim.desc.expiry_ts_ms || (sess.sim.market_resolved_flag && tau_secs == 0) {
-                    if let Err(err) = sess.sim.settle_expired_epoch_if_needed(now_ms, now_ns, &mut jsonl) {
+                    if let Err(err) = sess.sim.settle_expired_epoch_if_needed(now_ms, step_mono_ns, &mut jsonl) {
                         loop_error = Some(err.to_string());
                         break;
                     }
@@ -3927,7 +4084,7 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
                                     loop_error = Some(err.to_string());
                                     break;
                                 }
-                                if let Err(err) = sess.sim.rollover_to_market(next_desc, now_ms, now_ns, &mut jsonl) {
+                                if let Err(err) = sess.sim.rollover_to_market(next_desc, now_ms, step_mono_ns, &mut jsonl) {
                                     loop_error = Some(err.to_string());
                                     break;
                                 }
@@ -7825,5 +7982,140 @@ mod tests {
             }
             let _ = ctx.shutdown_and_read_jsonl(submitted_at + latency_ms + 50);
         }
+    }
+
+    #[test]
+    fn live_event_ordering_sorts_by_rx_mono_ns_and_deterministic_tie_break() {
+        let base_ms = 1_700_000_000_000_u64;
+        let t0_ns = 1_000_000_000_u64;
+        let t1_ns = t0_ns + 5_000_000;
+        let t2_ns = t0_ns + 12_000_000;
+
+        let mut events = vec![
+            TimedLiveEvent {
+                rx_mono_ns: t2_ns,
+                priority: LiveEventPriority::Binance,
+                source_seq: 1,
+                event: LiveIngressEvent::Binance(BinanceSpotEvent::AggTrade {
+                    price_e8: 9_000_000_000_000,
+                    qty_e8: 100_000_000,
+                    is_buyer_maker: true,
+                    exch_ts_ms: base_ms + 12,
+                    rx_mono_ns: t2_ns,
+                }),
+            },
+            TimedLiveEvent {
+                rx_mono_ns: t1_ns,
+                priority: LiveEventPriority::Oracle,
+                source_seq: 2,
+                event: LiveIngressEvent::Oracle(OracleTwapEvent::ChainlinkSpot {
+                    spot_e8: 9_000_000_000_000,
+                    seq: 1,
+                    dropped: 0,
+                    exch_ts_ms: base_ms + 5,
+                    rx_mono_ns: t1_ns,
+                }),
+            },
+            TimedLiveEvent {
+                rx_mono_ns: t1_ns,
+                priority: LiveEventPriority::Poly,
+                source_seq: 4,
+                event: LiveIngressEvent::Poly(PolyMarketEvent::LastTrade {
+                    outcome: Outcome::Up,
+                    side: OrderSide::Sell,
+                    price: MicroUsdc(500_000),
+                    size: SharesMicro(5 * ONE_SHARE_MICRO),
+                    rx_mono_ns: t1_ns,
+                    exch_ts_ms: base_ms + 5,
+                    epoch: 0,
+                }),
+            },
+            TimedLiveEvent {
+                rx_mono_ns: t1_ns,
+                priority: LiveEventPriority::Poly,
+                source_seq: 3,
+                event: LiveIngressEvent::Poly(PolyMarketEvent::BestBidAsk {
+                    outcome: Outcome::Up,
+                    best_bid: Some(MicroUsdc(490_000)),
+                    best_ask: Some(MicroUsdc(510_000)),
+                    rx_mono_ns: t1_ns,
+                    exch_ts_ms: base_ms + 5,
+                    epoch: 0,
+                }),
+            },
+            TimedLiveEvent {
+                rx_mono_ns: t1_ns,
+                priority: LiveEventPriority::Health,
+                source_seq: 5,
+                event: LiveIngressEvent::Health(FeedHealthEvent::Ready {
+                    feed: FeedId::PolymarketClob,
+                    ts_unix_ms: base_ms + 5,
+                    mono_ns: t1_ns,
+                }),
+            },
+        ];
+
+        sort_live_events(&mut events);
+        let order: Vec<(&'static str, u64)> = events
+            .iter()
+            .map(|e| {
+                let kind = match e.event {
+                    LiveIngressEvent::Health(_) => "health",
+                    LiveIngressEvent::Poly(PolyMarketEvent::BestBidAsk { .. }) => "poly_bba",
+                    LiveIngressEvent::Poly(PolyMarketEvent::LastTrade { .. }) => "poly_trade",
+                    LiveIngressEvent::Binance(_) => "binance",
+                    LiveIngressEvent::Oracle(_) => "oracle",
+                    LiveIngressEvent::Poly(_) => "poly_other",
+                };
+                (kind, e.source_seq)
+            })
+            .collect();
+
+        assert_eq!(
+            order,
+            vec![
+                ("health", 5),
+                ("poly_bba", 3),
+                ("poly_trade", 4),
+                ("oracle", 2),
+                ("binance", 1),
+            ]
+        );
+    }
+
+    #[test]
+    fn live_event_ordering_detects_out_of_order_without_regressing_sim_clock() {
+        let base_adj_ms = 1_700_000_000_000_u64;
+        let base_mono_ns = 10_000_000_000_u64;
+        let mut last_ns = base_mono_ns + 50_000_000;
+        let mut stats = LiveEventOrderingStats::default();
+
+        // Late/out-of-order event at +35ms (15ms behind last_ns) must clamp eff_mono_ns and count OOO
+        let (ts_ooo, eff_ooo, is_ooo) = resolve_monotonic_event_time(
+            base_mono_ns + 35_000_000,
+            &mut last_ns,
+            base_adj_ms,
+            base_mono_ns,
+            &mut stats,
+        );
+        assert!(is_ooo);
+        assert_eq!(ts_ooo, base_adj_ms + 50);
+        assert_eq!(eff_ooo, base_mono_ns + 50_000_000);
+        assert_eq!(stats.out_of_order_events, 1);
+        assert_eq!(stats.max_out_of_order_ns, 15_000_000);
+
+        // Next forward event at +80ms advances sim clock monotonically
+        let (ts_fwd, eff_fwd, is_ooo_fwd) = resolve_monotonic_event_time(
+            base_mono_ns + 80_000_000,
+            &mut last_ns,
+            base_adj_ms,
+            base_mono_ns,
+            &mut stats,
+        );
+        assert!(!is_ooo_fwd);
+        assert_eq!(ts_fwd, base_adj_ms + 80);
+        assert_eq!(eff_fwd, base_mono_ns + 80_000_000);
+        assert_eq!(last_ns, base_mono_ns + 80_000_000);
+        assert_eq!(stats.out_of_order_events, 1);
     }
 }
