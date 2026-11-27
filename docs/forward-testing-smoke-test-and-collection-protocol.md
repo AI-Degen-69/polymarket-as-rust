@@ -310,3 +310,120 @@ Exact PowerShell command to start controlled collection:
 $env:PYTHONDONTWRITEBYTECODE="1"
 python -B scripts/forward_test_pipeline.py record --experiment-id fwd-20261127-cand_b_v1 --windows 15 --sessions 4 --gap-secs 300
 ```
+
+---
+
+## 15. Pre-Launch Code Audit & Actual Runtime Behavior of `forward_test_pipeline.py`
+
+Audited against [forward_test_pipeline.py](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/scripts/forward_test_pipeline.py) at commit `d5c8b5a15473fd1e9690ed89c56d432fee131543`, [feeds_cmd.rs](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/crates/cli/src/feeds_cmd.rs), [window_gate.rs](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/crates/cli/src/window_gate.rs), and [telemetry.rs](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/crates/core-types/src/telemetry.rs).
+
+### 15.1 Exact Execution Flow (`record`)
+
+When invoked with `record --experiment-id fwd-20261127-cand_b_v1 --windows 15 --sessions 4 --gap-secs 300`:
+
+1. `cmd_record` (`forward_test_pipeline.py:1603-1704`) validates `--windows >= 1` and `--sessions >= 1`.
+2. `prepare_experiment_dirs` (`line 226`) validates `experiment_id`, blocks `logs/captures/`, and creates `logs/forward-testing/<experiment_id>/{raw,metadata,manifests,reports}/` (`mkdir(parents=True, exist_ok=True)`).
+3. `assert_no_dotenv` (`line 244`) fails closed if `.env` exists in the repository root.
+4. `ensure_or_verify_experiment_identity` (`line 461`) requires `git status --porcelain` to be clean (`git_dirty == false`) and either writes `metadata/experiment_identity.json` with `O_EXCL` or verifies that `experiment_id`, `git_commit_sha`, and `binary_sha256` match the existing identity file.
+5. `acquire_record_lock` (`line 402`) creates `logs/forward-testing/<experiment_id>/.record.lock` with `O_EXCL` containing `{"pid", "started_utc", "experiment_id"}`. If an existing lock holds a live PID, the run aborts immediately. If the PID is dead, the stale lock is removed once and re-acquired.
+6. For `session_idx` in `1..=4`:
+   - `reserve_unique_path` (`line 340`) atomically reserves `raw/<stamp>_15w.inprogress.jsonl` (`O_EXCL`, appending `-2`, `-3`, ... on collision).
+   - `subprocess.Popen` launches `poly-as.exe feeds --discover --windows 15 --jsonl <inprogress_path>` with `cwd = REPO_ROOT` and `build_safe_env()`.
+   - `poly-as feeds --discover` checks host clock offset, waits until the next fresh 5-minute UTC boundary (`window_gate.rs:146-220`), discovers 15 sequential 5m BTC markets via Gamma, records live Polymarket CLOB + Binance Spot WS streams, holds `TRAILING_WINDOW_EXPIRY_GRACE_MS = 1500` after window 15 expiry, drains rings, writes `feeds_summary`, and exits.
+   - `verify_capture_file` (`line 614`) probes the `.inprogress.jsonl` file (`poly-as feeds --replay`, JSONL scan, completeness checks, SHA-256, duplicate/overlap checks).
+   - `promote_capture_file` (`line 354`) moves the file via `os.link` + `unlink` (collision-safe `-2`, `-3`, ...) to `raw/<stamp>_<dur>_<obs>w.jsonl` if `rc == 0 and not interrupted and probe["integrity_ok"]`, or to `.incomplete.jsonl` otherwise.
+   - `verify_capture_file` runs again on the promoted file, writing `metadata/<capture_id>.feeds_replay.jsonl` and immutable `metadata/<capture_id>.metadata.json` (`write_immutable_json`, `O_EXCL`).
+   - `write_or_refresh_progress_reports` (`line 1561`) atomically updates `reports/collection_progress.{json,md}` via temp-file `os.replace`.
+   - If `clean_final` is `False`, `cmd_record` raises `PipelineError` and aborts before sleeping or starting the next session.
+   - Otherwise, if `session_idx < 4`, `time.sleep(300)` pauses 300 seconds before session `session_idx + 1`.
+7. The `finally` block calls `release_record_lock` (`line 450`) to remove `.record.lock` only if it still belongs to the current PID.
+
+### 15.2 Window Semantics
+
+- **`--windows 15` means 15 requested windows**, tracked by `WindowCaptureTracker` (`feeds_cmd.rs:386-522`).
+- `can_rollover` (`feeds_cmd.rs:449-458`) stops starting new windows once `windows.len() >= 15` (`max_rollovers = 14`).
+- `feeds` **does not** wait for replacement windows if any window is truncated or interrupted early.
+- A window counts as `complete = true` only if it rolled over at/after `expiry_ts_ms` (`feeds_cmd.rs:401-409`) or, for the final window, `adj_now_ms.max(last_event_ts_ms) >= expiry_ts_ms` and either `market_resolved_seen` or expiry grace elapsed without an early interrupt (`feeds_cmd.rs:481-509`).
+- Incomplete windows **never** count toward `completed_windows`.
+- Post-capture, `verify_capture_file` (`lines 747-757`) verifies `feeds_summary` exists, `incomplete_windows == 0`, `completed_windows >= requested_windows`, and `shutdown_reason == "completed_requested_windows"`. Any mismatch sets `integrity_ok = False`, demotes the file to `.incomplete.jsonl`, and aborts `cmd_record`.
+
+### 15.3 Session Semantics (`--sessions 4 --gap-secs 300`)
+
+- **Processes launched:** 4 sequential independent `poly-as.exe feeds --discover` processes (plus `poly-as.exe feeds --replay` verification invocations after each capture). Each session starts a brand-new capture file, independent WS connections, and fresh boundary alignment.
+- **Gap timing:** `time.sleep(300)` starts **after** `poly-as` exits and post-capture verification completes (`line 1699`), not from recording start.
+- **Skipped market windows:** Because each capture ends ~1.5s *after* a 5m UTC boundary, a 300s sleep ends ~1.5s into the next boundary. `window_gate` (`window_gate.rs:17, 56-63`) allows a 1.0s grace window, so `feeds` waits idle for the *following* 5m UTC boundary (`~298s`). Each gap therefore skips **2 complete 5m windows (~10 minutes)** plus verification time (`~1–2` min; if verification pushes past 5m, 3 windows).
+- **Zero overlap:** Sessions run strictly sequentially, and `verify_capture_file` (`lines 640-643`) rejects any shared `window_slugs` across captures.
+- **Failure behavior:** Any failure in session `k` raises `PipelineError` immediately (`line 1694`), **aborting sessions `k+1..4` with zero retries**.
+- **Expected output:** `4 × 15 = 60` complete windows per clean batch (`~5h 00m` pure recording time plus `~25–45m` for initial/inter-session boundary waits, verification scans, and `3 × 300s` gaps = **`~5h 25m–5h 45m` wall-clock**).
+
+### 15.4 Expected Timing, Window Count, and Campaign Target
+
+- **One 4 × 15 batch:** `60` complete windows (`~6–10 GB` raw JSONL based on the `451.8 MB` 4-window Smoke Test), taking `~5.5 hours` wall-clock.
+- **Reaching `400–500` complete windows:** Requires **7–8 batches** (`420–480` complete windows, `~42–80 GB` raw data).
+- **Distinct UTC days (`7–10`):** `build_progress_report` counts `distinct_utc_days` from each valid capture's `utc_days` list (`window_slugs` / `market_discovered.start_ts_ms` UTC calendar dates, `lines 610-616, 1397-1404`), **not** raw elapsed wall-clock time. Running 1 batch per UTC day over 7–8 UTC days satisfies both `400–500` complete windows and `>= 7` distinct UTC days. `400–500` windows is an initial mechanism-confirmation target and does **not** prove 80% Net PnL statistical power (`1,500–3,000` windows).
+
+### 15.5 File & Directory Behavior and Overwrite Protection
+
+| Path / Artifact | Creation Mode | Overwrite Protection |
+|---|---|---|
+| `logs/forward-testing/<exp_id>/{raw,metadata,manifests,reports}/` | `mkdir(parents=True, exist_ok=True)` | Directories only; never truncates files |
+| `metadata/experiment_identity.json` | `write_immutable_json` (`O_EXCL`) | Immutable; mismatches on `git_commit_sha` / `binary_sha256` fail closed |
+| `.record.lock` | `os.open(..., O_EXCL)` | Blocks live concurrent PID; auto-recovers only dead PID |
+| `raw/<stamp>_15w.inprogress.jsonl` | `reserve_unique_path` (`O_EXCL`, `-2`, `-3`...) | Direct write into reserved inode (no TOCTOU unlink) |
+| `raw/<stamp>_<dur>_<obs>w[.incomplete].jsonl` | `promote_capture_file` (`os.link` + `unlink`, `-2`...) | Never overwrites existing captures |
+| `metadata/<capture_id>.metadata.json` | `write_immutable_json` (`O_EXCL`) | Never overwrites existing metadata |
+| `manifests/<capture_id>/*` & `reports/*.paired_verification.json` | `run_replay_variant` pre-check + `O_EXCL` | Never overwrites existing replay outputs or verification reports |
+| `reports/collection_progress.{json,md}` | `_atomic_write_text` (`tmp.<pid>` + `os.replace`) | Derived summary refreshed atomically; counts valid non-duplicate captures only |
+
+### 15.6 Audit Fixes Applied (Commit `d5c8b5a`)
+
+Before launch, the code audit identified and fixed three concrete risks in `forward_test_pipeline.py` (with unit tests in `test_forward_test_pipeline.py`, `15/15` passing):
+
+1. **Incomplete-window validation & valid-only progress accounting:** `verify_capture_file` now marks `incomplete_windows > 0`, `completed_windows < requested_windows`, or `shutdown_reason != "completed_requested_windows"` as `integrity_ok = False` (forcing `.incomplete.jsonl` archival). `build_progress_report` now counts `complete_5m_windows` and `distinct_utc_days` exclusively from valid, non-duplicate captures (`integrity_ok == True`), while reporting `raw_complete_5m_windows_all_recordings` separately.
+2. **Concurrent-run `.record.lock`, TOCTOU removal, and atomic progress reports:** Added PID-verified `.record.lock` (`acquire_record_lock` / `release_record_lock`), removed the `.unlink()` gap after `reserve_unique_path` (`JsonlWriter::create` writes straight to the reserved path), and switched progress report writes to temp-file `os.replace`.
+3. **Safe Windows Ctrl+C handling:** Removed duplicate `proc.send_signal(signal.CTRL_C_EVENT)` after `KeyboardInterrupt` on Windows so Python waits cleanly up to 15s for `poly-as.exe` to flush `feeds_summary` instead of aborting itself on a second console-group interrupt.
+
+### 15.7 Failure & Recovery Matrix (All 10 Scenarios)
+
+| # | Scenario | What Happens Today | Files Remaining | Recoverable? | Rerun Safe? | Manual Intervention? |
+|---|---|---|---|---|---|---|
+| 1 | **Network disconnect during recording** | `ClobMarketWsActor` / `BinanceSpotWsActor` auto-reconnect and log `feed_health` `Disconnected`/`Ready`. If window completes, `feeds` finishes (`rc=0`); if not, `verify_capture_file` flags issues. | Finalized `.jsonl` or `.incomplete.jsonl` + `.metadata.json` + `.feeds_replay.jsonl` | Completed windows intact; `.incomplete.jsonl` stays excluded from formal paired replay | **Yes** | Inspect `stale_timeouts` / `disconnects` in metadata |
+| 2 | **Feed process (`poly-as`) exits unexpectedly** | If 0 bytes written, empty placeholder removed and `PipelineError` raised. If partial data written, `verify_capture_file` sees missing `feeds_summary` / `< requested`, archives as `.incomplete.jsonl` + metadata (`integrity_ok=False`), releases `.record.lock`, aborts batch. | `.incomplete.jsonl` + `.metadata.json` (or none if 0 bytes) | Partial file preserved (not valid for Gate M); earlier sessions untouched | **Yes** | Restart batch for remaining windows |
+| 3 | **Python process interrupted with `Ctrl+C`** | `_wait_for_interrupted_child` lets `poly-as` flush `feeds_summary` (up to 15s), archives as `.incomplete.jsonl` + metadata (`interrupted=True, integrity_ok=False`), releases `.record.lock`, exits with code 2. | `.incomplete.jsonl` + `.metadata.json` | Preserved for diagnostics; excluded from `complete_5m_windows` | **Yes** | Wait for next run; no mid-window resume |
+| 4 | **Windows terminal closes (`CTRL_CLOSE_EVENT`)** | OS terminates `python` and `poly-as` immediately without running `finally`. | Orphaned `raw/*.inprogress.jsonl` and stale `.record.lock` | Partial raw JSONL remains on disk; valid earlier sessions untouched | **Yes** (stale `.record.lock` auto-clears on dead PID) | Optionally rename/run `verify-capture` or move `.inprogress.jsonl` to `.incomplete.jsonl` |
+| 5 | **Machine reboots** | Same as terminal close; OS kills processes mid-write. | Orphaned `raw/*.inprogress.jsonl` and stale `.record.lock` | Earlier finalized sessions intact; active session truncated | **Yes** (dead PID lock auto-clears) | Clean up/archive orphaned `.inprogress.jsonl` |
+| 6 | **Session `k` finishes, session `k+1` fails** | Session `k` is already finalized in `raw/`, `metadata/`, and `collection_progress.{json,md}`. Session `k+1` aborts into `.incomplete.jsonl` and exits before `k+2`. | Valid session `1..k` `.jsonl` + failed `k+1` `.incomplete.jsonl` | Sessions `1..k` 100% preserved and replayable | **Yes** | Run `record` for remaining sessions |
+| 7 | **Recording exists, metadata/replay manifest missing** | `raw/<id>.jsonl` exists without `<id>.metadata.json` or `manifests/<id>/`. | `raw/<id>.jsonl` | **Yes:** run `verify-capture --input ...` then `paired-replay --capture ... --repeat-baseline` | **Yes** | Run `verify-capture` / `paired-replay` |
+| 8 | **Metadata exists, raw recording incomplete** | `metadata/<id>.metadata.json` has `integrity_ok=False`, raw file is `.incomplete.jsonl`, `build_progress_report` excludes it from `complete_5m_windows`, `paired-replay` refuses `.incomplete`/`.inprogress`. | `.incomplete.jsonl` + `.metadata.json` (`integrity_ok=False`) | Not usable for formal Gate M (excluded by guard) | **Yes** | None required (safely quarantined) |
+| 9 | **Same experiment command executed twice sequentially** | Reuses `experiment_identity.json` (only if `git_commit_sha` & `binary_sha256` match), allocates new timestamped capture names (`-2` if same second), records fresh non-overlapping windows, updates progress report. | All prior + new captures preserved | Fully additive | **Yes** | None |
+| 10 | **Two instances started simultaneously with same `experiment_id`** | Second process hits `acquire_record_lock` (`O_EXCL`), verifies first PID is alive, and exits immediately with `PipelineError` (rc=2) without touching files. | First session unaffected; second writes nothing | No conflict | **Yes** | None |
+
+### 15.8 Security & Execution Isolation (Subprocess Trace)
+
+Direct inspection of `cmd_record` (`lines 1603-1704`) and `verify_capture_file` (`lines 540-556`) confirms:
+
+- `cmd_record` **only** spawns:
+  1. `poly-as.exe feeds --discover --windows <N> --jsonl <inprogress_path>`
+  2. `poly-as.exe feeds --replay <path> [--replay-out <feeds_replay.jsonl>]`
+- It **never** invokes `lifecycle`, `exec`, `sandbox`, `trace`, or any strategy/execution subcommand. Baseline and Candidate replay run only when `paired-replay` is explicitly invoked.
+- `assert_no_dotenv` blocks `.env` presence; `build_safe_env` strips all `POLY_*`, `POLYMARKET_*`, `SIGNER_*`, `CLOB_*`, `RELAYER_*`, `CHAINLINK_*`, `NEX_*`, `GAMMA_*`, `AMOY_*`, `PMDATA_*`, and all 29 engine override env vars, forcing `EXECUTION_MODE=paper`, `DRY_RUN=true`, `POLYBOLT_ENABLED=false`.
+- `assert_not_holdout_or_dev_path` blocks `logs/captures/`, Holdout `#22`, and Holdout `#24`–`#26`.
+
+### 15.9 Remaining Operational Risks
+
+1. **Disk capacity:** Each 15-window capture is ~1.5–2.5 GB; `400–500` windows require **~45–80 GB** free disk space (plus replay JSONL logs if retained).
+2. **Orphaned `.inprogress.jsonl` after abrupt kill/reboot:** Requires manual archival or `verify-capture` inspection; `paired-replay` already refuses `.inprogress` files.
+3. **Post-capture double verification overhead:** `verify_capture_file` scans each multi-GB JSONL file twice (before and after promotion), adding ~1–3 minutes between sessions.
+4. **No unattended auto-retry:** Any transient failure stops the remaining sessions in that batch so the operator can inspect the cause before restarting.
+5. **Host clock drift:** `poly-as` aborts if host clock offset exceeds `1000ms`; keep Windows Time (`w32time`) synced across multi-day runs.
+
+### 15.10 Recommended Next Command & Launch Verdict
+
+**READY TO RUN THE FIRST COLLECTION BATCH**
+
+Exact PowerShell command to launch the first controlled collection batch (do not run automatically during audit):
+
+```powershell
+$env:PYTHONDONTWRITEBYTECODE="1"
+python -B scripts/forward_test_pipeline.py record --experiment-id fwd-20261127-cand_b_v1 --windows 15 --sessions 4 --gap-secs 300
+```
