@@ -1,0 +1,1705 @@
+#!/usr/bin/env python3
+"""Hardened forward-testing capture, verification, paired-replay, and reporting pipeline.
+
+Implements Option B (record once with `poly-as feeds --discover`, replay twice with
+`poly-as lifecycle --source replay`) inside an isolated `logs/forward-testing/<experiment_id>/`
+directory tree while keeping Development captures (`logs/captures/`) and locked Holdout
+captures (#22, #24-#26) strictly untouched.
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import time
+from typing import Any
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_OUT_ROOT = REPO_ROOT / "logs" / "forward-testing"
+DEFAULT_DEBUG_BINARY = REPO_ROOT / "target" / "debug" / (
+    "poly-as.exe" if sys.platform == "win32" else "poly-as"
+)
+DEV_CAPTURES_DIR = REPO_ROOT / "logs" / "captures"
+
+HOLDOUT_FORBIDDEN_STEMS = frozenset(
+    {
+        "26-11_07-40-00Z_1h15m_15w",
+        "26-11_19-25-00Z_1h14m59s_15w",
+        "26-11_21-05-00Z_1h14m59s_15w",
+        "26-11_22-45-00Z_1h14m59s_15w",
+    }
+)
+HOLDOUT_FORBIDDEN_MARKERS = (
+    "07-40-00Z",
+    "19-25-00Z",
+    "21-05-00Z",
+    "22-45-00Z",
+)
+
+SENSITIVE_ENV_PREFIXES = (
+    "POLY_",
+    "POLYMARKET_",
+    "SIGNER_",
+    "CLOB_",
+    "RELAYER_",
+    "CHAINLINK_",
+    "NEX_",
+    "GAMMA_",
+    "AMOY_",
+    "PMDATA_",
+)
+
+ENGINE_OVERRIDE_ENV_KEYS = frozenset(
+    {
+        "EXECUTION_MODE",
+        "DRY_RUN",
+        "GASLESS_RELAYER_ENABLED",
+        "POLYBOLT_ENABLED",
+        "ENGINE_GAMMA",
+        "MAX_NOTIONAL_PER_LEG_USD",
+        "BASE_ORDER_SIZE_SHARES",
+        "MIN_COMBINED_SPREAD_USD",
+        "MIN_SPREAD_TICKS",
+        "MAX_COMBINED_BID_USD",
+        "HYSTERESIS_TICK_BUFFER",
+        "VARIANCE_MODE",
+        "KAPPA_MODE",
+        "SG_MODE",
+        "INCLUDE_VARIANCE_SPREAD",
+        "ENFORCE_FEE_FLOOR",
+        "MAX_CROSS_TICK_LOSS_MICRO",
+        "MAX_ENTRY_PROB",
+        "MAX_ENTRY_PRICE",
+        "LEAD_LAG_CANCEL_THRESHOLD",
+        "LEAD_LAG_WINDOW_MS",
+        "LEAD_LAG_COOLDOWN_MS",
+        "LEAD_LAG_DIRECTIONAL",
+        "HEDGE_SKEW_MULT",
+        "CAP_TIER1_REDUCING_TO_DELTA",
+        "TIER1_HEDGE_TRIGGER_PRICE",
+        "ENTRY_OPEN_DELAY_SECS",
+        "ENTRY_CUTOFF_SECS",
+        "CLOCK_DRIFT_MAX_MS",
+    }
+)
+
+FORBIDDEN_ARTIFACT_KEYS = (
+    "proxy_address",
+    "signer_address",
+    "relayer_address",
+    "signer_secret_key",
+    "clob_api_key",
+    "clob_api_secret",
+    "clob_api_passphrase",
+    "relayer_api_key",
+    "chainlink_api_key",
+    "polymarket_private_key",
+)
+
+FROZEN_CANDIDATE_SETTINGS = {
+    "enabled": True,
+    "mode": "admit-cancel",
+    "spread_threshold_micro": 30_000,
+    "flow_window_ms": 5_000,
+}
+
+FROZEN_BASELINE_SETTINGS = {
+    "enabled": False,
+    "mode": None,
+    "spread_threshold_micro": None,
+    "flow_window_ms": 5_000,
+}
+
+REQUIRED_ENTRY_GATE_FIELDS = (
+    "market_slug",
+    "evaluated",
+    "activated",
+    "spread_micro",
+    "trailing_signed_flow_micro",
+    "eval_ts_ms",
+    "outcome",
+    "is_flat",
+    "entry_suppressed",
+    "resting_quote_canceled",
+    "mode",
+    "threshold_spread_micro",
+    "flow_window_ms",
+)
+
+REQUIRED_ORDER_LIFECYCLE_FIELDS = (
+    "market_slug",
+    "event_kind",
+    "sim_id",
+    "outcome",
+    "side",
+    "price_micro",
+    "size_micro",
+    "submitted_at_ms",
+    "ack_at_ms",
+    "cancel_requested_at_ms",
+    "cancel_ack_at_ms",
+    "cancel_latency_ms",
+    "queue_depth_state",
+    "volume_ahead_micro",
+)
+
+REQUIRED_FILL_TELEMETRY_FIELDS = (
+    "is_partial_fill",
+    "order_original_size_micro",
+    "order_remaining_size_micro",
+    "queue_depth_state",
+    "volume_ahead_at_submit_micro",
+)
+
+PROFILING_LATENCY_FIELDS = frozenset({"pricing_latency", "risk_latency", "total_latency"})
+
+EXPERIMENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$")
+FIVE_SHARES_MICRO = 5_000_000
+MICRO_PER_USD = 1_000_000
+
+
+class PipelineError(RuntimeError):
+    """Fail-closed operational or validation error in the forward-testing pipeline."""
+
+
+@dataclass(frozen=True)
+class ExperimentDirs:
+    root: Path
+    raw: Path
+    metadata: Path
+    manifests: Path
+    reports: Path
+
+
+def validate_experiment_id(experiment_id: str) -> str:
+    if not EXPERIMENT_ID_RE.match(experiment_id):
+        raise PipelineError(
+            f"Invalid experiment_id {experiment_id!r}: expected 2-64 chars of [A-Za-z0-9._-]"
+        )
+    if ".." in experiment_id:
+        raise PipelineError(f"Path traversal in experiment_id: {experiment_id!r}")
+    return experiment_id
+
+
+def is_within_dir(base_dir: Path, target: Path) -> bool:
+    try:
+        target.resolve(strict=False).relative_to(base_dir.resolve(strict=False))
+        return True
+    except ValueError:
+        return False
+
+
+def assert_not_holdout_or_dev_path(path: Path, *, allow_inprogress: bool = False) -> Path:
+    resolved = path.resolve(strict=False)
+    name = resolved.name
+    stem = resolved.stem
+    lowered = name.lower()
+
+    if is_within_dir(DEV_CAPTURES_DIR, resolved):
+        raise PipelineError(
+            f"Refusing path inside Development/Holdout captures directory {DEV_CAPTURES_DIR}: {resolved}"
+        )
+    if not allow_inprogress and (".inprogress" in lowered or ".incomplete" in lowered):
+        raise PipelineError(f"Refusing in-progress/incomplete capture for replay: {resolved}")
+    for forbidden in HOLDOUT_FORBIDDEN_STEMS:
+        if forbidden in name or forbidden == stem:
+            raise PipelineError(f"Holdout capture explicitly forbidden: {resolved}")
+    for marker in HOLDOUT_FORBIDDEN_MARKERS:
+        if marker in name:
+            raise PipelineError(f"Holdout marker {marker!r} forbidden in path: {resolved}")
+    return resolved
+
+
+def prepare_experiment_dirs(out_root: Path, experiment_id: str) -> ExperimentDirs:
+    validate_experiment_id(experiment_id)
+    resolved_root = out_root.resolve(strict=False)
+    if is_within_dir(DEV_CAPTURES_DIR, resolved_root):
+        raise PipelineError(f"Output root cannot be inside {DEV_CAPTURES_DIR}")
+    exp_root = resolved_root / experiment_id
+    dirs = ExperimentDirs(
+        root=exp_root,
+        raw=exp_root / "raw",
+        metadata=exp_root / "metadata",
+        manifests=exp_root / "manifests",
+        reports=exp_root / "reports",
+    )
+    for d in (dirs.raw, dirs.metadata, dirs.manifests, dirs.reports):
+        d.mkdir(parents=True, exist_ok=True)
+    return dirs
+
+
+def assert_no_dotenv(cwd: Path = REPO_ROOT) -> None:
+    dotenv_path = cwd / ".env"
+    if dotenv_path.exists():
+        raise PipelineError(
+            f"Refusing to run with {dotenv_path} present: EngineConfig::from_env() reads .env "
+            "automatically. Move or clear .env before running controlled experiments."
+        )
+
+
+def build_safe_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
+    src = os.environ if base_env is None else base_env
+    cleaned: dict[str, str] = {}
+    for k, v in src.items():
+        upper = k.upper()
+        if any(upper.startswith(prefix) for prefix in SENSITIVE_ENV_PREFIXES):
+            continue
+        if upper in ENGINE_OVERRIDE_ENV_KEYS:
+            continue
+        cleaned[k] = v
+    cleaned["EXECUTION_MODE"] = "paper"
+    cleaned["DRY_RUN"] = "true"
+    cleaned["POLYBOLT_ENABLED"] = "false"
+    return cleaned
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        while True:
+            chunk = fh.read(64 * 1024)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def write_immutable_json(path: Path, payload: Any) -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw = json.dumps(payload, indent=2).encode("utf-8") + b"\n"
+    try:
+        fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    except FileExistsError as exc:
+        raise PipelineError(f"Refusing to overwrite immutable artifact: {path}") from exc
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(raw)
+        fh.flush()
+    return sha256_bytes(raw)
+
+
+def resolve_git_state(cwd: Path = REPO_ROOT) -> tuple[str, bool]:
+    sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    dirty = bool(
+        subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    )
+    return sha, dirty
+
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def utc_now_stamp() -> str:
+    return datetime.now(timezone.utc).strftime("%d-%m_%H-%M-%SZ")
+
+
+def format_duration_compact(seconds: float) -> str:
+    total = max(1, int(round(seconds)))
+    hours = total // 3600
+    mins = (total % 3600) // 60
+    secs = total % 60
+    out = []
+    if hours > 0:
+        out.append(f"{hours}h")
+    if mins > 0:
+        out.append(f"{mins}m")
+    if secs > 0 or (not hours and not mins):
+        out.append(f"{secs}s")
+    return "".join(out)
+
+
+def reserve_unique_path(directory: Path, base_name: str, ext: str) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    for idx in range(1, 10_000):
+        suffix = "" if idx == 1 else f"-{idx}"
+        candidate = directory / f"{base_name}{suffix}{ext}"
+        try:
+            fd = os.open(str(candidate), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+            os.close(fd)
+            return candidate
+        except FileExistsError:
+            continue
+    raise PipelineError(f"Exhausted unique filename suffixes for {base_name}{ext} in {directory}")
+
+
+def promote_capture_file(src_path: Path, directory: Path, base_name: str, ext: str) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    for idx in range(1, 10_000):
+        suffix = "" if idx == 1 else f"-{idx}"
+        dst = directory / f"{base_name}{suffix}{ext}"
+        try:
+            os.link(str(src_path), str(dst))
+            src_path.unlink()
+            return dst
+        except FileExistsError:
+            continue
+        except OSError:
+            if dst.exists():
+                continue
+            src_path.replace(dst)
+            return dst
+    raise PipelineError(f"Exhausted unique capture filename suffixes for {base_name}{ext}")
+
+
+def ensure_or_verify_experiment_identity(
+    dirs: ExperimentDirs,
+    experiment_id: str,
+    binary: Path,
+    *,
+    cwd: Path = REPO_ROOT,
+) -> dict[str, Any]:
+    if not binary.is_file():
+        raise PipelineError(f"Binary not found: {binary}")
+    git_sha, git_dirty = resolve_git_state(cwd)
+    if git_dirty:
+        raise PipelineError(
+            "Working tree has uncommitted changes (`git status --porcelain` is non-empty). "
+            "Commit or clean before running a formal or smoke experiment."
+        )
+    binary_sha = sha256_file(binary)
+    identity_path = dirs.metadata / "experiment_identity.json"
+    if identity_path.exists():
+        existing = json.loads(identity_path.read_text(encoding="utf-8"))
+        mismatches = []
+        if existing.get("experiment_id") != experiment_id:
+            mismatches.append(f"experiment_id: {existing.get('experiment_id')} != {experiment_id}")
+        if existing.get("git_commit_sha") != git_sha:
+            mismatches.append(f"git_commit_sha: {existing.get('git_commit_sha')} != {git_sha}")
+        if existing.get("binary_sha256") != binary_sha:
+            mismatches.append(f"binary_sha256: {existing.get('binary_sha256')} != {binary_sha}")
+        if mismatches:
+            raise PipelineError(
+                f"Experiment identity mismatch for `{experiment_id}` (refusing to mix versions): "
+                + "; ".join(mismatches)
+            )
+        return existing
+
+    identity = {
+        "schema_version": 1,
+        "experiment_id": experiment_id,
+        "created_utc": utc_now_iso(),
+        "git_commit_sha": git_sha,
+        "git_dirty": False,
+        "binary_path": str(binary),
+        "binary_sha256": binary_sha,
+        "runtime_mode": "option_b_feeds_discover_paired_replay",
+        "market_data_source": "polymarket_clob_ws+binance_spot_ws+gamma_discovery",
+        "feed_health_policy": (
+            "organic(poly_stale=3000ms,binance_stale=2000ms,binance_required=true,replay_clock=true)"
+        ),
+        "simulator_version": "fifo-v2-full-depth-conservative-unknown",
+        "baseline_config": "Config #6 (DEFAULTS.json)",
+        "candidate_config": "cand_b_admit_cancel (frozen)",
+        "candidate_settings": FROZEN_CANDIDATE_SETTINGS,
+    }
+    write_immutable_json(identity_path, identity)
+    return identity
+
+
+def build_baseline_cli_args(input_path: Path, jsonl_path: Path) -> list[str]:
+    return [
+        "lifecycle",
+        "--source",
+        "replay",
+        "--input",
+        str(input_path),
+        "--jsonl",
+        str(jsonl_path),
+        "--display",
+        "stream",
+        "--v-max",
+        "50",
+        "--base-size",
+        "20",
+        "--latency-ms",
+        "40",
+        "--queue-decay",
+        "conservative",
+        "--gamma",
+        "0.12",
+        "--include-variance-spread",
+        "true",
+        "--min-spread-ticks",
+        "1",
+        "--max-combined-bid-micro",
+        "980000",
+        "--max-cross-tick-loss-micro",
+        "80000",
+        "--max-entry-prob",
+        "0.8",
+        "--max-entry-price",
+        "0.65",
+        "--lead-lag-threshold",
+        "0.015",
+        "--lead-lag-window-ms",
+        "1000",
+        "--lead-lag-cooldown-ms",
+        "1000",
+        "--lead-lag-directional",
+        "true",
+        "--hedge-skew-mult",
+        "1",
+        "--cap-tier1-hedge",
+        "true",
+        "--tier1-hedge-trigger-price",
+        "off",
+        "--entry-open-delay-secs",
+        "15",
+        "--entry-cutoff-secs",
+        "120",
+        "--source-filter",
+        "all",
+        "--min-book-quality",
+        "any",
+    ]
+
+
+def build_candidate_cli_args(input_path: Path, jsonl_path: Path) -> list[str]:
+    return [
+        *build_baseline_cli_args(input_path, jsonl_path),
+        "--exp-entry-toxic-spread-micro",
+        str(FROZEN_CANDIDATE_SETTINGS["spread_threshold_micro"]),
+        "--exp-entry-toxic-flow-window-ms",
+        str(FROZEN_CANDIDATE_SETTINGS["flow_window_ms"]),
+        "--exp-entry-toxic-mode",
+        str(FROZEN_CANDIDATE_SETTINGS["mode"]),
+    ]
+
+
+def scan_object_for_secrets(obj: Any, source_label: str) -> list[str]:
+    findings: list[str] = []
+
+    def _walk(node: Any, path: str) -> None:
+        if isinstance(node, dict):
+            for k, v in node.items():
+                key_lower = str(k).lower()
+                if any(bad in key_lower for bad in FORBIDDEN_ARTIFACT_KEYS):
+                    if v is not None and v != "":
+                        findings.append(f"{source_label}:{path}.{k} contains sensitive key")
+                _walk(v, f"{path}.{k}")
+        elif isinstance(node, list):
+            for idx, item in enumerate(node):
+                _walk(item, f"{path}[{idx}]")
+
+    _walk(obj, "$")
+    return findings
+
+
+def load_existing_metadata(dirs: ExperimentDirs) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    if not dirs.metadata.is_dir():
+        return records
+    for path in sorted(dirs.metadata.glob("*.metadata.json")):
+        records.append(json.loads(path.read_text(encoding="utf-8")))
+    return records
+
+
+def verify_capture_file(
+    capture_path: Path,
+    *,
+    binary: Path,
+    feeds_replay_out: Path | None = None,
+    existing_metadata: list[dict[str, Any]] | None = None,
+    cwd: Path = REPO_ROOT,
+) -> dict[str, Any]:
+    resolved = assert_not_holdout_or_dev_path(capture_path, allow_inprogress=True)
+    if not resolved.is_file():
+        raise PipelineError(f"Capture file does not exist: {resolved}")
+
+    assert_no_dotenv(cwd)
+    safe_env = build_safe_env()
+
+    if feeds_replay_out is not None:
+        if feeds_replay_out.exists():
+            raise PipelineError(f"Refusing to overwrite existing feeds replay report: {feeds_replay_out}")
+        feeds_replay_out.parent.mkdir(parents=True, exist_ok=True)
+        cmd = [str(binary), "feeds", "--replay", str(resolved), "--replay-out", str(feeds_replay_out)]
+    else:
+        cmd = [str(binary), "feeds", "--replay", str(resolved)]
+
+    proc = subprocess.run(
+        cmd,
+        cwd=cwd,
+        env=safe_env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    feeds_replay_ok = proc.returncode == 0
+    feeds_replay_report: dict[str, Any] | None = None
+    if feeds_replay_out is not None and feeds_replay_out.is_file():
+        for line in feeds_replay_out.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                feeds_replay_report = json.loads(line).get("payload")
+
+    event_counts: Counter[str] = Counter()
+    discovered_markets: list[dict[str, Any]] = []
+    clock_syncs: list[dict[str, Any]] = []
+    feed_health_events: list[dict[str, Any]] = []
+    feeds_summary: dict[str, Any] | None = None
+    first_ts_ms: int | None = None
+    last_ts_ms: int | None = None
+    prev_mono_ns: int | None = None
+    outer_non_monotonic = 0
+    invalid_lines = 0
+
+    with resolved.open("r", encoding="utf-8") as fh:
+        for raw_line in fh:
+            line = raw_line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:
+                invalid_lines += 1
+                continue
+            ts_ms = int(rec["ts_unix_ms"])
+            mono_ns = int(rec["mono_ns"])
+            ev = str(rec["event"])
+            payload = rec.get("payload") or {}
+            event_counts[ev] += 1
+            if first_ts_ms is None:
+                first_ts_ms = ts_ms
+            last_ts_ms = ts_ms
+            if prev_mono_ns is not None and mono_ns < prev_mono_ns:
+                outer_non_monotonic += 1
+            prev_mono_ns = mono_ns
+
+            if ev == "market_discovered":
+                discovered_markets.append(payload)
+            elif ev == "clock_sync":
+                clock_syncs.append(payload)
+            elif ev == "feed_health":
+                feed_health_events.append(payload)
+            elif ev == "feeds_summary":
+                feeds_summary = payload
+
+    capture_sha256 = sha256_file(resolved)
+    byte_size = resolved.stat().st_size
+
+    window_slugs = [str(m.get("slug", "")) for m in discovered_markets]
+    utc_days = sorted(
+        {
+            datetime.fromtimestamp(int(m["start_ts_ms"]) / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
+            for m in discovered_markets
+            if m.get("start_ts_ms") is not None
+        }
+    )
+
+    summary_windows = list((feeds_summary or {}).get("windows") or [])
+    observed_windows = int((feeds_summary or {}).get("observed_windows", len(discovered_markets)))
+    completed_windows = int((feeds_summary or {}).get("completed_windows", 0))
+    incomplete_windows = int((feeds_summary or {}).get("incomplete_windows", observed_windows))
+    shutdown_reason = str((feeds_summary or {}).get("shutdown_reason", "missing_feeds_summary"))
+
+    clock_drift_exceeded = any(bool(cs.get("drift_exceeded", False)) for cs in clock_syncs)
+    health_summary = (feeds_summary or {}).get("health") or {}
+    clob_stats = (feeds_summary or {}).get("clob_stats") or {}
+    binance_stats = (feeds_summary or {}).get("binance_stats") or {}
+    ring_overflows = int(health_summary.get("ring_overflows", 0))
+    stale_timeouts = int(health_summary.get("stale_timeouts", 0))
+    disconnects = int(health_summary.get("disconnects", 0))
+
+    duplicate_of: list[str] = []
+    overlaps_with: list[dict[str, Any]] = []
+    if existing_metadata:
+        cur_slug_set = set(window_slugs)
+        for prior in existing_metadata:
+            prior_id = str(prior.get("capture_id", ""))
+            if prior.get("capture_sha256") == capture_sha256:
+                duplicate_of.append(prior_id)
+            prior_slugs = set(prior.get("window_slugs") or [])
+            shared_slugs = sorted(cur_slug_set & prior_slugs)
+            if shared_slugs:
+                overlaps_with.append({"capture_id": prior_id, "shared_slugs": shared_slugs})
+
+    has_poly_ready = any(
+        isinstance(h, dict) and "Ready" in h and (h["Ready"] or {}).get("feed") == "PolymarketClob"
+        for h in feed_health_events
+    )
+    has_bin_ready = any(
+        isinstance(h, dict) and "Ready" in h and (h["Ready"] or {}).get("feed") == "BinanceSpot"
+        for h in feed_health_events
+    )
+
+    issues: list[str] = []
+    if invalid_lines > 0:
+        issues.append(f"invalid_json_lines={invalid_lines}")
+    if not feeds_replay_ok:
+        issues.append(f"feeds_replay_failed(rc={proc.returncode})")
+    if feeds_summary is None:
+        issues.append("missing_feeds_summary")
+    if outer_non_monotonic > 0:
+        issues.append(f"outer_non_monotonic={outer_non_monotonic}")
+    if clock_drift_exceeded:
+        issues.append("clock_drift_exceeded")
+    if not discovered_markets:
+        issues.append("zero_markets_discovered")
+    if not has_poly_ready or not has_bin_ready:
+        issues.append(f"feed_ready_missing(poly={has_poly_ready},binance={has_bin_ready})")
+    if ring_overflows > 0:
+        issues.append(f"ring_overflows={ring_overflows}")
+    if duplicate_of:
+        issues.append(f"duplicate_sha256_of={duplicate_of}")
+    if overlaps_with:
+        issues.append(f"overlapping_windows={overlaps_with}")
+
+    return {
+        "schema_version": 1,
+        "capture_id": resolved.stem,
+        "capture_path": str(resolved),
+        "capture_sha256": capture_sha256,
+        "byte_size": byte_size,
+        "verified_utc": utc_now_iso(),
+        "start_ts_ms": first_ts_ms,
+        "end_ts_ms": last_ts_ms,
+        "start_utc": (
+            datetime.fromtimestamp(first_ts_ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            if first_ts_ms is not None
+            else None
+        ),
+        "end_utc": (
+            datetime.fromtimestamp(last_ts_ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            if last_ts_ms is not None
+            else None
+        ),
+        "utc_days": utc_days,
+        "window_slugs": window_slugs,
+        "requested_windows": (feeds_summary or {}).get("requested_windows"),
+        "observed_windows": observed_windows,
+        "completed_windows": completed_windows,
+        "incomplete_windows": incomplete_windows,
+        "shutdown_reason": shutdown_reason,
+        "windows": summary_windows,
+        "event_counts": dict(sorted(event_counts.items())),
+        "total_lines": sum(event_counts.values()),
+        "invalid_lines": invalid_lines,
+        "outer_non_monotonic": outer_non_monotonic,
+        "feeds_replay_ok": feeds_replay_ok,
+        "feeds_replay_report": feeds_replay_report,
+        "feeds_replay_stderr_tail": proc.stderr[-800:] if not feeds_replay_ok else "",
+        "clock_syncs": clock_syncs,
+        "clock_drift_exceeded": clock_drift_exceeded,
+        "feed_health_events_count": len(feed_health_events),
+        "feed_health_ready": {"polymarket_clob": has_poly_ready, "binance_spot": has_bin_ready},
+        "health_summary": health_summary,
+        "clob_stats": clob_stats,
+        "binance_stats": binance_stats,
+        "ring_overflows": ring_overflows,
+        "stale_timeouts": stale_timeouts,
+        "disconnects": disconnects,
+        "duplicate_of": duplicate_of,
+        "overlaps_with": overlaps_with,
+        "integrity_ok": len(issues) == 0,
+        "issues": issues,
+    }
+
+
+def compare_paired_manifests(baseline: dict[str, Any], candidate: dict[str, Any]) -> list[str]:
+    """Mirror `experiment_manifest.rs::compare_paired_manifests` plus strict candidate checks."""
+    mismatches: list[str] = []
+    if baseline.get("git_commit_sha") != candidate.get("git_commit_sha"):
+        mismatches.append(
+            f"git_commit_sha mismatch: {baseline.get('git_commit_sha')} != {candidate.get('git_commit_sha')}"
+        )
+    if baseline.get("git_dirty") or candidate.get("git_dirty"):
+        mismatches.append(
+            f"git_dirty flagged: baseline={baseline.get('git_dirty')}, candidate={candidate.get('git_dirty')}"
+        )
+    if baseline.get("binary_sha256") != candidate.get("binary_sha256"):
+        mismatches.append("binary_sha256 mismatch")
+    if baseline.get("runtime_mode") != candidate.get("runtime_mode"):
+        mismatches.append(
+            f"runtime_mode mismatch: {baseline.get('runtime_mode')} != {candidate.get('runtime_mode')}"
+        )
+    if baseline.get("dataset_or_session_id") != candidate.get("dataset_or_session_id"):
+        mismatches.append("dataset_or_session_id mismatch")
+    if baseline.get("input_capture_sha256") != candidate.get("input_capture_sha256"):
+        mismatches.append("input_capture_sha256 mismatch")
+    if baseline.get("simulator_config_sha256") != candidate.get("simulator_config_sha256"):
+        mismatches.append("simulator_config_sha256 mismatch")
+    if baseline.get("strategy_config_sha256") != candidate.get("strategy_config_sha256"):
+        mismatches.append("strategy_config_sha256 mismatch")
+    if baseline.get("feed_health_policy") != candidate.get("feed_health_policy"):
+        mismatches.append("feed_health_policy mismatch")
+    if baseline.get("queue_model_version") != candidate.get("queue_model_version"):
+        mismatches.append("queue_model_version mismatch")
+    if baseline.get("latency_model") != candidate.get("latency_model"):
+        mismatches.append("latency_model mismatch")
+    if baseline.get("fee_config") != candidate.get("fee_config"):
+        mismatches.append("fee_config mismatch")
+
+    if baseline.get("candidate_settings") != FROZEN_BASELINE_SETTINGS:
+        mismatches.append(
+            f"baseline candidate_settings unexpected: {baseline.get('candidate_settings')}"
+        )
+    if candidate.get("candidate_settings") != FROZEN_CANDIDATE_SETTINGS:
+        mismatches.append(
+            f"candidate candidate_settings mismatch: {candidate.get('candidate_settings')} != {FROZEN_CANDIDATE_SETTINGS}"
+        )
+    return mismatches
+
+
+def verify_finalization_integrity(
+    manifest_path: Path,
+    finalization_path: Path,
+    output_jsonl_path: Path,
+) -> tuple[list[str], dict[str, Any], dict[str, Any]]:
+    """Mirror `experiment_manifest.rs::verify_finalization_integrity`."""
+    manifest_bytes = manifest_path.read_bytes()
+    manifest = json.loads(manifest_bytes.decode("utf-8"))
+    actual_manifest_sha = sha256_bytes(manifest_bytes)
+
+    fin_bytes = finalization_path.read_bytes()
+    fin = json.loads(fin_bytes.decode("utf-8"))
+
+    actual_output_sha = sha256_file(output_jsonl_path)
+    errors: list[str] = []
+    if fin.get("experiment_id") != manifest.get("experiment_id"):
+        errors.append(
+            f"experiment_id mismatch: {manifest.get('experiment_id')} != {fin.get('experiment_id')}"
+        )
+    if fin.get("manifest_sha256") != actual_manifest_sha:
+        errors.append("manifest_sha256 mismatch")
+    if fin.get("output_jsonl_sha256") != actual_output_sha:
+        errors.append("output_jsonl_sha256 mismatch")
+    if not fin.get("reconciliation_ok") or fin.get("reconciliation_diff_micro") != 0:
+        errors.append(
+            f"reconciliation failed: ok={fin.get('reconciliation_ok')}, diff={fin.get('reconciliation_diff_micro')}"
+        )
+    if not fin.get("session_valid") or fin.get("invalidation_reasons"):
+        errors.append(
+            f"session invalid: valid={fin.get('session_valid')}, reasons={fin.get('invalidation_reasons')}"
+        )
+    return errors, manifest, fin
+
+
+def parse_and_reconcile_lifecycle_jsonl(jsonl_path: Path, label: str) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = []
+    event_counts: Counter[str] = Counter()
+    windows: list[dict[str, Any]] = []
+    merges: list[dict[str, Any]] = []
+    fills: list[dict[str, Any]] = []
+    entry_gates: list[dict[str, Any]] = []
+    order_lifecycles: list[dict[str, Any]] = []
+    flattens: list[dict[str, Any]] = []
+    flattens_unfilled: list[dict[str, Any]] = []
+    order_actions: list[dict[str, Any]] = []
+    summaries: list[dict[str, Any]] = []
+
+    with jsonl_path.open("r", encoding="utf-8") as fh:
+        for line_no, raw in enumerate(fh, 1):
+            stripped = raw.strip()
+            if not stripped:
+                continue
+            try:
+                rec = json.loads(stripped)
+            except json.JSONDecodeError as exc:
+                raise PipelineError(f"[{label}] invalid JSON on line {line_no}: {exc}") from exc
+            rows.append(rec)
+            ev = str(rec.get("event"))
+            payload = rec.get("payload") or {}
+            event_counts[ev] += 1
+            if ev == "window_end":
+                windows.append(payload)
+            elif ev == "merge":
+                merges.append(payload)
+            elif ev == "fill":
+                fills.append(payload)
+            elif ev == "entry_gate":
+                entry_gates.append(payload)
+            elif ev == "order_lifecycle":
+                order_lifecycles.append(payload)
+            elif ev == "flatten":
+                flattens.append(payload)
+            elif ev == "flatten_unfilled":
+                flattens_unfilled.append(payload)
+            elif ev == "order_action":
+                order_actions.append(payload)
+            elif ev == "summary":
+                summaries.append(payload)
+
+    if len(summaries) != 1:
+        raise PipelineError(f"[{label}] expected 1 summary event, got {len(summaries)}")
+    if not windows:
+        raise PipelineError(f"[{label}] expected >=1 window_end event, got 0")
+
+    summary = summaries[0]
+    win_net = sum(int(w["net_pnl_micro"]) for w in windows)
+    win_real = sum(int(w["realized_pnl_micro"]) for w in windows)
+    win_unreal = sum(int(w["unrealized_pnl_micro"]) for w in windows)
+    win_incomplete_mtm = sum(int(w["incomplete_window_mtm_pnl_micro"]) for w in windows)
+    win_settle = sum(int(w["settlement_pnl_delta_micro"]) for w in windows)
+    win_fills = sum(int(w["fills_count"]) for w in windows)
+    win_merges = sum(int(w["merges_count"]) for w in windows)
+    win_flattens = sum(int(w["flattens_executed"]) for w in windows)
+    win_fees = sum(int(w["fees_paid_micro"]) for w in windows)
+    win_rebate = sum(int(w["estimated_rebate_micro"]) for w in windows)
+    win_gate_evals = sum(int(w["entry_gate_evals"]) for w in windows)
+    win_gate_acts = sum(int(w["entry_gate_activations"]) for w in windows)
+    win_gate_sups = sum(int(w["entry_gate_suppressions"]) for w in windows)
+    win_gate_cancels = sum(int(w["entry_gate_cancels"]) for w in windows)
+    win_complete_count = sum(1 for w in windows if w.get("complete"))
+    win_incomplete_count = sum(1 for w in windows if not w.get("complete"))
+    win_dust_sum = sum(int(w["residual_dust_shares_micro"]) for w in windows)
+    win_stranded_sum = sum(int(w["residual_stranded_shares_micro"]) for w in windows)
+
+    merge_gain_sum = sum(int(m["realized_gain_micro"]) for m in merges)
+    pos_merge = sum(int(m["realized_gain_micro"]) for m in merges if int(m["realized_gain_micro"]) > 0)
+    neg_merge = sum(int(m["realized_gain_micro"]) for m in merges if int(m["realized_gain_micro"]) < 0)
+
+    checks = [
+        ("net_pnl_micro", win_net, int(summary["net_pnl_micro"])),
+        ("realized_pnl_micro", win_real, int(summary["realized_pnl_micro"])),
+        ("unrealized_pnl_micro", win_unreal, int(summary["unrealized_pnl_micro"])),
+        (
+            "realized_plus_unrealized_vs_net",
+            int(summary["realized_pnl_micro"]) + int(summary["unrealized_pnl_micro"]),
+            int(summary["net_pnl_micro"]),
+        ),
+        (
+            "incomplete_window_mtm_pnl_micro",
+            win_incomplete_mtm,
+            int(summary["incomplete_window_mtm_pnl_micro"]),
+        ),
+        ("settlement_pnl_micro", win_settle, int(summary["settlement_pnl_micro"])),
+        ("fills_count_win", win_fills, int(summary["fills_count"])),
+        ("fills_count_events", len(fills), int(summary["fills_count"])),
+        (
+            "partial_plus_full_fills",
+            int(summary["partial_fills_count"]) + int(summary["full_fills_count"]),
+            int(summary["fills_count"]),
+        ),
+        ("merges_count_win", win_merges, int(summary["merges_count"])),
+        ("merges_count_events", len(merges), int(summary["merges_count"])),
+        ("total_merge_gain_micro", merge_gain_sum, int(summary["total_merge_gain_micro"])),
+        ("positive_merge_gain_micro", pos_merge, int(summary["positive_merge_gain_micro"])),
+        ("negative_merge_loss_micro", abs(neg_merge), int(summary["negative_merge_loss_micro"])),
+        ("flattens_executed", win_flattens, int(summary["flattens_executed"])),
+        ("fees_paid_micro", win_fees, int(summary["fees_paid_micro"])),
+        ("estimated_rebate_micro", win_rebate, int(summary["estimated_rebate_micro"])),
+        ("windows_total", len(windows), int(summary["windows_total"])),
+        ("windows_complete", win_complete_count, int(summary["windows_complete"])),
+        ("windows_incomplete", win_incomplete_count, int(summary["windows_incomplete"])),
+        ("residual_dust_shares_micro", win_dust_sum, int(summary["residual_dust_shares_micro"])),
+        (
+            "residual_stranded_shares_micro",
+            win_stranded_sum,
+            int(summary["residual_stranded_shares_micro"]),
+        ),
+        ("entry_gate_evals", win_gate_evals, int(summary["entry_gate_evals"])),
+        ("entry_gate_activations", win_gate_acts, int(summary["entry_gate_activations"])),
+        ("entry_gate_suppressions", win_gate_sups, int(summary["entry_gate_suppressions"])),
+        ("entry_gate_cancels", win_gate_cancels, int(summary["entry_gate_cancels"])),
+        ("reconciliation_diff_micro", int(summary["reconciliation_diff_micro"]), 0),
+        ("out_of_order_events", int(summary["out_of_order_events"]), 0),
+    ]
+    reconciliation_errors = [f"{name}: {lhs} != {rhs}" for name, lhs, rhs in checks if lhs != rhs]
+
+    # Verify strict realized vs incomplete-window MTM separation
+    for w in windows:
+        if w.get("complete") and int(w["incomplete_window_mtm_pnl_micro"]) != 0:
+            reconciliation_errors.append(
+                f"complete window {w.get('market_slug')} has nonzero incomplete_window_mtm_pnl_micro"
+            )
+        if not w.get("complete") and int(w["incomplete_window_mtm_pnl_micro"]) != int(
+            w["unrealized_pnl_micro"]
+        ):
+            reconciliation_errors.append(
+                f"incomplete window {w.get('market_slug')} incomplete_window_mtm_pnl_micro != unrealized_pnl_micro"
+            )
+
+    if win_incomplete_count == 0 and int(summary["incomplete_window_mtm_pnl_micro"]) != 0:
+        reconciliation_errors.append(
+            f"zero incomplete windows yet incomplete_window_mtm_pnl_micro={summary['incomplete_window_mtm_pnl_micro']}"
+        )
+
+    # Verify fill telemetry fields
+    fill_telemetry_errors: list[str] = []
+    partial_from_events = 0
+    for idx, f in enumerate(fills):
+        missing = [k for k in REQUIRED_FILL_TELEMETRY_FIELDS if k not in f]
+        if missing:
+            fill_telemetry_errors.append(f"fill[{idx}] missing {missing}")
+        elif f.get("is_partial_fill"):
+            partial_from_events += 1
+    if partial_from_events != int(summary["partial_fills_count"]):
+        fill_telemetry_errors.append(
+            f"partial_fills_count mismatch: events={partial_from_events} != summary={summary['partial_fills_count']}"
+        )
+
+    # Verify order_lifecycle telemetry fields
+    lifecycle_errors: list[str] = []
+    lifecycle_kinds: Counter[str] = Counter()
+    cancel_latencies: list[int] = []
+    for idx, ol in enumerate(order_lifecycles):
+        missing = [k for k in REQUIRED_ORDER_LIFECYCLE_FIELDS if k not in ol]
+        if missing:
+            lifecycle_errors.append(f"order_lifecycle[{idx}] missing {missing}")
+        kind = str(ol.get("event_kind", ""))
+        lifecycle_kinds[kind] += 1
+        if kind == "cancel_ack" and ol.get("cancel_latency_ms") is not None:
+            cancel_latencies.append(int(ol["cancel_latency_ms"]))
+
+    if int(summary["orders_submitted"]) + int(summary["orders_replaced"]) > 0 and lifecycle_kinds["submitted"] == 0:
+        lifecycle_errors.append("orders submitted/replaced > 0 but zero order_lifecycle submitted events")
+    if int(summary["cancel_latency_samples"]) != len(cancel_latencies):
+        lifecycle_errors.append(
+            f"cancel_latency_samples mismatch: summary={summary['cancel_latency_samples']} != events={len(cancel_latencies)}"
+        )
+
+    return {
+        "label": label,
+        "rows": rows,
+        "event_counts": dict(sorted(event_counts.items())),
+        "summary": summary,
+        "windows": windows,
+        "merges": merges,
+        "fills": fills,
+        "entry_gates": entry_gates,
+        "order_lifecycles": order_lifecycles,
+        "lifecycle_kinds": dict(sorted(lifecycle_kinds.items())),
+        "flattens": flattens,
+        "flattens_unfilled": flattens_unfilled,
+        "order_actions": order_actions,
+        "reconciliation_errors": reconciliation_errors,
+        "fill_telemetry_errors": fill_telemetry_errors,
+        "lifecycle_errors": lifecycle_errors,
+    }
+
+
+def _strip_profiling_latencies(record: dict[str, Any]) -> dict[str, Any]:
+    if record.get("event") != "summary":
+        return record
+    cloned = dict(record)
+    payload = dict(record.get("payload") or {})
+    for field in PROFILING_LATENCY_FIELDS:
+        payload.pop(field, None)
+    cloned["payload"] = payload
+    return cloned
+
+
+def verify_deterministic_repeat(run1_rows: list[dict[str, Any]], run2_rows: list[dict[str, Any]]) -> list[str]:
+    errors: list[str] = []
+    if len(run1_rows) != len(run2_rows):
+        errors.append(f"line count mismatch: run1={len(run1_rows)} vs run2={len(run2_rows)}")
+        return errors
+    for idx, (r1, r2) in enumerate(zip(run1_rows, run2_rows), 1):
+        c1 = _strip_profiling_latencies(r1)
+        c2 = _strip_profiling_latencies(r2)
+        if c1 != c2:
+            errors.append(f"line {idx} ({r1.get('event')}) differs between baseline runs")
+            if len(errors) >= 10:
+                break
+    return errors
+
+
+def inspect_candidate_telemetry(parsed: dict[str, Any]) -> dict[str, Any]:
+    summary = parsed["summary"]
+    gates = parsed["entry_gates"]
+    errors: list[str] = []
+
+    for idx, g in enumerate(gates):
+        missing = [k for k in REQUIRED_ENTRY_GATE_FIELDS if k not in g]
+        if missing:
+            errors.append(f"entry_gate[{idx}] missing {missing}")
+        if g.get("mode") != FROZEN_CANDIDATE_SETTINGS["mode"]:
+            errors.append(f"entry_gate[{idx}] unexpected mode={g.get('mode')}")
+        if g.get("threshold_spread_micro") != FROZEN_CANDIDATE_SETTINGS["spread_threshold_micro"]:
+            errors.append(f"entry_gate[{idx}] unexpected threshold={g.get('threshold_spread_micro')}")
+        if g.get("flow_window_ms") != FROZEN_CANDIDATE_SETTINGS["flow_window_ms"]:
+            errors.append(f"entry_gate[{idx}] unexpected flow_window_ms={g.get('flow_window_ms')}")
+
+    spreads = [int(g["spread_micro"]) for g in gates if g.get("spread_micro") is not None]
+    flows = [int(g["trailing_signed_flow_micro"]) for g in gates if g.get("trailing_signed_flow_micro") is not None]
+    wide_spreads = sum(1 for s in spreads if s >= FROZEN_CANDIDATE_SETTINGS["spread_threshold_micro"])
+    positive_flows = sum(1 for f in flows if f > 0)
+    both_while_flat = sum(
+        1
+        for g in gates
+        if g.get("is_flat")
+        and g.get("spread_micro") is not None
+        and int(g["spread_micro"]) >= FROZEN_CANDIDATE_SETTINGS["spread_threshold_micro"]
+        and int(g.get("trailing_signed_flow_micro", 0)) > 0
+    )
+
+    evals = int(summary["entry_gate_evals"])
+    acts = int(summary["entry_gate_activations"])
+    sups = int(summary["entry_gate_suppressions"])
+    cancels = int(summary["entry_gate_cancels"])
+    if evals == 0:
+        errors.append("entry_gate_evals == 0 in candidate summary")
+
+    return {
+        "ok": len(errors) == 0,
+        "errors": errors,
+        "entry_gate_events_emitted": len(gates),
+        "entry_gate_evals": evals,
+        "entry_gate_activations": acts,
+        "entry_gate_suppressions": sups,
+        "entry_gate_cancels": cancels,
+        "spread_samples": len(spreads),
+        "spread_min_micro": min(spreads) if spreads else None,
+        "spread_max_micro": max(spreads) if spreads else None,
+        "spread_ge_30000_events": wide_spreads,
+        "positive_adverse_flow_events": positive_flows,
+        "flat_and_both_conditions_events": both_while_flat,
+        "zero_activation_explanation": (
+            "Candidate gate evaluated every eligible tick; zero activations occurred because "
+            "spread >= $0.03 and positive adverse trailing flow (Sell - Buy > 0) while flat did not "
+            "co-occur during this short market sample."
+            if acts == 0 and len(errors) == 0
+            else None
+        ),
+    }
+
+
+def _sidecar_paths(jsonl_path: Path) -> tuple[Path, Path]:
+    return jsonl_path.with_suffix(".manifest.json"), jsonl_path.with_suffix(".finalization.json")
+
+
+def run_replay_variant(
+    *,
+    binary: Path,
+    capture_path: Path,
+    out_jsonl: Path,
+    variant: str,
+    cwd: Path = REPO_ROOT,
+) -> dict[str, Any]:
+    manifest_path, fin_path = _sidecar_paths(out_jsonl)
+    for p in (out_jsonl, manifest_path, fin_path):
+        if p.exists():
+            raise PipelineError(f"Refusing to overwrite existing replay artifact: {p}")
+
+    assert_no_dotenv(cwd)
+    safe_env = build_safe_env()
+    if variant == "baseline":
+        cli_args = build_baseline_cli_args(capture_path, out_jsonl)
+    elif variant == "candidate":
+        cli_args = build_candidate_cli_args(capture_path, out_jsonl)
+    else:
+        raise PipelineError(f"Unknown variant: {variant}")
+
+    t0 = time.perf_counter()
+    proc = subprocess.run(
+        [str(binary), *cli_args],
+        cwd=cwd,
+        env=safe_env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    elapsed_s = round(time.perf_counter() - t0, 3)
+    if proc.returncode != 0:
+        raise PipelineError(
+            f"{variant} replay failed (rc={proc.returncode}):\n"
+            f"STDOUT tail:\n{proc.stdout[-1500:]}\nSTDERR tail:\n{proc.stderr[-1500:]}"
+        )
+
+    fin_errors, manifest, fin = verify_finalization_integrity(manifest_path, fin_path, out_jsonl)
+    parsed = parse_and_reconcile_lifecycle_jsonl(out_jsonl, variant)
+    return {
+        "variant": variant,
+        "elapsed_secs": elapsed_s,
+        "jsonl_path": str(out_jsonl),
+        "manifest_path": str(manifest_path),
+        "finalization_path": str(fin_path),
+        "manifest": manifest,
+        "finalization": fin,
+        "finalization_errors": fin_errors,
+        "parsed": parsed,
+    }
+
+
+def verify_paired_replay_bundle(
+    *,
+    capture_path: Path,
+    baseline1: dict[str, Any],
+    candidate: dict[str, Any],
+    baseline2: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    capture_sha = sha256_file(capture_path)
+    runs = [("baseline_run1", baseline1), ("candidate_run1", candidate)]
+    if baseline2 is not None:
+        runs.append(("baseline_run2", baseline2))
+
+    errors: list[str] = []
+    manifest_checks: dict[str, Any] = {}
+
+    for name, run in runs:
+        if run["finalization_errors"]:
+            errors.extend(f"{name}.finalization: {e}" for e in run["finalization_errors"])
+        parsed = run["parsed"]
+        if parsed["reconciliation_errors"]:
+            errors.extend(f"{name}.reconciliation: {e}" for e in parsed["reconciliation_errors"])
+        if parsed["fill_telemetry_errors"]:
+            errors.extend(f"{name}.fill_telemetry: {e}" for e in parsed["fill_telemetry_errors"])
+        if parsed["lifecycle_errors"]:
+            errors.extend(f"{name}.order_lifecycle: {e}" for e in parsed["lifecycle_errors"])
+        if run["manifest"].get("input_capture_sha256") != capture_sha:
+            errors.append(
+                f"{name}.input_capture_sha256 != raw capture sha256 ({run['manifest'].get('input_capture_sha256')} != {capture_sha})"
+            )
+        errors.extend(scan_object_for_secrets(run["manifest"], f"{name}.manifest"))
+        errors.extend(scan_object_for_secrets(run["finalization"], f"{name}.finalization"))
+
+    paired_mismatches = compare_paired_manifests(baseline1["manifest"], candidate["manifest"])
+    errors.extend(f"paired_manifest: {m}" for m in paired_mismatches)
+    manifest_checks["baseline_vs_candidate_mismatches"] = paired_mismatches
+
+    if baseline2 is not None:
+        repeat_manifest_mismatches = [
+            m
+            for m in compare_paired_manifests(
+                baseline1["manifest"],
+                {**baseline2["manifest"], "candidate_settings": FROZEN_CANDIDATE_SETTINGS},
+            )
+            if "candidate_settings" not in m
+        ]
+        if baseline1["manifest"].get("candidate_settings") != baseline2["manifest"].get(
+            "candidate_settings"
+        ):
+            repeat_manifest_mismatches.append("baseline1 vs baseline2 candidate_settings mismatch")
+        errors.extend(f"repeat_manifest: {m}" for m in repeat_manifest_mismatches)
+        manifest_checks["baseline1_vs_baseline2_mismatches"] = repeat_manifest_mismatches
+
+        repeat_diffs = verify_deterministic_repeat(
+            baseline1["parsed"]["rows"], baseline2["parsed"]["rows"]
+        )
+        errors.extend(f"baseline_repeat: {d}" for d in repeat_diffs)
+    else:
+        repeat_diffs = []
+
+    base_ticks = int(baseline1["parsed"]["summary"]["ticks_evaluated"])
+    cand_ticks = int(candidate["parsed"]["summary"]["ticks_evaluated"])
+    base_slugs = [w.get("market_slug") for w in baseline1["parsed"]["windows"]]
+    cand_slugs = [w.get("market_slug") for w in candidate["parsed"]["windows"]]
+    if base_ticks != cand_ticks:
+        errors.append(f"ticks_evaluated mismatch: baseline={base_ticks} != candidate={cand_ticks}")
+    if base_slugs != cand_slugs:
+        errors.append(f"window slug sequence mismatch: baseline={base_slugs} != candidate={cand_slugs}")
+
+    cand_telemetry = inspect_candidate_telemetry(candidate["parsed"])
+    if not cand_telemetry["ok"]:
+        errors.extend(f"candidate_telemetry: {e}" for e in cand_telemetry["errors"])
+
+    return {
+        "schema_version": 1,
+        "verified_utc": utc_now_iso(),
+        "capture_id": capture_path.stem,
+        "capture_path": str(capture_path),
+        "capture_sha256": capture_sha,
+        "all_passed": len(errors) == 0,
+        "errors": errors,
+        "paired_input_and_ordering": {
+            "capture_sha256_all_match": all(
+                r["manifest"].get("input_capture_sha256") == capture_sha for _, r in runs
+            ),
+            "ticks_evaluated_baseline": base_ticks,
+            "ticks_evaluated_candidate": cand_ticks,
+            "window_slugs_baseline": base_slugs,
+            "window_slugs_candidate": cand_slugs,
+            "out_of_order_events": {
+                name: int(r["parsed"]["summary"]["out_of_order_events"]) for name, r in runs
+            },
+        },
+        "manifest_checks": manifest_checks,
+        "deterministic_baseline_repeat": {
+            "executed": baseline2 is not None,
+            "identical": len(repeat_diffs) == 0 if baseline2 is not None else None,
+            "compared_events": len(baseline1["parsed"]["rows"]),
+            "diffs": repeat_diffs,
+        },
+        "candidate_telemetry": cand_telemetry,
+        "runs": {
+            name: {
+                "experiment_id": r["manifest"]["experiment_id"],
+                "elapsed_secs": r["elapsed_secs"],
+                "jsonl_path": r["jsonl_path"],
+                "manifest_path": r["manifest_path"],
+                "finalization_path": r["finalization_path"],
+                "manifest": r["manifest"],
+                "finalization": r["finalization"],
+                "event_counts": r["parsed"]["event_counts"],
+                "lifecycle_kinds": r["parsed"]["lifecycle_kinds"],
+                "summary": r["parsed"]["summary"],
+            }
+            for name, r in runs
+        },
+    }
+
+
+def _compute_clustered_se(values: list[float]) -> float | None:
+    n = len(values)
+    if n < 2:
+        return None
+    mean = sum(values) / n
+    var = sum((x - mean) ** 2 for x in values) / (n - 1)
+    return math.sqrt(var / n)
+
+
+def build_progress_report(
+    dirs: ExperimentDirs,
+    *,
+    include_performance: bool = False,
+) -> dict[str, Any]:
+    identity_path = dirs.metadata / "experiment_identity.json"
+    identity = json.loads(identity_path.read_text(encoding="utf-8")) if identity_path.is_file() else None
+    captures = load_existing_metadata(dirs)
+
+    sha_counts: Counter[str] = Counter(str(c.get("capture_sha256", "")) for c in captures)
+    slug_to_caps: dict[str, list[str]] = {}
+    distinct_days: set[str] = set()
+    complete_windows = 0
+    incomplete_windows = 0
+    feed_interruptions = 0
+    data_quality_failures = 0
+
+    for cap in captures:
+        cid = str(cap.get("capture_id", ""))
+        for day in cap.get("utc_days") or []:
+            distinct_days.add(str(day))
+        for slug in cap.get("window_slugs") or []:
+            slug_to_caps.setdefault(str(slug), []).append(cid)
+        complete_windows += int(cap.get("completed_windows", 0))
+        incomplete_windows += int(cap.get("incomplete_windows", 0))
+        feed_interruptions += int(cap.get("stale_timeouts", 0)) + int(cap.get("disconnects", 0))
+        if not cap.get("integrity_ok"):
+            data_quality_failures += 1
+
+    duplicate_shas = {sha: cnt for sha, cnt in sha_counts.items() if sha and cnt > 1}
+    overlapping_slugs = {slug: cids for slug, cids in slug_to_caps.items() if len(cids) > 1}
+
+    verifications: list[dict[str, Any]] = []
+    gate_evals_total = 0
+    gate_activations_total = 0
+    gate_suppressions_total = 0
+    gate_cancels_total = 0
+    paired_passed = 0
+
+    for vpath in sorted(dirs.reports.glob("*.paired_verification.json")):
+        vdata = json.loads(vpath.read_text(encoding="utf-8"))
+        verifications.append(vdata)
+        if vdata.get("all_passed"):
+            paired_passed += 1
+        ct = vdata.get("candidate_telemetry") or {}
+        gate_evals_total += int(ct.get("entry_gate_evals", 0))
+        gate_activations_total += int(ct.get("entry_gate_activations", 0))
+        gate_suppressions_total += int(ct.get("entry_gate_suppressions", 0))
+        gate_cancels_total += int(ct.get("entry_gate_cancels", 0))
+
+    performance_summary: dict[str, Any] | None = None
+    if include_performance:
+        verified_only = [v for v in verifications if v.get("all_passed")]
+        if not verified_only:
+            raise PipelineError(
+                "Refusing --include-performance: zero sessions have passed paired verification."
+            )
+        per_capture_rows: list[dict[str, Any]] = []
+        complete_window_deltas: list[int] = []
+        incomplete_mtm_base = 0
+        incomplete_mtm_cand = 0
+        cum_base_realized = 0
+        cum_cand_realized = 0
+        peak_cand = 0
+        max_dd_cand = 0
+
+        for v in verified_only:
+            base_path = Path(v["runs"]["baseline_run1"]["jsonl_path"])
+            cand_path = Path(v["runs"]["candidate_run1"]["jsonl_path"])
+            base_parsed = parse_and_reconcile_lifecycle_jsonl(base_path, "baseline")
+            cand_parsed = parse_and_reconcile_lifecycle_jsonl(cand_path, "candidate")
+            b_sum = base_parsed["summary"]
+            c_sum = cand_parsed["summary"]
+
+            b_real = sum(int(w["realized_pnl_micro"]) for w in base_parsed["windows"] if w.get("complete"))
+            c_real = sum(int(w["realized_pnl_micro"]) for w in cand_parsed["windows"] if w.get("complete"))
+            incomplete_mtm_base += int(b_sum["incomplete_window_mtm_pnl_micro"])
+            incomplete_mtm_cand += int(c_sum["incomplete_window_mtm_pnl_micro"])
+
+            for bw, cw in zip(base_parsed["windows"], cand_parsed["windows"]):
+                if bw.get("complete") and cw.get("complete"):
+                    complete_window_deltas.append(
+                        int(cw["realized_pnl_micro"]) - int(bw["realized_pnl_micro"])
+                    )
+                    cum_cand_realized += int(cw["realized_pnl_micro"])
+                    cum_base_realized += int(bw["realized_pnl_micro"])
+                    peak_cand = max(peak_cand, cum_cand_realized)
+                    max_dd_cand = max(max_dd_cand, peak_cand - cum_cand_realized)
+
+            per_capture_rows.append(
+                {
+                    "capture_id": v["capture_id"],
+                    "complete_windows": sum(1 for w in cand_parsed["windows"] if w.get("complete")),
+                    "baseline_realized_micro": b_real,
+                    "candidate_realized_micro": c_real,
+                    "paired_realized_diff_micro": c_real - b_real,
+                    "candidate_merge_gain_micro": int(c_sum["total_merge_gain_micro"]),
+                    "candidate_settlement_micro": int(c_sum["settlement_pnl_micro"]),
+                    "candidate_fills": int(c_sum["fills_count"]),
+                    "candidate_partial_fills": int(c_sum["partial_fills_count"]),
+                    "candidate_stranded_shares_micro": int(c_sum["residual_stranded_shares_micro"]),
+                    "candidate_dust_shares_micro": int(c_sum["residual_dust_shares_micro"]),
+                }
+            )
+
+        cap_diffs_usd = [r["paired_realized_diff_micro"] / MICRO_PER_USD for r in per_capture_rows]
+        performance_summary = {
+            "verified_sessions_included": len(verified_only),
+            "paired_realized_diff_micro": sum(r["paired_realized_diff_micro"] for r in per_capture_rows),
+            "incomplete_window_mtm_baseline_micro": incomplete_mtm_base,
+            "incomplete_window_mtm_candidate_micro": incomplete_mtm_cand,
+            "worst_complete_window_delta_micro": min(complete_window_deltas) if complete_window_deltas else 0,
+            "candidate_max_drawdown_micro": max_dd_cand,
+            "per_capture_mean_diff_usd": sum(cap_diffs_usd) / len(cap_diffs_usd),
+            "per_capture_clustered_se_usd": _compute_clustered_se(cap_diffs_usd),
+            "per_capture": per_capture_rows,
+        }
+
+    return {
+        "schema_version": 1,
+        "generated_utc": utc_now_iso(),
+        "experiment_id": dirs.root.name,
+        "identity": identity,
+        "totals": {
+            "total_recordings": len(captures),
+            "distinct_captures": len({c.get("capture_sha256") for c in captures if c.get("capture_sha256")}),
+            "complete_5m_windows": complete_windows,
+            "incomplete_5m_windows": incomplete_windows,
+            "distinct_utc_days": len(distinct_days),
+            "utc_days_list": sorted(distinct_days),
+            "duplicate_captures": len(duplicate_shas),
+            "overlapping_window_slugs": len(overlapping_slugs),
+            "feed_health_interruptions": feed_interruptions,
+            "data_quality_failures": data_quality_failures,
+            "paired_verifications_total": len(verifications),
+            "paired_verifications_passed": paired_passed,
+            "candidate_gate_evals": gate_evals_total,
+            "candidate_gate_activations": gate_activations_total,
+            "candidate_gate_suppressions": gate_suppressions_total,
+            "candidate_gate_cancels": gate_cancels_total,
+        },
+        "targets": {
+            "mechanism_confirmation_min_windows": 400,
+            "mechanism_confirmation_max_windows": 500,
+            "mechanism_confirmation_min_utc_days": 7,
+            "full_power_windows_estimate": "1500-3000 (not proven at 400-500)",
+        },
+        "duplicate_shas": duplicate_shas,
+        "overlapping_slugs": overlapping_slugs,
+        "performance": performance_summary,
+    }
+
+
+def render_progress_markdown(report: dict[str, Any]) -> str:
+    t = report["totals"]
+    lines = [
+        f"# Forward-Testing Collection Progress — `{report['experiment_id']}`",
+        "",
+        f"Generated UTC: `{report['generated_utc']}`",
+        "",
+        "| Metric | Value | Target / Notes |",
+        "|---|---|---|",
+        f"| Total recordings | {t['total_recordings']} | Distinct captures: {t['distinct_captures']} |",
+        f"| Complete 5m windows | {t['complete_5m_windows']} | Mechanism bar: 400–500 (80% power: 1,500–3,000) |",
+        f"| Incomplete windows | {t['incomplete_5m_windows']} | Excluded from realized PnL |",
+        f"| Distinct UTC days | {t['distinct_utc_days']} | Target: 7–10 UTC days |",
+        f"| Duplicate captures | {t['duplicate_captures']} | Must be 0 |",
+        f"| Overlapping window slugs | {t['overlapping_window_slugs']} | Must be 0 |",
+        f"| Feed-health interruptions | {t['feed_health_interruptions']} | Stale + disconnect events |",
+        f"| Data-quality failures | {t['data_quality_failures']} | Must be 0 for inclusion |",
+        f"| Paired verifications passed | {t['paired_verifications_passed']}/{t['paired_verifications_total']} | Manifest + accounting + repeat |",
+        f"| Candidate gate activations | {t['candidate_gate_activations']} | Evals: {t['candidate_gate_evals']}, Cancels: {t['candidate_gate_cancels']} |",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def write_or_refresh_progress_reports(
+    dirs: ExperimentDirs,
+    *,
+    include_performance: bool = False,
+) -> dict[str, Any]:
+    report = build_progress_report(dirs, include_performance=include_performance)
+    (dirs.reports / "collection_progress.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
+    (dirs.reports / "collection_progress.md").write_text(
+        render_progress_markdown(report), encoding="utf-8"
+    )
+    return report
+
+
+def cmd_record(args: argparse.Namespace) -> int:
+    if args.windows < 1:
+        raise PipelineError("--windows must be >= 1")
+    if args.sessions < 1:
+        raise PipelineError("--sessions must be >= 1")
+
+    dirs = prepare_experiment_dirs(args.out_root, args.experiment_id)
+    assert_no_dotenv(REPO_ROOT)
+    ensure_or_verify_experiment_identity(dirs, args.experiment_id, args.binary, cwd=REPO_ROOT)
+    safe_env = build_safe_env()
+
+    for session_idx in range(1, args.sessions + 1):
+        stamp = utc_now_stamp()
+        base_stem = f"{stamp}_{args.windows}w"
+        inprogress_path = reserve_unique_path(dirs.raw, base_stem, ".inprogress.jsonl")
+        inprogress_path.unlink()  # `feeds --discover` creates the file itself via JsonlWriter::create.
+
+        cmd = [
+            str(args.binary),
+            "feeds",
+            "--discover",
+            "--windows",
+            str(args.windows),
+            "--jsonl",
+            str(inprogress_path),
+        ]
+        print(
+            f"[record] Session {session_idx}/{args.sessions}: writing to {inprogress_path}",
+            flush=True,
+        )
+        t0 = time.monotonic()
+        proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=safe_env)
+        interrupted = False
+        try:
+            rc = proc.wait()
+        except KeyboardInterrupt:
+            interrupted = True
+            print("\n[record] Interrupt received; forwarding to poly-as for clean flush...", flush=True)
+            if sys.platform == "win32":
+                proc.send_signal(signal.CTRL_C_EVENT)
+            else:
+                proc.send_signal(signal.SIGINT)
+            rc = proc.wait(timeout=15)
+
+        elapsed_s = time.monotonic() - t0
+        if not inprogress_path.exists():
+            raise PipelineError(
+                f"Expected capture file was not created (rc={rc}): {inprogress_path}"
+            )
+
+        existing_meta = load_existing_metadata(dirs)
+        probe = verify_capture_file(
+            inprogress_path,
+            binary=args.binary,
+            feeds_replay_out=None,
+            existing_metadata=existing_meta,
+            cwd=REPO_ROOT,
+        )
+        obs_w = max(1, int(probe["observed_windows"]))
+        dur_label = format_duration_compact(elapsed_s)
+        final_stem = f"{stamp}_{dur_label}_{obs_w}w"
+        clean_final = rc == 0 and not interrupted and probe["integrity_ok"]
+        ext = ".jsonl" if clean_final else ".incomplete.jsonl"
+        final_path = promote_capture_file(inprogress_path, dirs.raw, final_stem, ext)
+
+        replay_out = reserve_unique_path(dirs.metadata, final_path.stem, ".feeds_replay.jsonl")
+        replay_out.unlink()
+        metadata = verify_capture_file(
+            final_path,
+            binary=args.binary,
+            feeds_replay_out=replay_out,
+            existing_metadata=existing_meta,
+            cwd=REPO_ROOT,
+        )
+        metadata["session_index"] = session_idx
+        metadata["record_exit_code"] = rc
+        metadata["interrupted"] = interrupted
+        metadata_path = dirs.metadata / f"{final_path.stem}.metadata.json"
+        write_immutable_json(metadata_path, metadata)
+        write_or_refresh_progress_reports(dirs, include_performance=False)
+
+        print(
+            f"[record] Finalized {final_path.name} | observed={metadata['observed_windows']} "
+            f"complete={metadata['completed_windows']} incomplete={metadata['incomplete_windows']} "
+            f"integrity_ok={metadata['integrity_ok']}",
+            flush=True,
+        )
+        if not clean_final:
+            raise PipelineError(
+                f"Capture did not finalize cleanly (rc={rc}, interrupted={interrupted}, issues={metadata['issues']})"
+            )
+
+        if session_idx < args.sessions and args.gap_secs > 0:
+            print(f"[record] Sleeping {args.gap_secs}s before next session...", flush=True)
+            time.sleep(args.gap_secs)
+
+    return 0
+
+
+def cmd_verify_capture(args: argparse.Namespace) -> int:
+    dirs = prepare_experiment_dirs(args.out_root, args.experiment_id)
+    capture_path = assert_not_holdout_or_dev_path(args.input, allow_inprogress=True)
+    ensure_or_verify_experiment_identity(dirs, args.experiment_id, args.binary, cwd=REPO_ROOT)
+
+    existing_meta = [
+        m for m in load_existing_metadata(dirs) if m.get("capture_id") != capture_path.stem
+    ]
+    replay_out = reserve_unique_path(dirs.metadata, capture_path.stem, ".feeds_replay.jsonl")
+    replay_out.unlink()
+    metadata = verify_capture_file(
+        capture_path,
+        binary=args.binary,
+        feeds_replay_out=replay_out,
+        existing_metadata=existing_meta,
+        cwd=REPO_ROOT,
+    )
+    meta_path = dirs.metadata / f"{capture_path.stem}.metadata.json"
+    if not meta_path.exists():
+        write_immutable_json(meta_path, metadata)
+    write_or_refresh_progress_reports(dirs, include_performance=False)
+    print(json.dumps(metadata, indent=2))
+    return 0 if metadata["integrity_ok"] else 1
+
+
+def cmd_paired_replay(args: argparse.Namespace) -> int:
+    dirs = prepare_experiment_dirs(args.out_root, args.experiment_id)
+    capture_path = assert_not_holdout_or_dev_path(args.capture, allow_inprogress=False)
+    if not capture_path.is_file():
+        raise PipelineError(f"Capture file not found: {capture_path}")
+    ensure_or_verify_experiment_identity(dirs, args.experiment_id, args.binary, cwd=REPO_ROOT)
+
+    cap_dir = dirs.manifests / capture_path.stem
+    cap_dir.mkdir(parents=True, exist_ok=True)
+
+    baseline1 = run_replay_variant(
+        binary=args.binary,
+        capture_path=capture_path,
+        out_jsonl=cap_dir / "baseline_run1.jsonl",
+        variant="baseline",
+        cwd=REPO_ROOT,
+    )
+    candidate = run_replay_variant(
+        binary=args.binary,
+        capture_path=capture_path,
+        out_jsonl=cap_dir / "candidate_run1.jsonl",
+        variant="candidate",
+        cwd=REPO_ROOT,
+    )
+    baseline2 = (
+        run_replay_variant(
+            binary=args.binary,
+            capture_path=capture_path,
+            out_jsonl=cap_dir / "baseline_run2.jsonl",
+            variant="baseline",
+            cwd=REPO_ROOT,
+        )
+        if args.repeat_baseline
+        else None
+    )
+
+    verification = verify_paired_replay_bundle(
+        capture_path=capture_path,
+        baseline1=baseline1,
+        candidate=candidate,
+        baseline2=baseline2,
+    )
+    report_path = dirs.reports / f"{capture_path.stem}.paired_verification.json"
+    write_immutable_json(report_path, verification)
+    write_or_refresh_progress_reports(dirs, include_performance=False)
+
+    print(
+        f"[paired-replay] {capture_path.stem} | all_passed={verification['all_passed']} | "
+        f"report={report_path}",
+        flush=True,
+    )
+    if not verification["all_passed"]:
+        print("ERRORS:", json.dumps(verification["errors"], indent=2), file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_progress_report(args: argparse.Namespace) -> int:
+    dirs = prepare_experiment_dirs(args.out_root, args.experiment_id)
+    report = write_or_refresh_progress_reports(
+        dirs, include_performance=args.include_performance
+    )
+    print(json.dumps(report, indent=2))
+    return 0
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_rec = sub.add_parser("record", help="Record controlled live captures via `feeds --discover`.")
+    p_rec.add_argument("--experiment-id", required=True, help="Immutable experiment identifier.")
+    p_rec.add_argument("--windows", type=int, default=15, help="Complete 5m windows per session.")
+    p_rec.add_argument("--sessions", type=int, default=1, help="Number of capture sessions.")
+    p_rec.add_argument("--gap-secs", type=int, default=0, help="Pause between sessions.")
+    p_rec.add_argument("--binary", type=Path, default=DEFAULT_DEBUG_BINARY)
+    p_rec.add_argument("--out-root", type=Path, default=DEFAULT_OUT_ROOT)
+
+    p_ver = sub.add_parser("verify-capture", help="Verify a recorded capture file.")
+    p_ver.add_argument("--experiment-id", required=True)
+    p_ver.add_argument("--input", type=Path, required=True)
+    p_ver.add_argument("--binary", type=Path, default=DEFAULT_DEBUG_BINARY)
+    p_ver.add_argument("--out-root", type=Path, default=DEFAULT_OUT_ROOT)
+
+    p_rep = sub.add_parser("paired-replay", help="Run paired Baseline vs Candidate replay.")
+    p_rep.add_argument("--experiment-id", required=True)
+    p_rep.add_argument("--capture", type=Path, required=True)
+    p_rep.add_argument("--repeat-baseline", action="store_true")
+    p_rep.add_argument("--binary", type=Path, default=DEFAULT_DEBUG_BINARY)
+    p_rep.add_argument("--out-root", type=Path, default=DEFAULT_OUT_ROOT)
+
+    p_prg = sub.add_parser("progress-report", help="Generate collection progress report.")
+    p_prg.add_argument("--experiment-id", required=True)
+    p_prg.add_argument("--include-performance", action="store_true")
+    p_prg.add_argument("--out-root", type=Path, default=DEFAULT_OUT_ROOT)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "record":
+            return cmd_record(args)
+        if args.command == "verify-capture":
+            return cmd_verify_capture(args)
+        if args.command == "paired-replay":
+            return cmd_paired_replay(args)
+        if args.command == "progress-report":
+            return cmd_progress_report(args)
+        raise PipelineError(f"Unsupported command: {args.command}")
+    except PipelineError as exc:
+        print(f"PIPELINE ERROR: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
