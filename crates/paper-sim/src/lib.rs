@@ -28,7 +28,7 @@ pub mod telemetry;
 pub use accounting::{MergeEvent, PaperLedger};
 pub use error::PaperSimError;
 pub use fifo_book::{
-    FifoBrokerConfig, FifoPaperBroker, NewOrderParams, QueueDecayPolicy, SimFill, SimOrder,
-    SimOrderStatus,
+    BrokerAckEvent, FifoBrokerConfig, FifoPaperBroker, NewOrderParams, QueueDecayPolicy,
+    QueueDepthState, SimFill, SimOrder, SimOrderStatus,
 };
 pub use telemetry::{FillMarkoutProbe, SimTelemetry, TrajectorySnapshot};

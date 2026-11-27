@@ -13,7 +13,7 @@ use core_types::{
     ONE_SHARE_MICRO, OrderSide, Outcome, SharesMicro, SignedSharesMicro, TickPrecision,
 };
 use feeds::{
-    BinanceSpotEvent, BookMaintainer, DEFAULT_RING_CAPACITY, FeedHealthEvent, FeedId,
+    BinanceSpotEvent, BookMaintainer, DEFAULT_RING_CAPACITY, DepthLookup, FeedHealthEvent, FeedId,
     GammaDiscoveryClient, OracleTwapEvent, PolyMarketEvent,
 };
 use historical_data::{
@@ -25,8 +25,8 @@ use math_engine::{
     CostContext, MathPipeline, MathPipelineConfig, PipelineInput, QuoteOutput, SuppressionReason,
 };
 use paper_sim::{
-    FifoBrokerConfig, FifoPaperBroker, MergeEvent, NewOrderParams, PaperLedger, SimFill,
-    SimOrderStatus, SimTelemetry, TrajectorySnapshot,
+    BrokerAckEvent, FifoBrokerConfig, FifoPaperBroker, MergeEvent, NewOrderParams, PaperLedger,
+    QueueDepthState, SimFill, SimOrderStatus, SimTelemetry, TrajectorySnapshot,
 };
 use risk_lifecycle::{
     ActorPipelineHarness, ActorSupervisor, BreakerConfig, BreakerReason, BreakerStatus,
@@ -1186,18 +1186,16 @@ fn terminal_implied_price(book: &FixedBook<10>) -> Option<MicroUsdc> {
     }
 }
 
-fn fixed_book_depth_at(book: &FixedBook<10>, price: MicroUsdc) -> SharesMicro {
-    for lvl in book.bids_slice() {
-        if lvl.price == price {
-            return lvl.size;
-        }
-    }
-    for lvl in book.asks_slice() {
-        if lvl.price == price {
-            return lvl.size;
-        }
-    }
-    SharesMicro::ZERO
+/// Queued aggressive taker flatten waiting for simulated wire + taker delay to elapse.
+#[derive(Debug, Clone)]
+struct PendingFlattenFak {
+    outcome: Outcome,
+    side: OrderSide,
+    limit_price: MicroUsdc,
+    requested_shares: u64,
+    reason: String,
+    execute_at_ms: u64,
+    tau_secs_at_submit: u64,
 }
 
 /// Matches a simulated FAK flatten order against visible L2 levels at or better than `limit_price`.
@@ -1316,6 +1314,7 @@ struct LivePaperSimulator {
     market_resolved_flag: bool,
     epoch_settled: bool,
     pending_settlement: Option<PendingEpochSettlement>,
+    pending_flatten: Option<PendingFlattenFak>,
     epoch_num: usize,
     window_start_realized_micro: i64,
     window_start_fees_micro: u64,
@@ -1401,6 +1400,7 @@ impl LivePaperSimulator {
             market_resolved_flag: false,
             epoch_settled: false,
             pending_settlement: None,
+            pending_flatten: None,
             epoch_num: 1,
             window_start_realized_micro: 0,
             window_start_fees_micro: 0,
@@ -1585,6 +1585,7 @@ impl LivePaperSimulator {
         now_ns: u64,
         jsonl: &mut JsonlWriter,
     ) -> Result<(), Box<dyn Error>> {
+        self.advance_sim_time(now_ms, now_ns, jsonl)?;
         self.pending_feedback
             .push(RiskFeedback::PolyHeartbeat { mono_ns: now_ns });
         match ev {
@@ -1597,32 +1598,16 @@ impl LivePaperSimulator {
             } => {
                 let (applied, applied_market) = match outcome {
                     Outcome::Up => (
-                        self.book_up.apply_snapshot(
-                            book.bids_slice(),
-                            book.asks_slice(),
-                            rx_mono_ns,
-                            exch_ts_ms,
-                        ),
-                        self.market_book_up.apply_snapshot(
-                            book.bids_slice(),
-                            book.asks_slice(),
-                            rx_mono_ns,
-                            exch_ts_ms,
-                        ),
+                        self.book_up
+                            .apply_fixed_book_snapshot(&book, rx_mono_ns, exch_ts_ms),
+                        self.market_book_up
+                            .apply_fixed_book_snapshot(&book, rx_mono_ns, exch_ts_ms),
                     ),
                     Outcome::Down => (
-                        self.book_dn.apply_snapshot(
-                            book.bids_slice(),
-                            book.asks_slice(),
-                            rx_mono_ns,
-                            exch_ts_ms,
-                        ),
-                        self.market_book_dn.apply_snapshot(
-                            book.bids_slice(),
-                            book.asks_slice(),
-                            rx_mono_ns,
-                            exch_ts_ms,
-                        ),
+                        self.book_dn
+                            .apply_fixed_book_snapshot(&book, rx_mono_ns, exch_ts_ms),
+                        self.market_book_dn
+                            .apply_fixed_book_snapshot(&book, rx_mono_ns, exch_ts_ms),
                     ),
                 };
                 if let Ok(valid_market_book) = applied_market {
@@ -1636,16 +1621,33 @@ impl LivePaperSimulator {
                         Outcome::Up => self.latest_up = Some(valid_book),
                         Outcome::Down => self.latest_dn = Some(valid_book),
                     }
-                    if let Some(active) = self.broker.active_order(outcome, OrderSide::Buy) {
-                        let active_price = active.price;
-                        let depth = fixed_book_depth_at(&valid_book, active_price);
-                        self.broker.on_book_update(
-                            outcome,
-                            OrderSide::Buy,
-                            active_price,
-                            depth,
-                            now_ms,
-                        );
+                    let fillable_prices = self.broker.fillable_prices(outcome, OrderSide::Buy);
+                    let maintainer = match outcome {
+                        Outcome::Up => &self.book_up,
+                        Outcome::Down => &self.book_dn,
+                    };
+                    for active_price in fillable_prices {
+                        match maintainer.depth_at(OrderSide::Buy, active_price) {
+                            DepthLookup::Known(depth) => {
+                                self.broker.on_book_update(
+                                    outcome,
+                                    OrderSide::Buy,
+                                    active_price,
+                                    depth,
+                                    now_ms,
+                                );
+                            }
+                            DepthLookup::Zero => {
+                                self.broker.on_book_update(
+                                    outcome,
+                                    OrderSide::Buy,
+                                    active_price,
+                                    SharesMicro::ZERO,
+                                    now_ms,
+                                );
+                            }
+                            DepthLookup::Incomplete { .. } | DepthLookup::Missing => {}
+                        }
                     }
                 }
             }
@@ -1697,8 +1699,26 @@ impl LivePaperSimulator {
                     }
                 }
                 if side == OrderSide::Buy {
-                    self.broker
-                        .on_book_update(outcome, side, price, size, now_ms);
+                    let maintainer = match outcome {
+                        Outcome::Up => &self.book_up,
+                        Outcome::Down => &self.book_dn,
+                    };
+                    match maintainer.depth_at(OrderSide::Buy, price) {
+                        DepthLookup::Known(depth) => {
+                            self.broker
+                                .on_book_update(outcome, side, price, depth, now_ms);
+                        }
+                        DepthLookup::Zero => {
+                            self.broker.on_book_update(
+                                outcome,
+                                side,
+                                price,
+                                SharesMicro::ZERO,
+                                now_ms,
+                            );
+                        }
+                        DepthLookup::Incomplete { .. } | DepthLookup::Missing => {}
+                    }
                 }
             }
             PolyMarketEvent::LastTrade {
@@ -1714,9 +1734,10 @@ impl LivePaperSimulator {
                 if let Some(tracker) = self.entry_toxicity.as_mut() {
                     tracker.record_trade(now_ms, outcome, side, size.0);
                 }
-                let fills = self
+                let (fills, acks) = self
                     .broker
-                    .on_public_trade_with_side(outcome, side, price, size, now_ms);
+                    .on_public_trade_with_side_and_acks(outcome, side, price, size, now_ms);
+                self.handle_broker_acks(acks);
                 for fill in &fills {
                     self.process_fill(fill, now_ms, now_ns, jsonl)?;
                 }
@@ -1797,6 +1818,18 @@ impl LivePaperSimulator {
             order_id: fill.sim_id.to_string(),
             filled_shares: fill.filled_shares,
         });
+        if let Some(ord) = self.broker.get_order(fill.sim_id)
+            && ord.status == SimOrderStatus::Filled
+            && ord.cancel_requested_at_ms.is_some()
+            && self
+                .broker
+                .active_order(fill.outcome, OrderSide::Buy)
+                .is_none()
+        {
+            self.pending_feedback.push(RiskFeedback::OnCancelAck {
+                outcome: fill.outcome,
+            });
+        }
         Ok(())
     }
 
@@ -1981,6 +2014,227 @@ impl LivePaperSimulator {
         }
     }
 
+    fn flatten_latency_ms(&self) -> u64 {
+        let wire = self.broker.config().order_latency_ms;
+        if wire == 0 {
+            0
+        } else {
+            wire.saturating_add(self.desc.taker_delay_ms)
+        }
+    }
+
+    fn has_any_active_broker_order(&self, outcome: Outcome, side: OrderSide) -> bool {
+        self.broker
+            .orders()
+            .values()
+            .any(|o| o.outcome == outcome && o.side == side && o.status.is_active())
+    }
+
+    fn handle_broker_acks(&mut self, acks: Vec<BrokerAckEvent>) {
+        for ack in acks {
+            match ack {
+                BrokerAckEvent::CancelAck { outcome, .. } => {
+                    self.pending_feedback
+                        .push(RiskFeedback::OnCancelAck { outcome });
+                }
+                BrokerAckEvent::PlaceAck {
+                    outcome,
+                    sim_id,
+                    price,
+                    size,
+                    ..
+                } => {
+                    self.pending_feedback.push(RiskFeedback::OnPlaceAck {
+                        outcome,
+                        order_id: sim_id.to_string(),
+                        price,
+                        size,
+                    });
+                }
+            }
+        }
+    }
+
+    fn advance_sim_time(
+        &mut self,
+        now_ms: u64,
+        now_ns: u64,
+        jsonl: &mut JsonlWriter,
+    ) -> Result<(), Box<dyn Error>> {
+        let acks = self.broker.update_time_with_acks(now_ms);
+        self.handle_broker_acks(acks);
+        self.process_due_pending_flatten(now_ms, now_ns, jsonl)?;
+        let _ = self.publish_registry_snapshot();
+        Ok(())
+    }
+
+    fn process_due_pending_flatten(
+        &mut self,
+        now_ms: u64,
+        now_ns: u64,
+        jsonl: &mut JsonlWriter,
+    ) -> Result<(), Box<dyn Error>> {
+        let Some(due) = self
+            .pending_flatten
+            .as_ref()
+            .is_some_and(|pf| now_ms >= pf.execute_at_ms)
+            .then(|| self.pending_flatten.take())
+            .flatten()
+        else {
+            return Ok(());
+        };
+
+        self.stats.flatten_attempts = self.stats.flatten_attempts.saturating_add(1);
+        let book_is_crossed = match due.outcome {
+            Outcome::Up => self.book_up.is_crossed(),
+            Outcome::Down => self.book_dn.is_crossed(),
+        };
+        if book_is_crossed {
+            record_lifecycle_flatten_unfilled_jsonl(
+                jsonl,
+                now_ms,
+                now_ns,
+                &self.desc.slug,
+                due.outcome,
+                due.side,
+                due.limit_price,
+                SharesMicro(due.requested_shares),
+                "Book crossed; deferred FAK matching",
+            )?;
+            self.pending_feedback
+                .push(RiskFeedback::ClearFlattenInFlight);
+            let _ = self.publish_registry_snapshot();
+            return Ok(());
+        }
+
+        let (target_shares, opposite_shares) = match due.outcome {
+            Outcome::Up => (self.ledger.filled_up, self.ledger.filled_dn),
+            Outcome::Down => (self.ledger.filled_dn, self.ledger.filled_up),
+        };
+        let remaining_delta = target_shares.0.abs_diff(opposite_shares.0);
+        let exec_requested = due.requested_shares.min(remaining_delta);
+
+        if exec_requested == 0 {
+            self.pending_feedback
+                .push(RiskFeedback::ClearFlattenInFlight);
+            let _ = self.publish_registry_snapshot();
+            return Ok(());
+        }
+
+        let fills = match_fak_against_book(
+            self.book_ref(due.outcome),
+            due.side,
+            due.limit_price,
+            exec_requested,
+        );
+        let mut total_filled_micro = 0_u64;
+        let mut total_fee_micro = 0_u64;
+        let mut total_notional_u128 = 0_u128;
+        for &(fill_price, fill_shares) in &fills {
+            if fill_shares == 0 {
+                continue;
+            }
+            let (fee, merge_opt) = self.ledger.record_taker_flatten_with_merge(
+                due.outcome,
+                due.side,
+                fill_price,
+                SharesMicro(fill_shares),
+            )?;
+            if let Some(merge) = merge_opt {
+                self.record_merge_event(&merge, now_ms, now_ns, jsonl)?;
+            }
+            total_filled_micro = total_filled_micro.saturating_add(fill_shares);
+            total_fee_micro = total_fee_micro.saturating_add(fee.0);
+            total_notional_u128 = total_notional_u128
+                .saturating_add(u128::from(fill_price.0).saturating_mul(u128::from(fill_shares)));
+        }
+
+        if total_filled_micro > 0 {
+            self.consume_book_liquidity(due.outcome, due.side, &fills, now_ms, now_ns)?;
+            self.stats.flattens_executed = self.stats.flattens_executed.saturating_add(1);
+            self.stats.flatten_shares_filled_micro = self
+                .stats
+                .flatten_shares_filled_micro
+                .saturating_add(total_filled_micro);
+            self.update_window_max_unpaired();
+            let vwap_price =
+                MicroUsdc((total_notional_u128 / u128::from(total_filled_micro)) as u64);
+            let tau_secs = self
+                .desc
+                .expiry_ts_ms
+                .saturating_sub(now_ms)
+                .checked_div(1000)
+                .unwrap_or(due.tau_secs_at_submit);
+            print_lifecycle_flatten(
+                now_ms,
+                tau_secs,
+                self.current_tier,
+                due.outcome,
+                due.side,
+                vwap_price,
+                SharesMicro(total_filled_micro),
+                MicroUsdc(total_fee_micro),
+                &due.reason,
+            );
+            record_lifecycle_flatten_jsonl(
+                jsonl,
+                now_ms,
+                now_ns,
+                &self.desc.slug,
+                due.outcome,
+                due.side,
+                vwap_price,
+                SharesMicro(total_filled_micro),
+                SharesMicro(exec_requested),
+                total_fee_micro,
+                self.ledger.realized_pnl_micro,
+                &due.reason,
+            )?;
+        } else {
+            record_lifecycle_flatten_unfilled_jsonl(
+                jsonl,
+                now_ms,
+                now_ns,
+                &self.desc.slug,
+                due.outcome,
+                due.side,
+                due.limit_price,
+                SharesMicro(exec_requested),
+                &due.reason,
+            )?;
+        }
+
+        self.pending_feedback
+            .push(RiskFeedback::ClearFlattenInFlight);
+        let _ = self.publish_registry_snapshot();
+        Ok(())
+    }
+
+    fn cancel_pending_flatten_unfilled(
+        &mut self,
+        now_ms: u64,
+        now_ns: u64,
+        reason: &str,
+        jsonl: &mut JsonlWriter,
+    ) -> Result<(), Box<dyn Error>> {
+        if let Some(pf) = self.pending_flatten.take() {
+            record_lifecycle_flatten_unfilled_jsonl(
+                jsonl,
+                now_ms,
+                now_ns,
+                &self.desc.slug,
+                pf.outcome,
+                pf.side,
+                pf.limit_price,
+                SharesMicro(pf.requested_shares),
+                reason,
+            )?;
+            self.pending_feedback
+                .push(RiskFeedback::ClearFlattenInFlight);
+        }
+        Ok(())
+    }
+
     fn submit_broker_order(
         &mut self,
         outcome: Outcome,
@@ -1989,20 +2243,40 @@ impl LivePaperSimulator {
         now_ms: u64,
     ) -> Option<(u64, SharesMicro)> {
         let size = self.cap_order_size_for_leg(outcome, price, requested_size)?;
-        let book = self.book_ref(outcome);
-        let best_bid = book.best_bid().map(|l| l.price);
-        let best_ask = book.best_ask().map(|l| l.price);
-        let depth = fixed_book_depth_at(book, price);
-        match self.broker.submit_new(NewOrderParams {
-            outcome,
-            side: OrderSide::Buy,
-            price,
-            size,
-            now_ms,
-            current_best_bid: best_bid,
-            current_best_ask: best_ask,
-            book_depth_at_price: depth,
-        }) {
+        let maintainer = match outcome {
+            Outcome::Up => &self.book_up,
+            Outcome::Down => &self.book_dn,
+        };
+        let best_bid = maintainer
+            .best_bid()
+            .map(|l| l.price)
+            .or_else(|| self.book_ref(outcome).best_bid().map(|l| l.price));
+        let best_ask = maintainer
+            .best_ask()
+            .map(|l| l.price)
+            .or_else(|| self.book_ref(outcome).best_ask().map(|l| l.price));
+        let (depth, queue_depth_state) = match maintainer.depth_at(OrderSide::Buy, price) {
+            DepthLookup::Known(sz) => (sz, QueueDepthState::Known),
+            DepthLookup::Zero => (SharesMicro::ZERO, QueueDepthState::Zero),
+            DepthLookup::Incomplete { visible_depth } => (
+                visible_depth.unwrap_or(SharesMicro::ZERO),
+                QueueDepthState::Incomplete,
+            ),
+            DepthLookup::Missing => (SharesMicro::ZERO, QueueDepthState::Missing),
+        };
+        match self.broker.submit_new_with_depth_state(
+            NewOrderParams {
+                outcome,
+                side: OrderSide::Buy,
+                price,
+                size,
+                now_ms,
+                current_best_bid: best_bid,
+                current_best_ask: best_ask,
+                book_depth_at_price: depth,
+            },
+            queue_depth_state,
+        ) {
             Ok(sim_id) => Some((sim_id, size)),
             Err(_) => None,
         }
@@ -2148,21 +2422,30 @@ impl LivePaperSimulator {
                         },
                         jsonl,
                     )?;
-                    self.pending_feedback.push(RiskFeedback::OnCancelAck {
-                        outcome: Outcome::Up,
-                    });
-                    self.pending_feedback.push(RiskFeedback::OnCancelAck {
-                        outcome: Outcome::Down,
-                    });
+                    for outcome in [Outcome::Up, Outcome::Down] {
+                        if !self.has_any_active_broker_order(outcome, OrderSide::Buy) {
+                            self.pending_feedback
+                                .push(RiskFeedback::OnCancelAck { outcome });
+                        }
+                    }
                 }
                 ExecutionCommand::Cancel {
                     outcome, order_id, ..
                 } => {
-                    if self.cancel_leg_order(outcome, &order_id, now_ms) {
+                    let canceled_now = if self.cancel_leg_order(outcome, &order_id, now_ms) {
                         self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
+                        order_id
+                            .parse::<u64>()
+                            .ok()
+                            .and_then(|id| self.broker.get_order(id))
+                            .is_some_and(|o| o.status == SimOrderStatus::Cancelled)
+                    } else {
+                        !self.has_any_active_broker_order(outcome, OrderSide::Buy)
+                    };
+                    if canceled_now {
+                        self.pending_feedback
+                            .push(RiskFeedback::OnCancelAck { outcome });
                     }
-                    self.pending_feedback
-                        .push(RiskFeedback::OnCancelAck { outcome });
                 }
                 ExecutionCommand::ExecuteFlattenFak {
                     outcome,
@@ -2181,14 +2464,12 @@ impl LivePaperSimulator {
                         },
                         jsonl,
                     )?;
-                    self.pending_feedback.push(RiskFeedback::OnCancelAck {
-                        outcome: Outcome::Up,
-                    });
-                    self.pending_feedback.push(RiskFeedback::OnCancelAck {
-                        outcome: Outcome::Down,
-                    });
-                    self.pending_feedback
-                        .push(RiskFeedback::ClearFlattenInFlight);
+                    for o in [Outcome::Up, Outcome::Down] {
+                        if !self.has_any_active_broker_order(o, OrderSide::Buy) {
+                            self.pending_feedback
+                                .push(RiskFeedback::OnCancelAck { outcome: o });
+                        }
+                    }
 
                     let (target_shares, opposite_shares) = match outcome {
                         Outcome::Up => (self.ledger.filled_up, self.ledger.filled_dn),
@@ -2203,106 +2484,21 @@ impl LivePaperSimulator {
                     };
 
                     if requested_shares > 0 {
-                        self.stats.flatten_attempts = self.stats.flatten_attempts.saturating_add(1);
-                        let book_is_crossed = match outcome {
-                            Outcome::Up => self.book_up.is_crossed(),
-                            Outcome::Down => self.book_dn.is_crossed(),
-                        };
-                        if book_is_crossed {
-                            record_lifecycle_flatten_unfilled_jsonl(
-                                jsonl,
-                                now_ms,
-                                now_ns,
-                                &self.desc.slug,
+                        if self.pending_flatten.is_none() {
+                            let execute_at_ms = now_ms.saturating_add(self.flatten_latency_ms());
+                            self.pending_flatten = Some(PendingFlattenFak {
                                 outcome,
                                 side,
-                                price,
-                                SharesMicro(requested_shares),
-                                "Book crossed; deferred FAK matching",
-                            )?;
-                        } else {
-                            let fills = match_fak_against_book(
-                                self.book_ref(outcome),
-                                side,
-                                price,
+                                limit_price: price,
                                 requested_shares,
-                            );
-                            let mut total_filled_micro = 0_u64;
-                            let mut total_fee_micro = 0_u64;
-                            let mut total_notional_u128 = 0_u128;
-                            for &(fill_price, fill_shares) in &fills {
-                                if fill_shares == 0 {
-                                    continue;
-                                }
-                                let (fee, merge_opt) =
-                                    self.ledger.record_taker_flatten_with_merge(
-                                        outcome,
-                                        side,
-                                        fill_price,
-                                        SharesMicro(fill_shares),
-                                    )?;
-                                if let Some(merge) = merge_opt {
-                                    self.record_merge_event(&merge, now_ms, now_ns, jsonl)?;
-                                }
-                                total_filled_micro = total_filled_micro.saturating_add(fill_shares);
-                                total_fee_micro = total_fee_micro.saturating_add(fee.0);
-                                total_notional_u128 = total_notional_u128.saturating_add(
-                                    u128::from(fill_price.0)
-                                        .saturating_mul(u128::from(fill_shares)),
-                                );
-                            }
-
-                            if total_filled_micro > 0 {
-                                self.consume_book_liquidity(outcome, side, &fills, now_ms, now_ns)?;
-                                self.stats.flattens_executed =
-                                    self.stats.flattens_executed.saturating_add(1);
-                                self.stats.flatten_shares_filled_micro = self
-                                    .stats
-                                    .flatten_shares_filled_micro
-                                    .saturating_add(total_filled_micro);
-                                self.update_window_max_unpaired();
-                                let vwap_price = MicroUsdc(
-                                    (total_notional_u128 / u128::from(total_filled_micro)) as u64,
-                                );
-                                print_lifecycle_flatten(
-                                    now_ms,
-                                    tau_secs,
-                                    r_trace.map_or(self.current_tier, |trace| trace.tier),
-                                    outcome,
-                                    side,
-                                    vwap_price,
-                                    SharesMicro(total_filled_micro),
-                                    MicroUsdc(total_fee_micro),
-                                    &reason,
-                                );
-                                record_lifecycle_flatten_jsonl(
-                                    jsonl,
-                                    now_ms,
-                                    now_ns,
-                                    &self.desc.slug,
-                                    outcome,
-                                    side,
-                                    vwap_price,
-                                    SharesMicro(total_filled_micro),
-                                    SharesMicro(requested_shares),
-                                    total_fee_micro,
-                                    self.ledger.realized_pnl_micro,
-                                    &reason,
-                                )?;
-                            } else {
-                                record_lifecycle_flatten_unfilled_jsonl(
-                                    jsonl,
-                                    now_ms,
-                                    now_ns,
-                                    &self.desc.slug,
-                                    outcome,
-                                    side,
-                                    price,
-                                    SharesMicro(requested_shares),
-                                    &reason,
-                                )?;
-                            }
+                                reason,
+                                execute_at_ms,
+                                tau_secs_at_submit: tau_secs,
+                            });
                         }
+                    } else {
+                        self.pending_feedback
+                            .push(RiskFeedback::ClearFlattenInFlight);
                     }
                 }
                 _ => {}
@@ -2342,13 +2538,19 @@ impl LivePaperSimulator {
                     {
                         self.stats.orders_submitted = self.stats.orders_submitted.saturating_add(1);
                         self.telemetry.record_order_posted(capped_size);
-                        self.pending_feedback.push(RiskFeedback::OnPlaceAck {
-                            outcome,
-                            order_id: sim_id.to_string(),
-                            price,
-                            size: capped_size,
-                        });
-                    } else {
+                        if self
+                            .broker
+                            .get_order(sim_id)
+                            .is_some_and(|o| o.status == SimOrderStatus::Live)
+                        {
+                            self.pending_feedback.push(RiskFeedback::OnPlaceAck {
+                                outcome,
+                                order_id: sim_id.to_string(),
+                                price,
+                                size: capped_size,
+                            });
+                        }
+                    } else if !self.has_any_active_broker_order(outcome, OrderSide::Buy) {
                         self.pending_feedback
                             .push(RiskFeedback::OnCancelAck { outcome });
                     }
@@ -2362,19 +2564,33 @@ impl LivePaperSimulator {
                 } => {
                     let canceled_old = self.cancel_leg_order(outcome, &old_order_id, now_ms);
                     self.telemetry.record_cancel_replace(now_ms);
-                    self.pending_feedback
-                        .push(RiskFeedback::OnCancelAck { outcome });
+                    let old_immediately_cancelled = !canceled_old
+                        || old_order_id
+                            .parse::<u64>()
+                            .ok()
+                            .and_then(|id| self.broker.get_order(id))
+                            .is_some_and(|o| o.status == SimOrderStatus::Cancelled);
+                    if old_immediately_cancelled {
+                        self.pending_feedback
+                            .push(RiskFeedback::OnCancelAck { outcome });
+                    }
                     if let Some((new_id, capped_size)) =
                         self.submit_broker_order(outcome, new_price, new_size, now_ms)
                     {
                         self.stats.orders_replaced = self.stats.orders_replaced.saturating_add(1);
                         self.telemetry.record_order_posted(capped_size);
-                        self.pending_feedback.push(RiskFeedback::OnPlaceAck {
-                            outcome,
-                            order_id: new_id.to_string(),
-                            price: new_price,
-                            size: capped_size,
-                        });
+                        if self
+                            .broker
+                            .get_order(new_id)
+                            .is_some_and(|o| o.status == SimOrderStatus::Live)
+                        {
+                            self.pending_feedback.push(RiskFeedback::OnPlaceAck {
+                                outcome,
+                                order_id: new_id.to_string(),
+                                price: new_price,
+                                size: capped_size,
+                            });
+                        }
                     } else if canceled_old {
                         self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
                         record_order_action_jsonl(
@@ -2395,16 +2611,26 @@ impl LivePaperSimulator {
                 ExecutionCommand::Cancel {
                     outcome, order_id, ..
                 } => {
-                    if self.cancel_leg_order(outcome, &order_id, now_ms) {
+                    let canceled_now = if self.cancel_leg_order(outcome, &order_id, now_ms) {
                         self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
+                        order_id
+                            .parse::<u64>()
+                            .ok()
+                            .and_then(|id| self.broker.get_order(id))
+                            .is_some_and(|o| o.status == SimOrderStatus::Cancelled)
+                    } else {
+                        !self.has_any_active_broker_order(outcome, OrderSide::Buy)
+                    };
+                    if canceled_now {
+                        self.pending_feedback
+                            .push(RiskFeedback::OnCancelAck { outcome });
                     }
-                    self.pending_feedback
-                        .push(RiskFeedback::OnCancelAck { outcome });
                 }
                 _ => {}
             }
         }
 
+        self.process_due_pending_flatten(now_ms, now_ns, jsonl)?;
         let _ = self.publish_registry_snapshot();
         Ok(())
     }
@@ -2418,8 +2644,7 @@ impl LivePaperSimulator {
         latencies: &mut LiveLatencies<'_>,
         jsonl: &mut JsonlWriter,
     ) -> Result<(), Box<dyn Error>> {
-        self.broker.update_time(now_ms);
-        let _ = self.publish_registry_snapshot();
+        self.advance_sim_time(now_ms, now_ns, jsonl)?;
 
         let snap_up = *self.latest_up.as_ref().unwrap_or(&self.fallback_up);
         let snap_dn = *self.latest_dn.as_ref().unwrap_or(&self.fallback_dn);
@@ -2784,6 +3009,12 @@ impl LivePaperSimulator {
         if self.epoch_settled {
             return Ok(());
         }
+        self.cancel_pending_flatten_unfilled(
+            now_ms,
+            now_ns,
+            "Epoch expired with pending FAK flatten in flight",
+            jsonl,
+        )?;
         let tau_secs = self.desc.expiry_ts_ms.saturating_sub(now_ms) / 1000;
         let _ = self.cancel_all_and_record(
             CancelAllParams {
@@ -2796,6 +3027,7 @@ impl LivePaperSimulator {
             },
             jsonl,
         )?;
+        let _ = self.broker.force_cancel_all();
         // Snapshot pre-settlement residual leg quantities before settle_epoch zeroes them.
         let residual_q_up_micro = self.ledger.filled_up.0;
         let residual_q_dn_micro = self.ledger.filled_dn.0;
@@ -3003,6 +3235,12 @@ impl LivePaperSimulator {
         now_ns: u64,
         jsonl: &mut JsonlWriter,
     ) -> Result<(), Box<dyn Error>> {
+        self.cancel_pending_flatten_unfilled(
+            now_ms,
+            now_ns,
+            "Session terminated with pending FAK flatten in flight",
+            jsonl,
+        )?;
         let tau_secs = self.desc.expiry_ts_ms.saturating_sub(now_ms) / 1000;
         let _ = self.cancel_all_and_record(
             CancelAllParams {
@@ -3015,6 +3253,7 @@ impl LivePaperSimulator {
             },
             jsonl,
         )?;
+        let _ = self.broker.force_cancel_all();
         if let Some(pending) = self.pending_settlement.take() {
             print_epoch_rollover(
                 &pending.expired_slug,
@@ -7114,5 +7353,477 @@ mod tests {
 
         let _ = std::fs::remove_file(&in_path);
         let _ = std::fs::remove_file(&out_path);
+    }
+
+    #[tokio::test]
+    async fn submit_broker_order_uses_full_book_maintainer_depth_and_unknown_state() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "full_depth",
+            test_market("btc-5m-full-depth", start_ms, expiry_ms),
+            50,
+            20,
+            0,
+        );
+
+        // 1. Missing book -> Missing depth state refuses even trade-through fills
+        let (miss_id, _) = ctx
+            .sim
+            .submit_broker_order(
+                Outcome::Up,
+                MicroUsdc(400_000),
+                SharesMicro(10 * ONE_SHARE_MICRO),
+                start_ms,
+            )
+            .unwrap();
+        assert_eq!(
+            ctx.sim.broker.get_order(miss_id).unwrap().queue_depth_state,
+            QueueDepthState::Missing
+        );
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::LastTrade {
+                    outcome: Outcome::Up,
+                    side: OrderSide::Sell,
+                    price: MicroUsdc(350_000),
+                    size: SharesMicro(50 * ONE_SHARE_MICRO),
+                    rx_mono_ns: (start_ms + 10) * 1_000_000,
+                    exch_ts_ms: start_ms + 10,
+                    epoch: 0,
+                },
+                start_ms + 10,
+                (start_ms + 10) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert_eq!(ctx.sim.ledger.filled_up, SharesMicro::ZERO);
+
+        // 2. Apply 12-level full BookMaintainer snapshot -> 11th & 12th levels have real depth!
+        let mut bids12 = Vec::new();
+        for i in 0..12_u64 {
+            bids12.push(BookLevel {
+                price: MicroUsdc(500_000 - i * 10_000),
+                size: SharesMicro((20 + i) * ONE_SHARE_MICRO),
+            });
+        }
+        let asks = vec![BookLevel {
+            price: MicroUsdc(520_000),
+            size: SharesMicro(20 * ONE_SHARE_MICRO),
+        }];
+        let top10 = ctx
+            .sim
+            .book_up
+            .apply_snapshot(&bids12, &asks, (start_ms + 20) * 1_000_000, start_ms + 20)
+            .unwrap();
+        ctx.sim.latest_up = Some(top10);
+
+        let (deep_id, _) = ctx
+            .sim
+            .submit_broker_order(
+                Outcome::Up,
+                MicroUsdc(390_000), // 12th level, outside top-10!
+                SharesMicro(10 * ONE_SHARE_MICRO),
+                start_ms + 20,
+            )
+            .unwrap();
+        let deep_ord = ctx.sim.broker.get_order(deep_id).unwrap();
+        assert_eq!(deep_ord.queue_depth_state, QueueDepthState::Known);
+        assert_eq!(deep_ord.volume_ahead, SharesMicro(31 * ONE_SHARE_MICRO));
+
+        // 3. Apply a truncated FixedBook<10> snapshot -> deeper unknown price gets Incomplete
+        let truncated = FixedBook::<10>::try_from_slices(
+            Outcome::Down,
+            &bids12[..10],
+            &asks,
+            (start_ms + 30) * 1_000_000,
+            start_ms + 30,
+        )
+        .unwrap();
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Down,
+                    book: truncated,
+                    rx_mono_ns: (start_ms + 30) * 1_000_000,
+                    exch_ts_ms: start_ms + 30,
+                    epoch: 0,
+                },
+                start_ms + 30,
+                (start_ms + 30) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        let (inc_id, _) = ctx
+            .sim
+            .submit_broker_order(
+                Outcome::Down,
+                MicroUsdc(380_000), // below 10th level (410_000)
+                SharesMicro(10 * ONE_SHARE_MICRO),
+                start_ms + 35,
+            )
+            .unwrap();
+        assert_eq!(
+            ctx.sim.broker.get_order(inc_id).unwrap().queue_depth_state,
+            QueueDepthState::Incomplete
+        );
+        // At-price trade must NOT fill Incomplete depth
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::LastTrade {
+                    outcome: Outcome::Down,
+                    side: OrderSide::Sell,
+                    price: MicroUsdc(380_000),
+                    size: SharesMicro(50 * ONE_SHARE_MICRO),
+                    rx_mono_ns: (start_ms + 40) * 1_000_000,
+                    exch_ts_ms: start_ms + 40,
+                    epoch: 0,
+                },
+                start_ms + 40,
+                (start_ms + 40) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert_eq!(ctx.sim.ledger.filled_dn, SharesMicro::ZERO);
+
+        let _ = ctx.shutdown_and_read_jsonl(start_ms + 100);
+    }
+
+    #[tokio::test]
+    async fn book_snapshot_updates_pending_cancel_and_preserves_cancel_latency_window() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "pending_cancel_snap",
+            test_market("btc-5m-pc-snap", start_ms, expiry_ms),
+            50,
+            20,
+            40,
+        );
+        ctx.sim.broker = FifoPaperBroker::new(FifoBrokerConfig {
+            order_latency_ms: 40,
+            cancel_latency_ms: 40,
+            queue_decay_policy: paper_sim::QueueDecayPolicy::Optimistic,
+        });
+
+        let up_snap = test_book(Outcome::Up, 480_000, 510_000, 50, start_ms);
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Up,
+                    book: up_snap,
+                    rx_mono_ns: start_ms * 1_000_000,
+                    exch_ts_ms: start_ms,
+                    epoch: 0,
+                },
+                start_ms,
+                start_ms * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        let (ord_id, _) = ctx
+            .sim
+            .submit_broker_order(
+                Outcome::Up,
+                MicroUsdc(480_000),
+                SharesMicro(10 * ONE_SHARE_MICRO),
+                start_ms,
+            )
+            .unwrap();
+        ctx.sim
+            .advance_sim_time(start_ms + 50, (start_ms + 50) * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        assert_eq!(
+            ctx.sim.broker.get_order(ord_id).unwrap().status,
+            SimOrderStatus::Live
+        );
+
+        // Request cancel at +100ms -> PendingCancel until +140ms
+        assert!(
+            ctx.sim
+                .cancel_leg_order(Outcome::Up, &ord_id.to_string(), start_ms + 100)
+        );
+        // BookSnapshot arrives at +110ms with reduced depth (4sh) -> must update PendingCancel queue!
+        let snap_110 = test_book(Outcome::Up, 480_000, 510_000, 4, start_ms + 110);
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Up,
+                    book: snap_110,
+                    rx_mono_ns: (start_ms + 110) * 1_000_000,
+                    exch_ts_ms: start_ms + 110,
+                    epoch: 0,
+                },
+                start_ms + 110,
+                (start_ms + 110) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert_eq!(
+            ctx.sim.broker.get_order(ord_id).unwrap().volume_ahead,
+            SharesMicro(4 * ONE_SHARE_MICRO)
+        );
+        assert_eq!(
+            ctx.sim.broker.get_order(ord_id).unwrap().status,
+            SimOrderStatus::PendingCancel {
+                cancel_at_ms: start_ms + 140
+            }
+        );
+
+        // Trade during cancel latency (+120ms) for 10sh clears 4sh ahead and fills 6sh!
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::LastTrade {
+                    outcome: Outcome::Up,
+                    side: OrderSide::Sell,
+                    price: MicroUsdc(480_000),
+                    size: SharesMicro(10 * ONE_SHARE_MICRO),
+                    rx_mono_ns: (start_ms + 120) * 1_000_000,
+                    exch_ts_ms: start_ms + 120,
+                    epoch: 0,
+                },
+                start_ms + 120,
+                (start_ms + 120) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert_eq!(ctx.sim.ledger.filled_up, SharesMicro(6 * ONE_SHARE_MICRO));
+
+        // Trade at exact cancel_at_ms (+140ms) must NOT fill remaining 4sh!
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::LastTrade {
+                    outcome: Outcome::Up,
+                    side: OrderSide::Sell,
+                    price: MicroUsdc(450_000),
+                    size: SharesMicro(20 * ONE_SHARE_MICRO),
+                    rx_mono_ns: (start_ms + 140) * 1_000_000,
+                    exch_ts_ms: start_ms + 140,
+                    epoch: 0,
+                },
+                start_ms + 140,
+                (start_ms + 140) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert_eq!(ctx.sim.ledger.filled_up, SharesMicro(6 * ONE_SHARE_MICRO));
+        assert_eq!(
+            ctx.sim.broker.get_order(ord_id).unwrap().status,
+            SimOrderStatus::Cancelled
+        );
+
+        let _ = ctx.shutdown_and_read_jsonl(start_ms + 200);
+    }
+
+    #[tokio::test]
+    async fn delayed_fak_flatten_executes_against_arrival_book_and_clears_on_expiry() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "delayed_fak",
+            test_market("btc-5m-delayed-fak", start_ms, expiry_ms),
+            50,
+            20,
+            40, // taker_delay_ms = 50 -> total flatten latency = 90ms
+        );
+
+        // Initial opposing Up ask has 15sh @ 90c
+        let up_book = FixedBook::<10>::try_from_slices(
+            Outcome::Up,
+            &[BookLevel {
+                price: MicroUsdc(880_000),
+                size: SharesMicro(50 * ONE_SHARE_MICRO),
+            }],
+            &[BookLevel {
+                price: MicroUsdc(900_000),
+                size: SharesMicro(15 * ONE_SHARE_MICRO),
+            }],
+            start_ms * 1_000_000,
+            start_ms,
+        )
+        .unwrap();
+        let dn_book = test_book(Outcome::Down, 90_000, 110_000, 50, start_ms);
+        for (outcome, book) in [(Outcome::Up, up_book), (Outcome::Down, dn_book)] {
+            ctx.sim
+                .on_poly_event(
+                    PolyMarketEvent::BookSnapshot {
+                        outcome,
+                        book,
+                        rx_mono_ns: start_ms * 1_000_000,
+                        exch_ts_ms: start_ms,
+                        epoch: 0,
+                    },
+                    start_ms,
+                    start_ms * 1_000_000,
+                    &mut ctx.jsonl,
+                )
+                .unwrap();
+        }
+        ctx.sim
+            .process_fill(
+                &SimFill {
+                    sim_id: 1,
+                    outcome: Outcome::Down,
+                    side: OrderSide::Buy,
+                    price: MicroUsdc(450_000),
+                    filled_shares: SharesMicro(20 * ONE_SHARE_MICRO),
+                    fill_ts_ms: start_ms + 1_000,
+                    is_maker: true,
+                },
+                start_ms + 1_000,
+                (start_ms + 1_000) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        let t_sub = start_ms + 275_000;
+        ctx.sim
+            .harness
+            .priority_tx
+            .try_send(ExecutionCommand::ExecuteFlattenFak {
+                outcome: Outcome::Up,
+                price: MicroUsdc(920_000),
+                size: SharesMicro(20 * ONE_SHARE_MICRO),
+                reason: "delayed fak arrival test".to_string(),
+            })
+            .unwrap();
+        ctx.sim
+            .execute_commands(t_sub, t_sub * 1_000_000, 25, None, &mut ctx.jsonl)
+            .unwrap();
+
+        // At +50ms (< 90ms): NOT executed yet, exposure remains 20sh Down
+        ctx.sim
+            .advance_sim_time(t_sub + 50, (t_sub + 50) * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        assert_eq!(ctx.sim.stats.flattens_executed, 0);
+        assert_eq!(ctx.sim.ledger.filled_dn, SharesMicro(20 * ONE_SHARE_MICRO));
+
+        // Before arrival (+70ms), ask shrinks to 8sh @ 90c
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::PriceChange {
+                    outcome: Outcome::Up,
+                    side: OrderSide::Sell,
+                    price: MicroUsdc(900_000),
+                    size: SharesMicro(8 * ONE_SHARE_MICRO),
+                    best_bid: Some(MicroUsdc(880_000)),
+                    best_ask: Some(MicroUsdc(900_000)),
+                    rx_mono_ns: (t_sub + 70) * 1_000_000,
+                    exch_ts_ms: t_sub + 70,
+                    epoch: 0,
+                },
+                t_sub + 70,
+                (t_sub + 70) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        // At +90ms arrival: executes ONLY 8sh against the arrival book!
+        ctx.sim
+            .advance_sim_time(t_sub + 90, (t_sub + 90) * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        assert_eq!(ctx.sim.stats.flattens_executed, 1);
+        assert_eq!(ctx.sim.ledger.filled_dn, SharesMicro(12 * ONE_SHARE_MICRO));
+        assert!(ctx.sim.pending_flatten.is_none());
+
+        let _ = ctx.shutdown_and_read_jsonl(t_sub + 200);
+    }
+
+    #[tokio::test]
+    async fn delayed_ack_timing_aligns_feedback_across_0ms_40ms_and_100ms() {
+        for latency_ms in [0_u64, 40, 100] {
+            let start_ms = 1_700_000_000_000_u64 + latency_ms * 10_000;
+            let expiry_ms = start_ms + 300_000;
+            let mut ctx = setup_test_actors(
+                "ack_align",
+                test_market("btc-5m-ack-align", start_ms, expiry_ms),
+                50,
+                20,
+                latency_ms,
+            );
+            let up_book = test_book(Outcome::Up, 490_000, 510_000, 50, start_ms);
+            let dn_book = test_book(Outcome::Down, 490_000, 510_000, 50, start_ms);
+            for (outcome, book) in [(Outcome::Up, up_book), (Outcome::Down, dn_book)] {
+                ctx.sim
+                    .on_poly_event(
+                        PolyMarketEvent::BookSnapshot {
+                            outcome,
+                            book,
+                            rx_mono_ns: start_ms * 1_000_000,
+                            exch_ts_ms: start_ms,
+                            epoch: 0,
+                        },
+                        start_ms,
+                        start_ms * 1_000_000,
+                        &mut ctx.jsonl,
+                    )
+                    .unwrap();
+            }
+            ctx.sim.on_binance_event(
+                BinanceSpotEvent::BookTicker {
+                    bid_e8: 9_500_000_000_000,
+                    ask_e8: 9_500_100_000_000,
+                    bid_qty_e8: 100_000_000,
+                    ask_qty_e8: 100_000_000,
+                    update_id: 1,
+                    rx_mono_ns: start_ms * 1_000_000,
+                },
+                start_ms,
+                start_ms * 1_000_000,
+            );
+
+            // Warm up 5 ticks -> submits at +400ms
+            for i in 0..5_u64 {
+                ctx.step(start_ms + i * 100).await;
+            }
+            let submitted_at = start_ms + 400;
+            if latency_ms == 0 {
+                assert!(ctx.sim.pending_feedback.iter().any(|f| matches!(
+                    f,
+                    RiskFeedback::OnPlaceAck {
+                        outcome: Outcome::Up,
+                        ..
+                    }
+                )));
+            } else {
+                // Before latency elapses, no OnPlaceAck has been pushed!
+                assert!(!ctx.sim.pending_feedback.iter().any(|f| matches!(
+                    f,
+                    RiskFeedback::OnPlaceAck {
+                        outcome: Outcome::Up,
+                        ..
+                    }
+                )));
+                ctx.sim
+                    .advance_sim_time(
+                        submitted_at + latency_ms - 1,
+                        (submitted_at + latency_ms - 1) * 1_000_000,
+                        &mut ctx.jsonl,
+                    )
+                    .unwrap();
+                assert!(!ctx.sim.pending_feedback.iter().any(|f| matches!(
+                    f,
+                    RiskFeedback::OnPlaceAck {
+                        outcome: Outcome::Up,
+                        ..
+                    }
+                )));
+                ctx.sim
+                    .advance_sim_time(
+                        submitted_at + latency_ms,
+                        (submitted_at + latency_ms) * 1_000_000,
+                        &mut ctx.jsonl,
+                    )
+                    .unwrap();
+                assert!(ctx.sim.pending_feedback.iter().any(|f| matches!(
+                    f,
+                    RiskFeedback::OnPlaceAck {
+                        outcome: Outcome::Up,
+                        ..
+                    }
+                )));
+            }
+            let _ = ctx.shutdown_and_read_jsonl(submitted_at + latency_ms + 50);
+        }
     }
 }
