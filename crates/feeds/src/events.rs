@@ -291,6 +291,23 @@ pub enum FeedHealthEvent {
     },
 }
 
+impl FeedHealthEvent {
+    /// Returns the event's local monotonic clock timestamp in nanoseconds.
+    #[must_use]
+    pub const fn mono_ns(&self) -> u64 {
+        match *self {
+            Self::Connected { mono_ns, .. }
+            | Self::Disconnected { mono_ns, .. }
+            | Self::ResyncingRest { mono_ns, .. }
+            | Self::Ready { mono_ns, .. }
+            | Self::StaleTimeout { mono_ns, .. }
+            | Self::RingOverflow { mono_ns, .. }
+            | Self::MarketResolved { mono_ns, .. }
+            | Self::ParseWarning { mono_ns, .. } => mono_ns,
+        }
+    }
+}
+
 /// Summary counters and HDR parse latency stats returned when a feed actor exits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FeedStats {

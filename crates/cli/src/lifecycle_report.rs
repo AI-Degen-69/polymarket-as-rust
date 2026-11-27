@@ -558,7 +558,11 @@ fn breaker_reason_text(reason: BreakerReason) -> &'static str {
     match reason {
         BreakerReason::ConsecutiveApiErrors => "consecutive API errors exceeded the limit",
         BreakerReason::PolymarketFeedStale => "Polymarket feed stale (>3s without a message)",
+        BreakerReason::PolymarketFeedDisconnected => {
+            "Polymarket WebSocket disconnected or resyncing"
+        }
         BreakerReason::BinanceFeedStale => "Binance BTC feed stale (>2s without a message)",
+        BreakerReason::BinanceFeedDisconnected => "Binance WebSocket disconnected or resyncing",
         BreakerReason::ClockDriftExceeded => "clock drift beyond the 1s tolerance",
         BreakerReason::TickSizeChangeFreeze => "tick size changed; awaiting pricing sync",
         BreakerReason::SupervisorKillSwitch => "supervisor kill-switch engaged",

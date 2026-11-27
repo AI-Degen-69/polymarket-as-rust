@@ -32,9 +32,9 @@ use risk_lifecycle::{
     ActorPipelineHarness, ActorSupervisor, BreakerConfig, BreakerReason, BreakerStatus,
     CancelReason, CircuitBreakers, CorePinning, DeficitHedgeOverrideLatch,
     DollarNotionalRiskEngine, EpochLifecycleController, EpochPhase, ExecutionCommand,
-    FaultInjection, FlattenAction, HysteresisConfig, HysteresisGate, LifecycleConfig, OrderAction,
-    OrderRegistrySnapshot, OrderSlotState, QuoteProposal, RiskActor, RiskActorTrace, RiskConfig,
-    RiskTier,
+    FaultInjection, FeedHealthMode, FlattenAction, HysteresisConfig, HysteresisGate,
+    LifecycleConfig, OrderAction, OrderRegistrySnapshot, OrderSlotState, QuoteProposal, RiskActor,
+    RiskActorTrace, RiskConfig, RiskTier, TrackedFeed,
 };
 use rtrb::RingBuffer;
 use tokio::sync::{mpsc, oneshot};
@@ -221,6 +221,16 @@ struct PricingAck {
     error: Option<String>,
 }
 
+/// Feed-health state transition forwarded to `RiskActor`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FeedHealthTransition {
+    Connected,
+    Ready,
+    Disconnected,
+    ResyncingRest,
+    StaleTimeout,
+}
+
 /// Feedback applied to `RiskActor` / `HysteresisGate` from local FIFO broker & market events.
 #[derive(Debug, Clone)]
 enum RiskFeedback {
@@ -237,6 +247,17 @@ enum RiskFeedback {
         outcome: Outcome,
         order_id: String,
         filled_shares: SharesMicro,
+    },
+    PolyHeartbeat {
+        mono_ns: u64,
+    },
+    BinanceHeartbeat {
+        mono_ns: u64,
+    },
+    FeedHealth {
+        feed: TrackedFeed,
+        transition: FeedHealthTransition,
+        mono_ns: u64,
     },
     ClearFlattenInFlight,
     TickSizeChange(MicroUsdc),
@@ -435,6 +456,25 @@ fn risk_actor_loop(
                         .hysteresis_mut()
                         .on_fill_for_order(outcome, &order_id, filled_shares);
                 }
+                RiskFeedback::PolyHeartbeat { mono_ns } => {
+                    actor.record_poly_heartbeat(mono_ns);
+                }
+                RiskFeedback::BinanceHeartbeat { mono_ns } => {
+                    actor.record_binance_heartbeat(mono_ns);
+                }
+                RiskFeedback::FeedHealth {
+                    feed,
+                    transition,
+                    mono_ns,
+                } => match transition {
+                    FeedHealthTransition::Connected => {}
+                    FeedHealthTransition::Ready => actor.on_feed_ready(feed, mono_ns),
+                    FeedHealthTransition::Disconnected => actor.on_feed_disconnected(feed, mono_ns),
+                    FeedHealthTransition::ResyncingRest => actor.on_feed_resyncing(feed, mono_ns),
+                    FeedHealthTransition::StaleTimeout => {
+                        actor.on_feed_stale_timeout(feed, mono_ns)
+                    }
+                },
                 RiskFeedback::ClearFlattenInFlight => actor.clear_flatten_in_flight(),
                 RiskFeedback::TickSizeChange(new_tick) => actor.on_tick_size_change(new_tick),
                 RiskFeedback::AckTickSizeSync => actor.acknowledge_tick_size_sync(),
@@ -616,7 +656,8 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
         lifecycle,
         breakers,
         args.fault.into(),
-    );
+    )
+    .with_feed_health_mode(FeedHealthMode::SyntheticFallback);
 
     // Simulated 5m epoch time range: 300 seconds down to 0 seconds.
     let start_ms = 1_700_000_000_000u64;
@@ -1429,7 +1470,9 @@ impl LivePaperSimulator {
         }
     }
 
-    fn on_binance_event(&mut self, ev: BinanceSpotEvent, ev_ts_ms: u64) {
+    fn on_binance_event(&mut self, ev: BinanceSpotEvent, ev_ts_ms: u64, now_ns: u64) {
+        self.pending_feedback
+            .push(RiskFeedback::BinanceHeartbeat { mono_ns: now_ns });
         let spot = match ev {
             BinanceSpotEvent::BookTicker { bid_e8, ask_e8, .. } => {
                 (bid_e8 as f64 + ask_e8 as f64) / 200_000_000.0
@@ -1437,6 +1480,16 @@ impl LivePaperSimulator {
             BinanceSpotEvent::AggTrade { price_e8, .. } => price_e8 as f64 / 100_000_000.0,
         };
         self.observe_spot(spot, ev_ts_ms);
+    }
+
+    fn push_poly_heartbeat(&mut self, mono_ns: u64) {
+        self.pending_feedback
+            .push(RiskFeedback::PolyHeartbeat { mono_ns });
+    }
+
+    fn push_binance_heartbeat(&mut self, mono_ns: u64) {
+        self.pending_feedback
+            .push(RiskFeedback::BinanceHeartbeat { mono_ns });
     }
 
     fn on_oracle_event(&mut self, ev: OracleTwapEvent) {
@@ -1461,13 +1514,67 @@ impl LivePaperSimulator {
         }
     }
 
-    fn on_health_event(&mut self, ev: FeedHealthEvent) {
-        if let FeedHealthEvent::MarketResolved {
-            feed: FeedId::PolymarketClob,
-            ..
-        } = ev
-        {
-            self.market_resolved_flag = true;
+    fn on_health_event(&mut self, ev: FeedHealthEvent, now_ns: u64) {
+        let map_feed = |feed: FeedId| match feed {
+            FeedId::PolymarketClob => Some(TrackedFeed::Polymarket),
+            FeedId::BinanceSpot => Some(TrackedFeed::Binance),
+            FeedId::PolyBolt => None,
+        };
+        match ev {
+            FeedHealthEvent::MarketResolved {
+                feed: FeedId::PolymarketClob,
+                ..
+            } => {
+                self.market_resolved_flag = true;
+            }
+            FeedHealthEvent::Connected { feed, .. } => {
+                if let Some(tf) = map_feed(feed) {
+                    self.pending_feedback.push(RiskFeedback::FeedHealth {
+                        feed: tf,
+                        transition: FeedHealthTransition::Connected,
+                        mono_ns: now_ns,
+                    });
+                }
+            }
+            FeedHealthEvent::Ready { feed, .. } => {
+                if let Some(tf) = map_feed(feed) {
+                    self.pending_feedback.push(RiskFeedback::FeedHealth {
+                        feed: tf,
+                        transition: FeedHealthTransition::Ready,
+                        mono_ns: now_ns,
+                    });
+                }
+            }
+            FeedHealthEvent::Disconnected { feed, .. } => {
+                if let Some(tf) = map_feed(feed) {
+                    self.pending_feedback.push(RiskFeedback::FeedHealth {
+                        feed: tf,
+                        transition: FeedHealthTransition::Disconnected,
+                        mono_ns: now_ns,
+                    });
+                }
+            }
+            FeedHealthEvent::ResyncingRest { feed, .. } => {
+                if let Some(tf) = map_feed(feed) {
+                    self.pending_feedback.push(RiskFeedback::FeedHealth {
+                        feed: tf,
+                        transition: FeedHealthTransition::ResyncingRest,
+                        mono_ns: now_ns,
+                    });
+                }
+            }
+            FeedHealthEvent::StaleTimeout { feed, .. } => {
+                if let Some(tf) = map_feed(feed) {
+                    self.pending_feedback.push(RiskFeedback::FeedHealth {
+                        feed: tf,
+                        transition: FeedHealthTransition::StaleTimeout,
+                        mono_ns: now_ns,
+                    });
+                }
+            }
+            FeedHealthEvent::MarketResolved { .. }
+            | FeedHealthEvent::RingOverflow { .. }
+            | FeedHealthEvent::ParseWarning { .. } => {}
         }
     }
 
@@ -1478,6 +1585,8 @@ impl LivePaperSimulator {
         now_ns: u64,
         jsonl: &mut JsonlWriter,
     ) -> Result<(), Box<dyn Error>> {
+        self.pending_feedback
+            .push(RiskFeedback::PolyHeartbeat { mono_ns: now_ns });
         match ev {
             PolyMarketEvent::BookSnapshot {
                 outcome,
@@ -3046,6 +3155,7 @@ impl LivePaperSimulator {
 
 const REPLAY_MANDATORY_FLATTEN_SECS: u64 = 30;
 
+#[allow(clippy::too_many_arguments)]
 fn build_risk_actor(
     harness: ActorPipelineHarness,
     risk_config: RiskConfig,
@@ -3054,6 +3164,8 @@ fn build_risk_actor(
     initial_tick_size: MicroUsdc,
     now_ns: u64,
     fault: FaultInjection,
+    feed_health_mode: FeedHealthMode,
+    binance_required: bool,
 ) -> Result<RiskActor, Box<dyn Error>> {
     let min_order_size_shares = risk_config.min_order_size_shares;
     let risk_engine = DollarNotionalRiskEngine::new(risk_config)?;
@@ -3070,15 +3182,18 @@ fn build_risk_actor(
         entry_cutoff_secs,
         ..Default::default()
     })?;
-    let breakers = CircuitBreakers::new(BreakerConfig::default(), initial_tick_size, now_ns);
-    Ok(RiskActor::new(
-        harness,
-        risk_engine,
-        hysteresis,
-        lifecycle,
-        breakers,
-        fault,
-    ))
+    let breakers = CircuitBreakers::new(
+        BreakerConfig {
+            binance_required,
+            ..Default::default()
+        },
+        initial_tick_size,
+        now_ns,
+    );
+    Ok(
+        RiskActor::new(harness, risk_engine, hysteresis, lifecycle, breakers, fault)
+            .with_feed_health_mode(feed_health_mode),
+    )
 }
 
 struct ManagedLifecycleSession {
@@ -3105,6 +3220,8 @@ fn spawn_managed_session(
     args: &LifecycleArgs,
     initial_now_ns: u64,
     clock: MonotonicClock,
+    feed_health_mode: FeedHealthMode,
+    binance_required: bool,
 ) -> Result<ManagedLifecycleSession, Box<dyn Error>> {
     let (harness, priority_rx, routine_rx) = ActorPipelineHarness::new(64, 16);
     let v_max_micro = MicroUsdc(args.v_max.saturating_mul(1_000_000));
@@ -3124,6 +3241,8 @@ fn spawn_managed_session(
         desc.tick_size_micro,
         initial_now_ns,
         args.fault.into(),
+        feed_health_mode,
+        binance_required,
     )?;
 
     let mut pipe_cfg = MathPipelineConfig::from_engine_config(cfg)?;
@@ -3441,7 +3560,15 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
         health_tx,
     )?;
 
-    let mut sess = spawn_managed_session(desc, &cfg, &args, base_mono_ns, clock)?;
+    let mut sess = spawn_managed_session(
+        desc,
+        &cfg,
+        &args,
+        base_mono_ns,
+        clock,
+        FeedHealthMode::Organic,
+        true,
+    )?;
 
     println!(
         "  {} Actors: {} | local 8-station FIFO paper simulator armed (V_max=${}, base={}sh, 40ms wire latency)",
@@ -3495,7 +3622,7 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
                         | BinanceSpotEvent::AggTrade { rx_mono_ns, .. } => rx_mono_ns,
                     };
                     let ev_ts_ms = base_adj_ms.saturating_add(rx_ns.saturating_sub(base_mono_ns) / 1_000_000);
-                    sess.sim.on_binance_event(ev, ev_ts_ms);
+                    sess.sim.on_binance_event(ev, ev_ts_ms, rx_ns);
                 }
                 while let Ok(ev) = oracle_cons.pop() {
                     sess.sim.on_oracle_event(ev);
@@ -3504,7 +3631,8 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
                     sess.sim.on_poly_event(ev, now_ms, now_ns, &mut jsonl)?;
                 }
                 while let Ok(ev) = health_rx.try_recv() {
-                    sess.sim.on_health_event(ev);
+                    let h_ns = ev.mono_ns();
+                    sess.sim.on_health_event(ev, h_ns);
                 }
 
                 let mut latencies = LiveLatencies {
@@ -3741,6 +3869,7 @@ async fn run_replay_epoch(
                 }
                 "binance_tick" => {
                     let ev: BinanceSpotEvent = serde_json::from_value(env.payload)?;
+                    sess.sim.push_binance_heartbeat(cur_sim_ns);
                     let spot = match &ev {
                         BinanceSpotEvent::BookTicker { bid_e8, ask_e8, .. } => {
                             (*bid_e8 as f64 + *ask_e8 as f64) / 200_000_000.0
@@ -3776,8 +3905,14 @@ async fn run_replay_epoch(
                     }
                 }
                 "poly_book" | "poly_price_change" | "poly_trade" | "poly_tick_size"
-                | "poly_bba" => {}
-                "clock_sync" | "feed_health" | "feeds_summary" => {}
+                | "poly_bba" => {
+                    sess.sim.push_poly_heartbeat(cur_sim_ns);
+                }
+                "feed_health" => {
+                    let ev: FeedHealthEvent = serde_json::from_value(env.payload)?;
+                    sess.sim.on_health_event(ev, cur_sim_ns);
+                }
+                "clock_sync" | "feeds_summary" => {}
                 other => {
                     return Err(format!("unknown event `{other}` in replay input").into());
                 }
@@ -3820,7 +3955,15 @@ async fn run_replay_epoch(
                             )?);
                     }
                 } else {
-                    let sess = spawn_managed_session(desc, &cfg, &args, cur_sim_ns, clock)?;
+                    let sess = spawn_managed_session(
+                        desc,
+                        &cfg,
+                        &args,
+                        cur_sim_ns,
+                        clock,
+                        FeedHealthMode::Organic,
+                        true,
+                    )?;
                     print_epoch_banner(
                         sess.sim.epoch_num,
                         &sess.sim.desc.slug,
@@ -3839,7 +3982,7 @@ async fn run_replay_epoch(
             "binance_tick" => {
                 if let Some(sess) = session.as_mut() {
                     let ev: BinanceSpotEvent = serde_json::from_value(env.payload)?;
-                    sess.sim.on_binance_event(ev, cur_sim_ms);
+                    sess.sim.on_binance_event(ev, cur_sim_ms, cur_sim_ns);
                 }
             }
             "polybolt_event" => {
@@ -3855,7 +3998,13 @@ async fn run_replay_epoch(
                         .on_poly_event(ev, cur_sim_ms, cur_sim_ns, &mut jsonl)?;
                 }
             }
-            "clock_sync" | "feed_health" | "feeds_summary" => {}
+            "feed_health" => {
+                if let Some(sess) = session.as_mut() {
+                    let ev: FeedHealthEvent = serde_json::from_value(env.payload)?;
+                    sess.sim.on_health_event(ev, cur_sim_ns);
+                }
+            }
+            "clock_sync" | "feeds_summary" => {}
             other => {
                 return Err(format!("unknown event `{other}` in replay input").into());
             }
@@ -4117,7 +4266,15 @@ async fn run_canonical_replay_epoch(
                     }
                 } else {
                     let start_ms = desc.start_ts_ms;
-                    let sess = spawn_managed_session(desc, &cfg, &args, cur_sim_ns, clock)?;
+                    let sess = spawn_managed_session(
+                        desc,
+                        &cfg,
+                        &args,
+                        cur_sim_ns,
+                        clock,
+                        FeedHealthMode::SyntheticFallback,
+                        false,
+                    )?;
                     print_epoch_banner(
                         sess.sim.epoch_num,
                         &sess.sim.desc.slug,
@@ -4136,7 +4293,7 @@ async fn run_canonical_replay_epoch(
             }
             CanonicalEventKind::BinanceSpot { event } => {
                 if let Some(sess) = session.as_mut() {
-                    sess.sim.on_binance_event(event, cur_sim_ms);
+                    sess.sim.on_binance_event(event, cur_sim_ms, cur_sim_ns);
                 }
             }
             CanonicalEventKind::BookSnapshot {
@@ -4608,6 +4765,8 @@ mod tests {
             desc.tick_size_micro,
             1_000,
             FaultInjection::None,
+            FeedHealthMode::SyntheticFallback,
+            true,
         )
         .unwrap();
 
@@ -4782,6 +4941,7 @@ mod tests {
                 rx_mono_ns: 1_000,
             },
             start_ms,
+            1_000,
         );
 
         // Warm up 5 SG samples + 1 Risk evaluation tick to submit UP and DN passive bids.
@@ -4937,6 +5097,7 @@ mod tests {
                 rx_mono_ns: 1_000,
             },
             start_ms,
+            1_000,
         );
 
         for i in 0..8_u64 {
@@ -5040,6 +5201,7 @@ mod tests {
                 rx_mono_ns: 1_000,
             },
             start_ms,
+            1_000,
         );
 
         // Warm up & place bids during ActiveQuoting.
@@ -5111,6 +5273,7 @@ mod tests {
                 rx_mono_ns: expiry_ms * 1_000_000,
             },
             expiry_ms,
+            expiry_ms * 1_000_000,
         );
 
         let next_market = test_market("btc-5m-epoch2", expiry_ms, expiry_ms + 300_000);
@@ -5213,6 +5376,7 @@ mod tests {
                 rx_mono_ns: 1_000,
             },
             start_ms,
+            1_000,
         );
 
         // Warm up 5 SG samples (ticks 0..4) -> tick 4 at start_ms+400 submits order (active at +440).
@@ -5350,6 +5514,7 @@ mod tests {
                 rx_mono_ns: 1_000,
             },
             start_ms,
+            1_000,
         );
 
         // Warm up SG filter and place UP + DN passive orders.
@@ -5380,6 +5545,7 @@ mod tests {
                 rx_mono_ns: t_jump * 1_000_000,
             },
             t_jump,
+            t_jump * 1_000_000,
         );
         ctx.step(start_ms + 800).await;
         // Directional defensive cancel cancels only the endangered leg (DN).
@@ -6796,5 +6962,157 @@ mod tests {
             .unwrap_err();
             assert!(err.to_string().contains("replay-only"), "err={err}");
         }
+    }
+
+    #[test]
+    fn run_replay_epoch_enforces_organic_feed_health_and_replay_clock() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let desc = test_market("btc-5m-health-replay", start_ms, expiry_ms);
+        let base_mono = 50_000_000_000_u64;
+        let in_path = temp_jsonl_path("replay_health_in");
+        let out_path = temp_jsonl_path("replay_health_out");
+
+        let mut writer = JsonlWriter::create(&in_path).unwrap();
+        writer
+            .write_event(start_ms, base_mono, "market_discovered", &desc)
+            .unwrap();
+        writer
+            .write_event(
+                start_ms + 10,
+                base_mono + 10_000_000,
+                "poly_book",
+                &PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Up,
+                    book: test_book(Outcome::Up, 490_000, 510_000, 50, start_ms + 10),
+                    rx_mono_ns: base_mono + 10_000_000,
+                    exch_ts_ms: start_ms + 10,
+                    epoch: 0,
+                },
+            )
+            .unwrap();
+        writer
+            .write_event(
+                start_ms + 15,
+                base_mono + 15_000_000,
+                "poly_book",
+                &PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Down,
+                    book: test_book(Outcome::Down, 490_000, 510_000, 50, start_ms + 15),
+                    rx_mono_ns: base_mono + 15_000_000,
+                    exch_ts_ms: start_ms + 15,
+                    epoch: 0,
+                },
+            )
+            .unwrap();
+        // Healthy heartbeats for first 1s using historical replay clock
+        for step in (100..=1_000_u64).step_by(500) {
+            writer
+                .write_event(
+                    start_ms + step,
+                    base_mono + step * 1_000_000,
+                    "binance_tick",
+                    &BinanceSpotEvent::BookTicker {
+                        bid_e8: 9_000_000_000_000,
+                        ask_e8: 9_000_100_000_000,
+                        bid_qty_e8: 100_000_000,
+                        ask_qty_e8: 100_000_000,
+                        update_id: step,
+                        rx_mono_ns: base_mono + step * 1_000_000,
+                    },
+                )
+                .unwrap();
+            writer
+                .write_event(
+                    start_ms + step + 10,
+                    base_mono + (step + 10) * 1_000_000,
+                    "poly_bba",
+                    &PolyMarketEvent::BestBidAsk {
+                        outcome: Outcome::Up,
+                        best_bid: Some(MicroUsdc(490_000)),
+                        best_ask: Some(MicroUsdc(510_000)),
+                        rx_mono_ns: base_mono + (step + 10) * 1_000_000,
+                        exch_ts_ms: start_ms + step + 10,
+                        epoch: 0,
+                    },
+                )
+                .unwrap();
+        }
+        // Explicit feed_health Disconnected on Polymarket at 1_200ms -> Ready at 1_500ms
+        writer
+            .write_event(
+                start_ms + 1_200,
+                base_mono + 1_200_000_000,
+                "feed_health",
+                &FeedHealthEvent::Disconnected {
+                    feed: FeedId::PolymarketClob,
+                    reason: "simulated socket drop".to_string(),
+                    ts_unix_ms: start_ms + 1_200,
+                    mono_ns: base_mono + 1_200_000_000,
+                },
+            )
+            .unwrap();
+        writer
+            .write_event(
+                start_ms + 1_500,
+                base_mono + 1_500_000_000,
+                "feed_health",
+                &FeedHealthEvent::Ready {
+                    feed: FeedId::PolymarketClob,
+                    ts_unix_ms: start_ms + 1_500,
+                    mono_ns: base_mono + 1_500_000_000,
+                },
+            )
+            .unwrap();
+        // Silence until 5_000ms (>3s poly & >2s binance) -> missing health events also trips Stale organically!
+        writer
+            .write_event(
+                start_ms + 5_000,
+                base_mono + 5_000_000_000,
+                "binance_tick",
+                &BinanceSpotEvent::BookTicker {
+                    bid_e8: 9_000_000_000_000,
+                    ask_e8: 9_000_100_000_000,
+                    bid_qty_e8: 100_000_000,
+                    ask_qty_e8: 100_000_000,
+                    update_id: 99,
+                    rx_mono_ns: base_mono + 5_000_000_000,
+                },
+            )
+            .unwrap();
+        writer.close().unwrap();
+
+        run(LifecycleArgs {
+            source: LifecycleSourceMode::Replay,
+            display: LifecycleDisplayMode::Stream,
+            verbose_latency: false,
+            input: Some(in_path.clone()),
+            duration: "10s".to_string(),
+            allow_mid_window: true,
+            fast_forward: false,
+            fault: CliFaultMode::None,
+            v_max: 50,
+            base_size: 20,
+            latency_ms: 40,
+            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
+            math: crate::MathOverrides::default(),
+            pinning: CorePinning::default(),
+            source_filter: SourceFilter::All,
+            min_book_quality: BookQualityFilter::Any,
+            exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_flow_window_ms: 5_000,
+            exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            jsonl: out_path.clone(),
+        })
+        .unwrap();
+
+        let txt = std::fs::read_to_string(&out_path).unwrap();
+        assert!(txt.contains("PolymarketFeedDisconnected"));
+        assert!(txt.contains("BinanceFeedStale") || txt.contains("PolymarketFeedStale"));
+        // Verify recovery returned breaker back to ArmActive after Ready at 1_500ms
+        assert!(txt.contains("\"status\":\"ArmActive\""));
+
+        let _ = std::fs::remove_file(&in_path);
+        let _ = std::fs::remove_file(&out_path);
     }
 }
