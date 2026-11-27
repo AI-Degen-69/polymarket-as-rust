@@ -39,6 +39,10 @@ use risk_lifecycle::{
 use rtrb::RingBuffer;
 use tokio::sync::{mpsc, oneshot};
 
+use crate::experiment_manifest::{
+    ActiveManifestReceipt, ManifestBuildContext, write_finalization_sidecar,
+    write_run_manifest_sidecar,
+};
 use crate::feeds_cmd::{parse_duration_arg, shutdown_actors, spawn_actors};
 use crate::feeds_report::{RawJsonlEnvelope, ReplayPolyEvent};
 use crate::lifecycle_report::{
@@ -660,7 +664,18 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
 }
 
 async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(), Box<dyn Error>> {
+    let sim_cfg = EngineConfig::default();
     let mut jsonl = JsonlWriter::create(&args.jsonl)?;
+    let manifest_receipt = write_run_manifest_sidecar(&ManifestBuildContext {
+        runtime_mode: "sim_epoch",
+        dataset_or_session_id: "sim-epoch",
+        input_capture_path: None,
+        feed_health_policy: "synthetic_fallback",
+        fee_schedule: FeeSchedule::btc_5m_default(),
+        taker_delay_ms: 0,
+        cfg: &sim_cfg,
+        args: &args,
+    })?;
     let mut pricing_lat = LatencyTracker::new()?;
     let mut risk_lat = LatencyTracker::new()?;
     let mut total_lat = LatencyTracker::new()?;
@@ -1146,6 +1161,7 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
         &t_summary,
     )?;
     jsonl.close()?;
+    write_finalization_sidecar(&manifest_receipt, &args.jsonl, &stats)?;
     Ok(())
 }
 
@@ -4041,6 +4057,7 @@ fn spawn_managed_session(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn finalize_and_report_session(
     sim: &mut LivePaperSimulator,
     final_ms: u64,
@@ -4052,6 +4069,7 @@ fn finalize_and_report_session(
         &mut LatencyTracker,
     ),
     mut jsonl: JsonlWriter,
+    manifest_receipt: Option<(&ActiveManifestReceipt, &PathBuf)>,
 ) -> Result<(), Box<dyn Error>> {
     sim.finalize_stats(final_ms, final_ns, &mut jsonl)?;
     let p_summary = pricing_lat.summary();
@@ -4071,6 +4089,9 @@ fn finalize_and_report_session(
         &t_summary,
     )?;
     jsonl.close()?;
+    if let Some((receipt, output_jsonl_path)) = manifest_receipt {
+        write_finalization_sidecar(receipt, output_jsonl_path, &sim.stats)?;
+    }
     Ok(())
 }
 
@@ -4333,6 +4354,16 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
     }
 
     let mut jsonl = JsonlWriter::create(&args.jsonl)?;
+    let manifest_receipt = write_run_manifest_sidecar(&ManifestBuildContext {
+        runtime_mode: "live",
+        dataset_or_session_id: &desc.slug,
+        input_capture_path: None,
+        feed_health_policy: "organic(poly_stale=3000ms,binance_stale=2000ms,binance_required=true)",
+        fee_schedule: desc.fee_schedule,
+        taker_delay_ms: desc.taker_delay_ms,
+        cfg: &cfg,
+        args: &args,
+    })?;
     let mut pricing_lat = LatencyTracker::new()?;
     let mut risk_lat = LatencyTracker::new()?;
     let mut total_lat = LatencyTracker::new()?;
@@ -4628,6 +4659,7 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
         "live",
         (&mut pricing_lat, &mut risk_lat, &mut total_lat),
         jsonl,
+        Some((&manifest_receipt, &args.jsonl)),
     )
 }
 
@@ -4674,6 +4706,21 @@ async fn run_replay_epoch(
                 .into(),
         );
     }
+
+    let dataset_id = input_path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "replay".to_string());
+    let manifest_receipt = write_run_manifest_sidecar(&ManifestBuildContext {
+        runtime_mode: "replay",
+        dataset_or_session_id: &dataset_id,
+        input_capture_path: Some(&input_path),
+        feed_health_policy: "organic(poly_stale=3000ms,binance_stale=2000ms,binance_required=true,replay_clock=true)",
+        fee_schedule: FeeSchedule::btc_5m_default(),
+        taker_delay_ms: 50,
+        cfg: &cfg,
+        args: &args,
+    })?;
 
     let reader = BufReader::new(File::open(&input_path)?);
     let mut max_outer_mono = 0_u64;
@@ -4934,6 +4981,7 @@ async fn run_replay_epoch(
         "replay",
         (&mut pricing_lat, &mut risk_lat, &mut total_lat),
         jsonl,
+        Some((&manifest_receipt, &args.jsonl)),
     )
 }
 
@@ -4982,6 +5030,32 @@ async fn run_canonical_replay_epoch(
         .into());
     }
     historical_data::validate_canonical_replay_quality(&events, args.min_book_quality)?;
+
+    let (init_fee_schedule, init_taker_delay_ms) = events
+        .iter()
+        .find_map(|ev| match ev.kind {
+            CanonicalEventKind::MarketMetadata {
+                fee_schedule,
+                taker_delay_ms,
+                ..
+            } => Some((fee_schedule, taker_delay_ms.unwrap_or(50))),
+            _ => None,
+        })
+        .unwrap_or_else(|| (FeeSchedule::btc_5m_default(), 50));
+    let dataset_id = input_path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "canonical_replay".to_string());
+    let manifest_receipt = write_run_manifest_sidecar(&ManifestBuildContext {
+        runtime_mode: "canonical_replay",
+        dataset_or_session_id: &dataset_id,
+        input_capture_path: Some(&input_path),
+        feed_health_policy: "synthetic_fallback(canonical_replay,binance_required=false)",
+        fee_schedule: init_fee_schedule,
+        taker_delay_ms: init_taker_delay_ms,
+        cfg: &cfg,
+        args: &args,
+    })?;
 
     if has_pmdata {
         eprintln!(
@@ -5344,6 +5418,7 @@ async fn run_canonical_replay_epoch(
         "replay",
         (&mut pricing_lat, &mut risk_lat, &mut total_lat),
         jsonl,
+        Some((&manifest_receipt, &args.jsonl)),
     )
 }
 
@@ -5561,6 +5636,7 @@ impl FlattenOutcomeExt for FlattenAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::experiment_manifest::{finalization_path_for_jsonl, manifest_path_for_jsonl};
     use core_types::{BookLevel, ProtocolVersion};
     use std::path::Path;
 
@@ -6891,6 +6967,8 @@ mod tests {
 
         let _ = std::fs::remove_file(&fixture);
         let _ = std::fs::remove_file(&out);
+        let _ = std::fs::remove_file(manifest_path_for_jsonl(&out));
+        let _ = std::fs::remove_file(finalization_path_for_jsonl(&out));
     }
 
     #[test]
@@ -6960,7 +7038,11 @@ mod tests {
 
         let _ = std::fs::remove_file(&fixture);
         let _ = std::fs::remove_file(&out_a);
+        let _ = std::fs::remove_file(manifest_path_for_jsonl(&out_a));
+        let _ = std::fs::remove_file(finalization_path_for_jsonl(&out_a));
         let _ = std::fs::remove_file(&out_b);
+        let _ = std::fs::remove_file(manifest_path_for_jsonl(&out_b));
+        let _ = std::fs::remove_file(finalization_path_for_jsonl(&out_b));
     }
 
     #[test]
@@ -7000,6 +7082,8 @@ mod tests {
 
         let _ = std::fs::remove_file(&fixture);
         let _ = std::fs::remove_file(&out);
+        let _ = std::fs::remove_file(manifest_path_for_jsonl(&out));
+        let _ = std::fs::remove_file(finalization_path_for_jsonl(&out));
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -7197,6 +7281,8 @@ mod tests {
 
         let _ = std::fs::remove_file(&in_path);
         let _ = std::fs::remove_file(&out_path);
+        let _ = std::fs::remove_file(manifest_path_for_jsonl(&out_path));
+        let _ = std::fs::remove_file(finalization_path_for_jsonl(&out_path));
     }
 
     #[test]
@@ -7337,6 +7423,8 @@ mod tests {
 
         let _ = std::fs::remove_file(&in_path);
         let _ = std::fs::remove_file(&out_path);
+        let _ = std::fs::remove_file(manifest_path_for_jsonl(&out_path));
+        let _ = std::fs::remove_file(finalization_path_for_jsonl(&out_path));
     }
 
     #[test]
@@ -8003,9 +8091,22 @@ mod tests {
         assert!(txt.contains("BinanceFeedStale") || txt.contains("PolymarketFeedStale"));
         // Verify recovery returned breaker back to ArmActive after Ready at 1_500ms
         assert!(txt.contains("\"status\":\"ArmActive\""));
+        let manifest_path = manifest_path_for_jsonl(&out_path);
+        let fin_path = finalization_path_for_jsonl(&out_path);
+        assert!(manifest_path.exists());
+        assert!(fin_path.exists());
+        let errs = crate::experiment_manifest::verify_finalization_integrity(
+            &manifest_path,
+            &fin_path,
+            &out_path,
+        )
+        .unwrap();
+        assert!(errs.is_empty(), "manifest integrity errors: {errs:?}");
 
         let _ = std::fs::remove_file(&in_path);
         let _ = std::fs::remove_file(&out_path);
+        let _ = std::fs::remove_file(&manifest_path);
+        let _ = std::fs::remove_file(&fin_path);
     }
 
     #[tokio::test]

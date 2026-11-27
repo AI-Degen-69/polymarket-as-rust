@@ -14,6 +14,7 @@
 mod doctor;
 mod exec_cmd;
 mod exec_report;
+mod experiment_manifest;
 mod feeds_cmd;
 mod feeds_report;
 mod lifecycle_cmd;
