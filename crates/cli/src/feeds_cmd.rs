@@ -18,9 +18,10 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 use crate::feeds_report::{
-    CaptureReportData, apply_health_event, format_binance_sample, format_feeds_progress_line,
-    format_oracle_sample, format_poly_sample, print_header_and_market, print_sections_b_to_e,
-    push_sample, run_replay, write_summary_event,
+    CaptureCompletenessSummary, CaptureReportData, CaptureShutdownReason, CapturedWindowStatus,
+    apply_health_event, format_binance_sample, format_feeds_progress_line, format_oracle_sample,
+    format_poly_sample, print_header_and_market, print_sections_b_to_e, push_sample, run_replay,
+    write_summary_event,
 };
 use crate::log_paths;
 use crate::window_gate::{self, FreshWindowDiscovery, GateOutcome, format_local_hms};
@@ -189,6 +190,10 @@ async fn run_discover(
         oracle_cons: &mut ora_cons,
         health_rx: &mut health_rx,
     };
+    let requested_windows = target_windows.map(u64::from);
+    let mut tracker = WindowCaptureTracker::new(requested_windows, TRAILING_WINDOW_EXPIRY_GRACE_MS);
+    tracker.on_window_started(&desc);
+
     let max_rollovers =
         target_windows.map(|n| usize::try_from(n.saturating_sub(1)).unwrap_or(usize::MAX));
     let mut rollover_ctx = CaptureRolloverCtx {
@@ -213,13 +218,22 @@ async fn run_discover(
         &mut data,
         &mut jsonl,
         &mut rollover_ctx,
+        &mut tracker,
     )
     .await;
     let actual_dur = capture_start.elapsed();
     let windows_touched = 1 + rollover_ctx.rollovers;
+    let (capture_err, shutdown_reason) = match capture_res {
+        Ok(reason) => (Ok(()), reason),
+        Err(err) => (Err(err), CaptureShutdownReason::Interrupted),
+    };
+    let final_raw_ms = MonotonicClock::unix_now_ms().unwrap_or(raw_now_ms);
+    let final_adj_ms = offset_est
+        .adjusted_unix_ms(final_raw_ms)
+        .unwrap_or(final_raw_ms);
     finish_discover_report(
         handles,
-        capture_res,
+        capture_err,
         (
             &cfg,
             &desc.slug,
@@ -227,30 +241,42 @@ async fn run_discover(
             actual_dur,
             windows_touched,
             &clock,
+            shutdown_reason,
+            final_adj_ms,
         ),
-        (&mut rings, &mut data),
+        (&mut rings, &mut data, &mut tracker),
         jsonl,
     )
     .await
 }
 
+#[allow(clippy::type_complexity)]
 async fn finish_discover_report(
     handles: ActorHandles,
     capture_res: Result<(), Box<dyn Error>>,
-    (cfg, slug, target, actual_dur, windows_touched, clock): (
+    (cfg, slug, target, actual_dur, windows_touched, clock, shutdown_reason, final_adj_ms): (
         &EngineConfig,
         &str,
         CaptureTarget,
         Duration,
         usize,
         &MonotonicClock,
+        CaptureShutdownReason,
+        u64,
     ),
-    (rings, data): (&mut Rings<'_>, &mut CaptureReportData),
+    (rings, data, tracker): (
+        &mut Rings<'_>,
+        &mut CaptureReportData,
+        &mut WindowCaptureTracker,
+    ),
     mut jsonl: JsonlWriter,
 ) -> Result<(), Box<dyn Error>> {
     let ((clob_stats, binance_stats, polybolt_stats), shutdown_err) =
         shutdown_actors(handles, cfg.polybolt_enabled).await;
-    drain_all(clock, rings, data, &mut jsonl)?;
+    drain_all(clock, rings, data, &mut jsonl, tracker)?;
+    let post_shutdown_ms = MonotonicClock::unix_now_ms().unwrap_or(final_adj_ms);
+    let complete_ms = final_adj_ms.max(post_shutdown_ms);
+    data.completeness = Some(tracker.finalize(complete_ms, shutdown_reason));
     write_summary_event(
         &mut jsonl,
         clock,
@@ -347,6 +373,154 @@ struct CaptureRolloverCtx<'a> {
     last_rollover_attempt: Option<tokio::time::Instant>,
 }
 
+/// Post-expiry grace window allowing delayed trailing frames and market resolution events
+/// to drain before stopping `--windows <N>` captures.
+pub(crate) const TRAILING_WINDOW_EXPIRY_GRACE_MS: u64 = 1_500;
+
+/// Maximum extra wait after duration expiry when `--windows <N>` awaits exact trailing-window
+/// `expiry_ts_ms + grace_ms` (guards against infinite hang if clock offset or discovery stalled).
+const TRAILING_WINDOW_MAX_EXTRA_WAIT_MS: u64 = 5_000;
+
+/// Tracks window lifecycle, trailing boundaries, delayed events, and completeness metadata.
+#[derive(Debug, Clone)]
+pub(crate) struct WindowCaptureTracker {
+    requested_windows: Option<u64>,
+    grace_ms: u64,
+    windows: Vec<CapturedWindowStatus>,
+}
+
+impl WindowCaptureTracker {
+    pub(crate) fn new(requested_windows: Option<u64>, grace_ms: u64) -> Self {
+        Self {
+            requested_windows,
+            grace_ms,
+            windows: Vec::new(),
+        }
+    }
+
+    pub(crate) fn on_window_started(&mut self, desc: &MarketDescriptor) {
+        if let Some(prev) = self.windows.last_mut() {
+            let reached_expiry = desc.start_ts_ms >= prev.expiry_ts_ms;
+            prev.reached_expiry = reached_expiry;
+            prev.complete = reached_expiry;
+            if !reached_expiry {
+                prev.truncation_reason = Some("rolled_over_before_expiry".to_string());
+            }
+        }
+        let idx = self.windows.len().saturating_add(1);
+        self.windows.push(CapturedWindowStatus {
+            window_index: idx,
+            slug: desc.slug.clone(),
+            condition_id: desc.condition_id.clone(),
+            start_ts_ms: desc.start_ts_ms,
+            expiry_ts_ms: desc.expiry_ts_ms,
+            first_event_ts_ms: None,
+            last_event_ts_ms: None,
+            events_count: 0,
+            post_expiry_events: 0,
+            market_resolved_seen: false,
+            reached_expiry: false,
+            complete: false,
+            truncation_reason: None,
+        });
+    }
+
+    pub(crate) fn on_event(&mut self, ts_ms: u64) {
+        let Some(active) = self.windows.last_mut() else {
+            return;
+        };
+        if active.first_event_ts_ms.is_none() {
+            active.first_event_ts_ms = Some(ts_ms);
+        }
+        active.last_event_ts_ms = Some(active.last_event_ts_ms.map_or(ts_ms, |m| m.max(ts_ms)));
+        active.events_count = active.events_count.saturating_add(1);
+        if ts_ms >= active.expiry_ts_ms {
+            active.post_expiry_events = active.post_expiry_events.saturating_add(1);
+        }
+    }
+
+    pub(crate) fn on_market_resolved(&mut self, ts_ms: u64) {
+        if let Some(active) = self.windows.last_mut() {
+            active.market_resolved_seen = true;
+        }
+        self.on_event(ts_ms);
+    }
+
+    pub(crate) fn can_rollover(&self, adj_now_ms: u64) -> bool {
+        let Some(active) = self.windows.last() else {
+            return false;
+        };
+        if adj_now_ms < active.expiry_ts_ms {
+            return false;
+        }
+        self.requested_windows
+            .is_none_or(|limit| (self.windows.len() as u64) < limit)
+    }
+
+    pub(crate) fn should_stop_on_windows_target(&self, adj_now_ms: u64) -> bool {
+        let Some(target) = self.requested_windows else {
+            return false;
+        };
+        if (self.windows.len() as u64) < target {
+            return false;
+        }
+        let Some(active) = self.windows.last() else {
+            return false;
+        };
+        let deadline_with_grace = active.expiry_ts_ms.saturating_add(self.grace_ms);
+        adj_now_ms >= deadline_with_grace
+            || (active.market_resolved_seen && adj_now_ms >= active.expiry_ts_ms)
+    }
+
+    pub(crate) fn finalize(
+        &self,
+        adj_now_ms: u64,
+        reason: CaptureShutdownReason,
+    ) -> CaptureCompletenessSummary {
+        let mut windows = self.windows.clone();
+        if let Some(active) = windows.last_mut() {
+            let max_seen = active.last_event_ts_ms.unwrap_or(0);
+            let effective_now_ms = adj_now_ms.max(max_seen);
+            let reached_expiry = effective_now_ms >= active.expiry_ts_ms;
+            active.reached_expiry = reached_expiry;
+            if !reached_expiry {
+                active.complete = false;
+                active.truncation_reason = Some(
+                    match reason {
+                        CaptureShutdownReason::Interrupted => "interrupted_before_expiry",
+                        CaptureShutdownReason::GracefulShutdown => {
+                            "graceful_shutdown_before_expiry"
+                        }
+                        CaptureShutdownReason::DurationElapsed => "duration_limit_before_expiry",
+                        CaptureShutdownReason::CompletedRequestedWindows => "ended_before_expiry",
+                    }
+                    .to_string(),
+                );
+            } else if matches!(reason, CaptureShutdownReason::Interrupted)
+                && !active.market_resolved_seen
+                && effective_now_ms < active.expiry_ts_ms.saturating_add(self.grace_ms)
+            {
+                active.complete = false;
+                active.truncation_reason = Some("interrupted_during_expiry_grace".to_string());
+            } else {
+                active.complete = true;
+                active.truncation_reason = None;
+            }
+        }
+        let observed_windows = windows.len();
+        let completed_windows = windows.iter().filter(|w| w.complete).count();
+        let incomplete_windows = observed_windows.saturating_sub(completed_windows);
+        CaptureCompletenessSummary {
+            requested_windows: self.requested_windows,
+            observed_windows,
+            completed_windows,
+            incomplete_windows,
+            shutdown_reason: reason.as_str().to_string(),
+            windows,
+        }
+    }
+}
+
 async fn capture_until_deadline(
     duration: Duration,
     clock: &MonotonicClock,
@@ -354,9 +528,12 @@ async fn capture_until_deadline(
     data: &mut CaptureReportData,
     jsonl: &mut JsonlWriter,
     rollover: &mut CaptureRolloverCtx<'_>,
-) -> Result<(), Box<dyn Error>> {
+    tracker: &mut WindowCaptureTracker,
+) -> Result<CaptureShutdownReason, Box<dyn Error>> {
     let deadline = tokio::time::sleep(duration);
     tokio::pin!(deadline);
+    let mut deadline_elapsed = false;
+    let mut deadline_elapsed_at: Option<Instant> = None;
     let mut poll_tick = tokio::time::interval(Duration::from_millis(5));
     let mut progress_tick = tokio::time::interval(Duration::from_millis(1000));
     let ctrl_c = tokio::signal::ctrl_c();
@@ -366,11 +543,27 @@ async fn capture_until_deadline(
 
     loop {
         tokio::select! {
-            _ = &mut deadline => {
-                if is_tty {
-                    println!();
+            _ = &mut deadline, if !deadline_elapsed => {
+                deadline_elapsed = true;
+                deadline_elapsed_at = Some(Instant::now());
+                drain_all(clock, rings, data, jsonl, tracker)?;
+                let raw_now_ms = MonotonicClock::unix_now_ms().unwrap_or(0);
+                let adj_now_ms = rollover
+                    .offset_est
+                    .adjusted_unix_ms(raw_now_ms)
+                    .unwrap_or(raw_now_ms);
+                if rollover.max_rollovers.is_none() {
+                    if is_tty {
+                        println!();
+                    }
+                    return Ok(CaptureShutdownReason::DurationElapsed);
                 }
-                break;
+                if tracker.should_stop_on_windows_target(adj_now_ms) {
+                    if is_tty {
+                        println!();
+                    }
+                    return Ok(CaptureShutdownReason::CompletedRequestedWindows);
+                }
             }
             _ = &mut ctrl_c => {
                 if is_tty {
@@ -380,7 +573,8 @@ async fn capture_until_deadline(
                     "  {} Ctrl-C received, shutting down feeds cleanly...",
                     crate::theme::current().badge(crate::theme::Badge::Signal)
                 );
-                break;
+                drain_all(clock, rings, data, jsonl, tracker)?;
+                return Ok(CaptureShutdownReason::Interrupted);
             }
             _ = progress_tick.tick() => {
                 let raw_now_ms = MonotonicClock::unix_now_ms().unwrap_or(0);
@@ -407,12 +601,34 @@ async fn capture_until_deadline(
                 }
             }
             _ = poll_tick.tick() => {
-                drain_all(clock, rings, data, jsonl)?;
-                maybe_rollover_capture(clock, rings, data, jsonl, rollover).await?;
+                drain_all(clock, rings, data, jsonl, tracker)?;
+                maybe_rollover_capture(clock, rings, data, jsonl, rollover, tracker).await?;
+                if rollover.max_rollovers.is_some() {
+                    let raw_now_ms = MonotonicClock::unix_now_ms().unwrap_or(0);
+                    let adj_now_ms = rollover
+                        .offset_est
+                        .adjusted_unix_ms(raw_now_ms)
+                        .unwrap_or(raw_now_ms);
+                    if tracker.should_stop_on_windows_target(adj_now_ms) {
+                        if is_tty {
+                            println!();
+                        }
+                        return Ok(CaptureShutdownReason::CompletedRequestedWindows);
+                    }
+                    if deadline_elapsed
+                        && deadline_elapsed_at.is_some_and(|t| {
+                            t.elapsed() >= Duration::from_millis(TRAILING_WINDOW_MAX_EXTRA_WAIT_MS)
+                        })
+                    {
+                        if is_tty {
+                            println!();
+                        }
+                        return Ok(CaptureShutdownReason::DurationElapsed);
+                    }
+                }
             }
         }
     }
-    Ok(())
 }
 
 async fn maybe_rollover_capture(
@@ -421,10 +637,11 @@ async fn maybe_rollover_capture(
     data: &mut CaptureReportData,
     jsonl: &mut JsonlWriter,
     rollover: &mut CaptureRolloverCtx<'_>,
+    tracker: &mut WindowCaptureTracker,
 ) -> Result<(), Box<dyn Error>> {
     let raw_now_ms = MonotonicClock::unix_now_ms()?;
     let adjusted_now_ms = rollover.offset_est.adjusted_unix_ms(raw_now_ms)?;
-    if adjusted_now_ms < rollover.current_desc.expiry_ts_ms {
+    if !tracker.can_rollover(adjusted_now_ms) {
         return Ok(());
     }
     if rollover
@@ -467,8 +684,8 @@ async fn maybe_rollover_capture(
 
     // Drain only pre-rollover CLOB events before switching the report maintainers and logging
     // the new `market_discovered` record so JSONL consumers never mix epochs.
-    drain_poly_before_epoch(clock, rings, data, jsonl, Some(new_epoch))?;
-    drain_non_poly(clock, rings, data, jsonl)?;
+    drain_poly_before_epoch(clock, rings, data, jsonl, Some(new_epoch), tracker)?;
+    drain_non_poly(clock, rings, data, jsonl, tracker)?;
 
     data.maintainer_up = BookMaintainer::new(Outcome::Up);
     data.maintainer_dn = BookMaintainer::new(Outcome::Down);
@@ -477,6 +694,7 @@ async fn maybe_rollover_capture(
     rollover.epoch = new_epoch;
     rollover.rollovers += 1;
     let post_rollover_ms = MonotonicClock::unix_now_ms()?;
+    tracker.on_window_started(&next_desc);
     jsonl.write_event(
         post_rollover_ms,
         clock.now_ns()?,
@@ -603,9 +821,10 @@ fn drain_all(
     rings: &mut Rings<'_>,
     data: &mut CaptureReportData,
     jsonl: &mut JsonlWriter,
+    tracker: &mut WindowCaptureTracker,
 ) -> Result<(), Box<dyn Error>> {
-    drain_poly_before_epoch(clock, rings, data, jsonl, None)?;
-    drain_non_poly(clock, rings, data, jsonl)?;
+    drain_poly_before_epoch(clock, rings, data, jsonl, None, tracker)?;
+    drain_non_poly(clock, rings, data, jsonl, tracker)?;
     Ok(())
 }
 
@@ -615,6 +834,7 @@ fn drain_poly_before_epoch(
     data: &mut CaptureReportData,
     jsonl: &mut JsonlWriter,
     before_epoch: Option<u64>,
+    tracker: &mut WindowCaptureTracker,
 ) -> Result<(), Box<dyn Error>> {
     data.peak_poly_slots = data.peak_poly_slots.max(rings.poly_cons.slots());
     while let Ok(epoch) = rings.poly_cons.peek().map(PolyMarketEvent::epoch) {
@@ -622,7 +842,7 @@ fn drain_poly_before_epoch(
             break;
         }
         if let Ok(ev) = rings.poly_cons.pop() {
-            record_poly_event(clock, ev, data, jsonl)?;
+            record_poly_event(clock, ev, data, jsonl, tracker)?;
         }
     }
     Ok(())
@@ -633,31 +853,34 @@ fn drain_non_poly(
     rings: &mut Rings<'_>,
     data: &mut CaptureReportData,
     jsonl: &mut JsonlWriter,
+    tracker: &mut WindowCaptureTracker,
 ) -> Result<(), Box<dyn Error>> {
     data.peak_binance_slots = data.peak_binance_slots.max(rings.binance_cons.slots());
     data.peak_oracle_slots = data.peak_oracle_slots.max(rings.oracle_cons.slots());
 
     while let Ok(ev) = rings.binance_cons.pop() {
-        record_binance_event(clock, ev, data, jsonl)?;
+        record_binance_event(clock, ev, data, jsonl, tracker)?;
     }
     while let Ok(ev) = rings.oracle_cons.pop() {
+        let now_ms = MonotonicClock::unix_now_ms()?;
+        tracker.on_event(now_ms);
         data.polybolt_events = data.polybolt_events.saturating_add(1);
         push_sample(&mut data.samples_poly, format_oracle_sample(ev));
-        jsonl.write_event(
-            MonotonicClock::unix_now_ms()?,
-            clock.now_ns()?,
-            "polybolt_event",
-            &ev,
-        )?;
+        jsonl.write_event(now_ms, clock.now_ns()?, "polybolt_event", &ev)?;
     }
     while let Ok(ev) = rings.health_rx.try_recv() {
+        let now_ms = MonotonicClock::unix_now_ms()?;
         apply_health_event(&mut data.health_counts, &ev);
-        jsonl.write_event(
-            MonotonicClock::unix_now_ms()?,
-            clock.now_ns()?,
-            "feed_health",
-            &ev,
-        )?;
+        if matches!(
+            ev,
+            FeedHealthEvent::MarketResolved {
+                feed: FeedId::PolymarketClob,
+                ..
+            }
+        ) {
+            tracker.on_market_resolved(now_ms);
+        }
+        jsonl.write_event(now_ms, clock.now_ns()?, "feed_health", &ev)?;
     }
     Ok(())
 }
@@ -667,6 +890,7 @@ fn record_poly_event(
     ev: PolyMarketEvent,
     data: &mut CaptureReportData,
     jsonl: &mut JsonlWriter,
+    tracker: &mut WindowCaptureTracker,
 ) -> Result<(), Box<dyn Error>> {
     let tag = match ev {
         PolyMarketEvent::BookSnapshot {
@@ -707,7 +931,9 @@ fn record_poly_event(
         }
     };
     push_sample(&mut data.samples_poly, format_poly_sample(ev));
-    jsonl.write_event(MonotonicClock::unix_now_ms()?, clock.now_ns()?, tag, &ev)?;
+    let now_ms = MonotonicClock::unix_now_ms()?;
+    tracker.on_event(now_ms);
+    jsonl.write_event(now_ms, clock.now_ns()?, tag, &ev)?;
     Ok(())
 }
 
@@ -768,6 +994,7 @@ fn record_binance_event(
     ev: BinanceSpotEvent,
     data: &mut CaptureReportData,
     jsonl: &mut JsonlWriter,
+    tracker: &mut WindowCaptureTracker,
 ) -> Result<(), Box<dyn Error>> {
     match ev {
         BinanceSpotEvent::BookTicker { bid_e8, ask_e8, .. } => {
@@ -780,12 +1007,9 @@ fn record_binance_event(
         }
     }
     push_sample(&mut data.samples_binance, format_binance_sample(ev));
-    jsonl.write_event(
-        MonotonicClock::unix_now_ms()?,
-        clock.now_ns()?,
-        "binance_tick",
-        &ev,
-    )?;
+    let now_ms = MonotonicClock::unix_now_ms()?;
+    tracker.on_event(now_ms);
+    jsonl.write_event(now_ms, clock.now_ns()?, "binance_tick", &ev)?;
     Ok(())
 }
 
@@ -809,14 +1033,16 @@ pub(crate) fn resolve_capture_duration(
     parse_duration_arg(duration.unwrap_or("20s"))
 }
 
-/// Computes remaining capture duration to align stop time with the end of window `N`.
+/// Computes remaining capture duration to align stop time past the final window's expiry boundary.
 pub(crate) fn window_capture_duration(
     desc_start_ts_ms: u64,
     adj_now_ms: u64,
     target_windows: u32,
 ) -> Duration {
     let total_ms = u64::from(target_windows).saturating_mul(window_gate::WINDOW_MS);
-    let target_end_ms = desc_start_ts_ms.saturating_add(total_ms);
+    let target_end_ms = desc_start_ts_ms
+        .saturating_add(total_ms)
+        .saturating_add(TRAILING_WINDOW_EXPIRY_GRACE_MS);
     Duration::from_millis(target_end_ms.saturating_sub(adj_now_ms))
 }
 
@@ -887,11 +1113,124 @@ mod tests {
         let start_ms = 1_795_345_200_000_u64;
         assert_eq!(
             window_capture_duration(start_ms, start_ms + 500, 1),
-            Duration::from_millis(299_500)
+            Duration::from_millis(299_500 + TRAILING_WINDOW_EXPIRY_GRACE_MS)
         );
         assert_eq!(
             window_capture_duration(start_ms, start_ms + 1_200, 2),
-            Duration::from_millis(598_800)
+            Duration::from_millis(598_800 + TRAILING_WINDOW_EXPIRY_GRACE_MS)
+        );
+    }
+
+    fn mk_desc(idx: u64, start_ms: u64) -> MarketDescriptor {
+        MarketDescriptor {
+            condition_id: format!("cond_{idx}"),
+            slug: format!("btc-updown-5m-{start_ms}"),
+            question: format!("BTC 5m #{idx}"),
+            version: core_types::ProtocolVersion::PolyV2,
+            neg_risk: false,
+            asset_id_up: format!("up_{idx}"),
+            asset_id_dn: format!("dn_{idx}"),
+            tick_size_micro: core_types::MicroUsdc(10_000),
+            min_order_size_micro: core_types::SharesMicro(5_000_000),
+            taker_delay_ms: 50,
+            fee_schedule: core_types::FeeSchedule::btc_5m_default(),
+            start_ts_ms: start_ms,
+            expiry_ts_ms: start_ms + 300_000,
+            strike_price_usd: None,
+        }
+    }
+
+    #[test]
+    fn window_capture_tracker_covers_complete_delayed_missing_multi_shutdown_interrupt_and_boundary()
+     {
+        let t0 = 1_795_345_200_000_u64;
+        let grace = 1_500_u64;
+
+        // 1. Normal complete window + delayed final events inside grace
+        let d1 = mk_desc(1, t0);
+        let mut tr = WindowCaptureTracker::new(Some(1), grace);
+        tr.on_window_started(&d1);
+        tr.on_event(t0 + 100);
+        tr.on_event(d1.expiry_ts_ms + 400);
+        let summary_ok = tr.finalize(
+            d1.expiry_ts_ms + grace,
+            CaptureShutdownReason::CompletedRequestedWindows,
+        );
+        assert_eq!(summary_ok.requested_windows, Some(1));
+        assert_eq!(summary_ok.completed_windows, 1);
+        assert_eq!(summary_ok.incomplete_windows, 0);
+        assert!(summary_ok.windows[0].complete);
+        assert!(summary_ok.windows[0].reached_expiry);
+        assert_eq!(summary_ok.windows[0].post_expiry_events, 1);
+
+        // 2. Exact expiry boundary (expiry - 1 vs expiry vs expiry + grace)
+        let mut boundary = WindowCaptureTracker::new(Some(1), grace);
+        boundary.on_window_started(&d1);
+        assert!(!boundary.should_stop_on_windows_target(d1.expiry_ts_ms - 1));
+        assert!(!boundary.should_stop_on_windows_target(d1.expiry_ts_ms));
+        let pre_expiry =
+            boundary.finalize(d1.expiry_ts_ms - 1, CaptureShutdownReason::DurationElapsed);
+        assert!(!pre_expiry.windows[0].reached_expiry);
+        assert!(!pre_expiry.windows[0].complete);
+        assert!(boundary.should_stop_on_windows_target(d1.expiry_ts_ms + grace));
+
+        // 3. Missing events near expiry: last event 10s early, still completes past expiry + grace
+        let mut missing = WindowCaptureTracker::new(Some(1), grace);
+        missing.on_window_started(&d1);
+        missing.on_event(d1.expiry_ts_ms - 10_000);
+        let missing_sum = missing.finalize(
+            d1.expiry_ts_ms + grace,
+            CaptureShutdownReason::CompletedRequestedWindows,
+        );
+        assert!(missing_sum.windows[0].complete);
+        assert_eq!(
+            missing_sum.windows[0].last_event_ts_ms,
+            Some(d1.expiry_ts_ms - 10_000)
+        );
+        assert_eq!(missing_sum.windows[0].post_expiry_events, 0);
+
+        // 4. Multiple trailing windows (--windows 3)
+        let d2 = mk_desc(2, t0 + 300_000);
+        let d3 = mk_desc(3, t0 + 600_000);
+        let mut multi = WindowCaptureTracker::new(Some(3), grace);
+        multi.on_window_started(&d1);
+        assert!(multi.can_rollover(d1.expiry_ts_ms));
+        multi.on_window_started(&d2);
+        assert!(multi.can_rollover(d2.expiry_ts_ms));
+        multi.on_window_started(&d3);
+        assert!(!multi.can_rollover(d3.expiry_ts_ms));
+        assert!(!multi.should_stop_on_windows_target(d3.expiry_ts_ms - 10));
+        assert!(multi.should_stop_on_windows_target(d3.expiry_ts_ms + grace));
+        let multi_sum = multi.finalize(
+            d3.expiry_ts_ms + grace,
+            CaptureShutdownReason::CompletedRequestedWindows,
+        );
+        assert_eq!(multi_sum.requested_windows, Some(3));
+        assert_eq!(multi_sum.observed_windows, 3);
+        assert_eq!(multi_sum.completed_windows, 3);
+        assert_eq!(multi_sum.incomplete_windows, 0);
+
+        // 5. Graceful shutdown before expiry vs interrupted capture mid-window
+        let mut shut = WindowCaptureTracker::new(Some(2), grace);
+        shut.on_window_started(&d1);
+        shut.on_window_started(&d2);
+        let shut_sum = shut.finalize(
+            d2.start_ts_ms + 10_000,
+            CaptureShutdownReason::GracefulShutdown,
+        );
+        assert_eq!(shut_sum.completed_windows, 1);
+        assert_eq!(shut_sum.incomplete_windows, 1);
+        assert_eq!(
+            shut_sum.windows[1].truncation_reason.as_deref(),
+            Some("graceful_shutdown_before_expiry")
+        );
+
+        let intr_sum = shut.finalize(d2.start_ts_ms + 10_000, CaptureShutdownReason::Interrupted);
+        assert_eq!(intr_sum.completed_windows, 1);
+        assert_eq!(intr_sum.incomplete_windows, 1);
+        assert_eq!(
+            intr_sum.windows[1].truncation_reason.as_deref(),
+            Some("interrupted_before_expiry")
         );
     }
 }
