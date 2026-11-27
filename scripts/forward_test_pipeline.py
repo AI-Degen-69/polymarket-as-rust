@@ -166,6 +166,14 @@ REQUIRED_FILL_TELEMETRY_FIELDS = (
 
 PROFILING_LATENCY_FIELDS = frozenset({"pricing_latency", "risk_latency", "total_latency"})
 
+ALLOWED_TOOLING_MAINTENANCE_PATHS = frozenset(
+    {
+        "scripts/forward_test_pipeline.py",
+        "scripts/test_forward_test_pipeline.py",
+        "docs/forward-testing-smoke-test-and-collection-protocol.md",
+    }
+)
+
 EXPERIMENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$")
 FIVE_SHARES_MICRO = 5_000_000
 MICRO_PER_USD = 1_000_000
@@ -458,6 +466,33 @@ def release_record_lock(lock_path: Path) -> None:
         pass
 
 
+def _is_allowed_tooling_maintenance_drift(base_sha: str, head_sha: str, cwd: Path) -> bool:
+    if not base_sha or not head_sha or base_sha == head_sha:
+        return False
+    anc = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", base_sha, head_sha],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if anc.returncode != 0:
+        return False
+    diff = subprocess.run(
+        ["git", "diff", "--name-only", f"{base_sha}..{head_sha}"],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if diff.returncode != 0:
+        return False
+    changed = [line.strip().replace("\\", "/") for line in diff.stdout.splitlines() if line.strip()]
+    if not changed:
+        return False
+    return all(path in ALLOWED_TOOLING_MAINTENANCE_PATHS for path in changed)
+
+
 def ensure_or_verify_experiment_identity(
     dirs: ExperimentDirs,
     experiment_id: str,
@@ -480,10 +515,15 @@ def ensure_or_verify_experiment_identity(
         mismatches = []
         if existing.get("experiment_id") != experiment_id:
             mismatches.append(f"experiment_id: {existing.get('experiment_id')} != {experiment_id}")
-        if existing.get("git_commit_sha") != git_sha:
-            mismatches.append(f"git_commit_sha: {existing.get('git_commit_sha')} != {git_sha}")
         if existing.get("binary_sha256") != binary_sha:
             mismatches.append(f"binary_sha256: {existing.get('binary_sha256')} != {binary_sha}")
+        existing_sha = str(existing.get("git_commit_sha", ""))
+        if existing_sha != git_sha:
+            if not (
+                existing.get("binary_sha256") == binary_sha
+                and _is_allowed_tooling_maintenance_drift(existing_sha, git_sha, cwd)
+            ):
+                mismatches.append(f"git_commit_sha: {existing_sha} != {git_sha}")
         if mismatches:
             raise PipelineError(
                 f"Experiment identity mismatch for `{experiment_id}` (refusing to mix versions): "
@@ -627,7 +667,7 @@ def verify_capture_file(
     safe_env = build_safe_env()
 
     if feeds_replay_out is not None:
-        if feeds_replay_out.exists():
+        if feeds_replay_out.exists() and feeds_replay_out.stat().st_size > 0:
             raise PipelineError(f"Refusing to overwrite existing feeds replay report: {feeds_replay_out}")
         feeds_replay_out.parent.mkdir(parents=True, exist_ok=True)
         cmd = [str(binary), "feeds", "--replay", str(resolved), "--replay-out", str(feeds_replay_out)]
@@ -1608,7 +1648,8 @@ def cmd_record(args: argparse.Namespace) -> int:
 
     dirs = prepare_experiment_dirs(args.out_root, args.experiment_id)
     assert_no_dotenv(REPO_ROOT)
-    ensure_or_verify_experiment_identity(dirs, args.experiment_id, args.binary, cwd=REPO_ROOT)
+    identity = ensure_or_verify_experiment_identity(dirs, args.experiment_id, args.binary, cwd=REPO_ROOT)
+    tooling_git_sha, _ = resolve_git_state(REPO_ROOT)
     safe_env = build_safe_env()
     lock_path = acquire_record_lock(dirs, args.experiment_id)
 
@@ -1679,6 +1720,9 @@ def cmd_record(args: argparse.Namespace) -> int:
             metadata["session_index"] = session_idx
             metadata["record_exit_code"] = rc
             metadata["interrupted"] = interrupted
+            metadata["experiment_git_commit_sha"] = identity.get("git_commit_sha")
+            metadata["tooling_git_commit_sha"] = tooling_git_sha
+            metadata["binary_sha256"] = identity.get("binary_sha256")
             metadata_path = dirs.metadata / f"{final_path.stem}.metadata.json"
             write_immutable_json(metadata_path, metadata)
             write_or_refresh_progress_reports(dirs, include_performance=False)
@@ -1706,7 +1750,8 @@ def cmd_record(args: argparse.Namespace) -> int:
 def cmd_verify_capture(args: argparse.Namespace) -> int:
     dirs = prepare_experiment_dirs(args.out_root, args.experiment_id)
     capture_path = assert_not_holdout_or_dev_path(args.input, allow_inprogress=True)
-    ensure_or_verify_experiment_identity(dirs, args.experiment_id, args.binary, cwd=REPO_ROOT)
+    identity = ensure_or_verify_experiment_identity(dirs, args.experiment_id, args.binary, cwd=REPO_ROOT)
+    tooling_git_sha, _ = resolve_git_state(REPO_ROOT)
 
     existing_meta = [
         m for m in load_existing_metadata(dirs) if m.get("capture_id") != capture_path.stem
@@ -1719,6 +1764,9 @@ def cmd_verify_capture(args: argparse.Namespace) -> int:
         existing_metadata=existing_meta,
         cwd=REPO_ROOT,
     )
+    metadata["experiment_git_commit_sha"] = identity.get("git_commit_sha")
+    metadata["tooling_git_commit_sha"] = tooling_git_sha
+    metadata["binary_sha256"] = identity.get("binary_sha256")
     meta_path = dirs.metadata / f"{capture_path.stem}.metadata.json"
     if not meta_path.exists():
         write_immutable_json(meta_path, metadata)

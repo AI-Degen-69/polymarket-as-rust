@@ -610,3 +610,170 @@ def test_atomic_progress_report_writes_cleanly_without_tmp_leftovers(tmp_path: P
     assert (dirs.reports / "collection_progress.json").is_file()
     assert (dirs.reports / "collection_progress.md").is_file()
     assert not list(dirs.reports.glob("*.tmp.*"))
+
+
+def test_verify_capture_accepts_reserved_zero_byte_placeholder_and_protects_nonempty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dirs = ftp.prepare_experiment_dirs(tmp_path, "exp-replay-placeholder-v1")
+    capture = dirs.raw / "cap.jsonl"
+    rows = [
+        {
+            "ts_unix_ms": 1795800000000,
+            "mono_ns": 100,
+            "event": "market_discovered",
+            "payload": {"slug": "btc-updown-5m-1795800000", "start_ts_ms": 1795800000000},
+        },
+        {
+            "ts_unix_ms": 1795800000100,
+            "mono_ns": 200,
+            "event": "feed_health",
+            "payload": {"Ready": {"feed": "PolymarketClob"}},
+        },
+        {
+            "ts_unix_ms": 1795800000200,
+            "mono_ns": 300,
+            "event": "feed_health",
+            "payload": {"Ready": {"feed": "BinanceSpot"}},
+        },
+        {
+            "ts_unix_ms": 1795800301000,
+            "mono_ns": 400,
+            "event": "feeds_summary",
+            "payload": {
+                "requested_windows": 1,
+                "observed_windows": 1,
+                "completed_windows": 1,
+                "incomplete_windows": 0,
+                "shutdown_reason": "completed_requested_windows",
+                "health": {"ring_overflows": 0, "stale_timeouts": 0, "disconnects": 0},
+            },
+        },
+    ]
+    capture.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_bytes(b"bin")
+    monkeypatch.setattr(ftp, "assert_no_dotenv", lambda _cwd=None: None)
+
+    def _fake_feeds_replay(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        out_idx = cmd.index("--replay-out") + 1
+        out_path = Path(cmd[out_idx])
+        out_path.write_text(
+            json.dumps(
+                {
+                    "ts_unix_ms": 1795800302000,
+                    "mono_ns": 500,
+                    "event": "replay_verified",
+                    "payload": {"total_lines": 4, "non_monotonic_rows": 0},
+                }
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(ftp.subprocess, "run", _fake_feeds_replay)
+
+    reserved = ftp.reserve_unique_path(dirs.metadata, "cap", ".feeds_replay.jsonl")
+    assert reserved.name == "cap.feeds_replay.jsonl"
+    assert reserved.exists()
+    assert reserved.stat().st_size == 0
+
+    meta = ftp.verify_capture_file(
+        capture, binary=fake_bin, feeds_replay_out=reserved, cwd=tmp_path
+    )
+    assert meta["integrity_ok"] is True
+    assert meta["feeds_replay_ok"] is True
+    assert meta["feeds_replay_report"] == {"total_lines": 4, "non_monotonic_rows": 0}
+    assert reserved.stat().st_size > 0
+    populated_content = reserved.read_text(encoding="utf-8")
+
+    # Non-empty existing replay report must still fail closed and never be overwritten.
+    with pytest.raises(ftp.PipelineError, match="Refusing to overwrite existing feeds replay report"):
+        ftp.verify_capture_file(
+            capture, binary=fake_bin, feeds_replay_out=reserved, cwd=tmp_path
+        )
+    assert reserved.read_text(encoding="utf-8") == populated_content
+
+    # Unique-path reservation allocates -2 alongside the populated report.
+    second = ftp.reserve_unique_path(dirs.metadata, "cap", ".feeds_replay.jsonl")
+    assert second.name == "cap-2.feeds_replay.jsonl"
+    assert second.exists()
+    assert second.stat().st_size == 0
+
+
+def test_experiment_identity_allows_only_allowlisted_tooling_drift_with_same_binary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dirs = ftp.prepare_experiment_dirs(tmp_path, "exp-drift-v1")
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_bytes(b"binary-v1")
+    base_sha = "4" * 40
+    head_sha = "5" * 40
+
+    monkeypatch.setattr(ftp, "resolve_git_state", lambda _cwd=None: (base_sha, False))
+    created = ftp.ensure_or_verify_experiment_identity(dirs, "exp-drift-v1", fake_bin, cwd=tmp_path)
+    assert created["git_commit_sha"] == base_sha
+    identity_path = dirs.metadata / "experiment_identity.json"
+    original_identity_bytes = identity_path.read_bytes()
+
+    def _mock_git_run(diff_files: list[str], ancestor_rc: int = 0):
+        def _runner(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+            if cmd[:3] == ["git", "merge-base", "--is-ancestor"]:
+                return subprocess.CompletedProcess(args=cmd, returncode=ancestor_rc, stdout="", stderr="")
+            if cmd[:3] == ["git", "diff", "--name-only"]:
+                return subprocess.CompletedProcess(
+                    args=cmd, returncode=0, stdout="\n".join(diff_files) + "\n", stderr=""
+                )
+            raise AssertionError(f"unexpected subprocess command: {cmd}")
+
+        return _runner
+
+    # Case A: Allowlisted tooling-only diff + identical binary -> passes & preserves original identity.
+    monkeypatch.setattr(ftp, "resolve_git_state", lambda _cwd=None: (head_sha, False))
+    monkeypatch.setattr(
+        ftp.subprocess,
+        "run",
+        _mock_git_run(
+            ["scripts/forward_test_pipeline.py", "scripts/test_forward_test_pipeline.py"]
+        ),
+    )
+    reused = ftp.ensure_or_verify_experiment_identity(dirs, "exp-drift-v1", fake_bin, cwd=tmp_path)
+    assert reused["git_commit_sha"] == base_sha
+    assert identity_path.read_bytes() == original_identity_bytes
+
+    # Case B: Diff touching any non-allowlisted file (even in scripts/ or crates/) must fail closed.
+    for forbidden_file in ("crates/cli/src/main.rs", "scripts/run_entry_selection_replay.py", "DEFAULTS.json"):
+        monkeypatch.setattr(
+            ftp.subprocess,
+            "run",
+            _mock_git_run(["scripts/forward_test_pipeline.py", forbidden_file]),
+        )
+        with pytest.raises(ftp.PipelineError, match="git_commit_sha"):
+            ftp.ensure_or_verify_experiment_identity(dirs, "exp-drift-v1", fake_bin, cwd=tmp_path)
+
+    # Non-ancestor base commit must also fail closed.
+    monkeypatch.setattr(
+        ftp.subprocess,
+        "run",
+        _mock_git_run(["scripts/forward_test_pipeline.py"], ancestor_rc=1),
+    )
+    with pytest.raises(ftp.PipelineError, match="git_commit_sha"):
+        ftp.ensure_or_verify_experiment_identity(dirs, "exp-drift-v1", fake_bin, cwd=tmp_path)
+
+    # Case C: Allowlisted diff but changed binary_sha256 must fail closed.
+    monkeypatch.setattr(
+        ftp.subprocess,
+        "run",
+        _mock_git_run(["scripts/forward_test_pipeline.py"]),
+    )
+    fake_bin.write_bytes(b"binary-v2")
+    with pytest.raises(ftp.PipelineError, match="binary_sha256"):
+        ftp.ensure_or_verify_experiment_identity(dirs, "exp-drift-v1", fake_bin, cwd=tmp_path)
+
+    # Case D: Dirty working tree must fail closed.
+    fake_bin.write_bytes(b"binary-v1")
+    monkeypatch.setattr(ftp, "resolve_git_state", lambda _cwd=None: (head_sha, True))
+    with pytest.raises(ftp.PipelineError, match="uncommitted changes"):
+        ftp.ensure_or_verify_experiment_identity(dirs, "exp-drift-v1", fake_bin, cwd=tmp_path)
