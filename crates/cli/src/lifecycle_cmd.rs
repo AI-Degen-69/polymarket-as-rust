@@ -42,14 +42,15 @@ use tokio::sync::{mpsc, oneshot};
 use crate::feeds_cmd::{parse_duration_arg, shutdown_actors, spawn_actors};
 use crate::feeds_report::{RawJsonlEnvelope, ReplayPolyEvent};
 use crate::lifecycle_report::{
-    CancelAllRecord, LifecycleDisplayMode, LifecycleReportStats, LifecycleStepRow,
-    LifecycleStreamReporter, OrderActionTelemetry, SuppressionContext, WindowEndEvent,
-    print_breaker_trip, print_epoch_banner, print_epoch_rollover, print_lifecycle_fill,
-    print_lifecycle_flatten, print_lifecycle_header, print_lifecycle_merge,
-    print_lifecycle_summary, print_phase_transition, print_tier_transition, record_breaker_jsonl,
-    record_cancel_all_jsonl, record_epoch_rollover_jsonl, record_lifecycle_fill_jsonl,
-    record_lifecycle_flatten_jsonl, record_lifecycle_flatten_unfilled_jsonl,
-    record_lifecycle_merge_jsonl, record_lifecycle_summary_jsonl, record_order_action_jsonl,
+    CancelAllRecord, EntryGateEvent, FillTelemetryMeta, LifecycleDisplayMode, LifecycleReportStats,
+    LifecycleStepRow, LifecycleStreamReporter, OrderActionTelemetry, OrderLifecycleEvent,
+    SuppressionContext, WindowEndEvent, print_breaker_trip, print_epoch_banner,
+    print_epoch_rollover, print_lifecycle_fill, print_lifecycle_flatten, print_lifecycle_header,
+    print_lifecycle_merge, print_lifecycle_summary, print_phase_transition, print_tier_transition,
+    record_breaker_jsonl, record_cancel_all_jsonl, record_entry_gate_jsonl,
+    record_epoch_rollover_jsonl, record_lifecycle_fill_jsonl, record_lifecycle_flatten_jsonl,
+    record_lifecycle_flatten_unfilled_jsonl, record_lifecycle_merge_jsonl,
+    record_lifecycle_summary_jsonl, record_order_action_jsonl, record_order_lifecycle_jsonl,
     record_phase_transition_jsonl, record_risk_tier_jsonl, record_window_end_jsonl,
 };
 use crate::theme::{self, Badge};
@@ -93,6 +94,25 @@ struct EntryToxicityConfig {
     spread_threshold_micro: u64,
     flow_window_ms: u64,
     cancel_resting: bool,
+}
+
+impl EntryToxicityConfig {
+    fn mode_str(self) -> &'static str {
+        if self.cancel_resting {
+            "admit-cancel"
+        } else {
+            "admit"
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct EntryToxicityEval {
+    evaluated: bool,
+    activated: bool,
+    spread_micro: Option<u64>,
+    trailing_signed_flow_micro: i64,
+    eval_ts_ms: u64,
 }
 
 /// Replay-only trailing trade-flow and spread toxicity detector for flat Leg-1 admission.
@@ -150,16 +170,47 @@ impl EntryToxicityTracker {
         net
     }
 
-    fn is_toxic(&mut self, outcome: Outcome, now_ms: u64, book: &FixedBook<10>) -> bool {
+    fn evaluate(
+        &mut self,
+        outcome: Outcome,
+        now_ms: u64,
+        book: &FixedBook<10>,
+    ) -> EntryToxicityEval {
         self.prune(now_ms);
+        let flow = self
+            .adverse_flow_micro(outcome, now_ms)
+            .clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64;
         let (Some(bid), Some(ask)) = (book.best_bid(), book.best_ask()) else {
-            return false;
+            return EntryToxicityEval {
+                evaluated: false,
+                activated: false,
+                spread_micro: None,
+                trailing_signed_flow_micro: flow,
+                eval_ts_ms: now_ms,
+            };
         };
         if ask.price <= bid.price {
-            return false;
+            return EntryToxicityEval {
+                evaluated: false,
+                activated: false,
+                spread_micro: None,
+                trailing_signed_flow_micro: flow,
+                eval_ts_ms: now_ms,
+            };
         }
         let spread = ask.price.0.saturating_sub(bid.price.0);
-        spread >= self.config.spread_threshold_micro && self.adverse_flow_micro(outcome, now_ms) > 0
+        EntryToxicityEval {
+            evaluated: true,
+            activated: spread >= self.config.spread_threshold_micro && flow > 0,
+            spread_micro: Some(spread),
+            trailing_signed_flow_micro: flow,
+            eval_ts_ms: now_ms,
+        }
+    }
+
+    #[cfg(test)]
+    fn is_toxic(&mut self, outcome: Outcome, now_ms: u64, book: &FixedBook<10>) -> bool {
+        self.evaluate(outcome, now_ms, book).activated
     }
 }
 
@@ -932,6 +983,9 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
                                 SharesMicro::from_raw(flatten_raw),
                                 0,
                                 0,
+                                now_ms,
+                                now_ms,
+                                0,
                                 &reason,
                             )?;
                         }
@@ -1194,6 +1248,7 @@ struct PendingFlattenFak {
     limit_price: MicroUsdc,
     requested_shares: u64,
     reason: String,
+    submitted_at_ms: u64,
     execute_at_ms: u64,
     tau_secs_at_submit: u64,
 }
@@ -1316,6 +1371,18 @@ struct LivePaperSimulator {
     pending_settlement: Option<PendingEpochSettlement>,
     pending_flatten: Option<PendingFlattenFak>,
     live_ordering_stats: LiveEventOrderingStats,
+    last_entry_gate_active_up: bool,
+    last_entry_gate_active_dn: bool,
+    window_start_entry_gate_evals: usize,
+    window_start_entry_gate_activations: usize,
+    window_start_entry_gate_suppressions: usize,
+    window_start_entry_gate_cancels: usize,
+    sum_window_realized_pnl_micro: i64,
+    windows_total: usize,
+    windows_complete: usize,
+    windows_incomplete: usize,
+    cum_residual_dust_shares_micro: u64,
+    cum_residual_stranded_shares_micro: u64,
     epoch_num: usize,
     window_start_realized_micro: i64,
     window_start_fees_micro: u64,
@@ -1403,6 +1470,18 @@ impl LivePaperSimulator {
             pending_settlement: None,
             pending_flatten: None,
             live_ordering_stats: LiveEventOrderingStats::default(),
+            last_entry_gate_active_up: false,
+            last_entry_gate_active_dn: false,
+            window_start_entry_gate_evals: 0,
+            window_start_entry_gate_activations: 0,
+            window_start_entry_gate_suppressions: 0,
+            window_start_entry_gate_cancels: 0,
+            sum_window_realized_pnl_micro: 0,
+            windows_total: 0,
+            windows_complete: 0,
+            windows_incomplete: 0,
+            cum_residual_dust_shares_micro: 0,
+            cum_residual_stranded_shares_micro: 0,
             epoch_num: 1,
             window_start_realized_micro: 0,
             window_start_fees_micro: 0,
@@ -1549,6 +1628,8 @@ impl LivePaperSimulator {
             }
             FeedHealthEvent::Disconnected { feed, .. } => {
                 if let Some(tf) = map_feed(feed) {
+                    self.stats.feed_disconnect_events =
+                        self.stats.feed_disconnect_events.saturating_add(1);
                     self.pending_feedback.push(RiskFeedback::FeedHealth {
                         feed: tf,
                         transition: FeedHealthTransition::Disconnected,
@@ -1739,7 +1820,7 @@ impl LivePaperSimulator {
                 let (fills, acks) = self
                     .broker
                     .on_public_trade_with_side_and_acks(outcome, side, price, size, now_ms);
-                self.handle_broker_acks(acks);
+                self.handle_broker_acks(acks, now_ms, now_ns, jsonl)?;
                 for fill in &fills {
                     self.process_fill(fill, now_ms, now_ns, jsonl)?;
                 }
@@ -1787,7 +1868,41 @@ impl LivePaperSimulator {
             q_dn,
             self.ledger.realized_pnl_micro,
         );
-        record_lifecycle_fill_jsonl(jsonl, now_ms, now_ns, &self.desc.slug, fill)?;
+        let fill_meta = if let Some(ord) = self.broker.get_order(fill.sim_id) {
+            let is_partial_fill = ord.remaining_size.0 > 0;
+            FillTelemetryMeta {
+                submitted_at_ms: ord.created_at_ms,
+                ack_at_ms: ord.acked_at_ms,
+                cancel_requested_at_ms: ord.cancel_requested_at_ms,
+                is_partial_fill,
+                order_original_size_micro: ord.original_size.0,
+                order_remaining_size_micro: ord.remaining_size.0,
+                queue_depth_state: ord.queue_depth_state.as_str(),
+                volume_ahead_at_submit_micro: match ord.queue_depth_state {
+                    QueueDepthState::Known | QueueDepthState::Zero => {
+                        Some(ord.initial_volume_ahead.0)
+                    }
+                    QueueDepthState::Incomplete | QueueDepthState::Missing => None,
+                },
+            }
+        } else {
+            FillTelemetryMeta {
+                submitted_at_ms: fill.fill_ts_ms,
+                ack_at_ms: Some(fill.fill_ts_ms),
+                cancel_requested_at_ms: None,
+                is_partial_fill: false,
+                order_original_size_micro: fill.filled_shares.0,
+                order_remaining_size_micro: 0,
+                queue_depth_state: "known",
+                volume_ahead_at_submit_micro: Some(0),
+            }
+        };
+        if fill_meta.is_partial_fill {
+            self.stats.partial_fills_count = self.stats.partial_fills_count.saturating_add(1);
+        } else {
+            self.stats.full_fills_count = self.stats.full_fills_count.saturating_add(1);
+        }
+        record_lifecycle_fill_jsonl(jsonl, now_ms, now_ns, &self.desc.slug, fill, fill_meta)?;
 
         let inv_before = self.ledger.net_inventory();
         if let Some(merge) = self.ledger.record_fill(fill)? {
@@ -2032,12 +2147,117 @@ impl LivePaperSimulator {
             .any(|o| o.outcome == outcome && o.side == side && o.status.is_active())
     }
 
-    fn handle_broker_acks(&mut self, acks: Vec<BrokerAckEvent>) {
+    #[allow(clippy::too_many_arguments)]
+    fn record_order_lifecycle_for_order(
+        &self,
+        jsonl: &mut JsonlWriter,
+        now_ms: u64,
+        now_ns: u64,
+        sim_id: u64,
+        event_kind: &str,
+        cancel_ack_at_ms: Option<u64>,
+        cancel_latency_ms: Option<u64>,
+    ) -> Result<(), Box<dyn Error>> {
+        let Some(ord) = self.broker.get_order(sim_id) else {
+            return Ok(());
+        };
+        let volume_ahead_micro = match ord.queue_depth_state {
+            QueueDepthState::Known | QueueDepthState::Zero => Some(ord.initial_volume_ahead.0),
+            QueueDepthState::Incomplete | QueueDepthState::Missing => None,
+        };
+        record_order_lifecycle_jsonl(
+            jsonl,
+            now_ms,
+            now_ns,
+            &OrderLifecycleEvent {
+                market_slug: &self.desc.slug,
+                event_kind,
+                sim_id,
+                outcome: ord.outcome,
+                side: ord.side.as_str(),
+                price_micro: ord.price.0,
+                size_micro: ord.original_size.0,
+                submitted_at_ms: ord.created_at_ms,
+                ack_at_ms: ord.acked_at_ms,
+                cancel_requested_at_ms: ord.cancel_requested_at_ms,
+                cancel_ack_at_ms,
+                cancel_latency_ms,
+                queue_depth_state: ord.queue_depth_state.as_str(),
+                volume_ahead_micro,
+            },
+        )
+    }
+
+    fn record_cancel_initiated_lifecycle(
+        &mut self,
+        sim_id: u64,
+        now_ms: u64,
+        now_ns: u64,
+        jsonl: &mut JsonlWriter,
+    ) -> Result<(), Box<dyn Error>> {
+        self.record_order_lifecycle_for_order(
+            jsonl,
+            now_ms,
+            now_ns,
+            sim_id,
+            "cancel_requested",
+            None,
+            None,
+        )?;
+        if self
+            .broker
+            .get_order(sim_id)
+            .is_some_and(|o| o.status == SimOrderStatus::Cancelled)
+        {
+            self.stats.cancel_latency_samples = self.stats.cancel_latency_samples.saturating_add(1);
+            self.record_order_lifecycle_for_order(
+                jsonl,
+                now_ms,
+                now_ns,
+                sim_id,
+                "cancel_ack",
+                Some(now_ms),
+                Some(0),
+            )?;
+        }
+        Ok(())
+    }
+
+    fn handle_broker_acks(
+        &mut self,
+        acks: Vec<BrokerAckEvent>,
+        now_ms: u64,
+        now_ns: u64,
+        jsonl: &mut JsonlWriter,
+    ) -> Result<(), Box<dyn Error>> {
         for ack in acks {
             match ack {
-                BrokerAckEvent::CancelAck { outcome, .. } => {
+                BrokerAckEvent::CancelAck {
+                    sim_id,
+                    outcome,
+                    cancel_requested_at_ms,
+                    cancel_ack_at_ms,
+                    ..
+                } => {
                     self.pending_feedback
                         .push(RiskFeedback::OnCancelAck { outcome });
+                    let cancel_lat =
+                        cancel_requested_at_ms.map(|req| cancel_ack_at_ms.saturating_sub(req));
+                    if let Some(lat) = cancel_lat {
+                        self.stats.cancel_latency_samples =
+                            self.stats.cancel_latency_samples.saturating_add(1);
+                        self.stats.max_cancel_latency_ms =
+                            self.stats.max_cancel_latency_ms.max(lat);
+                    }
+                    self.record_order_lifecycle_for_order(
+                        jsonl,
+                        now_ms,
+                        now_ns,
+                        sim_id,
+                        "cancel_ack",
+                        Some(cancel_ack_at_ms),
+                        cancel_lat,
+                    )?;
                 }
                 BrokerAckEvent::PlaceAck {
                     outcome,
@@ -2052,9 +2272,19 @@ impl LivePaperSimulator {
                         price,
                         size,
                     });
+                    self.record_order_lifecycle_for_order(
+                        jsonl,
+                        now_ms,
+                        now_ns,
+                        sim_id,
+                        "place_ack",
+                        None,
+                        None,
+                    )?;
                 }
             }
         }
+        Ok(())
     }
 
     fn advance_sim_time(
@@ -2064,7 +2294,7 @@ impl LivePaperSimulator {
         jsonl: &mut JsonlWriter,
     ) -> Result<(), Box<dyn Error>> {
         let acks = self.broker.update_time_with_acks(now_ms);
-        self.handle_broker_acks(acks);
+        self.handle_broker_acks(acks, now_ms, now_ns, jsonl)?;
         self.process_due_pending_flatten(now_ms, now_ns, jsonl)?;
         let _ = self.publish_registry_snapshot();
         Ok(())
@@ -2101,6 +2331,9 @@ impl LivePaperSimulator {
                 due.side,
                 due.limit_price,
                 SharesMicro(due.requested_shares),
+                due.submitted_at_ms,
+                now_ms,
+                now_ms.saturating_sub(due.submitted_at_ms),
                 "Book crossed; deferred FAK matching",
             )?;
             self.pending_feedback
@@ -2190,6 +2423,9 @@ impl LivePaperSimulator {
                 SharesMicro(exec_requested),
                 total_fee_micro,
                 self.ledger.realized_pnl_micro,
+                due.submitted_at_ms,
+                now_ms,
+                now_ms.saturating_sub(due.submitted_at_ms),
                 &due.reason,
             )?;
         } else {
@@ -2202,6 +2438,9 @@ impl LivePaperSimulator {
                 due.side,
                 due.limit_price,
                 SharesMicro(exec_requested),
+                due.submitted_at_ms,
+                now_ms,
+                now_ms.saturating_sub(due.submitted_at_ms),
                 &due.reason,
             )?;
         }
@@ -2229,6 +2468,9 @@ impl LivePaperSimulator {
                 pf.side,
                 pf.limit_price,
                 SharesMicro(pf.requested_shares),
+                pf.submitted_at_ms,
+                now_ms,
+                now_ms.saturating_sub(pf.submitted_at_ms),
                 reason,
             )?;
             self.pending_feedback
@@ -2279,7 +2521,16 @@ impl LivePaperSimulator {
             },
             queue_depth_state,
         ) {
-            Ok(sim_id) => Some((sim_id, size)),
+            Ok(sim_id) => {
+                if matches!(
+                    queue_depth_state,
+                    QueueDepthState::Incomplete | QueueDepthState::Missing
+                ) {
+                    self.stats.unknown_depth_submissions =
+                        self.stats.unknown_depth_submissions.saturating_add(1);
+                }
+                Some((sim_id, size))
+            }
             Err(_) => None,
         }
     }
@@ -2321,6 +2572,7 @@ impl LivePaperSimulator {
             .unwrap_or_default();
 
         for (outcome, sim_id) in canceled {
+            self.record_cancel_initiated_lifecycle(sim_id, params.now_ms, params.now_ns, jsonl)?;
             let id_str = sim_id.to_string();
             let already_in_trace = params.r_trace.is_some_and(|t| {
                 let act = match outcome {
@@ -2436,11 +2688,14 @@ impl LivePaperSimulator {
                 } => {
                     let canceled_now = if self.cancel_leg_order(outcome, &order_id, now_ms) {
                         self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
-                        order_id
-                            .parse::<u64>()
-                            .ok()
-                            .and_then(|id| self.broker.get_order(id))
-                            .is_some_and(|o| o.status == SimOrderStatus::Cancelled)
+                        if let Ok(sim_id) = order_id.parse::<u64>() {
+                            self.record_cancel_initiated_lifecycle(sim_id, now_ms, now_ns, jsonl)?;
+                            self.broker
+                                .get_order(sim_id)
+                                .is_some_and(|o| o.status == SimOrderStatus::Cancelled)
+                        } else {
+                            !self.has_any_active_broker_order(outcome, OrderSide::Buy)
+                        }
                     } else {
                         !self.has_any_active_broker_order(outcome, OrderSide::Buy)
                     };
@@ -2494,6 +2749,7 @@ impl LivePaperSimulator {
                                 limit_price: price,
                                 requested_shares,
                                 reason,
+                                submitted_at_ms: now_ms,
                                 execute_at_ms,
                                 tau_secs_at_submit: tau_secs,
                             });
@@ -2521,6 +2777,7 @@ impl LivePaperSimulator {
                         && self.broker.cancel(existing_id, now_ms).is_ok()
                     {
                         self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
+                        self.record_cancel_initiated_lifecycle(existing_id, now_ms, now_ns, jsonl)?;
                         record_order_action_jsonl(
                             jsonl,
                             now_ms,
@@ -2540,11 +2797,29 @@ impl LivePaperSimulator {
                     {
                         self.stats.orders_submitted = self.stats.orders_submitted.saturating_add(1);
                         self.telemetry.record_order_posted(capped_size);
+                        self.record_order_lifecycle_for_order(
+                            jsonl,
+                            now_ms,
+                            now_ns,
+                            sim_id,
+                            "submitted",
+                            None,
+                            None,
+                        )?;
                         if self
                             .broker
                             .get_order(sim_id)
                             .is_some_and(|o| o.status == SimOrderStatus::Live)
                         {
+                            self.record_order_lifecycle_for_order(
+                                jsonl,
+                                now_ms,
+                                now_ns,
+                                sim_id,
+                                "place_ack",
+                                None,
+                                None,
+                            )?;
                             self.pending_feedback.push(RiskFeedback::OnPlaceAck {
                                 outcome,
                                 order_id: sim_id.to_string(),
@@ -2565,6 +2840,9 @@ impl LivePaperSimulator {
                     reason,
                 } => {
                     let canceled_old = self.cancel_leg_order(outcome, &old_order_id, now_ms);
+                    if canceled_old && let Ok(old_id) = old_order_id.parse::<u64>() {
+                        self.record_cancel_initiated_lifecycle(old_id, now_ms, now_ns, jsonl)?;
+                    }
                     self.telemetry.record_cancel_replace(now_ms);
                     let old_immediately_cancelled = !canceled_old
                         || old_order_id
@@ -2581,11 +2859,29 @@ impl LivePaperSimulator {
                     {
                         self.stats.orders_replaced = self.stats.orders_replaced.saturating_add(1);
                         self.telemetry.record_order_posted(capped_size);
+                        self.record_order_lifecycle_for_order(
+                            jsonl,
+                            now_ms,
+                            now_ns,
+                            new_id,
+                            "submitted",
+                            None,
+                            None,
+                        )?;
                         if self
                             .broker
                             .get_order(new_id)
                             .is_some_and(|o| o.status == SimOrderStatus::Live)
                         {
+                            self.record_order_lifecycle_for_order(
+                                jsonl,
+                                now_ms,
+                                now_ns,
+                                new_id,
+                                "place_ack",
+                                None,
+                                None,
+                            )?;
                             self.pending_feedback.push(RiskFeedback::OnPlaceAck {
                                 outcome,
                                 order_id: new_id.to_string(),
@@ -2615,11 +2911,14 @@ impl LivePaperSimulator {
                 } => {
                     let canceled_now = if self.cancel_leg_order(outcome, &order_id, now_ms) {
                         self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
-                        order_id
-                            .parse::<u64>()
-                            .ok()
-                            .and_then(|id| self.broker.get_order(id))
-                            .is_some_and(|o| o.status == SimOrderStatus::Cancelled)
+                        if let Ok(sim_id) = order_id.parse::<u64>() {
+                            self.record_cancel_initiated_lifecycle(sim_id, now_ms, now_ns, jsonl)?;
+                            self.broker
+                                .get_order(sim_id)
+                                .is_some_and(|o| o.status == SimOrderStatus::Cancelled)
+                        } else {
+                            !self.has_any_active_broker_order(outcome, OrderSide::Buy)
+                        }
                     } else {
                         !self.has_any_active_broker_order(outcome, OrderSide::Buy)
                     };
@@ -2661,13 +2960,17 @@ impl LivePaperSimulator {
             .map(|o| o.price);
 
         self.step_count = self.step_count.saturating_add(1);
+        let is_flat_at_eval = self.ledger.filled_up == self.ledger.filled_dn;
+        let had_resting_up = self.has_any_active_broker_order(Outcome::Up, OrderSide::Buy);
+        let had_resting_dn = self.has_any_active_broker_order(Outcome::Down, OrderSide::Buy);
+        let entry_gate_snap = self.entry_toxicity.as_mut().map(|tracker| {
+            let eval_up = tracker.evaluate(Outcome::Up, now_ms, &snap_up);
+            let eval_dn = tracker.evaluate(Outcome::Down, now_ms, &snap_dn);
+            (eval_up, eval_dn, tracker.config)
+        });
         let (entry_toxic_up, entry_toxic_dn, entry_toxic_cancel_resting) =
-            if let Some(tracker) = self.entry_toxicity.as_mut() {
-                (
-                    tracker.is_toxic(Outcome::Up, now_ms, &snap_up),
-                    tracker.is_toxic(Outcome::Down, now_ms, &snap_dn),
-                    tracker.config.cancel_resting,
-                )
+            if let Some((eval_up, eval_dn, cfg)) = entry_gate_snap {
+                (eval_up.activated, eval_dn.activated, cfg.cancel_resting)
             } else {
                 (false, false, false)
             };
@@ -2861,6 +3164,15 @@ impl LivePaperSimulator {
             }
             if r_trace.breaker != self.last_breaker {
                 self.last_breaker = r_trace.breaker;
+                if matches!(
+                    r_trace.breaker,
+                    BreakerStatus::Tripped {
+                        reason: BreakerReason::PolymarketFeedStale
+                            | BreakerReason::BinanceFeedStale
+                    }
+                ) {
+                    self.stats.feed_stale_trips = self.stats.feed_stale_trips.saturating_add(1);
+                }
                 print_breaker_trip(now_ms, tau_secs, r_trace.breaker);
                 if matches!(
                     r_trace.breaker,
@@ -2939,6 +3251,85 @@ impl LivePaperSimulator {
                 tau_secs,
                 action_telemetry,
             )?;
+
+            if let Some((eval_up, eval_dn, gate_cfg)) = entry_gate_snap {
+                for (outcome, eval, had_resting, desired_bid, action, last_active) in [
+                    (
+                        Outcome::Up,
+                        eval_up,
+                        had_resting_up,
+                        desired_bid_up,
+                        &r_trace.action_up,
+                        &mut self.last_entry_gate_active_up,
+                    ),
+                    (
+                        Outcome::Down,
+                        eval_dn,
+                        had_resting_dn,
+                        desired_bid_dn,
+                        &r_trace.action_dn,
+                        &mut self.last_entry_gate_active_dn,
+                    ),
+                ] {
+                    if eval.evaluated {
+                        self.stats.entry_gate_evals = self.stats.entry_gate_evals.saturating_add(1);
+                    }
+                    if eval.activated {
+                        self.stats.entry_gate_activations =
+                            self.stats.entry_gate_activations.saturating_add(1);
+                    }
+                    let resting_quote_canceled = eval.activated
+                        && is_flat_at_eval
+                        && gate_cfg.cancel_resting
+                        && matches!(
+                            action,
+                            OrderAction::Cancel {
+                                reason: CancelReason::RiskSuppressed,
+                                ..
+                            }
+                        );
+                    if resting_quote_canceled {
+                        self.stats.entry_gate_cancels =
+                            self.stats.entry_gate_cancels.saturating_add(1);
+                    }
+                    let entry_suppressed = eval.activated
+                        && is_flat_at_eval
+                        && !had_resting
+                        && desired_bid.is_some()
+                        && matches!(action, OrderAction::Hold);
+                    if entry_suppressed {
+                        self.stats.entry_gate_suppressions =
+                            self.stats.entry_gate_suppressions.saturating_add(1);
+                    }
+                    if eval.activated
+                        || entry_suppressed
+                        || resting_quote_canceled
+                        || eval.activated != *last_active
+                    {
+                        record_entry_gate_jsonl(
+                            jsonl,
+                            now_ms,
+                            now_ns,
+                            &EntryGateEvent {
+                                market_slug: &self.desc.slug,
+                                evaluated: eval.evaluated,
+                                activated: eval.activated,
+                                spread_micro: eval.spread_micro,
+                                trailing_signed_flow_micro: eval.trailing_signed_flow_micro,
+                                eval_ts_ms: eval.eval_ts_ms,
+                                outcome,
+                                is_flat: is_flat_at_eval,
+                                entry_suppressed,
+                                resting_quote_canceled,
+                                mode: gate_cfg.mode_str(),
+                                threshold_spread_micro: gate_cfg.spread_threshold_micro,
+                                flow_window_ms: gate_cfg.flow_window_ms,
+                            },
+                        )?;
+                    }
+                    *last_active = eval.activated;
+                }
+            }
         }
 
         Ok(())
@@ -3092,6 +3483,42 @@ impl LivePaperSimulator {
             .stats
             .residual_dust_ticks
             .saturating_sub(self.window_start_residual_dust_ticks);
+        let window_entry_gate_evals = self
+            .stats
+            .entry_gate_evals
+            .saturating_sub(self.window_start_entry_gate_evals);
+        let window_entry_gate_activations = self
+            .stats
+            .entry_gate_activations
+            .saturating_sub(self.window_start_entry_gate_activations);
+        let window_entry_gate_suppressions = self
+            .stats
+            .entry_gate_suppressions
+            .saturating_sub(self.window_start_entry_gate_suppressions);
+        let window_entry_gate_cancels = self
+            .stats
+            .entry_gate_cancels
+            .saturating_sub(self.window_start_entry_gate_cancels);
+        let unpaired_micro = residual_q_up_micro.abs_diff(residual_q_dn_micro);
+        let min_order_micro = self.desc.min_order_size_micro.as_u64();
+        let (window_dust_shares_micro, window_stranded_shares_micro) = if unpaired_micro == 0 {
+            (0, 0)
+        } else if unpaired_micro < min_order_micro {
+            (unpaired_micro, 0)
+        } else {
+            (0, unpaired_micro)
+        };
+        self.sum_window_realized_pnl_micro = self
+            .sum_window_realized_pnl_micro
+            .saturating_add(window_realized);
+        self.windows_total = self.windows_total.saturating_add(1);
+        self.windows_complete = self.windows_complete.saturating_add(1);
+        self.cum_residual_dust_shares_micro = self
+            .cum_residual_dust_shares_micro
+            .saturating_add(window_dust_shares_micro);
+        self.cum_residual_stranded_shares_micro = self
+            .cum_residual_stranded_shares_micro
+            .saturating_add(window_stranded_shares_micro);
         let expired_slug = self.desc.slug.clone();
         let window_index = self.epoch_num;
         record_window_end_jsonl(
@@ -3120,6 +3547,13 @@ impl LivePaperSimulator {
                 residual_q_up_micro,
                 residual_q_dn_micro,
                 max_abs_unpaired_micro: window_max_abs_unpaired_micro,
+                incomplete_window_mtm_pnl_micro: 0,
+                residual_dust_shares_micro: window_dust_shares_micro,
+                residual_stranded_shares_micro: window_stranded_shares_micro,
+                entry_gate_evals: window_entry_gate_evals,
+                entry_gate_activations: window_entry_gate_activations,
+                entry_gate_suppressions: window_entry_gate_suppressions,
+                entry_gate_cancels: window_entry_gate_cancels,
             },
         )?;
         self.window_start_realized_micro = self.ledger.realized_pnl_micro;
@@ -3133,6 +3567,10 @@ impl LivePaperSimulator {
         self.window_start_flatten_shares_micro = self.stats.flatten_shares_filled_micro;
         self.window_start_flatten_unavailable_ticks = self.stats.flatten_unavailable_ticks;
         self.window_start_residual_dust_ticks = self.stats.residual_dust_ticks;
+        self.window_start_entry_gate_evals = self.stats.entry_gate_evals;
+        self.window_start_entry_gate_activations = self.stats.entry_gate_activations;
+        self.window_start_entry_gate_suppressions = self.stats.entry_gate_suppressions;
+        self.window_start_entry_gate_cancels = self.stats.entry_gate_cancels;
         self.window_max_abs_unpaired_micro = 0;
         self.pending_settlement = Some(PendingEpochSettlement {
             expired_slug: self.desc.slug.clone(),
@@ -3209,6 +3647,8 @@ impl LivePaperSimulator {
         if let Some(tracker) = self.entry_toxicity.as_mut() {
             tracker.reset();
         }
+        self.last_entry_gate_active_up = false;
+        self.last_entry_gate_active_dn = false;
         self.market_resolved_flag = false;
         self.epoch_settled = false;
         self.window_max_abs_unpaired_micro = 0;
@@ -3341,6 +3781,42 @@ impl LivePaperSimulator {
                 .stats
                 .residual_dust_ticks
                 .saturating_sub(self.window_start_residual_dust_ticks);
+            let window_entry_gate_evals = self
+                .stats
+                .entry_gate_evals
+                .saturating_sub(self.window_start_entry_gate_evals);
+            let window_entry_gate_activations = self
+                .stats
+                .entry_gate_activations
+                .saturating_sub(self.window_start_entry_gate_activations);
+            let window_entry_gate_suppressions = self
+                .stats
+                .entry_gate_suppressions
+                .saturating_sub(self.window_start_entry_gate_suppressions);
+            let window_entry_gate_cancels = self
+                .stats
+                .entry_gate_cancels
+                .saturating_sub(self.window_start_entry_gate_cancels);
+            let unpaired_micro = self.ledger.filled_up.0.abs_diff(self.ledger.filled_dn.0);
+            let min_order_micro = self.desc.min_order_size_micro.as_u64();
+            let (window_dust_shares_micro, window_stranded_shares_micro) = if unpaired_micro == 0 {
+                (0, 0)
+            } else if unpaired_micro < min_order_micro {
+                (unpaired_micro, 0)
+            } else {
+                (0, unpaired_micro)
+            };
+            self.sum_window_realized_pnl_micro = self
+                .sum_window_realized_pnl_micro
+                .saturating_add(window_realized);
+            self.windows_total = self.windows_total.saturating_add(1);
+            self.windows_incomplete = self.windows_incomplete.saturating_add(1);
+            self.cum_residual_dust_shares_micro = self
+                .cum_residual_dust_shares_micro
+                .saturating_add(window_dust_shares_micro);
+            self.cum_residual_stranded_shares_micro = self
+                .cum_residual_stranded_shares_micro
+                .saturating_add(window_stranded_shares_micro);
             self.update_window_max_unpaired();
             let slug = self.desc.slug.clone();
             let window_index = self.epoch_num;
@@ -3370,12 +3846,32 @@ impl LivePaperSimulator {
                     residual_q_up_micro: self.ledger.filled_up.0,
                     residual_q_dn_micro: self.ledger.filled_dn.0,
                     max_abs_unpaired_micro: self.window_max_abs_unpaired_micro,
+                    incomplete_window_mtm_pnl_micro: unreal,
+                    residual_dust_shares_micro: window_dust_shares_micro,
+                    residual_stranded_shares_micro: window_stranded_shares_micro,
+                    entry_gate_evals: window_entry_gate_evals,
+                    entry_gate_activations: window_entry_gate_activations,
+                    entry_gate_suppressions: window_entry_gate_suppressions,
+                    entry_gate_cancels: window_entry_gate_cancels,
                 },
             )?;
         }
 
         self.stats.realized_pnl_micro = self.ledger.realized_pnl_micro;
-        self.stats.unrealized_pnl_micro = self.ledger.unrealized_pnl_micro(mid_up, mid_dn);
+        let total_unreal = self.ledger.unrealized_pnl_micro(mid_up, mid_dn);
+        self.stats.unrealized_pnl_micro = total_unreal;
+        self.stats.incomplete_window_mtm_pnl_micro =
+            if self.epoch_settled { 0 } else { total_unreal };
+        self.stats.windows_total = self.windows_total;
+        self.stats.windows_complete = self.windows_complete;
+        self.stats.windows_incomplete = self.windows_incomplete;
+        self.stats.residual_dust_shares_micro = self.cum_residual_dust_shares_micro;
+        self.stats.residual_stranded_shares_micro = self.cum_residual_stranded_shares_micro;
+        self.stats.reconciliation_diff_micro = self
+            .ledger
+            .realized_pnl_micro
+            .saturating_sub(self.sum_window_realized_pnl_micro);
+        self.stats.out_of_order_events = self.live_ordering_stats.out_of_order_events;
         self.stats.fees_paid_micro = self.ledger.fees_paid_micro;
         self.stats.estimated_rebate_micro = self.ledger.estimated_rebate_micro;
         self.stats.total_pairs_merged = self.ledger.total_pairs_merged;
@@ -8117,5 +8613,402 @@ mod tests {
         assert_eq!(eff_fwd, base_mono_ns + 80_000_000);
         assert_eq!(last_ns, base_mono_ns + 80_000_000);
         assert_eq!(stats.out_of_order_events, 1);
+    }
+
+    #[tokio::test]
+    async fn telemetry_emits_entry_gate_all_nine_fields_and_counters() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "telemetry_entry_gate",
+            test_market("btc-5m-entry-gate-tel", start_ms, expiry_ms),
+            50,
+            20,
+            0,
+        );
+        ctx.sim.entry_toxicity = Some(EntryToxicityTracker::new(EntryToxicityConfig {
+            spread_threshold_micro: 30_000,
+            flow_window_ms: 5_000,
+            cancel_resting: true,
+        }));
+
+        // Wide spread (40_000 >= 30_000) + adverse sell trade on Up -> activates gate
+        let wide_up = test_book(Outcome::Up, 470_000, 510_000, 50, start_ms);
+        let normal_dn = test_book(Outcome::Down, 490_000, 500_000, 50, start_ms);
+        for (outcome, book) in [(Outcome::Up, wide_up), (Outcome::Down, normal_dn)] {
+            ctx.sim
+                .on_poly_event(
+                    PolyMarketEvent::BookSnapshot {
+                        outcome,
+                        book,
+                        rx_mono_ns: start_ms * 1_000_000,
+                        exch_ts_ms: start_ms,
+                        epoch: 0,
+                    },
+                    start_ms,
+                    start_ms * 1_000_000,
+                    &mut ctx.jsonl,
+                )
+                .unwrap();
+        }
+        ctx.sim.on_binance_event(
+            BinanceSpotEvent::BookTicker {
+                bid_e8: 9_500_000_000_000,
+                ask_e8: 9_500_100_000_000,
+                bid_qty_e8: 100_000_000,
+                ask_qty_e8: 100_000_000,
+                update_id: 1,
+                rx_mono_ns: start_ms * 1_000_000,
+            },
+            start_ms,
+            start_ms * 1_000_000,
+        );
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::LastTrade {
+                    outcome: Outcome::Up,
+                    side: OrderSide::Sell,
+                    price: MicroUsdc(480_000),
+                    size: SharesMicro(10 * ONE_SHARE_MICRO),
+                    rx_mono_ns: (start_ms + 50) * 1_000_000,
+                    exch_ts_ms: start_ms + 50,
+                    epoch: 0,
+                },
+                start_ms + 50,
+                (start_ms + 50) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        for i in 0..6_u64 {
+            ctx.step(start_ms + 100 + i * 100).await;
+        }
+        let summary_evals = ctx.sim.stats.entry_gate_evals;
+        let summary_activations = ctx.sim.stats.entry_gate_activations;
+        let summary_suppressions = ctx.sim.stats.entry_gate_suppressions;
+        assert!(summary_evals > 0);
+        assert!(summary_activations > 0);
+        assert!(summary_suppressions > 0);
+
+        let raw = ctx.shutdown_and_read_jsonl(start_ms + 700);
+        let entry_events: Vec<serde_json::Value> = raw
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .filter(|v| v.get("event").and_then(|e| e.as_str()) == Some("entry_gate"))
+            .collect();
+        assert!(!entry_events.is_empty());
+        let first_up_active = entry_events
+            .iter()
+            .find(|v| {
+                let p = &v["payload"];
+                p["outcome"] == "Up" && p["activated"] == true
+            })
+            .expect("missing active Up entry_gate event");
+        let p = &first_up_active["payload"];
+        for key in [
+            "evaluated",
+            "activated",
+            "spread_micro",
+            "trailing_signed_flow_micro",
+            "eval_ts_ms",
+            "outcome",
+            "is_flat",
+            "entry_suppressed",
+            "resting_quote_canceled",
+        ] {
+            assert!(p.get(key).is_some(), "missing entry_gate field {key}");
+        }
+        assert_eq!(p["evaluated"], true);
+        assert_eq!(p["spread_micro"], 40_000);
+        assert!(p["trailing_signed_flow_micro"].as_i64().unwrap() > 0);
+        assert_eq!(p["is_flat"], true);
+    }
+
+    #[tokio::test]
+    async fn telemetry_emits_order_lifecycle_partial_fill_unknown_depth_and_flatten_latency() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "telemetry_exec",
+            test_market("btc-5m-exec-tel", start_ms, expiry_ms),
+            50,
+            20,
+            40,
+        );
+
+        // Missing-book submission increments unknown_depth_submissions
+        assert!(
+            ctx.sim
+                .submit_broker_order(
+                    Outcome::Down,
+                    MicroUsdc(450_000),
+                    SharesMicro(10 * ONE_SHARE_MICRO),
+                    start_ms,
+                )
+                .is_some()
+        );
+        assert_eq!(ctx.sim.stats.unknown_depth_submissions, 1);
+
+        // Valid 50sh Up book at 48c -> submit via command queue, place_ack at +40ms, partial fill, then delayed cancel_ack
+        let up_book = test_book(Outcome::Up, 480_000, 510_000, 5, start_ms + 10);
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Up,
+                    book: up_book,
+                    rx_mono_ns: (start_ms + 10) * 1_000_000,
+                    exch_ts_ms: start_ms + 10,
+                    epoch: 0,
+                },
+                start_ms + 10,
+                (start_ms + 10) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        ctx.sim
+            .harness
+            .routine_tx
+            .try_send(ExecutionCommand::SubmitNew {
+                outcome: Outcome::Up,
+                price: MicroUsdc(480_000),
+                size: SharesMicro(20 * ONE_SHARE_MICRO),
+            })
+            .unwrap();
+        ctx.sim
+            .execute_commands(
+                start_ms + 20,
+                (start_ms + 20) * 1_000_000,
+                299,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        ctx.sim
+            .advance_sim_time(start_ms + 65, (start_ms + 65) * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        let up_ord_id = ctx
+            .sim
+            .broker
+            .active_order(Outcome::Up, OrderSide::Buy)
+            .unwrap()
+            .sim_id;
+
+        // Partial fill: 5sh ahead + 8sh fill = 13sh trade -> 12sh remaining
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::LastTrade {
+                    outcome: Outcome::Up,
+                    side: OrderSide::Sell,
+                    price: MicroUsdc(480_000),
+                    size: SharesMicro(13 * ONE_SHARE_MICRO),
+                    rx_mono_ns: (start_ms + 70) * 1_000_000,
+                    exch_ts_ms: start_ms + 70,
+                    epoch: 0,
+                },
+                start_ms + 70,
+                (start_ms + 70) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert_eq!(ctx.sim.stats.partial_fills_count, 1);
+
+        // Cancel remaining -> cancel_requested + delayed cancel_ack at +120ms (+40ms cancel latency)
+        ctx.sim
+            .harness
+            .routine_tx
+            .try_send(ExecutionCommand::Cancel {
+                outcome: Outcome::Up,
+                order_id: up_ord_id.to_string(),
+                reason: CancelReason::RiskSuppressed,
+            })
+            .unwrap();
+        ctx.sim
+            .execute_commands(
+                start_ms + 80,
+                (start_ms + 80) * 1_000_000,
+                299,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        ctx.sim
+            .advance_sim_time(start_ms + 125, (start_ms + 125) * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        assert_eq!(ctx.sim.stats.cancel_latency_samples, 1);
+        assert_eq!(ctx.sim.stats.max_cancel_latency_ms, 40);
+
+        let raw = ctx.shutdown_and_read_jsonl(start_ms + 200);
+        let events: Vec<serde_json::Value> = raw
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .collect();
+        let kinds: Vec<&str> = events
+            .iter()
+            .filter(|v| v["event"] == "order_lifecycle")
+            .filter_map(|v| v["payload"]["event_kind"].as_str())
+            .collect();
+        assert!(kinds.contains(&"submitted"));
+        assert!(kinds.contains(&"place_ack"));
+        assert!(kinds.contains(&"cancel_requested"));
+        assert!(kinds.contains(&"cancel_ack"));
+
+        let fill_ev = events
+            .iter()
+            .find(|v| v["event"] == "fill")
+            .expect("missing fill event");
+        assert_eq!(fill_ev["payload"]["is_partial_fill"], true);
+        assert_eq!(
+            fill_ev["payload"]["order_original_size_micro"],
+            20 * ONE_SHARE_MICRO
+        );
+        assert_eq!(
+            fill_ev["payload"]["order_remaining_size_micro"],
+            12 * ONE_SHARE_MICRO
+        );
+        assert_eq!(fill_ev["payload"]["queue_depth_state"], "known");
+        assert_eq!(
+            fill_ev["payload"]["volume_ahead_at_submit_micro"],
+            5 * ONE_SHARE_MICRO
+        );
+    }
+
+    #[tokio::test]
+    async fn telemetry_separates_realized_from_incomplete_mtm_dust_stranded_and_reconciles_zero() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "telemetry_acct",
+            test_market("btc-5m-acct-w1", start_ms, expiry_ms),
+            50,
+            20,
+            0,
+        );
+
+        // Window 1: paired merge + 3sh residual dust -> completes at expiry_ms
+        let up_book = test_book(Outcome::Up, 900_000, 920_000, 50, start_ms);
+        let dn_book = test_book(Outcome::Down, 80_000, 100_000, 50, start_ms);
+        for (outcome, book) in [(Outcome::Up, up_book), (Outcome::Down, dn_book)] {
+            ctx.sim
+                .on_poly_event(
+                    PolyMarketEvent::BookSnapshot {
+                        outcome,
+                        book,
+                        rx_mono_ns: start_ms * 1_000_000,
+                        exch_ts_ms: start_ms,
+                        epoch: 0,
+                    },
+                    start_ms,
+                    start_ms * 1_000_000,
+                    &mut ctx.jsonl,
+                )
+                .unwrap();
+        }
+        for (sim_id, outcome, price, sh) in [
+            (1_u64, Outcome::Up, 450_000_u64, 13_u64),
+            (2_u64, Outcome::Down, 450_000_u64, 10_u64),
+        ] {
+            ctx.sim
+                .process_fill(
+                    &SimFill {
+                        sim_id,
+                        outcome,
+                        side: OrderSide::Buy,
+                        price: MicroUsdc(price),
+                        filled_shares: SharesMicro(sh * ONE_SHARE_MICRO),
+                        fill_ts_ms: start_ms + 1_000,
+                        is_maker: true,
+                    },
+                    start_ms + 1_000,
+                    (start_ms + 1_000) * 1_000_000,
+                    &mut ctx.jsonl,
+                )
+                .unwrap();
+        }
+        ctx.sim
+            .rollover_to_market(
+                test_market("btc-5m-acct-w2", expiry_ms, expiry_ms + 300_000),
+                expiry_ms,
+                expiry_ms * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        // Window 2: 8sh stranded exposure marked against 70c mid, never settled (incomplete!)
+        let w2_book = test_book(Outcome::Up, 690_000, 710_000, 50, expiry_ms + 1_000);
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Up,
+                    book: w2_book,
+                    rx_mono_ns: (expiry_ms + 1_000) * 1_000_000,
+                    exch_ts_ms: expiry_ms + 1_000,
+                    epoch: 1,
+                },
+                expiry_ms + 1_000,
+                (expiry_ms + 1_000) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        ctx.sim
+            .process_fill(
+                &SimFill {
+                    sim_id: 3,
+                    outcome: Outcome::Up,
+                    side: OrderSide::Buy,
+                    price: MicroUsdc(500_000),
+                    filled_shares: SharesMicro(8 * ONE_SHARE_MICRO),
+                    fill_ts_ms: expiry_ms + 2_000,
+                    is_maker: true,
+                },
+                expiry_ms + 2_000,
+                (expiry_ms + 2_000) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        let realized_before_shutdown = ctx.sim.ledger.realized_pnl_micro;
+        let raw = ctx.shutdown_and_read_jsonl(expiry_ms + 5_000);
+        let events: Vec<serde_json::Value> = raw
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .collect();
+        let w_ends: Vec<&serde_json::Value> = events
+            .iter()
+            .filter(|v| v["event"] == "window_end")
+            .collect();
+        assert_eq!(w_ends.len(), 2);
+        // Window 1 complete: 3sh dust (< 5sh), 0 incomplete MTM
+        assert_eq!(w_ends[0]["payload"]["complete"], true);
+        assert_eq!(
+            w_ends[0]["payload"]["residual_dust_shares_micro"],
+            3 * ONE_SHARE_MICRO
+        );
+        assert_eq!(w_ends[0]["payload"]["residual_stranded_shares_micro"], 0);
+        assert_eq!(w_ends[0]["payload"]["incomplete_window_mtm_pnl_micro"], 0);
+        // Window 2 incomplete: 8sh stranded (>= 5sh), strictly separated MTM (8 * (0.70 - 0.50) = +1.60 USD)
+        assert_eq!(w_ends[1]["payload"]["complete"], false);
+        assert_eq!(w_ends[1]["payload"]["residual_dust_shares_micro"], 0);
+        assert_eq!(
+            w_ends[1]["payload"]["residual_stranded_shares_micro"],
+            8 * ONE_SHARE_MICRO
+        );
+        assert_eq!(
+            w_ends[1]["payload"]["incomplete_window_mtm_pnl_micro"],
+            1_600_000
+        );
+
+        let sum = events
+            .iter()
+            .find(|v| v["event"] == "summary")
+            .expect("missing summary event");
+        assert_eq!(
+            sum["payload"]["realized_pnl_micro"],
+            realized_before_shutdown
+        );
+        assert_eq!(sum["payload"]["incomplete_window_mtm_pnl_micro"], 1_600_000);
+        assert_eq!(sum["payload"]["windows_total"], 2);
+        assert_eq!(sum["payload"]["windows_complete"], 1);
+        assert_eq!(sum["payload"]["windows_incomplete"], 1);
+        assert_eq!(sum["payload"]["reconciliation_diff_micro"], 0);
     }
 }
