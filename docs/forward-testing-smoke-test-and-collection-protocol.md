@@ -443,6 +443,7 @@ A capture keeps every complete window that ring overflow did not damage. The fil
 | Incomplete window (`complete == false`) | That window only is dropped |
 | Ring-overflow window (one or more `RingOverflow` events inside its span) | That window alone is dropped. Windows after it are kept |
 | Window with a feed gap (`Disconnected` or `StaleTimeout` event inside its span) | That window alone is dropped |
+| Window with no CLOB `Ready` inside its span | That window alone is dropped |
 | Overflow event that matches no window | Capture rejected (`ring_overflows_unattributed`) |
 | Hard data fault (bad JSON, non-monotonic rows, clock drift, feed not ready, duplicate, overlap) | Capture rejected |
 | No window survives | Capture rejected (`no_complete_windows_retained`) and archived as `.incomplete.jsonl` |
@@ -453,7 +454,7 @@ Retention needs a clean process exit (`rc == 0`, no interrupt). A killed or inte
 
 `_events_by_window` assigns each `RingOverflow`, `Disconnected`, and `StaleTimeout` event to the window whose `[start_ts_ms, expiry_ts_ms)` span contains the event `ts_unix_ms`. The event timestamp is the only attribution signal.
 
-A window is retained when it is complete and no damage event falls inside its span. A dropped frame cannot leak into the next window.
+A window is retained when it is complete, a CLOB `Ready` falls inside its span, and no damage event falls inside its span. A dropped frame cannot leak into the next window.
 
 ### 16.2.1 Why the Next Window Is Safe
 
