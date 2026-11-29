@@ -22,7 +22,7 @@ All commands were verified directly against `target/debug/poly-as.exe --help`, `
 ```
 
 2. **Finalizing a recording:**
-   `poly-as feeds --discover --windows <N>` automatically waits for the next fresh 5-minute UTC boundary (unless `--allow-mid-window`), tracks each window via `WindowCaptureTracker`, holds `TRAILING_WINDOW_EXPIRY_GRACE_MS = 1500` (max `5000ms` extra wait) after window `N` expiry, drains all ring buffers, writes `feeds_summary`, and closes the JSONL writer ([feeds_cmd.rs](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/crates/cli/src/feeds_cmd.rs#L274-L315)). In [forward_test_pipeline.py](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/scripts/forward_test_pipeline.py), `record` atomically promotes the verified `.inprogress.jsonl` file to `<stamp>_<actual_dur>_<retained>w.jsonl`, where `<retained>` counts only the windows that survive retention (Section 16). It promotes to `.incomplete.jsonl` when no window survives or the run did not exit cleanly, and never overwrites existing files.
+   `poly-as feeds --discover --windows <N>` automatically waits for the next fresh 5-minute UTC boundary (unless `--allow-mid-window`), tracks each window via `WindowCaptureTracker`, holds `TRAILING_WINDOW_EXPIRY_GRACE_MS = 1500` (max `5000ms` extra wait) after window `N` expiry, drains all ring buffers, writes `feeds_summary`, and closes the JSONL writer ([feeds_cmd.rs](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/crates/cli/src/feeds_cmd.rs#L274-L315)). In [forward_test_pipeline.py](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/scripts/forward_test_pipeline.py), `record` atomically promotes the verified `.inprogress.jsonl` file to `<stamp>_<actual_dur>_<retained>w.jsonl`, where `<retained>` counts only the windows that survive retention (Section 16). It promotes to `<stamp>_<actual_dur>_<observed>w.incomplete.jsonl` when no window survives or the run did not exit cleanly, and never overwrites existing files. Retention runs only on a clean exit, so the `.incomplete.jsonl` count is `observed_windows`, not `accepted_windows`.
 
 3. **Validating recording completeness:**
 
@@ -372,7 +372,7 @@ When invoked with `record --experiment-id fwd-20261127-cand_b_v1 --windows 15 --
 | `metadata/experiment_identity.json` | `write_immutable_json` (`O_EXCL`) | Immutable; mismatches on `git_commit_sha` / `binary_sha256` fail closed |
 | `.record.lock` | `os.open(..., O_EXCL)` | Blocks live concurrent PID; auto-recovers only dead PID |
 | `raw/<stamp>_15w.inprogress.jsonl` | `reserve_unique_path` (`O_EXCL`, `-2`, `-3`...) | Direct write into reserved inode (no TOCTOU unlink) |
-| `raw/<stamp>_<dur>_<retained>w[.incomplete].jsonl` | `promote_capture_file` (`os.link` + `unlink`, `-2`...) | Never overwrites existing captures. `<retained>` is `accepted_windows` after exclusion (Section 16) |
+| `raw/<stamp>_<dur>_<retained>w[.incomplete].jsonl` | `promote_capture_file` (`os.link` + `unlink`, `-2`...) | Never overwrites existing captures. For `.jsonl`, `<retained>` is `accepted_windows` after exclusion (Section 16). For `.incomplete.jsonl`, the count is `observed_windows`, because retention is skipped |
 | `metadata/<capture_id>.metadata.json` | `write_immutable_json` (`O_EXCL`) | Never overwrites existing metadata |
 | `manifests/<capture_id>/*` & `reports/*.paired_verification.json` | `run_replay_variant` pre-check + `O_EXCL` | Never overwrites existing replay outputs or verification reports |
 | `reports/collection_progress.{json,md}` | `_atomic_write_text` (`tmp.<pid>` + `os.replace`) | Derived summary refreshed atomically; counts valid non-duplicate captures only |
@@ -466,7 +466,12 @@ Binance uses `@bookTicker` and `@aggTrade`. A dropped `bookTicker` frame is repl
 
 ### 16.3 Rewrite
 
-`truncate_capture_to_retained_windows` writes a new file. It keeps events in `[window.start_ts_ms, next_window.start_ts_ms)` for each retained window, so post-expiry events survive. Then it:
+`truncate_capture_to_retained_windows` streams a new file. It keeps events in `[window.start_ts_ms, next_window.start_ts_ms)` for each retained window, so post-expiry events survive. Two rows outside those spans also survive, on purpose:
+
+- The first `Ready` event per feed. Binance emits `Ready` once per connection, so dropping the window that holds it would fail re-verification with `feed_ready_missing` and lose every retained window. Health rows carry no market data.
+- One post-expiry record after the last retained window's expiry, when later windows are excluded. Replay settles a window only when an event reaches its expiry (`lifecycle_cmd.rs` settles at `cur_sim_ms >= expiry_ts_ms`). Without that record the last retained window replays as `complete=false` and its realized PnL leaves the paired comparison.
+
+Then it:
 
 - Drops the old `feeds_summary` line and appends a new one.
 - Sets `requested_windows`, `observed_windows`, and `completed_windows` to the retained count.
@@ -494,10 +499,22 @@ Metadata gains a `truncation` block:
 | `dropped_events` | Raw JSONL events removed |
 | `dropped_health_counts` | Health counters removed |
 | `retained_ranges` | Kept time spans in milliseconds |
+| `kept_ready_feeds` | Feeds whose `Ready` row survived from an excluded window |
+| `settlement_marker_kept` | Whether a post-expiry record was kept so the last retained window settles |
 | `stats_note` | Reminder that feed stats stay session-wide |
 
 `build_progress_report` counts these captures in `truncated_captures` and `truncated_windows_dropped`. Retained windows still count toward `complete_5m_windows`.
 
 ### 16.5 Consequence
 
-A retained capture has a real gap in its timeline where a window was dropped. Replay tolerates the gap because window completeness is time-based. Windows after the gap keep their own spans and renumber cleanly.
+A retained capture has a real gap in its timeline where a window was dropped. Replay tolerates the gap because window completeness is time-based:
+
+- A retained window after a gap carries its own `market_discovered` row inside its span. When its first event arrives, replay settles the previous retained window at its expiry, then rolls over to the new market.
+- The last retained window, when excluded windows follow it, relies on the settlement marker. Without a post-expiry record it replays as `complete=false`.
+- Retained windows renumber cleanly from `1`.
+
+### 16.6 Commands Other Than `record`
+
+- `verify-capture` never rewrites its input. When `accepted_windows < completed_windows`, it sets `integrity_ok = false` and records `excluded_windows_require_retention(...)`. The capture stays out of valid-only totals until it is recorded again.
+- An interrupted or nonzero-exit run always writes `integrity_ok = false` with `not_finalized_cleanly(...)`, so an `.incomplete.jsonl` never enters `complete_5m_windows`.
+- `build_progress_report` counts `accepted_windows` when the metadata has it, and falls back to `completed_windows` otherwise.

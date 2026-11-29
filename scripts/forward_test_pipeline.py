@@ -704,6 +704,11 @@ def truncate_capture_to_retained_windows(
     start to the next window's start, so post-expiry events survive. The rewritten
     `feeds_summary` reports the retained count and renumbers windows from 1.
 
+    Two rows outside those spans survive on purpose: the first `Ready` per feed
+    (session-level readiness evidence, no market data) and one post-expiry record
+    when the last retained window is followed by excluded ones, so replay can settle
+    that window at its expiry.
+
     Per-feed `clob_stats`/`binance_stats` counters stay session-wide because they
     cannot be recomputed from the raw JSONL.
     """
@@ -716,9 +721,11 @@ def truncate_capture_to_retained_windows(
     )
     retained_indices = {int(w.get("window_index") or 0) for w in retained_records}
     ranges: list[tuple[int, int]] = []
+    last_retained_pos: int | None = None
     for pos, window in enumerate(ordered):
         if int(window.get("window_index") or 0) not in retained_indices:
             continue
+        last_retained_pos = pos
         begin = int(window.get("start_ts_ms") or 0)
         if pos + 1 < len(ordered) and ordered[pos + 1].get("start_ts_ms") is not None:
             end = int(ordered[pos + 1]["start_ts_ms"])
@@ -726,10 +733,18 @@ def truncate_capture_to_retained_windows(
             end = 1 << 62
         ranges.append((begin, end))
 
+    # Replay settles a window only when an event reaches its expiry. A retained window
+    # followed only by excluded windows needs one post-expiry record for that, or replay
+    # reports it incomplete and drops its realized PnL from the paired comparison.
+    marker_after_ts: int | None = None
+    if last_retained_pos is not None and last_retained_pos + 1 < len(ordered):
+        last_expiry = ordered[last_retained_pos].get("expiry_ts_ms")
+        if last_expiry is not None:
+            marker_after_ts = int(last_expiry)
+
     excluded = [w for w in ordered if int(w.get("window_index") or 0) not in retained_indices]
     excluded_slugs = [str(w.get("slug", "")) for w in excluded]
 
-    kept: list[str] = []
     dropped_events = 0
     dropped_health = {
         "disconnects": 0,
@@ -737,64 +752,92 @@ def truncate_capture_to_retained_windows(
         "ring_overflows": 0,
         "parse_warnings": 0,
     }
+    kept_ready_feeds: set[str] = set()
+    marker_kept = False
     last_kept: dict[str, Any] | None = None
-    with src_path.open("r", encoding="utf-8") as fh:
-        for raw_line in fh:
-            line = raw_line.strip()
-            if not line:
-                continue
-            rec = json.loads(line)
-            if str(rec.get("event")) == "feeds_summary":
-                continue
-            ts_ms = int(rec["ts_unix_ms"])
-            if any(begin <= ts_ms < end for begin, end in ranges):
-                kept.append(line)
-                last_kept = rec
-                continue
-            dropped_events += 1
-            payload = rec.get("payload") or {}
-            if isinstance(payload, dict):
-                for variant, key in _TRUNCATION_HEALTH_KEYS:
-                    if variant in payload:
-                        dropped_health[key] += 1
-
-    health = dict(original_summary.get("health") or {})
-    for _variant, key in _TRUNCATION_HEALTH_KEYS:
-        if key in health:
-            health[key] = max(0, int(health.get(key, 0)) - int(dropped_health.get(key, 0)))
-
-    renumbered: list[dict[str, Any]] = []
-    for pos, window in enumerate(
-        sorted(retained_records, key=lambda w: int(w.get("window_index") or 0))
-    ):
-        copy = dict(window)
-        copy["window_index"] = pos + 1
-        renumbered.append(copy)
-
-    new_summary = dict(original_summary)
-    new_summary["requested_windows"] = retained_count
-    new_summary["observed_windows"] = retained_count
-    new_summary["completed_windows"] = retained_count
-    new_summary["incomplete_windows"] = 0
-    new_summary["shutdown_reason"] = "completed_requested_windows"
-    new_summary["windows"] = renumbered
-    new_summary["health"] = health
-
-    tail_ts_ms = int(last_kept["ts_unix_ms"]) if last_kept else 0
-    tail_mono_ns = (int(last_kept["mono_ns"]) if last_kept else 0) + 1
-    summary_line = json.dumps(
-        {
-            "ts_unix_ms": tail_ts_ms,
-            "mono_ns": tail_mono_ns,
-            "event": "feeds_summary",
-            "payload": new_summary,
-        }
-    )
-    body = chr(10).join([*kept, summary_line]) + chr(10)
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(str(dest_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
-    with os.fdopen(fd, "wb") as fh:
-        fh.write(body.encode("utf-8"))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as out:
+            with src_path.open("r", encoding="utf-8") as fh:
+                for raw_line in fh:
+                    line = raw_line.strip()
+                    if not line:
+                        continue
+                    rec = json.loads(line)
+                    event = str(rec.get("event"))
+                    if event == "feeds_summary":
+                        continue
+                    ts_ms = int(rec["ts_unix_ms"])
+                    payload = rec.get("payload") or {}
+                    ready_feed: str | None = None
+                    if isinstance(payload, dict) and "Ready" in payload:
+                        raw_feed = (payload["Ready"] or {}).get("feed")
+                        ready_feed = str(raw_feed) if raw_feed else None
+                    keep = any(begin <= ts_ms < end for begin, end in ranges)
+                    if not keep and ready_feed and ready_feed not in kept_ready_feeds:
+                        # Session-level readiness evidence survives an excluded window.
+                        # Health rows carry no market data, so this weakens no integrity check.
+                        keep = True
+                    if (
+                        not keep
+                        and marker_after_ts is not None
+                        and not marker_kept
+                        and ts_ms >= marker_after_ts
+                        and event not in ("feed_health", "market_discovered")
+                    ):
+                        keep = True
+                        marker_kept = True
+                    if keep:
+                        out.write(line + "\n")
+                        last_kept = rec
+                        if ready_feed:
+                            kept_ready_feeds.add(ready_feed)
+                        continue
+                    dropped_events += 1
+                    if isinstance(payload, dict):
+                        for variant, key in _TRUNCATION_HEALTH_KEYS:
+                            if variant in payload:
+                                dropped_health[key] += 1
+
+            health = dict(original_summary.get("health") or {})
+            for _variant, key in _TRUNCATION_HEALTH_KEYS:
+                if key in health:
+                    health[key] = max(0, int(health.get(key, 0)) - int(dropped_health.get(key, 0)))
+
+            renumbered: list[dict[str, Any]] = []
+            for pos, window in enumerate(
+                sorted(retained_records, key=lambda w: int(w.get("window_index") or 0))
+            ):
+                copy = dict(window)
+                copy["window_index"] = pos + 1
+                renumbered.append(copy)
+
+            new_summary = dict(original_summary)
+            new_summary["requested_windows"] = retained_count
+            new_summary["observed_windows"] = retained_count
+            new_summary["completed_windows"] = retained_count
+            new_summary["incomplete_windows"] = 0
+            new_summary["shutdown_reason"] = "completed_requested_windows"
+            new_summary["windows"] = renumbered
+            new_summary["health"] = health
+
+            tail_ts_ms = int(last_kept["ts_unix_ms"]) if last_kept else 0
+            tail_mono_ns = (int(last_kept["mono_ns"]) if last_kept else 0) + 1
+            out.write(
+                json.dumps(
+                    {
+                        "ts_unix_ms": tail_ts_ms,
+                        "mono_ns": tail_mono_ns,
+                        "event": "feeds_summary",
+                        "payload": new_summary,
+                    }
+                )
+                + "\n"
+            )
+    except BaseException:
+        dest_path.unlink(missing_ok=True)
+        raise
 
     return {
         "accepted_windows": retained_count,
@@ -804,6 +847,8 @@ def truncate_capture_to_retained_windows(
         "retained_ranges": ranges,
         "dropped_events": dropped_events,
         "dropped_health_counts": dropped_health,
+        "kept_ready_feeds": sorted(kept_ready_feeds),
+        "settlement_marker_kept": marker_kept,
         "stats_note": "clob_stats/binance_stats counters remain session-wide; not recomputed",
     }
 
@@ -2060,7 +2105,10 @@ def build_progress_report(
         if cid:
             cap_meta_by_id[cid] = cap
         cap_sha = str(cap.get("capture_sha256", ""))
-        cap_complete = int(cap.get("completed_windows", 0))
+        cap_accepted = cap.get("accepted_windows")
+        cap_complete = int(
+            cap_accepted if cap_accepted is not None else cap.get("completed_windows", 0)
+        )
         raw_complete_windows += cap_complete
         for slug in cap.get("window_slugs") or []:
             slug_to_caps.setdefault(str(slug), []).append(cid)
@@ -2923,6 +2971,13 @@ def cmd_record(args: argparse.Namespace) -> int:
                     **truncation,
                     "observed_windows_before_truncation": original_obs_w,
                 }
+            if not clean_final:
+                # A capture that did not finalize cleanly stays out of valid-only totals,
+                # even though truncation notes no longer fail verification on their own.
+                metadata["integrity_ok"] = False
+                metadata.setdefault("issues", []).append(
+                    f"not_finalized_cleanly(rc={rc},interrupted={interrupted})"
+                )
             metadata["session_index"] = session_idx
             metadata["record_exit_code"] = rc
             metadata["interrupted"] = interrupted
@@ -2973,6 +3028,15 @@ def cmd_verify_capture(args: argparse.Namespace) -> int:
     metadata["experiment_git_commit_sha"] = identity.get("git_commit_sha")
     metadata["tooling_git_commit_sha"] = tooling_git_sha
     metadata["binary_sha256"] = identity.get("binary_sha256")
+    accepted = int(metadata.get("accepted_windows") or 0)
+    completed = int(metadata.get("completed_windows") or 0)
+    if accepted < completed:
+        # verify-capture never rewrites the input, so excluded windows are still in the
+        # file. Refuse to bless it: retention belongs to `record`, not this command.
+        metadata["integrity_ok"] = False
+        metadata.setdefault("issues", []).append(
+            f"excluded_windows_require_retention(accepted={accepted}<completed={completed})"
+        )
     meta_path = dirs.metadata / f"{capture_path.stem}.metadata.json"
     if not meta_path.exists():
         write_immutable_json(meta_path, metadata)

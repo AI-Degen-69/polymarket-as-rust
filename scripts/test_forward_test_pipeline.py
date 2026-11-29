@@ -2151,7 +2151,9 @@ def test_truncate_capture_to_retained_windows_keeps_complete_windows_only(tmp_pa
         if line.strip()
     ]
     assert kept[-1]["event"] == "feeds_summary"
-    assert all(rec["ts_unix_ms"] < starts[2] for rec in kept[:-1])
+    markers = [rec for rec in kept[:-1] if rec["ts_unix_ms"] >= starts[2]]
+    assert [rec["ts_unix_ms"] for rec in markers] == [starts[2] + 50]
+    assert stats["settlement_marker_kept"] is True
 
     payload = kept[-1]["payload"]
     assert payload["requested_windows"] == 2
@@ -2164,6 +2166,220 @@ def test_truncate_capture_to_retained_windows_keeps_complete_windows_only(tmp_pa
         f"btc-updown-5m-{starts[0]}",
         f"btc-updown-5m-{starts[1]}",
     ]
+
+def test_truncate_capture_keeps_ready_evidence_from_excluded_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = 1795800000000
+    step = 300_000
+    capture = tmp_path / "late-binance-ready.jsonl"
+    rows: list[dict[str, Any]] = []
+    windows: list[dict[str, Any]] = []
+    mono = 100
+    for idx in range(2):
+        start = base + idx * step
+        rows.append(
+            {
+                "ts_unix_ms": start,
+                "mono_ns": mono,
+                "event": "market_discovered",
+                "payload": {
+                    "slug": f"btc-updown-5m-{start}",
+                    "start_ts_ms": start,
+                    "expiry_ts_ms": start + step,
+                },
+            }
+        )
+        mono += 100
+        rows.append(
+            {
+                "ts_unix_ms": start + 50,
+                "mono_ns": mono,
+                "event": "book",
+                "payload": {"mid_micro": 500_000},
+            }
+        )
+        mono += 100
+        rows.append(
+            {
+                "ts_unix_ms": start + 60,
+                "mono_ns": mono,
+                "event": "feed_health",
+                "payload": {
+                    "Ready": {"feed": "PolymarketClob" if idx == 0 else "BinanceSpot"}
+                },
+            }
+        )
+        mono += 100
+        windows.append(
+            {
+                "window_index": idx + 1,
+                "slug": f"btc-updown-5m-{start}",
+                "start_ts_ms": start,
+                "expiry_ts_ms": start + step,
+                "first_event_ts_ms": start + 50,
+                "last_event_ts_ms": start + 50,
+                "events_count": 1,
+                "post_expiry_events": 0,
+                "market_resolved_seen": False,
+                "reached_expiry": idx == 0,
+                "complete": idx == 0,
+                "truncation_reason": None if idx == 0 else "interrupted_before_expiry",
+            }
+        )
+    summary = {
+        "requested_windows": 2,
+        "observed_windows": 2,
+        "completed_windows": 1,
+        "incomplete_windows": 1,
+        "shutdown_reason": "interrupted",
+        "windows": windows,
+        "health": {"ring_overflows": 0, "stale_timeouts": 0, "disconnects": 0, "parse_warnings": 0},
+    }
+    rows.append(
+        {"ts_unix_ms": base + 2 * step + 1000, "mono_ns": mono, "event": "feeds_summary", "payload": summary}
+    )
+    capture.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+
+    dest = tmp_path / "retained.jsonl"
+    stats = ftp.truncate_capture_to_retained_windows(
+        capture, dest, [windows[0]], summary
+    )
+
+    assert stats["kept_ready_feeds"] == ["BinanceSpot", "PolymarketClob"]
+    kept = [
+        json.loads(line)
+        for line in dest.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert any(
+        rec["event"] == "feed_health"
+        and (rec["payload"].get("Ready") or {}).get("feed") == "BinanceSpot"
+        for rec in kept[:-1]
+    )
+
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+    meta = ftp.verify_capture_file(dest, binary=fake_bin, cwd=tmp_path)
+    assert meta["integrity_ok"] is True
+    assert not any("feed_ready_missing" in issue for issue in meta["issues"])
+
+
+def test_cmd_verify_capture_refuses_to_bless_excluded_windows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out_root = tmp_path / "logs"
+    exp_id = "exp-verify-excluded-v1"
+    capture = tmp_path / "cap.jsonl"
+    _write_partial_capture(capture)
+    rows = [
+        json.loads(line)
+        for line in capture.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    # A stale timeout inside window 1 excludes it from `accepted_windows` while the
+    # summary still reports it complete, so accepted < completed.
+    rows.insert(
+        1,
+        {
+            "ts_unix_ms": rows[0]["ts_unix_ms"] + 1000,
+            "mono_ns": 150,
+            "event": "feed_health",
+            "payload": {"StaleTimeout": {"feed": "BinanceSpot"}},
+        },
+    )
+    capture.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+    monkeypatch.setattr(ftp, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(ftp, "resolve_git_state", lambda _cwd=None: ("deadbeef" * 5, False))
+
+    args = argparse.Namespace(
+        input=capture, experiment_id=exp_id, out_root=out_root, binary=fake_bin
+    )
+    assert ftp.cmd_verify_capture(args) == 1
+
+    dirs = ftp.prepare_experiment_dirs(out_root, exp_id)
+    meta = json.loads((dirs.metadata / "cap.metadata.json").read_text(encoding="utf-8"))
+    assert meta["integrity_ok"] is False
+    assert any("excluded_windows_require_retention" in issue for issue in meta["issues"])
+
+
+def test_cmd_record_marks_unclean_exit_capture_as_integrity_failed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out_root = tmp_path / "logs"
+    exp_id = "exp-record-unclean-v1"
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_bytes(b"binary-v1")
+
+    monkeypatch.setattr(ftp, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(ftp, "assert_no_dotenv", lambda _cwd=None: None)
+    monkeypatch.setattr(ftp, "resolve_git_state", lambda _cwd=None: ("deadbeef" * 5, False))
+    monkeypatch.setattr(
+        ftp.subprocess,
+        "run",
+        lambda *a, **kw: subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
+    )
+
+    class _FakeFeeds:
+        def __init__(self, cmd: list[str]) -> None:
+            self._cmd = cmd
+
+        def wait(self, timeout: float | None = None) -> int:
+            out = Path(self._cmd[self._cmd.index("--jsonl") + 1])
+            _write_partial_capture(out)
+            return 1
+
+    monkeypatch.setattr(ftp.subprocess, "Popen", lambda cmd, **kw: _FakeFeeds(cmd))
+
+    args = argparse.Namespace(
+        experiment_id=exp_id,
+        windows=3,
+        sessions=1,
+        gap_secs=0,
+        binary=fake_bin,
+        out_root=out_root,
+    )
+    with pytest.raises(ftp.PipelineError, match="did not finalize cleanly"):
+        ftp.cmd_record(args)
+
+    dirs = ftp.prepare_experiment_dirs(out_root, exp_id)
+    raw_names = sorted(p.name for p in dirs.raw.iterdir())
+    assert len(raw_names) == 1
+    assert raw_names[0].endswith(".incomplete.jsonl")
+
+    stem = raw_names[0][: -len(".jsonl")]
+    meta = json.loads((dirs.metadata / (stem + ".metadata.json")).read_text(encoding="utf-8"))
+    assert meta["integrity_ok"] is False
+    assert any("not_finalized_cleanly(rc=1" in issue for issue in meta["issues"])
+
+    report = ftp.build_progress_report(dirs, include_performance=False)
+    assert report["totals"]["complete_5m_windows"] == 0
+    assert report["totals"]["data_quality_failures"] == 1
+
+
+def test_progress_report_prefers_accepted_windows(tmp_path: Path) -> None:
+    dirs = ftp.prepare_experiment_dirs(tmp_path, "exp-accepted-v1")
+    ftp.write_immutable_json(
+        dirs.metadata / "cap_excluded.metadata.json",
+        {
+            "capture_id": "cap_excluded",
+            "capture_sha256": "4" * 64,
+            "utc_days": ["2026-11-29"],
+            "window_slugs": ["btc-updown-5m-100"],
+            "accepted_windows": 1,
+            "completed_windows": 3,
+            "incomplete_windows": 0,
+            "stale_timeouts": 0,
+            "disconnects": 0,
+            "integrity_ok": True,
+        },
+    )
+
+    report = ftp.build_progress_report(dirs, include_performance=False)
+
+    assert report["totals"]["complete_5m_windows"] == 1
+    assert report["totals"]["raw_complete_5m_windows_all_recordings"] == 1
+
 
 def test_cmd_record_truncates_partial_capture_and_writes_metadata(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
