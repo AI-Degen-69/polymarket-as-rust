@@ -180,6 +180,81 @@ The 400-window target corresponds to `±1.26%` by this formula.
 
 State the consequence plainly: 400 windows separates **CONDITIONAL** from **UNDETERMINED** only when the scaled bootstrap width holds. It does not reach **GO** at the current effect size.
 
+#### 4.3.1 Required windows at other SD values
+
+The SD is measured, not assumed. It moves as windows accumulate. Sections 4.1 and 4.2 use the 135-window sample. The rows below use the 161-window sample of `2026-11-29T20:31Z`.
+
+Table: solve `n = (z * sigma / E)^2` for each SD value.
+
+| Window SD | Windows for `±1%` | Windows for `±0.5%` | Half-width at 400 |
+|---|---|---|---|
+| `4.22%` | 68 | 274 | `±0.41%` |
+| `6%` | 138 | 553 | `±0.59%` |
+| `8%` | 246 | 983 | `±0.78%` |
+| `10%` | 384 | 1,537 | `±0.98%` |
+| `11%` (current `10.998%`) | 465 | 1,859 | `±1.08%` |
+| `12%` | 553 | 2,213 | `±1.18%` |
+| `14%` | 753 | 3,012 | `±1.37%` |
+| `16%` | 983 | 3,934 | `±1.57%` |
+
+400 windows reaches `±1%` only while the SD stays at or below `10.204%`. The 161-window sample measures `10.998%`.
+
+State any planned sample size with the SD it assumes. The SD is not known in advance.
+
+#### 4.3.2 Concentration of the delta
+
+The 161 usable windows hold `+$8.9472` of total delta. That delta does not spread across them.
+
+| Window | Return | Delta | Share of total delta |
+|---|---|---|---|
+| `btc-updown-5m-1795882200` | `+129.46%` | `+$7.8000` | `87.2%` |
+| `btc-updown-5m-1795974300` | `+38.29%` | `+$2.3068` | `25.8%` |
+| `btc-updown-5m-1795899900` | `+16.47%` | `+$0.9923` | `11.1%` |
+
+These three windows sum to `124.1%` of the total delta.
+
+One window sets the mean and the SD together:
+
+| Sample | `n` | Mean return | SD | Windows for `±1%` | Windows for the CI to exclude zero |
+|---|---|---|---|---|---|
+| All windows | 161 | `+0.922%` | `10.998%` | 465 | 546 |
+| Largest window removed | 160 | `+0.119%` | `4.219%` | 68 | 4,829 |
+
+Leave-one-out tests that claim. Drop each window in turn, then rerun the section 5 classification:
+
+| Check | Result |
+|---|---|
+| Samples | 161 |
+| Final verdict changes | 0 |
+| Window-level label changes | 0, all `UNDETERMINED` |
+| Day-clustered label changes | 5, one `GO` and four `UNDETERMINED` |
+| Window and day labels disagree | 157 of 161 |
+
+The final verdict never moves. The two intervals disagree in 157 samples. The rule returns `UNDETERMINED` on disagreement, so a stable verdict is not evidence of a stable result.
+
+Removal of the largest window drops the mean to `+0.119%`. That value sits below the `+0.25%` **CONDITIONAL** point floor.
+
+#### 4.3.3 Why the day-clustered interval is fragile
+
+The 161 windows span two UTC dates only. A bootstrap over two clusters produces three outcomes:
+
+| Draw | Mean return | Probability |
+|---|---|---|
+| `11-28` twice | `+1.2234%` | 25% |
+| one of each | `+0.9224%` | 50% |
+| `11-29` twice | `+0.0411%` | 25% |
+
+| Date | Windows | Mean return |
+|---|---|---|
+| `11-28` | 120 | `+1.2234%` |
+| `11-29` | 41 | `+0.0411%` |
+
+Each atom holds at least 25% of the mass. The 2.5 and 97.5 percentiles fall inside the outer atoms. The interval spans the two cluster means, not a sampling distribution.
+
+The day-clustered `CONDITIONAL` label depends on `11-29` staying above zero. Removal of one `11-29` window moves the lower bound to `-0.92%`. Removal of another moves it to `+0.63%`.
+
+The rule evaluates only after `10` distinct UTC dates exist. This subsection shows the reason for that floor.
+
 ### 4.4 Sensitivity
 
 The required sample size scales as `(sigma / mu)^2`.
