@@ -13,6 +13,12 @@ Entry point for everything under `docs/`. Start here instead of guessing at a fi
 - [merge-edge-retention-feasibility.md](merge-edge-retention-feasibility.md) — `21`-capture (`241`-window) accounting audit and statistical power study separating repeatable maker pair-merge edge (`+$65.24`) from adverse-selection settlement drag (`-$33.56`, `85%` loss rate, `0` flattens); recommends a complementary 3-gate framework and a sealed Holdout Vault.
 - [mandatory-flatten-root-cause-investigation.md](mandatory-flatten-root-cause-investigation.md) — root-cause audit of why `0` mandatory flattens executed across `40` settlement-exposed windows (`36/40` sub-`5sh` dust, `4/40` books collapsing empty before `tau = 30s`) and counterfactuals showing early taker flattens hurt Net PnL.
 - [passive-reducing-hedge-override-replay.md](passive-reducing-hedge-override-replay.md) — **NO-GO** exact L2 replay evaluation of dynamic passive reducing-leg cross-tick overrides: rescued the `4` large settlement windows (`+$9.52`) but destroyed `24%–75%` of Net PnL on mean-reverting windows; defaults left unchanged.
+- [entry-selection-adverse-trend-investigation.md](entry-selection-adverse-trend-investigation.md) — Development / In-Sample (`21` captures, `241` windows) investigation of pre-fill entry selection: why velocity, momentum, staleness, and imbalance filters failed, and why the flat-only `admit-cancel` toxicity gate (`cand_b_admit_cancel`) is the provisional candidate for single-shot Holdout validation.
+
+## Forward testing
+
+- [lifecycle-demo-forward-testing-audit.md](lifecycle-demo-forward-testing-audit.md) — audit of `poly-as lifecycle` as a live-demo forward-testing harness: proof that no live order-submission path is reachable, candidate flag isolation, and the simulator realism blockers.
+- [forward-testing-smoke-test-and-collection-protocol.md](forward-testing-smoke-test-and-collection-protocol.md) — exact capture and paired-replay commands, feed-health policy, window retention rules, and the pre-registered collection and promotion protocol.
 
 ## Historical data (PMData)
 
@@ -35,6 +41,7 @@ Entry point for everything under `docs/`. Start here instead of guessing at a fi
 - [pr-presentations/5-presentation-risk-and-300s-lifecycle.html](pr-presentations/5-presentation-risk-and-300s-lifecycle.html) — visual showcase for the risk and 300s lifecycle work.
 - [pr-presentations/16-presentation-offline-replay-and-sweep.html](pr-presentations/16-presentation-offline-replay-and-sweep.html) — visual showcase for offline replay and sweeping.
 - [pr-presentations/58-presentation-winner-config.html](pr-presentations/58-presentation-winner-config.html) — interactive explainer of the promoted `$0.65` / `120s` configuration.
+- [pr-presentations/85-presentation-entry-gate-and-trusted-runs.html](pr-presentations/85-presentation-entry-gate-and-trusted-runs.html) — visual walkthrough of the entry-toxicity gate and the trusted-run evidence chain.
 
 ## Conventions
 
