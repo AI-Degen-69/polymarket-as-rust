@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -12,6 +14,7 @@ from forward_window_verdict import (  # noqa: E402
     bootstrap_mean_ci,
     build_report,
     capture_date,
+    capture_rejections,
 )
 
 DATES = [f"0{d}-11" for d in range(1, 10)] + ["10-11"]
@@ -89,6 +92,87 @@ def test_short_campaign_is_undetermined() -> None:
     report = build_report(_campaign(0.20, n_per_date=10), None, notional_per_window=5.09)
     assert report["verdict"] == "UNDETERMINED"
     assert "usable windows" in report["verdict_reason"]
+
+
+def test_capture_rejections_flags_section_2_conditions() -> None:
+    with tempfile.TemporaryDirectory() as raw:
+        root = Path(raw)
+        (root / "metadata").mkdir()
+        (root / "reports").mkdir()
+
+        def meta(cap: str, ok: bool = True, requested: int = 15, observed: int = 15) -> None:
+            payload = {"capture_id": cap, "integrity_ok": ok,
+                       "requested_windows": requested, "observed_windows": observed}
+            (root / "metadata" / f"{cap}.metadata.json").write_text(
+                json.dumps(payload), encoding="utf-8")
+
+        def report(cap: str, passed: bool = True, identical: bool = True,
+                   complete: int = 15) -> None:
+            run = {"finalization": {"windows_complete": complete}}
+            payload = {
+                "all_passed": passed,
+                "deterministic_baseline_repeat": {"executed": True, "identical": identical},
+                "runs": {"baseline_run1": run, "baseline_run2": run, "candidate_run1": run},
+            }
+            (root / "reports" / f"{cap}.paired_verification.json").write_text(
+                json.dumps(payload), encoding="utf-8")
+
+        good = "28-11_04-22-10Z_1h17m51s_15w"
+        dirty = "28-11_18-30-52Z_1h19m28s_15w.incomplete"
+        short = "29-11_14-20-42Z_1h19m19s_13w"
+        unreplayed = "29-11_20-00-00Z_1h19m19s_15w"
+        failed = "29-11_21-00-00Z_1h19m19s_15w"
+        drift = "29-11_22-00-00Z_1h19m19s_15w"
+
+        meta(good)
+        report(good)
+        meta(dirty, ok=False)
+        report(dirty)
+        meta(short, requested=13, observed=13)
+        report(short)
+        meta(unreplayed)
+        meta(failed)
+        report(failed, passed=False)
+        meta(drift)
+        report(drift, identical=False)
+
+        result = capture_rejections(root)
+        assert result[good] == []
+        assert result[dirty] == ["integrity_ok_false"]
+        assert result[short] == ["requested_windows", "observed_windows"]
+        assert result[unreplayed] == ["no_paired_verification"]
+        assert result[failed] == ["all_passed_false"]
+        assert result[drift] == ["baseline_not_reproducible"]
+
+
+def test_rejected_capture_windows_are_excluded() -> None:
+    rows = _campaign(0.02)
+    dirty = "28-11_18-30-52Z_1h19m28s_15w.incomplete"
+    bad = [_row("18-11", i, 0.02) for i in range(15)]
+    for row in bad:
+        row["capture"] = dirty
+    rejections = {r["capture"]: [] for r in rows}
+    rejections[dirty] = ["integrity_ok_false"]
+
+    report = build_report(rows + bad, None, notional_per_window=5.09, rejections=rejections)
+    assert report["windows_used"] == 400
+    assert report["windows_excluded"] == 15
+    assert report["windows_excluded_by_reason"] == {"integrity_ok_false": 15}
+    assert report["captures_used"] == 10
+    assert report["captures_rejected"] == [
+        {"capture": dirty, "windows": 15, "reasons": ["integrity_ok_false"]}
+    ]
+
+
+def test_unknown_capture_is_excluded() -> None:
+    rows = _campaign(0.02)
+    extra = _row("10-11", 999, 0.02)
+    extra["capture"] = "30-11_00-00-00Z_1h19m19s_15w"
+    rejections = {r["capture"]: [] for r in rows}
+
+    report = build_report(rows + [extra], None, notional_per_window=5.09, rejections=rejections)
+    assert report["windows_used"] == 400
+    assert report["windows_excluded_by_reason"] == {"capture_unknown": 1}
 
 
 def test_bootstrap_is_deterministic_for_a_seed() -> None:

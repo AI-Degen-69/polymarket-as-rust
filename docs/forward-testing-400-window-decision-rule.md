@@ -49,6 +49,12 @@ Excluded without exception:
 - Windows missing from either run.
 - Any window where the paired replay reports an ordering or input mismatch.
 
+**Enforcement.** Run `scripts/forward_window_verdict.py --campaign-dir <campaign dir>`.
+The runner reads `metadata/*.metadata.json` and `reports/*.paired_verification.json`.
+It rejects every capture that fails a row of the table above.
+It reports the rejected windows and captures with the failing condition.
+A window whose capture is unknown to the campaign is rejected.
+
 **Target:** 400 accepted windows, which is 27 complete captures at 15 windows each.
 
 **Day requirement:** at least 10 distinct UTC dates, and at least 3 captures on each included date.
@@ -120,18 +126,18 @@ These explain the result. They do not decide it.
 
 ### 4.1 Measured inputs
 
-Observed on the 120 paired windows from 8 captures, on 2026-11-29. `scripts/forward_window_verdict.py` produces every row. These are observed values, not assumptions.
+Observed on the 135 accepted windows from 9 captures, on 2026-11-29. `scripts/forward_window_verdict.py --campaign-dir` produces every row. These are observed values, not assumptions.
 
 | Quantity | Value | Source |
 |---|---|---|
-| Mean return per window | `+1.448%` | Observed |
-| Standard deviation of per-window return | `14.106%` | Observed |
-| Coefficient of variation `sigma / mu` | `9.74` | Derived |
-| Window-level 95% CI | `[-0.115%, +4.296%]` | Observed, bootstrap, 10,000 resamples |
-| Day-clustered 95% CI | not computable | Only one UTC date exists |
-| Baseline notional per window | `$5.0903` | Observed |
-| Mean delta per window | `$0.073713` | Observed |
-| Standard deviation of delta | `$0.718029` | Observed |
+| Mean return per window | `+1.229%` | Observed |
+| Standard deviation of per-window return | `12.895%` | Observed |
+| Coefficient of variation `sigma / mu` | `10.49` | Derived |
+| Window-level 95% CI | `[-0.122%, +3.705%]` | Observed, bootstrap, 10,000 resamples |
+| Day-clustered 95% CI | `[-0.156%, +1.402%]` | Observed, two UTC dates |
+| Baseline notional per window | `$5.2578` | Observed |
+| Mean delta per window | `$0.064613` | Observed |
+| Standard deviation of delta | `$0.678018` | Observed |
 
 The interval is wider above the mean than below it. The distribution is right-skewed, because most windows are ties and a few carry large gains.
 
@@ -145,35 +151,35 @@ n = (z * sigma / E)^2
 
 | Target half-width | `n` |
 |---|---|
-| `±1.0%` | 764 |
-| `±0.5%` | 3,058 |
-| `±0.2%` | 19,110 |
+| `±1.0%` | 639 |
+| `±0.5%` | 2,555 |
+| `±0.2%` | 15,971 |
 
-The 400-window target corresponds to `±1.38%` by this formula.
+The 400-window target corresponds to `±1.26%` by this formula.
 
 ### 4.3 What 400 windows achieves
 
 | Question | Answer at 400 windows |
 |---|---|
-| Half-width of 95% CI | `±1.38%` by formula, `±1.21%` when scaled from the observed bootstrap |
-| Can the interval exclude zero if `mu = 1.448%`? | Yes, by a narrow margin |
-| Probability of `p < 0.05` if `mu = 1.448%` | approximately `54%` |
-| Windows needed for 80% power at `mu = 1.448%` | approximately `745` |
-| Windows needed for **GO** at `mu = 1.448%` | approximately `850` |
+| Half-width of 95% CI | `±1.26%` by formula, `±1.11%` when scaled from the observed bootstrap |
+| Can the interval exclude zero if `mu = 1.229%`? | No by the formula, which needs `mu >= 1.26%` |
+| Probability of `p < 0.05` if `mu = 1.229%` | approximately `48%` |
+| Windows needed for 80% power at `mu = 1.229%` | approximately `864` |
+| Windows needed for **GO** at `mu = 1.229%` | approximately `1,200` |
 
-State the consequence plainly: 400 windows is enough to choose between **CONDITIONAL** and **UNDETERMINED**. It is not enough to reach **GO** at the current effect size.
+State the consequence plainly: 400 windows separates **CONDITIONAL** from **UNDETERMINED** only when the scaled bootstrap width holds. It does not reach **GO** at the current effect size.
 
 ### 4.4 Sensitivity
 
 The required sample size scales as `(sigma / mu)^2`.
 
-| Assumed `mu` | Windows for 80% power, `sigma = 14.106%` |
+| Assumed `mu` | Windows for 80% power, `sigma = 12.895%` |
 |---|---|
-| `2.90%` | 186 |
-| `1.45%` | 745 |
-| `0.72%` | 3,012 |
+| `2.46%` | 216 |
+| `1.23%` | 864 |
+| `0.61%` | 3,455 |
 
-`mu` must not be assumed to hold. The 120-window value rests on one capture, as section 7.2 shows. A drop of half in `mu` quadruples the sample requirement.
+`mu` must not be assumed to hold. The 135-window value rests on two captures, as section 7.2 shows. A drop of half in `mu` quadruples the sample requirement.
 
 ---
 
@@ -190,7 +196,7 @@ Evaluated once, when 400 accepted windows exist.
 
 ### 5.1 What each verdict means
 
-**GO** means the interval excludes zero and the effect exceeds half a percent per window. At the measured `mu`, this needs roughly 850 windows, not 400.
+**GO** means the interval excludes zero and the effect exceeds half a percent per window. At the measured `mu`, this needs roughly 1,200 windows, not 400.
 
 **CONDITIONAL** means the direction is positive but the magnitude is not resolved. It is the plausible outcome at 400 windows. Spending more windows is justified only because the interval already excludes zero.
 
@@ -227,7 +233,7 @@ These are known properties of the data before the 400-window result arrives.
 
 ### 7.1 The current dataset comes from one day
 
-The 120 paired windows available on 2026-11-29 are 8 captures, all on 28 November, one UTC date. Every informative window in that dataset is on that date.
+The 135 accepted windows available on 2026-11-29 are 9 captures on two UTC dates. 120 windows fall on 28 November and 15 on 29 November. Every informative window in that dataset is on one of those two dates.
 
 ### 7.2 Two single captures carry the whole current result
 
@@ -258,17 +264,17 @@ This is why section 2 requires 10 distinct dates.
 
 ### 7.3 Most windows carry no information
 
-Observed on 120 windows:
+Observed on 135 windows:
 
 | Category | Windows | Share |
 |---|---|---|
-| No fills in either run | 83 | 69.2% |
-| Identical fills in both runs | 31 | 25.8% |
-| Different fills | 6 | 5.0% |
+| No fills in either run | 93 | 68.9% |
+| Identical fills in both runs | 34 | 25.2% |
+| Different fills | 8 | 5.9% |
 
-In the 114 tie windows the fill count differs by exactly zero. The gate suppressed 13,170 entries across 120 windows and changed no fill in those windows.
+In the 127 tie windows the fill count differs by exactly zero. The gate suppressed 14,865 entries across 135 windows and changed no fill in those windows.
 
-Consequence: the informative sample is far smaller than the window count. 400 windows contain roughly 20 informative windows at the observed rate.
+Consequence: the informative sample is far smaller than the window count. 400 windows contain roughly 24 informative windows at the observed rate.
 
 ### 7.4 The gate can add fills, not only remove them
 
@@ -314,7 +320,7 @@ If the verdict is **UNDETERMINED**, the report states what sample size and effec
 
 ## 10. Amendment log
 
-Both amendments were made on 2026-11-29, before any verdict existed and before the 400-window dataset was collected. Section 5.2 forbids changes after unblinding. These changes precede it.
+The three amendments were made on 2026-11-29, before any verdict existed and before the 400-window dataset was collected. Section 5.2 forbids changes after unblinding. These changes precede it.
 
 ### Amendment 1 — tail guardrail
 
@@ -336,4 +342,16 @@ Both amendments were made on 2026-11-29, before any verdict existed and before t
 
 **Evidence.** `scripts/forward_window_verdict.py` now computes both from `windows_paired.json` and `fills.json`. The coefficient of variation is `9.74`, close to the old `9.82%`, which identifies the confusion.
 
-**Effect on the document.** The conclusion changes. The first version predicted no verdict at 400 windows. The corrected arithmetic predicts **CONDITIONAL** at 400 windows and **GO** at roughly 850. The verdict thresholds in section 5 are unchanged.
+**Effect on the document.** The conclusion changes. The first version predicted no verdict at 400 windows. The corrected arithmetic predicts **CONDITIONAL** at 400 windows and **GO** at roughly 850. The verdict thresholds in section 5 are unchanged. Amendment 3 supersedes the `850`.
+
+### Amendment 3 — section 4 inputs refreshed, section 2 enforced
+
+**Was:** `mu = 1.448%`, `sigma = 14.106%`, `n = 764` for `±1%`, observed on 120 windows from 8 captures. The runner trusted whatever window file it received.
+
+**Now:** `mu = 1.229%`, `sigma = 12.895%`, `n = 639` for `±1%`, observed on 135 accepted windows from 9 captures. The runner enforces section 2 and reports every rejection.
+
+**Reason.** The runner now applies the section 2 acceptance table, and the dataset gained the 29 November capture. Section 4 must describe the dataset the runner measures.
+
+**Evidence.** On the 11 recorded captures the gate accepts 9 and rejects 2. The quarantined 28 November capture fails `integrity_ok` and has no paired verification. The 13-window capture requested 13 windows and has no paired verification. The 135 accepted windows span two UTC dates.
+
+**Effect on the document.** The required sample grows. Windows for 80% power rise from `745` to `864`. Windows for **GO** rise from `850` to `1,200`. The day-clustered interval now exists. Amendment 2 loses its `745` and `850` figures to this one.
