@@ -659,10 +659,10 @@ _TRUNCATION_HEALTH_KEYS: tuple[tuple[str, str], ...] = (
 )
 
 
-def _overflow_events_by_window(
+def _events_by_window(
     summary_windows: list[dict[str, Any]], timestamps_ms: list[int]
 ) -> dict[int, int]:
-    """Map each ring-overflow timestamp to the window index that contains it."""
+    """Count how many timestamps fall inside each window's `[start, expiry)` span."""
     ordered = sorted(
         (w for w in summary_windows if isinstance(w, dict)),
         key=lambda w: int(w.get("window_index") or 0),
@@ -679,20 +679,6 @@ def _overflow_events_by_window(
                 hits[window_idx] = hits.get(window_idx, 0) + 1
                 break
     return hits
-
-
-def contiguous_complete_windows(summary_windows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Return the leading run of `complete` windows, ordered by `window_index`."""
-    ordered = sorted(
-        (w for w in summary_windows if isinstance(w, dict)),
-        key=lambda w: int(w.get("window_index") or 0),
-    )
-    prefix: list[dict[str, Any]] = []
-    for window in ordered:
-        if not window.get("complete"):
-            break
-        prefix.append(window)
-    return prefix
 
 
 def truncate_capture_to_retained_windows(
@@ -855,6 +841,7 @@ def verify_capture_file(
     clock_syncs: list[dict[str, Any]] = []
     feed_health_events: list[dict[str, Any]] = []
     overflow_ts_ms: list[int] = []
+    gap_ts_ms: list[tuple[int, str]] = []
     feeds_summary: dict[str, Any] | None = None
     first_ts_ms: int | None = None
     last_ts_ms: int | None = None
@@ -890,8 +877,13 @@ def verify_capture_file(
                 clock_syncs.append(payload)
             elif ev == "feed_health":
                 feed_health_events.append(payload)
-                if isinstance(payload, dict) and "RingOverflow" in payload:
-                    overflow_ts_ms.append(ts_ms)
+                if isinstance(payload, dict):
+                    if "RingOverflow" in payload:
+                        overflow_ts_ms.append(ts_ms)
+                    elif "Disconnected" in payload:
+                        gap_ts_ms.append((ts_ms, "disconnects"))
+                    elif "StaleTimeout" in payload:
+                        gap_ts_ms.append((ts_ms, "stale_timeouts"))
             elif ev == "feeds_summary":
                 feeds_summary = payload
 
@@ -969,7 +961,7 @@ def verify_capture_file(
         hard_issues.append("zero_markets_discovered")
     if not has_poly_ready or not has_bin_ready:
         hard_issues.append(f"feed_ready_missing(poly={has_poly_ready},binance={has_bin_ready})")
-    overflow_hits = _overflow_events_by_window(summary_windows, overflow_ts_ms)
+    overflow_hits = _events_by_window(summary_windows, overflow_ts_ms)
     attributed_overflows = sum(overflow_hits.values())
     if ring_overflows > attributed_overflows:
         hard_issues.append(
@@ -981,16 +973,38 @@ def verify_capture_file(
     if overlaps_with:
         hard_issues.append(f"overlapping_windows={overlaps_with}")
 
-    prefix_records = contiguous_complete_windows(summary_windows)
+    gap_hits: dict[str, dict[int, int]] = {
+        kind: _events_by_window(
+            summary_windows, [ts for ts, k in gap_ts_ms if k == kind]
+        )
+        for kind in ("disconnects", "stale_timeouts")
+    }
     excluded_window_reasons: dict[str, str] = {}
     accepted_window_records = []
-    for window in prefix_records:
+    for window in sorted(
+        (w for w in summary_windows if isinstance(w, dict)),
+        key=lambda w: int(w.get("window_index") or 0),
+    ):
         window_idx = int(window.get("window_index") or 0)
+        reasons: list[str] = []
+        if not window.get("complete"):
+            reasons.append("incomplete_window")
         window_hits = overflow_hits.get(window_idx, 0)
         if window_hits:
-            excluded_window_reasons[str(window.get("slug", ""))] = (
-                f"ring_overflow_events={window_hits}"
+            reasons.append(f"ring_overflow_events={window_hits}")
+        gaps = {
+            kind: hits[window_idx]
+            for kind, hits in gap_hits.items()
+            if hits.get(window_idx)
+        }
+        if gaps:
+            reasons.append(
+                "feed_gap_events("
+                + ",".join(f"{kind}={count}" for kind, count in sorted(gaps.items()))
+                + ")"
             )
+        if reasons:
+            excluded_window_reasons[str(window.get("slug", ""))] = "; ".join(reasons)
             continue
         accepted_window_records.append(window)
     accepted_windows = len(accepted_window_records)

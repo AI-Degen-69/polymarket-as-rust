@@ -389,7 +389,7 @@ Before launch, the code audit identified and fixed three concrete risks in `forw
 
 | # | Scenario | What Happens Today | Files Remaining | Recoverable? | Rerun Safe? | Manual Intervention? |
 |---|---|---|---|---|---|---|
-| 1 | **Network disconnect during recording** | `ClobMarketWsActor` / `BinanceSpotWsActor` auto-reconnect and log `feed_health` `Disconnected`/`Ready`. If the run exits `rc=0`, the capture finalizes as `_<retained>w.jsonl`. Only overflow-damaged windows are dropped. | Finalized `_<retained>w.jsonl` or `.incomplete.jsonl` + `.metadata.json` + `.feeds_replay.jsonl` | Every retained window stays valid for Gate M. An `.incomplete.jsonl` stays excluded from formal paired replay | **Yes** | Inspect `stale_timeouts` / `disconnects` in metadata |
+| 1 | **Network disconnect during recording** | `ClobMarketWsActor` / `BinanceSpotWsActor` auto-reconnect and log `feed_health` `Disconnected`/`Ready`. If the run exits `rc=0`, the capture finalizes as `_<retained>w.jsonl`. Windows with ring overflow or a feed gap are dropped. | Finalized `_<retained>w.jsonl` or `.incomplete.jsonl` + `.metadata.json` + `.feeds_replay.jsonl` | Every retained window stays valid for Gate M. An `.incomplete.jsonl` stays excluded from formal paired replay | **Yes** | Inspect `stale_timeouts` / `disconnects` in metadata |
 | 2 | **Feed process (`poly-as`) exits unexpectedly** | If 0 bytes written, empty placeholder removed and `PipelineError` raised. If partial data written, the nonzero exit keeps the file as `.incomplete.jsonl` + metadata (`integrity_ok=False`), because retention needs a clean `rc=0`. The run releases `.record.lock` and aborts the batch. | `.incomplete.jsonl` + `.metadata.json` (or none if 0 bytes) | Partial file preserved for diagnostics; earlier sessions untouched | **Yes** | Restart batch for remaining windows |
 | 3 | **Python process interrupted with `Ctrl+C`** | `_wait_for_interrupted_child` lets `poly-as` flush `feeds_summary` (up to 15s), archives as `.incomplete.jsonl` + metadata (`interrupted=True, integrity_ok=False`), releases `.record.lock`, exits with code 2. | `.incomplete.jsonl` + `.metadata.json` | Preserved for diagnostics; excluded from `complete_5m_windows` | **Yes** | Wait for next run; no mid-window resume |
 | 4 | **Windows terminal closes (`CTRL_CLOSE_EVENT`)** | OS terminates `python` and `poly-as` immediately without running `finally`. | Orphaned `raw/*.inprogress.jsonl` and stale `.record.lock` | Partial raw JSONL remains on disk; valid earlier sessions untouched | **Yes** (stale `.record.lock` auto-clears on dead PID) | Optionally rename/run `verify-capture` or move `.inprogress.jsonl` to `.incomplete.jsonl` |
@@ -440,8 +440,9 @@ A capture keeps every complete window that ring overflow did not damage. The fil
 
 | Case | Effect |
 |---|---|
-| Partial trailing window (`complete == false`) | Every window after the first incomplete one is dropped |
+| Incomplete window (`complete == false`) | That window only is dropped |
 | Ring-overflow window (one or more `RingOverflow` events inside its span) | That window alone is dropped. Windows after it are kept |
+| Window with a feed gap (`Disconnected` or `StaleTimeout` event inside its span) | That window alone is dropped |
 | Overflow event that matches no window | Capture rejected (`ring_overflows_unattributed`) |
 | Hard data fault (bad JSON, non-monotonic rows, clock drift, feed not ready, duplicate, overlap) | Capture rejected |
 | No window survives | Capture rejected (`no_complete_windows_retained`) and archived as `.incomplete.jsonl` |
@@ -450,9 +451,17 @@ Retention needs a clean process exit (`rc == 0`, no interrupt). A killed or inte
 
 ### 16.2 How Windows Map to Events
 
-`_overflow_events_by_window` assigns each `RingOverflow` event to the window whose `[start_ts_ms, expiry_ts_ms)` span contains the event `ts_unix_ms`. The event timestamp is the only attribution signal.
+`_events_by_window` assigns each `RingOverflow`, `Disconnected`, and `StaleTimeout` event to the window whose `[start_ts_ms, expiry_ts_ms)` span contains the event `ts_unix_ms`. The event timestamp is the only attribution signal.
 
-A window with no attributed event is never dropped. A session whose stall produced no overflow events keeps every complete window it recorded.
+A window is retained when it is complete and no damage event falls inside its span. A dropped frame cannot leak into the next window.
+
+### 16.2.1 Why the Next Window Is Safe
+
+Each window subscribes to a new market and rebuilds both books from fresh snapshots. `commit_rollover` creates new `BookMaintainer` values and requires a snapshot for both outcomes before `Ready`.
+
+A dropped delta corrupts only the rest of its own window. The window after it starts clean.
+
+Binance uses `@bookTicker` and `@aggTrade`. A dropped `bookTicker` frame is replaced by the next one within about one tick. A `StaleTimeout` means the Binance book was silent for 3,000 ms, which is a real blind spot.
 
 ### 16.3 Rewrite
 

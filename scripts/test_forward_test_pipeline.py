@@ -1033,11 +1033,11 @@ def _stub_verify_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) ->
     return fake_bin
 
 
-def test_verify_capture_file_accepts_contiguous_complete_prefix(
+def test_verify_capture_file_keeps_complete_windows_and_flags_incomplete_tail(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     capture = tmp_path / "partial.jsonl"
-    _write_partial_capture(capture)
+    starts = _write_partial_capture(capture)
     fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
 
     meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
@@ -1045,6 +1045,9 @@ def test_verify_capture_file_accepts_contiguous_complete_prefix(
     assert meta["integrity_ok"] is True
     assert meta["hard_issues"] == []
     assert meta["accepted_windows"] == 2
+    assert meta["excluded_window_reasons"] == {
+        f"btc-updown-5m-{starts[2]}": "incomplete_window"
+    }
     assert any("incomplete_windows=1" in i for i in meta["truncation_issues"])
     assert any("completed_lt_requested(2<3)" in i for i in meta["truncation_issues"])
     assert any("unexpected_shutdown_reason=interrupted" in i for i in meta["truncation_issues"])
@@ -1064,7 +1067,7 @@ def test_verify_capture_file_rejects_unattributed_ring_overflows(
     assert meta["overflow_damaged_windows"] == []
 
 
-def test_truncate_capture_to_retained_windows_keeps_prefix_only(tmp_path: Path) -> None:
+def test_truncate_capture_to_retained_windows_keeps_complete_windows_only(tmp_path: Path) -> None:
     capture = tmp_path / "partial.jsonl"
     starts = _write_partial_capture(capture)
     rows = [
@@ -1073,7 +1076,7 @@ def test_truncate_capture_to_retained_windows_keeps_prefix_only(tmp_path: Path) 
         if line.strip()
     ]
     summary = rows[-1]["payload"]
-    records = ftp.contiguous_complete_windows(summary["windows"])
+    records = [w for w in summary["windows"] if w["complete"]]
     assert len(records) == 2
 
     dest = tmp_path / "retained.jsonl"
@@ -1334,6 +1337,48 @@ def test_verify_capture_file_excludes_overflow_windows_mid_session(
     assert meta["excluded_window_reasons"] == {
         f"btc-updown-5m-{starts[1]}": "ring_overflow_events=1",
         f"btc-updown-5m-{starts[3]}": "ring_overflow_events=1",
+    }
+
+
+def test_verify_capture_file_excludes_windows_with_feed_gaps(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "gap.jsonl"
+    starts = _write_overflow_capture(capture, window_count=4, overflow_windows=())
+    rows = [
+        json.loads(line)
+        for line in capture.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    summary = rows.pop()
+    gap_ts = starts[2] + 1000
+    rows.append(
+        {
+            "ts_unix_ms": gap_ts,
+            "mono_ns": summary["mono_ns"] - 50,
+            "event": "feed_health",
+            "payload": {
+                "Disconnected": {
+                    "feed": "PolymarketClob",
+                    "reason": "test",
+                    "ts_unix_ms": gap_ts,
+                }
+            },
+        }
+    )
+    rows.append(summary)
+    capture.write_text(
+        "".join(json.dumps(r) + chr(10) for r in rows), encoding="utf-8"
+    )
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+
+    assert meta["integrity_ok"] is True
+    assert meta["hard_issues"] == []
+    assert meta["accepted_windows"] == 3
+    assert meta["excluded_window_reasons"] == {
+        f"btc-updown-5m-{starts[2]}": "feed_gap_events(disconnects=1)"
     }
 
 
