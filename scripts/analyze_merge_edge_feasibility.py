@@ -8,46 +8,25 @@ modifying any files or running new simulations.
 from __future__ import annotations
 
 import argparse
-import glob
 import json
 import math
 import os
 import random
 import statistics
-import subprocess
 import sys
 from collections import defaultdict
+from pathlib import Path
 from typing import Any, Callable
+
+import dev_dataset_guard
 
 SWEEP_SUBDIR = os.path.join("logs", "sweeps", "26-11_07-55-07Z_1runs_21caps-241w")
 CAPTURES_SUBDIR = os.path.join("logs", "captures")
 HOLDOUT_MARKER = "07-40-00Z"  # Capture #22; never replayed or opened
 
 
-def _logs_path(subdir: str) -> str:
-    """Resolve <repo-root>/<subdir>, falling back to the main checkout of a worktree."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    local = os.path.join(os.path.dirname(here), subdir)
-    if os.path.isdir(local):
-        return local
-    # shortcut: --path-format=absolute needs git >= 2.31; older git falls back to `local`.
-    try:
-        common = subprocess.run(
-            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            cwd=here,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return local
-    if not common:
-        return local
-    return os.path.join(os.path.dirname(os.path.abspath(common)), subdir)
-
-
-DEFAULT_SWEEP_DIR = _logs_path(SWEEP_SUBDIR)
-DEFAULT_CAPTURES_DIR = _logs_path(CAPTURES_SUBDIR)
+DEFAULT_SWEEP_DIR = str(dev_dataset_guard.resolve_logs_path(SWEEP_SUBDIR, anchor_file=__file__))
+DEFAULT_CAPTURES_DIR = str(dev_dataset_guard.resolve_logs_path(CAPTURES_SUBDIR, anchor_file=__file__))
 
 Z_ALPHA_05_1SIDED = 1.6448536269514722
 Z_BETA_80_POWER = 0.8416212335729143
@@ -121,13 +100,9 @@ def load_sweep_data(
     int,
 ]:
     """Load and reconcile all replay JSONL logs in manifest order."""
-    manifest_path = os.path.join(sweep_dir, "sweep-manifest.json")
-    with open(manifest_path, "r", encoding="utf-8") as f:
-        manifest = json.load(f)
-    stems: list[str] = manifest["capture_stems"]
-    holdouts = [s for s in stems if HOLDOUT_MARKER in s]
-    if holdouts:
-        raise RuntimeError(f"Holdout captures in development manifest: {holdouts}")
+    stems, replay_paths = dev_dataset_guard.validate_sweep_inputs(
+        Path(sweep_dir), require_complete_set=True
+    )
 
     all_windows: list[dict[str, Any]] = []
     all_merges: list[dict[str, Any]] = []
@@ -138,15 +113,7 @@ def load_sweep_data(
     max_approx_diff_micro = 0
 
     for ci, stem in enumerate(stems):
-        cap_dir = os.path.join(sweep_dir, stem)
-        jsonls = sorted(
-            p
-            for p in glob.glob(os.path.join(cap_dir, "*.jsonl"))
-            if not p.endswith(".inprogress.jsonl")
-        )
-        if len(jsonls) != 1:
-            raise RuntimeError(f"Expected 1 JSONL in {cap_dir}, found {jsonls}")
-        path = jsonls[0]
+        path = str(replay_paths[stem])
 
         with open(path, "r", encoding="utf-8") as f:
             raw_events = [json.loads(line) for line in f if line.strip()]

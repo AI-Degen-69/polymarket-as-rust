@@ -171,6 +171,46 @@ impl ReplayFixture {
             .unwrap();
     }
 
+    fn advance_keepalive(&mut self, from_ms: u64, to_ms: u64) {
+        let mut t = from_ms.saturating_add(1_500);
+        let mut seq = 900_000_u64 + from_ms;
+        while t < to_ms {
+            seq = seq.saturating_add(1);
+            let (ts_ms, mono_ns) = self.mono_at(t);
+            self.writer
+                .write_event(
+                    ts_ms,
+                    mono_ns,
+                    "binance_tick",
+                    &BinanceSpotEvent::BookTicker {
+                        bid_e8: 6_000_000_000_000,
+                        ask_e8: 6_000_100_000_000,
+                        bid_qty_e8: 100_000_000,
+                        ask_qty_e8: 100_000_000,
+                        update_id: seq,
+                        rx_mono_ns: mono_ns,
+                    },
+                )
+                .unwrap();
+            self.writer
+                .write_event(
+                    ts_ms,
+                    mono_ns + 1_000,
+                    "poly_bba",
+                    &PolyMarketEvent::BestBidAsk {
+                        outcome: Outcome::Up,
+                        best_bid: Some(MicroUsdc(490_000)),
+                        best_ask: Some(MicroUsdc(510_000)),
+                        rx_mono_ns: mono_ns + 1_000,
+                        exch_ts_ms: ts_ms,
+                        epoch: 0,
+                    },
+                )
+                .unwrap();
+            t = t.saturating_add(1_500);
+        }
+    }
+
     fn close(self) {
         self.writer.close().unwrap();
     }
@@ -339,6 +379,7 @@ fn seed_down_entry_fixture(
         &[lvl(51, 50), lvl(52, 50)],
     );
     // Step past entry_open_delay_secs (15s) + SG warmup + 40ms order latency.
+    fx.advance_keepalive(15, 15_200);
     fx.binance_spot(15_200, 60_000.0, 2);
     fx.binance_spot(16_000, 60_000.0, 3);
     // Sell trade hits our resting Down bid at ~47c-48c.
@@ -409,7 +450,8 @@ impl PartialFlattenHarness {
             lifecycle,
             breakers,
             FaultInjection::None,
-        );
+        )
+        .with_feed_health_mode(risk_lifecycle::FeedHealthMode::SyntheticFallback);
         Self {
             harness,
             priority_rx,
@@ -549,10 +591,14 @@ fn scenario_1_empty_opposing_book_throughout_flatten_window() {
         120 * ONE_SHARE_MICRO,
     );
     // Shift to Bk 99/-----/1 before PreExpiryLockout (T-63s = 237s) and hold through expiry.
+    fx.advance_keepalive(16_200, 237_000);
     fx.poly_book(237_000, Outcome::Up, &[lvl(99, 100)], &[]);
     fx.poly_book(237_010, Outcome::Down, &[], &[lvl(1, 100)]);
+    fx.advance_keepalive(237_010, 269_500);
     fx.binance_spot(269_500, 60_100.0, 4);
+    fx.advance_keepalive(269_500, 285_500);
     fx.binance_spot(285_500, 60_100.0, 5);
+    fx.advance_keepalive(285_500, 300_200);
     fx.binance_spot(300_200, 60_100.0, 6);
     fx.close();
 
@@ -641,11 +687,14 @@ fn scenario_2_liquidity_appears_after_initially_empty_book() {
         120 * ONE_SHARE_MICRO,
     );
     // Empty opposing liquidity entering MandatoryFlatten (T-30s = 270s).
+    fx.advance_keepalive(16_200, 268_000);
     fx.poly_book(268_000, Outcome::Up, &[lvl(99, 100)], &[]);
     fx.poly_book(268_010, Outcome::Down, &[], &[lvl(1, 100)]);
     // At T-22s (278s), opposing Up ask reappears at 95c for 50sh.
+    fx.advance_keepalive(268_010, 278_000);
     fx.poly_book(278_000, Outcome::Up, &[lvl(94, 50)], &[lvl(95, 50)]);
     fx.poly_book(278_010, Outcome::Down, &[lvl(5, 50)], &[lvl(6, 50)]);
+    fx.advance_keepalive(278_010, 300_200);
     fx.binance_spot(300_200, 60_100.0, 4);
     fx.close();
 
@@ -706,10 +755,13 @@ fn scenario_3_partial_flatten_then_liquidity_disappears() {
         120 * ONE_SHARE_MICRO,
     );
     // Provide only 10sh at 90c on Up ask before MandatoryFlatten (T-32s = 268s), then empty at T-29s.
+    fx.advance_keepalive(16_200, 268_000);
     fx.poly_book(268_000, Outcome::Up, &[lvl(89, 50)], &[lvl(90, 10)]);
     fx.poly_book(268_010, Outcome::Down, &[], &[lvl(11, 50)]);
+    fx.advance_keepalive(268_010, 271_000);
     fx.poly_book(271_000, Outcome::Up, &[lvl(99, 50)], &[]);
     fx.poly_book(271_010, Outcome::Down, &[], &[lvl(1, 50)]);
+    fx.advance_keepalive(271_010, 300_200);
     fx.binance_spot(300_200, 60_100.0, 4);
     fx.close();
 
@@ -831,8 +883,10 @@ fn scenario_5_extreme_but_available_opposing_prices() {
         start_ms_a,
         120 * ONE_SHARE_MICRO,
     );
+    fx_a.advance_keepalive(16_200, 268_000);
     fx_a.poly_book(268_000, Outcome::Up, &[lvl(98, 50)], &[lvl(99, 50)]);
     fx_a.poly_book(268_010, Outcome::Down, &[], &[lvl(2, 50)]);
+    fx_a.advance_keepalive(268_010, 300_200);
     fx_a.binance_spot(300_200, 60_100.0, 4);
     fx_a.close();
 
@@ -867,8 +921,10 @@ fn scenario_5_extreme_but_available_opposing_prices() {
         start_ms_b,
         120 * ONE_SHARE_MICRO,
     );
+    fx_b.advance_keepalive(16_200, 268_000);
     fx_b.poly_book(268_000, Outcome::Up, &[lvl(99, 50)], &[]);
     fx_b.poly_book(268_010, Outcome::Down, &[lvl(1, 50)], &[lvl(2, 50)]);
+    fx_b.advance_keepalive(268_010, 300_200);
     fx_b.binance_spot(300_200, 60_100.0, 4);
     fx_b.close();
 
@@ -968,8 +1024,10 @@ fn scenario_7_residual_dust_after_otherwise_successful_flatten() {
         3 * ONE_SHARE_MICRO,
     );
     // Keep ample opposing liquidity during MandatoryFlatten: Up ask = 90c (50sh).
+    fx.advance_keepalive(16_200, 268_000);
     fx.poly_book(268_000, Outcome::Up, &[lvl(89, 50)], &[lvl(90, 50)]);
     fx.poly_book(268_010, Outcome::Down, &[lvl(10, 50)], &[lvl(11, 50)]);
+    fx.advance_keepalive(268_010, 300_200);
     fx.binance_spot(300_200, 60_100.0, 4);
     fx.close();
 
@@ -1050,9 +1108,12 @@ fn scenario_8_cli_replay_shallow_l2_partial_flatten_then_vanish() {
         120 * ONE_SHARE_MICRO,
     );
     // Enter MandatoryFlatten with empty opposing liquidity, then expose only 10sh @ 90c on Up ask.
+    fx.advance_keepalive(16_200, 268_000);
     fx.poly_book(268_000, Outcome::Up, &[lvl(99, 100)], &[]);
     fx.poly_book(268_010, Outcome::Down, &[], &[lvl(1, 100)]);
+    fx.advance_keepalive(268_010, 271_000);
     fx.poly_book(271_000, Outcome::Up, &[lvl(89, 10)], &[lvl(90, 10)]);
+    fx.advance_keepalive(271_000, 300_200);
     fx.binance_spot(300_200, 60_100.0, 4);
     fx.close();
 
@@ -1115,12 +1176,16 @@ fn scenario_9_cli_replay_shallow_l2_partial_flatten_then_refill_retry() {
         start_ms,
         120 * ONE_SHARE_MICRO,
     );
+    fx.advance_keepalive(16_200, 268_000);
     fx.poly_book(268_000, Outcome::Up, &[lvl(99, 100)], &[]);
     fx.poly_book(268_010, Outcome::Down, &[], &[lvl(1, 100)]);
     // Attempt 1 @ T-29s: only 10sh Up ask @ 85c.
+    fx.advance_keepalive(268_010, 271_000);
     fx.poly_book(271_000, Outcome::Up, &[lvl(84, 10)], &[lvl(85, 10)]);
     // Refill @ T-26s: 20sh Up ask @ 88c completes remaining 10sh flatten.
+    fx.advance_keepalive(271_000, 274_000);
     fx.poly_book(274_000, Outcome::Up, &[lvl(87, 20)], &[lvl(88, 20)]);
+    fx.advance_keepalive(274_000, 300_200);
     fx.binance_spot(300_200, 60_100.0, 4);
     fx.close();
 
@@ -1175,13 +1240,17 @@ fn scenario_10_cli_replay_shallow_l2_partial_flatten_leaves_dust() {
         start_ms,
         120 * ONE_SHARE_MICRO,
     );
+    fx.advance_keepalive(16_200, 268_000);
     fx.poly_book(268_000, Outcome::Up, &[lvl(99, 100)], &[]);
     fx.poly_book(268_010, Outcome::Down, &[], &[lvl(1, 100)]);
     // Partial fill of 17sh @ 90c leaves 3sh Down dust.
+    fx.advance_keepalive(268_010, 271_000);
     fx.poly_book(271_000, Outcome::Up, &[lvl(89, 17)], &[lvl(90, 17)]);
     // Even after deep refill @ T-26s, 3sh dust cannot be flattened.
+    fx.advance_keepalive(271_000, 274_000);
     fx.poly_book(274_000, Outcome::Up, &[lvl(90, 20)], &[lvl(91, 20)]);
     fx.poly_book(274_010, Outcome::Down, &[lvl(9, 20)], &[lvl(10, 20)]);
+    fx.advance_keepalive(274_010, 300_200);
     fx.binance_spot(300_200, 60_100.0, 4);
     fx.close();
 

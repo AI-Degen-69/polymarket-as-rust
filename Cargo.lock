@@ -1238,6 +1238,7 @@ dependencies = [
  "core-types",
  "execution",
  "feeds",
+ "hex",
  "historical-data",
  "math-engine",
  "paper-sim",
@@ -1247,6 +1248,7 @@ dependencies = [
  "secrecy",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 

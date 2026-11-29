@@ -170,6 +170,9 @@ pub struct HysteresisInput {
     pub best_ask: Option<MicroUsdc>,
     /// Whether fast-path lead-lag defensive cancel was tripped.
     pub defensive_cancel: bool,
+    /// Experimental admission gate: suppress new `SubmitNew` / `DeadbandDrift` `CancelAndReplace`
+    /// without canceling an already-resting quote.
+    pub block_new_entry: bool,
     /// High-res current timestamp in nanoseconds.
     pub now_ns: u64,
     /// Client sequence counter generator.
@@ -233,6 +236,7 @@ impl HysteresisGate {
                 // If Idle and we have an authorized quote >= min_order_size, submit new.
                 if let Some(quote) = input.proposed_quote
                     && !input.defensive_cancel
+                    && !input.block_new_entry
                     && quote.size >= min_shares_micro
                     && quote.price.0 > 0
                     && input.best_ask.is_none_or(|ask| quote.price < ask)
@@ -369,6 +373,7 @@ impl HysteresisGate {
 
                 if (active_exceeds_cap || price_diff >= deadband_usd)
                     && target_quote.price != active_price
+                    && !input.block_new_entry
                 {
                     // Price moved significantly outside the deadband and maps to a distinct tick.
                     let next_state = OrderSlotState::PendingCancel {
@@ -515,6 +520,7 @@ mod tests {
             tick_size_micro: tick_micro,
             best_ask: Some(MicroUsdc(520_000)),
             defensive_cancel: false,
+            block_new_entry: false,
             now_ns: 1_000_000,
             next_seq: 1,
         };
@@ -538,6 +544,7 @@ mod tests {
             tick_size_micro: tick_micro,
             best_ask: Some(MicroUsdc(520_000)),
             defensive_cancel: false,
+            block_new_entry: false,
             now_ns: 2_000_000,
             next_seq: 2,
         };
@@ -562,6 +569,7 @@ mod tests {
             tick_size_micro: tick_micro,
             best_ask: Some(MicroUsdc(520_000)),
             defensive_cancel: false,
+            block_new_entry: false,
             now_ns: 3_000_000,
             next_seq: 3,
         };
@@ -611,6 +619,7 @@ mod tests {
             tick_size_micro: MicroUsdc(10_000),
             best_ask: Some(MicroUsdc(520_000)),
             defensive_cancel: true,
+            block_new_entry: false,
             now_ns: 1_000_000,
             next_seq: 1,
         };
@@ -654,6 +663,7 @@ mod tests {
             tick_size_micro: MicroUsdc(10_000),
             best_ask: Some(MicroUsdc(520_000)),
             defensive_cancel: false,
+            block_new_entry: false,
             now_ns: 1_000_000,
             next_seq: 1,
         });
@@ -667,5 +677,61 @@ mod tests {
                 reason: CancelReason::DeadbandDrift,
             }
         );
+    }
+
+    #[test]
+    fn block_new_entry_suppresses_submit_and_deadband_replace_only() {
+        let mut gate = HysteresisGate::new(HysteresisConfig::default()).unwrap();
+        let active_size = SharesMicro::from_raw(20 * ONE_SHARE_MICRO);
+
+        // Idle + block_new_entry=true -> Hold (no SubmitNew), slot stays Idle.
+        let idle_act = gate.evaluate_leg(&HysteresisInput {
+            outcome: Outcome::Up,
+            proposed_quote: Some(SizedQuote {
+                price: MicroUsdc(480_000),
+                size: active_size,
+                price_raw_usd: 0.48,
+                price_capped: false,
+            }),
+            tick_size_micro: MicroUsdc(10_000),
+            best_ask: Some(MicroUsdc(520_000)),
+            defensive_cancel: false,
+            block_new_entry: true,
+            now_ns: 1_000_000,
+            next_seq: 1,
+        });
+        assert_eq!(idle_act, OrderAction::Hold);
+        assert!(matches!(gate.state(Outcome::Up), OrderSlotState::Idle));
+
+        // Live + block_new_entry=true + large price drift -> Hold (no Cancel, no CancelAndReplace).
+        gate.set_state(
+            Outcome::Up,
+            OrderSlotState::Live {
+                order_id: "order_live".to_string(),
+                price: MicroUsdc(480_000),
+                original_size: active_size,
+                remaining_size: active_size,
+            },
+        );
+        let live_act = gate.evaluate_leg(&HysteresisInput {
+            outcome: Outcome::Up,
+            proposed_quote: Some(SizedQuote {
+                price: MicroUsdc(500_000),
+                size: active_size,
+                price_raw_usd: 0.505,
+                price_capped: false,
+            }),
+            tick_size_micro: MicroUsdc(10_000),
+            best_ask: Some(MicroUsdc(520_000)),
+            defensive_cancel: false,
+            block_new_entry: true,
+            now_ns: 2_000_000,
+            next_seq: 2,
+        });
+        assert_eq!(live_act, OrderAction::Hold);
+        assert!(matches!(
+            gate.state(Outcome::Up),
+            OrderSlotState::Live { .. }
+        ));
     }
 }

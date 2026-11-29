@@ -138,6 +138,18 @@ impl PolyMarketEvent {
             | Self::BestBidAsk { epoch, .. } => *epoch = new_epoch,
         }
     }
+
+    /// Returns the local monotonic clock receive timestamp in nanoseconds.
+    #[must_use]
+    pub const fn rx_mono_ns(&self) -> u64 {
+        match *self {
+            Self::BookSnapshot { rx_mono_ns, .. }
+            | Self::PriceChange { rx_mono_ns, .. }
+            | Self::LastTrade { rx_mono_ns, .. }
+            | Self::TickSizeChange { rx_mono_ns, .. }
+            | Self::BestBidAsk { rx_mono_ns, .. } => rx_mono_ns,
+        }
+    }
 }
 
 /// Zero-allocation `Copy` hot-path event emitted by `BinanceSpotWsActor`.
@@ -173,6 +185,16 @@ pub enum BinanceSpotEvent {
     },
 }
 
+impl BinanceSpotEvent {
+    /// Returns the local monotonic clock receive timestamp in nanoseconds.
+    #[must_use]
+    pub const fn rx_mono_ns(&self) -> u64 {
+        match *self {
+            Self::BookTicker { rx_mono_ns, .. } | Self::AggTrade { rx_mono_ns, .. } => rx_mono_ns,
+        }
+    }
+}
+
 /// Zero-allocation `Copy` reference price/TWAP event emitted by `PolyBoltTwapWsActor`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OracleTwapEvent {
@@ -204,6 +226,18 @@ pub enum OracleTwapEvent {
         /// Local monotonic clock receive timestamp in nanoseconds.
         rx_mono_ns: u64,
     },
+}
+
+impl OracleTwapEvent {
+    /// Returns the local monotonic clock receive timestamp in nanoseconds.
+    #[must_use]
+    pub const fn rx_mono_ns(&self) -> u64 {
+        match *self {
+            Self::ChainlinkSpot { rx_mono_ns, .. } | Self::ChainlinkTwap { rx_mono_ns, .. } => {
+                rx_mono_ns
+            }
+        }
+    }
 }
 
 /// Lossless control-plane health and diagnostic events pushed over bounded `tokio::sync::mpsc`.
@@ -289,6 +323,23 @@ pub enum FeedHealthEvent {
         /// Local monotonic nanoseconds.
         mono_ns: u64,
     },
+}
+
+impl FeedHealthEvent {
+    /// Returns the event's local monotonic clock timestamp in nanoseconds.
+    #[must_use]
+    pub const fn mono_ns(&self) -> u64 {
+        match *self {
+            Self::Connected { mono_ns, .. }
+            | Self::Disconnected { mono_ns, .. }
+            | Self::ResyncingRest { mono_ns, .. }
+            | Self::Ready { mono_ns, .. }
+            | Self::StaleTimeout { mono_ns, .. }
+            | Self::RingOverflow { mono_ns, .. }
+            | Self::MarketResolved { mono_ns, .. }
+            | Self::ParseWarning { mono_ns, .. } => mono_ns,
+        }
+    }
 }
 
 /// Summary counters and HDR parse latency stats returned when a feed actor exits.

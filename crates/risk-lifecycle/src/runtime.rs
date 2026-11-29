@@ -8,7 +8,9 @@ use math_engine::QuoteOutput;
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::{self, error::TrySendError};
 
-use crate::breakers::{BreakerConfig, BreakerStatus, CircuitBreakers};
+use crate::breakers::{
+    BreakerConfig, BreakerStatus, CircuitBreakers, FeedHealthSnapshot, TrackedFeed,
+};
 use crate::error::RiskLifecycleError;
 use crate::lifecycle::{EpochLifecycleController, EpochPhase, LifecycleAction, LifecycleInput};
 use crate::station7_risk::{
@@ -64,6 +66,16 @@ pub struct QuoteProposal {
     /// Per-side Binance lead-lag cancel / cooldown flag for DOWN bids.
     #[serde(default)]
     pub defensive_cancel_dn: bool,
+    /// Replay-only entry toxicity flag for UP leg (only enforced when inventory is flat).
+    #[serde(default)]
+    pub entry_toxic_up: bool,
+    /// Replay-only entry toxicity flag for DOWN leg (only enforced when inventory is flat).
+    #[serde(default)]
+    pub entry_toxic_dn: bool,
+    /// When `true`, flat toxic entries also cancel resting quotes (`admit-cancel`);
+    /// when `false`, only suppresses new quote admission/replace (`admit`).
+    #[serde(default)]
+    pub entry_toxic_cancel_resting: bool,
     /// Nanosecond latency from pricing ingress to proposal publish.
     pub total_compute_ns: u64,
 }
@@ -89,6 +101,9 @@ impl Default for QuoteProposal {
             defensive_cancel: false,
             defensive_cancel_up: false,
             defensive_cancel_dn: false,
+            entry_toxic_up: false,
+            entry_toxic_dn: false,
+            entry_toxic_cancel_resting: false,
             total_compute_ns: 0,
         }
     }
@@ -494,6 +509,16 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
     }
 }
 
+/// Controls whether `RiskActor` enforces real feed heartbeats or synthetic fallback ticks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum FeedHealthMode {
+    /// Enforces real arrival timestamps and `FeedHealthEvent` transitions (`--source live` and live-JSONL `--source replay`).
+    #[default]
+    Organic,
+    /// Stamps synthetic heartbeats each tick when running without real feed actors (`sim-epoch` or sparse PMData-only canonical replay).
+    SyntheticFallback,
+}
+
 /// Dedicated Risk Actor managing Stations 7, 8, Lifecycle, and Breakers.
 pub struct RiskActor {
     harness: ActorPipelineHarness,
@@ -502,6 +527,7 @@ pub struct RiskActor {
     lifecycle: EpochLifecycleController,
     breakers: CircuitBreakers,
     fault: FaultInjection,
+    feed_health_mode: FeedHealthMode,
     flatten_in_flight: bool,
     flatten_in_flight_since_ns: Option<u64>,
     flatten_in_flight_timeout_ns: u64,
@@ -510,7 +536,7 @@ pub struct RiskActor {
 }
 
 impl RiskActor {
-    /// Constructs a new Risk Actor with component configurations.
+    /// Constructs a new Risk Actor with component configurations (organic feed tracking enabled by default).
     pub fn new(
         harness: ActorPipelineHarness,
         risk_engine: DollarNotionalRiskEngine,
@@ -526,12 +552,20 @@ impl RiskActor {
             lifecycle,
             breakers,
             fault,
+            feed_health_mode: FeedHealthMode::Organic,
             flatten_in_flight: false,
             flatten_in_flight_since_ns: None,
             flatten_in_flight_timeout_ns: DEFAULT_FLATTEN_IN_FLIGHT_TIMEOUT_NS,
             last_expiry_ms: None,
             last_processed_seq: 0,
         }
+    }
+
+    /// Configures whether feed liveness uses organic timestamps or synthetic fallback heartbeats.
+    #[must_use]
+    pub const fn with_feed_health_mode(mut self, mode: FeedHealthMode) -> Self {
+        self.feed_health_mode = mode;
+        self
     }
 
     /// Runs a single step of the Risk Actor evaluation loop.
@@ -563,10 +597,11 @@ impl RiskActor {
             FaultInjection::BinanceJump => {
                 // Covered via defensive_cancel flag in proposal.
             }
-            FaultInjection::None => {
+            FaultInjection::None if self.feed_health_mode == FeedHealthMode::SyntheticFallback => {
                 self.breakers.record_poly_heartbeat(now_ns);
                 self.breakers.record_binance_heartbeat(now_ns);
             }
+            FaultInjection::None => {}
         }
 
         let now_ms = proposal.now_ms;
@@ -782,7 +817,8 @@ impl RiskActor {
                 let (trace_flatten, cancel_all_reason) =
                     self.send_risk_flatten(risk_decision.flatten, now_ns);
 
-                let (auth_size_up, auth_size_dn) = self.apply_size_overlay(
+                let is_flat = snapshot.unhedged_up == snapshot.unhedged_dn;
+                let (mut auth_size_up, mut auth_size_dn) = self.apply_size_overlay(
                     &snapshot,
                     &risk_decision,
                     prohibit_accumulation,
@@ -790,6 +826,21 @@ impl RiskActor {
                     proposal.hedge_only_up,
                     proposal.hedge_only_dn,
                 );
+                let (block_entry_up, block_entry_dn) = if is_flat {
+                    if proposal.entry_toxic_cancel_resting {
+                        if proposal.entry_toxic_up {
+                            auth_size_up = None;
+                        }
+                        if proposal.entry_toxic_dn {
+                            auth_size_dn = None;
+                        }
+                        (false, false)
+                    } else {
+                        (proposal.entry_toxic_up, proposal.entry_toxic_dn)
+                    }
+                } else {
+                    (false, false)
+                };
 
                 let (cancel_up, cancel_dn) =
                     if proposal.defensive_cancel_up || proposal.defensive_cancel_dn {
@@ -815,6 +866,7 @@ impl RiskActor {
                     tick_size_micro: proposal.tick_size_micro,
                     best_ask: proposal.best_ask_up,
                     defensive_cancel: cancel_up,
+                    block_new_entry: block_entry_up,
                     now_ns,
                     next_seq: proposal.seq.saturating_mul(2),
                 };
@@ -838,6 +890,7 @@ impl RiskActor {
                     tick_size_micro: proposal.tick_size_micro,
                     best_ask: proposal.best_ask_dn,
                     defensive_cancel: cancel_dn,
+                    block_new_entry: block_entry_dn,
                     now_ns,
                     next_seq: proposal.seq.saturating_mul(2).saturating_add(1),
                 };
@@ -1151,6 +1204,38 @@ impl RiskActor {
         self.breakers.record_binance_heartbeat(now_ns);
     }
 
+    /// Records an explicit WebSocket disconnection for `feed`.
+    pub fn on_feed_disconnected(&mut self, feed: TrackedFeed, now_ns: u64) {
+        self.breakers.on_feed_disconnected(feed, now_ns);
+    }
+
+    /// Records a REST resync transition for `feed`.
+    pub fn on_feed_resyncing(&mut self, feed: TrackedFeed, now_ns: u64) {
+        self.breakers.on_feed_resyncing(feed, now_ns);
+    }
+
+    /// Records an explicit `StaleTimeout` event for `feed`.
+    pub fn on_feed_stale_timeout(&mut self, feed: TrackedFeed, now_ns: u64) {
+        self.breakers.on_feed_stale_timeout(feed, now_ns);
+    }
+
+    /// Records a `Ready` recovery event for `feed`.
+    pub fn on_feed_ready(&mut self, feed: TrackedFeed, now_ns: u64) {
+        self.breakers.on_feed_ready(feed, now_ns);
+    }
+
+    /// Returns a point-in-time organic liveness snapshot at `now_ns`.
+    #[must_use]
+    pub fn feed_health_snapshot(&self, now_ns: u64) -> FeedHealthSnapshot {
+        self.breakers.health_snapshot(now_ns)
+    }
+
+    /// Returns the active breaker threshold configuration.
+    #[must_use]
+    pub const fn breaker_config(&self) -> BreakerConfig {
+        self.breakers.config()
+    }
+
     /// Signals a dynamic tick-size change to the circuit breakers.
     pub fn on_tick_size_change(&mut self, new_tick: MicroUsdc) {
         self.breakers.on_tick_size_change(new_tick);
@@ -1169,7 +1254,7 @@ impl RiskActor {
             .set_state(Outcome::Down, OrderSlotState::Idle);
         self.clear_flatten_in_flight();
         self.last_expiry_ms = None;
-        self.breakers = CircuitBreakers::new(BreakerConfig::default(), new_tick_size, now_ns);
+        self.breakers = self.breakers.next_epoch(new_tick_size, now_ns);
     }
 }
 
@@ -2690,5 +2775,177 @@ mod tests {
             p_end.try_recv().unwrap(),
             ExecutionCommand::ExecuteFlattenFak { .. }
         ));
+    }
+
+    #[test]
+    fn entry_toxicity_gate_respects_admit_vs_cancel_and_nonflat_exemption() {
+        let build = || {
+            let (harness, p_rx, r_rx) = ActorPipelineHarness::new(16, 16);
+            let engine = DollarNotionalRiskEngine::new(RiskConfig::default()).unwrap();
+            let hysteresis = HysteresisGate::new(HysteresisConfig::default()).unwrap();
+            let lifecycle = EpochLifecycleController::new(LifecycleConfig::default()).unwrap();
+            let breakers = CircuitBreakers::new(BreakerConfig::default(), MicroUsdc(10_000), 0);
+            let actor = RiskActor::new(
+                harness.clone(),
+                engine,
+                hysteresis,
+                lifecycle,
+                breakers,
+                FaultInjection::None,
+            );
+            (actor, harness, p_rx, r_rx)
+        };
+
+        let make_prop = |toxic_up: bool, cancel_resting: bool| QuoteProposal {
+            seq: 1,
+            now_ms: 100_000,
+            expiry_ms: 300_000,
+            tick_size_micro: MicroUsdc(10_000),
+            quote: QuoteOutput::Active {
+                bid_up: Some(MicroUsdc(480_000)),
+                bid_dn: Some(MicroUsdc(490_000)),
+                pair_cost_micro: Some(MicroUsdc(970_000)),
+                gross_margin_bps: Some(300),
+            },
+            bid_up_raw: 0.48,
+            bid_dn_raw: 0.49,
+            best_bid_up: Some(MicroUsdc(470_000)),
+            best_ask_up: Some(MicroUsdc(500_000)),
+            best_bid_dn: Some(MicroUsdc(480_000)),
+            best_ask_dn: Some(MicroUsdc(510_000)),
+            entry_toxic_up: toxic_up,
+            entry_toxic_dn: false,
+            entry_toxic_cancel_resting: cancel_resting,
+            ..Default::default()
+        };
+
+        // 1. Flat + admit mode (cancel_resting=false): Idle UP is suppressed, DN submits.
+        let (mut a1, h1, _, _) = build();
+        h1.publish_registry_snapshot(OrderRegistrySnapshot {
+            available_usdc_micro: MicroUsdc(100_000_000),
+            ..Default::default()
+        });
+        h1.publish_quote(make_prop(true, false));
+        let t1 = a1.step(1_000_000, 0).unwrap().unwrap();
+        assert_eq!(t1.action_up, OrderAction::Hold);
+        assert!(matches!(t1.action_dn, OrderAction::SubmitNew { .. }));
+
+        // 2. Flat + Live UP + admit mode: UP stays Live (Hold), not canceled.
+        a1.hysteresis.set_state(
+            Outcome::Up,
+            OrderSlotState::Live {
+                order_id: "up_1".to_string(),
+                price: MicroUsdc(480_000),
+                original_size: SharesMicro::from_raw(20 * core_types::ONE_SHARE_MICRO),
+                remaining_size: SharesMicro::from_raw(20 * core_types::ONE_SHARE_MICRO),
+            },
+        );
+        h1.publish_quote(make_prop(true, false));
+        let t2 = a1.step(2_000_000, 0).unwrap().unwrap();
+        assert_eq!(t2.action_up, OrderAction::Hold);
+
+        // 3. Flat + Live UP + admit-cancel mode: UP cancels via RiskSuppressed.
+        h1.publish_quote(make_prop(true, true));
+        let t3 = a1.step(3_000_000, 0).unwrap().unwrap();
+        assert_eq!(
+            t3.action_up,
+            OrderAction::Cancel {
+                outcome: Outcome::Up,
+                order_id: "up_1".to_string(),
+                reason: CancelReason::RiskSuppressed,
+            }
+        );
+
+        // 4. Non-flat (long 20 DN) + toxic UP + admit-cancel mode: UP is reducing leg -> NOT blocked!
+        let (mut a4, h4, _, _) = build();
+        h4.publish_registry_snapshot(OrderRegistrySnapshot {
+            unhedged_dn: SharesMicro::from_raw(20 * core_types::ONE_SHARE_MICRO),
+            unhedged_cost_dn_micro: MicroUsdc(9_800_000),
+            available_usdc_micro: MicroUsdc(100_000_000),
+            ..Default::default()
+        });
+        h4.publish_quote(make_prop(true, true));
+        let t4 = a4.step(1_000_000, 0).unwrap().unwrap();
+        assert!(matches!(t4.action_up, OrderAction::SubmitNew { .. }));
+    }
+
+    #[test]
+    fn organic_feed_staleness_disconnect_and_recovery_without_fault_injection() {
+        let (harness, mut priority_rx, _routine_rx) = ActorPipelineHarness::new(16, 16);
+        let engine = DollarNotionalRiskEngine::new(RiskConfig::default()).unwrap();
+        let hysteresis = HysteresisGate::new(HysteresisConfig::default()).unwrap();
+        let lifecycle = EpochLifecycleController::new(LifecycleConfig::default()).unwrap();
+        let breakers = CircuitBreakers::new(BreakerConfig::default(), MicroUsdc(10_000), 0);
+
+        let mut actor = RiskActor::new(
+            harness.clone(),
+            engine,
+            hysteresis,
+            lifecycle,
+            breakers,
+            FaultInjection::None,
+        );
+        harness.publish_registry_snapshot(OrderRegistrySnapshot {
+            available_usdc_micro: MicroUsdc(100_000_000),
+            ..Default::default()
+        });
+        harness.publish_quote(QuoteProposal {
+            seq: 1,
+            now_ms: 100_000,
+            expiry_ms: 300_000,
+            tick_size_micro: MicroUsdc(10_000),
+            quote: QuoteOutput::Active {
+                bid_up: Some(MicroUsdc(480_000)),
+                bid_dn: Some(MicroUsdc(490_000)),
+                pair_cost_micro: Some(MicroUsdc(970_000)),
+                gross_margin_bps: Some(300),
+            },
+            bid_up_raw: 0.48,
+            bid_dn_raw: 0.49,
+            best_bid_up: Some(MicroUsdc(470_000)),
+            best_ask_up: Some(MicroUsdc(500_000)),
+            best_bid_dn: Some(MicroUsdc(480_000)),
+            best_ask_dn: Some(MicroUsdc(510_000)),
+            ..Default::default()
+        });
+
+        // Healthy within thresholds -> ArmActive
+        actor.record_poly_heartbeat(1_000_000_000);
+        actor.record_binance_heartbeat(1_000_000_000);
+        let tr_ok = actor.step(1_500_000_000, 0).unwrap().unwrap();
+        assert_eq!(tr_ok.breaker, BreakerStatus::ArmActive);
+
+        // No heartbeats for >2s on Binance -> organically trips BinanceFeedStale & emits CancelAll!
+        let tr_bin_stale = actor.step(3_100_000_000, 0).unwrap().unwrap();
+        assert_eq!(
+            tr_bin_stale.breaker,
+            BreakerStatus::Tripped {
+                reason: crate::breakers::BreakerReason::BinanceFeedStale,
+            }
+        );
+        assert!(matches!(
+            priority_rx.try_recv().unwrap(),
+            ExecutionCommand::CancelAll { .. }
+        ));
+
+        // Explicit disconnect trips immediately, and recovery restores ArmActive
+        actor.record_poly_heartbeat(3_100_000_000);
+        actor.record_binance_heartbeat(3_100_000_000);
+        actor.on_feed_disconnected(TrackedFeed::Polymarket, 3_200_000_000);
+        let tr_disc = actor.step(3_250_000_000, 0).unwrap().unwrap();
+        assert_eq!(
+            tr_disc.breaker,
+            BreakerStatus::Tripped {
+                reason: crate::breakers::BreakerReason::PolymarketFeedDisconnected,
+            }
+        );
+        assert!(matches!(
+            priority_rx.try_recv().unwrap(),
+            ExecutionCommand::CancelAll { .. }
+        ));
+
+        actor.on_feed_ready(TrackedFeed::Polymarket, 3_400_000_000);
+        let tr_rec = actor.step(3_450_000_000, 0).unwrap().unwrap();
+        assert_eq!(tr_rec.breaker, BreakerStatus::ArmActive);
     }
 }

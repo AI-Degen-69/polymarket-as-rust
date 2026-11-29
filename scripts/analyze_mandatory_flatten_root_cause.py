@@ -9,44 +9,23 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
-import glob
 import json
 import os
 import statistics
-import subprocess
 import sys
 from collections import defaultdict
+from pathlib import Path
 from typing import Any
+
+import dev_dataset_guard
 
 SWEEP_SUBDIR = os.path.join("logs", "sweeps", "26-11_07-55-07Z_1runs_21caps-241w")
 CAPTURES_SUBDIR = os.path.join("logs", "captures")
 HOLDOUT_MARKER = "07-40-00Z"  # Capture #22; never replayed or opened
 
 
-def _logs_path(subdir: str) -> str:
-    """Resolve <repo-root>/<subdir>, falling back to the main checkout of a worktree."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    local = os.path.join(os.path.dirname(here), subdir)
-    if os.path.isdir(local):
-        return local
-    # shortcut: --path-format=absolute needs git >= 2.31; older git falls back to `local`.
-    try:
-        common = subprocess.run(
-            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            cwd=here,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return local
-    if not common:
-        return local
-    return os.path.join(os.path.dirname(os.path.abspath(common)), subdir)
-
-
-DEFAULT_SWEEP_DIR = _logs_path(SWEEP_SUBDIR)
-DEFAULT_CAPTURES_DIR = _logs_path(CAPTURES_SUBDIR)
+DEFAULT_SWEEP_DIR = str(dev_dataset_guard.resolve_logs_path(SWEEP_SUBDIR, anchor_file=__file__))
+DEFAULT_CAPTURES_DIR = str(dev_dataset_guard.resolve_logs_path(CAPTURES_SUBDIR, anchor_file=__file__))
 
 MICRO_SCALE = 1_000_000
 MIN_ORDER_SHARES_MICRO = 5 * MICRO_SCALE
@@ -127,13 +106,9 @@ def load_replay_windows(
     sweep_dir: str,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Reconstruct exact per-window timelines from the 21 replay logs."""
-    manifest_path = os.path.join(sweep_dir, "sweep-manifest.json")
-    with open(manifest_path, "r", encoding="utf-8") as f:
-        manifest = json.load(f)
-    stems: list[str] = manifest["capture_stems"]
-    holdouts = [s for s in stems if HOLDOUT_MARKER in s]
-    if holdouts:
-        raise RuntimeError(f"Holdout captures in development manifest: {holdouts}")
+    stems, replay_paths = dev_dataset_guard.validate_sweep_inputs(
+        Path(sweep_dir), require_complete_set=True
+    )
 
     windows: list[dict[str, Any]] = []
     totals = {
@@ -147,14 +122,7 @@ def load_replay_windows(
     }
 
     for ci, stem in enumerate(stems):
-        replays = sorted(
-            p
-            for p in glob.glob(os.path.join(sweep_dir, stem, "*.jsonl"))
-            if not p.endswith(".inprogress.jsonl")
-        )
-        if len(replays) != 1:
-            raise RuntimeError(f"Expected 1 replay JSONL for {stem}, found {replays}")
-        rep_path = replays[0]
+        rep_path = str(replay_paths[stem])
         q_up = q_dn = cb_up = cb_dn = 0
         max_unpaired = 0
         init_unpaired = 0
@@ -356,9 +324,8 @@ def load_replay_windows(
 def process_one_capture(
     task: tuple[str, str, list[dict[str, Any]]],
 ) -> tuple[dict[int, dict[str, Any]], dict[str, Any], dict[int, dict[str, dict[str, Any]]]]:
-    """Worker scanning a single capture JSONL for its target windows."""
-    stem, captures_dir, wlist = task
-    cap_path = os.path.join(captures_dir, f"{stem}.jsonl")
+    """Worker scanning a single validated capture JSONL for its target windows."""
+    stem, cap_path, wlist = task
     wlist_sorted = sorted(wlist, key=lambda x: x["start_ms"])
     min_s = wlist_sorted[0]["start_ms"]
     max_e = wlist_sorted[-1]["expiry_ms"]
@@ -703,7 +670,12 @@ def run_selective_capture_audit(
     for w in target_windows:
         by_stem[w["stem"]].append(w)
 
-    tasks = [(stem, captures_dir, wlist) for stem, wlist in by_stem.items()]
+    validated_captures = dev_dataset_guard.validate_raw_captures(
+        Path(captures_dir), sorted(by_stem.keys()), verify_hashes=True
+    )
+    tasks = [
+        (stem, str(validated_captures[stem]), wlist) for stem, wlist in by_stem.items()
+    ]
 
     win_book_diag: dict[int, dict[str, Any]] = {}
     win238_detail: dict[str, Any] = {"checkpoints": []}

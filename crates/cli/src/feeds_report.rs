@@ -29,6 +29,7 @@ pub(crate) struct CaptureReportData {
     pub(crate) peak_binance_slots: usize,
     pub(crate) peak_oracle_slots: usize,
     pub(crate) health_counts: HealthSummaryCounts,
+    pub(crate) completeness: Option<CaptureCompletenessSummary>,
     pub(crate) maintainer_up: BookMaintainer,
     pub(crate) maintainer_dn: BookMaintainer,
     pub(crate) latest_up_book: Option<FixedBook<10>>,
@@ -56,6 +57,7 @@ impl CaptureReportData {
                 polybolt_state,
                 ..HealthSummaryCounts::default()
             },
+            completeness: None,
             maintainer_up: BookMaintainer::new(Outcome::Up),
             maintainer_dn: BookMaintainer::new(Outcome::Down),
             latest_up_book: None,
@@ -65,6 +67,55 @@ impl CaptureReportData {
             latest_binance_px_e8: None,
         }
     }
+}
+
+/// Termination cause recorded in `feeds_summary` completeness metadata.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum CaptureShutdownReason {
+    CompletedRequestedWindows,
+    DurationElapsed,
+    GracefulShutdown,
+    Interrupted,
+}
+
+impl CaptureShutdownReason {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::CompletedRequestedWindows => "completed_requested_windows",
+            Self::DurationElapsed => "duration_elapsed",
+            Self::GracefulShutdown => "graceful_shutdown",
+            Self::Interrupted => "interrupted",
+        }
+    }
+}
+
+/// Per-window capture completeness record emitted in `feeds_summary`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct CapturedWindowStatus {
+    pub(crate) window_index: usize,
+    pub(crate) slug: String,
+    pub(crate) condition_id: String,
+    pub(crate) start_ts_ms: u64,
+    pub(crate) expiry_ts_ms: u64,
+    pub(crate) first_event_ts_ms: Option<u64>,
+    pub(crate) last_event_ts_ms: Option<u64>,
+    pub(crate) events_count: u64,
+    pub(crate) post_expiry_events: u64,
+    pub(crate) market_resolved_seen: bool,
+    pub(crate) reached_expiry: bool,
+    pub(crate) complete: bool,
+    pub(crate) truncation_reason: Option<String>,
+}
+
+/// Aggregate capture completeness metadata emitted in `feeds_summary`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct CaptureCompletenessSummary {
+    pub(crate) requested_windows: Option<u64>,
+    pub(crate) observed_windows: usize,
+    pub(crate) completed_windows: usize,
+    pub(crate) incomplete_windows: usize,
+    pub(crate) shutdown_reason: String,
+    pub(crate) windows: Vec<CapturedWindowStatus>,
 }
 
 #[derive(Default, Clone, Serialize, Deserialize)]
@@ -98,6 +149,12 @@ struct FeedsSummaryRecord<'a> {
     clob_stats: &'a FeedStats,
     binance_stats: &'a FeedStats,
     polybolt_stats: &'a FeedStats,
+    requested_windows: Option<u64>,
+    observed_windows: usize,
+    completed_windows: usize,
+    incomplete_windows: usize,
+    shutdown_reason: &'a str,
+    windows: &'a [CapturedWindowStatus],
 }
 
 pub(crate) fn truncate_token_id(id: &str) -> String {
@@ -448,6 +505,7 @@ pub(crate) fn print_sections_b_to_e(
     print_section_c(data);
     print_section_d(data, clob_stats, binance_stats, polybolt_stats);
     print_section_e(
+        data,
         clob_stats,
         binance_stats,
         polybolt_stats,
@@ -645,6 +703,7 @@ fn print_section_d(
 }
 
 fn print_section_e(
+    data: &CaptureReportData,
     clob: &FeedStats,
     binance: &FeedStats,
     polybolt: &FeedStats,
@@ -658,6 +717,24 @@ fn print_section_e(
     print_latency_line("Binance Spot:", binance);
     if polybolt_enabled || polybolt.latency.is_some() {
         print_latency_line("PolyBolt Oracle:", polybolt);
+    }
+    if let Some(comp) = &data.completeness {
+        let req_str = comp
+            .requested_windows
+            .map_or_else(|| "duration".to_string(), |n| n.to_string());
+        println!(
+            "{}",
+            t.kv(
+                "Window Completeness:",
+                &format!(
+                    "requested={req_str} | observed={} | completed={} | incomplete={} | shutdown={}",
+                    comp.observed_windows,
+                    comp.completed_windows,
+                    comp.incomplete_windows,
+                    comp.shutdown_reason,
+                )
+            )
+        );
     }
     println!(
         "{}",
@@ -702,6 +779,7 @@ pub(crate) fn write_summary_event(
     binance_stats: &FeedStats,
     polybolt_stats: &FeedStats,
 ) -> Result<(), Box<dyn Error>> {
+    let comp = data.completeness.as_ref();
     jsonl.write_event(
         MonotonicClock::unix_now_ms()?,
         clock.now_ns()?,
@@ -724,6 +802,12 @@ pub(crate) fn write_summary_event(
             clob_stats,
             binance_stats,
             polybolt_stats,
+            requested_windows: comp.and_then(|c| c.requested_windows),
+            observed_windows: comp.map_or(0, |c| c.observed_windows),
+            completed_windows: comp.map_or(0, |c| c.completed_windows),
+            incomplete_windows: comp.map_or(0, |c| c.incomplete_windows),
+            shutdown_reason: comp.map_or("unknown", |c| c.shutdown_reason.as_str()),
+            windows: comp.map_or(&[], |c| c.windows.as_slice()),
         },
     )?;
     Ok(())

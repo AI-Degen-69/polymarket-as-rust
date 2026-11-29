@@ -14,6 +14,7 @@
 mod doctor;
 mod exec_cmd;
 mod exec_report;
+mod experiment_manifest;
 mod feeds_cmd;
 mod feeds_report;
 mod lifecycle_cmd;
@@ -78,7 +79,7 @@ fn default_cli_queue_decay() -> CliQueueDecay {
 
 use exec_cmd::{ExecArgs, ExecMode};
 use feeds_cmd::FeedsArgs;
-use lifecycle_cmd::{CliFaultMode, LifecycleArgs, LifecycleSourceMode};
+use lifecycle_cmd::{CliFaultMode, ExpEntryToxicMode, LifecycleArgs, LifecycleSourceMode};
 use trace_cmd::{TraceArgs, TraceSourceMode};
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -175,6 +176,23 @@ enum CliExecMode {
 enum CliQueueDecay {
     Conservative,
     Optimistic,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum CliExpEntryToxicMode {
+    #[value(name = "admit")]
+    Admit,
+    #[value(name = "admit-cancel")]
+    AdmitCancel,
+}
+
+impl From<CliExpEntryToxicMode> for ExpEntryToxicMode {
+    fn from(mode: CliExpEntryToxicMode) -> Self {
+        match mode {
+            CliExpEntryToxicMode::Admit => Self::Admit,
+            CliExpEntryToxicMode::AdmitCancel => Self::AdmitCancel,
+        }
+    }
 }
 
 impl From<CliQueueDecay> for paper_sim::QueueDecayPolicy {
@@ -689,6 +707,15 @@ enum Commands {
         /// Minimum book derivation quality for canonical replay (`any`, `direct-yes`, `direct-both`).
         #[arg(long, value_enum, default_value_t = CliBookQualityFilter::Any)]
         min_book_quality: CliBookQualityFilter,
+        /// Replay-only experimental flat entry toxicity gate: minimum book spread in micro-USDC (e.g. 30000 = $0.03).
+        #[arg(long)]
+        exp_entry_toxic_spread_micro: Option<u64>,
+        /// Replay-only trailing trade-flow lookback window in ms for entry toxicity gate (default 5000ms).
+        #[arg(long, default_value_t = 5_000)]
+        exp_entry_toxic_flow_window_ms: u64,
+        /// Replay-only entry toxicity gate mode (`admit` or `admit-cancel`).
+        #[arg(long, value_enum, default_value_t = CliExpEntryToxicMode::Admit)]
+        exp_entry_toxic_mode: CliExpEntryToxicMode,
         /// Output path for structured JSONL telemetry log (defaults to `logs/lifecycle/<DD-MM_HH-MM-SSZ>.jsonl`).
         #[arg(long)]
         jsonl: Option<PathBuf>,
@@ -814,6 +841,9 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             pin_risk_core,
             source_filter,
             min_book_quality,
+            exp_entry_toxic_spread_micro,
+            exp_entry_toxic_flow_window_ms,
+            exp_entry_toxic_mode,
             jsonl,
         } => lifecycle_cmd::run(LifecycleArgs {
             source: match source {
@@ -848,6 +878,9 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             },
             source_filter: source_filter.into(),
             min_book_quality: min_book_quality.into(),
+            exp_entry_toxic_spread_micro,
+            exp_entry_toxic_flow_window_ms,
+            exp_entry_toxic_mode: exp_entry_toxic_mode.into(),
             jsonl: jsonl.unwrap_or_else(|| log_paths::default_feature_log_path("lifecycle")),
         }),
         Commands::Pmdata { action } => pmdata_cmd::run(action),

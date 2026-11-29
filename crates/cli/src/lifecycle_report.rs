@@ -104,6 +104,25 @@ pub(crate) struct LifecycleReportStats {
     pub(crate) fill_ratio: f64,
     pub(crate) markout_1s_bps: f64,
     pub(crate) markout_5s_bps: f64,
+    pub(crate) entry_gate_evals: usize,
+    pub(crate) entry_gate_activations: usize,
+    pub(crate) entry_gate_suppressions: usize,
+    pub(crate) entry_gate_cancels: usize,
+    pub(crate) partial_fills_count: u64,
+    pub(crate) full_fills_count: u64,
+    pub(crate) unknown_depth_submissions: usize,
+    pub(crate) cancel_latency_samples: usize,
+    pub(crate) max_cancel_latency_ms: u64,
+    pub(crate) feed_stale_trips: usize,
+    pub(crate) feed_disconnect_events: usize,
+    pub(crate) out_of_order_events: u64,
+    pub(crate) incomplete_window_mtm_pnl_micro: i64,
+    pub(crate) windows_total: usize,
+    pub(crate) windows_complete: usize,
+    pub(crate) windows_incomplete: usize,
+    pub(crate) residual_dust_shares_micro: u64,
+    pub(crate) residual_stranded_shares_micro: u64,
+    pub(crate) reconciliation_diff_micro: i64,
 }
 
 impl LifecycleReportStats {
@@ -159,6 +178,25 @@ impl Default for LifecycleReportStats {
             fill_ratio: 0.0,
             markout_1s_bps: 0.0,
             markout_5s_bps: 0.0,
+            entry_gate_evals: 0,
+            entry_gate_activations: 0,
+            entry_gate_suppressions: 0,
+            entry_gate_cancels: 0,
+            partial_fills_count: 0,
+            full_fills_count: 0,
+            unknown_depth_submissions: 0,
+            cancel_latency_samples: 0,
+            max_cancel_latency_ms: 0,
+            feed_stale_trips: 0,
+            feed_disconnect_events: 0,
+            out_of_order_events: 0,
+            incomplete_window_mtm_pnl_micro: 0,
+            windows_total: 0,
+            windows_complete: 0,
+            windows_incomplete: 0,
+            residual_dust_shares_micro: 0,
+            residual_stranded_shares_micro: 0,
+            reconciliation_diff_micro: 0,
         }
     }
 }
@@ -261,6 +299,18 @@ struct BreakerEvent {
     clock_offset_ms: i64,
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct FillTelemetryMeta {
+    pub(crate) submitted_at_ms: u64,
+    pub(crate) ack_at_ms: Option<u64>,
+    pub(crate) cancel_requested_at_ms: Option<u64>,
+    pub(crate) is_partial_fill: bool,
+    pub(crate) order_original_size_micro: u64,
+    pub(crate) order_remaining_size_micro: u64,
+    pub(crate) queue_depth_state: &'static str,
+    pub(crate) volume_ahead_at_submit_micro: Option<u64>,
+}
+
 #[derive(Serialize)]
 struct LifecycleFillEvent<'a> {
     market_slug: &'a str,
@@ -271,6 +321,49 @@ struct LifecycleFillEvent<'a> {
     filled_shares_micro: u64,
     fill_ts_ms: u64,
     is_maker: bool,
+    submitted_at_ms: u64,
+    ack_at_ms: Option<u64>,
+    cancel_requested_at_ms: Option<u64>,
+    is_partial_fill: bool,
+    order_original_size_micro: u64,
+    order_remaining_size_micro: u64,
+    queue_depth_state: &'a str,
+    volume_ahead_at_submit_micro: Option<u64>,
+}
+
+#[derive(Serialize)]
+pub(crate) struct EntryGateEvent<'a> {
+    pub(crate) market_slug: &'a str,
+    pub(crate) evaluated: bool,
+    pub(crate) activated: bool,
+    pub(crate) spread_micro: Option<u64>,
+    pub(crate) trailing_signed_flow_micro: i64,
+    pub(crate) eval_ts_ms: u64,
+    pub(crate) outcome: Outcome,
+    pub(crate) is_flat: bool,
+    pub(crate) entry_suppressed: bool,
+    pub(crate) resting_quote_canceled: bool,
+    pub(crate) mode: &'a str,
+    pub(crate) threshold_spread_micro: u64,
+    pub(crate) flow_window_ms: u64,
+}
+
+#[derive(Serialize)]
+pub(crate) struct OrderLifecycleEvent<'a> {
+    pub(crate) market_slug: &'a str,
+    pub(crate) event_kind: &'a str,
+    pub(crate) sim_id: u64,
+    pub(crate) outcome: Outcome,
+    pub(crate) side: &'a str,
+    pub(crate) price_micro: u64,
+    pub(crate) size_micro: u64,
+    pub(crate) submitted_at_ms: u64,
+    pub(crate) ack_at_ms: Option<u64>,
+    pub(crate) cancel_requested_at_ms: Option<u64>,
+    pub(crate) cancel_ack_at_ms: Option<u64>,
+    pub(crate) cancel_latency_ms: Option<u64>,
+    pub(crate) queue_depth_state: &'a str,
+    pub(crate) volume_ahead_micro: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -294,6 +387,9 @@ struct LifecycleFlattenEvent<'a> {
     requested_size_micro: u64,
     fee_micro: u64,
     realized_pnl_micro: i64,
+    submitted_at_ms: u64,
+    executed_at_ms: u64,
+    latency_ms: u64,
     reason: &'a str,
 }
 
@@ -304,6 +400,9 @@ struct LifecycleFlattenUnfilledEvent<'a> {
     side: &'a str,
     limit_price_micro: u64,
     requested_size_micro: u64,
+    submitted_at_ms: u64,
+    executed_at_ms: u64,
+    latency_ms: u64,
     reason: &'a str,
 }
 
@@ -342,6 +441,13 @@ pub(crate) struct WindowEndEvent<'a> {
     pub(crate) residual_q_up_micro: u64,
     pub(crate) residual_q_dn_micro: u64,
     pub(crate) max_abs_unpaired_micro: u64,
+    pub(crate) incomplete_window_mtm_pnl_micro: i64,
+    pub(crate) residual_dust_shares_micro: u64,
+    pub(crate) residual_stranded_shares_micro: u64,
+    pub(crate) entry_gate_evals: usize,
+    pub(crate) entry_gate_activations: usize,
+    pub(crate) entry_gate_suppressions: usize,
+    pub(crate) entry_gate_cancels: usize,
 }
 
 #[derive(Serialize)]
@@ -383,6 +489,25 @@ struct LifecycleSummaryEvent<'a> {
     fill_ratio: f64,
     markout_1s_bps: f64,
     markout_5s_bps: f64,
+    entry_gate_evals: usize,
+    entry_gate_activations: usize,
+    entry_gate_suppressions: usize,
+    entry_gate_cancels: usize,
+    partial_fills_count: u64,
+    full_fills_count: u64,
+    unknown_depth_submissions: usize,
+    cancel_latency_samples: usize,
+    max_cancel_latency_ms: u64,
+    feed_stale_trips: usize,
+    feed_disconnect_events: usize,
+    out_of_order_events: u64,
+    incomplete_window_mtm_pnl_micro: i64,
+    windows_total: usize,
+    windows_complete: usize,
+    windows_incomplete: usize,
+    residual_dust_shares_micro: u64,
+    residual_stranded_shares_micro: u64,
+    reconciliation_diff_micro: i64,
     pricing_latency: LatencySummary,
     risk_latency: LatencySummary,
     total_latency: LatencySummary,
@@ -558,7 +683,11 @@ fn breaker_reason_text(reason: BreakerReason) -> &'static str {
     match reason {
         BreakerReason::ConsecutiveApiErrors => "consecutive API errors exceeded the limit",
         BreakerReason::PolymarketFeedStale => "Polymarket feed stale (>3s without a message)",
+        BreakerReason::PolymarketFeedDisconnected => {
+            "Polymarket WebSocket disconnected or resyncing"
+        }
         BreakerReason::BinanceFeedStale => "Binance BTC feed stale (>2s without a message)",
+        BreakerReason::BinanceFeedDisconnected => "Binance WebSocket disconnected or resyncing",
         BreakerReason::ClockDriftExceeded => "clock drift beyond the 1s tolerance",
         BreakerReason::TickSizeChangeFreeze => "tick size changed; awaiting pricing sync",
         BreakerReason::SupervisorKillSwitch => "supervisor kill-switch engaged",
@@ -2072,12 +2201,33 @@ pub(crate) fn record_breaker_jsonl(
     Ok(())
 }
 
+pub(crate) fn record_entry_gate_jsonl(
+    jsonl: &mut JsonlWriter,
+    now_ms: u64,
+    mono_ns: u64,
+    event: &EntryGateEvent<'_>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    jsonl.write_event(now_ms, mono_ns, "entry_gate", event)?;
+    Ok(())
+}
+
+pub(crate) fn record_order_lifecycle_jsonl(
+    jsonl: &mut JsonlWriter,
+    now_ms: u64,
+    mono_ns: u64,
+    event: &OrderLifecycleEvent<'_>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    jsonl.write_event(now_ms, mono_ns, "order_lifecycle", event)?;
+    Ok(())
+}
+
 pub(crate) fn record_lifecycle_fill_jsonl(
     jsonl: &mut JsonlWriter,
     now_ms: u64,
     mono_ns: u64,
     market_slug: &str,
     fill: &SimFill,
+    meta: FillTelemetryMeta,
 ) -> Result<(), Box<dyn std::error::Error>> {
     jsonl.write_event(
         now_ms,
@@ -2092,6 +2242,14 @@ pub(crate) fn record_lifecycle_fill_jsonl(
             filled_shares_micro: fill.filled_shares.0,
             fill_ts_ms: fill.fill_ts_ms,
             is_maker: fill.is_maker,
+            submitted_at_ms: meta.submitted_at_ms,
+            ack_at_ms: meta.ack_at_ms,
+            cancel_requested_at_ms: meta.cancel_requested_at_ms,
+            is_partial_fill: meta.is_partial_fill,
+            order_original_size_micro: meta.order_original_size_micro,
+            order_remaining_size_micro: meta.order_remaining_size_micro,
+            queue_depth_state: meta.queue_depth_state,
+            volume_ahead_at_submit_micro: meta.volume_ahead_at_submit_micro,
         },
     )?;
     Ok(())
@@ -2135,6 +2293,9 @@ pub(crate) fn record_lifecycle_flatten_jsonl(
     requested_size: SharesMicro,
     fee_micro: u64,
     realized_pnl_micro: i64,
+    submitted_at_ms: u64,
+    executed_at_ms: u64,
+    latency_ms: u64,
     reason: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
     jsonl.write_event(
@@ -2150,6 +2311,9 @@ pub(crate) fn record_lifecycle_flatten_jsonl(
             requested_size_micro: requested_size.0,
             fee_micro,
             realized_pnl_micro,
+            submitted_at_ms,
+            executed_at_ms,
+            latency_ms,
             reason,
         },
     )?;
@@ -2166,6 +2330,9 @@ pub(crate) fn record_lifecycle_flatten_unfilled_jsonl(
     side: OrderSide,
     limit_price: MicroUsdc,
     requested_size: SharesMicro,
+    submitted_at_ms: u64,
+    executed_at_ms: u64,
+    latency_ms: u64,
     reason: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
     jsonl.write_event(
@@ -2178,6 +2345,9 @@ pub(crate) fn record_lifecycle_flatten_unfilled_jsonl(
             side: side.as_str(),
             limit_price_micro: limit_price.0,
             requested_size_micro: requested_size.0,
+            submitted_at_ms,
+            executed_at_ms,
+            latency_ms,
             reason,
         },
     )?;
@@ -2283,6 +2453,25 @@ pub(crate) fn record_lifecycle_summary_jsonl(
             fill_ratio: stats.fill_ratio,
             markout_1s_bps: stats.markout_1s_bps,
             markout_5s_bps: stats.markout_5s_bps,
+            entry_gate_evals: stats.entry_gate_evals,
+            entry_gate_activations: stats.entry_gate_activations,
+            entry_gate_suppressions: stats.entry_gate_suppressions,
+            entry_gate_cancels: stats.entry_gate_cancels,
+            partial_fills_count: stats.partial_fills_count,
+            full_fills_count: stats.full_fills_count,
+            unknown_depth_submissions: stats.unknown_depth_submissions,
+            cancel_latency_samples: stats.cancel_latency_samples,
+            max_cancel_latency_ms: stats.max_cancel_latency_ms,
+            feed_stale_trips: stats.feed_stale_trips,
+            feed_disconnect_events: stats.feed_disconnect_events,
+            out_of_order_events: stats.out_of_order_events,
+            incomplete_window_mtm_pnl_micro: stats.incomplete_window_mtm_pnl_micro,
+            windows_total: stats.windows_total,
+            windows_complete: stats.windows_complete,
+            windows_incomplete: stats.windows_incomplete,
+            residual_dust_shares_micro: stats.residual_dust_shares_micro,
+            residual_stranded_shares_micro: stats.residual_stranded_shares_micro,
+            reconciliation_diff_micro: stats.reconciliation_diff_micro,
             pricing_latency: *pricing_lat,
             risk_latency: *risk_lat,
             total_latency: *total_lat,

@@ -37,7 +37,7 @@ pub use binance_ws::{
     BinanceSpotWsActor, BinanceWsCommand, BinanceWsConfig, DEFAULT_BINANCE_WS_URL,
     parse_binance_ws_text,
 };
-pub use book_maintainer::BookMaintainer;
+pub use book_maintainer::{BookMaintainer, DepthLookup};
 pub use clob_ws::{
     ClobMarketWsActor, ClobParseBatch, ClobWsCommand, ClobWsConfig, DEFAULT_CLOB_WS_URL,
     parse_clob_ws_text,
@@ -228,6 +228,106 @@ mod tests {
         )
         .unwrap();
         assert!(bm.check_uncrossed().is_ok());
+    }
+
+    #[test]
+    fn book_maintainer_depth_at_distinguishes_missing_incomplete_zero_and_known() {
+        let mut bm = BookMaintainer::new(Outcome::Up);
+        assert_eq!(
+            bm.depth_at(OrderSide::Buy, MicroUsdc(480_000)),
+            DepthLookup::Missing
+        );
+
+        // Pre-snapshot delta-only book is Incomplete
+        bm.apply_delta_allow_transient_cross(
+            OrderSide::Buy,
+            MicroUsdc(480_000),
+            SharesMicro(12_000_000),
+            100,
+            100,
+        )
+        .unwrap();
+        assert_eq!(
+            bm.depth_at(OrderSide::Buy, MicroUsdc(480_000)),
+            DepthLookup::Incomplete {
+                visible_depth: Some(SharesMicro(12_000_000))
+            }
+        );
+
+        // 10-level FixedBook snapshot marks deeper levels (< 10th bid) Incomplete
+        let bids10: Vec<BookLevel> = (0..10_u64)
+            .map(|i| BookLevel {
+                price: MicroUsdc(500_000 - i * 10_000),
+                size: SharesMicro(20_000_000),
+            })
+            .collect();
+        let asks = vec![BookLevel {
+            price: MicroUsdc(520_000),
+            size: SharesMicro(20_000_000),
+        }];
+        let fb =
+            core_types::FixedBook::<10>::try_from_slices(Outcome::Up, &bids10, &asks, 200, 200)
+                .unwrap();
+        bm.apply_fixed_book_snapshot(&fb, 200, 200).unwrap();
+
+        assert_eq!(
+            bm.depth_at(OrderSide::Buy, MicroUsdc(500_000)),
+            DepthLookup::Known(SharesMicro(20_000_000))
+        );
+        // Inside top-10 gap (no level at 495_000) -> verified Zero
+        assert_eq!(
+            bm.depth_at(OrderSide::Buy, MicroUsdc(495_000)),
+            DepthLookup::Zero
+        );
+        // Strictly deeper than 10th bid (410_000): 400_000 is truncated -> Incomplete
+        assert_eq!(
+            bm.depth_at(OrderSide::Buy, MicroUsdc(400_000)),
+            DepthLookup::Incomplete {
+                visible_depth: None
+            }
+        );
+
+        // Explicit delta at 400_000 makes it Known, and delta size=0 makes it verified Zero
+        bm.apply_price_change_delta(
+            OrderSide::Buy,
+            MicroUsdc(400_000),
+            SharesMicro(15_000_000),
+            300,
+            300,
+        )
+        .unwrap();
+        assert_eq!(
+            bm.depth_at(OrderSide::Buy, MicroUsdc(400_000)),
+            DepthLookup::Known(SharesMicro(15_000_000))
+        );
+        bm.apply_price_change_delta(
+            OrderSide::Buy,
+            MicroUsdc(400_000),
+            SharesMicro::ZERO,
+            310,
+            310,
+        )
+        .unwrap();
+        assert_eq!(
+            bm.depth_at(OrderSide::Buy, MicroUsdc(400_000)),
+            DepthLookup::Zero
+        );
+
+        // Crossed book returns Incomplete
+        bm.apply_delta_allow_transient_cross(
+            OrderSide::Buy,
+            MicroUsdc(520_000),
+            SharesMicro(5_000_000),
+            400,
+            400,
+        )
+        .unwrap();
+        assert_eq!(
+            bm.depth_at(OrderSide::Buy, MicroUsdc(500_000)),
+            DepthLookup::Incomplete {
+                visible_depth: Some(SharesMicro(20_000_000))
+            }
+        );
     }
 
     #[test]

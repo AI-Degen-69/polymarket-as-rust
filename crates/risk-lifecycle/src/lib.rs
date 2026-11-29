@@ -25,14 +25,17 @@ pub mod station7_risk;
 /// Station 8: Queue Preservation, Order Slot FSM, and Continuous Hysteresis Gate.
 pub mod station8_hysteresis;
 
-pub use breakers::{BreakerConfig, BreakerReason, BreakerStatus, CircuitBreakers};
+pub use breakers::{
+    BreakerConfig, BreakerReason, BreakerStatus, CircuitBreakers, FeedHealthSnapshot,
+    FeedLivenessState, TrackedFeed,
+};
 pub use error::RiskLifecycleError;
 pub use lifecycle::{
     EpochLifecycleController, EpochPhase, LifecycleAction, LifecycleConfig, LifecycleInput,
 };
 pub use runtime::{
     ActorPipelineHarness, ActorSupervisor, CorePinning, ExecutionCommand, FaultInjection,
-    QuoteProposal, RiskActor, RiskActorTrace, pin_thread_to_core,
+    FeedHealthMode, QuoteProposal, RiskActor, RiskActorTrace, pin_thread_to_core,
 };
 pub use station7_risk::{
     DeficitHedgeOverrideLatch, DollarNotionalRiskEngine, FlattenAction, OrderRegistrySnapshot,

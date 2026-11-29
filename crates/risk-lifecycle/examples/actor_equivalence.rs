@@ -30,8 +30,9 @@ use core_types::{MicroUsdc, Outcome, SharesMicro};
 use math_engine::{QuoteOutput, SuppressionReason};
 use risk_lifecycle::{
     ActorPipelineHarness, BreakerConfig, CircuitBreakers, DollarNotionalRiskEngine,
-    EpochLifecycleController, ExecutionCommand, FaultInjection, HysteresisConfig, HysteresisGate,
-    LifecycleConfig, OrderRegistrySnapshot, OrderSlotState, QuoteProposal, RiskActor, RiskConfig,
+    EpochLifecycleController, ExecutionCommand, FaultInjection, FeedHealthMode, HysteresisConfig,
+    HysteresisGate, LifecycleConfig, OrderRegistrySnapshot, OrderSlotState, QuoteProposal,
+    RiskActor, RiskConfig,
 };
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -75,7 +76,8 @@ impl Rig {
             lifecycle,
             breakers,
             fault,
-        );
+        )
+        .with_feed_health_mode(FeedHealthMode::SyntheticFallback);
         let mut rig = Self {
             actor,
             harness,
