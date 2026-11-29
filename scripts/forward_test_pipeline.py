@@ -668,6 +668,28 @@ _TRUNCATION_HEALTH_KEYS: tuple[tuple[str, str], ...] = (
 )
 
 
+def _overflow_events_by_window(
+    summary_windows: list[dict[str, Any]], timestamps_ms: list[int]
+) -> dict[int, int]:
+    """Map each ring-overflow timestamp to the window index that contains it."""
+    ordered = sorted(
+        (w for w in summary_windows if isinstance(w, dict)),
+        key=lambda w: int(w.get("window_index") or 0),
+    )
+    hits: dict[int, int] = {}
+    for ts_ms in timestamps_ms:
+        for window in ordered:
+            start = window.get("start_ts_ms")
+            expiry = window.get("expiry_ts_ms")
+            if start is None or expiry is None:
+                continue
+            if int(start) <= ts_ms < int(expiry):
+                window_idx = int(window.get("window_index") or 0)
+                hits[window_idx] = hits.get(window_idx, 0) + 1
+                break
+    return hits
+
+
 def contiguous_complete_windows(summary_windows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Return the leading run of `complete` windows, ordered by `window_index`."""
     ordered = sorted(
@@ -682,38 +704,43 @@ def contiguous_complete_windows(summary_windows: list[dict[str, Any]]) -> list[d
     return prefix
 
 
-def truncate_capture_to_complete_windows(
+def truncate_capture_to_retained_windows(
     src_path: Path,
     dest_path: Path,
-    accepted_records: list[dict[str, Any]],
+    retained_records: list[dict[str, Any]],
     original_summary: dict[str, Any],
+    excluded_reasons: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Copy a capture keeping only the leading complete windows, then rewrite its summary.
+    """Copy a capture keeping only the retained windows, then rewrite its summary.
 
-    The rewritten `feeds_summary` reports the retained window count, so the file describes
-    the dataset it actually contains. Per-feed `clob_stats`/`binance_stats` counters stay
-    session-wide because they cannot be recomputed from the raw JSONL.
+    Retained windows need not be contiguous. Each kept window owns the span from its
+    start to the next window's start, so post-expiry events survive. The rewritten
+    `feeds_summary` reports the retained count and renumbers windows from 1.
+
+    Per-feed `clob_stats`/`binance_stats` counters stay session-wide because they
+    cannot be recomputed from the raw JSONL.
     """
-    if not accepted_records:
-        raise PipelineError("Refusing to truncate a capture with zero complete windows")
-    accepted_count = len(accepted_records)
+    if not retained_records:
+        raise PipelineError("Refusing to truncate a capture with zero retained windows")
+    retained_count = len(retained_records)
     ordered = sorted(
         (w for w in (original_summary.get("windows") or []) if isinstance(w, dict)),
         key=lambda w: int(w.get("window_index") or 0),
     )
-    excluded = ordered[accepted_count:]
+    retained_indices = {int(w.get("window_index") or 0) for w in retained_records}
+    ranges: list[tuple[int, int]] = []
+    for pos, window in enumerate(ordered):
+        if int(window.get("window_index") or 0) not in retained_indices:
+            continue
+        begin = int(window.get("start_ts_ms") or 0)
+        if pos + 1 < len(ordered) and ordered[pos + 1].get("start_ts_ms") is not None:
+            end = int(ordered[pos + 1]["start_ts_ms"])
+        else:
+            end = 1 << 62
+        ranges.append((begin, end))
+
+    excluded = [w for w in ordered if int(w.get("window_index") or 0) not in retained_indices]
     excluded_slugs = [str(w.get("slug", "")) for w in excluded]
-    if excluded:
-        first_excluded = excluded[0]
-        cut_ts_ms = int(
-            first_excluded.get("start_ts_ms") or first_excluded.get("first_event_ts_ms") or 0
-        )
-    else:
-        last_accepted = accepted_records[-1]
-        cut_ts_ms = (
-            int(last_accepted.get("expiry_ts_ms") or last_accepted.get("last_event_ts_ms") or 0)
-            + 1
-        )
 
     kept: list[str] = []
     dropped_events = 0
@@ -732,7 +759,8 @@ def truncate_capture_to_complete_windows(
             rec = json.loads(line)
             if str(rec.get("event")) == "feeds_summary":
                 continue
-            if int(rec["ts_unix_ms"]) < cut_ts_ms:
+            ts_ms = int(rec["ts_unix_ms"])
+            if any(begin <= ts_ms < end for begin, end in ranges):
                 kept.append(line)
                 last_kept = rec
                 continue
@@ -748,16 +776,24 @@ def truncate_capture_to_complete_windows(
         if key in health:
             health[key] = max(0, int(health.get(key, 0)) - int(dropped_health.get(key, 0)))
 
+    renumbered: list[dict[str, Any]] = []
+    for pos, window in enumerate(
+        sorted(retained_records, key=lambda w: int(w.get("window_index") or 0))
+    ):
+        copy = dict(window)
+        copy["window_index"] = pos + 1
+        renumbered.append(copy)
+
     new_summary = dict(original_summary)
-    new_summary["requested_windows"] = accepted_count
-    new_summary["observed_windows"] = accepted_count
-    new_summary["completed_windows"] = accepted_count
+    new_summary["requested_windows"] = retained_count
+    new_summary["observed_windows"] = retained_count
+    new_summary["completed_windows"] = retained_count
     new_summary["incomplete_windows"] = 0
     new_summary["shutdown_reason"] = "completed_requested_windows"
-    new_summary["windows"] = accepted_records
+    new_summary["windows"] = renumbered
     new_summary["health"] = health
 
-    tail_ts_ms = int(last_kept["ts_unix_ms"]) if last_kept else cut_ts_ms - 1
+    tail_ts_ms = int(last_kept["ts_unix_ms"]) if last_kept else 0
     tail_mono_ns = (int(last_kept["mono_ns"]) if last_kept else 0) + 1
     summary_line = json.dumps(
         {
@@ -774,15 +810,15 @@ def truncate_capture_to_complete_windows(
         fh.write(body.encode("utf-8"))
 
     return {
-        "accepted_windows": accepted_count,
+        "accepted_windows": retained_count,
         "excluded_windows": len(excluded),
         "excluded_window_slugs": excluded_slugs,
-        "cut_ts_ms": cut_ts_ms,
+        "excluded_window_reasons": dict(excluded_reasons or {}),
+        "retained_ranges": ranges,
         "dropped_events": dropped_events,
         "dropped_health_counts": dropped_health,
         "stats_note": "clob_stats/binance_stats counters remain session-wide; not recomputed",
     }
-
 
 def verify_capture_file(
     capture_path: Path,
@@ -827,6 +863,7 @@ def verify_capture_file(
     discovered_markets: list[dict[str, Any]] = []
     clock_syncs: list[dict[str, Any]] = []
     feed_health_events: list[dict[str, Any]] = []
+    overflow_ts_ms: list[int] = []
     feeds_summary: dict[str, Any] | None = None
     first_ts_ms: int | None = None
     last_ts_ms: int | None = None
@@ -862,6 +899,8 @@ def verify_capture_file(
                 clock_syncs.append(payload)
             elif ev == "feed_health":
                 feed_health_events.append(payload)
+                if isinstance(payload, dict) and "RingOverflow" in payload:
+                    overflow_ts_ms.append(ts_ms)
             elif ev == "feeds_summary":
                 feeds_summary = payload
 
@@ -939,14 +978,30 @@ def verify_capture_file(
         hard_issues.append("zero_markets_discovered")
     if not has_poly_ready or not has_bin_ready:
         hard_issues.append(f"feed_ready_missing(poly={has_poly_ready},binance={has_bin_ready})")
-    if ring_overflows > 0:
-        hard_issues.append(f"ring_overflows={ring_overflows}")
+    overflow_hits = _overflow_events_by_window(summary_windows, overflow_ts_ms)
+    attributed_overflows = sum(overflow_hits.values())
+    if ring_overflows > attributed_overflows:
+        hard_issues.append(
+            f"ring_overflows_unattributed(summary={ring_overflows},"
+            f"attributed={attributed_overflows})"
+        )
     if duplicate_of:
         hard_issues.append(f"duplicate_sha256_of={duplicate_of}")
     if overlaps_with:
         hard_issues.append(f"overlapping_windows={overlaps_with}")
 
-    accepted_window_records = contiguous_complete_windows(summary_windows)
+    prefix_records = contiguous_complete_windows(summary_windows)
+    excluded_window_reasons: dict[str, str] = {}
+    accepted_window_records = []
+    for window in prefix_records:
+        window_idx = int(window.get("window_index") or 0)
+        window_hits = overflow_hits.get(window_idx, 0)
+        if window_hits:
+            excluded_window_reasons[str(window.get("slug", ""))] = (
+                f"ring_overflow_events={window_hits}"
+            )
+            continue
+        accepted_window_records.append(window)
     accepted_windows = len(accepted_window_records)
     if not summary_windows and feeds_summary is not None and incomplete_windows == 0:
         fully_complete = completed_windows == observed_windows and (
@@ -1006,7 +1061,9 @@ def verify_capture_file(
         "duplicate_of": duplicate_of,
         "overlaps_with": overlaps_with,
         "accepted_windows": accepted_windows,
-        "accepted_window_records": accepted_window_records,
+        "retained_window_records": accepted_window_records,
+        "excluded_window_reasons": excluded_window_reasons,
+        "overflow_damaged_windows": sorted(overflow_hits),
         "summary_payload": feeds_summary or {},
         "hard_issues": hard_issues,
         "truncation_issues": truncation_issues,
@@ -2807,11 +2864,12 @@ def cmd_record(args: argparse.Namespace) -> int:
             truncation: dict[str, Any] | None = None
             if clean_final and int(probe.get("accepted_windows") or 0) < obs_w:
                 trunc_temp = inprogress_path.with_name(f"{inprogress_path.stem}.trunc.jsonl")
-                truncation = truncate_capture_to_complete_windows(
+                truncation = truncate_capture_to_retained_windows(
                     inprogress_path,
                     trunc_temp,
-                    list(probe.get("accepted_window_records") or []),
+                    list(probe.get("retained_window_records") or []),
                     dict(probe.get("summary_payload") or {}),
+                    dict(probe.get("excluded_window_reasons") or {}),
                 )
                 trunc_probe = verify_capture_file(
                     trunc_temp,
