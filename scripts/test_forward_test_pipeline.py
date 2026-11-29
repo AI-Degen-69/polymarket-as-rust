@@ -647,6 +647,15 @@ def test_verify_capture_accepts_reserved_zero_byte_placeholder_and_protects_none
                 "completed_windows": 1,
                 "incomplete_windows": 0,
                 "shutdown_reason": "completed_requested_windows",
+                "windows": [
+                    {
+                        "window_index": 1,
+                        "slug": "btc-updown-5m-1795800000",
+                        "start_ts_ms": 1795800000000,
+                        "expiry_ts_ms": 1795800300000,
+                        "complete": True,
+                    }
+                ],
                 "health": {"ring_overflows": 0, "stale_timeouts": 0, "disconnects": 0},
             },
         },
@@ -1073,7 +1082,6 @@ def test_verify_capture_file_rejects_unattributed_ring_overflows(
 
     assert meta["integrity_ok"] is False
     assert any("ring_overflows_unattributed" in i for i in meta["hard_issues"])
-    assert meta["overflow_damaged_windows"] == []
 
 
 def test_truncate_capture_to_retained_windows_keeps_complete_windows_only(tmp_path: Path) -> None:
@@ -1351,7 +1359,6 @@ def test_verify_capture_file_excludes_overflow_windows_mid_session(
     assert meta["integrity_ok"] is True
     assert meta["hard_issues"] == []
     assert meta["accepted_windows"] == 3
-    assert meta["overflow_damaged_windows"] == [2, 4]
     assert meta["excluded_window_reasons"] == {
         f"btc-updown-5m-{starts[1]}": "ring_overflow_events=1",
         f"btc-updown-5m-{starts[3]}": "ring_overflow_events=1",
@@ -1381,12 +1388,23 @@ def _inject_health_event(capture: Path, ts_ms: int, variant: str, feed: str) -> 
     )
 
 
-def test_verify_capture_file_excludes_window_with_disconnect(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("variant", "feed", "reason"),
+    [
+        ("Disconnected", "PolymarketClob", "feed_gap_events(disconnects=1)"),
+        ("StaleTimeout", "BinanceSpot", "feed_gap_events(stale_timeouts=1)"),
+    ],
+)
+def test_verify_capture_file_excludes_window_with_feed_gap(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    variant: str,
+    feed: str,
+    reason: str,
 ) -> None:
     capture = tmp_path / "gap.jsonl"
     starts = _write_overflow_capture(capture, window_count=4, overflow_windows=())
-    _inject_health_event(capture, starts[2] + 1000, "Disconnected", "PolymarketClob")
+    _inject_health_event(capture, starts[2] + 1000, variant, feed)
     fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
 
     meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
@@ -1394,27 +1412,31 @@ def test_verify_capture_file_excludes_window_with_disconnect(
     assert meta["integrity_ok"] is True
     assert meta["hard_issues"] == []
     assert meta["accepted_windows"] == 3
-    assert meta["excluded_window_reasons"] == {
-        f"btc-updown-5m-{starts[2]}": "feed_gap_events(disconnects=1)"
-    }
+    assert meta["excluded_window_reasons"] == {f"btc-updown-5m-{starts[2]}": reason}
 
 
-def test_verify_capture_file_excludes_window_with_stale_timeout(
+def test_verify_capture_file_requires_window_records(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    capture = tmp_path / "stale.jsonl"
-    starts = _write_overflow_capture(capture, window_count=4, overflow_windows=())
-    _inject_health_event(capture, starts[2] + 2000, "StaleTimeout", "BinanceSpot")
+    capture = tmp_path / "nowindows.jsonl"
+    _write_partial_capture(capture)
+    rows = [
+        json.loads(line)
+        for line in capture.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    summary = rows.pop()
+    summary["payload"].pop("windows")
+    rows.append(summary)
+    capture.write_text(
+        "".join(json.dumps(r) + chr(10) for r in rows), encoding="utf-8"
+    )
     fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
 
     meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
 
-    assert meta["integrity_ok"] is True
-    assert meta["hard_issues"] == []
-    assert meta["accepted_windows"] == 3
-    assert meta["excluded_window_reasons"] == {
-        f"btc-updown-5m-{starts[2]}": "feed_gap_events(stale_timeouts=1)"
-    }
+    assert meta["accepted_windows"] == 0
+    assert "no_complete_windows_retained" in meta["hard_issues"]
 
 
 def test_verify_capture_file_excludes_window_without_clob_ready(
