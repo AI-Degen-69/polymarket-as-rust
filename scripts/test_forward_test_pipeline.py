@@ -1050,7 +1050,7 @@ def test_verify_capture_file_accepts_contiguous_complete_prefix(
     assert any("unexpected_shutdown_reason=interrupted" in i for i in meta["truncation_issues"])
 
 
-def test_verify_capture_file_rejects_frame_loss_even_with_complete_prefix(
+def test_verify_capture_file_rejects_unattributed_ring_overflows(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     capture = tmp_path / "degraded.jsonl"
@@ -1059,12 +1059,12 @@ def test_verify_capture_file_rejects_frame_loss_even_with_complete_prefix(
 
     meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
 
-    assert meta["accepted_windows"] == 2
     assert meta["integrity_ok"] is False
-    assert any("ring_overflows=13" in i for i in meta["hard_issues"])
+    assert any("ring_overflows_unattributed" in i for i in meta["hard_issues"])
+    assert meta["overflow_damaged_windows"] == []
 
 
-def test_truncate_capture_to_complete_windows_keeps_prefix_only(tmp_path: Path) -> None:
+def test_truncate_capture_to_retained_windows_keeps_prefix_only(tmp_path: Path) -> None:
     capture = tmp_path / "partial.jsonl"
     starts = _write_partial_capture(capture)
     rows = [
@@ -1077,7 +1077,7 @@ def test_truncate_capture_to_complete_windows_keeps_prefix_only(tmp_path: Path) 
     assert len(records) == 2
 
     dest = tmp_path / "retained.jsonl"
-    stats = ftp.truncate_capture_to_complete_windows(capture, dest, records, summary)
+    stats = ftp.truncate_capture_to_retained_windows(capture, dest, records, summary)
 
     assert stats["accepted_windows"] == 2
     assert stats["excluded_windows"] == 1
@@ -1210,3 +1210,181 @@ def test_progress_report_counts_only_retained_truncations(tmp_path: Path) -> Non
     assert report["totals"]["truncated_captures"] == 1
     assert report["totals"]["truncated_windows_dropped"] == 1
     assert report["totals"]["data_quality_failures"] == 1
+
+def _write_overflow_capture(
+    path: Path, *, window_count: int, overflow_windows: tuple[int, ...]
+) -> list[int]:
+    base = 1795800000000
+    step = 300_000
+    starts = [base + i * step for i in range(window_count)]
+    rows: list[dict[str, Any]] = []
+    mono = 100
+    for idx, start in enumerate(starts, start=1):
+        rows.append(
+            {
+                "ts_unix_ms": start,
+                "mono_ns": mono,
+                "event": "market_discovered",
+                "payload": {
+                    "slug": f"btc-updown-5m-{start}",
+                    "start_ts_ms": start,
+                    "expiry_ts_ms": start + step,
+                },
+            }
+        )
+        mono += 100
+        rows.append(
+            {
+                "ts_unix_ms": start + 50,
+                "mono_ns": mono,
+                "event": "book",
+                "payload": {"mid_micro": 500_000},
+            }
+        )
+        mono += 100
+        if idx in overflow_windows:
+            rows.append(
+                {
+                    "ts_unix_ms": start + 100,
+                    "mono_ns": mono,
+                    "event": "feed_health",
+                    "payload": {
+                        "RingOverflow": {
+                            "feed": "BinanceSpot",
+                            "dropped_count": 5,
+                            "ts_unix_ms": start + 100,
+                        }
+                    },
+                }
+            )
+            mono += 100
+    rows.append(
+        {
+            "ts_unix_ms": base + 10,
+            "mono_ns": mono,
+            "event": "feed_health",
+            "payload": {"Ready": {"feed": "PolymarketClob"}},
+        }
+    )
+    mono += 100
+    rows.append(
+        {
+            "ts_unix_ms": base + 20,
+            "mono_ns": mono,
+            "event": "feed_health",
+            "payload": {"Ready": {"feed": "BinanceSpot"}},
+        }
+    )
+    mono += 100
+    windows = [
+        {
+            "window_index": idx + 1,
+            "slug": f"btc-updown-5m-{starts[idx]}",
+            "start_ts_ms": starts[idx],
+            "expiry_ts_ms": starts[idx] + step,
+            "first_event_ts_ms": starts[idx] + 50,
+            "last_event_ts_ms": starts[idx] + 50,
+            "events_count": 1,
+            "post_expiry_events": 0,
+            "market_resolved_seen": False,
+            "reached_expiry": True,
+            "complete": True,
+            "truncation_reason": None,
+        }
+        for idx in range(window_count)
+    ]
+    rows.append(
+        {
+            "ts_unix_ms": starts[-1] + step + 1000,
+            "mono_ns": mono,
+            "event": "feeds_summary",
+            "payload": {
+                "requested_windows": window_count,
+                "observed_windows": window_count,
+                "completed_windows": window_count,
+                "incomplete_windows": 0,
+                "shutdown_reason": "completed_requested_windows",
+                "windows": windows,
+                "health": {
+                    "ring_overflows": len(overflow_windows),
+                    "stale_timeouts": 0,
+                    "disconnects": 0,
+                    "parse_warnings": 0,
+                },
+            },
+        }
+    )
+    path.write_text("".join(json.dumps(r) + chr(10) for r in rows), encoding="utf-8")
+    return starts
+
+
+def test_verify_capture_file_excludes_overflow_windows_mid_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "overflow.jsonl"
+    starts = _write_overflow_capture(capture, window_count=5, overflow_windows=(2, 4))
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+
+    assert meta["integrity_ok"] is True
+    assert meta["hard_issues"] == []
+    assert meta["accepted_windows"] == 3
+    assert meta["overflow_damaged_windows"] == [2, 4]
+    assert meta["excluded_window_reasons"] == {
+        f"btc-updown-5m-{starts[1]}": "ring_overflow_events=1",
+        f"btc-updown-5m-{starts[3]}": "ring_overflow_events=1",
+    }
+
+
+def test_truncate_capture_to_retained_windows_drops_interior_windows(tmp_path: Path) -> None:
+    capture = tmp_path / "overflow.jsonl"
+    starts = _write_overflow_capture(capture, window_count=5, overflow_windows=(2, 4))
+    rows = [
+        json.loads(line)
+        for line in capture.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    summary = rows[-1]["payload"]
+    retained = [
+        w for w in summary["windows"] if w["window_index"] not in (2, 4)
+    ]
+
+    dest = tmp_path / "retained.jsonl"
+    stats = ftp.truncate_capture_to_retained_windows(
+        capture, dest, retained, summary, {"w2": "ring_overflow_events=1"}
+    )
+
+    assert stats["accepted_windows"] == 3
+    assert stats["excluded_windows"] == 2
+    assert stats["excluded_window_slugs"] == [
+        f"btc-updown-5m-{starts[1]}",
+        f"btc-updown-5m-{starts[3]}",
+    ]
+    assert stats["excluded_window_reasons"] == {"w2": "ring_overflow_events=1"}
+
+    kept = [
+        json.loads(line)
+        for line in dest.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    dropped_spans = [
+        (starts[1], starts[2]),
+        (starts[3], starts[4]),
+    ]
+    for rec in kept[:-1]:
+        ts_ms = rec["ts_unix_ms"]
+        assert not any(begin <= ts_ms < end for begin, end in dropped_spans), ts_ms
+
+    payload = kept[-1]["payload"]
+    assert payload["requested_windows"] == 3
+    assert payload["observed_windows"] == 3
+    assert payload["completed_windows"] == 3
+    assert payload["incomplete_windows"] == 0
+    assert payload["shutdown_reason"] == "completed_requested_windows"
+    assert [w["window_index"] for w in payload["windows"]] == [1, 2, 3]
+    assert [w["slug"] for w in payload["windows"]] == [
+        f"btc-updown-5m-{starts[0]}",
+        f"btc-updown-5m-{starts[2]}",
+        f"btc-updown-5m-{starts[4]}",
+    ]
