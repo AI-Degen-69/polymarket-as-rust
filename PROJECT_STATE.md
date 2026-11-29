@@ -68,11 +68,11 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 ## 4. Forward-Testing Campaign Audit
 
-**[Audit Snapshot — 2026-11-29T11:34Z]** The current campaign is `fwd-20261128-cand_b_v1`, in the separate worktree `forward-campaign/fwd-20261128-cand-b-v1` on branch `forward-campaign/fwd-20261128-cand-b-v1`. The campaign identity records engine commit `7059363ae2a93f64cda376ee3a1dbbafd736e68a`, clean at capture, and frozen candidate settings.
+**[Audit Snapshot — 2026-11-29T14:23Z]** The current campaign is `fwd-20261128-cand_b_v1`, in the separate worktree `forward-campaign/fwd-20261128-cand-b-v1` on branch `forward-campaign/fwd-20261128-cand-b-v1`. The campaign identity records engine commit `7059363ae2a93f64cda376ee3a1dbbafd736e68a`, clean at capture, and frozen candidate settings.
 
 - **Processes:** No `poly-as.exe` capture or paired-replay process was found during the audit. No matching pipeline/replay process was found.
-- **Complete windows:** 120 valid complete 5-minute windows from 8 accepted sessions. The raw records contained 135 complete windows across 9 sessions; Session 8 contributed zero valid windows and remains quarantined. The progress report lists zero incomplete windows among accepted captures.
-- **Paired replays:** 8 paired-replay sets passed, one for each accepted session. Each set contains two baseline runs and one candidate run. Repeat differences and accounting reconciliation were zero.
+- **Complete windows:** 135 valid complete 5-minute windows from 9 accepted captures across 10 recordings. The recordings hold 150 complete windows in total; Session 8 contributed zero valid windows and remains quarantined. The progress report lists zero incomplete windows among accepted captures.
+- **Paired replays:** 9 paired-replay sets passed, one for each accepted capture. Each set contains two baseline runs and one candidate run. Repeat differences and accounting reconciliation were zero.
 - **Feed health by session:**
   - Sessions 1 and 3: one CLOB disconnect/reconnect each; Session 3 also had one CLOB stale timeout. Both passed validation.
   - Sessions 2, 4, and 7: clean capture health; all passed.
@@ -80,8 +80,9 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - Session 6: one CLOB disconnect/reconnect and one CLOB stale timeout. Passed.
   - Session 8: quarantined; 45 disconnects (24 CLOB, 21 Binance), 11 Binance stale timeouts, and 13 ring overflows, including 656 dropped Binance frames. Its 15 raw complete windows received no campaign credit and were not replayed.
   - Session 9: capture health clean; replay reported one feed-stale trip and no disconnect trip. Passed.
-- **Performance observation:** The progress report records a candidate-minus-baseline paired realized delta of **+$8.8456** across the 8 accepted captures, with a worst complete-window delta of **−$0.5742**. This is an early, one-date audit snapshot across 120 windows, below the 400–500-window planning target and 7–10 UTC dates. It is not evidence of established profitability.
-- **Delta concentration [Audit Snapshot — 2026-11-29]:** The paired delta rests on one window. Of the 120 windows, **114 are exact ties** between candidate and baseline, 4 are positive, and 2 are negative. One window in capture `28-11_15-25-43Z` contributed `$7.80`, or **88.18%** of the total delta. The 95% bootstrap interval over windows is `[-$0.7303, +$25.8877]`, which contains zero. Dropping the best capture leaves `+$1.0456`. Fills were 171 for the baseline and 157 for the candidate, both below the 400-fill gate. Stranded shares were `$24.60` in both runs, so the gate did not reduce stranded exposure in this sample.
+  - Session 10: capture and replay health clean (0 disconnects, 0 stale trips, 0 ring overflows, 14 parse warnings). Passed.
+- **Performance observation:** The paired verification reports record a candidate-minus-baseline realized delta of **+$8.7227** across the 9 accepted captures, with a worst capture delta of **−$0.5742**. This covers 135 windows across two UTC dates (`2026-11-28`, `2026-11-29`), below the 400–500-window planning target and 7–10 UTC dates. It is not evidence of established profitability.
+- **Delta concentration [Audit Snapshot — 2026-11-29T14:23Z]:** The paired delta rests on one capture. At capture level, 4 of 9 captures are exact ties, 3 are positive, and 2 are negative. Capture `28-11_15-25-43Z` contributed `$7.80`, or **89.42%** of the total delta. Dropping that capture leaves `+$0.9227`. Fills were 205 for the baseline and 176 for the candidate, both below the 400-fill gate. The window-level tie counts and the bootstrap intervals quoted in the Session 10 report were not regenerated here: `analysis/windows_paired.json` still ends at 120 windows across 8 sessions, and no committed script reproduces those intervals. Treat those figures as unverified observations.
 
 The campaign report and paired verification manifests remain in the forward worktree under `logs/forward-testing/fwd-20261128-cand_b_v1/`. These are local operational artifacts and are not committed.
 
