@@ -35,12 +35,13 @@ Operating rules are governed in full by [AGENTS.md](AGENTS.md), [CONSTRAINTS.md]
   - **#90 (Retention):** Retain valid windows from partially damaged captures. **Merged**; this closes the previously open Retention branch.
 - **Architecture [Verified Fact]:** `core-types`, `feeds`, `historical-data`, `math-engine`, `paper-sim`, `risk-lifecycle`, `execution`, `cli` (see [Cargo.toml](Cargo.toml), [README.md](README.md), [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)).
 
-### Worktrees and Branches at This Snapshot
+### Worktrees and Branches
+
+**[Snapshot — 2026-11-29]** Re-check with `git worktree list` before acting. Every row is point-in-time; the non-primary worktrees are transient and may already be gone.
 
 | Location | Branch / Ref | Commit | State | Rule |
 | :--- | :--- | :--- | :--- | :--- |
 | Primary workspace | `main` (local) | `76e25d4` | Behind `origin/main` by 10 commits | Fast-forward when no active work depends on it |
-| `…/.freebuff/worktrees/docs-project-state-sync/…` | `docs/project-state-sync` | `ff2221b` | This documentation PR | Short-lived docs branch |
 | `…/.gemini/…/fix-post-expiry-entry-gate-telemetry` | `fix/post-expiry-entry-gate-telemetry` | `7059363` | Holds the campaign binary (`binary_sha256 a027c322…`, hash re-checked) | Do not rebuild `target/debug` in this worktree |
 | `…/.gemini/…/forward-campaign-fwd-20261128-cand-b-v1` | `forward-campaign/fwd-20261128-cand-b-v1` | `64da9da` | Unmerged, superseded branch; holds campaign artifacts | Do not merge; artifacts live under `logs/` (gitignored) |
 | `…/.freebuff/worktrees/b3ccfc09/…` | detached | `ff2221b` | Inactive | Leave undisturbed |
@@ -67,7 +68,8 @@ Operating rules are governed in full by [AGENTS.md](AGENTS.md), [CONSTRAINTS.md]
 - **Frozen predicate:** spread `>= 30_000` micro-USDC (`$0.03`), `5_000ms` rolling window, signed `Sell - Buy` shares `> 0`, and flat inventory (`q_up == 0 && q_dn == 0`).
 - **Frozen action (`admit-cancel`):** block new first-leg quotes and cancel resting first-leg quotes while the predicate holds.
 - **Exact CLI delta vs. Config #6:** `--exp-entry-toxic-spread-micro 30000`, `--exp-entry-toxic-flow-window-ms 5000`, `--exp-entry-toxic-mode admit-cancel`.
-- **Isolation [Verified Fact]:** The flags exist in neither `DEFAULTS.json` nor `EngineConfig`. The CLI rejects them unless `--source replay` is active, and `lifecycle` imports zero live order-submission clients.
+- **Isolation [Verified Fact]:** The flags exist in neither `DEFAULTS.json` nor `EngineConfig`, and the CLI rejects them unless `--source replay` is active.
+- **Order-submission isolation [Verified Fact — static import trace]:** The import block of [crates/cli/src/lifecycle_cmd.rs](crates/cli/src/lifecycle_cmd.rs) (lines 1–62) contains no `execution` item. Its cli-crate closure (`experiment_manifest`, `feeds_cmd`, `feeds_report`, `lifecycle_report`, `theme`, `width`, `window_gate`, `log_paths` in [crates/cli/src/](crates/cli/src/)) contains no `execution::` reference. `execution::` appears only in `exec_cmd.rs`, `sandbox_cmd.rs`, and `sandbox_report.rs`. Every `ExecutionCommand` variant is applied to `FifoPaperBroker` or `pending_flatten` (paper simulation), never to a CLOB or relayer client. No lower workspace crate depends on `execution`. This is an import-graph argument, not a runtime proof.
 - **Decision [Decision]:** The candidate stays replay-only and disabled by default. **No strategy parameter changes are authorized.**
 
 ### Paired-Replay Evaluation
@@ -187,4 +189,10 @@ Captures record raw live feeds with zero strategy logic. Offline evaluation runs
 2. **Price the churn and cancel-failure risk** before any further candidate evaluation. Add a cancel-failure model and a per-cancel cost, then re-read the `+$1.0456` residual gain excluding the top capture.
 3. **Formalize Holdout governance** before any unlock: commit the manifest and inspection ledger.
 4. **Design the next candidate hypothesis as a separately versioned rule** (for example `cand_b_v2` conditioned on Binance spot drift or a wider spread threshold). Never edit frozen `cand_b_admit_cancel`. Freeze it before any new capture.
-5. **Resume collection only on explicit operator authorization**, with the pre-registered promotion gate: positive paired improvement after removing the largest capture, at least `7` distinct UTC days, and clustered `t > 2.0`.
+5. **Resume collection only on explicit operator authorization.**
+   - The `400–500` window / `7–10` UTC-date range is an operational planning target for regime breadth. It is not a statistical acceptance threshold.
+   - No statistical acceptance criteria are approved.
+   - The campaign analysis proposed three criteria that the operator has not approved. Treat them as proposals awaiting approval, not as an existing pre-registered protocol:
+     - Positive paired improvement after removing the largest capture.
+     - At least `7` distinct UTC dates.
+     - Clustered `t > 2.0`.
