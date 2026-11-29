@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -1101,3 +1102,111 @@ def test_truncate_capture_to_complete_windows_keeps_prefix_only(tmp_path: Path) 
         f"btc-updown-5m-{starts[0]}",
         f"btc-updown-5m-{starts[1]}",
     ]
+
+def test_cmd_record_truncates_partial_capture_and_writes_metadata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out_root = tmp_path / "logs"
+    exp_id = "exp-record-v1"
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_bytes(b"binary-v1")
+
+    monkeypatch.setattr(ftp, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(ftp, "assert_no_dotenv", lambda _cwd=None: None)
+    monkeypatch.setattr(ftp, "resolve_git_state", lambda _cwd=None: ("deadbeef" * 5, False))
+    monkeypatch.setattr(
+        ftp.subprocess,
+        "run",
+        lambda *a, **kw: subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
+    )
+
+    class _FakeFeeds:
+        def __init__(self, cmd: list[str]) -> None:
+            self._cmd = cmd
+
+        def wait(self, timeout: float | None = None) -> int:
+            out = Path(self._cmd[self._cmd.index("--jsonl") + 1])
+            _write_partial_capture(out)
+            return 0
+
+    monkeypatch.setattr(ftp.subprocess, "Popen", lambda cmd, **kw: _FakeFeeds(cmd))
+
+    args = argparse.Namespace(
+        experiment_id=exp_id,
+        windows=3,
+        sessions=1,
+        gap_secs=0,
+        binary=fake_bin,
+        out_root=out_root,
+    )
+    assert ftp.cmd_record(args) == 0
+
+    dirs = ftp.prepare_experiment_dirs(out_root, exp_id)
+    raw_names = sorted(p.name for p in dirs.raw.iterdir())
+    assert len(raw_names) == 1
+    assert raw_names[0].endswith("_2w.jsonl"), raw_names
+    assert not raw_names[0].endswith(".incomplete.jsonl")
+    assert not any(name.endswith(".trunc.jsonl") for name in raw_names)
+    assert not (dirs.root / ".record.lock").exists()
+
+    stem = raw_names[0][: -len(".jsonl")]
+    meta = json.loads((dirs.metadata / (stem + ".metadata.json")).read_text(encoding="utf-8"))
+    assert meta["integrity_ok"] is True
+    assert meta["requested_windows"] == 2
+    assert meta["observed_windows"] == 2
+    assert meta["completed_windows"] == 2
+    assert meta["incomplete_windows"] == 0
+
+    truncation = meta["truncation"]
+    assert truncation["accepted_windows"] == 2
+    assert truncation["excluded_windows"] == 1
+    assert truncation["observed_windows_before_truncation"] == 3
+    assert truncation["excluded_window_slugs"] == ["btc-updown-5m-1795800600000"]
+    assert truncation["dropped_events"] > 0
+
+    report = ftp.build_progress_report(dirs, include_performance=False)
+    assert report["totals"]["complete_5m_windows"] == 2
+    assert report["totals"]["truncated_captures"] == 1
+    assert report["totals"]["truncated_windows_dropped"] == 1
+    assert "Truncated captures | 1" in ftp.render_progress_markdown(report)
+
+
+def test_progress_report_counts_only_retained_truncations(tmp_path: Path) -> None:
+    dirs = ftp.prepare_experiment_dirs(tmp_path, "exp-trunc-v1")
+    retained = {
+        "capture_id": "cap_retained",
+        "capture_sha256": "2" * 64,
+        "utc_days": ["2026-11-29"],
+        "window_slugs": ["btc-updown-5m-100", "btc-updown-5m-400"],
+        "completed_windows": 2,
+        "incomplete_windows": 0,
+        "stale_timeouts": 0,
+        "disconnects": 0,
+        "integrity_ok": True,
+        "truncation": {"accepted_windows": 2, "excluded_windows": 1},
+    }
+    rejected = {
+        "capture_id": "cap_rejected",
+        "capture_sha256": "3" * 64,
+        "utc_days": ["2026-11-29"],
+        "window_slugs": ["btc-updown-5m-700"],
+        "completed_windows": 0,
+        "incomplete_windows": 0,
+        "stale_timeouts": 0,
+        "disconnects": 0,
+        "integrity_ok": False,
+        "truncation": {
+            "accepted_windows": 1,
+            "excluded_windows": 1,
+            "retained_issues": ["ring_overflows=1"],
+        },
+    }
+    ftp.write_immutable_json(dirs.metadata / "cap_retained.metadata.json", retained)
+    ftp.write_immutable_json(dirs.metadata / "cap_rejected.metadata.json", rejected)
+
+    report = ftp.build_progress_report(dirs, include_performance=False)
+
+    assert report["totals"]["complete_5m_windows"] == 2
+    assert report["totals"]["truncated_captures"] == 1
+    assert report["totals"]["truncated_windows_dropped"] == 1
+    assert report["totals"]["data_quality_failures"] == 1
