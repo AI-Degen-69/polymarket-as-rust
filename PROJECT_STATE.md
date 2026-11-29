@@ -3,6 +3,7 @@
 - **Last verified repository state:** `2026-11-29T12:00Z` (`2026-11-29 14:00+02:00`), commit `2ca9f32f6a7d3b77b941ef8dd009dc0dd2d82967` (PR #92) on `main`.
 - **Operational audit snapshot:** `2026-11-29T11:34Z`. Campaign counts and feed findings below were read from metadata, manifests, and logs in the current forward-testing worktree.
 - **Status volatility:** Repository facts are checked at the stated commit. Process and campaign counts are point-in-time observations and can change.
+- **Scope of these facts:** Repository facts below were checked on `main` at `2ca9f32` (PR #92). Later documentation-only merges advance `main` without changing them.
 
 > **Epistemic labels:** **[Verified Fact]** checked against repository state; **[Audit Snapshot]** point-in-time operational observation; **[Hypothesis]** candidate claim under test; **[Recommendation]** prioritized next action.
 
