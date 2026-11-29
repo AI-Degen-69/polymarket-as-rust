@@ -2980,11 +2980,15 @@ impl LivePaperSimulator {
         let is_flat_at_eval = self.ledger.filled_up == self.ledger.filled_dn;
         let had_resting_up = self.has_any_active_broker_order(Outcome::Up, OrderSide::Buy);
         let had_resting_dn = self.has_any_active_broker_order(Outcome::Down, OrderSide::Buy);
-        let entry_gate_snap = self.entry_toxicity.as_mut().map(|tracker| {
-            let eval_up = tracker.evaluate(Outcome::Up, now_ms, &snap_up);
-            let eval_dn = tracker.evaluate(Outcome::Down, now_ms, &snap_dn);
-            (eval_up, eval_dn, tracker.config)
-        });
+        let entry_gate_snap = if self.epoch_settled {
+            None
+        } else {
+            self.entry_toxicity.as_mut().map(|tracker| {
+                let eval_up = tracker.evaluate(Outcome::Up, now_ms, &snap_up);
+                let eval_dn = tracker.evaluate(Outcome::Down, now_ms, &snap_dn);
+                (eval_up, eval_dn, tracker.config)
+            })
+        };
         let (entry_toxic_up, entry_toxic_dn, entry_toxic_cancel_resting) =
             if let Some((eval_up, eval_dn, cfg)) = entry_gate_snap {
                 (eval_up.activated, eval_dn.activated, cfg.cancel_resting)
@@ -8826,6 +8830,167 @@ mod tests {
         assert_eq!(p["spread_micro"], 40_000);
         assert!(p["trailing_signed_flow_micro"].as_i64().unwrap() > 0);
         assert_eq!(p["is_flat"], true);
+    }
+
+    #[tokio::test]
+    async fn telemetry_skips_entry_gate_evaluation_after_epoch_settlement() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "telemetry_post_expiry_gate",
+            test_market("btc-5m-post-expiry-gate", start_ms, expiry_ms),
+            50,
+            20,
+            0,
+        );
+        ctx.sim.entry_toxicity = Some(EntryToxicityTracker::new(EntryToxicityConfig {
+            spread_threshold_micro: 30_000,
+            flow_window_ms: 5_000,
+            cancel_resting: true,
+        }));
+
+        let quote_ts = start_ms + 20_000;
+        let wide_up = test_book(Outcome::Up, 470_000, 510_000, 50, quote_ts);
+        let normal_dn = test_book(Outcome::Down, 490_000, 500_000, 50, quote_ts);
+        for (outcome, book) in [(Outcome::Up, wide_up), (Outcome::Down, normal_dn)] {
+            ctx.sim
+                .on_poly_event(
+                    PolyMarketEvent::BookSnapshot {
+                        outcome,
+                        book,
+                        rx_mono_ns: quote_ts * 1_000_000,
+                        exch_ts_ms: quote_ts,
+                        epoch: 0,
+                    },
+                    quote_ts,
+                    quote_ts * 1_000_000,
+                    &mut ctx.jsonl,
+                )
+                .unwrap();
+        }
+        ctx.sim.on_binance_event(
+            BinanceSpotEvent::BookTicker {
+                bid_e8: 9_500_000_000_000,
+                ask_e8: 9_500_100_000_000,
+                bid_qty_e8: 100_000_000,
+                ask_qty_e8: 100_000_000,
+                update_id: 1,
+                rx_mono_ns: quote_ts * 1_000_000,
+            },
+            quote_ts,
+            quote_ts * 1_000_000,
+        );
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::LastTrade {
+                    outcome: Outcome::Up,
+                    side: OrderSide::Sell,
+                    price: MicroUsdc(480_000),
+                    size: SharesMicro(10 * ONE_SHARE_MICRO),
+                    rx_mono_ns: (quote_ts + 50) * 1_000_000,
+                    exch_ts_ms: quote_ts + 50,
+                    epoch: 0,
+                },
+                quote_ts + 50,
+                (quote_ts + 50) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        for i in 1..=5_u64 {
+            ctx.step(quote_ts + i * 100).await;
+        }
+        assert!(!ctx.sim.epoch_settled);
+        assert_eq!(ctx.sim.stats.entry_gate_evals, 10);
+        assert!(ctx.sim.stats.entry_gate_activations > 0);
+        assert!(ctx.sim.stats.entry_gate_suppressions > 0);
+
+        // Settle the epoch at expiry_ms -> emits complete window_end and sets epoch_settled = true.
+        ctx.step(expiry_ms).await;
+        ctx.sim
+            .settle_expired_epoch_if_needed(expiry_ms, expiry_ms * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        assert!(ctx.sim.epoch_settled);
+
+        let settled_evals = ctx.sim.stats.entry_gate_evals;
+        let settled_acts = ctx.sim.stats.entry_gate_activations;
+        let settled_sups = ctx.sim.stats.entry_gate_suppressions;
+        let settled_cancels = ctx.sim.stats.entry_gate_cancels;
+        let settled_orders = ctx.sim.stats.orders_submitted;
+        let settled_fills = ctx.sim.stats.fills_count;
+        let settled_pnl = ctx.sim.ledger.realized_pnl_micro;
+
+        // Post-expiry trade + 14 TerminalLockout ticks with two-sided book still cached must not evaluate gate.
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::LastTrade {
+                    outcome: Outcome::Up,
+                    side: OrderSide::Sell,
+                    price: MicroUsdc(480_000),
+                    size: SharesMicro(10 * ONE_SHARE_MICRO),
+                    rx_mono_ns: (expiry_ms + 50) * 1_000_000,
+                    exch_ts_ms: expiry_ms + 50,
+                    epoch: 0,
+                },
+                expiry_ms + 50,
+                (expiry_ms + 50) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        for i in 1..=14_u64 {
+            ctx.step(expiry_ms + i * 100).await;
+        }
+
+        assert_eq!(ctx.sim.stats.entry_gate_evals, settled_evals);
+        assert_eq!(ctx.sim.stats.entry_gate_activations, settled_acts);
+        assert_eq!(ctx.sim.stats.entry_gate_suppressions, settled_sups);
+        assert_eq!(ctx.sim.stats.entry_gate_cancels, settled_cancels);
+        assert_eq!(ctx.sim.stats.orders_submitted, settled_orders);
+        assert_eq!(ctx.sim.stats.fills_count, settled_fills);
+        assert_eq!(ctx.sim.ledger.realized_pnl_micro, settled_pnl);
+
+        let raw = ctx.shutdown_and_read_jsonl(expiry_ms + 1_500);
+        let events: Vec<serde_json::Value> = raw
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .collect();
+        let w_ends: Vec<&serde_json::Value> = events
+            .iter()
+            .filter(|v| v["event"] == "window_end")
+            .collect();
+        assert_eq!(w_ends.len(), 1);
+        assert_eq!(w_ends[0]["payload"]["complete"], true);
+
+        let sum = events
+            .iter()
+            .find(|v| v["event"] == "summary")
+            .expect("missing summary event");
+        assert_eq!(
+            w_ends[0]["payload"]["entry_gate_evals"],
+            sum["payload"]["entry_gate_evals"]
+        );
+        assert_eq!(
+            w_ends[0]["payload"]["entry_gate_activations"],
+            sum["payload"]["entry_gate_activations"]
+        );
+        assert_eq!(
+            w_ends[0]["payload"]["entry_gate_suppressions"],
+            sum["payload"]["entry_gate_suppressions"]
+        );
+        assert_eq!(
+            w_ends[0]["payload"]["entry_gate_cancels"],
+            sum["payload"]["entry_gate_cancels"]
+        );
+        assert_eq!(sum["payload"]["entry_gate_evals"], settled_evals);
+        assert_eq!(sum["payload"]["reconciliation_diff_micro"], 0);
+        // `ctx.step(expiry_ms)` runs right before `settle_expired_epoch_if_needed(expiry_ms)` (matching replay);
+        // no `entry_gate` event may be emitted strictly after settlement (`> expiry_ms`).
+        assert!(
+            events
+                .iter()
+                .filter(|v| v["event"] == "entry_gate")
+                .all(|v| v["ts_unix_ms"].as_u64().unwrap() <= expiry_ms)
+        );
     }
 
     #[tokio::test]
