@@ -842,6 +842,7 @@ def verify_capture_file(
     feed_health_events: list[dict[str, Any]] = []
     overflow_ts_ms: list[int] = []
     gap_ts_ms: list[tuple[int, str]] = []
+    clob_ready_ts_ms: list[int] = []
     feeds_summary: dict[str, Any] | None = None
     first_ts_ms: int | None = None
     last_ts_ms: int | None = None
@@ -884,6 +885,11 @@ def verify_capture_file(
                         gap_ts_ms.append((ts_ms, "disconnects"))
                     elif "StaleTimeout" in payload:
                         gap_ts_ms.append((ts_ms, "stale_timeouts"))
+                    elif (
+                        "Ready" in payload
+                        and (payload["Ready"] or {}).get("feed") == "PolymarketClob"
+                    ):
+                        clob_ready_ts_ms.append(ts_ms)
             elif ev == "feeds_summary":
                 feeds_summary = payload
 
@@ -973,6 +979,7 @@ def verify_capture_file(
     if overlaps_with:
         hard_issues.append(f"overlapping_windows={overlaps_with}")
 
+    ready_hits = _events_by_window(summary_windows, clob_ready_ts_ms)
     gap_hits: dict[str, dict[int, int]] = {
         kind: _events_by_window(
             summary_windows, [ts for ts, k in gap_ts_ms if k == kind]
@@ -989,6 +996,8 @@ def verify_capture_file(
         reasons: list[str] = []
         if not window.get("complete"):
             reasons.append("incomplete_window")
+        if not ready_hits.get(window_idx):
+            reasons.append("clob_ready_missing")
         window_hits = overflow_hits.get(window_idx, 0)
         if window_hits:
             reasons.append(f"ring_overflow_events={window_hits}")

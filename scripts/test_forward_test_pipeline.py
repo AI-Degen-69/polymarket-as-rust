@@ -961,6 +961,15 @@ def _write_partial_capture(path: Path, *, ring_overflows: int = 0) -> list[int]:
             }
         )
         mono += 100
+        rows.append(
+            {
+                "ts_unix_ms": start + 60,
+                "mono_ns": mono,
+                "event": "feed_health",
+                "payload": {"Ready": {"feed": "PolymarketClob"}},
+            }
+        )
+        mono += 100
     rows.append(
         {
             "ts_unix_ms": base + 100,
@@ -1245,6 +1254,15 @@ def _write_overflow_capture(
             }
         )
         mono += 100
+        rows.append(
+            {
+                "ts_unix_ms": start + 60,
+                "mono_ns": mono,
+                "event": "feed_health",
+                "payload": {"Ready": {"feed": "PolymarketClob"}},
+            }
+        )
+        mono += 100
         if idx in overflow_windows:
             rows.append(
                 {
@@ -1340,10 +1358,69 @@ def test_verify_capture_file_excludes_overflow_windows_mid_session(
     }
 
 
-def test_verify_capture_file_excludes_windows_with_feed_gaps(
+def _inject_health_event(capture: Path, ts_ms: int, variant: str, feed: str) -> None:
+    rows = [
+        json.loads(line)
+        for line in capture.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    summary = rows.pop()
+    rows.append(
+        {
+            "ts_unix_ms": ts_ms,
+            "mono_ns": summary["mono_ns"] - 50,
+            "event": "feed_health",
+            "payload": {
+                variant: {"feed": feed, "reason": "test", "ts_unix_ms": ts_ms}
+            },
+        }
+    )
+    rows.append(summary)
+    capture.write_text(
+        "".join(json.dumps(r) + chr(10) for r in rows), encoding="utf-8"
+    )
+
+
+def test_verify_capture_file_excludes_window_with_disconnect(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     capture = tmp_path / "gap.jsonl"
+    starts = _write_overflow_capture(capture, window_count=4, overflow_windows=())
+    _inject_health_event(capture, starts[2] + 1000, "Disconnected", "PolymarketClob")
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+
+    assert meta["integrity_ok"] is True
+    assert meta["hard_issues"] == []
+    assert meta["accepted_windows"] == 3
+    assert meta["excluded_window_reasons"] == {
+        f"btc-updown-5m-{starts[2]}": "feed_gap_events(disconnects=1)"
+    }
+
+
+def test_verify_capture_file_excludes_window_with_stale_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "stale.jsonl"
+    starts = _write_overflow_capture(capture, window_count=4, overflow_windows=())
+    _inject_health_event(capture, starts[2] + 2000, "StaleTimeout", "BinanceSpot")
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+
+    assert meta["integrity_ok"] is True
+    assert meta["hard_issues"] == []
+    assert meta["accepted_windows"] == 3
+    assert meta["excluded_window_reasons"] == {
+        f"btc-updown-5m-{starts[2]}": "feed_gap_events(stale_timeouts=1)"
+    }
+
+
+def test_verify_capture_file_excludes_window_without_clob_ready(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "noready.jsonl"
     starts = _write_overflow_capture(capture, window_count=4, overflow_windows=())
     rows = [
         json.loads(line)
@@ -1351,21 +1428,17 @@ def test_verify_capture_file_excludes_windows_with_feed_gaps(
         if line.strip()
     ]
     summary = rows.pop()
-    gap_ts = starts[2] + 1000
-    rows.append(
-        {
-            "ts_unix_ms": gap_ts,
-            "mono_ns": summary["mono_ns"] - 50,
-            "event": "feed_health",
-            "payload": {
-                "Disconnected": {
-                    "feed": "PolymarketClob",
-                    "reason": "test",
-                    "ts_unix_ms": gap_ts,
-                }
-            },
-        }
-    )
+    span_start, span_end = starts[2], starts[2] + 300_000
+    rows = [
+        rec
+        for rec in rows
+        if not (
+            rec.get("event") == "feed_health"
+            and "Ready" in (rec.get("payload") or {})
+            and (rec["payload"]["Ready"] or {}).get("feed") == "PolymarketClob"
+            and span_start <= int(rec["ts_unix_ms"]) < span_end
+        )
+    ]
     rows.append(summary)
     capture.write_text(
         "".join(json.dumps(r) + chr(10) for r in rows), encoding="utf-8"
@@ -1378,7 +1451,7 @@ def test_verify_capture_file_excludes_windows_with_feed_gaps(
     assert meta["hard_issues"] == []
     assert meta["accepted_windows"] == 3
     assert meta["excluded_window_reasons"] == {
-        f"btc-updown-5m-{starts[2]}": "feed_gap_events(disconnects=1)"
+        f"btc-updown-5m-{starts[2]}": "clob_ready_missing"
     }
 
 
