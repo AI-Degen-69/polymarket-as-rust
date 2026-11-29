@@ -407,8 +407,12 @@ pub(crate) fn write_immutable_json<T: Serialize>(
     }
     let bytes = serde_json::to_vec_pretty(value)?;
     let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
-    file.write_all(&bytes)?;
-    file.flush()?;
+    if let Err(err) = file.write_all(&bytes).and_then(|()| file.flush()) {
+        // Never leave a partial immutable record behind: a retry would hit `create_new`.
+        drop(file);
+        let _ = std::fs::remove_file(path);
+        return Err(err.into());
+    }
     Ok(sha256_bytes(&bytes))
 }
 
@@ -426,6 +430,22 @@ pub(crate) fn write_run_manifest_sidecar(
         manifest_sha256,
         finalization_path,
     })
+}
+
+/// Refuses to start a run whose immutable manifest sidecar already exists.
+///
+/// `JsonlWriter::create` truncates its output file, so this guard must run before the writer is
+/// opened. A repeated run that reuses a `--jsonl` path then fails without clearing earlier output.
+pub(crate) fn ensure_run_output_available(jsonl_path: &Path) -> Result<(), Box<dyn Error>> {
+    let manifest_path = manifest_path_for_jsonl(jsonl_path);
+    if manifest_path.exists() {
+        return Err(format!(
+            "refusing to overwrite existing experiment manifest `{}`; rerun with a new --jsonl path",
+            manifest_path.display()
+        )
+        .into());
+    }
+    Ok(())
 }
 
 /// Writes the immutable end-of-run finalization sidecar after `jsonl.close()`.
@@ -876,5 +896,40 @@ mod tests {
             hash_strategy_config(&baseline_cfg).unwrap(),
             hash_strategy_config(&cfg).unwrap()
         );
+    }
+
+    #[test]
+    fn ensure_run_output_available_rejects_rerun_before_output_is_cleared() {
+        let jsonl_path = temp_path("guard", "jsonl");
+        std::fs::write(&jsonl_path, "{\"event\":\"prior-run\"}\n").unwrap();
+        let cfg = EngineConfig::from_lookup(|_| Ok(None)).unwrap();
+        let args = sample_args(jsonl_path.clone(), None);
+        assert!(ensure_run_output_available(&jsonl_path).is_ok());
+
+        write_run_manifest_sidecar(&ManifestBuildContext {
+            runtime_mode: "replay",
+            dataset_or_session_id: "cap_guard",
+            input_capture_path: None,
+            feed_health_policy: "organic",
+            fee_schedule: FeeSchedule::btc_5m_default(),
+            taker_delay_ms: 50,
+            cfg: &cfg,
+            args: &args,
+        })
+        .unwrap();
+
+        let err = ensure_run_output_available(&jsonl_path).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("refusing to overwrite existing experiment manifest")
+        );
+        // The guard runs before `JsonlWriter::create`, so the earlier output survives.
+        assert_eq!(
+            std::fs::read_to_string(&jsonl_path).unwrap(),
+            "{\"event\":\"prior-run\"}\n"
+        );
+
+        let _ = std::fs::remove_file(&jsonl_path);
+        let _ = std::fs::remove_file(manifest_path_for_jsonl(&jsonl_path));
     }
 }

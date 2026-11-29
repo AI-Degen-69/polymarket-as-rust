@@ -145,6 +145,10 @@ impl FeedTrackState {
             return;
         }
         if self.resyncing {
+            // A heartbeat stamped before the resync started cannot prove the feed recovered.
+            if now_ns <= self.last_health_ts_ns {
+                return;
+            }
             self.resyncing = false;
             self.explicit_stale_at_ns = None;
             self.recovered_at_ns = Some(now_ns);
@@ -663,6 +667,40 @@ mod tests {
         assert_eq!(
             breakers.check_status(10_000_000_000, 0),
             BreakerStatus::ArmActive
+        );
+    }
+
+    #[test]
+    fn test_heartbeat_before_resync_does_not_clear_resync_fault() {
+        let t0 = 0;
+        let mut b = CircuitBreakers::new(BreakerConfig::default(), MicroUsdc(10_000), t0);
+        let last_msg = t0 + 1_000_000_000;
+        b.record_poly_heartbeat(last_msg);
+        let resync = last_msg + 1_000_000_000;
+        b.on_feed_resyncing(TrackedFeed::Polymarket, resync);
+        assert_eq!(
+            b.feed_liveness(TrackedFeed::Polymarket, resync),
+            FeedLivenessState::Disconnected
+        );
+
+        // A delayed heartbeat stamped between the last message and the resync start proves nothing.
+        b.record_poly_heartbeat(last_msg + 500_000_000);
+        assert_eq!(
+            b.feed_liveness(TrackedFeed::Polymarket, resync),
+            FeedLivenessState::Disconnected
+        );
+        assert_eq!(
+            b.check_status(resync, 0),
+            BreakerStatus::Tripped {
+                reason: BreakerReason::PolymarketFeedDisconnected,
+            }
+        );
+
+        // Only data newer than the resync start clears the fault.
+        b.record_poly_heartbeat(resync + 1);
+        assert_eq!(
+            b.feed_liveness(TrackedFeed::Polymarket, resync + 1),
+            FeedLivenessState::Recovered
         );
     }
 }

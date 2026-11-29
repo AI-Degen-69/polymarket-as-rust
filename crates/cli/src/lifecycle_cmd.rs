@@ -40,8 +40,8 @@ use rtrb::RingBuffer;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::experiment_manifest::{
-    ActiveManifestReceipt, ManifestBuildContext, write_finalization_sidecar,
-    write_run_manifest_sidecar,
+    ActiveManifestReceipt, ManifestBuildContext, ensure_run_output_available,
+    write_finalization_sidecar, write_run_manifest_sidecar,
 };
 use crate::feeds_cmd::{parse_duration_arg, shutdown_actors, spawn_actors};
 use crate::feeds_report::{RawJsonlEnvelope, ReplayPolyEvent};
@@ -665,6 +665,7 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
 
 async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(), Box<dyn Error>> {
     let sim_cfg = EngineConfig::default();
+    ensure_run_output_available(&args.jsonl)?;
     let mut jsonl = JsonlWriter::create(&args.jsonl)?;
     let manifest_receipt = write_run_manifest_sidecar(&ManifestBuildContext {
         runtime_mode: "sim_epoch",
@@ -4353,6 +4354,7 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
         .into());
     }
 
+    ensure_run_output_available(&args.jsonl)?;
     let mut jsonl = JsonlWriter::create(&args.jsonl)?;
     let manifest_receipt = write_run_manifest_sidecar(&ManifestBuildContext {
         runtime_mode: "live",
@@ -4684,6 +4686,7 @@ async fn run_replay_epoch(
     let mut cfg = EngineConfig::from_env()?;
     args.math.apply_to(&mut cfg)?;
     print_engine_config_banner(&cfg);
+    ensure_run_output_available(&args.jsonl)?;
     let mut jsonl = JsonlWriter::create(&args.jsonl)?;
     let mut pricing_lat = LatencyTracker::new()?;
     let mut risk_lat = LatencyTracker::new()?;
