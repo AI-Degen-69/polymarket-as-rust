@@ -465,6 +465,14 @@ def test_paired_verification_passes_and_catches_tampering_and_nondeterminism(
     assert any("differs between baseline runs" in e for e in repeat_errs)
 
 
+def test_candidate_cli_args_pass_candidate_id_and_baseline_does_not() -> None:
+    baseline_args = ftp.build_baseline_cli_args(Path("cap.jsonl"), Path("out.jsonl"))
+    candidate_args = ftp.build_candidate_cli_args(Path("cap.jsonl"), Path("out.jsonl"))
+    assert "--candidate-id" not in baseline_args
+    assert candidate_args[candidate_args.index("--candidate-id") + 1] == ftp.CANDIDATE_ID
+    assert ftp.CANDIDATE_CONFIG_LABEL.startswith(ftp.CANDIDATE_ID)
+
+
 def test_experiment_identity_refuses_binary_or_commit_mismatch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1559,6 +1567,10 @@ def test_performance_evaluation_reconciles_waterfall_entry_hedge_risk_and_outlie
     d = perf["delta"]
     cmp = perf["comparison"]
 
+    # Report labels fall back to the frozen experiment identity constants (no identity file here).
+    assert perf["baseline_label"] == "Config #6"
+    assert perf["candidate_label"] == "cand_b_admit_cancel"
+
     # Exact PnL waterfall identity for both Baseline and Candidate
     assert (
         b["merge_pnl_micro"] + b["settlement_pnl_micro"] + b["flatten_trade_pnl_micro"] - b["fees_paid_micro"]
@@ -1658,6 +1670,23 @@ def test_performance_evaluation_reconciles_waterfall_entry_hedge_risk_and_outlie
     assert "bp" not in md.lower()
     assert "+$12.0150" in md
     assert "$0.0150" in md
+    assert "| Entry Gate Evals | N/A (disabled) | 500 | N/A |" in md
+
+    # Labels and baseline gate columns follow the experiment data, not literals.
+    perf["baseline_label"] = "Config #1/9"
+    perf["candidate_label"] = "cand_x_wide_spread"
+    perf["baseline"]["entry_gate_evals"] = 200
+    perf["baseline"]["entry_gate_activations"] = 8
+    perf["baseline"]["entry_gate_suppressions"] = 5
+    perf["baseline"]["entry_gate_cancels"] = 2
+    relabelled = ftp.render_progress_markdown(report)
+    assert (
+        "## Strategy Evaluation — `cand_x_wide_spread` vs Baseline Config #1/9" in relabelled
+    )
+    assert "| Metric | Baseline (Config #1/9) | Candidate (cand_x_wide_spread) |" in relabelled
+    assert "| Entry Gate Evals | 200 | 500 | +300 |" in relabelled
+    assert "| Blocked Entries — Gate Suppressions | 5 | 17 | +12 |" in relabelled
+    assert "N/A (disabled)" not in relabelled
     assert "88.2%" in md
 
 

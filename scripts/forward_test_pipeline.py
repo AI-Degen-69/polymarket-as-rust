@@ -109,6 +109,13 @@ FORBIDDEN_ARTIFACT_KEYS = (
     "polymarket_private_key",
 )
 
+# Experiment identity labels. These are the single source of truth for the labels the
+# performance report prints; `experiment_identity.json` overrides them once a run exists,
+# so renaming the candidate or baseline updates the report instead of drifting from it.
+BASELINE_CONFIG_LABEL = "Config #6 (DEFAULTS.json)"
+CANDIDATE_ID = "cand_b_admit_cancel"
+CANDIDATE_CONFIG_LABEL = f"{CANDIDATE_ID} (frozen)"
+
 FROZEN_CANDIDATE_SETTINGS = {
     "enabled": True,
     "mode": "admit-cancel",
@@ -545,8 +552,8 @@ def ensure_or_verify_experiment_identity(
             "organic(poly_stale=3000ms,binance_stale=2000ms,binance_required=true,replay_clock=true)"
         ),
         "simulator_version": "fifo-v2-full-depth-conservative-unknown",
-        "baseline_config": "Config #6 (DEFAULTS.json)",
-        "candidate_config": "cand_b_admit_cancel (frozen)",
+        "baseline_config": BASELINE_CONFIG_LABEL,
+        "candidate_config": CANDIDATE_CONFIG_LABEL,
         "candidate_settings": FROZEN_CANDIDATE_SETTINGS,
     }
     write_immutable_json(identity_path, identity)
@@ -620,6 +627,8 @@ def build_candidate_cli_args(input_path: Path, jsonl_path: Path) -> list[str]:
         str(FROZEN_CANDIDATE_SETTINGS["flow_window_ms"]),
         "--exp-entry-toxic-mode",
         str(FROZEN_CANDIDATE_SETTINGS["mode"]),
+        "--candidate-id",
+        CANDIDATE_ID,
     ]
 
 
@@ -1447,6 +1456,14 @@ def _fmt_signed_int(val: int) -> str:
     return f"{val:+d}" if val != 0 else "0"
 
 
+def _identity_label(raw: Any, fallback: str) -> str:
+    """Short label from an identity string (`Config #6 (DEFAULTS.json)` -> `Config #6`)."""
+    text = str(raw or "").strip()
+    if not text:
+        return fallback
+    return text.split(" (", 1)[0].strip() or fallback
+
+
 def _linear_quantile(sorted_vals: list[int], q: float) -> float:
     if not sorted_vals:
         raise ValueError("Cannot compute quantile of empty sequence")
@@ -2024,6 +2041,12 @@ def build_progress_report(
         }
 
         performance_summary = {
+            "baseline_label": _identity_label(
+                (identity or {}).get("baseline_config") or BASELINE_CONFIG_LABEL, "baseline"
+            ),
+            "candidate_label": _identity_label(
+                (identity or {}).get("candidate_config") or CANDIDATE_CONFIG_LABEL, "candidate"
+            ),
             "verified_sessions_included": len(session_records),
             "paired_realized_diff_micro": total_delta_micro,
             "incomplete_window_mtm_baseline_micro": int(
@@ -2097,10 +2120,21 @@ def render_performance_markdown(report: dict[str, Any]) -> str:
     cmp = perf["comparison"]
     n_win = int(cmp["evaluated_complete_windows"])
 
+    baseline_label = str(
+        perf.get("baseline_label") or _identity_label(BASELINE_CONFIG_LABEL, "baseline")
+    )
+    candidate_label = str(
+        perf.get("candidate_label") or _identity_label(CANDIDATE_CONFIG_LABEL, "candidate")
+    )
+    table_header = (
+        f"| Metric | Baseline ({baseline_label}) | Candidate ({candidate_label}) | "
+        f"Delta (Cand − Base) | Notes |"
+    )
+
     lines: list[str] = [
         "---",
         "",
-        "## Strategy Evaluation — `cand_b_admit_cancel` vs Baseline Config #6",
+        f"## Strategy Evaluation — `{candidate_label}` vs Baseline {baseline_label}",
         "",
         (
             f"Evaluated on **{n_win}** paired complete 5m windows across "
@@ -2111,7 +2145,7 @@ def render_performance_markdown(report: dict[str, Any]) -> str:
         "",
         "### 1. Performance (Complete Windows — Realized at 0% Rebate Floor)",
         "",
-        "| Metric | Baseline (#6) | Candidate (cand_b) | Delta (Cand − Base) | Notes |",
+        table_header,
         "|---|---:|---:|---:|---|",
         (
             f"| Realized Net PnL ($) | {_fmt_usd_signed(b['realized_net_pnl_micro'])} | "
@@ -2182,7 +2216,7 @@ def render_performance_markdown(report: dict[str, Any]) -> str:
         "",
         "### 2. Trading Activity (Complete Windows)",
         "",
-        "| Metric | Baseline (#6) | Candidate (cand_b) | Delta (Cand − Base) | Notes |",
+        table_header,
         "|---|---:|---:|---:|---|",
         (
             f"| Total Fills | {b['fills_count']} | {c['fills_count']} | "
@@ -2226,6 +2260,18 @@ def render_performance_markdown(report: dict[str, Any]) -> str:
     gate_sups = int(c["entry_gate_suppressions"])
     gate_cancels = int(c["entry_gate_cancels"])
 
+    # Baseline gate columns come from the baseline run's own counters; only a baseline that
+    # recorded no gate activity at all is reported as disabled.
+    base_gate_evals = int(b["entry_gate_evals"])
+    base_gate_acts = int(b["entry_gate_activations"])
+    base_gate_sups = int(b["entry_gate_suppressions"])
+    base_gate_cancels = int(b["entry_gate_cancels"])
+    baseline_gate_enabled = any(
+        (base_gate_evals, base_gate_acts, base_gate_sups, base_gate_cancels)
+    )
+    disabled_cell = "N/A (disabled)"
+    gate_note = "" if baseline_gate_enabled else " (baseline gate disabled)"
+
     lines.extend(
         [
             (
@@ -2244,25 +2290,34 @@ def render_performance_markdown(report: dict[str, Any]) -> str:
                 f"Mandatory-flatten FAK orders |"
             ),
             (
-                f"| Entry Gate Evals | N/A (disabled) | {gate_evals} | N/A | "
-                f"Flat-book evaluations (Cand only) |"
+                f"| Entry Gate Evals | "
+                f"{base_gate_evals if baseline_gate_enabled else disabled_cell} | {gate_evals} | "
+                f"{_fmt_signed_int(gate_evals - base_gate_evals) if baseline_gate_enabled else 'N/A'} | "
+                f"Flat-book evaluations{gate_note} |"
             ),
             (
-                f"| Entry Gate Activations | N/A (disabled) | {_fmt_count_pct(gate_acts, gate_evals)} | N/A | "
+                f"| Entry Gate Activations | "
+                f"{_fmt_count_pct(base_gate_acts, base_gate_evals) if baseline_gate_enabled else disabled_cell} | "
+                f"{_fmt_count_pct(gate_acts, gate_evals)} | "
+                f"{_fmt_signed_int(gate_acts - base_gate_acts) if baseline_gate_enabled else 'N/A'} | "
                 f"Spread >= $0.03 & adverse flow > 0 |"
             ),
             (
-                f"| Blocked Entries — Gate Suppressions | N/A (disabled) | {gate_sups} | N/A | "
+                f"| Blocked Entries — Gate Suppressions | "
+                f"{base_gate_sups if baseline_gate_enabled else disabled_cell} | {gate_sups} | "
+                f"{_fmt_signed_int(gate_sups - base_gate_sups) if baseline_gate_enabled else 'N/A'} | "
                 f"Flat quotes withheld before placement |"
             ),
             (
-                f"| Resting Quote Cancellations — Gate | N/A (disabled) | {gate_cancels} | N/A | "
+                f"| Resting Quote Cancellations — Gate | "
+                f"{base_gate_cancels if baseline_gate_enabled else disabled_cell} | {gate_cancels} | "
+                f"{_fmt_signed_int(gate_cancels - base_gate_cancels) if baseline_gate_enabled else 'N/A'} | "
                 f"Active flat Leg-1 quotes pulled |"
             ),
             "",
             "### 3. Risk & Inventory (Complete Windows)",
             "",
-            "| Metric | Baseline (#6) | Candidate (cand_b) | Delta (Cand − Base) | Notes |",
+            table_header,
             "|---|---:|---:|---:|---|",
             (
                 f"| Settlement-Exposed Windows | {_fmt_count_pct(b['settlement_exposed_windows'], n_win)} | "
