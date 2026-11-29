@@ -6,7 +6,7 @@
 
 /// Canonical terminal width. Every rendered row must fit inside it, and all
 /// truncation budgets derive from it rather than from ad-hoc local limits.
-pub(crate) const TERMINAL_WIDTH: usize = 140;
+pub(crate) const TERMINAL_WIDTH: usize = 170;
 
 /// Width of the phase-transition frame rule.
 pub(crate) const PHASE_RULE_WIDTH: usize = 124;
@@ -15,7 +15,7 @@ pub(crate) const EPOCH_RULE_WIDTH: usize = PHASE_RULE_WIDTH;
 /// Width of plain dividers drawn inside framed summaries.
 pub(crate) const RULE_WIDTH: usize = 82;
 
-/// Event badge column (`[ORDER]`, `[FILL]`, `[♥ BEAT]`, ...).
+/// Event badge column (`[ORDER]`, `[FILL]`, `[BEAT]`, `[GATE]`, ...).
 pub(crate) const EVENT_BADGE_WIDTH: usize = 9;
 /// Epoch-phase badge column (`[QUOTE]`, `[FLATTEN]`, ...).
 pub(crate) const PHASE_BADGE_WIDTH: usize = 10;
@@ -27,12 +27,16 @@ pub(crate) const LEG_WIDTH: usize = 21;
 pub(crate) const STATUS_WIDTH: usize = LEG_WIDTH;
 /// Value column that keeps `Pricing` / `Risk` / `Total` latency cells aligned.
 pub(crate) const LATENCY_VALUE_WIDTH: usize = 10;
-/// Label column for framed epoch blocks (`★ EPOCH ROLLOVER`, `◆ EPOCH #2`).
+/// Label column for framed epoch blocks (`EPOCH ROLLOVER`, `EPOCH #2`).
 pub(crate) const EPOCH_LABEL_WIDTH: usize = 19;
+/// Shared left label column for the lifecycle startup header and active config parameters.
+pub(crate) const KV_LABEL_WIDTH: usize = 26;
+/// Fixed value column width in the active config parameters block before the trailing description.
+pub(crate) const CONFIG_VALUE_WIDTH: usize = 17;
 /// Key column inside the lifecycle summary frame.
-pub(crate) const SUMMARY_LABEL_WIDTH: usize = 16;
+pub(crate) const SUMMARY_LABEL_WIDTH: usize = 17;
 /// Value column inside the lifecycle summary frame.
-pub(crate) const SUMMARY_VALUE_WIDTH: usize = 12;
+pub(crate) const SUMMARY_VALUE_WIDTH: usize = 18;
 
 /// Strips ANSI CSI/SGR escape sequences (`\x1b[...<final>]`) while preserving
 /// Unicode scalars.

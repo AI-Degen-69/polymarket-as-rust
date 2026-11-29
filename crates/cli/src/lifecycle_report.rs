@@ -6,14 +6,15 @@ use core_types::{
 use math_engine::{QuoteOutput, SuppressionReason};
 use paper_sim::{MergeEvent, SimFill};
 use risk_lifecycle::{
-    BreakerReason, BreakerStatus, EpochPhase, OrderAction, RiskActorTrace, RiskTier,
+    BreakerReason, BreakerStatus, CancelReason, EpochPhase, OrderAction, RiskActorTrace, RiskTier,
 };
 use serde::Serialize;
 
 use crate::theme::{self, Badge, Theme};
 use crate::width::{
-    EPOCH_LABEL_WIDTH, EVENT_BADGE_WIDTH, LATENCY_VALUE_WIDTH, LEG_WIDTH, PHASE_BADGE_WIDTH,
-    STATUS_WIDTH, SUMMARY_LABEL_WIDTH, SUMMARY_VALUE_WIDTH, TERMINAL_WIDTH, TIER_BADGE_WIDTH,
+    EPOCH_LABEL_WIDTH, EVENT_BADGE_WIDTH, KV_LABEL_WIDTH, LATENCY_VALUE_WIDTH, LEG_WIDTH,
+    PHASE_BADGE_WIDTH, STATUS_WIDTH, SUMMARY_LABEL_WIDTH, SUMMARY_VALUE_WIDTH, TERMINAL_WIDTH,
+    TIER_BADGE_WIDTH,
 };
 use crate::window_gate::format_utc_hms;
 
@@ -77,6 +78,7 @@ pub(crate) struct LifecycleReportStats {
     pub(crate) orders_held: usize,
     pub(crate) flattens_executed: usize,
     pub(crate) flatten_attempts: usize,
+    pub(crate) flatten_failures: usize,
     pub(crate) flatten_shares_filled_micro: u64,
     pub(crate) flatten_unavailable_ticks: usize,
     pub(crate) residual_dust_ticks: usize,
@@ -102,8 +104,17 @@ pub(crate) struct LifecycleReportStats {
     pub(crate) final_net_delta_micro: i64,
     pub(crate) rpm_60s: usize,
     pub(crate) fill_ratio: f64,
+    pub(crate) posted_shares_micro: u64,
+    pub(crate) filled_shares_micro: u64,
     pub(crate) markout_1s_bps: f64,
     pub(crate) markout_5s_bps: f64,
+    pub(crate) markout_1s_samples: u64,
+    pub(crate) markout_5s_samples: u64,
+    pub(crate) markout_1s_micro: Option<f64>,
+    pub(crate) markout_5s_micro: Option<f64>,
+    pub(crate) ledger_accounting_available: bool,
+    pub(crate) entry_gate_enabled: bool,
+    pub(crate) entry_gate_mode: Option<&'static str>,
     pub(crate) entry_gate_evals: usize,
     pub(crate) entry_gate_activations: usize,
     pub(crate) entry_gate_suppressions: usize,
@@ -151,6 +162,7 @@ impl Default for LifecycleReportStats {
             orders_held: 0,
             flattens_executed: 0,
             flatten_attempts: 0,
+            flatten_failures: 0,
             flatten_shares_filled_micro: 0,
             flatten_unavailable_ticks: 0,
             residual_dust_ticks: 0,
@@ -176,8 +188,17 @@ impl Default for LifecycleReportStats {
             final_net_delta_micro: 0,
             rpm_60s: 0,
             fill_ratio: 0.0,
+            posted_shares_micro: 0,
+            filled_shares_micro: 0,
             markout_1s_bps: 0.0,
             markout_5s_bps: 0.0,
+            markout_1s_samples: 0,
+            markout_5s_samples: 0,
+            markout_1s_micro: None,
+            markout_5s_micro: None,
+            ledger_accounting_available: true,
+            entry_gate_enabled: false,
+            entry_gate_mode: None,
             entry_gate_evals: 0,
             entry_gate_activations: 0,
             entry_gate_suppressions: 0,
@@ -454,6 +475,7 @@ pub(crate) struct WindowEndEvent<'a> {
 struct LifecycleSummaryEvent<'a> {
     source: &'a str,
     market_slug: &'a str,
+    candidate_id: Option<&'a str>,
     ticks_evaluated: usize,
     phase_transitions: usize,
     orders_submitted: usize,
@@ -462,6 +484,7 @@ struct LifecycleSummaryEvent<'a> {
     orders_held: usize,
     flattens_executed: usize,
     flatten_attempts: usize,
+    flatten_failures: usize,
     flatten_shares_filled_micro: u64,
     flatten_unavailable_ticks: usize,
     residual_dust_ticks: usize,
@@ -487,8 +510,15 @@ struct LifecycleSummaryEvent<'a> {
     epoch_rollovers: usize,
     rpm_60s: usize,
     fill_ratio: f64,
+    posted_shares_micro: u64,
+    filled_shares_micro: u64,
     markout_1s_bps: f64,
     markout_5s_bps: f64,
+    markout_1s_samples: u64,
+    markout_5s_samples: u64,
+    markout_1s_micro: Option<f64>,
+    markout_5s_micro: Option<f64>,
+    ledger_accounting_available: bool,
     entry_gate_evals: usize,
     entry_gate_activations: usize,
     entry_gate_suppressions: usize,
@@ -513,80 +543,207 @@ struct LifecycleSummaryEvent<'a> {
     total_latency: LatencySummary,
 }
 
-pub(crate) fn print_lifecycle_header(
-    source: &str,
-    display: LifecycleDisplayMode,
-    v_max_usd: u64,
-    base_size: u64,
-    fast_forward: bool,
-    fault: &str,
-    jsonl_path: &Path,
-) {
-    let t = theme::current();
-    let display_label = match display {
-        LifecycleDisplayMode::Stream => "stream (events + 5s/1s heartbeat)",
-        LifecycleDisplayMode::Raw => "raw (every 10 Hz tick)",
-    };
-    println!();
-    println!(
-        "{}",
-        t.banner(
-            "POLY-AS RISK & LIFECYCLE :: 300s EPOCH ENGINE",
-            Some(&format!("Source: {source}  |  Display: {display_label}"))
-        )
-    );
-    println!(
-        "{}",
-        t.kv(
-            "Dollar Cap (V_max):",
-            &format!("${v_max_usd}.00 (MicroUsdc)")
-        )
-    );
-    println!(
-        "{}",
-        t.kv("Base Order Size:", &format!("{base_size} shares"))
-    );
-    println!("{}", t.kv("Fast-Forward:", &fast_forward.to_string()));
-    println!("{}", t.kv("Fault Injection:", fault));
-    println!(
-        "{}",
-        t.kv("JSONL Telemetry:", &jsonl_path.display().to_string())
-    );
-    println!(
-        "{}",
-        t.kv(
-            "Actor Topology:",
-            "Lock-free ArcSwap (Pricing -> Risk) + Priority Bounded Channels"
-        )
-    );
-    println!(
-        "{}",
-        t.kv(
-            "Core Pinning:",
-            "Pricing OS-Thread, Risk OS-Thread, Execution Tokio Task"
-        )
-    );
-    println!(
-        "{}",
-        t.kv("High-Res Timer:", "Active (timeBeginPeriod 1ms / QPC)")
-    );
-    println!("{}", t.divider());
-    match display {
-        LifecycleDisplayMode::Stream => println!("{}", format_stream_header(t)),
-        LifecycleDisplayMode::Raw => println!(
-            "{}",
-            t.muted(
-                "UTC       Tau    Phase      Tier  Util  (qUP,qDN,d)     UP / DN Actions & Latency"
-            )
-        ),
+/// Formats a micro-USDC amount as dollars, keeping at least 2 decimals but showing
+/// sub-cent precision when present (e.g. `$0.98`, `$0.981`, `$0.015`).
+pub(crate) fn fmt_usd_full(micro: u64) -> String {
+    let dollars = micro / 1_000_000;
+    let mut frac = format!("{:06}", micro % 1_000_000);
+    while frac.len() > 2 && frac.ends_with('0') {
+        frac.pop();
     }
-    println!("{}", t.divider());
+    format!("${dollars}.{frac}")
 }
 
+/// Candidate entry-toxicity gate parameters shown in the run header when enabled.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct CandidateGateHeaderConfig {
+    pub(crate) mode: &'static str,
+    pub(crate) spread_threshold_micro: u64,
+    pub(crate) flow_window_ms: u64,
+}
+
+/// Explicit run identity and runtime metadata printed in the lifecycle startup banner.
+pub(crate) struct LifecycleHeaderInfo<'a> {
+    pub(crate) source_label: &'a str,
+    pub(crate) replay_input: Option<&'a Path>,
+    pub(crate) display: LifecycleDisplayMode,
+    pub(crate) verbose_latency: bool,
+    pub(crate) candidate_gate: Option<CandidateGateHeaderConfig>,
+    pub(crate) candidate_id: Option<&'a str>,
+    pub(crate) baseline_config_label: &'a str,
+    pub(crate) config_hash_short: Option<&'a str>,
+    pub(crate) v_max_usd: u64,
+    pub(crate) base_size: u64,
+    pub(crate) latency_ms: Option<u64>,
+    pub(crate) queue_decay: Option<&'a str>,
+    pub(crate) fast_forward: Option<bool>,
+    pub(crate) fault: &'a str,
+    pub(crate) jsonl_path: &'a Path,
+}
+
+fn fmt_window_duration(ms: u64) -> String {
+    if ms.is_multiple_of(1_000) && ms >= 1_000 {
+        format!("{}s", ms / 1_000)
+    } else {
+        format!("{ms}ms")
+    }
+}
+
+/// Renders a robust upper/lower-bordered section banner matching the Epoch frame style.
+pub(crate) fn format_section_banner(t: Theme, title: &str, subtitle: Option<&str>) -> String {
+    let rule = t.epoch_rule();
+    let bar = t.bar();
+    let head = match subtitle {
+        Some(sub) => format!("  {} {bar} {}", t.bold_cyan(title), t.muted(sub)),
+        None => format!("  {}", t.bold_cyan(title)),
+    };
+    format!("{rule}\n{head}\n{rule}")
+}
+
+/// Renders an aligned double-column key-value row with muted gray labels shared by the
+/// lifecycle startup header and the active config parameters view.
+pub(crate) fn format_kv_line(t: Theme, label: &str, value: &str) -> String {
+    let padded = format!("{label:<width$}", width = KV_LABEL_WIDTH);
+    format!("  {} {}", t.muted(&padded), value)
+}
+
+pub(crate) fn format_lifecycle_header(t: Theme, info: &LifecycleHeaderInfo<'_>) -> String {
+    let display_label = match (info.display, info.verbose_latency) {
+        (LifecycleDisplayMode::Stream, true) => {
+            "stream (events + 5s/1s heartbeat, verbose-latency)"
+        }
+        (LifecycleDisplayMode::Stream, false) => "stream (events + 5s/1s heartbeat)",
+        (LifecycleDisplayMode::Raw, _) => "raw (every 10 Hz tick)",
+    };
+    let run_mode = match (info.candidate_id, info.candidate_gate) {
+        (Some(_), _) => format!(
+            "{}{}",
+            t.bold_magenta("Candidate"),
+            t.muted(" (explicit --candidate-id)")
+        ),
+        (None, Some(_)) => format!(
+            "{}{}",
+            t.bold_magenta("Candidate"),
+            t.yellow(" (inferred from gate flags; no --candidate-id)")
+        ),
+        (None, None) => format!(
+            "{}{}",
+            t.bold_green("Baseline"),
+            t.muted(" (no candidate ID, gate disabled)")
+        ),
+    };
+    let candidate_id = info
+        .candidate_id
+        .map_or_else(|| t.muted("not supplied"), |id| t.bold(id));
+    let baseline_cfg = match info.config_hash_short {
+        Some(hash) => format!("{} (sha256: {hash})", info.baseline_config_label),
+        None => info.baseline_config_label.to_string(),
+    };
+    // Fixed predicate conditions reflect EntryToxicityTracker::evaluate (adverse flow > 0 sh)
+    // and risk-lifecycle/src/runtime.rs (`is_flat = unhedged_up == unhedged_dn`, merged to 0/0).
+    let dot = t.dot();
+    let gate_summary = match info.candidate_gate {
+        Some(g) => t.bold_magenta(&format!(
+            "enabled {dot} spread >= {} {dot} Poly S-B flow > 0 sh over {} {dot} flat only (UP = DN = 0) {dot} mode {}",
+            fmt_usd_full(g.spread_threshold_micro),
+            fmt_window_duration(g.flow_window_ms),
+            g.mode,
+        )),
+        None => t.muted("disabled"),
+    };
+    let mut sizing = format!("V_max ${}.00 | Base {} sh", info.v_max_usd, info.base_size);
+    if let Some(lat) = info.latency_ms {
+        sizing.push_str(&format!(" | Wire {lat}ms"));
+    }
+    if let Some(qd) = info.queue_decay {
+        sizing.push_str(&format!(" | Queue {qd}"));
+    }
+
+    let bar = t.bar();
+    let mut lines = vec![
+        format_section_banner(
+            t,
+            "POLY-AS RISK & LIFECYCLE",
+            Some(&format!(
+                "300s Epoch Engine {bar} {} {bar} {display_label}",
+                info.source_label
+            )),
+        ),
+        format_kv_line(t, "Run Mode:", &run_mode),
+        format_kv_line(t, "Candidate ID:", &candidate_id),
+        format_kv_line(t, "Baseline Config:", &baseline_cfg),
+        format_kv_line(t, "Candidate Gate:", &gate_summary),
+        format_kv_line(t, "Source:", info.source_label),
+    ];
+    if let Some(input_path) = info.replay_input {
+        lines.push(format_kv_line(
+            t,
+            "Replay Input:",
+            &input_path.display().to_string(),
+        ));
+    }
+    lines.push(format_kv_line(t, "Display Mode:", display_label));
+    lines.push(format_kv_line(t, "Capital / Sizing:", &sizing));
+    if let Some(ff) = info.fast_forward {
+        lines.push(format_kv_line(t, "Fast-Forward:", &ff.to_string()));
+    }
+    lines.push(format_kv_line(t, "Fault Injection:", info.fault));
+    lines.push(format_kv_line(
+        t,
+        "JSONL Telemetry:",
+        &info.jsonl_path.display().to_string(),
+    ));
+    lines.push(format_kv_line(
+        t,
+        "Actor Topology:",
+        "Lock-free ArcSwap (Pricing -> Risk) + Priority Bounded Channels",
+    ));
+    lines.push(format_kv_line(
+        t,
+        "Core Pinning:",
+        "Pricing OS-Thread, Risk OS-Thread, Execution Tokio Task",
+    ));
+    lines.push(format_kv_line(
+        t,
+        "High-Res Timer:",
+        "Active (timeBeginPeriod 1ms / QPC)",
+    ));
+    lines.join("\n")
+}
+
+pub(crate) fn print_lifecycle_header(info: &LifecycleHeaderInfo<'_>) {
+    let t = theme::current();
+    println!();
+    println!("{}", format_lifecycle_header(t, info));
+}
+
+pub(crate) fn print_stream_column_header(display: LifecycleDisplayMode) {
+    if display != LifecycleDisplayMode::Raw {
+        return;
+    }
+    let t = theme::current();
+    let bar = t.bar();
+    let col0 = "UTC       Tau    Phase      Tier  Util       Holding (UP/DN,Δ)";
+    let h_col0 = format!("{col0:<66}");
+    let h_col1 = format!("{:<26}", "UP Action");
+    let h_col2 = format!("{:<26}", "DN Action");
+    let h_col3 = format!("{:<12}", "Risk Lat");
+    let h_col4 = format!("{:<13}", "Total Lat");
+    println!("{}", t.terminal_rule());
+    println!(
+        "{}",
+        t.muted(&format!(
+            "{h_col0} {bar} {h_col1} {bar} {h_col2} {bar} {h_col3} {bar} {h_col4} {bar} Note"
+        ))
+    );
+    println!("{}", t.terminal_rule());
+}
+
+#[cfg(test)]
 fn format_stream_header(t: Theme) -> String {
     let bar = t.bar();
     t.muted(&format!(
-        "UTC       Tau    Event    Phase      Tier Util   {bar} BTC      {bar} Bk (bid/ask)      {bar} Q (ours)   {bar} Inv (UP/DN)  {bar} PnL"
+        "UTC       Tau    Event    Phase      Tier BTC               {bar} Bk (UP·DN)     {bar} Q (ours)     {bar} Inv (Δ)        {bar} PnL      {bar} Gate / Feed / Suppr"
     ))
 }
 
@@ -627,7 +784,7 @@ fn format_epoch_banner(
     let start_utc = format_utc_hms(start_ts_ms);
     let end_utc = format_utc_hms(expiry_ts_ms);
     let span_secs = expiry_ts_ms.saturating_sub(start_ts_ms) / 1_000;
-    let label = epoch_label(t, t.epoch_icon(false), &format!("EPOCH #{epoch_num}"));
+    let label = epoch_label(t, &format!("EPOCH #{epoch_num}"));
     let bar = t.bar();
     let rule = t.epoch_rule();
     format!(
@@ -650,8 +807,8 @@ fn fmt_usd_grouped(value: f64) -> String {
 }
 
 /// Padded, colored label that anchors the framed epoch blocks.
-fn epoch_label(t: Theme, icon: &str, title: &str) -> String {
-    let raw = format!("  {icon} {title}");
+fn epoch_label(t: Theme, title: &str) -> String {
+    let raw = format!("  {title}");
     let padded = format!(
         "{raw}{}",
         " ".repeat(EPOCH_LABEL_WIDTH.saturating_sub(raw.chars().count()))
@@ -711,6 +868,28 @@ pub(crate) struct SuppressionContext {
     pub(crate) max_entry_price: Option<f64>,
 }
 
+/// Per-leg candidate entry-toxicity gate state captured for stream/raw reporting.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct EntryGateLegSnapshot {
+    pub(crate) activated: bool,
+    pub(crate) spread_micro: Option<u64>,
+    pub(crate) trailing_signed_flow_micro: i64,
+    pub(crate) entry_suppressed: bool,
+    pub(crate) resting_quote_canceled: bool,
+    pub(crate) canceled_price: Option<MicroUsdc>,
+}
+
+/// Per-tick candidate entry-toxicity gate state passed into [`LifecycleStepRow`].
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct EntryGateStepSnapshot {
+    pub(crate) mode: &'static str,
+    pub(crate) spread_threshold_micro: u64,
+    pub(crate) flow_window_ms: u64,
+    pub(crate) is_flat: bool,
+    pub(crate) up: EntryGateLegSnapshot,
+    pub(crate) dn: EntryGateLegSnapshot,
+}
+
 /// Data for a single lifecycle terminal evaluation tick.
 pub(crate) struct LifecycleStepRow<'a> {
     pub(crate) now_ms: u64,
@@ -718,18 +897,20 @@ pub(crate) struct LifecycleStepRow<'a> {
     pub(crate) phase: EpochPhase,
     pub(crate) tier: RiskTier,
     pub(crate) u_e6: u64,
+    pub(crate) breaker: BreakerStatus,
     pub(crate) q_up: SharesMicro,
     pub(crate) q_dn: SharesMicro,
     pub(crate) net_delta: i64,
     pub(crate) quote: QuoteOutput,
     pub(crate) suppression_ctx: Option<SuppressionContext>,
+    pub(crate) entry_gate: Option<EntryGateStepSnapshot>,
     pub(crate) spot_usd: Option<f64>,
     pub(crate) strike_usd: Option<f64>,
     pub(crate) resting_bid_up: Option<MicroUsdc>,
     pub(crate) resting_bid_dn: Option<MicroUsdc>,
     pub(crate) avg_cost_up: Option<MicroUsdc>,
     pub(crate) avg_cost_dn: Option<MicroUsdc>,
-    pub(crate) net_pnl_micro: i64,
+    pub(crate) net_pnl_micro: Option<i64>,
     pub(crate) action_up: &'a OrderAction,
     pub(crate) action_dn: &'a OrderAction,
     pub(crate) cancel_all_reason: Option<&'a str>,
@@ -751,6 +932,10 @@ pub(crate) struct LifecycleStreamReporter {
     last_cancel_all_reason: Option<String>,
     last_quoted_up: Option<MicroUsdc>,
     last_quoted_dn: Option<MicroUsdc>,
+    last_gate_active_up: bool,
+    last_gate_active_dn: bool,
+    last_gate_suppressed_up: bool,
+    last_gate_suppressed_dn: bool,
     last_latency_ms: Option<u64>,
     last_minor_breach_ms: Option<u64>,
     last_minor_breach_kind: Option<(bool, bool)>,
@@ -768,6 +953,10 @@ impl LifecycleStreamReporter {
             last_cancel_all_reason: None,
             last_quoted_up: None,
             last_quoted_dn: None,
+            last_gate_active_up: false,
+            last_gate_active_dn: false,
+            last_gate_suppressed_up: false,
+            last_gate_suppressed_dn: false,
             last_latency_ms: None,
             last_minor_breach_ms: None,
             last_minor_breach_kind: None,
@@ -788,6 +977,10 @@ impl LifecycleStreamReporter {
         self.last_cancel_all_reason = None;
         self.last_quoted_up = None;
         self.last_quoted_dn = None;
+        self.last_gate_active_up = false;
+        self.last_gate_active_dn = false;
+        self.last_gate_suppressed_up = false;
+        self.last_gate_suppressed_dn = false;
         self.last_latency_ms = None;
         self.last_minor_breach_ms = None;
         self.last_minor_breach_kind = None;
@@ -811,62 +1004,144 @@ impl LifecycleStreamReporter {
         let t = self.theme;
         let utc = format_utc_hms(row.now_ms);
         let u_pct = (row.u_e6 as f64) / 10_000.0;
-        let up_str = format_action_styled(t, Outcome::Up, row.action_up, None, row.resting_bid_up);
-        let dn_str =
-            format_action_styled(t, Outcome::Down, row.action_dn, None, row.resting_bid_dn);
+        let up_str = format_action_styled(
+            t,
+            Outcome::Up,
+            row.action_up,
+            None,
+            row.resting_bid_up,
+            true,
+        );
+        let dn_str = format_action_styled(
+            t,
+            Outcome::Down,
+            row.action_dn,
+            None,
+            row.resting_bid_dn,
+            true,
+        );
         let total_ns = row.pricing_ns.saturating_add(row.risk_ns);
         let bar = t.bar();
+        let dot = if t.box_drawing() { "·" } else { "-" };
         let suppr_note = match row.quote {
             QuoteOutput::Suppressed(SuppressionReason::BothLegsSuppressed) => {
                 let text = if let Some(ctx) = row.suppression_ctx {
                     let up = format_leg_suppression(Outcome::Up, ctx, row.best_ask_up);
                     let dn = format_leg_suppression(Outcome::Down, ctx, row.best_ask_dn);
-                    format!("Suppressing: {up} {bar} {dn}")
+                    format!("Suppressing: {up} {dot} {dn}")
                 } else {
                     format!(
                         "Suppressing: {}",
                         suppression_detail(SuppressionReason::BothLegsSuppressed)
                     )
                 };
-                format!(" {bar} {}", t.yellow(&text))
+                Some(t.yellow(&text))
             }
-            QuoteOutput::Suppressed(reason) => format!(
-                " {bar} {}",
-                t.yellow(&format!("Suppressing: {}", suppression_detail(reason)))
-            ),
-            QuoteOutput::Active { .. } => String::new(),
+            QuoteOutput::Suppressed(reason) => {
+                Some(t.yellow(&format!("Suppressing: {}", suppression_detail(reason))))
+            }
+            QuoteOutput::Active { .. } => None,
         };
 
-        let base = format!(
-            "{} T-{:03}s {} {} Util {:>5.1}% Inv {}/{} (Δ{}) {bar} {} {bar} {} {bar} Risk {} {bar} Total {}{suppr_note}",
+        let gate_note = row.entry_gate.and_then(|gate| {
+            let parts: Vec<String> = [("UP", gate.up), ("DN", gate.dn)]
+                .into_iter()
+                .filter(|(_, leg)| {
+                    leg.activated || leg.entry_suppressed || leg.resting_quote_canceled
+                })
+                .map(|(tag, leg)| {
+                    if leg.resting_quote_canceled {
+                        format!("{tag}:cancel")
+                    } else if leg.entry_suppressed {
+                        format!("{tag}:suppr")
+                    } else {
+                        format!("{tag}:ON")
+                    }
+                })
+                .collect();
+            if parts.is_empty() {
+                None
+            } else {
+                Some(t.bold_magenta(&format!("GATE {}", parts.join(","))))
+            }
+        });
+
+        let flat_note =
+            if row.phase == EpochPhase::MandatoryFlatten || row.cancel_all_reason.is_some() {
+                let reason = row.cancel_all_reason.map_or_else(
+                    || phase_flat_reason(row.phase).unwrap_or_else(|| "none".to_string()),
+                    humanize_reason,
+                );
+                let in_flight = if row.flatten_in_flight {
+                    format!("{} ", t.bold_yellow("[In-Flight]"))
+                } else {
+                    String::new()
+                };
+                Some(format!("{in_flight}{}", t.gray(&reason)))
+            } else {
+                None
+            };
+
+        let mut notes = Vec::new();
+        if let Some(s) = suppr_note {
+            notes.push(s);
+        }
+        if let Some(g) = gate_note {
+            notes.push(g);
+        }
+        if let Some(f) = flat_note {
+            notes.push(f);
+        }
+        let note_suffix = if notes.is_empty() {
+            String::new()
+        } else {
+            format!(" {bar} {}", notes.join(&format!(" {bar} ")))
+        };
+
+        let d_str = if row.net_delta > 0 {
+            format!("+{}", row.net_delta)
+        } else {
+            row.net_delta.to_string()
+        };
+        let q_up_str = fmt_shares_2dp(row.q_up.0);
+        let q_dn_str = fmt_shares_2dp(row.q_dn.0);
+        let holding_str = format!(
+            "{} {}/{} (Δ{})",
+            t.muted("Holding:"),
+            q_up_str,
+            q_dn_str,
+            d_str
+        );
+        let holding_padded = theme::pad_visible_right(&holding_str, 21);
+
+        let util_str = format!("Util {:>5.1}%", u_pct);
+        let col0_raw = format!(
+            "{} T-{:03}s {} {} {} {}",
             t.muted(&utc),
             row.tau_secs,
             t.phase_badge(row.phase),
             t.tier_badge(row.tier),
-            u_pct,
-            row.q_up.as_u64() / 1_000_000,
-            row.q_dn.as_u64() / 1_000_000,
-            row.net_delta,
-            up_str,
-            dn_str,
-            t.fmt_latency_us(row.risk_ns, RISK_BUDGET_US),
-            t.fmt_latency_us(total_ns, TOTAL_BUDGET_US),
+            util_str,
+            holding_padded,
         );
+        let col0 = theme::pad_visible_right(&col0_raw, 66);
+        let up_padded = theme::pad_visible_right(&up_str, 26);
+        let dn_padded = theme::pad_visible_right(&dn_str, 26);
+        let risk_raw = format!(
+            "Risk {}",
+            t.fmt_latency_us_width(row.risk_ns, RISK_BUDGET_US, 6)
+        );
+        let risk_padded = theme::pad_visible_right(&risk_raw, 12);
+        let total_raw = format!(
+            "Total {}",
+            t.fmt_latency_us_width(total_ns, TOTAL_BUDGET_US, 6)
+        );
+        let total_padded = theme::pad_visible_right(&total_raw, 13);
 
-        if row.phase == EpochPhase::MandatoryFlatten || row.cancel_all_reason.is_some() {
-            let reason = row.cancel_all_reason.map_or_else(
-                || phase_flat_reason(row.phase).unwrap_or_else(|| "none".to_string()),
-                humanize_reason,
-            );
-            let in_flight = if row.flatten_in_flight {
-                format!(" {}", t.bold_yellow("[In-Flight]"))
-            } else {
-                String::new()
-            };
-            format!("{base} {bar}{in_flight} {}", t.gray(&reason))
-        } else {
-            base
-        }
+        let line = format!(
+            "{col0} {bar} {up_padded} {bar} {dn_padded} {bar} {risk_padded} {bar} {total_padded}{note_suffix}"
+        );
+        truncate_to_width(t, &line, TERMINAL_WIDTH)
     }
 
     fn format_stream_lines(&mut self, row: &LifecycleStepRow<'_>) -> Vec<String> {
@@ -878,21 +1153,14 @@ impl LifecycleStreamReporter {
         match row.quote {
             QuoteOutput::Suppressed(reason) => {
                 if self.last_suppression != Some(reason) {
-                    let prefix = status_prefix(
-                        t,
-                        &utc,
-                        row.tau_secs,
-                        row.phase,
-                        Badge::Suppr,
-                        "Quoting paused",
-                    );
+                    let prefix = status_prefix(t, &utc, row.tau_secs, row.phase, Badge::Pause);
                     let line = if reason == SuppressionReason::BothLegsSuppressed
                         && let Some(ctx) = row.suppression_ctx
                     {
                         let up_cell = format_leg_suppression(Outcome::Up, ctx, row.best_ask_up);
                         let dn_cell = format_leg_suppression(Outcome::Down, ctx, row.best_ask_dn);
                         format!(
-                            "{prefix} {} {} {}",
+                            "{prefix}{} {} {}",
                             theme::pad_visible_right(&t.yellow(&up_cell), LEG_WIDTH),
                             t.bar(),
                             t.yellow(&dn_cell),
@@ -907,7 +1175,7 @@ impl LifecycleStreamReporter {
                             ),
                             None => suppression_detail(reason).to_string(),
                         };
-                        format!("{prefix} {}", t.yellow(&detail))
+                        format!("{prefix}{}", t.yellow(&detail))
                     };
                     lines.push(line);
                     self.last_suppression = Some(reason);
@@ -922,19 +1190,52 @@ impl LifecycleStreamReporter {
                         (None, None) => "Quoting active",
                     };
                     lines.push(format!(
-                        "{} {}",
-                        status_prefix(
-                            t,
-                            &utc,
-                            row.tau_secs,
-                            row.phase,
-                            Badge::Resume,
-                            "Quoting resumed"
-                        ),
+                        "{}{}",
+                        status_prefix(t, &utc, row.tau_secs, row.phase, Badge::Resume),
                         t.gray(resume_detail),
                     ));
                 }
             }
+        }
+
+        // 1b. Candidate Entry Gate transitions and actions (`[GATE]`)
+        if let Some(gate) = row.entry_gate {
+            for (leg_tag, leg, prev_active, prev_suppr) in [
+                (
+                    "UP",
+                    gate.up,
+                    &mut self.last_gate_active_up,
+                    &mut self.last_gate_suppressed_up,
+                ),
+                (
+                    "DN",
+                    gate.dn,
+                    &mut self.last_gate_active_dn,
+                    &mut self.last_gate_suppressed_dn,
+                ),
+            ] {
+                if let Some(line) = format_candidate_gate_transition(
+                    t,
+                    &utc,
+                    row.tau_secs,
+                    row.phase,
+                    row.tier,
+                    gate,
+                    leg_tag,
+                    leg,
+                    *prev_active,
+                    *prev_suppr,
+                ) {
+                    lines.push(line);
+                }
+                *prev_active = leg.activated;
+                *prev_suppr = leg.activated && leg.entry_suppressed;
+            }
+        } else {
+            self.last_gate_active_up = false;
+            self.last_gate_active_dn = false;
+            self.last_gate_suppressed_up = false;
+            self.last_gate_suppressed_dn = false;
         }
 
         // 2. Order actions or cancel-all transitions
@@ -952,20 +1253,42 @@ impl LifecycleStreamReporter {
 
         if let Some(prev) = cleared_cancel_all {
             lines.push(format!(
-                "{} {}",
-                status_prefix(
-                    t,
-                    &utc,
-                    row.tau_secs,
-                    row.phase,
-                    Badge::Resume,
-                    "Quoting resumed"
-                ),
-                t.gray(&format!("Cancel-all cleared (was {prev})")),
+                "{}{}",
+                status_prefix(t, &utc, row.tau_secs, row.phase, Badge::Resume),
+                t.gray(&format!(
+                    "Cancel-all cleared (was {})",
+                    humanize_reason(&prev)
+                )),
             ));
         }
 
         if has_up_action || has_dn_action || cancel_all_changed {
+            let (order_mid, include_leg_verb) = if row.phase != EpochPhase::ActiveQuoting {
+                (MidColumn::Phase(row.phase), true)
+            } else {
+                match (row.action_up, row.action_dn) {
+                    (OrderAction::SubmitNew { .. }, OrderAction::SubmitNew { .. })
+                    | (OrderAction::SubmitNew { .. }, OrderAction::Hold)
+                    | (OrderAction::Hold, OrderAction::SubmitNew { .. }) => {
+                        (MidColumn::Badge(Badge::Submit), false)
+                    }
+                    (
+                        OrderAction::CancelAndReplace { .. },
+                        OrderAction::CancelAndReplace { .. },
+                    )
+                    | (OrderAction::CancelAndReplace { .. }, OrderAction::Hold)
+                    | (OrderAction::Hold, OrderAction::CancelAndReplace { .. }) => {
+                        (MidColumn::Badge(Badge::Replace), false)
+                    }
+                    (OrderAction::Cancel { .. }, OrderAction::Cancel { .. })
+                    | (OrderAction::Cancel { .. }, OrderAction::Hold)
+                    | (OrderAction::Hold, OrderAction::Cancel { .. })
+                    | (OrderAction::Hold, OrderAction::Hold) => {
+                        (MidColumn::Badge(Badge::Cancel), false)
+                    }
+                    _ => (MidColumn::Badge(Badge::Mixed), true),
+                }
+            };
             let prev_price_for =
                 |cached: Option<MicroUsdc>, resting: Option<MicroUsdc>, action: &OrderAction| {
                     match action {
@@ -977,10 +1300,22 @@ impl LifecycleStreamReporter {
                 };
             let prev_up = prev_price_for(self.last_quoted_up, row.resting_bid_up, row.action_up);
             let prev_dn = prev_price_for(self.last_quoted_dn, row.resting_bid_dn, row.action_dn);
-            let up_leg =
-                format_action_styled(t, Outcome::Up, row.action_up, prev_up, row.resting_bid_up);
-            let dn_leg =
-                format_action_styled(t, Outcome::Down, row.action_dn, prev_dn, row.resting_bid_dn);
+            let up_leg = format_action_styled(
+                t,
+                Outcome::Up,
+                row.action_up,
+                prev_up,
+                row.resting_bid_up,
+                include_leg_verb,
+            );
+            let dn_leg = format_action_styled(
+                t,
+                Outcome::Down,
+                row.action_dn,
+                prev_dn,
+                row.resting_bid_dn,
+                include_leg_verb,
+            );
             // Widen both leg cells together so `DN` never drifts on a long requote price.
             let leg_width = LEG_WIDTH
                 .max(theme::visible_width(&up_leg))
@@ -993,7 +1328,7 @@ impl LifecycleStreamReporter {
                     &utc,
                     row.tau_secs,
                     Some(Badge::Order),
-                    Some(MidColumn::Phase(row.phase)),
+                    Some(order_mid),
                     Some(row.tier)
                 ),
                 theme::pad_visible_right(&up_leg, leg_width),
@@ -1004,10 +1339,16 @@ impl LifecycleStreamReporter {
                 | OrderAction::Cancel { reason, .. } => Some(*reason),
                 _ => None,
             };
-            let explicit = match (replace_reason(row.action_up), replace_reason(row.action_dn)) {
-                (Some(r_up), Some(r_dn)) if r_up == r_dn => Some(format!("{r_up:?}")),
-                (Some(r_up), Some(r_dn)) => Some(format!("UP {r_up:?} {} DN {r_dn:?}", t.dot())),
-                (Some(r), None) | (None, Some(r)) => Some(format!("{r:?}")),
+            let up_gate_cancel = row.entry_gate.is_some_and(|g| g.up.resting_quote_canceled);
+            let dn_gate_cancel = row.entry_gate.is_some_and(|g| g.dn.resting_quote_canceled);
+            let r_up_label =
+                replace_reason(row.action_up).map(|r| cancel_reason_label(r, up_gate_cancel));
+            let r_dn_label =
+                replace_reason(row.action_dn).map(|r| cancel_reason_label(r, dn_gate_cancel));
+            let explicit = match (r_up_label, r_dn_label) {
+                (Some(l_up), Some(l_dn)) if l_up == l_dn => Some(l_up.to_string()),
+                (Some(l_up), Some(l_dn)) => Some(format!("UP {l_up} {} DN {l_dn}", t.dot())),
+                (Some(l), None) | (None, Some(l)) => Some(l.to_string()),
                 (None, None) => None,
             };
             let mut notes = Vec::new();
@@ -1128,58 +1469,327 @@ impl LifecycleStreamReporter {
     /// Renders the one fixed heartbeat shape so every beat scans the same way.
     fn format_heartbeat_line(&self, row: &LifecycleStepRow<'_>, utc: &str) -> String {
         let t = self.theme;
-        let u_pct = (row.u_e6 as f64) / 10_000.0;
-        let btc = t.fmt_spot_vs_strike(row.spot_usd, row.strike_usd);
-        let book = compact_book(t, row);
-        let quote = compact_quote(row);
-        let net_delta_micro = i128::from(row.q_up.as_u64()) - i128::from(row.q_dn.as_u64());
-        let up_inv = if net_delta_micro > 0
-            && let Some(cost) = row.avg_cost_up
-        {
-            format!(
-                "{}@{}",
-                fmt_shares_2dp(row.q_up.as_u64()),
-                Theme::fmt_cents(Some(cost))
-            )
-        } else {
-            fmt_shares_2dp(row.q_up.as_u64())
-        };
-        let dn_inv = if net_delta_micro < 0
-            && let Some(cost) = row.avg_cost_dn
-        {
-            format!(
-                "{}@{}",
-                fmt_shares_2dp(row.q_dn.as_u64()),
-                Theme::fmt_cents(Some(cost))
-            )
-        } else {
-            fmt_shares_2dp(row.q_dn.as_u64())
-        };
-        let inv = format!(
-            "Inv {up_inv}/{dn_inv} (Δ{})",
-            fmt_signed_shares_2dp(net_delta_micro)
+        let prefix = row_prefix(
+            t,
+            utc,
+            row.tau_secs,
+            Some(Badge::Heartbeat),
+            Some(MidColumn::Phase(row.phase)),
+            Some(row.tier),
         );
+        let btc = t.fmt_spot_vs_strike(row.spot_usd, row.strike_usd);
+        let btc_cell = format!("{} {btc}", t.muted("BTC:"));
+        let book = compact_book(t, row);
+        let quote_with_pair = compact_quote(t, row, true);
+        let quote_plain = compact_quote(t, row, false);
+        let net_delta_micro = i128::from(row.q_up.as_u64()) - i128::from(row.q_dn.as_u64());
+        let inv_with_cost = format_heartbeat_inventory(
+            t,
+            row.q_up.as_u64(),
+            row.q_dn.as_u64(),
+            net_delta_micro,
+            row.avg_cost_up,
+            row.avg_cost_dn,
+            true,
+        );
+        let inv_plain = format_heartbeat_inventory(
+            t,
+            row.q_up.as_u64(),
+            row.q_dn.as_u64(),
+            net_delta_micro,
+            row.avg_cost_up,
+            row.avg_cost_dn,
+            false,
+        );
+        let pnl = format!(
+            "{} {}",
+            t.muted("P&L:"),
+            row.net_pnl_micro
+                .map_or_else(|| t.muted("n/a"), |v| t.fmt_pnl(v))
+        );
+        let status = format_heartbeat_status(t, row, false);
+        let compact_status = format_heartbeat_status(t, row, true);
         let bar = t.bar();
 
-        format!(
-            "{prefix}Util {u_pct:.1}% {bar} BTC {btc} {bar} {book} {bar} {quote} {bar} {inv} {bar} PnL {pnl}",
-            prefix = row_prefix(
-                t,
-                utc,
-                row.tau_secs,
-                Some(Badge::Heartbeat),
-                Some(MidColumn::Phase(row.phase)),
-                Some(row.tier)
-            ),
-            pnl = t.fmt_pnl(row.net_pnl_micro),
-        )
+        const BEAT_BTC_WIDTH: usize = 18;
+        const BEAT_BOOK_WIDTH: usize = 17;
+        const BEAT_QUOTE_WIDTH: usize = 17;
+        const BEAT_HOLDING_WIDTH: usize = 20;
+        const BEAT_PNL_WIDTH: usize = 11;
+
+        let assemble = |q_cell: &str, inv_cell: &str, status_cell: &str| {
+            format!(
+                "{prefix}{} {bar} {} {bar} {} {bar} {} {bar} {} {bar} {status_cell}",
+                theme::pad_visible_right(&btc_cell, BEAT_BTC_WIDTH),
+                theme::pad_visible_right(&book, BEAT_BOOK_WIDTH),
+                theme::pad_visible_right(q_cell, BEAT_QUOTE_WIDTH),
+                theme::pad_visible_right(inv_cell, BEAT_HOLDING_WIDTH),
+                theme::pad_visible_right(&pnl, BEAT_PNL_WIDTH),
+            )
+        };
+
+        let candidate = assemble(&quote_with_pair, &inv_with_cost, &status);
+        if theme::visible_width(&candidate) <= TERMINAL_WIDTH {
+            return candidate;
+        }
+        let no_cost = assemble(&quote_with_pair, &inv_plain, &status);
+        if theme::visible_width(&no_cost) <= TERMINAL_WIDTH {
+            return no_cost;
+        }
+        let compact_q = assemble(&quote_plain, &inv_plain, &status);
+        if theme::visible_width(&compact_q) <= TERMINAL_WIDTH {
+            return compact_q;
+        }
+        let compact_s = assemble(&quote_plain, &inv_plain, &compact_status);
+        if theme::visible_width(&compact_s) <= TERMINAL_WIDTH {
+            return compact_s;
+        }
+        let base_without_status = assemble(&quote_plain, &inv_plain, "");
+        let room = TERMINAL_WIDTH
+            .saturating_sub(theme::visible_width(&base_without_status))
+            .max(8);
+        let plain_status = crate::width::strip_ansi(&compact_status);
+        let clamped_status = t.muted(&truncate_to_width(t, &plain_status, room));
+        assemble(&quote_plain, &inv_plain, &clamped_status)
     }
 }
 
-/// Compact book cell: whole-cent prices without the currency glyph (`Bk 47/50·47/50`).
+#[allow(clippy::too_many_arguments)]
+fn format_candidate_gate_transition(
+    t: Theme,
+    utc: &str,
+    tau_secs: u64,
+    phase: EpochPhase,
+    tier: RiskTier,
+    gate: EntryGateStepSnapshot,
+    leg_tag: &str,
+    leg: EntryGateLegSnapshot,
+    prev_active: bool,
+    prev_suppressed: bool,
+) -> Option<String> {
+    let action_label = if !prev_active && leg.activated {
+        if leg.resting_quote_canceled {
+            match leg.canceled_price {
+                Some(px) => format!("{leg_tag} Gate ON -> cancel {}", Theme::fmt_cents(Some(px))),
+                None => format!("{leg_tag} Gate ON -> cancel resting"),
+            }
+        } else if leg.entry_suppressed {
+            format!("{leg_tag} Gate ON -> entry suppr")
+        } else if !gate.is_flat {
+            format!("{leg_tag} Gate ON (non-flat)")
+        } else {
+            format!("{leg_tag} Gate ON (no quote)")
+        }
+    } else if prev_active && leg.activated {
+        if leg.resting_quote_canceled {
+            match leg.canceled_price {
+                Some(px) => format!("{leg_tag} Cancel resting {}", Theme::fmt_cents(Some(px))),
+                None => format!("{leg_tag} Cancel resting"),
+            }
+        } else if leg.entry_suppressed && !prev_suppressed {
+            format!("{leg_tag} Entry suppressed")
+        } else {
+            return None;
+        }
+    } else if prev_active && !leg.activated {
+        format!("{leg_tag} Gate OFF (cleared)")
+    } else {
+        return None;
+    };
+
+    let styled_action = if leg.resting_quote_canceled {
+        t.bold_yellow(&action_label)
+    } else if leg.activated {
+        t.bold_magenta(&action_label)
+    } else {
+        t.green(&action_label)
+    };
+
+    const GATE_ACTION_WIDTH: usize = 25;
+    const GATE_SPREAD_WIDTH: usize = 25;
+    const GATE_FLOW_WIDTH: usize = 15;
+    let bar = t.bar();
+    let dot = t.dot();
+    let thr_usd = fmt_usd_full(gate.spread_threshold_micro);
+    let spread_text = match leg.spread_micro {
+        Some(spread) if leg.activated => format!("spread {} (>={thr_usd})", fmt_usd_full(spread)),
+        Some(spread) => format!("spread {} (thr {thr_usd})", fmt_usd_full(spread)),
+        None => format!("spread n/a (thr {thr_usd})"),
+    };
+    let flow_sh = fmt_signed_shares_2dp(i128::from(leg.trailing_signed_flow_micro));
+    let win = fmt_window_duration(gate.flow_window_ms);
+    let flow_text = format!("S-B {flow_sh}sh/{win}");
+    let context = format!(
+        "{} {dot} {}",
+        theme::pad_visible_right(&spread_text, GATE_SPREAD_WIDTH),
+        theme::pad_visible_right(&flow_text, GATE_FLOW_WIDTH),
+    );
+    let head = format!(
+        "{}{} {bar} ",
+        row_prefix(
+            t,
+            utc,
+            tau_secs,
+            Some(Badge::Gate),
+            Some(MidColumn::Phase(phase)),
+            Some(tier),
+        ),
+        theme::pad_visible_right(&styled_action, GATE_ACTION_WIDTH),
+    );
+    let mode_tail = format!(" {bar} {}", t.muted(gate.mode));
+    let room = TERMINAL_WIDTH
+        .saturating_sub(theme::visible_width(&head) + theme::visible_width(&mode_tail))
+        .max(12);
+    Some(format!(
+        "{head}{}{mode_tail}",
+        truncate_to_width(t, &context, room)
+    ))
+}
+
+fn format_heartbeat_inventory(
+    t: Theme,
+    q_up_micro: u64,
+    q_dn_micro: u64,
+    net_delta_micro: i128,
+    avg_cost_up: Option<MicroUsdc>,
+    avg_cost_dn: Option<MicroUsdc>,
+    include_avg_cost: bool,
+) -> String {
+    let up_inv = if include_avg_cost
+        && net_delta_micro > 0
+        && let Some(cost) = avg_cost_up
+    {
+        format!(
+            "{}@{}",
+            fmt_shares_2dp(q_up_micro),
+            Theme::fmt_cents(Some(cost))
+        )
+    } else {
+        fmt_shares_2dp(q_up_micro)
+    };
+    let dn_inv = if include_avg_cost
+        && net_delta_micro < 0
+        && let Some(cost) = avg_cost_dn
+    {
+        format!(
+            "{}@{}",
+            fmt_shares_2dp(q_dn_micro),
+            Theme::fmt_cents(Some(cost))
+        )
+    } else {
+        fmt_shares_2dp(q_dn_micro)
+    };
+    format!(
+        "{} {up_inv}/{dn_inv} (Δ{})",
+        t.muted("Holding:"),
+        fmt_signed_shares_2dp(net_delta_micro)
+    )
+}
+
+fn format_heartbeat_status(t: Theme, row: &LifecycleStepRow<'_>, compact: bool) -> String {
+    let gate_prefix = if compact { "G:" } else { "Gate:" };
+    let gate_status = match row.entry_gate {
+        None => t.muted(&format!("{gate_prefix}--")),
+        Some(gate) => match (gate.up.activated, gate.dn.activated) {
+            (true, true) => t.bold_magenta(&format!("{gate_prefix}ON(UD)")),
+            (true, false) => t.bold_magenta(&format!("{gate_prefix}ON(U)")),
+            (false, true) => t.bold_magenta(&format!("{gate_prefix}ON(D)")),
+            (false, false) => t.muted(&format!("{gate_prefix}OFF")),
+        },
+    };
+    let gate_cell = if compact {
+        theme::pad_visible_right(&gate_status, 7)
+    } else {
+        theme::pad_visible_right(&gate_status, 11)
+    };
+    let feed_prefix = if compact { "F:" } else { "Feed:" };
+    let feed_status = match row.breaker {
+        BreakerStatus::ArmActive => t.green(&format!("{feed_prefix}OK")),
+        BreakerStatus::Tripped { reason } => t.bold_red(&format!(
+            "{feed_prefix}{}",
+            match reason {
+                BreakerReason::PolymarketFeedStale => "POLY-STALE",
+                BreakerReason::PolymarketFeedDisconnected => "POLY-DISC",
+                BreakerReason::BinanceFeedStale => "BIN-STALE",
+                BreakerReason::BinanceFeedDisconnected => "BIN-DISC",
+                BreakerReason::ClockDriftExceeded => "CLK-DRIFT",
+                BreakerReason::TickSizeChangeFreeze => "TICK-SYNC",
+                BreakerReason::ConsecutiveApiErrors => "API-ERR",
+                BreakerReason::SupervisorKillSwitch => "KILL",
+            }
+        )),
+    };
+    let feed_cell = if compact {
+        feed_status
+    } else {
+        theme::pad_visible_right(&feed_status, 15)
+    };
+    let suppr_prefix = if compact { "S:" } else { "Suppr:" };
+    let suppr_tag = heartbeat_suppression_tag(row);
+    match suppr_tag {
+        Some(tag) => format!(
+            "{gate_cell} {feed_cell} {}",
+            t.yellow(&format!("{suppr_prefix}{tag}"))
+        ),
+        None => format!("{gate_cell} {feed_cell}"),
+    }
+}
+
+fn heartbeat_suppression_tag(row: &LifecycleStepRow<'_>) -> Option<String> {
+    if matches!(row.breaker, BreakerStatus::Tripped { .. }) {
+        return None;
+    }
+    if let QuoteOutput::Suppressed(reason) = row.quote {
+        let tag = match reason {
+            SuppressionReason::WarmingUp => "Warmup",
+            SuppressionReason::EmptyOrderBook => "EmptyBk",
+            SuppressionReason::CrossedOrderBook => "CrossedBk",
+            SuppressionReason::PairMarginViolation => "PairMargin",
+            SuppressionReason::BothLegsSuppressed => {
+                if let Some(ctx) = row.suppression_ctx {
+                    if ctx.entry_guard_suppressed_up && ctx.entry_guard_suppressed_dn {
+                        "EntryGuard"
+                    } else if ctx.post_only_suppressed_up && ctx.post_only_suppressed_dn {
+                        "PostOnly"
+                    } else if ctx.cross_tick_clamped_up && ctx.cross_tick_clamped_dn {
+                        "CrossTick"
+                    } else {
+                        "BothLegs"
+                    }
+                } else {
+                    "BothLegs"
+                }
+            }
+        };
+        return Some(tag.to_string());
+    }
+    if let Some(gate) = row.entry_gate {
+        let up_s = gate.up.entry_suppressed || gate.up.resting_quote_canceled;
+        let dn_s = gate.dn.entry_suppressed || gate.dn.resting_quote_canceled;
+        match (up_s, dn_s) {
+            (true, true) => return Some("Gate(UD)".to_string()),
+            (true, false) => return Some("Gate(U)".to_string()),
+            (false, true) => return Some("Gate(D)".to_string()),
+            (false, false) => {}
+        }
+    }
+    if row.cancel_all_reason.is_some() {
+        let tag = match row.phase {
+            EpochPhase::PreExpiryLockout => "Lockout",
+            EpochPhase::MandatoryFlatten => "Flatten",
+            EpochPhase::TerminalLockout => "Terminal",
+            EpochPhase::ActiveQuoting => "CancelAll",
+        };
+        return Some(tag.to_string());
+    }
+    None
+}
+
+/// Compact book cell: whole-cent prices without the currency glyph (`Book: 47/50·47/50`).
 fn compact_book(t: Theme, row: &LifecycleStepRow<'_>) -> String {
     format!(
-        "Bk {}/{}{}{}/{}",
+        "{} {}/{}{}{}/{}",
+        t.muted("Book:"),
         fmt_cents_plain(row.best_bid_up),
         fmt_cents_plain(row.best_ask_up),
         t.dot(),
@@ -1188,45 +1798,34 @@ fn compact_book(t: Theme, row: &LifecycleStepRow<'_>) -> String {
     )
 }
 
-/// Compact quote cell: our resting pair in whole cents, plus pair cost when both legs rest (`Q 50/47 (97¢)`).
-fn compact_quote(row: &LifecycleStepRow<'_>) -> String {
+/// Compact quote cell: our resting pair in whole cents, optionally with pair cost (`Quote: 50/47(97¢)`).
+fn compact_quote(t: Theme, row: &LifecycleStepRow<'_>, with_pair_cost: bool) -> String {
+    let q_label = t.muted("Quote:");
     match (row.resting_bid_up, row.resting_bid_dn) {
-        (Some(up), Some(dn)) => format!(
-            "Q {}/{} ({})",
+        (Some(up), Some(dn)) if with_pair_cost => format!(
+            "{q_label} {}/{}({})",
             fmt_cents_plain(Some(up)),
             fmt_cents_plain(Some(dn)),
             Theme::fmt_cents(Some(MicroUsdc(up.0.saturating_add(dn.0))))
         ),
         _ => format!(
-            "Q {}/{}",
+            "{q_label} {}/{}",
             fmt_cents_plain(row.resting_bid_up),
             fmt_cents_plain(row.resting_bid_dn),
         ),
     }
 }
 
-/// Builds the shared prefix for status notices (`[SUPPR]` / `[RESUME]`): badge columns plus a
-/// fixed-width status label ending in the column bar.
-fn status_prefix(
-    t: Theme,
-    utc: &str,
-    tau_secs: u64,
-    phase: EpochPhase,
-    badge: Badge,
-    status: &str,
-) -> String {
-    format!(
-        "{}{} {}",
-        row_prefix(
-            t,
-            utc,
-            tau_secs,
-            Some(badge),
-            Some(MidColumn::Phase(phase)),
-            None
-        ),
-        theme::pad_visible_right(status, STATUS_WIDTH),
-        t.bar(),
+/// Builds the shared prefix for status notices (`[PAUSE]` / `[RESUME]`), ending directly
+/// at the start of the leg/message column so reason text aligns cleanly with `[ORDER]` and `[GATE]`.
+fn status_prefix(t: Theme, utc: &str, tau_secs: u64, phase: EpochPhase, badge: Badge) -> String {
+    row_prefix(
+        t,
+        utc,
+        tau_secs,
+        Some(badge),
+        Some(MidColumn::Phase(phase)),
+        None,
     )
 }
 
@@ -1339,8 +1938,44 @@ fn format_leg_suppression(
     format!("{leg}: <1¢ min tick")
 }
 
-/// Turns an operator reason string (`stale_feed`) into readable words (`stale feed`).
+/// Human-readable label for a discrete order cancellation or replacement reason.
+fn cancel_reason_label(reason: CancelReason, gate_canceled: bool) -> &'static str {
+    if gate_canceled && reason == CancelReason::RiskSuppressed {
+        return "Candidate gate cancel";
+    }
+    match reason {
+        CancelReason::DefensiveCancel => "Lead/lag defensive cancel",
+        CancelReason::CrossesBook => "Bid crosses ask",
+        CancelReason::RiskSuppressed => "Risk suppressed",
+        CancelReason::ExcessiveSize => "Size exceeds risk cap",
+        CancelReason::LifecycleLockout => "Lifecycle lockout",
+        CancelReason::CircuitBreaker => "Circuit breaker",
+        CancelReason::StubRefresh => "Partial-fill stub refresh",
+        CancelReason::DeadbandDrift => "Price drift (>deadband)",
+    }
+}
+
+/// Turns raw cancel/breaker reason strings (`stale_feed`, `Circuit breaker tripped: PolymarketFeedStale`)
+/// into readable plain-language labels.
 fn humanize_reason(raw: &str) -> String {
+    if let Some(variant) = raw.strip_prefix("Circuit breaker tripped: ") {
+        let mapped = match variant.trim() {
+            "ConsecutiveApiErrors" => breaker_reason_text(BreakerReason::ConsecutiveApiErrors),
+            "PolymarketFeedStale" => breaker_reason_text(BreakerReason::PolymarketFeedStale),
+            "PolymarketFeedDisconnected" => {
+                breaker_reason_text(BreakerReason::PolymarketFeedDisconnected)
+            }
+            "BinanceFeedStale" => breaker_reason_text(BreakerReason::BinanceFeedStale),
+            "BinanceFeedDisconnected" => {
+                breaker_reason_text(BreakerReason::BinanceFeedDisconnected)
+            }
+            "ClockDriftExceeded" => breaker_reason_text(BreakerReason::ClockDriftExceeded),
+            "TickSizeChangeFreeze" => breaker_reason_text(BreakerReason::TickSizeChangeFreeze),
+            "SupervisorKillSwitch" => breaker_reason_text(BreakerReason::SupervisorKillSwitch),
+            _ => variant,
+        };
+        return format!("Circuit breaker: {mapped}");
+    }
     raw.replace('_', " ")
 }
 
@@ -1362,6 +1997,7 @@ fn format_action_styled(
     action: &OrderAction,
     prev_price: Option<MicroUsdc>,
     resting_price: Option<MicroUsdc>,
+    include_verb: bool,
 ) -> String {
     let leg = match outcome {
         Outcome::Up => t.bold_green("UP"),
@@ -1372,39 +2008,60 @@ fn format_action_styled(
         OrderAction::Hold => match resting_price {
             Some(px) => format!(
                 "{leg}: {}",
-                t.muted(&format!("hold @ {}", Theme::fmt_cents(Some(px))))
+                t.muted(&format!("Hold @ {}", Theme::fmt_cents(Some(px))))
             ),
-            None => format!("{leg}: {}", t.muted("idle")),
+            None => format!("{leg}: {}", t.muted("Idle")),
         },
-        OrderAction::SubmitNew { price, size, .. } => format!(
-            "{leg}: {} @ {}",
-            fmt_shares_3dp(*size),
-            Theme::fmt_cents(Some(*price))
-        ),
+        OrderAction::SubmitNew { price, size, .. } => {
+            let body = format!(
+                "{} @ {}",
+                fmt_shares_3dp(*size),
+                Theme::fmt_cents(Some(*price))
+            );
+            if include_verb {
+                format!("{leg}: {} {body}", t.green("Submit"))
+            } else {
+                format!("{leg}: {}", t.green(&body))
+            }
+        }
         OrderAction::Cancel { .. } => match resting_price.or(prev_price) {
-            Some(px) => format!(
-                "{leg}: {}",
-                t.yellow(&format!("Cancel ({})", Theme::fmt_cents(Some(px))))
-            ),
+            Some(px) => {
+                let px_str = Theme::fmt_cents(Some(px));
+                if include_verb {
+                    format!("{leg}: {}", t.yellow(&format!("Cancel ({px_str})")))
+                } else {
+                    format!("{leg}: {}", t.yellow(&px_str))
+                }
+            }
             None => format!("{leg}: {}", t.yellow("Cancel")),
         },
         OrderAction::CancelAndReplace {
             new_price,
             new_size,
             ..
-        } => match prev_price {
-            Some(old) => format!(
-                "{leg}: {} @ {} {arrow} {}",
-                fmt_shares_3dp(*new_size),
-                t.strikethrough(&Theme::fmt_cents(Some(old))),
-                Theme::fmt_cents(Some(*new_price)),
-            ),
-            None => format!(
-                "{leg}: {} @ {}",
-                fmt_shares_3dp(*new_size),
-                Theme::fmt_cents(Some(*new_price)),
-            ),
-        },
+        } => {
+            let prefix = if include_verb {
+                format!("{} ", t.cyan("Replace"))
+            } else {
+                String::new()
+            };
+            match prev_price {
+                Some(old) => format!(
+                    "{leg}: {prefix}{} @ {} {arrow} {}",
+                    t.cyan(&fmt_shares_3dp(*new_size)),
+                    t.strikethrough(&Theme::fmt_cents(Some(old))),
+                    t.cyan(&Theme::fmt_cents(Some(*new_price))),
+                ),
+                None => format!(
+                    "{leg}: {prefix}{}",
+                    t.cyan(&format!(
+                        "{} @ {}",
+                        fmt_shares_3dp(*new_size),
+                        Theme::fmt_cents(Some(*new_price))
+                    )),
+                ),
+            }
+        }
     }
 }
 
@@ -1479,7 +2136,7 @@ pub(crate) fn print_phase_transition(
     reason: &str,
 ) {
     let t = theme::current();
-    let from_label = from.map_or_else(|| "Init".to_string(), |p| format!("{p:?}"));
+    let from_label = from.map_or_else(|| "INIT", Theme::phase_tag);
     let meaning = match to {
         EpochPhase::ActiveQuoting => "quoting active; normal entry",
         EpochPhase::PreExpiryLockout => "no new entries; reduce risk",
@@ -1488,10 +2145,9 @@ pub(crate) fn print_phase_transition(
     };
     let rule = t.phase_rule();
     let head = format!(
-        "  {} {} :: {} {} {} (T-{tau_secs:03}s) {} ",
-        t.phase_icon(to),
+        "  {} :: {} {} {} (T-{tau_secs:03}s) {} ",
         t.bold("PHASE"),
-        t.muted(&from_label),
+        t.muted(from_label),
         t.arrow(),
         t.phase_tag_styled(to),
         t.bar(),
@@ -1546,20 +2202,43 @@ pub(crate) fn print_breaker_trip(now_ms: u64, tau_secs: u64, status: BreakerStat
     );
 }
 
+fn breaker_trip_columns(reason: BreakerReason) -> (&'static str, &'static str) {
+    match reason {
+        BreakerReason::ConsecutiveApiErrors => {
+            ("API error limit", "consecutive API errors exceeded limit")
+        }
+        BreakerReason::PolymarketFeedStale => ("Poly feed stale", ">3s without a message"),
+        BreakerReason::PolymarketFeedDisconnected => ("Poly WS down", "disconnected or resyncing"),
+        BreakerReason::BinanceFeedStale => ("Binance feed stale", ">2s without a message"),
+        BreakerReason::BinanceFeedDisconnected => ("Binance WS down", "disconnected or resyncing"),
+        BreakerReason::ClockDriftExceeded => {
+            ("Clock drift >1s", "host clock offset beyond 1s tolerance")
+        }
+        BreakerReason::TickSizeChangeFreeze => (
+            "Tick size freeze",
+            "tick size changed; awaiting pricing sync",
+        ),
+        BreakerReason::SupervisorKillSwitch => {
+            ("Kill-switch engaged", "supervisor kill-switch tripped")
+        }
+    }
+}
+
 fn format_breaker_line(t: Theme, now_ms: u64, tau_secs: u64, status: BreakerStatus) -> String {
     let utc = format_utc_hms(now_ms);
-    let (state, reason) = match status {
-        BreakerStatus::ArmActive => ("Armed", "all risk gates healthy".to_string()),
+    let (state_styled, reason) = match status {
+        BreakerStatus::ArmActive => (t.green("Armed"), "all risk gates healthy"),
         BreakerStatus::Tripped { reason } => {
-            ("Quoting halted", breaker_reason_text(reason).to_string())
+            let (tag, detail) = breaker_trip_columns(reason);
+            (t.bold_red(tag), detail)
         }
     };
     format!(
         "{}{} {} {}",
         row_prefix(t, &utc, tau_secs, Some(Badge::Breaker), None, None),
-        theme::pad_visible_right(&t.bold(state), STATUS_WIDTH),
+        theme::pad_visible_right(&state_styled, STATUS_WIDTH),
         t.bar(),
-        t.gray(&reason),
+        t.gray(reason),
     )
 }
 
@@ -1613,7 +2292,7 @@ fn format_fill_line(
     let utc = format_utc_hms(now_ms);
     let leg = match fill.outcome {
         Outcome::Up => t.bold_green("UP"),
-        Outcome::Down => t.bold_cyan("DN"),
+        Outcome::Down => t.bold_red("DN"),
     };
     let side = match fill.side {
         OrderSide::Buy => t.bold_green("BUY"),
@@ -1629,8 +2308,26 @@ fn format_fill_line(
     let notional = format!("${}", fmt_usd_grouped(notional_micro as f64 / 1_000_000.0));
     let net_delta = i128::from(q_up.0) - i128::from(q_dn.0);
     let bar = t.bar();
+    let action_cell = format!(
+        "#{} {side} {leg} {} @ {}",
+        fill.sim_id,
+        fmt_shares_3dp(fill.filled_shares),
+        Theme::fmt_cents(Some(fill.price)),
+    );
+    let notional_cell = format!("{} {}", t.muted("Notional:"), t.bold(&notional));
+    let holding_cell = format!(
+        "{} {}/{} (Δ{})",
+        t.muted("Holding:"),
+        fmt_shares_2dp(q_up.0),
+        fmt_shares_2dp(q_dn.0),
+        fmt_signed_shares_2dp(net_delta),
+    );
+    let pnl_cell = format!("{} {}", t.muted("P&L:"), t.fmt_pnl(realized_pnl_micro));
+    const EXEC_COL1_WIDTH: usize = 26;
+    const EXEC_COL2_WIDTH: usize = 25;
+    const FILL_HOLDING_WIDTH: usize = 24;
     format!(
-        "{}#{} {} {} {} @ {} {bar} {} {} {bar} Inv {}/{} (Δ{}) {bar} {} {}",
+        "{}{} {bar} {} {bar} {} {bar} {pnl_cell}",
         row_prefix(
             t,
             &utc,
@@ -1639,18 +2336,9 @@ fn format_fill_line(
             Some(MidColumn::Badge(liquidity)),
             Some(tier)
         ),
-        fill.sim_id,
-        leg,
-        side,
-        fmt_shares_3dp(fill.filled_shares),
-        Theme::fmt_cents(Some(fill.price)),
-        t.muted("Notional"),
-        t.bold(&notional),
-        fmt_shares_2dp(q_up.0),
-        fmt_shares_2dp(q_dn.0),
-        fmt_signed_shares_2dp(net_delta),
-        t.muted("PnL"),
-        t.fmt_pnl(realized_pnl_micro),
+        theme::pad_visible_right(&action_cell, EXEC_COL1_WIDTH),
+        theme::pad_visible_right(&notional_cell, EXEC_COL2_WIDTH),
+        theme::pad_visible_right(&holding_cell, FILL_HOLDING_WIDTH),
     )
 }
 
@@ -1662,11 +2350,56 @@ pub(crate) fn print_lifecycle_merge(
     merge: &MergeEvent,
     total_merged: SharesMicro,
 ) {
-    let t = theme::current();
+    println!(
+        "{}",
+        format_merge_line(
+            theme::current(),
+            now_ms,
+            tau_secs,
+            phase,
+            tier,
+            merge,
+            total_merged,
+        )
+    );
+}
+
+fn format_merge_line(
+    t: Theme,
+    now_ms: u64,
+    tau_secs: u64,
+    phase: Option<EpochPhase>,
+    tier: RiskTier,
+    merge: &MergeEvent,
+    total_merged: SharesMicro,
+) -> String {
     let utc = format_utc_hms(now_ms);
     let bar = t.bar();
-    println!(
-        "{}Pairs {} {bar} Cost {} (UP {} {} DN {}) {bar} PnL {} {bar} Total {}",
+    let pairs_cell = format!("{} Pairs", fmt_shares_2dp(merge.merged_pairs.0));
+    let legs_cell = format!(
+        "{} @ {} + {} @ {}",
+        t.bold_green("UP"),
+        Theme::fmt_cents(Some(merge.avg_cost_up)),
+        t.bold_red("DN"),
+        Theme::fmt_cents(Some(merge.avg_cost_dn)),
+    );
+    let cost_cell = format!(
+        "{} {}",
+        t.muted("Cost:"),
+        Theme::fmt_cents(Some(merge.pair_cost))
+    );
+    let total_cell = format!("{} {}", t.muted("Total:"), fmt_shares_2dp(total_merged.0));
+    let pnl_cell = format!(
+        "{} {}",
+        t.muted("P&L:"),
+        t.fmt_pnl(merge.realized_gain_micro)
+    );
+    const EXEC_COL1_WIDTH: usize = 26;
+    const EXEC_COL2_WIDTH: usize = 25;
+    const MERGE_COST_WIDTH: usize = 11;
+    const MERGE_TOTAL_WIDTH: usize = 10;
+    format!(
+        "{}{} {bar} {} {bar} {} {bar} {} {bar} {pnl_cell}",
         row_prefix(
             t,
             &utc,
@@ -1675,14 +2408,11 @@ pub(crate) fn print_lifecycle_merge(
             phase.map(MidColumn::Phase),
             Some(tier),
         ),
-        fmt_shares_2dp(merge.merged_pairs.0),
-        Theme::fmt_cents(Some(merge.pair_cost)),
-        Theme::fmt_cents(Some(merge.avg_cost_up)),
-        t.dot(),
-        Theme::fmt_cents(Some(merge.avg_cost_dn)),
-        t.fmt_pnl(merge.realized_gain_micro),
-        fmt_shares_2dp(total_merged.0),
-    );
+        theme::pad_visible_right(&pairs_cell, EXEC_COL1_WIDTH),
+        theme::pad_visible_right(&legs_cell, EXEC_COL2_WIDTH),
+        theme::pad_visible_right(&cost_cell, MERGE_COST_WIDTH),
+        theme::pad_visible_right(&total_cell, MERGE_TOTAL_WIDTH),
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1697,26 +2427,67 @@ pub(crate) fn print_lifecycle_flatten(
     fee: MicroUsdc,
     reason: &str,
 ) {
-    let t = theme::current();
+    println!(
+        "{}",
+        format_flatten_line(
+            theme::current(),
+            now_ms,
+            tau_secs,
+            tier,
+            outcome,
+            side,
+            price,
+            size,
+            fee,
+            reason,
+        )
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn format_flatten_line(
+    t: Theme,
+    now_ms: u64,
+    tau_secs: u64,
+    tier: RiskTier,
+    outcome: Outcome,
+    side: OrderSide,
+    price: MicroUsdc,
+    size: SharesMicro,
+    fee: MicroUsdc,
+    reason: &str,
+) -> String {
     let utc = format_utc_hms(now_ms);
     let leg = match outcome {
         Outcome::Up => t.bold_green("UP"),
         Outcome::Down => t.bold_red("DN"),
     };
+    let side_styled = match side {
+        OrderSide::Buy => t.bold_green(side.as_str()),
+        OrderSide::Sell => t.bold_red(side.as_str()),
+    };
     let leg_action = format!(
-        "{leg} {} {} @ {}",
-        side.as_str(),
+        "{side_styled} {leg} {} @ {}",
         fmt_shares_3dp(size),
         Theme::fmt_cents(Some(price))
     );
-    let bar = t.bar();
-    println!(
-        "{}{} {bar} Fee ${:.2} {bar} {}",
-        row_prefix(t, &utc, tau_secs, Some(Badge::Flatten), None, Some(tier)),
-        theme::pad_visible_right(&leg_action, LEG_WIDTH),
-        fee.0 as f64 / MICRO_SCALE as f64,
-        t.gray(reason),
+    let fee_cell = format!(
+        "{} {}",
+        t.muted("Fee:"),
+        t.bold(&format!("${:.2}", fee.0 as f64 / MICRO_SCALE as f64))
     );
+    let bar = t.bar();
+    const EXEC_COL1_WIDTH: usize = 26;
+    const EXEC_COL2_WIDTH: usize = 25;
+    let head = format!(
+        "{}{} {bar} {} {bar} ",
+        row_prefix(t, &utc, tau_secs, Some(Badge::Flatten), None, Some(tier)),
+        theme::pad_visible_right(&leg_action, EXEC_COL1_WIDTH),
+        theme::pad_visible_right(&fee_cell, EXEC_COL2_WIDTH),
+    );
+    let room = TERMINAL_WIDTH.saturating_sub(theme::visible_width(&head));
+    let reason_clamped = truncate_to_width(t, reason, room);
+    format!("{head}{}", t.gray(&reason_clamped))
 }
 
 pub(crate) fn print_epoch_rollover(
@@ -1749,7 +2520,7 @@ fn format_epoch_rollover_block(
     total_realized_pnl_micro: i64,
 ) -> String {
     let bar = t.bar();
-    let label = epoch_label(t, t.epoch_icon(true), "EPOCH ROLLOVER");
+    let label = epoch_label(t, "EPOCH ROLLOVER");
     let next = match next_slug {
         Some(next) => short_epoch_transition(t, expired_slug, next),
         None => format!(
@@ -1828,8 +2599,36 @@ fn summary_row(t: Theme, cells: &[(&str, &str)]) -> String {
     format!("    {body}")
 }
 
-fn signed_bps(bps: f64) -> String {
-    format!("{bps:+.1}bp")
+fn fmt_markout_usd(t: Theme, samples: u64, avg_micro: Option<f64>) -> String {
+    let (Some(avg), true) = (avg_micro, samples > 0) else {
+        return t.muted("n/a");
+    };
+    let usd = avg / MICRO_SCALE as f64;
+    let sign = if usd < 0.0 { "-" } else { "+" };
+    let abs_usd = usd.abs();
+    let raw = format!("{sign}${abs_usd:.4}/sh");
+    if usd > 0.0 {
+        t.green(&raw)
+    } else if usd < 0.0 {
+        t.red(&raw)
+    } else {
+        t.muted(&raw)
+    }
+}
+
+fn fmt_fill_ratio_cell(t: Theme, stats: &LifecycleReportStats) -> String {
+    if stats.posted_shares_micro > 0 {
+        let pct = (stats.filled_shares_micro as f64 / stats.posted_shares_micro as f64) * 100.0;
+        format!(
+            "{pct:.1}% ({}/{}sh)",
+            fmt_shares_2dp(stats.filled_shares_micro),
+            fmt_shares_2dp(stats.posted_shares_micro)
+        )
+    } else if stats.fill_ratio > 0.0 {
+        format!("{:.1}%", stats.fill_ratio * 100.0)
+    } else {
+        t.muted("n/a")
+    }
 }
 
 fn format_lifecycle_summary(
@@ -1842,50 +2641,37 @@ fn format_lifecycle_summary(
     let net_pnl_micro = stats
         .realized_pnl_micro
         .saturating_add(stats.unrealized_pnl_micro);
-    let rule = t.epoch_rule();
-    let mut out = String::new();
+    let mut out = format_section_banner(
+        t,
+        "LIFECYCLE SUMMARY",
+        Some("execution, P&L, inventory/risk, candidate gate and latency totals"),
+    );
 
-    out.push_str(&rule);
-    out.push('\n');
-    out.push_str(&format!(
-        "  {} {} {}",
-        t.bold_cyan("■ LIFECYCLE SUMMARY"),
-        t.muted("│"),
-        t.gray("execution, risk and telemetry totals for this run")
-    ));
-    out.push('\n');
-    out.push_str(&rule);
-
-    // Execution & fills
-    let ticks = fmt_count(stats.ticks_evaluated as u64);
-    let phases = fmt_count(stats.phase_transitions as u64);
+    // 1. EXECUTION
     let submitted = fmt_count(stats.orders_submitted as u64);
     let replaced = fmt_count(stats.orders_replaced as u64);
     let canceled = fmt_count(stats.orders_canceled as u64);
-    let held = fmt_count(stats.orders_held as u64);
     let fills = fmt_count(stats.fills_count);
     let merges = fmt_count(stats.merges_count);
-    let pairs = fmt_shares_2dp(stats.total_pairs_merged.0);
-    let epochs = fmt_count(stats.epochs_completed as u64);
-    let rollovers = fmt_count(stats.epoch_rollovers as u64);
+    let pairs = format!("{}sh", fmt_shares_2dp(stats.total_pairs_merged.0));
+    let fill_ratio = fmt_fill_ratio_cell(t, stats);
+    let held = fmt_count(stats.orders_held as u64);
     let rpm = fmt_count(stats.rpm_60s as u64);
-    push_summary_section(&mut out, t, "EXECUTION & FILLS");
-    push_summary_row(
-        &mut out,
-        t,
-        &[
-            ("Ticks", &ticks),
-            ("Phase shifts", &phases),
-            ("Orders", &submitted),
-        ],
+    let ticks = fmt_count(stats.ticks_evaluated as u64);
+    let phases = fmt_count(stats.phase_transitions as u64);
+    let epochs_roll = format!(
+        "{} / {}",
+        fmt_count(stats.epochs_completed as u64),
+        fmt_count(stats.epoch_rollovers as u64)
     );
+    push_summary_section(&mut out, t, "EXECUTION");
     push_summary_row(
         &mut out,
         t,
         &[
+            ("New orders", &submitted),
             ("Replaced", &replaced),
             ("Canceled", &canceled),
-            ("Held (FIFO)", &held),
         ],
     );
     push_summary_row(
@@ -1901,30 +2687,168 @@ fn format_lifecycle_summary(
         &mut out,
         t,
         &[
-            ("Epochs", &epochs),
-            ("Rollovers", &rollovers),
-            ("RPM (60s)", &rpm),
+            ("Fill ratio (F/P)", &fill_ratio),
+            ("Hold leg-ticks", &held),
+            ("Requotes last 60s", &rpm),
         ],
     );
-
-    // Inventory & PnL
-    let q_up = fmt_shares_2dp(stats.final_q_up.0);
-    let q_dn = fmt_shares_2dp(stats.final_q_dn.0);
-    let net_delta = fmt_signed_shares_2dp(i128::from(stats.resolved_net_delta_micro()));
-    let realized = t.fmt_pnl(stats.realized_pnl_micro);
-    let unrealized = t.fmt_pnl(stats.unrealized_pnl_micro);
-    let net_pnl = t.fmt_pnl(net_pnl_micro);
-    let net_pnl_3pct = t.fmt_pnl(net_pnl_micro.saturating_add(stats.estimated_rebate_micro as i64));
-    let settlement = t.fmt_pnl(stats.settlement_pnl_micro);
-    let fees = format!("${:.2}", stats.fees_paid_micro as f64 / MICRO_SCALE as f64);
-    let rebate = format!(
-        "${:.2}",
-        stats.estimated_rebate_micro as f64 / MICRO_SCALE as f64
+    push_summary_row(
+        &mut out,
+        t,
+        &[
+            ("Ticks", &ticks),
+            ("Phase shifts", &phases),
+            ("Epochs / Roll", &epochs_roll),
+        ],
     );
-    let fill_ratio = format!("{:.1}%", stats.fill_ratio * 100.0);
-    let markout_1s = signed_bps(stats.markout_1s_bps);
-    let markout_5s = signed_bps(stats.markout_5s_bps);
-    push_summary_section(&mut out, t, "INVENTORY & PNL");
+    out.push('\n');
+    out.push_str(&format!(
+        "    {}",
+        t.gray("Hold leg-ticks = per-leg 100ms ticks a resting bid was kept unchanged. Requotes last 60s = cancel/replace count in final 60s.")
+    ));
+
+    // 2. PNL
+    let na = t.muted("n/a");
+    let merge_pnl = if stats.ledger_accounting_available {
+        t.fmt_pnl(stats.total_merge_gain_micro)
+    } else {
+        na.clone()
+    };
+    let settlement = if stats.ledger_accounting_available {
+        t.fmt_pnl(stats.settlement_pnl_micro)
+    } else {
+        na.clone()
+    };
+    let realized = if stats.ledger_accounting_available {
+        t.fmt_pnl(stats.realized_pnl_micro)
+    } else {
+        na.clone()
+    };
+    let unrealized = if stats.ledger_accounting_available {
+        t.fmt_pnl(stats.unrealized_pnl_micro)
+    } else {
+        na.clone()
+    };
+    let net_pnl = if stats.ledger_accounting_available {
+        t.fmt_pnl(net_pnl_micro)
+    } else {
+        na.clone()
+    };
+    let net_pnl_3pct = if stats.ledger_accounting_available {
+        t.fmt_pnl(net_pnl_micro.saturating_add(stats.estimated_rebate_micro as i64))
+    } else {
+        na.clone()
+    };
+    let fees = if stats.ledger_accounting_available {
+        fmt_usd_full(stats.fees_paid_micro)
+    } else {
+        na.clone()
+    };
+    let rebate = if stats.ledger_accounting_available {
+        fmt_usd_full(stats.estimated_rebate_micro)
+    } else {
+        na.clone()
+    };
+    let markout_1s = if stats.ledger_accounting_available {
+        fmt_markout_usd(t, stats.markout_1s_samples, stats.markout_1s_micro)
+    } else {
+        na.clone()
+    };
+    let markout_5s = if stats.ledger_accounting_available {
+        fmt_markout_usd(t, stats.markout_5s_samples, stats.markout_5s_micro)
+    } else {
+        na.clone()
+    };
+    push_summary_section(&mut out, t, "P&L");
+    push_summary_row(
+        &mut out,
+        t,
+        &[
+            ("Merge P&L", &merge_pnl),
+            ("Settlement P&L", &settlement),
+            ("Realized P&L", &realized),
+        ],
+    );
+    push_summary_row(
+        &mut out,
+        t,
+        &[
+            ("Unrealized (MTM)", &unrealized),
+            ("Net P&L (no reb)", &net_pnl),
+            ("Net + est rebate", &net_pnl_3pct),
+        ],
+    );
+    push_summary_row(
+        &mut out,
+        t,
+        &[
+            ("Taker fees", &fees),
+            ("Maker rebate est", &rebate),
+            ("Markout 1s", &markout_1s),
+        ],
+    );
+    push_summary_row(&mut out, t, &[("Markout 5s", &markout_5s)]);
+    if stats.ledger_accounting_available {
+        out.push('\n');
+        out.push_str(&format!(
+            "    {}\n    {}\n    {}",
+            t.gray("Realized = merge + settlement + flatten-sell close P&L - taker fees. Merge and settlement P&L exclude fees."),
+            t.gray("Net (no reb) = realized + unrealized (MTM at book mid). Maker fills pay $0 fee. Taker fees come only from FAK flattens."),
+            t.gray("Maker rebate est = 3% Tier-1 rebate share x fee rate x maker wV (sh*p*(1-p)). Not booked in realized or net."),
+        ));
+    }
+
+    // 3. INVENTORY & RISK
+    let q_up = format!("{}sh", fmt_shares_2dp(stats.final_q_up.0));
+    let q_dn = format!("{}sh", fmt_shares_2dp(stats.final_q_dn.0));
+    let net_delta = format!(
+        "{}sh",
+        fmt_signed_shares_2dp(i128::from(stats.resolved_net_delta_micro()))
+    );
+    let stranded_sh = if stats.ledger_accounting_available {
+        format!("{}sh", fmt_shares_2dp(stats.residual_stranded_shares_micro))
+    } else {
+        na.clone()
+    };
+    let dust_sh = if stats.ledger_accounting_available {
+        format!("{}sh", fmt_shares_2dp(stats.residual_dust_shares_micro))
+    } else {
+        na.clone()
+    };
+    let residual_dust = fmt_count(stats.residual_dust_ticks as u64);
+    let flatten_attempts = fmt_count(stats.flatten_attempts as u64);
+    let flattens_raw = fmt_count(stats.flattens_executed as u64);
+    let flattens = if stats.flattens_executed > 0 {
+        t.yellow(&flattens_raw)
+    } else {
+        t.muted(&flattens_raw)
+    };
+    let flatten_failures_raw = fmt_count(stats.flatten_failures as u64);
+    let flatten_failures = if stats.flatten_failures > 0 {
+        t.bold_red(&flatten_failures_raw)
+    } else {
+        t.muted(&flatten_failures_raw)
+    };
+    let flatten_unavail = fmt_count(stats.flatten_unavailable_ticks as u64);
+    let breakers_raw = fmt_count(stats.breaker_trips as u64);
+    let breakers = if stats.breaker_trips > 0 {
+        t.bold_red(&breakers_raw)
+    } else {
+        t.muted(&breakers_raw)
+    };
+    let feed_stale = fmt_count(stats.feed_stale_trips as u64);
+    let disconnects = fmt_count(stats.feed_disconnect_events as u64);
+    let out_of_order = fmt_count(stats.out_of_order_events);
+    let windows = if stats.windows_total > 0 {
+        format!(
+            "{}/{}",
+            fmt_count(stats.windows_complete as u64),
+            fmt_count(stats.windows_total as u64)
+        )
+    } else {
+        na.clone()
+    };
+    push_summary_section(&mut out, t, "INVENTORY & RISK");
     push_summary_row(
         &mut out,
         t,
@@ -1938,76 +2862,81 @@ fn format_lifecycle_summary(
         &mut out,
         t,
         &[
-            ("Realized", &realized),
-            ("Unrealized", &unrealized),
-            ("Net (0% reb)", &net_pnl),
-        ],
-    );
-    push_summary_row(
-        &mut out,
-        t,
-        &[
-            ("Settlement", &settlement),
-            ("Fees paid", &fees),
-            ("Rebate (3%)", &rebate),
-        ],
-    );
-    push_summary_row(
-        &mut out,
-        t,
-        &[
-            ("Net (+3% reb)", &net_pnl_3pct),
-            ("Markout 1s", &markout_1s),
-            ("Markout 5s", &markout_5s),
-        ],
-    );
-    push_summary_row(
-        &mut out,
-        t,
-        &[("Fill ratio", &fill_ratio), ("", ""), ("", "")],
-    );
-
-    // Risk & breakers
-    let breakers_raw = fmt_count(stats.breaker_trips as u64);
-    let breakers = if stats.breaker_trips > 0 {
-        t.bold_red(&breakers_raw)
-    } else {
-        t.muted(&breakers_raw)
-    };
-    let flattens_raw = fmt_count(stats.flattens_executed as u64);
-    let flattens = if stats.flattens_executed > 0 {
-        t.yellow(&flattens_raw)
-    } else {
-        t.muted(&flattens_raw)
-    };
-    let flatten_attempts = fmt_count(stats.flatten_attempts as u64);
-    let flatten_unavail = fmt_count(stats.flatten_unavailable_ticks as u64);
-    let residual_dust = fmt_count(stats.residual_dust_ticks as u64);
-    push_summary_section(&mut out, t, "RISK & BREAKERS");
-    push_summary_row(
-        &mut out,
-        t,
-        &[
-            ("Breakers", &breakers),
-            ("Flattens", &flattens),
-            ("Flat attempts", &flatten_attempts),
-        ],
-    );
-    push_summary_row(
-        &mut out,
-        t,
-        &[
-            ("Flat unavail", &flatten_unavail),
+            ("Stranded sh", &stranded_sh),
+            ("Dust sh", &dust_sh),
             ("Dust ticks", &residual_dust),
-            ("", ""),
+        ],
+    );
+    push_summary_row(
+        &mut out,
+        t,
+        &[
+            ("Flatten attempts", &flatten_attempts),
+            ("Flattens filled", &flattens),
+            ("Flatten failures", &flatten_failures),
+        ],
+    );
+    push_summary_row(
+        &mut out,
+        t,
+        &[
+            ("Flatten unavail", &flatten_unavail),
+            ("Breaker ticks", &breakers),
+            ("Feed stale", &feed_stale),
+        ],
+    );
+    push_summary_row(
+        &mut out,
+        t,
+        &[
+            ("Disconnects", &disconnects),
+            ("Out-of-order", &out_of_order),
+            ("Windows cmpl/all", &windows),
         ],
     );
 
+    // 4. CANDIDATE GATE
+    let gate_title = match (stats.entry_gate_enabled, stats.entry_gate_mode) {
+        (true, Some(mode)) => format!("CANDIDATE GATE ({mode})"),
+        (true, None) => "CANDIDATE GATE".to_string(),
+        (false, _) => "CANDIDATE GATE (disabled)".to_string(),
+    };
+    push_summary_section(&mut out, t, &gate_title);
+    if stats.entry_gate_enabled {
+        let evals = fmt_count(stats.entry_gate_evals as u64);
+        let acts = fmt_count(stats.entry_gate_activations as u64);
+        let supprs = fmt_count(stats.entry_gate_suppressions as u64);
+        let cancels = fmt_count(stats.entry_gate_cancels as u64);
+        push_summary_row(
+            &mut out,
+            t,
+            &[
+                ("Evaluations", &evals),
+                ("Activations", &acts),
+                ("Entry suppr", &supprs),
+            ],
+        );
+        push_summary_row(&mut out, t, &[("Resting cancels", &cancels)]);
+    } else {
+        push_summary_row(
+            &mut out,
+            t,
+            &[
+                ("Evaluations", &na),
+                ("Activations", &na),
+                ("Entry suppr", &na),
+            ],
+        );
+        push_summary_row(&mut out, t, &[("Resting cancels", &na)]);
+    }
+
+    // 5. LATENCY
+    let unit = if t.box_drawing() { "µs" } else { "us" };
     out.push_str("\n\n");
     out.push_str(&format!(
         "  {} {}\n",
-        t.bold_cyan("COMPUTE LATENCY HDR"),
-        t.gray("(microseconds; P99 vs budget)")
+        t.bold_cyan("LATENCY"),
+        t.gray(&format!("(all values in {unit}; P99 colored vs target)"))
     ));
     out.push_str(&format_latency_table(
         t,
@@ -2032,7 +2961,7 @@ fn format_latency_table(t: Theme, rows: &[(&str, &LatencySummary, u64)]) -> Stri
     };
 
     let border = |left: &str, mid: &str, right: &str| {
-        let mut line = String::from("  ");
+        let mut line = String::from("    ");
         line.push_str(left);
         for (idx, width) in COLS.iter().enumerate() {
             line.push_str(&h.repeat(width + 2));
@@ -2041,7 +2970,7 @@ fn format_latency_table(t: Theme, rows: &[(&str, &LatencySummary, u64)]) -> Stri
         line
     };
     let row = |cells: [String; 6]| {
-        let mut line = String::from("  ");
+        let mut line = String::from("    ");
         line.push_str(v);
         for (idx, (text, width)) in cells.iter().zip(COLS).enumerate() {
             line.push(' ');
@@ -2070,14 +2999,31 @@ fn format_latency_table(t: Theme, rows: &[(&str, &LatencySummary, u64)]) -> Stri
         border(mid_left, cross, mid_right),
     ];
     for (name, lat, budget) in rows {
-        lines.push(row([
-            (*name).to_string(),
-            format!("{}", lat.p50_ns / 1_000),
-            format!("{}", lat.p95_ns / 1_000),
-            t.fmt_latency_us_width(lat.p99_ns, *budget, NUM_W),
-            format!("{}", lat.max_ns / 1_000),
-            format!("<{budget}µs"),
-        ]));
+        if lat.count == 0 {
+            lines.push(row([
+                (*name).to_string(),
+                t.muted("n/a"),
+                t.muted("n/a"),
+                t.muted("n/a"),
+                t.muted("n/a"),
+                format!("<{budget}"),
+            ]));
+        } else {
+            let p99_us = format!("{}", lat.p99_ns / 1_000);
+            let p99_styled = if lat.p99_ns > (*budget).saturating_mul(1_000) {
+                t.bold_red(&p99_us)
+            } else {
+                t.green(&p99_us)
+            };
+            lines.push(row([
+                (*name).to_string(),
+                format!("{}", lat.p50_ns / 1_000),
+                format!("{}", lat.p95_ns / 1_000),
+                p99_styled,
+                format!("{}", lat.max_ns / 1_000),
+                format!("<{budget}"),
+            ]));
+        }
     }
     lines.push(border(bot_left, cross, bot_right));
     lines.join("\n")
@@ -2403,6 +3349,7 @@ pub(crate) fn record_lifecycle_summary_jsonl(
     mono_ns: u64,
     source: &str,
     market_slug: &str,
+    candidate_id: Option<&str>,
     stats: &LifecycleReportStats,
     pricing_lat: &LatencySummary,
     risk_lat: &LatencySummary,
@@ -2418,6 +3365,7 @@ pub(crate) fn record_lifecycle_summary_jsonl(
         &LifecycleSummaryEvent {
             source,
             market_slug,
+            candidate_id,
             ticks_evaluated: stats.ticks_evaluated,
             phase_transitions: stats.phase_transitions,
             orders_submitted: stats.orders_submitted,
@@ -2426,6 +3374,7 @@ pub(crate) fn record_lifecycle_summary_jsonl(
             orders_held: stats.orders_held,
             flattens_executed: stats.flattens_executed,
             flatten_attempts: stats.flatten_attempts,
+            flatten_failures: stats.flatten_failures,
             flatten_shares_filled_micro: stats.flatten_shares_filled_micro,
             flatten_unavailable_ticks: stats.flatten_unavailable_ticks,
             residual_dust_ticks: stats.residual_dust_ticks,
@@ -2451,8 +3400,15 @@ pub(crate) fn record_lifecycle_summary_jsonl(
             epoch_rollovers: stats.epoch_rollovers,
             rpm_60s: stats.rpm_60s,
             fill_ratio: stats.fill_ratio,
+            posted_shares_micro: stats.posted_shares_micro,
+            filled_shares_micro: stats.filled_shares_micro,
             markout_1s_bps: stats.markout_1s_bps,
             markout_5s_bps: stats.markout_5s_bps,
+            markout_1s_samples: stats.markout_1s_samples,
+            markout_5s_samples: stats.markout_5s_samples,
+            markout_1s_micro: stats.markout_1s_micro,
+            markout_5s_micro: stats.markout_5s_micro,
+            ledger_accounting_available: stats.ledger_accounting_available,
             entry_gate_evals: stats.entry_gate_evals,
             entry_gate_activations: stats.entry_gate_activations,
             entry_gate_suppressions: stats.entry_gate_suppressions,
@@ -2498,6 +3454,7 @@ mod tests {
             phase: EpochPhase::ActiveQuoting,
             tier: RiskTier::Tier1Normal,
             u_e6: 120_000,
+            breaker: BreakerStatus::ArmActive,
             q_up: SharesMicro::from_raw(20 * 1_000_000),
             q_dn: SharesMicro::ZERO,
             net_delta: 20,
@@ -2508,13 +3465,14 @@ mod tests {
                 gross_margin_bps: Some(300),
             },
             suppression_ctx: None,
+            entry_gate: None,
             spot_usd: Some(90_014.0),
             strike_usd: Some(90_000.0),
             resting_bid_up: Some(MicroUsdc(500_000)),
             resting_bid_dn: Some(MicroUsdc(470_000)),
             avg_cost_up: None,
             avg_cost_dn: None,
-            net_pnl_micro: 200_000,
+            net_pnl_micro: Some(200_000),
             action_up,
             action_dn,
             cancel_all_reason: None,
@@ -2568,7 +3526,6 @@ mod tests {
         );
         assert_eq!(order.chars().count(), latency.chars().count());
         assert_eq!(order.chars().count(), heartbeat.chars().count());
-        // Compare character columns, not byte offsets: `♥` is multi-byte.
         assert_eq!(
             visible_col(&heartbeat, "[QUOTE]"),
             visible_col(&order, "[QUOTE]")
@@ -2613,7 +3570,7 @@ mod tests {
         let mut rep = LifecycleStreamReporter::new(LifecycleDisplayMode::Stream, Theme::plain());
         let heartbeat = row_with(
             rep.format_step(&sample_row(base_ms, 300, &hold, &hold)),
-            "[♥ BEAT]",
+            "[BEAT]",
         );
         let order = row_with(
             rep.format_step(&sample_row(base_ms + 100, 299, &submit_up, &hold)),
@@ -2626,7 +3583,7 @@ mod tests {
 
         let mut paused = sample_row(base_ms + 300, 297, &hold, &hold);
         paused.quote = QuoteOutput::Suppressed(SuppressionReason::WarmingUp);
-        let suppression = row_with(rep.format_step(&paused), "[SUPPR]");
+        let suppression = row_with(rep.format_step(&paused), "[PAUSE]");
         let resume = row_with(
             rep.format_step(&sample_row(base_ms + 400, 296, &hold, &hold)),
             "[RESUME]",
@@ -2656,16 +3613,16 @@ mod tests {
         let breaker = format_breaker_line(Theme::plain(), base_ms, 300, BreakerStatus::ArmActive);
 
         let rows = [
-            ("heartbeat", heartbeat.as_str(), "[♥ BEAT]"),
+            ("heartbeat", heartbeat.as_str(), "[BEAT]"),
             ("order", order.as_str(), "[ORDER]"),
             ("latency", latency.as_str(), "[LATENCY]"),
-            ("suppression", suppression.as_str(), "[SUPPR]"),
+            ("suppression", suppression.as_str(), "[PAUSE]"),
             ("resume", resume.as_str(), "[RESUME]"),
             ("fill", fill_row.as_str(), "[FILL]"),
             ("breaker", breaker.as_str(), "[BREAKER]"),
         ];
 
-        let badge_col = visible_col(heartbeat.as_str(), "[♥ BEAT]");
+        let badge_col = visible_col(heartbeat.as_str(), "[BEAT]");
         for (kind, line, badge) in rows {
             assert_eq!(
                 visible_col(line, badge),
@@ -2678,27 +3635,32 @@ mod tests {
             );
         }
 
-        // Tier cells sit in one column wherever a tier is rendered.
+        // Tier/mid-badge cells start in one shared column across heartbeat, order, pause, resume, and fill rows.
         let tier_col = visible_col(heartbeat.as_str(), "[T1]");
         assert_eq!(visible_col(order.as_str(), "[T1]"), tier_col);
         assert_eq!(visible_col(fill_row.as_str(), "[T1]"), tier_col);
 
-        // Body rows that use the leg column start their first separator at the same column.
+        // Both-leg pause rows and breaker rows keep the first separator column aligned with `[ORDER]`.
         let order_bars = bar_cols(order.as_str());
         assert!(
             !order_bars.is_empty(),
             "order row lost its separator: {order}"
         );
-        for (kind, line) in [
-            ("suppression", suppression.as_str()),
-            ("breaker", breaker.as_str()),
-        ] {
-            assert_eq!(
-                bar_cols(line)[0],
-                order_bars[0],
-                "{kind} leg column drifted"
-            );
-        }
+        assert_eq!(
+            bar_cols(breaker.as_str())[0],
+            order_bars[0],
+            "breaker column drifted"
+        );
+        // Pause/Resume reason text begins cleanly at the same column as `[ORDER]` UP leg (`order_start`).
+        let order_leg_start = visible_col(order.as_str(), "UP:");
+        assert_eq!(
+            visible_col(suppression.as_str(), "Warming up"),
+            order_leg_start
+        );
+        assert_eq!(
+            visible_col(resume.as_str(), "UP & DN active"),
+            order_leg_start
+        );
     }
 
     #[test]
@@ -2711,12 +3673,15 @@ mod tests {
         let l0 = rep.format_step(&sample_row(base_ms, 300, &hold, &hold));
         assert_eq!(l0.len(), 1);
         assert!(l0[0].contains("[QUOTE]"));
-        assert!(l0[0].contains("[♥ BEAT]"));
-        assert!(l0[0].contains("BTC +$14 (+2bp)"));
-        assert!(l0[0].contains("Bk 51/52-48/49"));
-        assert!(l0[0].contains("Q 50/47"));
-        assert!(l0[0].contains("Inv 20/0 (Δ+20)"));
-        assert!(l0[0].contains("PnL +$0.20"));
+        assert!(l0[0].contains("[BEAT]"));
+        assert!(l0[0].contains("BTC: +$14 (+0.02%)"));
+        assert!(l0[0].contains("Book: 51/52-48/49"));
+        assert!(l0[0].contains("Quote: 50/47"));
+        assert!(l0[0].contains("Holding: 20/0 (Δ+20)"));
+        assert!(l0[0].contains("P&L: +$0.20"));
+        assert!(l0[0].contains("Gate:--"));
+        assert!(l0[0].contains("Feed:OK"));
+        assert!(!l0[0].contains("bp"));
         assert!(
             l0[0].chars().count() <= TERMINAL_WIDTH,
             "heartbeat must not wrap: {} -> {}",
@@ -2769,8 +3734,8 @@ mod tests {
         suppr_row.quote = QuoteOutput::Suppressed(SuppressionReason::WarmingUp);
         let s1 = rep.format_step(&suppr_row);
         assert_eq!(s1.len(), 1);
-        assert!(s1[0].contains("[SUPPR]"));
-        assert!(s1[0].contains("Quoting paused"));
+        assert!(s1[0].contains("[PAUSE]"));
+        assert!(!s1[0].contains("Quoting paused"));
         assert!(s1[0].contains("Warming up"));
 
         suppr_row.now_ms = base_ms + 300;
@@ -2787,7 +3752,7 @@ mod tests {
         let r1 = rep.format_step(&resume_row);
         assert_eq!(r1.len(), 1);
         assert!(r1[0].contains("[RESUME]"));
-        assert!(r1[0].contains("Quoting resumed"));
+        assert!(!r1[0].contains("Quoting resumed"));
         assert!(r1[0].contains("UP & DN active"));
 
         // Order action emits immediately between heartbeats.
@@ -2804,9 +3769,10 @@ mod tests {
         let act_lines = rep.format_step(&sample_row(base_ms + 600, 299, &submit, &cancel));
         assert_eq!(act_lines.len(), 1);
         assert!(act_lines[0].contains("[ORDER]"));
-        assert!(act_lines[0].contains("UP: 20 @ 50¢"));
+        assert!(act_lines[0].contains("[MIXED]"));
+        assert!(act_lines[0].contains("UP: Submit 20 @ 50¢"));
         assert!(act_lines[0].contains("DN: Cancel"));
-        assert!(act_lines[0].contains("RiskSuppressed"));
+        assert!(act_lines[0].contains("Risk suppressed"));
 
         let replace = OrderAction::CancelAndReplace {
             outcome: Outcome::Down,
@@ -2817,10 +3783,12 @@ mod tests {
         };
         let rep_lines = rep.format_step(&sample_row(base_ms + 650, 299, &hold, &replace));
         assert_eq!(rep_lines.len(), 1);
-        assert!(rep_lines[0].contains("UP: hold @ 50¢"));
+        assert!(rep_lines[0].contains("[ORDER]"));
+        assert!(rep_lines[0].contains("[REPLACE]"));
+        assert!(rep_lines[0].contains("UP: Hold @ 50¢"));
         assert!(rep_lines[0].contains("DN: 20 @ ~47¢~"));
         assert!(rep_lines[0].contains("37¢"));
-        assert!(rep_lines[0].contains("DeadbandDrift"));
+        assert!(rep_lines[0].contains("Price drift (>deadband)"));
 
         // Paired requote tracks prior SubmitNew prices in both plain and styled modes.
         for (mode_idx, theme) in [Theme::plain(), Theme::styled()].into_iter().enumerate() {
@@ -2835,7 +3803,8 @@ mod tests {
                 price: MicroUsdc(480_000),
                 size: SharesMicro::from_raw(20 * 1_000_000),
             };
-            paired_rep.format_step(&sample_row(base_ms, 300, &sub_up, &sub_dn));
+            let sub_lines = paired_rep.format_step(&sample_row(base_ms, 300, &sub_up, &sub_dn));
+            assert!(crate::width::strip_ansi(&sub_lines[0]).contains("[SUBMIT]"));
 
             let req_up = OrderAction::CancelAndReplace {
                 outcome: Outcome::Up,
@@ -2854,15 +3823,16 @@ mod tests {
             let lines = paired_rep.format_step(&sample_row(base_ms + 100, 299, &req_up, &req_dn));
             assert_eq!(lines.len(), 1);
             if mode_idx == 0 {
+                assert!(lines[0].contains("[REPLACE]"));
                 assert!(lines[0].contains("UP: 20 @ ~50¢~"));
                 assert!(lines[0].contains("49.48¢"));
                 assert!(lines[0].contains("DN: 20 @ ~48¢~"));
                 assert!(lines[0].contains("46.52¢"));
-                assert!(lines[0].contains("DeadbandDrift"));
+                assert!(lines[0].contains("Price drift (>deadband)"));
             } else {
                 assert!(lines[0].contains("\x1b[2;9m50¢\x1b[0m"));
                 assert!(lines[0].contains("\x1b[2;9m48¢\x1b[0m"));
-                assert!(lines[0].contains("\x1b[90mDeadbandDrift\x1b[0m"));
+                assert!(lines[0].contains("\x1b[90mPrice drift (>deadband)\x1b[0m"));
             }
         }
 
@@ -2885,9 +3855,10 @@ mod tests {
         let resize_lines =
             size_only_rep.format_step(&sample_row(base_ms + 100, 299, &resize_up, &hold));
         assert_eq!(resize_lines.len(), 1);
+        assert!(resize_lines[0].contains("[REPLACE]"));
         assert!(resize_lines[0].contains("UP: 10 @ 50¢"));
-        assert!(resize_lines[0].contains("DN: hold @ 47¢"));
-        assert!(resize_lines[0].contains("ExcessiveSize"));
+        assert!(resize_lines[0].contains("DN: Hold @ 47¢"));
+        assert!(resize_lines[0].contains("Size exceeds risk cap"));
         assert!(!resize_lines[0].contains("~50¢~"));
 
         // Epoch rollover reset clears cached prior quote prices so stale prices do not leak.
@@ -2904,8 +3875,8 @@ mod tests {
         let post_reset = size_only_rep.format_step(&next_epoch_row);
         assert_eq!(post_reset.len(), 2);
         assert!(post_reset[0].contains("UP: 10 @ 48¢"));
-        assert!(post_reset[0].contains("DN: hold @ 47¢"));
-        assert!(post_reset[0].contains("ExcessiveSize"));
+        assert!(post_reset[0].contains("DN: Hold @ 47¢"));
+        assert!(post_reset[0].contains("Size exceeds risk cap"));
         assert!(!post_reset[0].contains("~"));
 
         // Latency breach emits immediately.
@@ -2929,7 +3900,7 @@ mod tests {
         assert_eq!(p1.len(), 1);
         assert_eq!(p2.len(), 1);
         assert!(!p1[0].contains('\x1b'));
-        assert!(p1[0].contains("hold"));
+        assert!(p1[0].contains("Hold"));
 
         let mut styled_raw =
             LifecycleStreamReporter::new(LifecycleDisplayMode::Raw, Theme::styled());
@@ -2975,7 +3946,7 @@ mod tests {
         let l3 = rep.format_step(&cleared_row);
         assert_eq!(l3.len(), 1);
         assert!(l3[0].contains("[RESUME]"));
-        assert!(l3[0].contains("Cancel-all cleared (was stale_feed)"));
+        assert!(l3[0].contains("Cancel-all cleared (was stale feed)"));
 
         // Repeated None stays silent.
         assert!(
@@ -3037,7 +4008,7 @@ mod tests {
         row1.best_ask_dn = Some(MicroUsdc(790_000));
         row1.resting_bid_up = Some(MicroUsdc(210_000));
         row1.resting_bid_dn = Some(MicroUsdc(740_000));
-        row1.net_pnl_micro = 157_800;
+        row1.net_pnl_micro = Some(157_800);
 
         let mut row2 = sample_row(base_ms + 5_000, 173, &hold, &hold);
         row2.phase = EpochPhase::PreExpiryLockout;
@@ -3053,7 +4024,7 @@ mod tests {
         row2.q_up = SharesMicro::ZERO;
         row2.q_dn = SharesMicro::from_raw(1_500_000);
         row2.net_delta = -1;
-        row2.net_pnl_micro = -202_800;
+        row2.net_pnl_micro = Some(-202_800);
 
         let mut row3 = sample_row(base_ms + 10_000, 28, &hold, &hold);
         row3.phase = EpochPhase::MandatoryFlatten;
@@ -3069,7 +4040,7 @@ mod tests {
         row3.q_up = SharesMicro::from_raw(20_250_000);
         row3.q_dn = SharesMicro::from_raw(10_500_000);
         row3.net_delta = 9;
-        row3.net_pnl_micro = 0;
+        row3.net_pnl_micro = Some(0);
 
         let mut row4 = sample_row(base_ms + 15_000, 5, &hold, &hold);
         row4.phase = EpochPhase::TerminalLockout;
@@ -3081,7 +4052,7 @@ mod tests {
         row4.q_up = SharesMicro::ZERO;
         row4.q_dn = SharesMicro::ZERO;
         row4.net_delta = 0;
-        row4.net_pnl_micro = 1_234_567;
+        row4.net_pnl_micro = Some(1_234_567);
 
         let mut row5 = sample_row(base_ms + 20_000, 140, &hold, &hold);
         row5.u_e6 = 200_000;
@@ -3095,7 +4066,7 @@ mod tests {
         row5.q_up = SharesMicro::from_raw(1_000_250_000);
         row5.q_dn = SharesMicro::ZERO;
         row5.net_delta = 1_000;
-        row5.net_pnl_micro = 0;
+        row5.net_pnl_micro = Some(0);
 
         let pipe_cols = |line: &str| -> Vec<usize> {
             crate::width::strip_ansi(line)
@@ -3122,26 +4093,26 @@ mod tests {
                 .collect();
 
             let stripped_r2 = crate::width::strip_ansi(&lines[1]);
-            assert!(stripped_r2.contains("Inv 0/1.5"));
-            assert!(stripped_r2.contains("Bk --/1"));
+            assert!(stripped_r2.contains("Holding: 0/1.5"));
+            assert!(stripped_r2.contains("Book: --/1"));
             assert!(stripped_r2.contains("99/--"));
-            assert!(stripped_r2.contains("Q --/78"));
+            assert!(stripped_r2.contains("Quote: --/78"));
 
             let stripped_r3 = crate::width::strip_ansi(&lines[2]);
-            assert!(stripped_r3.contains("Inv 20.25/10.5"));
+            assert!(stripped_r3.contains("Holding: 20.25/10.5"));
 
             let stripped_r4 = crate::width::strip_ansi(&lines[3]);
-            assert!(stripped_r4.contains("Inv 0/0"));
-            assert!(stripped_r4.contains("Q 50/50"));
+            assert!(stripped_r4.contains("Holding: 0/0"));
+            assert!(stripped_r4.contains("Quote: 50/50"));
 
             let stripped_r5 = crate::width::strip_ansi(&lines[4]);
-            assert!(stripped_r5.contains("Bk 47/50"));
+            assert!(stripped_r5.contains("Book: 47/50"));
             assert!(stripped_r5.contains("47/50"));
-            assert!(stripped_r5.contains("Q 50/47"));
-            assert!(stripped_r5.contains("Inv 1000.25/0"));
+            assert!(stripped_r5.contains("Quote: 50/47"));
+            assert!(stripped_r5.contains("Holding: 1000.25/0"));
 
             let beat_col = lines[0]
-                .find("[♥ BEAT]")
+                .find("[BEAT]")
                 .map(|i| lines[0][..i].chars().count());
             for (idx, line) in lines.iter().enumerate() {
                 let plain = crate::width::strip_ansi(line);
@@ -3156,7 +4127,7 @@ mod tests {
                     plain.chars().count()
                 );
                 assert_eq!(
-                    line.find("[♥ BEAT]").map(|i| line[..i].chars().count()),
+                    line.find("[BEAT]").map(|i| line[..i].chars().count()),
                     beat_col,
                     "row {idx} event column drifted: {plain}"
                 );
@@ -3172,12 +4143,12 @@ mod tests {
         // Tick 0: heartbeat only; the throttle window is seeded here.
         let first = rep.format_step(&sample_row(base_ms, 300, &hold, &hold));
         assert_eq!(first.len(), 1);
-        assert!(first[0].contains("[♥ BEAT]"));
+        assert!(first[0].contains("[BEAT]"));
 
         // +5s: heartbeat only, nominal latency stays quiet.
         let mid = rep.format_step(&sample_row(base_ms + 5_000, 295, &hold, &hold));
         assert_eq!(mid.len(), 1);
-        assert!(mid[0].contains("[♥ BEAT]"));
+        assert!(mid[0].contains("[BEAT]"));
 
         // +10s: periodic health check returns.
         let periodic = rep.format_step(&sample_row(base_ms + 10_000, 290, &hold, &hold));
@@ -3247,7 +4218,8 @@ mod tests {
                     "suppression wraps: {line}"
                 );
             }
-            assert!(crate::width::strip_ansi(&suppr_lines[0]).contains("Quoting paused"));
+            assert!(crate::width::strip_ansi(&suppr_lines[0]).contains("[PAUSE]"));
+            assert!(!crate::width::strip_ansi(&suppr_lines[0]).contains("Quoting paused"));
             assert_eq!(
                 theme::visible_width(&theme.phase_rule()),
                 crate::width::PHASE_RULE_WIDTH
@@ -3302,19 +4274,21 @@ mod tests {
             .expect("expected order line");
         let order_bars = bar_positions(order_line);
         assert!(order_bars.len() >= 2);
+        let order_leg_start = visible_col(order_line, "UP:");
 
         let mut suppr_row = sample_row(base_ms + 1_000, 212, &cancel_up, &hold);
         suppr_row.quote = QuoteOutput::Suppressed(SuppressionReason::BothLegsSuppressed);
         suppr_row.suppression_ctx = Some(ctx);
         let suppr_lines = rep.format_step(&suppr_row);
         let suppr_line = &suppr_lines[0];
-        assert!(suppr_line.contains("[SUPPR]"));
+        assert!(suppr_line.contains("[PAUSE]"));
+        assert!(!suppr_line.contains("Quoting paused"));
         assert!(suppr_line.contains("UP: 19¢ < 20¢ floor"));
         assert!(suppr_line.contains("DN: 75¢ > 60¢ cap"));
+        assert_eq!(visible_col(suppr_line, "UP:"), order_leg_start);
         let suppr_bars = bar_positions(suppr_line);
-        assert_eq!(suppr_bars.len(), 2);
+        assert_eq!(suppr_bars.len(), 1);
         assert_eq!(suppr_bars[0], order_bars[0]);
-        assert_eq!(suppr_bars[1], order_bars[1]);
 
         let mut resume_row = sample_row(base_ms + 2_000, 211, &submit_up, &hold);
         resume_row.quote = QuoteOutput::Active {
@@ -3326,9 +4300,12 @@ mod tests {
         let resume_lines = rep.format_step(&resume_row);
         let resume_line = &resume_lines[0];
         assert!(resume_line.contains("[RESUME]"));
+        assert!(!resume_line.contains("Quoting resumed"));
         assert!(resume_line.contains("UP active (DN suppressed)"));
-        let resume_bars = bar_positions(resume_line);
-        assert_eq!(resume_bars[0], order_bars[0]);
+        assert_eq!(
+            visible_col(resume_line, "UP active (DN suppressed)"),
+            order_leg_start
+        );
 
         for theme in [Theme::plain(), Theme::styled()] {
             let mut r = LifecycleStreamReporter::new(LifecycleDisplayMode::Stream, theme);
@@ -3374,8 +4351,10 @@ mod tests {
         row_cancel.resting_bid_dn = None;
         let lines = rep.format_step(&row_cancel);
         assert_eq!(lines.len(), 1);
-        assert!(lines[0].contains("UP: Cancel (20¢)"), "{}", lines[0]);
-        assert!(lines[0].contains("DN: idle"), "{}", lines[0]);
+        assert!(lines[0].contains("[ORDER]"), "{}", lines[0]);
+        assert!(lines[0].contains("[CANCEL]"), "{}", lines[0]);
+        assert!(lines[0].contains("UP: 20¢"), "{}", lines[0]);
+        assert!(lines[0].contains("DN: Idle"), "{}", lines[0]);
 
         // 2. [SUPPR] WarmingUp -> BothLegsSuppressed preserves gate + price columns
         let mut suppr_rep =
@@ -3426,8 +4405,322 @@ mod tests {
         let mut hb_row = sample_row(base_ms, 300, &hold, &hold);
         hb_row.avg_cost_up = Some(MicroUsdc(480_000));
         let hb = hb_rep.format_step(&hb_row);
-        assert!(hb[0].contains("Q 50/47 (97¢)"), "{}", hb[0]);
-        assert!(hb[0].contains("Inv 20@48¢/0 (Δ+20)"), "{}", hb[0]);
+        assert!(hb[0].contains("Quote: 50/47(97¢)"), "{}", hb[0]);
+        assert!(hb[0].contains("Holding: 20/0 (Δ+20)"), "{}", hb[0]);
+        assert!(hb[0].contains("Gate:--"), "{}", hb[0]);
+        assert!(hb[0].contains("Feed:OK"), "{}", hb[0]);
+    }
+
+    #[test]
+    fn candidate_gate_events_emit_transitions_and_disambiguate_from_risk_cancels() {
+        let hold = OrderAction::Hold;
+        let base_ms = 1_795_345_200_000_u64;
+        let mut rep = LifecycleStreamReporter::new(LifecycleDisplayMode::Stream, Theme::plain());
+
+        // Seed initial heartbeat with gate enabled & inactive.
+        let mut init_row = sample_row(base_ms, 300, &hold, &hold);
+        init_row.entry_gate = Some(EntryGateStepSnapshot {
+            mode: "admit-cancel",
+            spread_threshold_micro: 30_000,
+            flow_window_ms: 5_000,
+            is_flat: true,
+            up: EntryGateLegSnapshot::default(),
+            dn: EntryGateLegSnapshot::default(),
+        });
+        let l0 = rep.format_step(&init_row);
+        assert_eq!(l0.len(), 1);
+        assert!(l0[0].contains("Gate:OFF"), "{}", l0[0]);
+        assert!(l0[0].contains("Feed:OK"), "{}", l0[0]);
+
+        // Tick 1: UP gate activates with entry suppression.
+        let mut act_row = sample_row(base_ms + 100, 299, &hold, &hold);
+        act_row.entry_gate = Some(EntryGateStepSnapshot {
+            mode: "admit-cancel",
+            spread_threshold_micro: 30_000,
+            flow_window_ms: 5_000,
+            is_flat: true,
+            up: EntryGateLegSnapshot {
+                activated: true,
+                spread_micro: Some(30_000),
+                trailing_signed_flow_micro: 18_000_000,
+                entry_suppressed: true,
+                resting_quote_canceled: false,
+                canceled_price: None,
+            },
+            dn: EntryGateLegSnapshot::default(),
+        });
+        let l1 = rep.format_step(&act_row);
+        assert_eq!(l1.len(), 1);
+        assert!(l1[0].contains("[GATE]"), "{}", l1[0]);
+        assert!(l1[0].contains("UP Gate ON -> entry suppr"), "{}", l1[0]);
+        assert!(l1[0].contains("spread $0.03 (>=$0.03)"), "{}", l1[0]);
+        assert!(l1[0].contains("S-B +18sh/5s"), "{}", l1[0]);
+        assert!(l1[0].contains("admit-cancel"), "{}", l1[0]);
+        assert!(l1[0].chars().count() <= TERMINAL_WIDTH);
+
+        // Tick 2: Repeated unchanged active suppression stays silent.
+        act_row.now_ms = base_ms + 200;
+        assert!(rep.format_step(&act_row).is_empty());
+
+        // Tick 3: DN gate activates and cancels resting 49c quote; [ORDER] labels it Candidate gate cancel.
+        let cancel_dn = OrderAction::Cancel {
+            outcome: Outcome::Down,
+            order_id: "ord-dn".to_string(),
+            reason: CancelReason::RiskSuppressed,
+        };
+        let mut cancel_row = sample_row(base_ms + 300, 298, &hold, &cancel_dn);
+        cancel_row.resting_bid_dn = Some(MicroUsdc(490_000));
+        cancel_row.entry_gate = Some(EntryGateStepSnapshot {
+            mode: "admit-cancel",
+            spread_threshold_micro: 30_000,
+            flow_window_ms: 5_000,
+            is_flat: true,
+            up: EntryGateLegSnapshot {
+                activated: true,
+                spread_micro: Some(30_000),
+                trailing_signed_flow_micro: 18_000_000,
+                entry_suppressed: true,
+                resting_quote_canceled: false,
+                canceled_price: None,
+            },
+            dn: EntryGateLegSnapshot {
+                activated: true,
+                spread_micro: Some(40_000),
+                trailing_signed_flow_micro: 25_000_000,
+                entry_suppressed: false,
+                resting_quote_canceled: true,
+                canceled_price: Some(MicroUsdc(490_000)),
+            },
+        });
+        let l3 = rep.format_step(&cancel_row);
+        assert_eq!(l3.len(), 2);
+        assert!(l3[0].contains("[GATE]"), "{}", l3[0]);
+        assert!(l3[0].contains("DN Gate ON -> cancel 49¢"), "{}", l3[0]);
+        assert!(l3[0].contains("spread $0.04 (>=$0.03)"), "{}", l3[0]);
+        assert!(l3[0].contains("S-B +25sh/5s"), "{}", l3[0]);
+        assert!(l3[1].contains("[ORDER]"), "{}", l3[1]);
+        assert!(l3[1].contains("Candidate gate cancel"), "{}", l3[1]);
+
+        // Tick 4: Both legs deactivate -> emits Gate OFF (cleared) for UP and DN.
+        let mut off_row = sample_row(base_ms + 400, 297, &hold, &hold);
+        off_row.entry_gate = Some(EntryGateStepSnapshot {
+            mode: "admit-cancel",
+            spread_threshold_micro: 30_000,
+            flow_window_ms: 5_000,
+            is_flat: true,
+            up: EntryGateLegSnapshot {
+                activated: false,
+                spread_micro: Some(20_000),
+                trailing_signed_flow_micro: -6_000_000,
+                entry_suppressed: false,
+                resting_quote_canceled: false,
+                canceled_price: None,
+            },
+            dn: EntryGateLegSnapshot {
+                activated: false,
+                spread_micro: Some(20_000),
+                trailing_signed_flow_micro: -2_000_000,
+                entry_suppressed: false,
+                resting_quote_canceled: false,
+                canceled_price: None,
+            },
+        });
+        let l4 = rep.format_step(&off_row);
+        assert_eq!(l4.len(), 2);
+        assert!(l4[0].contains("UP Gate OFF (cleared)"), "{}", l4[0]);
+        assert!(l4[0].contains("spread $0.02 (thr $0.03)"), "{}", l4[0]);
+        assert!(l4[0].contains("S-B -6sh/5s"), "{}", l4[0]);
+        assert!(l4[1].contains("DN Gate OFF (cleared)"), "{}", l4[1]);
+
+        // Epoch reset clears gate transition history.
+        rep.reset_epoch();
+        let l5 = rep.format_step(&act_row);
+        assert!(l5.iter().any(|l| l.contains("UP Gate ON -> entry suppr")));
+    }
+
+    #[test]
+    fn heartbeat_includes_gate_feed_and_active_suppression_within_terminal_width() {
+        let hold = OrderAction::Hold;
+        let base_ms = 1_795_345_200_000_u64;
+
+        for theme in [Theme::plain(), Theme::styled()] {
+            let mut rep = LifecycleStreamReporter::new(LifecycleDisplayMode::Stream, theme);
+            let mut row = sample_row(base_ms, 240, &hold, &hold);
+            row.resting_bid_up = None;
+            row.avg_cost_up = Some(MicroUsdc(480_000));
+            row.entry_gate = Some(EntryGateStepSnapshot {
+                mode: "admit-cancel",
+                spread_threshold_micro: 30_000,
+                flow_window_ms: 5_000,
+                is_flat: true,
+                up: EntryGateLegSnapshot {
+                    activated: true,
+                    spread_micro: Some(30_000),
+                    trailing_signed_flow_micro: 15_000_000,
+                    entry_suppressed: true,
+                    resting_quote_canceled: false,
+                    canceled_price: None,
+                },
+                dn: EntryGateLegSnapshot::default(),
+            });
+            let lines = rep.format_step(&row);
+            let beat = row_with(lines, "[BEAT]");
+            let plain = crate::width::strip_ansi(&beat);
+            assert!(
+                plain.contains("Gate:ON(U)") || plain.contains("G:ON(U)"),
+                "{plain}"
+            );
+            assert!(
+                plain.contains("Feed:OK") || plain.contains("F:OK"),
+                "{plain}"
+            );
+            assert!(
+                plain.contains("Suppr:Gate(U)") || plain.contains("S:Gate(U)"),
+                "{plain}"
+            );
+            assert!(!plain.contains("bp"), "{plain}");
+            assert!(theme::visible_width(&beat) <= TERMINAL_WIDTH, "{plain}");
+
+            // Tripped breaker + None PnL + huge inventory stays bounded <= TERMINAL_WIDTH.
+            let mut tripped = sample_row(base_ms + 5_000, 120, &hold, &hold);
+            tripped.breaker = BreakerStatus::Tripped {
+                reason: BreakerReason::PolymarketFeedStale,
+            };
+            tripped.net_pnl_micro = None;
+            tripped.q_up = SharesMicro::from_raw(1_000_250_000);
+            tripped.avg_cost_up = Some(MicroUsdc(480_000));
+            let beat2 = row_with(rep.format_step(&tripped), "[BEAT]");
+            let plain2 = crate::width::strip_ansi(&beat2);
+            assert!(
+                plain2.contains("Feed:POLY-STALE") || plain2.contains("F:POLY-STALE"),
+                "{plain2}"
+            );
+            assert!(plain2.contains("n/a"), "{plain2}");
+            assert!(theme::visible_width(&beat2) <= TERMINAL_WIDTH, "{plain2}");
+        }
+    }
+
+    #[test]
+    fn header_displays_baseline_vs_candidate_identity_and_explicit_params() {
+        let base_hdr = format_lifecycle_header(
+            Theme::plain(),
+            &LifecycleHeaderInfo {
+                source_label: "Offline Replay (JSONL)",
+                replay_input: Some(Path::new("logs/captures/cap.jsonl")),
+                display: LifecycleDisplayMode::Stream,
+                verbose_latency: false,
+                candidate_gate: None,
+                candidate_id: None,
+                baseline_config_label: "defaults/env",
+                config_hash_short: Some("abcdef123456"),
+                v_max_usd: 50,
+                base_size: 20,
+                latency_ms: Some(40),
+                queue_decay: Some("Conservative"),
+                fast_forward: None,
+                fault: "None",
+                jsonl_path: Path::new("logs/lifecycle/out.jsonl"),
+            },
+        );
+        assert!(
+            base_hdr.contains("Run Mode:")
+                && base_hdr.contains("Baseline (no candidate ID, gate disabled)")
+        );
+        let base_lines: Vec<&str> = base_hdr.lines().collect();
+        assert_eq!(base_lines[0], Theme::plain().epoch_rule());
+        assert_eq!(base_lines[2], Theme::plain().epoch_rule());
+        assert!(base_lines[1].contains("POLY-AS RISK & LIFECYCLE"));
+        let run_mode_row = base_lines
+            .iter()
+            .find(|l| l.contains("Run Mode:"))
+            .expect("Run Mode row");
+        assert_eq!(run_mode_row.find("Baseline"), Some(2 + KV_LABEL_WIDTH + 1));
+        assert!(base_hdr.contains("Candidate ID:") && base_hdr.contains("not supplied"));
+        assert!(base_hdr.contains("defaults/env (sha256: abcdef123456)"));
+        assert!(base_hdr.contains("Candidate Gate:") && base_hdr.contains("disabled"));
+        assert!(base_hdr.contains("Replay Input:") && base_hdr.contains("cap.jsonl"));
+        assert!(!base_hdr.contains("cand_b_admit_cancel"));
+
+        let cand_inferred = format_lifecycle_header(
+            Theme::plain(),
+            &LifecycleHeaderInfo {
+                source_label: "Offline Replay (JSONL)",
+                replay_input: Some(Path::new("logs/captures/cap.jsonl")),
+                display: LifecycleDisplayMode::Stream,
+                verbose_latency: false,
+                candidate_gate: Some(CandidateGateHeaderConfig {
+                    mode: "admit-cancel",
+                    spread_threshold_micro: 30_000,
+                    flow_window_ms: 5_000,
+                }),
+                candidate_id: None,
+                baseline_config_label: "defaults/env",
+                config_hash_short: Some("abcdef123456"),
+                v_max_usd: 50,
+                base_size: 20,
+                latency_ms: Some(40),
+                queue_decay: Some("Conservative"),
+                fast_forward: None,
+                fault: "None",
+                jsonl_path: Path::new("logs/lifecycle/out.jsonl"),
+            },
+        );
+        assert!(
+            cand_inferred.contains("Candidate (inferred from gate flags; no --candidate-id)"),
+            "{cand_inferred}"
+        );
+        assert!(cand_inferred.contains("Candidate ID:") && cand_inferred.contains("not supplied"));
+        assert!(
+            cand_inferred.contains(
+                "enabled - spread >= $0.03 - Poly S-B flow > 0 sh over 5s - flat only (UP = DN = 0) - mode admit-cancel"
+            ),
+            "{cand_inferred}"
+        );
+        assert!(!cand_inferred.contains("cand_b_admit_cancel"));
+
+        let cand_explicit = format_lifecycle_header(
+            Theme::styled(),
+            &LifecycleHeaderInfo {
+                source_label: "Offline Replay (JSONL)",
+                replay_input: Some(Path::new("logs/captures/cap.jsonl")),
+                display: LifecycleDisplayMode::Stream,
+                verbose_latency: false,
+                candidate_gate: Some(CandidateGateHeaderConfig {
+                    mode: "admit-cancel",
+                    spread_threshold_micro: 30_000,
+                    flow_window_ms: 5_000,
+                }),
+                candidate_id: Some("cand_b_admit_cancel"),
+                baseline_config_label: "defaults/env",
+                config_hash_short: Some("abcdef123456"),
+                v_max_usd: 50,
+                base_size: 20,
+                latency_ms: Some(40),
+                queue_decay: Some("Conservative"),
+                fast_forward: None,
+                fault: "None",
+                jsonl_path: Path::new("logs/lifecycle/out.jsonl"),
+            },
+        );
+        let cand_explicit_plain = crate::width::strip_ansi(&cand_explicit);
+        assert!(
+            cand_explicit_plain.contains("Candidate (explicit --candidate-id)"),
+            "{cand_explicit_plain}"
+        );
+        assert!(cand_explicit_plain.contains("cand_b_admit_cancel"));
+        assert!(
+            cand_explicit_plain.contains(
+                "enabled · spread >= $0.03 · Poly S-B flow > 0 sh over 5s · flat only (UP = DN = 0) · mode admit-cancel"
+            ),
+            "{cand_explicit_plain}"
+        );
+        for line in cand_explicit.lines() {
+            assert!(
+                theme::visible_width(line) <= TERMINAL_WIDTH,
+                "{}",
+                crate::width::strip_ansi(line)
+            );
+        }
     }
 }
 
@@ -3465,10 +4758,10 @@ mod row_grammar_tests {
         );
         assert!(row.contains("[FILL]"));
         assert!(row.contains("[MAKER]"));
-        assert!(row.contains("UP BUY 20 @ 48¢"));
-        assert!(row.contains("| Notional $9.60 |"));
-        assert!(row.contains("Inv 20/0 (Δ+20)"));
-        assert!(row.contains("| PnL +$0.00"));
+        assert!(row.contains("BUY UP 20 @ 48¢"));
+        assert!(row.contains("| Notional: $9.60"));
+        assert!(row.contains("| Holding: 20/0 (Δ+20)"));
+        assert!(row.contains("| P&L: +$0.00"));
         assert!(!row.contains('='));
         assert!(theme::visible_width(&row) <= TERMINAL_WIDTH, "{row}");
     }
@@ -3489,10 +4782,136 @@ mod row_grammar_tests {
             },
         );
         assert!(row.contains("[TAKER]"));
-        assert!(row.contains("DN SELL 20 @ 48¢"));
-        assert!(row.contains("Inv 0/1.5 (Δ-1.5)"));
-        assert!(row.contains("PnL -$0.25"));
+        assert!(row.contains("SELL DN 20 @ 48¢"));
+        assert!(row.contains("Holding: 0/1.5 (Δ-1.5)"));
+        assert!(row.contains("P&L: -$0.25"));
         assert!(theme::visible_width(&row) <= TERMINAL_WIDTH, "{row}");
+    }
+
+    #[test]
+    fn fill_merge_and_flatten_rows_align_pipe_columns() {
+        let bar_cols = |line: &str| -> Vec<usize> {
+            line.chars()
+                .enumerate()
+                .filter_map(|(i, c)| (c == '|').then_some(i))
+                .collect()
+        };
+        let f1 = format_fill_line(
+            Theme::plain(),
+            0,
+            276,
+            RiskTier::Tier1Normal,
+            FillImpact {
+                fill: &SimFill {
+                    sim_id: 14,
+                    outcome: Outcome::Up,
+                    side: OrderSide::Buy,
+                    price: MicroUsdc(480_000),
+                    filled_shares: SharesMicro::from_raw(20_000_000),
+                    fill_ts_ms: 0,
+                    is_maker: true,
+                },
+                q_up: SharesMicro::from_raw(20_000_000),
+                q_dn: SharesMicro::ZERO,
+                realized_pnl_micro: 0,
+            },
+        );
+        let f2 = format_fill_line(
+            Theme::plain(),
+            0,
+            29,
+            RiskTier::Tier3OneSided,
+            FillImpact {
+                fill: &SimFill {
+                    sim_id: 18,
+                    outcome: Outcome::Up,
+                    side: OrderSide::Sell,
+                    price: MicroUsdc(440_000),
+                    filled_shares: SharesMicro::from_raw(10_000_000),
+                    fill_ts_ms: 0,
+                    is_maker: false,
+                },
+                q_up: SharesMicro::ZERO,
+                q_dn: SharesMicro::ZERO,
+                realized_pnl_micro: 180_000,
+            },
+        );
+        assert_eq!(bar_cols(&f1), bar_cols(&f2));
+
+        let m1 = format_merge_line(
+            Theme::plain(),
+            0,
+            269,
+            Some(EpochPhase::ActiveQuoting),
+            RiskTier::Tier2ModerateSkew,
+            &MergeEvent {
+                merged_pairs: SharesMicro::from_raw(20_000_000),
+                avg_cost_up: MicroUsdc(480_000),
+                avg_cost_dn: MicroUsdc(490_000),
+                pair_cost: MicroUsdc(970_000),
+                realized_gain_micro: 600_000,
+            },
+            SharesMicro::from_raw(20_000_000),
+        );
+        let m2 = format_merge_line(
+            Theme::plain(),
+            0,
+            162,
+            Some(EpochPhase::ActiveQuoting),
+            RiskTier::Tier1Normal,
+            &MergeEvent {
+                merged_pairs: SharesMicro::from_raw(10_000_000),
+                avg_cost_up: MicroUsdc(530_000),
+                avg_cost_dn: MicroUsdc(510_000),
+                pair_cost: MicroUsdc(1_040_000),
+                realized_gain_micro: -400_000,
+            },
+            SharesMicro::from_raw(30_000_000),
+        );
+        assert!(m1.contains("20 Pairs"));
+        assert!(m1.contains("UP @ 48¢ + DN @ 49¢"));
+        assert!(m1.contains("Cost: 97¢"));
+        assert!(m1.contains("Total: 20"));
+        assert!(m1.contains("P&L: +$0.60"));
+        assert_eq!(bar_cols(&m1), bar_cols(&m2));
+
+        let fl1 = format_flatten_line(
+            Theme::plain(),
+            0,
+            29,
+            RiskTier::Tier3OneSided,
+            Outcome::Up,
+            OrderSide::Sell,
+            MicroUsdc(440_000),
+            SharesMicro::from_raw(10_000_000),
+            MicroUsdc(21_560),
+            "Mandatory flatten tau <= 30s (SELL excess UP)",
+        );
+        let fl2 = format_flatten_line(
+            Theme::plain(),
+            0,
+            27,
+            RiskTier::Tier3OneSided,
+            Outcome::Down,
+            OrderSide::Buy,
+            MicroUsdc(550_000),
+            SharesMicro::from_raw(5_000_000),
+            MicroUsdc(13_750),
+            "Mandatory flatten pair-close (BUY deficit DN)",
+        );
+        assert!(fl1.contains("SELL UP 10 @ 44¢"));
+        assert!(fl1.contains("Fee: $0.02"));
+        assert!(fl2.contains("BUY DN 5 @ 55¢"));
+        assert_eq!(bar_cols(&fl1), bar_cols(&fl2));
+        // Cross-row alignment across [FILL], [MERGE], and [FLATTEN]:
+        assert_eq!(bar_cols(&f1)[0], bar_cols(&m1)[0]);
+        assert_eq!(bar_cols(&f1)[0], bar_cols(&fl1)[0]);
+        assert_eq!(bar_cols(&f1)[1], bar_cols(&m1)[1]);
+        assert_eq!(bar_cols(&f1)[1], bar_cols(&fl1)[1]);
+        assert_eq!(bar_cols(&f1)[2], bar_cols(&m1)[3]);
+        assert!(theme::visible_width(&f1) <= TERMINAL_WIDTH);
+        assert!(theme::visible_width(&m1) <= TERMINAL_WIDTH);
+        assert!(theme::visible_width(&fl1) <= TERMINAL_WIDTH);
     }
 
     #[test]
@@ -3506,8 +4925,9 @@ mod row_grammar_tests {
             },
         );
         assert!(tripped.contains("00:00:00Z T-300s [BREAKER]"));
-        assert!(tripped.contains("Quoting halted"));
-        assert!(tripped.contains("Polymarket feed stale"));
+        assert!(tripped.contains("Poly feed stale"));
+        assert!(tripped.contains(">3s without a message"));
+        assert!(!tripped.contains("Quoting halted"), "{tripped}");
         assert!(!tripped.contains('{'), "{tripped}");
         assert!(
             theme::visible_width(&tripped) <= TERMINAL_WIDTH,
@@ -3533,7 +4953,8 @@ mod row_grammar_tests {
         assert_eq!(lines.len(), 3);
         assert!(lines[0].chars().all(|c| c == '='));
         assert!(lines[2].chars().all(|c| c == '='));
-        assert!(lines[1].contains("* EPOCH ROLLOVER"));
+        assert!(lines[1].contains("EPOCH ROLLOVER"));
+        assert!(!lines[1].contains('*'));
         assert!(lines[1].contains("btc-updown-5m-1795405200 -> 1795405500"));
         assert!(lines[1].contains("Winner: DOWN"));
         assert!(lines[1].contains("Settle: +$0.00"));
@@ -3552,7 +4973,7 @@ mod row_grammar_tests {
         assert_eq!(blines.len(), 3);
         assert!(blines[0].chars().all(|c| c == '='));
         assert!(blines[2].chars().all(|c| c == '='));
-        assert!(blines[1].contains("+ EPOCH #2"));
+        assert!(blines[1].contains("EPOCH #2"));
         assert!(blines[1].contains("Strike: $61,295.92"));
         assert!(blines[1].contains("(300s)"));
         for line in blines.iter().chain(lines.iter()) {
@@ -3586,11 +5007,14 @@ mod summary_tests {
             orders_canceled: 41,
             orders_held: 12,
             flattens_executed: 1,
+            flatten_attempts: 2,
+            flatten_failures: 1,
             phase_transitions: 3,
             breaker_trips: 2,
             fills_count: 120,
             merges_count: 58,
             total_pairs_merged: SharesMicro::from_raw(58_000_000),
+            total_merge_gain_micro: 150_000,
             realized_pnl_micro: 120_000,
             unrealized_pnl_micro: -20_000,
             settlement_pnl_micro: 50_000,
@@ -3602,8 +5026,23 @@ mod summary_tests {
             final_q_dn: SharesMicro::from_raw(18_000_000),
             rpm_60s: 4,
             fill_ratio: 0.42,
+            posted_shares_micro: 200_000_000,
+            filled_shares_micro: 84_000_000,
             markout_1s_bps: 1.2,
             markout_5s_bps: -0.4,
+            markout_1s_samples: 10,
+            markout_5s_samples: 10,
+            markout_1s_micro: Some(1_200.0),
+            markout_5s_micro: Some(-400.0),
+            ledger_accounting_available: true,
+            entry_gate_enabled: true,
+            entry_gate_mode: Some("admit-cancel"),
+            entry_gate_evals: 500,
+            entry_gate_activations: 40,
+            entry_gate_suppressions: 22,
+            entry_gate_cancels: 5,
+            windows_total: 2,
+            windows_complete: 1,
             ..Default::default()
         }
     }
@@ -3618,17 +5057,112 @@ mod summary_tests {
             &lat(9_000),
             &lat(24_000),
         );
-        assert!(block.contains("■ LIFECYCLE SUMMARY") || block.contains("LIFECYCLE SUMMARY"));
-        assert!(block.contains("EXECUTION & FILLS"));
-        assert!(block.contains("INVENTORY & PNL"));
-        assert!(block.contains("RISK & BREAKERS"));
-        assert!(block.contains("COMPUTE LATENCY HDR"));
+        assert!(block.contains("LIFECYCLE SUMMARY"));
+        assert!(!block.contains("■"));
+        assert!(block.contains("EXECUTION"));
+        assert!(block.contains("P&L"));
+        assert!(block.contains("INVENTORY & RISK"));
+        assert!(block.contains("CANDIDATE GATE (admit-cancel)"));
+        assert!(block.contains("LATENCY"));
+        assert!(block.contains("(all values in us; P99 colored vs target)"));
+        assert!(block.contains("New orders"));
+        assert!(!block.contains("Held (FIFO)"));
+        assert!(block.contains("Hold leg-ticks"));
+        assert!(block.contains("Requotes last 60s"));
+        assert!(block.contains("42.0% (84/200sh)"));
+        assert!(block.contains("Merge P&L"));
+        assert!(block.contains("Unrealized (MTM)"));
+        assert!(block.contains("Net P&L (no reb)"));
+        assert!(block.contains("Net + est rebate"));
+        assert!(block.contains("Taker fees"));
+        assert!(block.contains("Maker rebate est"));
+        assert!(block.contains("$0.0025"));
+        assert!(block.contains("Windows cmpl/all"));
+        assert!(
+            block.contains("Realized = merge + settlement + flatten-sell close P&L - taker fees.")
+        );
+        assert!(block.contains("Net (no reb) = realized + unrealized (MTM at book mid)."));
+        assert!(block.contains("Maker rebate est = 3% Tier-1 rebate share x fee rate x maker wV"));
+        assert!(block.contains("+$0.0012/sh"));
+        assert!(block.contains("-$0.0004/sh"));
+        assert!(!block.contains("bp"));
         assert!(block.contains('+') && block.contains('|'));
         assert!(!block.contains("key="));
-        assert!(!block.contains("Orders (Sub/Rep/Cxl):"));
         for line in block.lines() {
             assert!(line.chars().count() <= TERMINAL_WIDTH, "{line}");
         }
+
+        // Latency table P50..MAX cells are plain integers without us/µs suffixes.
+        let latency_section = block.split("LATENCY").nth(1).expect("LATENCY section");
+        for row_line in latency_section
+            .lines()
+            .filter(|l| l.contains("Pricing") || l.contains("Risk") || l.contains("Total"))
+        {
+            assert!(
+                !row_line.contains("us") && !row_line.contains("µs"),
+                "{row_line}"
+            );
+        }
+
+        let styled_block = format_lifecycle_summary(
+            Theme::styled(),
+            &stats,
+            &lat(12_000),
+            &lat(9_000),
+            &lat(24_000),
+        );
+        let styled_plain = crate::width::strip_ansi(&styled_block);
+        assert!(styled_plain.contains("(all values in µs; P99 colored vs target)"));
+        for line in styled_block.lines() {
+            assert!(
+                theme::visible_width(line) <= TERMINAL_WIDTH,
+                "{}",
+                crate::width::strip_ansi(line)
+            );
+        }
+    }
+
+    #[test]
+    fn summary_marks_unavailable_fields_with_na_when_disabled_or_unmeasured() {
+        let mut stats = LifecycleReportStats {
+            ticks_evaluated: 100,
+            orders_submitted: 5,
+            ledger_accounting_available: false,
+            entry_gate_enabled: false,
+            ..Default::default()
+        };
+        let empty_lat = LatencySummary {
+            count: 0,
+            zero_ns_samples: 0,
+            min_ns: 0,
+            p50_ns: 0,
+            p95_ns: 0,
+            p99_ns: 0,
+            p999_ns: 0,
+            max_ns: 0,
+        };
+        let sim_block =
+            format_lifecycle_summary(Theme::plain(), &stats, &empty_lat, &empty_lat, &empty_lat);
+        assert!(sim_block.contains("CANDIDATE GATE (disabled)"));
+        assert!(sim_block.contains("Fill ratio (F/P)                 n/a"));
+        assert!(sim_block.contains("Merge P&L                        n/a"));
+        assert!(sim_block.contains("Evaluations                      n/a"));
+        assert!(sim_block.contains("Pricing            |      n/a"));
+        assert!(!sim_block.contains("Realized = merge + settlement"));
+
+        // With ledger accounting active but zero markout samples, markouts still report n/a.
+        stats.ledger_accounting_available = true;
+        let replay_zero_markout = format_lifecycle_summary(
+            Theme::plain(),
+            &stats,
+            &lat(12_000),
+            &lat(9_000),
+            &lat(24_000),
+        );
+        assert!(replay_zero_markout.contains("Realized = merge + settlement"));
+        assert!(replay_zero_markout.contains("Markout 1s                       n/a"));
+        assert!(replay_zero_markout.contains("Markout 5s                       n/a"));
+        assert!(!replay_zero_markout.contains("bp"));
     }
 
     #[test]
@@ -3641,7 +5175,7 @@ mod summary_tests {
             &lat(9_000),
             &lat(24_000),
         );
-        assert!(block.contains("Breakers"));
+        assert!(block.contains("Breaker ticks"));
         assert!(block.contains("2"));
 
         let styled = format_lifecycle_summary(

@@ -312,6 +312,23 @@ fn parse_entry_cutoff_override(raw: &str) -> Result<EntryCutoffOverride, String>
     Ok(EntryCutoffOverride::Value(val))
 }
 
+fn parse_candidate_id(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 64 {
+        return Err("`--candidate-id` must be 1..=64 characters long".to_string());
+    }
+    if !trimmed
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+    {
+        return Err(
+            "`--candidate-id` must use only ASCII alphanumeric characters, `_`, `-`, or `.`"
+                .to_string(),
+        );
+    }
+    Ok(trimmed.to_string())
+}
+
 /// Optional Stations 4–6 math competitiveness overrides for live/replay A/B testing.
 #[derive(Debug, Clone, Copy, Default, clap::Args)]
 pub(crate) struct MathOverrides {
@@ -716,6 +733,9 @@ enum Commands {
         /// Replay-only entry toxicity gate mode (`admit` or `admit-cancel`).
         #[arg(long, value_enum, default_value_t = CliExpEntryToxicMode::Admit)]
         exp_entry_toxic_mode: CliExpEntryToxicMode,
+        /// Optional explicit candidate identifier shown in the run header (display only, e.g. `cand_b_admit_cancel`).
+        #[arg(long, value_parser = parse_candidate_id)]
+        candidate_id: Option<String>,
         /// Output path for structured JSONL telemetry log (defaults to `logs/lifecycle/<DD-MM_HH-MM-SSZ>.jsonl`).
         #[arg(long)]
         jsonl: Option<PathBuf>,
@@ -844,6 +864,7 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             exp_entry_toxic_spread_micro,
             exp_entry_toxic_flow_window_ms,
             exp_entry_toxic_mode,
+            candidate_id,
             jsonl,
         } => lifecycle_cmd::run(LifecycleArgs {
             source: match source {
@@ -881,6 +902,7 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             exp_entry_toxic_spread_micro,
             exp_entry_toxic_flow_window_ms,
             exp_entry_toxic_mode: exp_entry_toxic_mode.into(),
+            candidate_id,
             jsonl: jsonl.unwrap_or_else(|| log_paths::default_feature_log_path("lifecycle")),
         }),
         Commands::Pmdata { action } => pmdata_cmd::run(action),
@@ -1993,5 +2015,29 @@ mod tests {
 
         let pipe_cfg = math_engine::MathPipelineConfig::try_default().unwrap();
         assert_eq!(pipe_cfg.pricer.max_entry_price, Some(0.65));
+    }
+
+    #[test]
+    fn cli_lifecycle_candidate_id_parses_and_validates() {
+        let valid = Cli::try_parse_from([
+            "poly-as",
+            "lifecycle",
+            "--candidate-id",
+            "  cand_b_admit_cancel  ",
+        ])
+        .unwrap();
+        match valid.command {
+            Commands::Lifecycle { candidate_id, .. } => {
+                assert_eq!(candidate_id.as_deref(), Some("cand_b_admit_cancel"));
+            }
+            _ => panic!("expected Lifecycle"),
+        }
+
+        for bad in ["", "   ", &"a".repeat(65), "bad id", "cand;drop"] {
+            assert!(
+                Cli::try_parse_from(["poly-as", "lifecycle", "--candidate-id", bad]).is_err(),
+                "expected error for candidate-id {bad:?}"
+            );
+        }
     }
 }
