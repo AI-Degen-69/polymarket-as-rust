@@ -668,16 +668,16 @@ _TRUNCATION_HEALTH_KEYS: tuple[tuple[str, str], ...] = (
 )
 
 
-def _events_by_window(
-    summary_windows: list[dict[str, Any]], timestamps_ms: list[int]
-) -> dict[int, int]:
-    """Count how many timestamps fall inside each window's `[start, expiry)` span."""
+def _marks_by_window(
+    summary_windows: list[dict[str, Any]], marks: list[tuple[str, int]]
+) -> dict[str, dict[int, int]]:
+    """Count `(kind, ts_ms)` marks inside each window's `[start, expiry)` span."""
     ordered = sorted(
         (w for w in summary_windows if isinstance(w, dict)),
         key=lambda w: int(w.get("window_index") or 0),
     )
-    hits: dict[int, int] = {}
-    for ts_ms in timestamps_ms:
+    hits: dict[str, dict[int, int]] = {}
+    for kind, ts_ms in marks:
         for window in ordered:
             start = window.get("start_ts_ms")
             expiry = window.get("expiry_ts_ms")
@@ -685,7 +685,8 @@ def _events_by_window(
                 continue
             if int(start) <= ts_ms < int(expiry):
                 window_idx = int(window.get("window_index") or 0)
-                hits[window_idx] = hits.get(window_idx, 0) + 1
+                bucket = hits.setdefault(kind, {})
+                bucket[window_idx] = bucket.get(window_idx, 0) + 1
                 break
     return hits
 
@@ -849,9 +850,7 @@ def verify_capture_file(
     discovered_markets: list[dict[str, Any]] = []
     clock_syncs: list[dict[str, Any]] = []
     feed_health_events: list[dict[str, Any]] = []
-    overflow_ts_ms: list[int] = []
-    gap_ts_ms: list[tuple[int, str]] = []
-    clob_ready_ts_ms: list[int] = []
+    window_marks: list[tuple[str, int]] = []
     feeds_summary: dict[str, Any] | None = None
     first_ts_ms: int | None = None
     last_ts_ms: int | None = None
@@ -889,16 +888,16 @@ def verify_capture_file(
                 feed_health_events.append(payload)
                 if isinstance(payload, dict):
                     if "RingOverflow" in payload:
-                        overflow_ts_ms.append(ts_ms)
+                        window_marks.append(("overflow", ts_ms))
                     elif "Disconnected" in payload:
-                        gap_ts_ms.append((ts_ms, "disconnects"))
+                        window_marks.append(("disconnects", ts_ms))
                     elif "StaleTimeout" in payload:
-                        gap_ts_ms.append((ts_ms, "stale_timeouts"))
+                        window_marks.append(("stale_timeouts", ts_ms))
                     elif (
                         "Ready" in payload
                         and (payload["Ready"] or {}).get("feed") == "PolymarketClob"
                     ):
-                        clob_ready_ts_ms.append(ts_ms)
+                        window_marks.append(("clob_ready", ts_ms))
             elif ev == "feeds_summary":
                 feeds_summary = payload
 
@@ -976,8 +975,8 @@ def verify_capture_file(
         hard_issues.append("zero_markets_discovered")
     if not has_poly_ready or not has_bin_ready:
         hard_issues.append(f"feed_ready_missing(poly={has_poly_ready},binance={has_bin_ready})")
-    overflow_hits = _events_by_window(summary_windows, overflow_ts_ms)
-    attributed_overflows = sum(overflow_hits.values())
+    mark_hits = _marks_by_window(summary_windows, window_marks)
+    attributed_overflows = sum(mark_hits.get("overflow", {}).values())
     if ring_overflows > attributed_overflows:
         hard_issues.append(
             f"ring_overflows_unattributed(summary={ring_overflows},"
@@ -988,13 +987,6 @@ def verify_capture_file(
     if overlaps_with:
         hard_issues.append(f"overlapping_windows={overlaps_with}")
 
-    ready_hits = _events_by_window(summary_windows, clob_ready_ts_ms)
-    gap_hits: dict[str, dict[int, int]] = {
-        kind: _events_by_window(
-            summary_windows, [ts for ts, k in gap_ts_ms if k == kind]
-        )
-        for kind in ("disconnects", "stale_timeouts")
-    }
     excluded_window_reasons: dict[str, str] = {}
     accepted_window_records = []
     for window in sorted(
@@ -1002,18 +994,19 @@ def verify_capture_file(
         key=lambda w: int(w.get("window_index") or 0),
     ):
         window_idx = int(window.get("window_index") or 0)
+        hits = {
+            kind: mark_hits.get(kind, {}).get(window_idx, 0)
+            for kind in ("overflow", "disconnects", "stale_timeouts", "clob_ready")
+        }
         reasons: list[str] = []
         if not window.get("complete"):
             reasons.append("incomplete_window")
-        if not ready_hits.get(window_idx):
+        if not hits["clob_ready"]:
             reasons.append("clob_ready_missing")
-        window_hits = overflow_hits.get(window_idx, 0)
-        if window_hits:
-            reasons.append(f"ring_overflow_events={window_hits}")
+        if hits["overflow"]:
+            reasons.append(f"ring_overflow_events={hits['overflow']}")
         gaps = {
-            kind: hits[window_idx]
-            for kind, hits in gap_hits.items()
-            if hits.get(window_idx)
+            kind: hits[kind] for kind in ("disconnects", "stale_timeouts") if hits[kind]
         }
         if gaps:
             reasons.append(
@@ -1026,12 +1019,6 @@ def verify_capture_file(
             continue
         accepted_window_records.append(window)
     accepted_windows = len(accepted_window_records)
-    if not summary_windows and feeds_summary is not None and incomplete_windows == 0:
-        fully_complete = completed_windows == observed_windows and (
-            requested_windows is None or int(requested_windows) == completed_windows
-        )
-        if fully_complete:
-            accepted_windows = completed_windows
     if accepted_windows < 1:
         hard_issues.append("no_complete_windows_retained")
     integrity_ok = not hard_issues
@@ -1086,7 +1073,7 @@ def verify_capture_file(
         "accepted_windows": accepted_windows,
         "retained_window_records": accepted_window_records,
         "excluded_window_reasons": excluded_window_reasons,
-        "overflow_damaged_windows": sorted(overflow_hits),
+
         "summary_payload": feeds_summary or {},
         "hard_issues": hard_issues,
         "truncation_issues": truncation_issues,
