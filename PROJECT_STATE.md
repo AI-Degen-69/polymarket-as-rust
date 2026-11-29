@@ -1,10 +1,9 @@
 # Project State
 
-- **Last verified (repository state on `main`):** `2026-11-27T18:06+02:00` (`2026-11-27 16:06 UTC`) at commit `45fc9e3`
-- **Operational audit snapshot date:** `2026-11-27` (point-in-time findings for active processes, live recordings, queued sessions, and local data directories)
-- **Status Volatility Notice:** Repository commit facts below were verified directly against `main`. Process, recording, session-queue, and unmerged worktree observations reflect a point-in-time operational audit and can change while background jobs run. Active captures, worktrees, and sealed Holdout files were intentionally not probed or opened when writing this document.
+- **Last verified:** `2026-11-29` against `origin/main` at commit `ff2221b` (PR #90).
+- **Status volatility notice:** Commit and file facts below were checked directly against `main`. Worktree, process, and campaign-artifact observations are a point-in-time snapshot and change while jobs run. Sealed Holdout files were not opened, hashed, or inspected.
 
-> **Epistemic Labels:** Entries distinguish **[Verified Fact]** (checked against tracked repository state), **[Audit Snapshot]** (point-in-time operational observation from `2026-11-27`), **[Hypothesis]** (unverified candidate claim under test), and **[Recommendation]** (prioritized next action).
+> **Labels:** **[Verified Fact]** checked against tracked repository state. **[Snapshot]** point-in-time operational observation. **[Hypothesis]** unverified claim under test. **[Decision]** operator decision. **[Recommendation]** prioritized next action.
 
 ---
 
@@ -12,151 +11,180 @@
 
 **[Verified Fact]** This project builds and validates a pure-Rust, terminal-first Avellaneda-Stoikov dual-bid market maker (`poly-as`) for Polymarket cryptocurrency prediction markets, starting with 5-minute BTC UP/DOWN binary epochs.
 
-The primary goal is sustainable, repeatable net profitability that survives realistic queue priority, wire latency, fees, adverse selection, and terminal settlement exposure. Profitability is an objective to prove, never an assumption.
+The goal is sustainable, repeatable net profitability that survives realistic queue priority, wire latency, fees, adverse selection, and terminal settlement exposure. Profitability is an objective to prove, never an assumption.
 
-Key operating rules (governed in full by [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [docs/strategy-verification-spec.md](docs/strategy-verification-spec.md)):
+Operating rules are governed in full by [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [docs/strategy-verification-spec.md](docs/strategy-verification-spec.md):
 
-- **Strict dataset separation:** Keep Development (In-Sample), Candidate Selection, Holdout, Forward Testing, and Live Trading strictly separate. Never reuse inspected data as an untouched Out-of-Sample gate.
-- **Frozen experimental discipline:** Freeze engine code, defaults, and candidate flags before forward or holdout evaluation. Never alter a frozen experiment mid-run or relax failure thresholds (`Filter 4` requires `>= 400` fills under conservative queue decay).
-- **Capture and worktree protection:** Never terminate an active `poly-as.exe` process, modify its logs or manifests, or run `cargo build`/`cargo clean` inside a worktree and build profile whose binary is active.
-- **Live capital boundary:** Mainnet `canary-live` (`poly-as exec --mode canary-live`) is hard-gated off in the current build ([crates/cli/src/exec_cmd.rs](crates/cli/src/exec_cmd.rs)). User authorization does not bypass that implementation hard gate, and historical Phase 5 documentation in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) is not authorization to attempt live execution.
+- **Strict dataset separation:** Development (In-Sample), Candidate Selection, Holdout, Forward Testing, and Live Trading stay separate. Inspected data never becomes an Out-of-Sample gate.
+- **Frozen experiments:** Freeze engine code, defaults, and candidate flags before forward or Holdout evaluation. Never edit a frozen experiment mid-run. `Filter 4` requires `>= 400` fills under conservative queue decay.
+- **Capture protection:** Never terminate an active `poly-as.exe`, modify its logs or manifests, or run `cargo build`/`cargo clean` in a worktree and profile whose binary is active.
+- **Live capital boundary:** Mainnet `canary-live` is hard-gated off in this build. User authorization does not bypass that code gate.
 
 ---
 
-## 2. Main Repository State
+## 2. Repository State
 
-### Verified Permanent / Tracked State (`main`)
+### Verified on `main`
 
-- **`main` Baseline Commit [Verified Fact]:** `45fc9e3` (`Merge pull request #82 from AI-Degen-69/docs/documentation-sync`), synced with `origin/main`.
-- **Recent Merged Milestones [Verified Fact]:**
-  - **PR #80 (`3a13a23`):** Recorded merge-edge retention feasibility, mandatory-flatten root-cause (`0` flattens across `40` exposed windows), and **NO-GO** passive reducing-hedge override replay findings.
-  - **PR #81 (`929a2f4`):** Corrected real flatten test coverage counts and settlement formula documentation.
-  - **PR #82 (`45fc9e3`):** Synchronized `IMPLEMENTATION_PLAN.md`, `README.md`, `docs/README.md`, `docs/poly-as-cheatsheet.md`, governance rules, and marked historical Phase 5 live-canary notes as non-executable.
-- **Core Architecture [Verified Fact]:** Phases `0`–`5` (`core-types`, `feeds`, `math-engine`, `paper-sim`, `risk-lifecycle`, `execution`, `cli`), `historical-data` (`poly-as pmdata`), and the NEX Amoy sandbox (`poly-as sandbox`) are implemented on `main` (see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and [docs/README.md](docs/README.md)).
+- **`main` / `origin/main` [Verified Fact]:** `ff2221b` (`Merge pull request #90`), 8-crate workspace.
+- **Merged PRs `#85`–`#90` [Verified Fact]:**
+  - **#85:** Entry-toxicity gate and forward-testing pipeline.
+  - **#86:** Lifecycle output and strategy-evaluation redesign.
+  - **#87 / #88:** Skip entry-gate telemetry evaluation after epoch settlement.
+  - **#89:** Visual presentation of the entry gate (docs only).
+  - **#90 (Retention):** Retain valid windows from partially damaged captures. **Merged**; this closes the previously open Retention branch.
+- **Architecture [Verified Fact]:** `core-types`, `feeds`, `historical-data`, `math-engine`, `paper-sim`, `risk-lifecycle`, `execution`, `cli` (see [Cargo.toml](Cargo.toml), [README.md](README.md), [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)).
 
-### Point-in-Time Checkout and Worktree Layout (`2026-11-27`)
+### Worktrees and Branches at This Snapshot
 
-| Location / Ref | Branch | Commit | Point-in-Time Status | Protection Rule |
+| Location | Branch / Ref | Commit | State | Rule |
 | :--- | :--- | :--- | :--- | :--- |
-| Primary workspace (`polymarket-as-rust`) | `main` (prior to PR branch) | `45fc9e3` | **[Verified Fact]** Clean working tree | Standard short-lived PR workflow (`AGENTS.md` §8) |
-| Parallel worktree (`entry_selection_adverse_trend`) | `entry_selection_adverse_trend` | `3870cbb` | **[Audit Snapshot]** Active forward-testing capture running | **Protected — do not touch, build, or clean** |
-| Local branch ref (no worktree checked out) | `validate_strategy_edge_metric` | Historical local ref | **[Verified Fact]** Inactive local branch | Leave undisturbed until explicit branch cleanup |
+| Primary workspace | `main` (local) | `76e25d4` | Behind `origin/main` by 10 commits | Fast-forward when no active work depends on it |
+| `…/.freebuff/worktrees/docs-project-state-sync/…` | `docs/project-state-sync` | `ff2221b` | This documentation PR | Short-lived docs branch |
+| `…/.gemini/…/fix-post-expiry-entry-gate-telemetry` | `fix/post-expiry-entry-gate-telemetry` | `7059363` | Holds the campaign binary (`binary_sha256 a027c322…`, hash re-checked) | Do not rebuild `target/debug` in this worktree |
+| `…/.gemini/…/forward-campaign-fwd-20261128-cand-b-v1` | `forward-campaign/fwd-20261128-cand-b-v1` | `64da9da` | Unmerged, superseded branch; holds campaign artifacts | Do not merge; artifacts live under `logs/` (gitignored) |
+| `…/.freebuff/worktrees/b3ccfc09/…` | detached | `ff2221b` | Inactive | Leave undisturbed |
+| `…/.freebuff/worktrees/c737b7f6/…` | `freebuff/campaign-replay-phase-1-preparation` | `9f7766b` | Fully merged into `main`; stale | Delete when safe |
 
 ---
 
 ## 3. Strategy and Evaluation
 
-### Provisional Baseline: Config #6 (`DEFAULTS.json`)
+### Provisional Baseline: Config #6
 
-**[Verified Fact]** Repository root [DEFAULTS.json](DEFAULTS.json) defines `Config #6/9` as the **provisional research baseline** (selected in [docs/boundary-sweep-selection-report.md](docs/boundary-sweep-selection-report.md)). It is **not** a production-validated strategy:
+**[Verified Fact]** [DEFAULTS.json](DEFAULTS.json) defines `Config #6/9` as the provisional research baseline, selected in [docs/boundary-sweep-selection-report.md](docs/boundary-sweep-selection-report.md). It is not a production-validated strategy.
 
-- **Mode & safety:** `execution_mode = "Paper"`, `dry_run = true`, `queue_decay = "conservative"`, `40ms` simulated FIFO wire latency.
-- **Sizing & spread:** `gamma = 0.12`, `V_max = $50/leg` (`50_000_000` micro-USDC), `base_order_size_shares = 20sh`, `min_spread_ticks = 1`, `max_combined_bid_micro = 980_000` (`$0.98`), `include_variance_spread = true`, `hysteresis_tick_buffer = 0.25`.
-- **Entry & timing guards:** `max_entry_price = $0.65`, `max_entry_prob = 0.80`, `max_cross_tick_loss_micro = 80_000` (`$0.08`), `entry_open_delay_secs = 15`, `entry_cutoff_secs = 120`.
-- **Risk & lead-lag:** `cap_tier1_reducing_to_delta = true`, `tier1_hedge_trigger_price = null` (`off`), `hedge_skew_mult = 1.0`, `lead_lag_cancel_threshold = 0.015` (`1000ms` window / `1000ms` cooldown, directional `true`).
-- **Baseline diagnostic status:** On the 21-capture (`241`-window, `351`-fill) development corpus, Config #6 showed repeatable maker pair-merge edge (`+$65.24`, `+$0.0598/pair`) offset by directional adverse-selection settlement losses (`-$33.56`, `85%` loss rate across `40` exposed windows, `0` executed flattens). At `351 < 400` fills, its survival gate verdict is **`UNDERPOWERED`** ([docs/sweep-results-investigation.md](docs/sweep-results-investigation.md), [docs/merge-edge-retention-feasibility.md](docs/merge-edge-retention-feasibility.md)).
+- **Mode and safety:** `execution_mode = "Paper"`, `dry_run = true`, `queue_decay = "conservative"`, `40ms` simulated FIFO wire latency.
+- **Sizing and spread:** `gamma = 0.12`, `V_max = $50/leg`, `base_order_size_shares = 20sh`, `min_spread_ticks = 1`, `max_combined_bid_micro = 980_000`, `include_variance_spread = true`, `hysteresis_tick_buffer = 0.25`.
+- **Entry and timing:** `max_entry_price = $0.65`, `max_entry_prob = 0.80`, `max_cross_tick_loss_micro = 80_000`, `entry_open_delay_secs = 15`, `entry_cutoff_secs = 120`.
+- **Risk and lead-lag:** `cap_tier1_reducing_to_delta = true`, `tier1_hedge_trigger_price = null`, `hedge_skew_mult = 1.0`, `lead_lag_cancel_threshold = 0.015` (`1000ms` window and cooldown, directional).
+- **Diagnostic status:** On the 21-capture (`241`-window, `351`-fill) development corpus the baseline shows repeatable maker pair-merge edge (`+$65.24`) offset by settlement losses (`-$33.56`, `85%` loss rate across `40` exposed windows, `0` executed flattens). At `351 < 400` fills the survival gate reads **`UNDERPOWERED`** ([docs/sweep-results-investigation.md](docs/sweep-results-investigation.md), [docs/merge-edge-retention-feasibility.md](docs/merge-edge-retention-feasibility.md)).
 
 ### Frozen Candidate: `cand_b_admit_cancel`
 
-**[Verified Fact — branch commit `3870cbb`]** `cand_b_admit_cancel` is the exact frozen candidate rule under forward-testing evaluation, not a general description of toxic-flow gating. It tests **[Hypothesis]** that suppressing flat first-leg quotes when its frozen predicate fires reduces single-leg adverse selection without destroying pair-merge edge.
+**[Verified Fact]** `cand_b_admit_cancel` is the frozen candidate under forward-testing evaluation. It tests the **[Hypothesis]** that suppressing flat first-leg quotes when its predicate fires reduces single-leg adverse selection without destroying pair-merge edge.
 
-- **Frozen predicate and action (all conditions locked):**
-  - **Spread threshold:** Spread `>= 30,000` micro-USDC (`$0.03`).
-  - **Flow window:** `5,000ms` rolling window.
-  - **Order-flow sign:** Signed Polymarket `Sell - Buy` shares `> 0` over the `5,000ms` window.
-  - **Flat inventory only:** `q_up == 0 && q_dn == 0` (applies only when flat).
-  - **Frozen action (`admit-cancel`):** Block new first-leg quotes and cancel existing resting first-leg quotes while the predicate holds.
-- **Exact CLI delta vs. Baseline Config #6:** Identical to Config #6 on every parameter, plus three explicit CLI flags:
-  - `--exp-entry-toxic-spread-micro 30000` (`$0.03` / 3 ticks)
-  - `--exp-entry-toxic-flow-window-ms 5000` (`5000ms`)
-  - `--exp-entry-toxic-mode admit-cancel`
-- **Replay-only isolation:** These flags do not exist in `DEFAULTS.json` or `EngineConfig`. The CLI rejects them at startup unless `--source replay` is active, and `lifecycle` imports zero live order-submission clients from `crates/execution`.
+- **Frozen predicate:** spread `>= 30_000` micro-USDC (`$0.03`), `5_000ms` rolling window, signed `Sell - Buy` shares `> 0`, and flat inventory (`q_up == 0 && q_dn == 0`).
+- **Frozen action (`admit-cancel`):** block new first-leg quotes and cancel resting first-leg quotes while the predicate holds.
+- **Exact CLI delta vs. Config #6:** `--exp-entry-toxic-spread-micro 30000`, `--exp-entry-toxic-flow-window-ms 5000`, `--exp-entry-toxic-mode admit-cancel`.
+- **Isolation [Verified Fact]:** The flags exist in neither `DEFAULTS.json` nor `EngineConfig`. The CLI rejects them unless `--source replay` is active, and `lifecycle` imports zero live order-submission clients.
+- **Decision [Decision]:** The candidate stays replay-only and disabled by default. **No strategy parameter changes are authorized.**
 
-### Paired-Replay Evaluation Approach
+### Paired-Replay Evaluation
 
-**[Verified Fact — branch commit `3870cbb`]** Forward-testing captures record raw live market feeds (`feeds --discover`) with zero strategy logic in the capture path. Offline evaluation runs **paired deterministic replay** (`paired-replay --repeat-baseline`) over each finalized raw capture:
+Captures record raw live feeds with zero strategy logic. Offline evaluation runs `paired-replay --repeat-baseline` per finalized capture:
 
-1. Replay **Baseline Config #6** twice (`baseline_run1` and `baseline_run2`) to verify bit-exact replay determinism.
-2. Replay **`cand_b_admit_cancel`** once over the identical raw event file under identical conservative FIFO queue assumptions.
-3. Verify run/finalization SHA-256 manifests, zero secret leakage, and exact micro-USDC accounting reconciliation (`reconciliation_diff_micro == 0`).
+1. Baseline Config #6 twice (`baseline_run1`, `baseline_run2`) to prove bit-exact replay determinism.
+2. Candidate once over the identical raw events under the same conservative FIFO queue model.
+3. Verify run and finalization manifests, zero secret leakage, and `reconciliation_diff_micro == 0`.
 
-### Evaluation Stage Boundaries
+### Stage Boundaries
 
-| Stage | Role | Allowed Actions | Current Status |
+| Stage | Role | Current Status |
+| :--- | :--- | :--- |
+| **Development (IS)** | Exploratory diagnostics, bug fixes, feature design | `21` captures (`241w`), burned for OOS |
+| **Candidate Selection** | Rank grids or candidate rules before freezing | `cand_b_admit_cancel` frozen; no further selection run |
+| **Holdout** | Single-shot confirmatory OOS gate | Sealed: seed `#22`, candidates `#24`–`#26`; manifest still missing |
+| **Forward Testing** | Prospective capture + frozen paired replay | `180` complete windows over `2` UTC dates; collection **stopped and deferred** |
+| **Live Trading** | Real-capital CLOB execution and Relayer settlement | Unavailable; `canary-live` hard-gated off in [crates/cli/src/exec_cmd.rs](crates/cli/src/exec_cmd.rs) |
+
+> **Profitability status [Verified Fact]:** No forward-testing profitability conclusion is established for the baseline or the candidate. Replay PnL is simulator output, not realized profit.
+
+---
+
+## 4. Forward Testing
+
+### Campaign History
+
+| Campaign | Complete Windows | UTC Dates | Paired Verification | Paired Net PnL Delta | Status |
+| :--- | ---: | ---: | :--- | ---: | :--- |
+| `fwd-20261127-cand_b_v1` | `60` | `1` (`2026-11-27`) | `3/4` initially; `4/4` after re-verification | `+$6.8104` (descriptive, all 4 sessions) | **Superseded** |
+| `fwd-20261127-cand_b_v1-reverify` | `60` | `1` | `4/4` (`reconciliation_diff_micro = 0`, bit-exact parity) | unchanged | **Superseded** |
+| `fwd-20261128-cand_b_v1` | `120` | `1` (`2026-11-28`) | `8/8` | `+$8.8456` | **Stopped** |
+
+**Relationship [Verified Fact]:** Campaign `20261127` was recorded on the pre-fix binary and failed one session's verification on a `+28` post-expiry `entry_gate_evals` counter mismatch with zero financial impact. PR #87/#88 fixed that guard, and the same four untouched raw captures were re-verified under `…-reverify` with `4/4` passing. Campaign `20261128` was then collected on the fixed binary (`7059363`, `binary_sha256 a027c322…`, simulator `fifo-v2-full-depth-conservative-unknown`). It is a fresh sample, not an extension of `20261127`.
+
+### `fwd-20261128-cand_b_v1` Results and Limitations
+
+- **Sample [Verified Fact]:** `120` complete windows from `8` verified captures on one UTC date. One capture (`28-11_18-30-52Z`) failed integrity and is quarantined; it enters no total.
+- **Delta [Verified Fact]:** `+$8.8456` paired realized PnL difference. Baseline `-$5.8029`, candidate `+$3.0427`.
+- **Concentration [Verified Fact]:** `114 / 120` windows are identical in both arms. `6` differ. One window (`btc-updown-5m-1795882200`, capture `15:25`) supplies `+$7.8000`, or **`88.2%`** of the total. Excluding that capture the remaining `105` windows total `+$1.0456`.
+- **Statistics [Verified Fact]:** Per-capture mean `+$1.1057`, clustered SE `$0.9701`, `t = 1.14` over `8` clusters. Cluster bootstrap 95% interval `-$0.5742` to `+$24.9152`, which includes zero. The sample is far below the `400`-fill gate and the `400–500` window / `7–10` UTC-day target.
+- **Mechanism [Verified Fact]:** The gain is avoided losing merge cost, not added winning merge cost. The gate withheld an UP quote; the baseline placed a different UP quote 100 ms later, filled it at `$0.41`, then bought DOWN at `$0.98` and merged `20` pairs at a `$1.39` pair cost (`-$7.80`). The candidate never acquired the first leg.
+- **Costs observed [Verified Fact]:** The gate removed winners in `2` windows (`-$0.7043` combined). Submissions and cancels rose by roughly `37%`.
+- **Excluded effects [Verified Fact]:** Fees are zero, rebates excluded, `flatten_attempts = 0`, and stranded shares are identical in both arms (`24.60sh`).
+- **Interpretation [Hypothesis]:** The mechanism is real and traceable but not demonstrated to repeat. The data cannot separate "the gate is good" from "the gate was lucky once".
+
+**Campaign 1 summary [Verified Fact]:** `57 / 60` windows identical; `3` diverged; one window (`S3 W06`, `+$8.8000`) supplied `129%` of the total delta. Same concentration pattern as campaign 2. Full report: `logs/forward-testing/fwd-20261127-cand_b_v1/reports/campaign-consolidated-review.md`.
+
+### Collection Decision
+
+**[Decision — 2026-11-29]** The operator decided to **defer further Forward Testing collection**. Both campaigns are stopped. Do not start another campaign or collection session, and do not rebuild the campaign binary. Both campaign directories remain read-only evidence.
+
+---
+
+## 5. Engineering Limitations
+
+**[Verified Fact]** These limits bound how far the replay evidence can be trusted:
+
+- **Mainnet live execution:** hard-gated off. `exec --mode canary-live` returns an error in [crates/cli/src/exec_cmd.rs](crates/cli/src/exec_cmd.rs).
+- **Relayer merge submission:** [crates/execution/src/settlement.rs](crates/execution/src/settlement.rs) posts a `"calldataPreview"` payload, not an ABI-encoded signed relayer transaction.
+- **Mandatory flatten:** `0` executions in both campaigns (`flatten_attempts = 0`, `flattens_executed = 0`). The flatten path remains unexercised in forward testing.
+- **Simulator fees:** zero (`fees_paid_micro = 0`). No taker fee, no cancel fee, no relayer cost.
+- **Cancel model:** [crates/paper-sim/src/fifo_book.rs](crates/paper-sim/src/fifo_book.rs) models cancel latency only. Cancels always succeed; rejection and partial acknowledgement are not modeled.
+- **Queue model:** conservative FIFO with unknown-queue placement. Real queue priority remains an assumption.
+- **No pricer/Tier trace:** the current replay record cannot answer why a given quote was priced or tiered.
+
+---
+
+## 6. Outstanding Engineering Work
+
+**[Verified Fact]** These gaps are open on `main` at `ff2221b`:
+
+1. **Merge provenance and flatten fee in `LifecycleMergeEvent`** ([crates/cli/src/lifecycle_report.rs](crates/cli/src/lifecycle_report.rs)): emits `merged_pairs_micro`, costs, `pair_cost_micro`, `realized_gain_micro`, `total_merged_micro`. It has no maker-vs-flatten `source` / `is_maker` provenance and no `flatten_fee_micro`.
+2. **Per-window merge gain breakdown in `WindowEndEvent`** ([crates/cli/src/lifecycle_report.rs](crates/cli/src/lifecycle_report.rs)): records `merges_count` and `total_pairs_merged_micro` but omits `merge_gain_micro`, `positive_merge_gain_micro`, and `negative_merge_loss_micro`, forcing external rescan of raw `"event":"merge"` rows.
+3. **Incomplete-window exclusion in `Get-SurvivalInputs`** ([scripts/sweep-params.ps1](scripts/sweep-params.ps1)): builds the window PnL series from `window_end` / `epoch_rollover` events without checking `complete=false`. Trailing unsettled mark-to-market can enter realized IS/OOS gate metrics. The current guard only checks series length against `TotalWindows`.
+4. **Churn and cancel-failure pricing:** campaign 2 raised submissions and cancels about `37%`. No cancel-failure probability or per-cancel fee is modeled, so this cost is unpriced.
+
+---
+
+## 7. Data Governance and Holdout
+
+> **Safety confirmation:** No sealed Holdout file was opened, hashed, or inspected to produce this section.
+
+| Capture Group | Classification | Permitted Use | State |
 | :--- | :--- | :--- | :--- |
-| **Development (IS)** | Exploratory diagnostics, bug fixes, feature design | Inspect freely, test root causes | `21` captures (`241w`) frozen as IS (burned for OOS) |
-| **Candidate Selection** | Rank parameter grids or candidate rules before freezing | Structured sweeps on non-Holdout splits | `cand_b_admit_cancel` frozen for forward replay |
-| **Holdout** | Single-shot confirmatory OOS gate under locked SHA & manifest | Sealed storage until pre-registered unlock | Seed `#22` + `#24`–`#26` sealed (manifest pending) |
-| **Forward Testing** | Prospective raw feed collection + offline paired replay | Record fresh windows, run frozen paired replay | **[Audit Snapshot — 2026-11-27]** `fwd-20261127-cand_b_v1` recorded as in collection at audit time (not a live state claim — see §4) |
-| **Live Trading** | Real-capital CLOB execution & Relayer settlement | **Unavailable in current build** (user authorization does not bypass the code hard gate, and historical Phase 5 docs are not authorization to attempt live execution) | Mainnet `canary-live` hard-gated off in [crates/cli/src/exec_cmd.rs](crates/cli/src/exec_cmd.rs) |
+| Captures `#1`–`#21` (`241` windows) | Development / In-Sample (burned for OOS) | Diagnostics, replay regression tests, root-cause studies | Burned after `180`-run sweeps |
+| Capture `#22` | Sealed Holdout seed | None until formal unlock | Sealed |
+| Capture `#23` | Excluded (incomplete) | None | Incomplete `.inprogress.jsonl` |
+| Captures `#24`–`#26` | Sealed Holdout candidates | None until formal unlock | Sealed, uninspected |
+| `fwd-20261127-cand_b_v1` (+ reverify) | Forward-testing corpus | Frozen paired replay only | Stopped, read-only |
+| `fwd-20261128-cand_b_v1` | Forward-testing corpus | Frozen paired replay only | Stopped, read-only |
 
-> **Profitability Status [Verified Fact]:** **No forward-testing profitability conclusion has been established** for either Baseline Config #6 or `cand_b_admit_cancel`.
-
----
-
-## 4. Active Forward-Testing Campaign (`fwd-20261127-cand_b_v1`)
-
-> **Snapshot Warning:** All process, recording, and session counts below represent **[Audit Snapshot — 2026-11-27]** findings. They are not live status guarantees and will advance or terminate independently of this document.
-
-- **Experiment ID:** `fwd-20261127-cand_b_v1`
-- **Active Worktree & Branch [Verified Fact / Audit Snapshot]:** Dedicated parallel worktree `entry_selection_adverse_trend` on branch `entry_selection_adverse_trend` (`3870cbb`).
-- **Capture Mechanism [Audit Snapshot]:** An active `poly-as.exe` process (`feeds --discover`) was recording live market data inside the `entry_selection_adverse_trend` worktree under `forward_test_pipeline.py` orchestration (`.env` absent by fail-closed check, `EXECUTION_MODE=paper`, `DRY_RUN=true`).
-- **Collection Progress at Audit Time [Audit Snapshot]:**
-  - **`30` finalized complete 5-minute windows** on disk (`2` completed 15-window capture sessions).
-  - **`1` active 15-window recording** in progress at the time of the audit.
-  - **`1` additional 15-window session** queued behind the active recording in the current batch.
-- **Paired-Replay Progress at Audit Time [Audit Snapshot]:** **`0` paired replays completed** for `fwd-20261127-cand_b_v1`.
-- **Observed Operational Anomaly [Audit Snapshot]:** **Session 2 experienced feed-health interruptions** during live recording. During upcoming capture validation and paired replay, inspect Session 2 feed-health events, book-staleness gaps, and window completeness before pooling those windows into headline comparisons.
-- **Campaign Collection Target [Planning Target]:** `400`–`500` fresh 5-minute windows spread across `7`–`10` distinct UTC dates. Treat this range strictly as an **operational planning target** for regime breadth and fill accumulation, not a statistical guarantee of adequacy or positive edge.
+**[Verified Fact]** A tracked Holdout manifest (`holdout-manifest.sha256`) and inspection ledger (`docs/holdout-inspection-ledger.md`) still do not exist on `main`. Do not unlock, replay, or inspect `#22` or `#24`–`#26` before that manifest and the single-shot unlock protocol are committed.
 
 ---
 
-## 5. Data Governance and Holdout
+## 8. NEX Sandbox (`Amoy 80002`)
 
-> **Safety Confirmation:** No sealed Holdout files were opened, hashed, or inspected to produce this section. Classification entries combine tracked reports ([docs/merge-edge-retention-feasibility.md](docs/merge-edge-retention-feasibility.md)) and metadata-level **[Audit Snapshot]** inventory findings.
+**[Verified Fact / Snapshot]** `poly-as sandbox` is integrated ([crates/execution/src/nex.rs](crates/execution/src/nex.rs), [docs/nex-sandbox-runbook.md](docs/nex-sandbox-runbook.md)).
 
-| Capture Group | Governance Classification | Permitted Use | Current State |
-| :--- | :--- | :--- | :--- |
-| **Captures `#1`–`#21`** (`241` windows, `22-11` to `26-11_00-50-00Z`) | **Development / In-Sample (Burned for OOS)** | Exploratory analysis, replay regression tests, root-cause studies | Permanently burned for OOS after `180`-run sweeps and diagnostics |
-| **Capture `#22`** | **Sealed Holdout Seed** | **None** until formal Holdout protocol unlock | Untouched in sweeps and lifecycle runs (must remain sealed) |
-| **Capture `#23`** | **Excluded (Incomplete)** | Excluded from Holdout and clean OOS gates | Incomplete `.inprogress.jsonl` capture |
-| **Captures `#24`–`#26`** | **Sealed Holdout Candidates** | **None** until formal Holdout protocol unlock | Uninspected candidates reserved for Holdout Vault |
-| **`fwd-20261127-cand_b_v1` raw captures** | **Prospective Forward-Testing Corpus** | Frozen paired replay (`Config #6` vs `cand_b_admit_cancel`) only | Isolated under worktree `logs/forward-testing/` |
-
-### Missing Holdout Governance Artifacts
-
-**[Audit Snapshot & Verified on `main`]** A formal git-tracked Holdout manifest (`holdout-manifest.sha256`) and Holdout inspection ledger (`docs/holdout-inspection-ledger.md`), recommended in [docs/merge-edge-retention-feasibility.md](docs/merge-edge-retention-feasibility.md) §F.2, **do not yet exist on `main`**. Do not unlock, replay, or inspect `#22` or `#24`–`#26` until that manifest and single-shot unlock protocol are committed on `main`.
+- **Exercised:** public read-only connectivity (`sandbox health`, pinned ingress DNS, market discovery fallback, book reads, public market WebSocket reconnect and snapshot rebuild).
+- **Not configured or verified:** authenticated L2 trading, Amoy POL gas and test `pUSD` funding/approvals, authenticated user WebSocket reconciliation, and end-to-end order place/read-back/cancel.
+- **Restriction:** sampled NEX books lack organic microstructure. NEX is an execution-plumbing testbed, not a calibration venue.
 
 ---
 
-## 6. NEX Sandbox (`Amoy 80002`)
+## 9. Current Phase and Next Actions
 
-**[Verified Fact & Audit Snapshot]** Polymarket's NEX preprod environment (`Chain ID 80002`) is integrated via `poly-as sandbox` (`crates/execution/src/nex.rs`, operator guide in [docs/nex-sandbox-runbook.md](docs/nex-sandbox-runbook.md)):
+**[Verified Fact] Current phase:** Forward-testing Phase 1 complete with statistically insufficient evidence. Two campaigns, `180` complete windows, `2` UTC dates, both stopped. The candidate remains frozen and replay-only. No promotion decision is supported.
 
-- **What was previously tested:** Public/read-only connectivity (`sandbox health`, pinned ingress DNS check, market discovery fallback, order-book reads, and public market WebSocket feed reconnect/snapshot rebuilds) has been exercised. `SandboxProfile` fails closed on non-sandbox hosts, non-`80002` chain IDs, and known production exchange contracts, tagging records with `"origin": "sandbox"` and `"network": "nex-amoy-80002"`.
-- **What remains unconfigured and unverified:** Authenticated L2 trading (`NEX_API_*`), Amoy POL gas and test `pUSD` funding/token approvals, authenticated user WebSocket reconciliation, and end-to-end order placement/read-back/cancel (`sandbox validate --confirm-sandbox-trade`) remain unconfigured and unverified.
-- **Calibration Restriction:** Sampled NEX books lack organic maker/taker microstructure and often sit empty. **NEX is an execution-plumbing testbed only, not a validated strategy-calibration venue.**
+**[Decision]** Collection is deferred. The next work is engineering and design, not more data.
 
----
+**[Recommendation]** Priority order:
 
-## 7. Outstanding Engineering Work
-
-**[Verified Fact on `main` (`45fc9e3`)]** PR #80 (`3a13a23`) is already merged on `main` and documented three follow-up telemetry and scoring gaps ([docs/merge-edge-retention-feasibility.md](docs/merge-edge-retention-feasibility.md) §B & §G.2). Direct inspection of `main` confirms all three remain open follow-up engineering tasks:
-
-1. **Merge provenance and flatten fee in `LifecycleMergeEvent` ([crates/cli/src/lifecycle_report.rs](crates/cli/src/lifecycle_report.rs#L276-L285)):** `LifecycleMergeEvent` currently emits `merged_pairs_micro`, `avg_cost_up_micro`, `avg_cost_dn_micro`, `pair_cost_micro`, `realized_gain_micro`, and `total_merged_micro`, with no maker-vs-flatten provenance (`source` / `is_maker`) and no `flatten_fee_micro` when a taker-BUY flatten triggers a merge.
-2. **Per-window merge gain/loss breakdown in `WindowEndEvent` ([crates/cli/src/lifecycle_report.rs](crates/cli/src/lifecycle_report.rs#L323-L345)):** `WindowEndEvent` records `merges_count` and `total_pairs_merged_micro`, but omits per-window `merge_gain_micro`, `positive_merge_gain_micro`, and `negative_merge_loss_micro`, forcing external scripts to rescan raw `"event":"merge"` rows.
-3. **Incomplete-window exclusion in `Get-SurvivalInputs` ([scripts/sweep-params.ps1](scripts/sweep-params.ps1#L474-L570)):** `Get-SurvivalInputs` currently scores `WindowNets` without filtering out `complete=false` trailing EOF windows, allowing unsettled mark-to-market (`unrealized_pnl_micro`, such as Window `#33`'s `+$1.6056`) to enter realized IS/OOS gate metrics.
-
-**Unmerged Worktree Telemetry Note [Verified Fact — branch commit `3870cbb`]:** Separate forward-testing telemetry (`entry_gate`, `order_lifecycle`, and immutable run/finalization manifest sidecars) exists on branch `entry_selection_adverse_trend` in the active worktree and is not yet merged into `main`. That worktree telemetry supports paired-replay verification for `cand_b_admit_cancel` and does **not** replace the three `main`-branch follow-up tasks listed above.
-
----
-
-## 8. Recommended Next Actions
-
-**[Recommendation]** Execute these steps in strict priority order:
-
-1. **Protect the active forward-testing batch:** Let the running `fwd-20261127-cand_b_v1` capture sessions finish naturally without touching, rebuilding, or cleaning the `entry_selection_adverse_trend` worktree or its `poly-as.exe` binary.
-2. **Validate finalized captures and run paired replay:** Run capture-completeness checks and deterministic paired replay (`Baseline Config #6` vs `cand_b_admit_cancel`) on the completed batch, and specifically investigate the **Session 2 feed-health interruptions** before interpreting window results.
-3. **Implement the three `main` telemetry/scoring fixes separately:** Plan and deliver the `LifecycleMergeEvent`, `WindowEndEvent`, and `Get-SurvivalInputs` (`complete=false`) fixes on a dedicated short-lived branch cut from `main`, without touching the active capture worktree.
-4. **Formalize Holdout Vault governance before any unlock:** Design and commit a tracked Holdout manifest (`holdout-manifest.sha256` protocol) and inspection ledger (`docs/holdout-inspection-ledger.md`) before unlocking or evaluating Holdout seed `#22` or candidates `#24`–`#26`.
-5. **Reassess research direction from paired-replay evidence:** Review actual `fwd-20261127-cand_b_v1` paired-replay outcomes first, then decide the next experiment or collection step. **Do not start another capture batch automatically.**
+1. **Close the three telemetry and scoring gaps** in §6 as separate small PRs cut from `main`: merge provenance and flatten fee, per-window merge gain breakdown, and `complete=false` filtering in `Get-SurvivalInputs`. Item 3 protects future gate verdicts from unsettled windows and is the highest-value fix.
+2. **Price the churn and cancel-failure risk** before any further candidate evaluation. Add a cancel-failure model and a per-cancel cost, then re-read the `+$1.0456` residual gain excluding the top capture.
+3. **Formalize Holdout governance** before any unlock: commit the manifest and inspection ledger.
+4. **Design the next candidate hypothesis as a separately versioned rule** (for example `cand_b_v2` conditioned on Binance spot drift or a wider spread threshold). Never edit frozen `cand_b_admit_cancel`. Freeze it before any new capture.
+5. **Resume collection only on explicit operator authorization**, with the pre-registered promotion gate: positive paired improvement after removing the largest capture, at least `7` distinct UTC days, and clustered `t > 2.0`.
