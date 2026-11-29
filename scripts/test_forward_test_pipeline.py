@@ -1972,3 +1972,174 @@ def test_paired_verification_rejects_duplicate_window_slugs(tmp_path: Path) -> N
     assert any(
         "duplicate window slugs in baseline run" in error for error in bundle["errors"]
     ), bundle["errors"]
+
+def _write_partial_capture(path: Path, *, ring_overflows: int = 0) -> list[int]:
+    base = 1795800000000
+    step = 300_000
+    starts = [base + i * step for i in range(3)]
+    rows: list[dict[str, Any]] = []
+    mono = 100
+    for idx, start in enumerate(starts):
+        rows.append(
+            {
+                "ts_unix_ms": start,
+                "mono_ns": mono,
+                "event": "market_discovered",
+                "payload": {
+                    "slug": f"btc-updown-5m-{start}",
+                    "start_ts_ms": start,
+                    "expiry_ts_ms": start + step,
+                },
+            }
+        )
+        mono += 100
+        rows.append(
+            {
+                "ts_unix_ms": start + 50,
+                "mono_ns": mono,
+                "event": "book",
+                "payload": {"mid_micro": 500_000},
+            }
+        )
+        mono += 100
+    rows.append(
+        {
+            "ts_unix_ms": base + 100,
+            "mono_ns": mono,
+            "event": "feed_health",
+            "payload": {"Ready": {"feed": "PolymarketClob"}},
+        }
+    )
+    mono += 100
+    rows.append(
+        {
+            "ts_unix_ms": base + 200,
+            "mono_ns": mono,
+            "event": "feed_health",
+            "payload": {"Ready": {"feed": "BinanceSpot"}},
+        }
+    )
+    mono += 100
+    windows = [
+        {
+            "window_index": idx + 1,
+            "slug": f"btc-updown-5m-{starts[idx]}",
+            "start_ts_ms": starts[idx],
+            "expiry_ts_ms": starts[idx] + step,
+            "first_event_ts_ms": starts[idx] + 50,
+            "last_event_ts_ms": starts[idx] + 50,
+            "events_count": 1,
+            "post_expiry_events": 0,
+            "market_resolved_seen": False,
+            "reached_expiry": idx < 2,
+            "complete": idx < 2,
+            "truncation_reason": None if idx < 2 else "interrupted_before_expiry",
+        }
+        for idx in range(3)
+    ]
+    rows.append(
+        {
+            "ts_unix_ms": starts[2] + 1000,
+            "mono_ns": mono,
+            "event": "feeds_summary",
+            "payload": {
+                "requested_windows": 3,
+                "observed_windows": 3,
+                "completed_windows": 2,
+                "incomplete_windows": 1,
+                "shutdown_reason": "interrupted",
+                "windows": windows,
+                "health": {
+                    "ring_overflows": ring_overflows,
+                    "stale_timeouts": 0,
+                    "disconnects": 0,
+                    "parse_warnings": 0,
+                },
+            },
+        }
+    )
+    path.write_text("".join(json.dumps(r) + chr(10) for r in rows), encoding="utf-8")
+    return starts
+
+
+def _stub_verify_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_bytes(b"bin")
+    monkeypatch.setattr(ftp, "assert_no_dotenv", lambda _cwd=None: None)
+    monkeypatch.setattr(
+        ftp.subprocess,
+        "run",
+        lambda *a, **kw: subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
+    )
+    return fake_bin
+
+
+def test_verify_capture_file_accepts_contiguous_complete_prefix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "partial.jsonl"
+    _write_partial_capture(capture)
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+
+    assert meta["integrity_ok"] is True
+    assert meta["hard_issues"] == []
+    assert meta["accepted_windows"] == 2
+    assert any("incomplete_windows=1" in i for i in meta["truncation_issues"])
+    assert any("completed_lt_requested(2<3)" in i for i in meta["truncation_issues"])
+    assert any("unexpected_shutdown_reason=interrupted" in i for i in meta["truncation_issues"])
+
+
+def test_verify_capture_file_rejects_frame_loss_even_with_complete_prefix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "degraded.jsonl"
+    _write_partial_capture(capture, ring_overflows=13)
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+
+    assert meta["accepted_windows"] == 2
+    assert meta["integrity_ok"] is False
+    assert any("ring_overflows=13" in i for i in meta["hard_issues"])
+
+
+def test_truncate_capture_to_complete_windows_keeps_prefix_only(tmp_path: Path) -> None:
+    capture = tmp_path / "partial.jsonl"
+    starts = _write_partial_capture(capture)
+    rows = [
+        json.loads(line)
+        for line in capture.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    summary = rows[-1]["payload"]
+    records = ftp.contiguous_complete_windows(summary["windows"])
+    assert len(records) == 2
+
+    dest = tmp_path / "retained.jsonl"
+    stats = ftp.truncate_capture_to_complete_windows(capture, dest, records, summary)
+
+    assert stats["accepted_windows"] == 2
+    assert stats["excluded_windows"] == 1
+    assert stats["excluded_window_slugs"] == [f"btc-updown-5m-{starts[2]}"]
+
+    kept = [
+        json.loads(line)
+        for line in dest.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert kept[-1]["event"] == "feeds_summary"
+    assert all(rec["ts_unix_ms"] < starts[2] for rec in kept[:-1])
+
+    payload = kept[-1]["payload"]
+    assert payload["requested_windows"] == 2
+    assert payload["observed_windows"] == 2
+    assert payload["completed_windows"] == 2
+    assert payload["incomplete_windows"] == 0
+    assert payload["shutdown_reason"] == "completed_requested_windows"
+    assert len(payload["windows"]) == 2
+    assert [w["slug"] for w in payload["windows"]] == [
+        f"btc-updown-5m-{starts[0]}",
+        f"btc-updown-5m-{starts[1]}",
+    ]

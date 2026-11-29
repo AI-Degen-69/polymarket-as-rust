@@ -660,6 +660,130 @@ def load_existing_metadata(dirs: ExperimentDirs) -> list[dict[str, Any]]:
     return records
 
 
+_TRUNCATION_HEALTH_KEYS: tuple[tuple[str, str], ...] = (
+    ("Disconnected", "disconnects"),
+    ("StaleTimeout", "stale_timeouts"),
+    ("RingOverflow", "ring_overflows"),
+    ("ParseWarning", "parse_warnings"),
+)
+
+
+def contiguous_complete_windows(summary_windows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the leading run of `complete` windows, ordered by `window_index`."""
+    ordered = sorted(
+        (w for w in summary_windows if isinstance(w, dict)),
+        key=lambda w: int(w.get("window_index") or 0),
+    )
+    prefix: list[dict[str, Any]] = []
+    for window in ordered:
+        if not window.get("complete"):
+            break
+        prefix.append(window)
+    return prefix
+
+
+def truncate_capture_to_complete_windows(
+    src_path: Path,
+    dest_path: Path,
+    accepted_records: list[dict[str, Any]],
+    original_summary: dict[str, Any],
+) -> dict[str, Any]:
+    """Copy a capture keeping only the leading complete windows, then rewrite its summary.
+
+    The rewritten `feeds_summary` reports the retained window count, so the file describes
+    the dataset it actually contains. Per-feed `clob_stats`/`binance_stats` counters stay
+    session-wide because they cannot be recomputed from the raw JSONL.
+    """
+    if not accepted_records:
+        raise PipelineError("Refusing to truncate a capture with zero complete windows")
+    accepted_count = len(accepted_records)
+    ordered = sorted(
+        (w for w in (original_summary.get("windows") or []) if isinstance(w, dict)),
+        key=lambda w: int(w.get("window_index") or 0),
+    )
+    excluded = ordered[accepted_count:]
+    excluded_slugs = [str(w.get("slug", "")) for w in excluded]
+    if excluded:
+        first_excluded = excluded[0]
+        cut_ts_ms = int(
+            first_excluded.get("start_ts_ms") or first_excluded.get("first_event_ts_ms") or 0
+        )
+    else:
+        last_accepted = accepted_records[-1]
+        cut_ts_ms = (
+            int(last_accepted.get("expiry_ts_ms") or last_accepted.get("last_event_ts_ms") or 0)
+            + 1
+        )
+
+    kept: list[str] = []
+    dropped_events = 0
+    dropped_health = {
+        "disconnects": 0,
+        "stale_timeouts": 0,
+        "ring_overflows": 0,
+        "parse_warnings": 0,
+    }
+    last_kept: dict[str, Any] | None = None
+    with src_path.open("r", encoding="utf-8") as fh:
+        for raw_line in fh:
+            line = raw_line.strip()
+            if not line:
+                continue
+            rec = json.loads(line)
+            if str(rec.get("event")) == "feeds_summary":
+                continue
+            if int(rec["ts_unix_ms"]) < cut_ts_ms:
+                kept.append(line)
+                last_kept = rec
+                continue
+            dropped_events += 1
+            payload = rec.get("payload") or {}
+            if isinstance(payload, dict):
+                for variant, key in _TRUNCATION_HEALTH_KEYS:
+                    if variant in payload:
+                        dropped_health[key] += 1
+
+    health = dict(original_summary.get("health") or {})
+    for _variant, key in _TRUNCATION_HEALTH_KEYS:
+        if key in health:
+            health[key] = max(0, int(health.get(key, 0)) - int(dropped_health.get(key, 0)))
+
+    new_summary = dict(original_summary)
+    new_summary["requested_windows"] = accepted_count
+    new_summary["observed_windows"] = accepted_count
+    new_summary["completed_windows"] = accepted_count
+    new_summary["incomplete_windows"] = 0
+    new_summary["shutdown_reason"] = "completed_requested_windows"
+    new_summary["windows"] = accepted_records
+    new_summary["health"] = health
+
+    tail_ts_ms = int(last_kept["ts_unix_ms"]) if last_kept else cut_ts_ms - 1
+    tail_mono_ns = (int(last_kept["mono_ns"]) if last_kept else 0) + 1
+    summary_line = json.dumps(
+        {
+            "ts_unix_ms": tail_ts_ms,
+            "mono_ns": tail_mono_ns,
+            "event": "feeds_summary",
+            "payload": new_summary,
+        }
+    )
+    body = chr(10).join([*kept, summary_line]) + chr(10)
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(str(dest_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(body.encode("utf-8"))
+
+    return {
+        "accepted_windows": accepted_count,
+        "excluded_windows": len(excluded),
+        "excluded_window_slugs": excluded_slugs,
+        "cut_ts_ms": cut_ts_ms,
+        "dropped_events": dropped_events,
+        "dropped_health_counts": dropped_health,
+        "stats_note": "clob_stats/binance_stats counters remain session-wide; not recomputed",
+    }
+
+
 def verify_capture_file(
     capture_path: Path,
     *,
@@ -790,34 +914,50 @@ def verify_capture_file(
         for h in feed_health_events
     )
 
-    issues: list[str] = []
+    hard_issues: list[str] = []
+    truncation_issues: list[str] = []
     if invalid_lines > 0:
-        issues.append(f"invalid_json_lines={invalid_lines}")
+        hard_issues.append(f"invalid_json_lines={invalid_lines}")
     if not feeds_replay_ok:
-        issues.append(f"feeds_replay_failed(rc={proc.returncode})")
+        hard_issues.append(f"feeds_replay_failed(rc={proc.returncode})")
     if feeds_summary is None:
-        issues.append("missing_feeds_summary")
+        hard_issues.append("missing_feeds_summary")
     else:
         if incomplete_windows > 0:
-            issues.append(f"incomplete_windows={incomplete_windows}")
+            truncation_issues.append(f"incomplete_windows={incomplete_windows}")
         if requested_windows is not None and completed_windows < int(requested_windows):
-            issues.append(f"completed_lt_requested({completed_windows}<{requested_windows})")
+            truncation_issues.append(
+                f"completed_lt_requested({completed_windows}<{requested_windows})"
+            )
         if requested_windows is not None and shutdown_reason != "completed_requested_windows":
-            issues.append(f"unexpected_shutdown_reason={shutdown_reason}")
+            truncation_issues.append(f"unexpected_shutdown_reason={shutdown_reason}")
     if outer_non_monotonic > 0:
-        issues.append(f"outer_non_monotonic={outer_non_monotonic}")
+        hard_issues.append(f"outer_non_monotonic={outer_non_monotonic}")
     if clock_drift_exceeded:
-        issues.append("clock_drift_exceeded")
+        hard_issues.append("clock_drift_exceeded")
     if not discovered_markets:
-        issues.append("zero_markets_discovered")
+        hard_issues.append("zero_markets_discovered")
     if not has_poly_ready or not has_bin_ready:
-        issues.append(f"feed_ready_missing(poly={has_poly_ready},binance={has_bin_ready})")
+        hard_issues.append(f"feed_ready_missing(poly={has_poly_ready},binance={has_bin_ready})")
     if ring_overflows > 0:
-        issues.append(f"ring_overflows={ring_overflows}")
+        hard_issues.append(f"ring_overflows={ring_overflows}")
     if duplicate_of:
-        issues.append(f"duplicate_sha256_of={duplicate_of}")
+        hard_issues.append(f"duplicate_sha256_of={duplicate_of}")
     if overlaps_with:
-        issues.append(f"overlapping_windows={overlaps_with}")
+        hard_issues.append(f"overlapping_windows={overlaps_with}")
+
+    accepted_window_records = contiguous_complete_windows(summary_windows)
+    accepted_windows = len(accepted_window_records)
+    if not summary_windows and feeds_summary is not None and incomplete_windows == 0:
+        fully_complete = completed_windows == observed_windows and (
+            requested_windows is None or int(requested_windows) == completed_windows
+        )
+        if fully_complete:
+            accepted_windows = completed_windows
+    if accepted_windows < 1:
+        hard_issues.append("no_complete_windows_retained")
+    integrity_ok = not hard_issues
+    issues = hard_issues + truncation_issues
 
     return {
         "schema_version": 1,
@@ -865,7 +1005,12 @@ def verify_capture_file(
         "disconnects": disconnects,
         "duplicate_of": duplicate_of,
         "overlaps_with": overlaps_with,
-        "integrity_ok": len(issues) == 0,
+        "accepted_windows": accepted_windows,
+        "accepted_window_records": accepted_window_records,
+        "summary_payload": feeds_summary or {},
+        "hard_issues": hard_issues,
+        "truncation_issues": truncation_issues,
+        "integrity_ok": integrity_ok,
         "issues": issues,
     }
 
@@ -2645,9 +2790,44 @@ def cmd_record(args: argparse.Namespace) -> int:
                 cwd=REPO_ROOT,
             )
             obs_w = max(1, int(probe["observed_windows"]))
+            original_obs_w = obs_w
             dur_label = format_duration_compact(elapsed_s)
-            final_stem = f"{stamp}_{dur_label}_{obs_w}w"
             clean_final = rc == 0 and not interrupted and probe["integrity_ok"]
+            truncation: dict[str, Any] | None = None
+            if clean_final and int(probe.get("accepted_windows") or 0) < obs_w:
+                trunc_temp = inprogress_path.with_name(f"{inprogress_path.stem}.trunc.jsonl")
+                truncation = truncate_capture_to_complete_windows(
+                    inprogress_path,
+                    trunc_temp,
+                    list(probe.get("accepted_window_records") or []),
+                    dict(probe.get("summary_payload") or {}),
+                )
+                trunc_probe = verify_capture_file(
+                    trunc_temp,
+                    binary=args.binary,
+                    feeds_replay_out=None,
+                    existing_metadata=existing_meta,
+                    cwd=REPO_ROOT,
+                )
+                retained_ok = bool(trunc_probe["integrity_ok"]) and int(
+                    trunc_probe["accepted_windows"]
+                ) >= 1
+                print(
+                    f"[record] Partial capture: retained {truncation['accepted_windows']} "
+                    f"complete windows, excluded {truncation['excluded_windows']} "
+                    f"({truncation['excluded_window_slugs']}) | retained_ok={retained_ok}",
+                    flush=True,
+                )
+                if retained_ok:
+                    inprogress_path.unlink()
+                    inprogress_path = trunc_temp
+                    probe = trunc_probe
+                    obs_w = max(1, int(probe["accepted_windows"]))
+                else:
+                    trunc_temp.unlink()
+                    clean_final = False
+                    truncation["retained_issues"] = trunc_probe["issues"]
+            final_stem = f"{stamp}_{dur_label}_{obs_w}w"
             ext = ".jsonl" if clean_final else ".incomplete.jsonl"
             final_path = promote_capture_file(inprogress_path, dirs.raw, final_stem, ext)
 
@@ -2659,6 +2839,11 @@ def cmd_record(args: argparse.Namespace) -> int:
                 existing_metadata=existing_meta,
                 cwd=REPO_ROOT,
             )
+            if truncation is not None:
+                metadata["truncation"] = {
+                    **truncation,
+                    "observed_windows_before_truncation": original_obs_w,
+                }
             metadata["session_index"] = session_idx
             metadata["record_exit_code"] = rc
             metadata["interrupted"] = interrupted
