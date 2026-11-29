@@ -3,6 +3,8 @@
 
 Implements docs/forward-testing-400-window-decision-rule.md:
 
+  0. Section 2 acceptance: capture integrity, paired verification, determinism,
+     and the 15-window capture shape.
   1. Window-level bootstrap of the mean paired return.
   2. Day-clustered bootstrap over UTC dates.
   3. Risk guardrails from the window rows.
@@ -29,6 +31,7 @@ MIN_WINDOWS = 400
 MIN_DATES = 10
 RESAMPLES = 10_000
 SEED = 20261129
+EXPECTED_CAPTURE_WINDOWS = 15
 
 
 def mean(xs: list[float]) -> float:
@@ -75,6 +78,47 @@ def capture_date(capture: str) -> str:
     day_month = capture.split("_")[0]
     day, month = day_month.split("-")
     return f"{month}-{day}"
+
+
+def capture_rejections(campaign: Path) -> dict[str, list[str]]:
+    """Section 2 acceptance per capture id. An empty list means accepted.
+
+    Reads only the campaign metadata and paired verification reports. Every
+    recorded capture appears in the result, accepted or not.
+    """
+    reasons: dict[str, list[str]] = defaultdict(list)
+    captures: set[str] = set()
+
+    for path in sorted((campaign / "metadata").glob("*.metadata.json")):
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        cap = meta.get("capture_id") or path.name.removesuffix(".metadata.json")
+        captures.add(cap)
+        if meta.get("integrity_ok") is not True:
+            reasons[cap].append("integrity_ok_false")
+        if meta.get("requested_windows") != EXPECTED_CAPTURE_WINDOWS:
+            reasons[cap].append("requested_windows")
+        if meta.get("observed_windows") != EXPECTED_CAPTURE_WINDOWS:
+            reasons[cap].append("observed_windows")
+
+    for cap in sorted(captures):
+        path = campaign / "reports" / f"{cap}.paired_verification.json"
+        if not path.is_file():
+            reasons[cap].append("no_paired_verification")
+            continue
+        report = json.loads(path.read_text(encoding="utf-8"))
+        if report.get("all_passed") is not True:
+            reasons[cap].append("all_passed_false")
+        repeat = report.get("deterministic_baseline_repeat") or {}
+        if not (repeat.get("executed") and repeat.get("identical")):
+            reasons[cap].append("baseline_not_reproducible")
+        complete = [
+            (run.get("finalization") or {}).get("windows_complete")
+            for run in (report.get("runs") or {}).values()
+        ]
+        if complete and any(c != EXPECTED_CAPTURE_WINDOWS for c in complete):
+            reasons[cap].append("incomplete_run")
+
+    return {cap: reasons[cap] for cap in sorted(captures)}
 
 
 def baseline_notional(windows: list[dict], fills: list[dict]) -> dict[tuple[str, str], float]:
@@ -141,29 +185,78 @@ def classify(lo: float, hi: float, point: float) -> str:
     return "UNDETERMINED"
 
 
+def accept_rows(
+    windows: list[dict], rejections: dict[str, list[str]] | None
+) -> tuple[list[dict], dict[str, int]]:
+    """Split rows into accepted and rejected, counting each rejection reason.
+
+    A row is rejected when either run is incomplete, when its capture fails any
+    section 2 condition, or when its capture is unknown to the campaign. The
+    counts are per reason, so one row can raise more than one reason.
+    """
+    accepted: list[dict] = []
+    rejected: dict[str, int] = defaultdict(int)
+    for row in windows:
+        reasons = []
+        if not (row.get("base_complete") and row.get("cand_complete")):
+            reasons.append("incomplete_window")
+        if rejections is not None:
+            capture = row["capture"]
+            if capture not in rejections:
+                reasons.append("capture_unknown")
+            else:
+                reasons.extend(rejections[capture])
+        if reasons:
+            for reason in reasons:
+                rejected[reason] += 1
+        else:
+            accepted.append(row)
+    return accepted, dict(rejected)
+
+
 def build_report(
     windows: list[dict],
     notional: dict[tuple[str, str], float] | None,
     notional_per_window: float | None,
+    rejections: dict[str, list[str]] | None = None,
 ) -> dict:
-    usable = [r for r in windows if r.get("base_complete") and r.get("cand_complete")]
-    excluded = len(windows) - len(usable)
+    usable, excluded_by_reason = accept_rows(windows, rejections)
     deltas = [((r.get("paired_realized_diff_micro") or 0) / 1e6) for r in usable]
+    used_captures = sorted({r["capture"] for r in usable})
+
+    report: dict = {
+        "windows_used": len(usable),
+        "windows_excluded": len(windows) - len(usable),
+        "windows_excluded_by_reason": excluded_by_reason,
+        "captures_used": len(used_captures),
+        "captures_rejected": [
+            {
+                "capture": cap,
+                "windows": sum(1 for r in windows if r["capture"] == cap),
+                "reasons": reasons,
+            }
+            for cap, reasons in sorted((rejections or {}).items())
+            if reasons
+        ],
+    }
+
+    if not usable:
+        report["verdict"] = "UNDETERMINED"
+        report["verdict_reason"] = "no usable windows after the section 2 filter"
+        return report
 
     total_notional = 0.0
     if notional is not None:
         total_notional = sum(notional.get((r["capture"], r["market_slug"]), 0.0) for r in usable)
     scale = notional_per_window or (total_notional / len(usable) if total_notional else 0.0)
 
-    report: dict = {
-        "windows_used": len(usable),
-        "windows_excluded": excluded,
+    report.update({
         "delta_usd_total": round(sum(deltas), 6),
         "delta_usd_mean": round(mean(deltas), 6),
         "delta_usd_sd": round((sum((d - mean(deltas)) ** 2 for d in deltas) / len(deltas)) ** 0.5, 6),
         "baseline_notional_usd_total": round(total_notional, 4),
         "notional_per_window_usd": round(scale, 4),
-    }
+    })
 
     if scale <= 0:
         report["verdict"] = "UNDETERMINED"
@@ -241,11 +334,19 @@ def print_report(report: dict) -> None:
     print("=" * 62)
     row("windows used", report["windows_used"])
     row("windows excluded", report["windows_excluded"])
+    for reason, count in sorted(report.get("windows_excluded_by_reason", {}).items()):
+        row(f"  {reason}", count)
+    row("captures used", report.get("captures_used", "-"))
+    rejected = report.get("captures_rejected", [])
+    row("captures rejected", len(rejected))
+    for item in rejected:
+        print(f"  {item['capture']:<44} windows={item['windows']:<4} {', '.join(item['reasons'])}")
     row("distinct UTC dates", report.get("distinct_dates", "-"))
-    row("delta USD total", report["delta_usd_total"])
-    row("delta USD per window", report["delta_usd_mean"])
-    row("delta USD sd", report["delta_usd_sd"])
-    row("notional per window USD", report["notional_per_window_usd"])
+    if "delta_usd_total" in report:
+        row("delta USD total", report["delta_usd_total"])
+        row("delta USD per window", report["delta_usd_mean"])
+        row("delta USD sd", report["delta_usd_sd"])
+        row("notional per window USD", report["notional_per_window_usd"])
     if "return_pct_mean" in report:
         row("return % per window", report["return_pct_mean"])
         row("return % sd", report["return_pct_sd"])
@@ -265,11 +366,18 @@ def print_report(report: dict) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--windows", required=True, help="windows_paired.json")
+    parser.add_argument("--campaign-dir", required=True,
+                        help="campaign directory holding metadata/ and reports/")
     parser.add_argument("--fills", help="fills.json, required for baseline notional")
     parser.add_argument("--notional-per-window", type=float,
                         help="override the notional scale in USD per window")
     parser.add_argument("--json", help="write the report to this path")
     args = parser.parse_args(argv)
+
+    campaign = Path(args.campaign_dir)
+    if not (campaign / "metadata").is_dir() or not (campaign / "reports").is_dir():
+        print(f"error: {campaign} has no metadata/ and reports/ directories", file=sys.stderr)
+        return 2
 
     windows = json.loads(Path(args.windows).read_text(encoding="utf-8"))
     if not isinstance(windows, list) or not windows:
@@ -281,7 +389,8 @@ def main(argv: list[str] | None = None) -> int:
         fills = json.loads(Path(args.fills).read_text(encoding="utf-8"))
         notional = baseline_notional(windows, fills)
 
-    report = build_report(windows, notional, args.notional_per_window)
+    rejections = capture_rejections(campaign)
+    report = build_report(windows, notional, args.notional_per_window, rejections)
     print_report(report)
     if args.json:
         Path(args.json).write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
