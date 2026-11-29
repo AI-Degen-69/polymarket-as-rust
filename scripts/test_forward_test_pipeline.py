@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -654,6 +655,15 @@ def test_verify_capture_accepts_reserved_zero_byte_placeholder_and_protects_none
                 "completed_windows": 1,
                 "incomplete_windows": 0,
                 "shutdown_reason": "completed_requested_windows",
+                "windows": [
+                    {
+                        "window_index": 1,
+                        "slug": "btc-updown-5m-1795800000",
+                        "start_ts_ms": 1795800000000,
+                        "expiry_ts_ms": 1795800300000,
+                        "complete": True,
+                    }
+                ],
                 "health": {"ring_overflows": 0, "stale_timeouts": 0, "disconnects": 0},
             },
         },
@@ -1972,3 +1982,807 @@ def test_paired_verification_rejects_duplicate_window_slugs(tmp_path: Path) -> N
     assert any(
         "duplicate window slugs in baseline run" in error for error in bundle["errors"]
     ), bundle["errors"]
+
+def _write_partial_capture(path: Path, *, ring_overflows: int = 0) -> list[int]:
+    base = 1795800000000
+    step = 300_000
+    starts = [base + i * step for i in range(3)]
+    rows: list[dict[str, Any]] = []
+    mono = 100
+    for idx, start in enumerate(starts):
+        rows.append(
+            {
+                "ts_unix_ms": start,
+                "mono_ns": mono,
+                "event": "market_discovered",
+                "payload": {
+                    "slug": f"btc-updown-5m-{start}",
+                    "start_ts_ms": start,
+                    "expiry_ts_ms": start + step,
+                },
+            }
+        )
+        mono += 100
+        rows.append(
+            {
+                "ts_unix_ms": start + 50,
+                "mono_ns": mono,
+                "event": "book",
+                "payload": {"mid_micro": 500_000},
+            }
+        )
+        mono += 100
+        rows.append(
+            {
+                "ts_unix_ms": start + 60,
+                "mono_ns": mono,
+                "event": "feed_health",
+                "payload": {"Ready": {"feed": "PolymarketClob"}},
+            }
+        )
+        mono += 100
+    rows.append(
+        {
+            "ts_unix_ms": base + 100,
+            "mono_ns": mono,
+            "event": "feed_health",
+            "payload": {"Ready": {"feed": "PolymarketClob"}},
+        }
+    )
+    mono += 100
+    rows.append(
+        {
+            "ts_unix_ms": base + 200,
+            "mono_ns": mono,
+            "event": "feed_health",
+            "payload": {"Ready": {"feed": "BinanceSpot"}},
+        }
+    )
+    mono += 100
+    windows = [
+        {
+            "window_index": idx + 1,
+            "slug": f"btc-updown-5m-{starts[idx]}",
+            "start_ts_ms": starts[idx],
+            "expiry_ts_ms": starts[idx] + step,
+            "first_event_ts_ms": starts[idx] + 50,
+            "last_event_ts_ms": starts[idx] + 50,
+            "events_count": 1,
+            "post_expiry_events": 0,
+            "market_resolved_seen": False,
+            "reached_expiry": idx < 2,
+            "complete": idx < 2,
+            "truncation_reason": None if idx < 2 else "interrupted_before_expiry",
+        }
+        for idx in range(3)
+    ]
+    rows.append(
+        {
+            "ts_unix_ms": starts[2] + 1000,
+            "mono_ns": mono,
+            "event": "feeds_summary",
+            "payload": {
+                "requested_windows": 3,
+                "observed_windows": 3,
+                "completed_windows": 2,
+                "incomplete_windows": 1,
+                "shutdown_reason": "interrupted",
+                "windows": windows,
+                "health": {
+                    "ring_overflows": ring_overflows,
+                    "stale_timeouts": 0,
+                    "disconnects": 0,
+                    "parse_warnings": 0,
+                },
+            },
+        }
+    )
+    path.write_text("".join(json.dumps(r) + chr(10) for r in rows), encoding="utf-8")
+    return starts
+
+
+def _stub_verify_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_bytes(b"bin")
+    monkeypatch.setattr(ftp, "assert_no_dotenv", lambda _cwd=None: None)
+    monkeypatch.setattr(
+        ftp.subprocess,
+        "run",
+        lambda *a, **kw: subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
+    )
+    return fake_bin
+
+
+def test_verify_capture_file_keeps_complete_windows_and_flags_incomplete_tail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "partial.jsonl"
+    starts = _write_partial_capture(capture)
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+
+    assert meta["integrity_ok"] is True
+    assert meta["hard_issues"] == []
+    assert meta["accepted_windows"] == 2
+    assert meta["excluded_window_reasons"] == {
+        f"btc-updown-5m-{starts[2]}": "incomplete_window"
+    }
+    assert any("incomplete_windows=1" in i for i in meta["truncation_issues"])
+    assert any("completed_lt_requested(2<3)" in i for i in meta["truncation_issues"])
+    assert any("unexpected_shutdown_reason=interrupted" in i for i in meta["truncation_issues"])
+
+
+def test_verify_capture_file_rejects_unattributed_ring_overflows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "degraded.jsonl"
+    _write_partial_capture(capture, ring_overflows=13)
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+
+    assert meta["integrity_ok"] is False
+    assert any("ring_overflows_unattributed" in i for i in meta["hard_issues"])
+
+
+def test_truncate_capture_to_retained_windows_keeps_complete_windows_only(tmp_path: Path) -> None:
+    capture = tmp_path / "partial.jsonl"
+    starts = _write_partial_capture(capture)
+    rows = [
+        json.loads(line)
+        for line in capture.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    summary = rows[-1]["payload"]
+    records = [w for w in summary["windows"] if w["complete"]]
+    assert len(records) == 2
+
+    dest = tmp_path / "retained.jsonl"
+    stats = ftp.truncate_capture_to_retained_windows(capture, dest, records, summary)
+
+    assert stats["accepted_windows"] == 2
+    assert stats["excluded_windows"] == 1
+    assert stats["excluded_window_slugs"] == [f"btc-updown-5m-{starts[2]}"]
+
+    kept = [
+        json.loads(line)
+        for line in dest.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert kept[-1]["event"] == "feeds_summary"
+    markers = [rec for rec in kept[:-1] if rec["ts_unix_ms"] >= starts[2]]
+    assert [rec["ts_unix_ms"] for rec in markers] == [starts[2] + 50]
+    assert stats["settlement_marker_kept"] is True
+
+    payload = kept[-1]["payload"]
+    assert payload["requested_windows"] == 2
+    assert payload["observed_windows"] == 2
+    assert payload["completed_windows"] == 2
+    assert payload["incomplete_windows"] == 0
+    assert payload["shutdown_reason"] == "completed_requested_windows"
+    assert len(payload["windows"]) == 2
+    assert [w["slug"] for w in payload["windows"]] == [
+        f"btc-updown-5m-{starts[0]}",
+        f"btc-updown-5m-{starts[1]}",
+    ]
+
+def test_truncate_capture_keeps_ready_evidence_from_excluded_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = 1795800000000
+    step = 300_000
+    capture = tmp_path / "late-binance-ready.jsonl"
+    rows: list[dict[str, Any]] = []
+    windows: list[dict[str, Any]] = []
+    mono = 100
+    for idx in range(2):
+        start = base + idx * step
+        rows.append(
+            {
+                "ts_unix_ms": start,
+                "mono_ns": mono,
+                "event": "market_discovered",
+                "payload": {
+                    "slug": f"btc-updown-5m-{start}",
+                    "start_ts_ms": start,
+                    "expiry_ts_ms": start + step,
+                },
+            }
+        )
+        mono += 100
+        rows.append(
+            {
+                "ts_unix_ms": start + 50,
+                "mono_ns": mono,
+                "event": "book",
+                "payload": {"mid_micro": 500_000},
+            }
+        )
+        mono += 100
+        rows.append(
+            {
+                "ts_unix_ms": start + 60,
+                "mono_ns": mono,
+                "event": "feed_health",
+                "payload": {
+                    "Ready": {"feed": "PolymarketClob" if idx == 0 else "BinanceSpot"}
+                },
+            }
+        )
+        mono += 100
+        windows.append(
+            {
+                "window_index": idx + 1,
+                "slug": f"btc-updown-5m-{start}",
+                "start_ts_ms": start,
+                "expiry_ts_ms": start + step,
+                "first_event_ts_ms": start + 50,
+                "last_event_ts_ms": start + 50,
+                "events_count": 1,
+                "post_expiry_events": 0,
+                "market_resolved_seen": False,
+                "reached_expiry": idx == 0,
+                "complete": idx == 0,
+                "truncation_reason": None if idx == 0 else "interrupted_before_expiry",
+            }
+        )
+    summary = {
+        "requested_windows": 2,
+        "observed_windows": 2,
+        "completed_windows": 1,
+        "incomplete_windows": 1,
+        "shutdown_reason": "interrupted",
+        "windows": windows,
+        "health": {"ring_overflows": 0, "stale_timeouts": 0, "disconnects": 0, "parse_warnings": 0},
+    }
+    rows.append(
+        {"ts_unix_ms": base + 2 * step + 1000, "mono_ns": mono, "event": "feeds_summary", "payload": summary}
+    )
+    capture.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+
+    dest = tmp_path / "retained.jsonl"
+    stats = ftp.truncate_capture_to_retained_windows(
+        capture, dest, [windows[0]], summary
+    )
+
+    assert stats["kept_ready_feeds"] == ["BinanceSpot", "PolymarketClob"]
+    kept = [
+        json.loads(line)
+        for line in dest.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert any(
+        rec["event"] == "feed_health"
+        and (rec["payload"].get("Ready") or {}).get("feed") == "BinanceSpot"
+        for rec in kept[:-1]
+    )
+
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+    meta = ftp.verify_capture_file(dest, binary=fake_bin, cwd=tmp_path)
+    assert meta["integrity_ok"] is True
+    assert not any("feed_ready_missing" in issue for issue in meta["issues"])
+
+
+def test_cmd_verify_capture_refuses_to_bless_excluded_windows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out_root = tmp_path / "logs"
+    exp_id = "exp-verify-excluded-v1"
+    capture = tmp_path / "cap.jsonl"
+    _write_partial_capture(capture)
+    rows = [
+        json.loads(line)
+        for line in capture.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    # A stale timeout inside window 1 excludes it from `accepted_windows` while the
+    # summary still reports it complete, so accepted < completed.
+    rows.insert(
+        1,
+        {
+            "ts_unix_ms": rows[0]["ts_unix_ms"] + 1000,
+            "mono_ns": 150,
+            "event": "feed_health",
+            "payload": {"StaleTimeout": {"feed": "BinanceSpot"}},
+        },
+    )
+    capture.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+    monkeypatch.setattr(ftp, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(ftp, "resolve_git_state", lambda _cwd=None: ("deadbeef" * 5, False))
+
+    args = argparse.Namespace(
+        input=capture, experiment_id=exp_id, out_root=out_root, binary=fake_bin
+    )
+    assert ftp.cmd_verify_capture(args) == 1
+
+    dirs = ftp.prepare_experiment_dirs(out_root, exp_id)
+    meta = json.loads((dirs.metadata / "cap.metadata.json").read_text(encoding="utf-8"))
+    assert meta["integrity_ok"] is False
+    assert any("excluded_windows_require_retention" in issue for issue in meta["issues"])
+
+
+def test_cmd_record_marks_unclean_exit_capture_as_integrity_failed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out_root = tmp_path / "logs"
+    exp_id = "exp-record-unclean-v1"
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_bytes(b"binary-v1")
+
+    monkeypatch.setattr(ftp, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(ftp, "assert_no_dotenv", lambda _cwd=None: None)
+    monkeypatch.setattr(ftp, "resolve_git_state", lambda _cwd=None: ("deadbeef" * 5, False))
+    monkeypatch.setattr(
+        ftp.subprocess,
+        "run",
+        lambda *a, **kw: subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
+    )
+
+    class _FakeFeeds:
+        def __init__(self, cmd: list[str]) -> None:
+            self._cmd = cmd
+
+        def wait(self, timeout: float | None = None) -> int:
+            out = Path(self._cmd[self._cmd.index("--jsonl") + 1])
+            _write_partial_capture(out)
+            return 1
+
+    monkeypatch.setattr(ftp.subprocess, "Popen", lambda cmd, **kw: _FakeFeeds(cmd))
+
+    args = argparse.Namespace(
+        experiment_id=exp_id,
+        windows=3,
+        sessions=1,
+        gap_secs=0,
+        binary=fake_bin,
+        out_root=out_root,
+    )
+    with pytest.raises(ftp.PipelineError, match="did not finalize cleanly"):
+        ftp.cmd_record(args)
+
+    dirs = ftp.prepare_experiment_dirs(out_root, exp_id)
+    raw_names = sorted(p.name for p in dirs.raw.iterdir())
+    assert len(raw_names) == 1
+    assert raw_names[0].endswith(".incomplete.jsonl")
+
+    stem = raw_names[0][: -len(".jsonl")]
+    meta = json.loads((dirs.metadata / (stem + ".metadata.json")).read_text(encoding="utf-8"))
+    assert meta["integrity_ok"] is False
+    assert any("not_finalized_cleanly(rc=1" in issue for issue in meta["issues"])
+
+    report = ftp.build_progress_report(dirs, include_performance=False)
+    assert report["totals"]["complete_5m_windows"] == 0
+    assert report["totals"]["data_quality_failures"] == 1
+
+
+def test_progress_report_prefers_accepted_windows(tmp_path: Path) -> None:
+    dirs = ftp.prepare_experiment_dirs(tmp_path, "exp-accepted-v1")
+    ftp.write_immutable_json(
+        dirs.metadata / "cap_excluded.metadata.json",
+        {
+            "capture_id": "cap_excluded",
+            "capture_sha256": "4" * 64,
+            "utc_days": ["2026-11-29"],
+            "window_slugs": ["btc-updown-5m-100"],
+            "accepted_windows": 1,
+            "completed_windows": 3,
+            "incomplete_windows": 0,
+            "stale_timeouts": 0,
+            "disconnects": 0,
+            "integrity_ok": True,
+        },
+    )
+
+    report = ftp.build_progress_report(dirs, include_performance=False)
+
+    assert report["totals"]["complete_5m_windows"] == 1
+    assert report["totals"]["raw_complete_5m_windows_all_recordings"] == 1
+
+
+def test_cmd_record_truncates_partial_capture_and_writes_metadata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out_root = tmp_path / "logs"
+    exp_id = "exp-record-v1"
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_bytes(b"binary-v1")
+
+    monkeypatch.setattr(ftp, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(ftp, "assert_no_dotenv", lambda _cwd=None: None)
+    monkeypatch.setattr(ftp, "resolve_git_state", lambda _cwd=None: ("deadbeef" * 5, False))
+    monkeypatch.setattr(
+        ftp.subprocess,
+        "run",
+        lambda *a, **kw: subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
+    )
+
+    class _FakeFeeds:
+        def __init__(self, cmd: list[str]) -> None:
+            self._cmd = cmd
+
+        def wait(self, timeout: float | None = None) -> int:
+            out = Path(self._cmd[self._cmd.index("--jsonl") + 1])
+            _write_partial_capture(out)
+            return 0
+
+    monkeypatch.setattr(ftp.subprocess, "Popen", lambda cmd, **kw: _FakeFeeds(cmd))
+
+    args = argparse.Namespace(
+        experiment_id=exp_id,
+        windows=3,
+        sessions=1,
+        gap_secs=0,
+        binary=fake_bin,
+        out_root=out_root,
+    )
+    assert ftp.cmd_record(args) == 0
+
+    dirs = ftp.prepare_experiment_dirs(out_root, exp_id)
+    raw_names = sorted(p.name for p in dirs.raw.iterdir())
+    assert len(raw_names) == 1
+    assert raw_names[0].endswith("_2w.jsonl"), raw_names
+    assert not raw_names[0].endswith(".incomplete.jsonl")
+    assert not any(name.endswith(".trunc.jsonl") for name in raw_names)
+    assert not (dirs.root / ".record.lock").exists()
+
+    stem = raw_names[0][: -len(".jsonl")]
+    meta = json.loads((dirs.metadata / (stem + ".metadata.json")).read_text(encoding="utf-8"))
+    assert meta["integrity_ok"] is True
+    assert meta["requested_windows"] == 2
+    assert meta["observed_windows"] == 2
+    assert meta["completed_windows"] == 2
+    assert meta["incomplete_windows"] == 0
+
+    truncation = meta["truncation"]
+    assert truncation["accepted_windows"] == 2
+    assert truncation["excluded_windows"] == 1
+    assert truncation["observed_windows_before_truncation"] == 3
+    assert truncation["excluded_window_slugs"] == ["btc-updown-5m-1795800600000"]
+    assert truncation["dropped_events"] > 0
+
+    report = ftp.build_progress_report(dirs, include_performance=False)
+    assert report["totals"]["complete_5m_windows"] == 2
+    assert report["totals"]["truncated_captures"] == 1
+    assert report["totals"]["truncated_windows_dropped"] == 1
+    assert "Truncated captures | 1" in ftp.render_progress_markdown(report)
+
+
+def test_progress_report_counts_only_retained_truncations(tmp_path: Path) -> None:
+    dirs = ftp.prepare_experiment_dirs(tmp_path, "exp-trunc-v1")
+    retained = {
+        "capture_id": "cap_retained",
+        "capture_sha256": "2" * 64,
+        "utc_days": ["2026-11-29"],
+        "window_slugs": ["btc-updown-5m-100", "btc-updown-5m-400"],
+        "completed_windows": 2,
+        "incomplete_windows": 0,
+        "stale_timeouts": 0,
+        "disconnects": 0,
+        "integrity_ok": True,
+        "truncation": {"accepted_windows": 2, "excluded_windows": 1},
+    }
+    rejected = {
+        "capture_id": "cap_rejected",
+        "capture_sha256": "3" * 64,
+        "utc_days": ["2026-11-29"],
+        "window_slugs": ["btc-updown-5m-700"],
+        "completed_windows": 0,
+        "incomplete_windows": 0,
+        "stale_timeouts": 0,
+        "disconnects": 0,
+        "integrity_ok": False,
+        "truncation": {
+            "accepted_windows": 1,
+            "excluded_windows": 1,
+            "retained_issues": ["ring_overflows=1"],
+        },
+    }
+    ftp.write_immutable_json(dirs.metadata / "cap_retained.metadata.json", retained)
+    ftp.write_immutable_json(dirs.metadata / "cap_rejected.metadata.json", rejected)
+
+    report = ftp.build_progress_report(dirs, include_performance=False)
+
+    assert report["totals"]["complete_5m_windows"] == 2
+    assert report["totals"]["truncated_captures"] == 1
+    assert report["totals"]["truncated_windows_dropped"] == 1
+    assert report["totals"]["data_quality_failures"] == 1
+
+def _write_overflow_capture(
+    path: Path, *, window_count: int, overflow_windows: tuple[int, ...]
+) -> list[int]:
+    base = 1795800000000
+    step = 300_000
+    starts = [base + i * step for i in range(window_count)]
+    rows: list[dict[str, Any]] = []
+    mono = 100
+    for idx, start in enumerate(starts, start=1):
+        rows.append(
+            {
+                "ts_unix_ms": start,
+                "mono_ns": mono,
+                "event": "market_discovered",
+                "payload": {
+                    "slug": f"btc-updown-5m-{start}",
+                    "start_ts_ms": start,
+                    "expiry_ts_ms": start + step,
+                },
+            }
+        )
+        mono += 100
+        rows.append(
+            {
+                "ts_unix_ms": start + 50,
+                "mono_ns": mono,
+                "event": "book",
+                "payload": {"mid_micro": 500_000},
+            }
+        )
+        mono += 100
+        rows.append(
+            {
+                "ts_unix_ms": start + 60,
+                "mono_ns": mono,
+                "event": "feed_health",
+                "payload": {"Ready": {"feed": "PolymarketClob"}},
+            }
+        )
+        mono += 100
+        if idx in overflow_windows:
+            rows.append(
+                {
+                    "ts_unix_ms": start + 100,
+                    "mono_ns": mono,
+                    "event": "feed_health",
+                    "payload": {
+                        "RingOverflow": {
+                            "feed": "BinanceSpot",
+                            "dropped_count": 5,
+                            "ts_unix_ms": start + 100,
+                        }
+                    },
+                }
+            )
+            mono += 100
+    rows.append(
+        {
+            "ts_unix_ms": base + 10,
+            "mono_ns": mono,
+            "event": "feed_health",
+            "payload": {"Ready": {"feed": "PolymarketClob"}},
+        }
+    )
+    mono += 100
+    rows.append(
+        {
+            "ts_unix_ms": base + 20,
+            "mono_ns": mono,
+            "event": "feed_health",
+            "payload": {"Ready": {"feed": "BinanceSpot"}},
+        }
+    )
+    mono += 100
+    windows = [
+        {
+            "window_index": idx + 1,
+            "slug": f"btc-updown-5m-{starts[idx]}",
+            "start_ts_ms": starts[idx],
+            "expiry_ts_ms": starts[idx] + step,
+            "first_event_ts_ms": starts[idx] + 50,
+            "last_event_ts_ms": starts[idx] + 50,
+            "events_count": 1,
+            "post_expiry_events": 0,
+            "market_resolved_seen": False,
+            "reached_expiry": True,
+            "complete": True,
+            "truncation_reason": None,
+        }
+        for idx in range(window_count)
+    ]
+    rows.append(
+        {
+            "ts_unix_ms": starts[-1] + step + 1000,
+            "mono_ns": mono,
+            "event": "feeds_summary",
+            "payload": {
+                "requested_windows": window_count,
+                "observed_windows": window_count,
+                "completed_windows": window_count,
+                "incomplete_windows": 0,
+                "shutdown_reason": "completed_requested_windows",
+                "windows": windows,
+                "health": {
+                    "ring_overflows": len(overflow_windows),
+                    "stale_timeouts": 0,
+                    "disconnects": 0,
+                    "parse_warnings": 0,
+                },
+            },
+        }
+    )
+    path.write_text("".join(json.dumps(r) + chr(10) for r in rows), encoding="utf-8")
+    return starts
+
+
+def test_verify_capture_file_excludes_overflow_windows_mid_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "overflow.jsonl"
+    starts = _write_overflow_capture(capture, window_count=5, overflow_windows=(2, 4))
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+
+    assert meta["integrity_ok"] is True
+    assert meta["hard_issues"] == []
+    assert meta["accepted_windows"] == 3
+    assert meta["excluded_window_reasons"] == {
+        f"btc-updown-5m-{starts[1]}": "ring_overflow_events=1",
+        f"btc-updown-5m-{starts[3]}": "ring_overflow_events=1",
+    }
+
+
+def _inject_health_event(capture: Path, ts_ms: int, variant: str, feed: str) -> None:
+    rows = [
+        json.loads(line)
+        for line in capture.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    summary = rows.pop()
+    rows.append(
+        {
+            "ts_unix_ms": ts_ms,
+            "mono_ns": summary["mono_ns"] - 50,
+            "event": "feed_health",
+            "payload": {
+                variant: {"feed": feed, "reason": "test", "ts_unix_ms": ts_ms}
+            },
+        }
+    )
+    rows.append(summary)
+    capture.write_text(
+        "".join(json.dumps(r) + chr(10) for r in rows), encoding="utf-8"
+    )
+
+
+@pytest.mark.parametrize(
+    ("variant", "feed", "reason"),
+    [
+        ("Disconnected", "PolymarketClob", "feed_gap_events(disconnects=1)"),
+        ("StaleTimeout", "BinanceSpot", "feed_gap_events(stale_timeouts=1)"),
+    ],
+)
+def test_verify_capture_file_excludes_window_with_feed_gap(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    variant: str,
+    feed: str,
+    reason: str,
+) -> None:
+    capture = tmp_path / "gap.jsonl"
+    starts = _write_overflow_capture(capture, window_count=4, overflow_windows=())
+    _inject_health_event(capture, starts[2] + 1000, variant, feed)
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+
+    assert meta["integrity_ok"] is True
+    assert meta["hard_issues"] == []
+    assert meta["accepted_windows"] == 3
+    assert meta["excluded_window_reasons"] == {f"btc-updown-5m-{starts[2]}": reason}
+
+
+def test_verify_capture_file_requires_window_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "nowindows.jsonl"
+    _write_partial_capture(capture)
+    rows = [
+        json.loads(line)
+        for line in capture.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    summary = rows.pop()
+    summary["payload"].pop("windows")
+    rows.append(summary)
+    capture.write_text(
+        "".join(json.dumps(r) + chr(10) for r in rows), encoding="utf-8"
+    )
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+
+    assert meta["accepted_windows"] == 0
+    assert "no_complete_windows_retained" in meta["hard_issues"]
+
+
+def test_verify_capture_file_excludes_window_without_clob_ready(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "noready.jsonl"
+    starts = _write_overflow_capture(capture, window_count=4, overflow_windows=())
+    rows = [
+        json.loads(line)
+        for line in capture.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    summary = rows.pop()
+    span_start, span_end = starts[2], starts[2] + 300_000
+    rows = [
+        rec
+        for rec in rows
+        if not (
+            rec.get("event") == "feed_health"
+            and "Ready" in (rec.get("payload") or {})
+            and (rec["payload"]["Ready"] or {}).get("feed") == "PolymarketClob"
+            and span_start <= int(rec["ts_unix_ms"]) < span_end
+        )
+    ]
+    rows.append(summary)
+    capture.write_text(
+        "".join(json.dumps(r) + chr(10) for r in rows), encoding="utf-8"
+    )
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+
+    assert meta["integrity_ok"] is True
+    assert meta["hard_issues"] == []
+    assert meta["accepted_windows"] == 3
+    assert meta["excluded_window_reasons"] == {
+        f"btc-updown-5m-{starts[2]}": "clob_ready_missing"
+    }
+
+
+def test_truncate_capture_to_retained_windows_drops_interior_windows(tmp_path: Path) -> None:
+    capture = tmp_path / "overflow.jsonl"
+    starts = _write_overflow_capture(capture, window_count=5, overflow_windows=(2, 4))
+    rows = [
+        json.loads(line)
+        for line in capture.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    summary = rows[-1]["payload"]
+    retained = [
+        w for w in summary["windows"] if w["window_index"] not in (2, 4)
+    ]
+
+    dest = tmp_path / "retained.jsonl"
+    stats = ftp.truncate_capture_to_retained_windows(
+        capture, dest, retained, summary, {"w2": "ring_overflow_events=1"}
+    )
+
+    assert stats["accepted_windows"] == 3
+    assert stats["excluded_windows"] == 2
+    assert stats["excluded_window_slugs"] == [
+        f"btc-updown-5m-{starts[1]}",
+        f"btc-updown-5m-{starts[3]}",
+    ]
+    assert stats["excluded_window_reasons"] == {"w2": "ring_overflow_events=1"}
+
+    kept = [
+        json.loads(line)
+        for line in dest.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    dropped_spans = [
+        (starts[1], starts[2]),
+        (starts[3], starts[4]),
+    ]
+    for rec in kept[:-1]:
+        ts_ms = rec["ts_unix_ms"]
+        assert not any(begin <= ts_ms < end for begin, end in dropped_spans), ts_ms
+
+    payload = kept[-1]["payload"]
+    assert payload["requested_windows"] == 3
+    assert payload["observed_windows"] == 3
+    assert payload["completed_windows"] == 3
+    assert payload["incomplete_windows"] == 0
+    assert payload["shutdown_reason"] == "completed_requested_windows"
+    assert [w["window_index"] for w in payload["windows"]] == [1, 2, 3]
+    assert [w["slug"] for w in payload["windows"]] == [
+        f"btc-updown-5m-{starts[0]}",
+        f"btc-updown-5m-{starts[2]}",
+        f"btc-updown-5m-{starts[4]}",
+    ]
