@@ -425,6 +425,8 @@ impl WindowCaptureTracker {
         });
     }
 
+    /// Counts one real market-data message (Polymarket CLOB or Binance spot) toward the active
+    /// window. Oracle updates and feed-health transitions must never be routed here.
     pub(crate) fn on_event(&mut self, ts_ms: u64) {
         let Some(active) = self.windows.last_mut() else {
             return;
@@ -439,11 +441,12 @@ impl WindowCaptureTracker {
         }
     }
 
-    pub(crate) fn on_market_resolved(&mut self, ts_ms: u64) {
+    /// Marks that the active window's market resolved. This is a completeness signal derived
+    /// from a feed-health transition, so it is deliberately not counted as a market-data event.
+    pub(crate) fn mark_market_resolved(&mut self) {
         if let Some(active) = self.windows.last_mut() {
             active.market_resolved_seen = true;
         }
-        self.on_event(ts_ms);
     }
 
     pub(crate) fn can_rollover(&self, adj_now_ms: u64) -> bool {
@@ -863,7 +866,7 @@ fn drain_non_poly(
     }
     while let Ok(ev) = rings.oracle_cons.pop() {
         let now_ms = MonotonicClock::unix_now_ms()?;
-        tracker.on_event(now_ms);
+        // PolyBolt oracle updates are captured in the JSONL but are not window market data.
         data.polybolt_events = data.polybolt_events.saturating_add(1);
         push_sample(&mut data.samples_poly, format_oracle_sample(ev));
         jsonl.write_event(now_ms, clock.now_ns()?, "polybolt_event", &ev)?;
@@ -878,7 +881,8 @@ fn drain_non_poly(
                 ..
             }
         ) {
-            tracker.on_market_resolved(now_ms);
+            // Feed-health transitions are not market data: only flag resolution, never count it.
+            tracker.mark_market_resolved();
         }
         jsonl.write_event(now_ms, clock.now_ns()?, "feed_health", &ev)?;
     }
@@ -1119,6 +1123,110 @@ mod tests {
             window_capture_duration(start_ms, start_ms + 1_200, 2),
             Duration::from_millis(598_800 + TRAILING_WINDOW_EXPIRY_GRACE_MS)
         );
+    }
+
+    #[test]
+    fn drain_non_poly_excludes_oracle_and_health_events_from_window_status() {
+        let now_ms = MonotonicClock::unix_now_ms().unwrap();
+        let desc = mk_desc(1, now_ms - 60_000);
+        let grace = TRAILING_WINDOW_EXPIRY_GRACE_MS;
+
+        let clock = MonotonicClock::start();
+        let out = std::env::temp_dir().join(format!(
+            "poly_as_feeds_non_poly_{}_{}.jsonl",
+            std::process::id(),
+            now_ms
+        ));
+        let mut jsonl = JsonlWriter::create(&out).unwrap();
+        let mut data = CaptureReportData::new("disabled".to_string());
+
+        let (_poly_prod, mut poly_cons) = RingBuffer::<PolyMarketEvent>::new(16);
+        let (mut binance_prod, mut binance_cons) = RingBuffer::<BinanceSpotEvent>::new(16);
+        let (mut oracle_prod, mut oracle_cons) = RingBuffer::<OracleTwapEvent>::new(16);
+        let (health_tx, mut health_rx) = mpsc::channel::<FeedHealthEvent>(8);
+
+        let oracle = OracleTwapEvent::ChainlinkSpot {
+            spot_e8: 9_000_000_000_000,
+            seq: 1,
+            dropped: 0,
+            exch_ts_ms: now_ms,
+            rx_mono_ns: 0,
+        };
+        oracle_prod.push(oracle).unwrap();
+        oracle_prod.push(oracle).unwrap();
+        health_tx
+            .try_send(FeedHealthEvent::Connected {
+                feed: FeedId::PolymarketClob,
+                ts_unix_ms: now_ms,
+                mono_ns: 0,
+            })
+            .unwrap();
+        health_tx
+            .try_send(FeedHealthEvent::MarketResolved {
+                feed: FeedId::PolymarketClob,
+                ts_unix_ms: now_ms,
+                mono_ns: 0,
+            })
+            .unwrap();
+        // One real market-data message (Binance spot tick) does belong to the window.
+        binance_prod
+            .push(BinanceSpotEvent::BookTicker {
+                bid_e8: 9_000_000_000_000,
+                ask_e8: 9_000_000_100_000,
+                bid_qty_e8: 1,
+                ask_qty_e8: 1,
+                update_id: 1,
+                rx_mono_ns: 0,
+            })
+            .unwrap();
+
+        let mut tracker = WindowCaptureTracker::new(Some(1), grace);
+        tracker.on_window_started(&desc);
+        {
+            let mut rings = Rings {
+                poly_cons: &mut poly_cons,
+                binance_cons: &mut binance_cons,
+                oracle_cons: &mut oracle_cons,
+                health_rx: &mut health_rx,
+            };
+            drain_non_poly(&clock, &mut rings, &mut data, &mut jsonl, &mut tracker).unwrap();
+        }
+
+        assert_eq!(data.polybolt_events, 2);
+        assert_eq!(data.binance_tickers, 1);
+        let window = tracker.windows.last().unwrap();
+        assert_eq!(
+            window.events_count, 1,
+            "oracle updates and feed-health transitions must not inflate window event counts"
+        );
+        assert_eq!(window.post_expiry_events, 0);
+        assert!(window.market_resolved_seen);
+        assert!(
+            window.last_event_ts_ms.is_some_and(|ts| ts >= now_ms),
+            "last event timestamp must come from the Binance tick, not the oracle/health stream"
+        );
+
+        // Polymarket market data is still counted, and still advances the timestamp.
+        record_poly_event(
+            &clock,
+            PolyMarketEvent::LastTrade {
+                outcome: Outcome::Up,
+                side: core_types::OrderSide::Sell,
+                price: core_types::MicroUsdc(480_000),
+                size: core_types::SharesMicro(5_000_000),
+                rx_mono_ns: 0,
+                exch_ts_ms: now_ms,
+                epoch: 1,
+            },
+            &mut data,
+            &mut jsonl,
+            &mut tracker,
+        )
+        .unwrap();
+        assert_eq!(data.poly_trades, 1);
+        assert_eq!(tracker.windows.last().unwrap().events_count, 2);
+
+        let _ = std::fs::remove_file(&out);
     }
 
     fn mk_desc(idx: u64, start_ms: u64) -> MarketDescriptor {
