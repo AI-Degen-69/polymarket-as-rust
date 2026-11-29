@@ -18,6 +18,10 @@ pub(crate) const MANIFEST_SCHEMA_VERSION: u32 = 1;
 /// Identifier of the execution simulator queue/fill model.
 pub(crate) const QUEUE_MODEL_VERSION: &str = "fifo-v2-full-depth-conservative-unknown";
 
+/// Sentinel written when a manifest identity field could not be resolved (e.g. `git` or the
+/// running binary was unreadable). Two sentinels must never be treated as a matched pair.
+const UNRESOLVED_IDENTITY: &str = "unknown";
+
 /// Canonical strategy configuration fingerprint excluding secrets and operator wallet addresses.
 #[derive(Debug, Clone, Serialize)]
 struct StrategyConfigFingerprint {
@@ -459,7 +463,7 @@ pub(crate) fn write_finalization_sidecar(
         session_valid: invalidation_reasons.is_empty(),
         invalidation_reasons,
     };
-    let _ = write_immutable_json(&receipt.finalization_path, &record)?;
+    write_immutable_json(&receipt.finalization_path, &record)?;
     Ok(())
 }
 
@@ -475,6 +479,9 @@ pub(crate) fn compare_paired_manifests(
             "git_commit_sha mismatch: `{}` vs `{}`",
             baseline.git_commit_sha, candidate.git_commit_sha
         ));
+    } else if baseline.git_commit_sha == UNRESOLVED_IDENTITY {
+        mismatches
+            .push("git_commit_sha unverifiable: both manifests recorded `unknown`".to_string());
     }
     if baseline.git_dirty || candidate.git_dirty {
         mismatches.push(format!(
@@ -487,6 +494,9 @@ pub(crate) fn compare_paired_manifests(
             "binary_sha256 mismatch: `{}` vs `{}`",
             baseline.binary_sha256, candidate.binary_sha256
         ));
+    } else if baseline.binary_sha256 == UNRESOLVED_IDENTITY {
+        mismatches
+            .push("binary_sha256 unverifiable: both manifests recorded `unknown`".to_string());
     }
     if baseline.runtime_mode != candidate.runtime_mode {
         mismatches.push(format!(
@@ -733,6 +743,34 @@ mod tests {
         assert!(errs.iter().any(|e| e.contains("binary_sha256")));
         assert!(errs.iter().any(|e| e.contains("simulator_config_sha256")));
         assert!(errs.iter().any(|e| e.contains("git_dirty")));
+    }
+
+    #[test]
+    fn compare_paired_manifests_rejects_unverifiable_identities() {
+        let cfg = EngineConfig::from_lookup(|_| Ok(None)).unwrap();
+        let args = sample_args(PathBuf::from("unverifiable.jsonl"), None);
+        let mut m1 = build_run_manifest(&ManifestBuildContext {
+            runtime_mode: "replay",
+            dataset_or_session_id: "cap_20",
+            input_capture_path: None,
+            feed_health_policy: "organic",
+            fee_schedule: FeeSchedule::btc_5m_default(),
+            taker_delay_ms: 50,
+            cfg: &cfg,
+            args: &args,
+        })
+        .unwrap();
+        m1.git_dirty = false;
+        let mut m2 = m1.clone();
+
+        // Both sides unresolved: equality of two `unknown` sentinels is not a verified match.
+        m1.git_commit_sha = UNRESOLVED_IDENTITY.to_string();
+        m1.binary_sha256 = UNRESOLVED_IDENTITY.to_string();
+        m2.git_commit_sha = UNRESOLVED_IDENTITY.to_string();
+        m2.binary_sha256 = UNRESOLVED_IDENTITY.to_string();
+        let errs = compare_paired_manifests(&m1, &m2);
+        assert!(errs.iter().any(|e| e.contains("git_commit_sha")));
+        assert!(errs.iter().any(|e| e.contains("binary_sha256")));
     }
 
     #[test]
