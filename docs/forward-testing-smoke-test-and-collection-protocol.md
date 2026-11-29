@@ -452,7 +452,7 @@ Retention needs a clean process exit (`rc == 0`, no interrupt). A killed or inte
 
 ### 16.2 How Windows Map to Events
 
-`_events_by_window` assigns each `RingOverflow`, `Disconnected`, and `StaleTimeout` event to the window whose `[start_ts_ms, expiry_ts_ms)` span contains the event `ts_unix_ms`. The event timestamp is the only attribution signal.
+`_marks_by_window` assigns each `RingOverflow`, `Disconnected`, `StaleTimeout`, and CLOB `Ready` event to the window whose `[start_ts_ms, expiry_ts_ms)` span contains the event `ts_unix_ms`. The event timestamp is the only attribution signal.
 
 A window is retained when it is complete, a CLOB `Ready` falls inside its span, and no damage event falls inside its span. A dropped frame cannot leak into the next window.
 
