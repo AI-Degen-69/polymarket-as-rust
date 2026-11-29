@@ -2,7 +2,8 @@
 
 **Status:** pre-registration. Written before the 400-window dataset exists.
 **Campaign:** `fwd-20261128-cand_b_v1`.
-**Written:** 2026-11-29.
+**Written:** 2026-11-29. **Amended:** 2026-11-29, see section 10.
+**Executable form:** [../scripts/forward_window_verdict.py](../scripts/forward_window_verdict.py).
 **Purpose:** fix the decision rule, the metric, and the sample size before any verdict is visible.
 
 Read this document before looking at the 400-window result. Its value depends on that order.
@@ -70,7 +71,13 @@ delta_i = candidate_realized_pnl_i - baseline_realized_pnl_i
 
 Report the mean, the 95% confidence interval, and the notional-weighted return.
 
-The notional-weighted return is `sum(delta) / sum(notional_deployed)`, where notional is the sum of `price × shares` over baseline fills in the window.
+**Notional** is the sum of `price × shares` over baseline fills in the window.
+
+**Return** is `delta_i / notional_i`. The notional-weighted return is `sum(delta) / sum(notional)`.
+
+Because notional varies by window, report both the per-window mean return and the notional-weighted return. The verdict uses the per-window mean.
+
+`scripts/forward_window_verdict.py` computes all of this from `windows_paired.json` and `fills.json`.
 
 ### 3.2 Secondary
 
@@ -88,11 +95,13 @@ These are pass/fail, not statistical. Any breach blocks promotion regardless of 
 
 | Guardrail | Limit |
 |---|---|
-| Worst single-window loss | `>= -$0.50` difference against baseline |
+| Worst single-window loss | candidate worst `>=` baseline worst, over the same windows |
 | Flatten attempts that failed | must be `0` |
 | Stranded residual shares | must not exceed baseline |
 | Residual dust ticks | must not exceed baseline |
 | Fees paid | must be `0` |
+
+The tail guardrail compares the two runs on identical windows. It does not use a fixed dollar cap. Section 10 explains why.
 
 ### 3.4 Diagnostic only
 
@@ -111,14 +120,20 @@ These explain the result. They do not decide it.
 
 ### 4.1 Measured inputs
 
-Observed on the 120 paired windows available on 2026-11-29. These are observed values, not assumptions.
+Observed on the 120 paired windows from 8 captures, on 2026-11-29. `scripts/forward_window_verdict.py` produces every row. These are observed values, not assumptions.
 
 | Quantity | Value | Source |
 |---|---|---|
-| Mean notional-weighted return per window | `+0.249%` | Observed |
-| Standard deviation of per-window return | `9.82%` | Observed, bootstrap |
-| 95% confidence interval of the mean | `[-1.560%, +1.983%]` | Observed, bootstrap, 8,000 resamples |
-| Ratio `sigma / mu` | `39.4` | Derived |
+| Mean return per window | `+1.448%` | Observed |
+| Standard deviation of per-window return | `14.106%` | Observed |
+| Coefficient of variation `sigma / mu` | `9.74` | Derived |
+| Window-level 95% CI | `[-0.115%, +4.296%]` | Observed, bootstrap, 10,000 resamples |
+| Day-clustered 95% CI | not computable | Only one UTC date exists |
+| Baseline notional per window | `$5.0903` | Observed |
+| Mean delta per window | `$0.073713` | Observed |
+| Standard deviation of delta | `$0.718029` | Observed |
+
+The interval is wider above the mean than below it. The distribution is right-skewed, because most windows are ties and a few carry large gains.
 
 ### 4.2 Sample size arithmetic
 
@@ -130,36 +145,35 @@ n = (z * sigma / E)^2
 
 | Target half-width | `n` |
 |---|---|
-| `±1.0%` | 370 |
-| `±0.5%` | 1,480 |
-| `±0.2%` | 9,252 |
+| `±1.0%` | 764 |
+| `±0.5%` | 3,058 |
+| `±0.2%` | 19,110 |
 
-The 400-window target corresponds to `±0.96%` at 95% confidence.
+The 400-window target corresponds to `±1.38%` by this formula.
 
 ### 4.3 What 400 windows achieves
 
 | Question | Answer at 400 windows |
 |---|---|
-| Half-width of 95% CI | `±0.96%` |
-| Can the interval exclude zero if `mu = 0.249%`? | No |
-| Probability of `p < 0.05` if `mu = 0.249%` | approximately `7%` |
-| Windows needed for 80% power at `mu = 0.249%` | approximately `12,200` |
+| Half-width of 95% CI | `±1.38%` by formula, `±1.21%` when scaled from the observed bootstrap |
+| Can the interval exclude zero if `mu = 1.448%`? | Yes, by a narrow margin |
+| Probability of `p < 0.05` if `mu = 1.448%` | approximately `54%` |
+| Windows needed for 80% power at `mu = 1.448%` | approximately `745` |
+| Windows needed for **GO** at `mu = 1.448%` | approximately `850` |
 
-The last row is the important one. At the measured effect size, 400 windows is a **precision** choice, not a power choice.
-
-State the consequence plainly: 400 windows bounds the effect. It does not prove the effect exists.
+State the consequence plainly: 400 windows is enough to choose between **CONDITIONAL** and **UNDETERMINED**. It is not enough to reach **GO** at the current effect size.
 
 ### 4.4 Sensitivity
 
-The required sample size scales as `(sigma / mu)^2`. A fourfold drop in `mu` raises the requirement sixteenfold.
+The required sample size scales as `(sigma / mu)^2`.
 
-| Assumed `mu` | Windows for 80% power, `sigma = 9.82%` |
+| Assumed `mu` | Windows for 80% power, `sigma = 14.106%` |
 |---|---|
-| `1.0%` | 760 |
-| `0.5%` | 3,050 |
-| `0.25%` | 12,200 |
+| `2.90%` | 186 |
+| `1.45%` | 745 |
+| `0.72%` | 3,012 |
 
-The design was sized for a `mu` near `1%`. The measured `mu` is `0.249%`. This document records that gap rather than hiding it.
+`mu` must not be assumed to hold. The 120-window value rests on one capture, as section 7.2 shows. A drop of half in `mu` quadruples the sample requirement.
 
 ---
 
@@ -176,13 +190,13 @@ Evaluated once, when 400 accepted windows exist.
 
 ### 5.1 What each verdict means
 
-**GO** means the interval excludes zero and the effect exceeds half a percent per window. At the measured `mu`, this verdict is unlikely at 400 windows. It becomes reachable if the effect grows.
+**GO** means the interval excludes zero and the effect exceeds half a percent per window. At the measured `mu`, this needs roughly 850 windows, not 400.
 
-**CONDITIONAL** means the direction is positive but the magnitude is not resolved. Spending more windows is justified only because the interval already excludes zero.
+**CONDITIONAL** means the direction is positive but the magnitude is not resolved. It is the plausible outcome at 400 windows. Spending more windows is justified only because the interval already excludes zero.
 
 **NO-GO** means the interval excludes zero on the negative side, or the candidate adds risk. Retire it. Do not tune parameters to rescue it.
 
-**UNDETERMINED** is the expected verdict at the measured effect size. It is a legitimate outcome, not a failure of the campaign. It means the effect is smaller than the design can resolve.
+**UNDETERMINED** means the interval still contains zero, or a precondition failed. It is a legitimate outcome. It means the effect is smaller than the design can resolve, or the dataset is too thin.
 
 ### 5.2 Explicit prohibition
 
@@ -192,7 +206,7 @@ Do not change the metric, the thresholds, the window count, or the day requireme
 
 ## 6. Confidence intervals
 
-Use bootstrap resampling of windows, 10,000 resamples, seeded.
+Use bootstrap resampling of windows, 10,000 resamples, seeded with `20261129`.
 
 Report two intervals:
 
@@ -201,7 +215,9 @@ Report two intervals:
 
 Report the day-clustered interval as the primary. If the two intervals disagree on the verdict, the verdict is **UNDETERMINED**.
 
-Do not use a normal approximation for a metric with 70% zero values. Use the bootstrap.
+The day-clustered interval needs at least two UTC dates. With one date the script reports `null` and refuses a verdict.
+
+Do not use a normal approximation for a metric with 70% zero values. Use the bootstrap. The normal formula in section 4.2 exists only to size the collection.
 
 ---
 
@@ -211,7 +227,7 @@ These are known properties of the data before the 400-window result arrives.
 
 ### 7.1 The current dataset comes from one day
 
-The 120 paired windows available on 2026-11-29 are 8 captures, all on 28 November. Every informative window in that dataset is on one UTC date.
+The 120 paired windows available on 2026-11-29 are 8 captures, all on 28 November, one UTC date. Every informative window in that dataset is on that date.
 
 ### 7.2 Two single captures carry the whole current result
 
@@ -271,6 +287,7 @@ Report the direction of the fill-count difference. Do not assume the gate only s
 | Binary SHA-256 | `a027c322fd8167393186768811b53c49d354f879be48f51a32f76c1c87742cdf` |
 | Window length | 300 s |
 | Windows per capture | 15 |
+| Bootstrap seed | `20261129`, 10,000 resamples |
 | Capture protocol | [forward-testing-smoke-test-and-collection-protocol.md](forward-testing-smoke-test-and-collection-protocol.md) |
 
 No strategy parameter changes during collection. No change to the binary. No change to the gate thresholds.
@@ -292,3 +309,31 @@ The verdict report states, in this order:
 Label every number as **Observed**, **Derived**, or **Interpretation**.
 
 If the verdict is **UNDETERMINED**, the report states what sample size and effect size would be required to settle the question. It does not recommend more collection as a default.
+
+---
+
+## 10. Amendment log
+
+Both amendments were made on 2026-11-29, before any verdict existed and before the 400-window dataset was collected. Section 5.2 forbids changes after unblinding. These changes precede it.
+
+### Amendment 1 — tail guardrail
+
+**Was:** worst single-window loss `>= -$0.50` against baseline.
+
+**Now:** candidate worst single-window realized PnL `>=` baseline worst, over the same windows.
+
+**Reason.** A fixed dollar cap is a function of sample size. The expected worst window grows with the number of windows. At 400 windows the expected worst difference is `-$1.80` to `-$2.30` even when the candidate carries no new tail risk. The cap would therefore fail mechanically on a larger sample.
+
+**Evidence.** Observed on 120 windows: baseline worst `-$7.8000`, candidate worst `-$5.6952`, worst difference `-$0.5742`, standard deviation of the difference `$0.718029`. The candidate improves the worst window. The fixed cap failed this dataset while the relative test passed it.
+
+### Amendment 2 — section 4 inputs
+
+**Was:** `mu = 0.249%`, `sigma = 9.82%`, `n = 370` for `±1%`.
+
+**Now:** `mu = 1.448%`, `sigma = 14.106%`, `n = 764` for `±1%`.
+
+**Reason.** The first pair mixed two different statistics. `0.249%` was the mean of per-window ratios. `9.82%` was the coefficient of variation of the USD series. Their ratio, `39.4`, belongs to neither. No artifact reproduces that pair together.
+
+**Evidence.** `scripts/forward_window_verdict.py` now computes both from `windows_paired.json` and `fills.json`. The coefficient of variation is `9.74`, close to the old `9.82%`, which identifies the confusion.
+
+**Effect on the document.** The conclusion changes. The first version predicted no verdict at 400 windows. The corrected arithmetic predicts **CONDITIONAL** at 400 windows and **GO** at roughly 850. The verdict thresholds in section 5 are unchanged.

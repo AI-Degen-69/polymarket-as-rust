@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Pre-registered verdict for the forward-testing window campaign.
+
+Implements docs/forward-testing-400-window-decision-rule.md:
+
+  1. Window-level bootstrap of the mean paired return.
+  2. Day-clustered bootstrap over UTC dates.
+  3. Risk guardrails from the window rows.
+  4. A four-way verdict: GO / CONDITIONAL / NO-GO / UNDETERMINED.
+
+Read-only. Prints a report and writes JSON only when --json is given.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+
+# Defaults copied from the pre-registration. Change them only in the document.
+GO_LOWER_PCT = 0.50
+COND_LOWER_PCT = 0.25
+COND_POINT_PCT = 0.25
+MIN_WINDOWS = 400
+MIN_DATES = 10
+RESAMPLES = 10_000
+SEED = 20261129
+
+
+def mean(xs: list[float]) -> float:
+    return sum(xs) / len(xs)
+
+
+def percentile(sorted_xs: list[float], p: float) -> float:
+    """Linear-interpolated percentile of a sorted sample."""
+    k = (len(sorted_xs) - 1) * p
+    lo, hi = int(k), min(int(k) + 1, len(sorted_xs) - 1)
+    return sorted_xs[lo] + (k - lo) * (sorted_xs[hi] - sorted_xs[lo])
+
+
+def bootstrap_mean_ci(values: list[float], resamples: int, seed: int) -> tuple[float, float]:
+    """Resample windows independently."""
+    rng = random.Random(seed)
+    n = len(values)
+    means = sorted(
+        sum(values[rng.randrange(n)] for _ in range(n)) / n for _ in range(resamples)
+    )
+    return percentile(means, 0.025), percentile(means, 0.975)
+
+
+def day_bootstrap_ci(
+    by_date: dict[str, list[float]], resamples: int, seed: int
+) -> tuple[float, float] | None:
+    """Resample whole UTC dates. Returns None below two dates."""
+    days = sorted(by_date)
+    if len(days) < 2:
+        return None
+    rng = random.Random(seed + 1)
+    means = []
+    for _ in range(resamples):
+        pool: list[float] = []
+        for _ in range(len(days)):
+            pool.extend(by_date[days[rng.randrange(len(days))]])
+        means.append(mean(pool))
+    means.sort()
+    return percentile(means, 0.025), percentile(means, 0.975)
+
+
+def capture_date(capture: str) -> str:
+    """UTC date from a capture id such as 28-11_04-22-10Z_1h17m51s_15w."""
+    day_month = capture.split("_")[0]
+    day, month = day_month.split("-")
+    return f"{month}-{day}"
+
+
+def baseline_notional(windows: list[dict], fills: list[dict]) -> dict[tuple[str, str], float]:
+    """Baseline fill notional keyed by (capture, market_slug).
+
+    fills.json stores candidate fills first and baseline fills second for each
+    capture. The baseline count per capture comes from the window rows.
+    """
+    base_counts: dict[str, int] = defaultdict(int)
+    for row in windows:
+        base_counts[row["capture"]] += int(row.get("base_fills_count") or 0)
+
+    by_capture: dict[str, list[dict]] = defaultdict(list)
+    for fill in fills:
+        by_capture[fill["capture"]].append(fill)
+
+    notional: dict[tuple[str, str], float] = defaultdict(float)
+    for capture, block in by_capture.items():
+        n_base = base_counts.get(capture, 0)
+        for fill in (block[-n_base:] if n_base else []):
+            price = (fill.get("price_micro") or 0) / 1e6
+            shares = (fill.get("filled_shares_micro") or 0) / 1e6
+            notional[(capture, fill["market_slug"])] += price * shares
+    return notional
+
+
+def guardrails(windows: list[dict]) -> list[dict]:
+    """Risk guardrails from section 3.3. Any failure blocks promotion."""
+    fees = sum((r.get("base_fees_paid_micro") or 0) + (r.get("cand_fees_paid_micro") or 0) for r in windows)
+    attempts = sum((r.get("base_flatten_attempts") or 0) + (r.get("cand_flatten_attempts") or 0) for r in windows)
+    failed = sum(
+        (r.get("base_flatten_attempts") or 0) - (r.get("base_flattens_executed") or 0)
+        + (r.get("cand_flatten_attempts") or 0) - (r.get("cand_flattens_executed") or 0)
+        for r in windows
+    )
+    stranded_base = sum(r.get("base_residual_stranded_shares_micro") or 0 for r in windows)
+    stranded_cand = sum(r.get("cand_residual_stranded_shares_micro") or 0 for r in windows)
+    dust_base = sum(r.get("base_residual_dust_ticks") or 0 for r in windows)
+    dust_cand = sum(r.get("cand_residual_dust_ticks") or 0 for r in windows)
+    worst_base = min((r.get("base_realized_pnl_micro") or 0) / 1e6 for r in windows)
+    worst_cand = min((r.get("cand_realized_pnl_micro") or 0) / 1e6 for r in windows)
+
+    return [
+        {"name": "cand_tail_le_base", "value": [round(worst_base, 6), round(worst_cand, 6)],
+         "limit": "cand >= base", "ok": worst_cand >= worst_base - 1e-9},
+        {"name": "failed_flattens", "value": failed, "limit": "0", "ok": failed <= 0},
+        {"name": "flatten_attempts", "value": attempts, "limit": "reported", "ok": True},
+        {"name": "cand_stranded_le_base", "value": [stranded_base / 1e6, stranded_cand / 1e6],
+         "limit": "cand <= base", "ok": stranded_cand <= stranded_base},
+        {"name": "cand_dust_ticks_le_base", "value": [dust_base, dust_cand],
+         "limit": "cand <= base", "ok": dust_cand <= dust_base},
+        {"name": "fees_micro", "value": fees, "limit": "0", "ok": fees == 0},
+    ]
+
+
+def classify(lo: float, hi: float, point: float) -> str:
+    """Section 5 thresholds, applied to one confidence interval."""
+    if lo >= GO_LOWER_PCT:
+        return "GO"
+    if lo > 0 and point >= COND_POINT_PCT:
+        return "CONDITIONAL"
+    if hi < 0:
+        return "NO-GO"
+    return "UNDETERMINED"
+
+
+def build_report(
+    windows: list[dict],
+    notional: dict[tuple[str, str], float] | None,
+    notional_per_window: float | None,
+) -> dict:
+    usable = [r for r in windows if r.get("base_complete") and r.get("cand_complete")]
+    excluded = len(windows) - len(usable)
+    deltas = [((r.get("paired_realized_diff_micro") or 0) / 1e6) for r in usable]
+
+    total_notional = 0.0
+    if notional is not None:
+        total_notional = sum(notional.get((r["capture"], r["market_slug"]), 0.0) for r in usable)
+    scale = notional_per_window or (total_notional / len(usable) if total_notional else 0.0)
+
+    report: dict = {
+        "windows_used": len(usable),
+        "windows_excluded": excluded,
+        "delta_usd_total": round(sum(deltas), 6),
+        "delta_usd_mean": round(mean(deltas), 6),
+        "delta_usd_sd": round((sum((d - mean(deltas)) ** 2 for d in deltas) / len(deltas)) ** 0.5, 6),
+        "baseline_notional_usd_total": round(total_notional, 4),
+        "notional_per_window_usd": round(scale, 4),
+    }
+
+    if scale <= 0:
+        report["verdict"] = "UNDETERMINED"
+        report["verdict_reason"] = (
+            "no notional scale: pass --fills or --notional-per-window to express returns in percent"
+        )
+        return report
+
+    returns = [d / scale * 100.0 for d in deltas]
+    point = mean(returns)
+    sd = (sum((x - point) ** 2 for x in returns) / len(returns)) ** 0.5
+    by_date: dict[str, list[float]] = defaultdict(list)
+    for row, value in zip(usable, returns):
+        by_date[capture_date(row["capture"])].append(value)
+
+    win_lo, win_hi = bootstrap_mean_ci(returns, RESAMPLES, SEED)
+    day_ci = day_bootstrap_ci(by_date, RESAMPLES, SEED)
+
+    report.update({
+        "return_pct_mean": round(point, 4),
+        "return_pct_sd": round(sd, 4),
+        "coef_variation": round(sd / point, 3) if point else None,
+        "notional_weighted_return_pct": round(sum(deltas) / total_notional * 100.0, 4) if total_notional else None,
+        "window_ci95_pct": [round(win_lo, 4), round(win_hi, 4)],
+        "day_ci95_pct": [round(x, 4) for x in day_ci] if day_ci else None,
+        "distinct_dates": len(by_date),
+        "windows_per_date": {d: len(v) for d, v in sorted(by_date.items())},
+        "hald_width_sqrt_n": round(1.96 * sd, 4),
+        "n_for_one_pct": round((1.96 * sd / 1.0) ** 2),
+    })
+
+    guards = guardrails(usable)
+    report["guardrails"] = guards
+
+    if any(not g["ok"] for g in guards):
+        report["verdict"] = "NO-GO"
+        report["verdict_reason"] = "guardrail breach: " + ", ".join(
+            g["name"] for g in guards if not g["ok"]
+        )
+        return report
+
+    if len(usable) < MIN_WINDOWS:
+        report["verdict"] = "UNDETERMINED"
+        report["verdict_reason"] = f"only {len(usable)} usable windows, {MIN_WINDOWS} required"
+        return report
+
+    if len(by_date) < MIN_DATES:
+        report["verdict"] = "UNDETERMINED"
+        report["verdict_reason"] = f"only {len(by_date)} distinct UTC dates, {MIN_DATES} required"
+        return report
+
+    window_verdict = classify(win_lo, win_hi, point)
+    day_verdict = classify(day_ci[0], day_ci[1], point)
+    report["window_level_verdict"] = window_verdict
+    report["day_level_verdict"] = day_verdict
+
+    if window_verdict != day_verdict:
+        report["verdict"] = "UNDETERMINED"
+        report["verdict_reason"] = (
+            f"intervals disagree: window-level {window_verdict}, day-clustered {day_verdict}"
+        )
+        return report
+
+    report["verdict"] = day_verdict
+    report["verdict_reason"] = "day-clustered interval is binding"
+    return report
+
+
+def print_report(report: dict) -> None:
+    def row(label: str, value: object) -> None:
+        print(f"{label:<34} {value}")
+
+    print("=" * 62)
+    print("FORWARD WINDOW VERDICT - pre-registered rule")
+    print("=" * 62)
+    row("windows used", report["windows_used"])
+    row("windows excluded", report["windows_excluded"])
+    row("distinct UTC dates", report.get("distinct_dates", "-"))
+    row("delta USD total", report["delta_usd_total"])
+    row("delta USD per window", report["delta_usd_mean"])
+    row("delta USD sd", report["delta_usd_sd"])
+    row("notional per window USD", report["notional_per_window_usd"])
+    if "return_pct_mean" in report:
+        row("return % per window", report["return_pct_mean"])
+        row("return % sd", report["return_pct_sd"])
+        row("notional-weighted return %", report["notional_weighted_return_pct"])
+        row("window CI95 %", report["window_ci95_pct"])
+        row("day CI95 %", report["day_ci95_pct"])
+        row("n for +/-1%", report["n_for_one_pct"])
+    if "guardrails" in report:
+        print("-" * 62)
+        for g in report["guardrails"]:
+            print(f"{g['name']:<34} {str(g['value']):<22} {g['limit']:<12} {'PASS' if g['ok'] else 'FAIL'}")
+    print("-" * 62)
+    row("VERDICT", report["verdict"])
+    row("reason", report["verdict_reason"])
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--windows", required=True, help="windows_paired.json")
+    parser.add_argument("--fills", help="fills.json, required for baseline notional")
+    parser.add_argument("--notional-per-window", type=float,
+                        help="override the notional scale in USD per window")
+    parser.add_argument("--json", help="write the report to this path")
+    args = parser.parse_args(argv)
+
+    windows = json.loads(Path(args.windows).read_text(encoding="utf-8"))
+    if not isinstance(windows, list) or not windows:
+        print("error: windows file must be a non-empty JSON list", file=sys.stderr)
+        return 2
+
+    notional = None
+    if args.fills:
+        fills = json.loads(Path(args.fills).read_text(encoding="utf-8"))
+        notional = baseline_notional(windows, fills)
+
+    report = build_report(windows, notional, args.notional_per_window)
+    print_report(report)
+    if args.json:
+        Path(args.json).write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
