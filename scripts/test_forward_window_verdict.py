@@ -15,6 +15,7 @@ from forward_window_verdict import (  # noqa: E402
     build_report,
     capture_date,
     capture_rejections,
+    capture_filter_drops,
 )
 
 DATES = [f"0{d}-11" for d in range(1, 10)] + ["10-11"]
@@ -139,10 +140,58 @@ def test_capture_rejections_flags_section_2_conditions() -> None:
         result = capture_rejections(root)
         assert result[good] == []
         assert result[dirty] == ["integrity_ok_false"]
-        assert result[short] == ["requested_windows", "observed_windows"]
+        # Amendment 4: a partial capture is admissible, since its broken windows
+        # were dropped one at a time by the outcome-blind capture filter.
+        assert result[short] == []
         assert result[unreplayed] == ["no_paired_verification"]
         assert result[failed] == ["all_passed_false"]
         assert result[drift] == ["baseline_not_reproducible"]
+
+
+def test_capture_filter_drops_reports_reasons_per_capture() -> None:
+    with tempfile.TemporaryDirectory() as raw:
+        root = Path(raw)
+        (root / "metadata").mkdir()
+        (root / "reports").mkdir()
+
+        def meta(cap: str, drops: dict[str, str]) -> None:
+            payload = {
+                "capture_id": cap,
+                "integrity_ok": True,
+                "truncation": {"excluded_window_reasons": drops},
+            }
+            (root / "metadata" / f"{cap}.metadata.json").write_text(
+                json.dumps(payload), encoding="utf-8")
+
+        kept = "29-11_14-20-42Z_1h19m19s_13w"
+        dirty = "28-11_18-30-52Z_1h19m28s_15w.incomplete"
+        meta(kept, {
+            "btc-updown-5m-1795963800": "feed_gap_events(disconnects=1,stale_timeouts=1)",
+            "btc-updown-5m-1795966500": "feed_gap_events(disconnects=1)",
+        })
+        meta(dirty, {"btc-updown-5m-1": "ring_overflow_events=3"})
+
+        drops = capture_filter_drops(root)
+        assert drops["total"] == 3
+        assert drops["by_reason"] == {"feed_gap_events": 2, "ring_overflow_events": 1}
+        assert drops["captures"] == [dirty, kept]
+
+
+def test_partial_capture_windows_are_used() -> None:
+    rows = _campaign(0.02)
+    short = "29-11_14-20-42Z_1h19m19s_13w"
+    partial = [_row("20-11", i, 0.02) for i in range(13)]
+    for row in partial:
+        row["capture"] = short
+    rejections = {r["capture"]: [] for r in rows}
+    rejections[short] = []
+
+    report = build_report(
+        rows + partial, None, notional_per_window=5.09, rejections=rejections
+    )
+    assert report["windows_used"] == len(rows) + 13
+    assert report["captures_used"] == len({r["capture"] for r in rows}) + 1
+    assert report["windows_excluded_by_reason"] == {}
 
 
 def test_rejected_capture_windows_are_excluded() -> None:
