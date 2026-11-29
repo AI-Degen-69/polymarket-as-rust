@@ -1417,6 +1417,348 @@ def _compute_clustered_se(values: list[float]) -> float | None:
     return math.sqrt(var / n)
 
 
+def _fmt_usd_signed(micro: int | float) -> str:
+    sign = "+" if micro > 0 else ("-" if micro < 0 else "")
+    return f"{sign}${abs(micro) / MICRO_PER_USD:.4f}"
+
+
+def _fmt_usd_unsigned(micro: int) -> str:
+    return f"${micro / MICRO_PER_USD:.4f}"
+
+
+def _fmt_shares(micro: int) -> str:
+    return f"{micro / MICRO_PER_USD:.2f} sh"
+
+
+def _fmt_signed_shares(micro: int) -> str:
+    sign = "+" if micro > 0 else ("-" if micro < 0 else "")
+    return f"{sign}{abs(micro) / MICRO_PER_USD:.2f} sh"
+
+
+def _fmt_pct(value: float | None, *, signed: bool = False, decimals: int = 2) -> str:
+    if value is None:
+        return "N/A"
+    if signed:
+        return f"{value:+.{decimals}f}%"
+    return f"{value:.{decimals}f}%"
+
+
+def _fmt_signed_int(val: int) -> str:
+    return f"{val:+d}" if val != 0 else "0"
+
+
+def _linear_quantile(sorted_vals: list[int], q: float) -> float:
+    if not sorted_vals:
+        raise ValueError("Cannot compute quantile of empty sequence")
+    if len(sorted_vals) == 1:
+        return float(sorted_vals[0])
+    pos = (len(sorted_vals) - 1) * q
+    lo = int(math.floor(pos))
+    hi = int(math.ceil(pos))
+    if lo == hi:
+        return float(sorted_vals[lo])
+    frac = pos - lo
+    return sorted_vals[lo] * (1.0 - frac) + sorted_vals[hi] * frac
+
+
+def _extract_slug_epoch(slug: str) -> int | None:
+    tail = slug.rsplit("-", 1)[-1]
+    if tail.isdigit():
+        val = int(tail)
+        if val >= 1_000_000_000:
+            return val
+    return None
+
+
+def _aggregate_run_complete_windows(
+    parsed: dict[str, Any],
+    complete_slugs: list[str],
+) -> dict[str, Any]:
+    complete_slug_set = set(complete_slugs)
+    win_by_slug = {
+        str(w["market_slug"]): w
+        for w in parsed["windows"]
+        if str(w.get("market_slug", "")) in complete_slug_set
+    }
+
+    inv_by_slug: dict[str, list[int]] = {slug: [0, 0] for slug in complete_slugs}
+    buy_notional_micro = 0
+    entry_flat_fills = 0
+    entry_addon_fills = 0
+    hedge_fills = 0
+    other_fills = 0
+    partial_fills_count = 0
+    full_fills_count = 0
+    merge_pnl_micro = 0
+    positive_merge_gain_micro = 0
+    negative_merge_loss_micro = 0
+
+    for rec in parsed["rows"]:
+        ev = rec.get("event")
+        payload = rec.get("payload") or {}
+        slug = str(payload.get("market_slug", ""))
+        if slug not in complete_slug_set:
+            continue
+
+        q_pair = inv_by_slug[slug]
+        if ev == "fill":
+            outcome = str(payload.get("outcome", ""))
+            side = str(payload.get("side", ""))
+            shares = int(payload["filled_shares_micro"])
+            price = int(payload["price_micro"])
+            if side == "Buy":
+                buy_notional_micro += (shares * price) // MICRO_PER_USD
+                q_up, q_dn = q_pair[0], q_pair[1]
+                if q_up == 0 and q_dn == 0:
+                    entry_flat_fills += 1
+                elif (outcome == "Up" and q_dn > 0) or (outcome == "Down" and q_up > 0):
+                    hedge_fills += 1
+                else:
+                    entry_addon_fills += 1
+                if outcome == "Up":
+                    q_pair[0] += shares
+                elif outcome == "Down":
+                    q_pair[1] += shares
+            else:
+                other_fills += 1
+                if outcome == "Up":
+                    q_pair[0] -= shares
+                elif outcome == "Down":
+                    q_pair[1] -= shares
+
+            if payload.get("is_partial_fill"):
+                partial_fills_count += 1
+            else:
+                full_fills_count += 1
+
+        elif ev == "merge":
+            pairs = int(payload["merged_pairs_micro"])
+            gain = int(payload["realized_gain_micro"])
+            merge_pnl_micro += gain
+            if gain >= 0:
+                positive_merge_gain_micro += gain
+            else:
+                negative_merge_loss_micro += gain
+            q_pair[0] -= pairs
+            q_pair[1] -= pairs
+
+        elif ev == "flatten":
+            outcome = str(payload.get("outcome", ""))
+            side = str(payload.get("side", ""))
+            shares = int(payload["size_micro"])
+            price = int(payload["price_micro"])
+            if side == "Buy":
+                buy_notional_micro += (shares * price) // MICRO_PER_USD
+                if outcome == "Up":
+                    q_pair[0] += shares
+                elif outcome == "Down":
+                    q_pair[1] += shares
+            elif side == "Sell":
+                if outcome == "Up":
+                    q_pair[0] -= shares
+                elif outcome == "Down":
+                    q_pair[1] -= shares
+
+    complete_wins = [win_by_slug[slug] for slug in complete_slugs]
+    fills_count = sum(int(w["fills_count"]) for w in complete_wins)
+
+    inv_matches = all(
+        inv_by_slug[slug][0] == int(win_by_slug[slug]["residual_q_up_micro"])
+        and inv_by_slug[slug][1] == int(win_by_slug[slug]["residual_q_dn_micro"])
+        for slug in complete_slugs
+    )
+    fill_sum_matches = (entry_flat_fills + entry_addon_fills + hedge_fills + other_fills) == fills_count
+    fill_classification_verified = inv_matches and fill_sum_matches
+
+    realized_net_pnl_micro = sum(int(w["realized_pnl_micro"]) for w in complete_wins)
+    settlement_pnl_micro = sum(int(w["settlement_pnl_delta_micro"]) for w in complete_wins)
+    fees_paid_micro = sum(int(w["fees_paid_micro"]) for w in complete_wins)
+    flatten_trade_pnl_micro = (
+        realized_net_pnl_micro - merge_pnl_micro - settlement_pnl_micro + fees_paid_micro
+    )
+    estimated_rebate_micro = sum(int(w["estimated_rebate_micro"]) for w in complete_wins)
+
+    material_stranded_shares_micro = sum(
+        int(w["residual_stranded_shares_micro"]) for w in complete_wins
+    )
+    residual_dust_shares_micro = sum(int(w["residual_dust_shares_micro"]) for w in complete_wins)
+    material_stranded_windows = sum(
+        1 for w in complete_wins if int(w["residual_stranded_shares_micro"]) > 0
+    )
+    dust_residual_windows = sum(
+        1 for w in complete_wins if int(w["residual_dust_shares_micro"]) > 0
+    )
+    settlement_exposed_windows = sum(
+        1
+        for w in complete_wins
+        if int(w["residual_q_up_micro"]) > 0 or int(w["residual_q_dn_micro"]) > 0
+    )
+    peak_unpaired_shares_micro = max(
+        (int(w["max_abs_unpaired_micro"]) for w in complete_wins), default=0
+    )
+    losing_windows = sum(1 for w in complete_wins if int(w["realized_pnl_micro"]) < 0)
+    worst_window_pnl_micro = min(
+        (int(w["realized_pnl_micro"]) for w in complete_wins), default=0
+    )
+    return_on_buy_volume_pct = (
+        (100.0 * realized_net_pnl_micro / buy_notional_micro) if buy_notional_micro > 0 else None
+    )
+
+    return {
+        "complete_windows": len(complete_wins),
+        "incomplete_windows": sum(1 for w in parsed["windows"] if not w.get("complete")),
+        "realized_net_pnl_micro": realized_net_pnl_micro,
+        "merge_pnl_micro": merge_pnl_micro,
+        "positive_merge_gain_micro": positive_merge_gain_micro,
+        "negative_merge_loss_micro": negative_merge_loss_micro,
+        "settlement_pnl_micro": settlement_pnl_micro,
+        "flatten_trade_pnl_micro": flatten_trade_pnl_micro,
+        "fees_paid_micro": fees_paid_micro,
+        "buy_notional_micro": buy_notional_micro,
+        "return_on_buy_volume_pct": return_on_buy_volume_pct,
+        "estimated_rebate_micro": estimated_rebate_micro,
+        "incomplete_window_mtm_pnl_micro": int(parsed["summary"]["incomplete_window_mtm_pnl_micro"]),
+        "fills_count": fills_count,
+        "partial_fills_count": partial_fills_count,
+        "full_fills_count": full_fills_count,
+        "fill_classification_verified": fill_classification_verified,
+        "entry_flat_fills": entry_flat_fills if fill_classification_verified else None,
+        "entry_addon_fills": entry_addon_fills if fill_classification_verified else None,
+        "hedge_fills": hedge_fills if fill_classification_verified else None,
+        "merges_count": sum(int(w["merges_count"]) for w in complete_wins),
+        "pairs_merged_micro": sum(int(w["total_pairs_merged_micro"]) for w in complete_wins),
+        "flatten_attempts": sum(int(w["flatten_attempts"]) for w in complete_wins),
+        "flattens_executed": sum(int(w["flattens_executed"]) for w in complete_wins),
+        "flatten_shares_filled_micro": sum(
+            int(w["flatten_shares_filled_micro"]) for w in complete_wins
+        ),
+        "entry_gate_evals": sum(int(w["entry_gate_evals"]) for w in complete_wins),
+        "entry_gate_activations": sum(int(w["entry_gate_activations"]) for w in complete_wins),
+        "entry_gate_suppressions": sum(int(w["entry_gate_suppressions"]) for w in complete_wins),
+        "entry_gate_cancels": sum(int(w["entry_gate_cancels"]) for w in complete_wins),
+        "settlement_exposed_windows": settlement_exposed_windows,
+        "material_stranded_windows": material_stranded_windows,
+        "dust_residual_windows": dust_residual_windows,
+        "material_stranded_shares_micro": material_stranded_shares_micro,
+        "residual_dust_shares_micro": residual_dust_shares_micro,
+        "total_residual_unpaired_shares_micro": (
+            material_stranded_shares_micro + residual_dust_shares_micro
+        ),
+        "peak_unpaired_shares_micro": peak_unpaired_shares_micro,
+        "losing_windows": losing_windows,
+        "worst_window_pnl_micro": worst_window_pnl_micro,
+    }
+
+
+def _combine_run_aggregates(runs: list[dict[str, Any]], max_drawdown_micro: int) -> dict[str, Any]:
+    sum_keys = (
+        "complete_windows",
+        "incomplete_windows",
+        "realized_net_pnl_micro",
+        "merge_pnl_micro",
+        "positive_merge_gain_micro",
+        "negative_merge_loss_micro",
+        "settlement_pnl_micro",
+        "flatten_trade_pnl_micro",
+        "fees_paid_micro",
+        "buy_notional_micro",
+        "estimated_rebate_micro",
+        "incomplete_window_mtm_pnl_micro",
+        "fills_count",
+        "partial_fills_count",
+        "full_fills_count",
+        "merges_count",
+        "pairs_merged_micro",
+        "flatten_attempts",
+        "flattens_executed",
+        "flatten_shares_filled_micro",
+        "entry_gate_evals",
+        "entry_gate_activations",
+        "entry_gate_suppressions",
+        "entry_gate_cancels",
+        "settlement_exposed_windows",
+        "material_stranded_windows",
+        "dust_residual_windows",
+        "material_stranded_shares_micro",
+        "residual_dust_shares_micro",
+        "total_residual_unpaired_shares_micro",
+        "losing_windows",
+    )
+    out: dict[str, Any] = {k: sum(int(r[k]) for r in runs) for k in sum_keys}
+    verified_all = all(bool(r["fill_classification_verified"]) for r in runs)
+    out["fill_classification_verified"] = verified_all
+    if verified_all:
+        out["entry_flat_fills"] = sum(int(r["entry_flat_fills"]) for r in runs)
+        out["entry_addon_fills"] = sum(int(r["entry_addon_fills"]) for r in runs)
+        out["hedge_fills"] = sum(int(r["hedge_fills"]) for r in runs)
+    else:
+        out["entry_flat_fills"] = None
+        out["entry_addon_fills"] = None
+        out["hedge_fills"] = None
+    out["peak_unpaired_shares_micro"] = max(
+        (int(r["peak_unpaired_shares_micro"]) for r in runs), default=0
+    )
+    out["worst_window_pnl_micro"] = min(
+        (int(r["worst_window_pnl_micro"]) for r in runs), default=0
+    )
+    out["max_drawdown_micro"] = max_drawdown_micro
+    out["return_on_buy_volume_pct"] = (
+        (100.0 * out["realized_net_pnl_micro"] / out["buy_notional_micro"])
+        if out["buy_notional_micro"] > 0
+        else None
+    )
+    return out
+
+
+def _compute_paired_delta(base: dict[str, Any], cand: dict[str, Any]) -> dict[str, Any]:
+    diff_keys = (
+        "realized_net_pnl_micro",
+        "merge_pnl_micro",
+        "positive_merge_gain_micro",
+        "negative_merge_loss_micro",
+        "settlement_pnl_micro",
+        "flatten_trade_pnl_micro",
+        "fees_paid_micro",
+        "buy_notional_micro",
+        "estimated_rebate_micro",
+        "incomplete_window_mtm_pnl_micro",
+        "fills_count",
+        "partial_fills_count",
+        "full_fills_count",
+        "merges_count",
+        "pairs_merged_micro",
+        "flatten_attempts",
+        "flattens_executed",
+        "flatten_shares_filled_micro",
+        "settlement_exposed_windows",
+        "material_stranded_windows",
+        "dust_residual_windows",
+        "material_stranded_shares_micro",
+        "residual_dust_shares_micro",
+        "total_residual_unpaired_shares_micro",
+        "peak_unpaired_shares_micro",
+        "losing_windows",
+        "worst_window_pnl_micro",
+        "max_drawdown_micro",
+    )
+    delta: dict[str, Any] = {k: int(cand[k]) - int(base[k]) for k in diff_keys}
+    if base["fill_classification_verified"] and cand["fill_classification_verified"]:
+        delta["entry_flat_fills"] = int(cand["entry_flat_fills"]) - int(base["entry_flat_fills"])
+        delta["entry_addon_fills"] = int(cand["entry_addon_fills"]) - int(base["entry_addon_fills"])
+        delta["hedge_fills"] = int(cand["hedge_fills"]) - int(base["hedge_fills"])
+    else:
+        delta["entry_flat_fills"] = None
+        delta["entry_addon_fills"] = None
+        delta["hedge_fills"] = None
+
+    b_ret = base["return_on_buy_volume_pct"]
+    c_ret = cand["return_on_buy_volume_pct"]
+    delta["return_on_buy_volume_pct"] = (
+        (c_ret - b_ret) if (b_ret is not None and c_ret is not None) else None
+    )
+    return delta
+
+
 def build_progress_report(
     dirs: ExperimentDirs,
     *,
@@ -1428,6 +1770,7 @@ def build_progress_report(
 
     sha_counts: Counter[str] = Counter(str(c.get("capture_sha256", "")) for c in captures)
     slug_to_caps: dict[str, list[str]] = {}
+    cap_meta_by_id: dict[str, dict[str, Any]] = {}
     distinct_days: set[str] = set()
     seen_valid_shas: set[str] = set()
     complete_windows = 0
@@ -1438,6 +1781,8 @@ def build_progress_report(
 
     for cap in captures:
         cid = str(cap.get("capture_id", ""))
+        if cid:
+            cap_meta_by_id[cid] = cap
         cap_sha = str(cap.get("capture_sha256", ""))
         cap_complete = int(cap.get("completed_windows", 0))
         raw_complete_windows += cap_complete
@@ -1483,64 +1828,219 @@ def build_progress_report(
             raise PipelineError(
                 "Refusing --include-performance: zero sessions have passed paired verification."
             )
-        per_capture_rows: list[dict[str, Any]] = []
-        complete_window_deltas: list[int] = []
-        incomplete_mtm_base = 0
-        incomplete_mtm_cand = 0
-        cum_base_realized = 0
-        cum_cand_realized = 0
-        peak_cand = 0
-        max_dd_cand = 0
 
+        session_records: list[dict[str, Any]] = []
         for v in verified_only:
             base_path = Path(v["runs"]["baseline_run1"]["jsonl_path"])
             cand_path = Path(v["runs"]["candidate_run1"]["jsonl_path"])
             base_parsed = parse_and_reconcile_lifecycle_jsonl(base_path, "baseline")
             cand_parsed = parse_and_reconcile_lifecycle_jsonl(cand_path, "candidate")
-            b_sum = base_parsed["summary"]
-            c_sum = cand_parsed["summary"]
 
-            b_real = sum(int(w["realized_pnl_micro"]) for w in base_parsed["windows"] if w.get("complete"))
-            c_real = sum(int(w["realized_pnl_micro"]) for w in cand_parsed["windows"] if w.get("complete"))
-            incomplete_mtm_base += int(b_sum["incomplete_window_mtm_pnl_micro"])
-            incomplete_mtm_cand += int(c_sum["incomplete_window_mtm_pnl_micro"])
-
+            paired_complete_slugs: list[str] = []
+            paired_windows: list[tuple[str, int, int]] = []
             for bw, cw in zip(base_parsed["windows"], cand_parsed["windows"]):
                 if bw.get("complete") and cw.get("complete"):
-                    complete_window_deltas.append(
-                        int(cw["realized_pnl_micro"]) - int(bw["realized_pnl_micro"])
+                    b_slug = str(bw.get("market_slug", ""))
+                    c_slug = str(cw.get("market_slug", ""))
+                    if b_slug != c_slug:
+                        raise PipelineError(
+                            f"[{v.get('capture_id')}] paired window slug mismatch: {b_slug} != {c_slug}"
+                        )
+                    paired_complete_slugs.append(b_slug)
+                    paired_windows.append(
+                        (b_slug, int(bw["realized_pnl_micro"]), int(cw["realized_pnl_micro"]))
                     )
-                    cum_cand_realized += int(cw["realized_pnl_micro"])
-                    cum_base_realized += int(bw["realized_pnl_micro"])
-                    peak_cand = max(peak_cand, cum_cand_realized)
-                    max_dd_cand = max(max_dd_cand, peak_cand - cum_cand_realized)
 
-            per_capture_rows.append(
+            first_epoch = None
+            if paired_complete_slugs:
+                first_epoch = _extract_slug_epoch(paired_complete_slugs[0])
+            session_records.append(
                 {
-                    "capture_id": v["capture_id"],
-                    "complete_windows": sum(1 for w in cand_parsed["windows"] if w.get("complete")),
-                    "baseline_realized_micro": b_real,
-                    "candidate_realized_micro": c_real,
-                    "paired_realized_diff_micro": c_real - b_real,
-                    "candidate_merge_gain_micro": int(c_sum["total_merge_gain_micro"]),
-                    "candidate_settlement_micro": int(c_sum["settlement_pnl_micro"]),
-                    "candidate_fills": int(c_sum["fills_count"]),
-                    "candidate_partial_fills": int(c_sum["partial_fills_count"]),
-                    "candidate_stranded_shares_micro": int(c_sum["residual_stranded_shares_micro"]),
-                    "candidate_dust_shares_micro": int(c_sum["residual_dust_shares_micro"]),
+                    "capture_id": str(v["capture_id"]),
+                    "sort_key": (first_epoch if first_epoch is not None else float("inf"), str(v["capture_id"])),
+                    "base_parsed": base_parsed,
+                    "cand_parsed": cand_parsed,
+                    "complete_slugs": paired_complete_slugs,
+                    "paired_windows": paired_windows,
+                    "base_agg": _aggregate_run_complete_windows(base_parsed, paired_complete_slugs),
+                    "cand_agg": _aggregate_run_complete_windows(cand_parsed, paired_complete_slugs),
                 }
             )
 
+        session_records.sort(key=lambda s: s["sort_key"])
+
+        per_capture_rows: list[dict[str, Any]] = []
+        complete_window_deltas: list[tuple[str, int]] = []
+        cum_base_realized = 0
+        cum_cand_realized = 0
+        peak_base = 0
+        max_dd_base = 0
+        peak_cand = 0
+        max_dd_cand = 0
+        eval_utc_days: set[str] = set()
+
+        for s in session_records:
+            b_agg = s["base_agg"]
+            c_agg = s["cand_agg"]
+            for slug, b_w_real, c_w_real in s["paired_windows"]:
+                complete_window_deltas.append((slug, c_w_real - b_w_real))
+                cum_base_realized += b_w_real
+                cum_cand_realized += c_w_real
+                peak_base = max(peak_base, cum_base_realized)
+                max_dd_base = max(max_dd_base, peak_base - cum_base_realized)
+                peak_cand = max(peak_cand, cum_cand_realized)
+                max_dd_cand = max(max_dd_cand, peak_cand - cum_cand_realized)
+                epoch = _extract_slug_epoch(slug)
+                if epoch is not None:
+                    eval_utc_days.add(
+                        datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%Y-%m-%d")
+                    )
+
+            if not eval_utc_days:
+                meta = cap_meta_by_id.get(s["capture_id"]) or {}
+                for day in meta.get("utc_days") or []:
+                    eval_utc_days.add(str(day))
+
+            b_real = int(b_agg["realized_net_pnl_micro"])
+            c_real = int(c_agg["realized_net_pnl_micro"])
+            per_capture_rows.append(
+                {
+                    "capture_id": s["capture_id"],
+                    "complete_windows": int(c_agg["complete_windows"]),
+                    "baseline_realized_micro": b_real,
+                    "candidate_realized_micro": c_real,
+                    "paired_realized_diff_micro": c_real - b_real,
+                    "baseline_merge_gain_micro": int(b_agg["merge_pnl_micro"]),
+                    "candidate_merge_gain_micro": int(c_agg["merge_pnl_micro"]),
+                    "baseline_settlement_micro": int(b_agg["settlement_pnl_micro"]),
+                    "candidate_settlement_micro": int(c_agg["settlement_pnl_micro"]),
+                    "baseline_fills": int(b_agg["fills_count"]),
+                    "candidate_fills": int(c_agg["fills_count"]),
+                    "candidate_partial_fills": int(c_agg["partial_fills_count"]),
+                    "baseline_stranded_windows": int(b_agg["material_stranded_windows"]),
+                    "candidate_stranded_windows": int(c_agg["material_stranded_windows"]),
+                    "candidate_stranded_shares_micro": int(c_agg["material_stranded_shares_micro"]),
+                    "candidate_dust_shares_micro": int(c_agg["residual_dust_shares_micro"]),
+                    "candidate_gate_activations": int(c_agg["entry_gate_activations"]),
+                    "candidate_gate_cancels": int(c_agg["entry_gate_cancels"]),
+                }
+            )
+
+        base_totals = _combine_run_aggregates([s["base_agg"] for s in session_records], max_dd_base)
+        cand_totals = _combine_run_aggregates([s["cand_agg"] for s in session_records], max_dd_cand)
+        delta_totals = _compute_paired_delta(base_totals, cand_totals)
+
+        raw_deltas = [d for _, d in complete_window_deltas]
+        sorted_all = sorted(raw_deltas)
+        changed_deltas = sorted(d for d in raw_deltas if d != 0)
+        improved_windows = sum(1 for d in raw_deltas if d > 0)
+        worsened_windows = sum(1 for d in raw_deltas if d < 0)
+        unchanged_windows = sum(1 for d in raw_deltas if d == 0)
+        gross_gains_micro = sum(d for d in raw_deltas if d > 0)
+        gross_losses_micro = sum(d for d in raw_deltas if d < 0)
+        total_delta_micro = sum(raw_deltas)
+
+        best_slug, best_delta = (
+            max(complete_window_deltas, key=lambda item: item[1])
+            if complete_window_deltas
+            else (None, 0)
+        )
+        worst_slug, worst_delta = (
+            min(complete_window_deltas, key=lambda item: item[1])
+            if complete_window_deltas
+            else (None, 0)
+        )
+
+        positive_desc = sorted((d for d in raw_deltas if d > 0), reverse=True)
+        top1_gain = positive_desc[0] if positive_desc else 0
+        top3_gain = sum(positive_desc[:3])
+        net_delta_excl_top1_micro = total_delta_micro - top1_gain
+        net_delta_excl_top3_micro = total_delta_micro - top3_gain
+
+        changed_quantiles = (
+            {
+                "min": changed_deltas[0],
+                "p25": _linear_quantile(changed_deltas, 0.25),
+                "median": _linear_quantile(changed_deltas, 0.5),
+                "p75": _linear_quantile(changed_deltas, 0.75),
+                "max": changed_deltas[-1],
+            }
+            if changed_deltas
+            else None
+        )
+
+        merge_retention_pct = (
+            (100.0 * cand_totals["merge_pnl_micro"] / base_totals["merge_pnl_micro"])
+            if base_totals["merge_pnl_micro"] > 0
+            else None
+        )
+
         cap_diffs_usd = [r["paired_realized_diff_micro"] / MICRO_PER_USD for r in per_capture_rows]
+        per_capture_mean_diff_usd = sum(cap_diffs_usd) / len(cap_diffs_usd)
+        per_capture_clustered_se_usd = _compute_clustered_se(cap_diffs_usd)
+
+        comparison = {
+            "evaluated_complete_windows": len(complete_window_deltas),
+            "excluded_incomplete_windows": int(cand_totals["incomplete_windows"]),
+            "verified_sessions": len(session_records),
+            "distinct_utc_days": len(eval_utc_days),
+            "improved_windows": improved_windows,
+            "worsened_windows": worsened_windows,
+            "unchanged_windows": unchanged_windows,
+            "changed_windows": len(changed_deltas),
+            "gross_gains_micro": gross_gains_micro,
+            "gross_losses_micro": gross_losses_micro,
+            "mean_delta_per_window_micro": (
+                total_delta_micro / len(complete_window_deltas) if complete_window_deltas else 0.0
+            ),
+            "median_delta_all_micro": (
+                _linear_quantile(sorted_all, 0.5) if sorted_all else 0.0
+            ),
+            "changed_window_quantiles_micro": changed_quantiles,
+            "best_window_delta_micro": best_delta,
+            "best_window_slug": best_slug,
+            "worst_window_delta_micro": worst_delta,
+            "worst_window_slug": worst_slug,
+            "net_delta_excl_top1_micro": net_delta_excl_top1_micro,
+            "net_delta_excl_top3_micro": net_delta_excl_top3_micro,
+            "top1_share_of_gross_gains_pct": (
+                (100.0 * top1_gain / gross_gains_micro) if gross_gains_micro > 0 else None
+            ),
+            "top3_share_of_gross_gains_pct": (
+                (100.0 * top3_gain / gross_gains_micro) if gross_gains_micro > 0 else None
+            ),
+            "merge_pnl_retention_pct": merge_retention_pct,
+            "sessions_improved": sum(
+                1 for r in per_capture_rows if r["paired_realized_diff_micro"] > 0
+            ),
+            "sessions_worsened": sum(
+                1 for r in per_capture_rows if r["paired_realized_diff_micro"] < 0
+            ),
+            "sessions_unchanged": sum(
+                1 for r in per_capture_rows if r["paired_realized_diff_micro"] == 0
+            ),
+            "per_capture_mean_diff_usd": per_capture_mean_diff_usd,
+            "per_capture_clustered_se_usd": per_capture_clustered_se_usd,
+        }
+
         performance_summary = {
-            "verified_sessions_included": len(verified_only),
-            "paired_realized_diff_micro": sum(r["paired_realized_diff_micro"] for r in per_capture_rows),
-            "incomplete_window_mtm_baseline_micro": incomplete_mtm_base,
-            "incomplete_window_mtm_candidate_micro": incomplete_mtm_cand,
-            "worst_complete_window_delta_micro": min(complete_window_deltas) if complete_window_deltas else 0,
+            "verified_sessions_included": len(session_records),
+            "paired_realized_diff_micro": total_delta_micro,
+            "incomplete_window_mtm_baseline_micro": int(
+                base_totals["incomplete_window_mtm_pnl_micro"]
+            ),
+            "incomplete_window_mtm_candidate_micro": int(
+                cand_totals["incomplete_window_mtm_pnl_micro"]
+            ),
+            "worst_complete_window_delta_micro": worst_delta,
             "candidate_max_drawdown_micro": max_dd_cand,
-            "per_capture_mean_diff_usd": sum(cap_diffs_usd) / len(cap_diffs_usd),
-            "per_capture_clustered_se_usd": _compute_clustered_se(cap_diffs_usd),
+            "baseline_max_drawdown_micro": max_dd_base,
+            "per_capture_mean_diff_usd": per_capture_mean_diff_usd,
+            "per_capture_clustered_se_usd": per_capture_clustered_se_usd,
+            "baseline": base_totals,
+            "candidate": cand_totals,
+            "delta": delta_totals,
+            "comparison": comparison,
             "per_capture": per_capture_rows,
         }
 
@@ -1580,6 +2080,340 @@ def build_progress_report(
     }
 
 
+def _fmt_count_pct(count: int, denom: int) -> str:
+    if denom <= 0:
+        return f"{count} (0.0%)"
+    return f"{count} ({100.0 * count / denom:.1f}%)"
+
+
+def render_performance_markdown(report: dict[str, Any]) -> str:
+    perf = report.get("performance")
+    if not perf:
+        return ""
+
+    b = perf["baseline"]
+    c = perf["candidate"]
+    d = perf["delta"]
+    cmp = perf["comparison"]
+    n_win = int(cmp["evaluated_complete_windows"])
+
+    lines: list[str] = [
+        "---",
+        "",
+        "## Strategy Evaluation — `cand_b_admit_cancel` vs Baseline Config #6",
+        "",
+        (
+            f"Evaluated on **{n_win}** paired complete 5m windows across "
+            f"**{cmp['verified_sessions']}** verified session(s) and "
+            f"**{cmp['distinct_utc_days']}** UTC day(s) "
+            f"(excluded incomplete windows: **{cmp['excluded_incomplete_windows']}**)."
+        ),
+        "",
+        "### 1. Performance (Complete Windows — Realized at 0% Rebate Floor)",
+        "",
+        "| Metric | Baseline (#6) | Candidate (cand_b) | Delta (Cand − Base) | Notes |",
+        "|---|---:|---:|---:|---|",
+        (
+            f"| Realized Net PnL ($) | {_fmt_usd_signed(b['realized_net_pnl_micro'])} | "
+            f"{_fmt_usd_signed(c['realized_net_pnl_micro'])} | "
+            f"{_fmt_usd_signed(d['realized_net_pnl_micro'])} | "
+            f"Merge + Settle + Flatten − Fees |"
+        ),
+        (
+            f"| Pair-Merge PnL ($) | {_fmt_usd_signed(b['merge_pnl_micro'])} | "
+            f"{_fmt_usd_signed(c['merge_pnl_micro'])} | "
+            f"{_fmt_usd_signed(d['merge_pnl_micro'])} | "
+            f"Merge retention: {_fmt_pct(cmp['merge_pnl_retention_pct'], decimals=1)} |"
+        ),
+        (
+            f"| Gross Merge Gain ($) | {_fmt_usd_signed(b['positive_merge_gain_micro'])} | "
+            f"{_fmt_usd_signed(c['positive_merge_gain_micro'])} | "
+            f"{_fmt_usd_signed(d['positive_merge_gain_micro'])} | "
+            f"Profitable atomic pair merges |"
+        ),
+        (
+            f"| Cross-Tick Merge Loss ($) | {_fmt_usd_signed(b['negative_merge_loss_micro'])} | "
+            f"{_fmt_usd_signed(c['negative_merge_loss_micro'])} | "
+            f"{_fmt_usd_signed(d['negative_merge_loss_micro'])} | "
+            f"Negative pair-cost merges |"
+        ),
+        (
+            f"| Settlement PnL ($) | {_fmt_usd_signed(b['settlement_pnl_micro'])} | "
+            f"{_fmt_usd_signed(c['settlement_pnl_micro'])} | "
+            f"{_fmt_usd_signed(d['settlement_pnl_micro'])} | "
+            f"Residual binary resolution at expiry |"
+        ),
+        (
+            f"| Flatten Trade PnL, ex-fees ($) | {_fmt_usd_signed(b['flatten_trade_pnl_micro'])} | "
+            f"{_fmt_usd_signed(c['flatten_trade_pnl_micro'])} | "
+            f"{_fmt_usd_signed(d['flatten_trade_pnl_micro'])} | "
+            f"Realized sell-flatten price vs cost |"
+        ),
+        (
+            f"| Taker Fees Paid ($) | {_fmt_usd_unsigned(b['fees_paid_micro'])} | "
+            f"{_fmt_usd_unsigned(c['fees_paid_micro'])} | "
+            f"{_fmt_usd_signed(d['fees_paid_micro'])} | "
+            f"Deducted from Realized Net PnL |"
+        ),
+        (
+            f"| Buy Volume Deployed ($) | {_fmt_usd_unsigned(b['buy_notional_micro'])} | "
+            f"{_fmt_usd_unsigned(c['buy_notional_micro'])} | "
+            f"{_fmt_usd_signed(d['buy_notional_micro'])} | "
+            f"Gross filled buy notional |"
+        ),
+        (
+            f"| Realized Return on Buy Volume (%) | {_fmt_pct(b['return_on_buy_volume_pct'], signed=True)} | "
+            f"{_fmt_pct(c['return_on_buy_volume_pct'], signed=True)} | "
+            f"{_fmt_pct(d['return_on_buy_volume_pct'], signed=True)} | "
+            f"Realized Net PnL / Buy Volume |"
+        ),
+        (
+            f"| Est. Maker Rebate — 3% Tier-1 ($) | {_fmt_usd_unsigned(b['estimated_rebate_micro'])} | "
+            f"{_fmt_usd_unsigned(c['estimated_rebate_micro'])} | "
+            f"{_fmt_usd_signed(d['estimated_rebate_micro'])} | "
+            f"Informational only; excluded from Realized Net PnL |"
+        ),
+        (
+            f"| Incomplete-Window MTM PnL ($) | {_fmt_usd_signed(b['incomplete_window_mtm_pnl_micro'])} | "
+            f"{_fmt_usd_signed(c['incomplete_window_mtm_pnl_micro'])} | "
+            f"{_fmt_usd_signed(d['incomplete_window_mtm_pnl_micro'])} | "
+            f"Non-realized MTM; {cmp['excluded_incomplete_windows']} incomplete window(s) excluded above |"
+        ),
+        "",
+        "### 2. Trading Activity (Complete Windows)",
+        "",
+        "| Metric | Baseline (#6) | Candidate (cand_b) | Delta (Cand − Base) | Notes |",
+        "|---|---:|---:|---:|---|",
+        (
+            f"| Total Fills | {b['fills_count']} | {c['fills_count']} | "
+            f"{_fmt_signed_int(d['fills_count'])} | Maker + taker fills |"
+        ),
+        (
+            f"| Partial Fills | {_fmt_count_pct(b['partial_fills_count'], b['fills_count'])} | "
+            f"{_fmt_count_pct(c['partial_fills_count'], c['fills_count'])} | "
+            f"{_fmt_signed_int(d['partial_fills_count'])} | Share of total fills |"
+        ),
+    ]
+
+    if b["fill_classification_verified"] and c["fill_classification_verified"]:
+        lines.extend(
+            [
+                (
+                    f"| Flat Entry Fills (Leg-1) | {b['entry_flat_fills']} | {c['entry_flat_fills']} | "
+                    f"{_fmt_signed_int(d['entry_flat_fills'])} | Buy fill when inventory = 0/0 |"
+                ),
+                (
+                    f"| Add-On Entry Fills (Stacking) | {b['entry_addon_fills']} | {c['entry_addon_fills']} | "
+                    f"{_fmt_signed_int(d['entry_addon_fills'])} | Buy fill adding to heavy/same leg |"
+                ),
+                (
+                    f"| Hedge Fills (Leg-2 / Reducing) | {b['hedge_fills']} | {c['hedge_fills']} | "
+                    f"{_fmt_signed_int(d['hedge_fills'])} | Buy fill against opposing inventory |"
+                ),
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                "| Flat Entry Fills (Leg-1) | Unavailable | Unavailable | Unavailable | Inventory replay check failed |",
+                "| Add-On Entry Fills (Stacking) | Unavailable | Unavailable | Unavailable | Inventory replay check failed |",
+                "| Hedge Fills (Leg-2 / Reducing) | Unavailable | Unavailable | Unavailable | Inventory replay check failed |",
+            ]
+        )
+
+    gate_evals = int(c["entry_gate_evals"])
+    gate_acts = int(c["entry_gate_activations"])
+    gate_sups = int(c["entry_gate_suppressions"])
+    gate_cancels = int(c["entry_gate_cancels"])
+
+    lines.extend(
+        [
+            (
+                f"| Pair Merges | {b['merges_count']} | {c['merges_count']} | "
+                f"{_fmt_signed_int(d['merges_count'])} | Atomic UP+DOWN merge events |"
+            ),
+            (
+                f"| Pairs Merged | {_fmt_shares(b['pairs_merged_micro'])} | "
+                f"{_fmt_shares(c['pairs_merged_micro'])} | "
+                f"{_fmt_signed_shares(d['pairs_merged_micro'])} | Matched shares redeemed |"
+            ),
+            (
+                f"| Flattens Executed / Attempts | {b['flattens_executed']} / {b['flatten_attempts']} | "
+                f"{c['flattens_executed']} / {c['flatten_attempts']} | "
+                f"{_fmt_signed_int(d['flattens_executed'])} / {_fmt_signed_int(d['flatten_attempts'])} | "
+                f"Mandatory-flatten FAK orders |"
+            ),
+            (
+                f"| Entry Gate Evals | N/A (disabled) | {gate_evals} | N/A | "
+                f"Flat-book evaluations (Cand only) |"
+            ),
+            (
+                f"| Entry Gate Activations | N/A (disabled) | {_fmt_count_pct(gate_acts, gate_evals)} | N/A | "
+                f"Spread >= $0.03 & adverse flow > 0 |"
+            ),
+            (
+                f"| Blocked Entries — Gate Suppressions | N/A (disabled) | {gate_sups} | N/A | "
+                f"Flat quotes withheld before placement |"
+            ),
+            (
+                f"| Resting Quote Cancellations — Gate | N/A (disabled) | {gate_cancels} | N/A | "
+                f"Active flat Leg-1 quotes pulled |"
+            ),
+            "",
+            "### 3. Risk & Inventory (Complete Windows)",
+            "",
+            "| Metric | Baseline (#6) | Candidate (cand_b) | Delta (Cand − Base) | Notes |",
+            "|---|---:|---:|---:|---|",
+            (
+                f"| Settlement-Exposed Windows | {_fmt_count_pct(b['settlement_exposed_windows'], n_win)} | "
+                f"{_fmt_count_pct(c['settlement_exposed_windows'], n_win)} | "
+                f"{_fmt_signed_int(d['settlement_exposed_windows'])} | Ended with >0 sh unpaired |"
+            ),
+            (
+                f"| Material Stranded Windows (>= 5 sh) | {_fmt_count_pct(b['material_stranded_windows'], n_win)} | "
+                f"{_fmt_count_pct(c['material_stranded_windows'], n_win)} | "
+                f"{_fmt_signed_int(d['material_stranded_windows'])} | Ended with >= 5.00 sh unpaired |"
+            ),
+            (
+                f"| Material Stranded Shares (>= 5 sh) | {_fmt_shares(b['material_stranded_shares_micro'])} | "
+                f"{_fmt_shares(c['material_stranded_shares_micro'])} | "
+                f"{_fmt_signed_shares(d['material_stranded_shares_micro'])} | Sum across stranded windows |"
+            ),
+            (
+                f"| Residual Dust Shares (< 5 sh) | {_fmt_shares(b['residual_dust_shares_micro'])} | "
+                f"{_fmt_shares(c['residual_dust_shares_micro'])} | "
+                f"{_fmt_signed_shares(d['residual_dust_shares_micro'])} | Sub-minimum unmerged remainder |"
+            ),
+            (
+                f"| Total Residual Unpaired Shares | {_fmt_shares(b['total_residual_unpaired_shares_micro'])} | "
+                f"{_fmt_shares(c['total_residual_unpaired_shares_micro'])} | "
+                f"{_fmt_signed_shares(d['total_residual_unpaired_shares_micro'])} | Stranded + dust held into expiry |"
+            ),
+            (
+                f"| Peak Intra-Window Unpaired Shares | {_fmt_shares(b['peak_unpaired_shares_micro'])} | "
+                f"{_fmt_shares(c['peak_unpaired_shares_micro'])} | "
+                f"{_fmt_signed_shares(d['peak_unpaired_shares_micro'])} | Max abs(q_UP − q_DN) across windows |"
+            ),
+            (
+                f"| Losing Windows (Realized < $0) | {_fmt_count_pct(b['losing_windows'], n_win)} | "
+                f"{_fmt_count_pct(c['losing_windows'], n_win)} | "
+                f"{_fmt_signed_int(d['losing_windows'])} | Share of complete windows |"
+            ),
+            (
+                f"| Worst Single-Window Realized PnL ($) | {_fmt_usd_signed(b['worst_window_pnl_micro'])} | "
+                f"{_fmt_usd_signed(c['worst_window_pnl_micro'])} | "
+                f"{_fmt_usd_signed(d['worst_window_pnl_micro'])} | Single-window tail loss |"
+            ),
+            (
+                f"| Max Drawdown — Cumulative Complete ($) | {_fmt_usd_unsigned(b['max_drawdown_micro'])} | "
+                f"{_fmt_usd_unsigned(c['max_drawdown_micro'])} | "
+                f"{_fmt_usd_signed(d['max_drawdown_micro'])} | Peak-to-trough on chronological realized PnL |"
+            ),
+            "",
+            "### 4. Comparison Quality & Outlier Concentration (Complete Paired Windows)",
+            "",
+            "| Metric | Value | Notes |",
+            "|---|---:|---|",
+            (
+                f"| Evaluated Complete Windows | {n_win} | "
+                f"{cmp['verified_sessions']} session(s), {cmp['distinct_utc_days']} UTC day(s); "
+                f"{cmp['excluded_incomplete_windows']} incomplete excluded |"
+            ),
+            (
+                f"| Improved Windows (Cand > Base) | {_fmt_count_pct(cmp['improved_windows'], n_win)} | "
+                f"Gross gain: {_fmt_usd_signed(cmp['gross_gains_micro'])} |"
+            ),
+            (
+                f"| Worsened Windows (Cand < Base) | {_fmt_count_pct(cmp['worsened_windows'], n_win)} | "
+                f"Gross loss: {_fmt_usd_signed(cmp['gross_losses_micro'])} |"
+            ),
+            (
+                f"| Unchanged Windows (Cand == Base) | {_fmt_count_pct(cmp['unchanged_windows'], n_win)} | "
+                f"Zero realized PnL difference |"
+            ),
+            (
+                f"| Mean Paired Delta / Window ($) | {_fmt_usd_signed(cmp['mean_delta_per_window_micro'])} | "
+                f"Across all {n_win} complete windows |"
+            ),
+            (
+                f"| Median Paired Delta — All Windows ($) | {_fmt_usd_signed(cmp['median_delta_all_micro'])} | "
+                f"50th percentile across all complete windows |"
+            ),
+        ]
+    )
+
+    q = cmp["changed_window_quantiles_micro"]
+    if q is not None:
+        lines.append(
+            f"| Median Paired Delta — Changed Windows ($) | {_fmt_usd_signed(q['median'])} | "
+            f"n={cmp['changed_windows']}; IQR {_fmt_usd_signed(q['p25'])} .. {_fmt_usd_signed(q['p75'])}; "
+            f"range {_fmt_usd_signed(q['min'])} .. {_fmt_usd_signed(q['max'])} |"
+        )
+    else:
+        lines.append(
+            "| Median Paired Delta — Changed Windows ($) | N/A | 0 windows changed between Baseline and Candidate |"
+        )
+
+    best_note = cmp["best_window_slug"] or "N/A"
+    worst_note = cmp["worst_window_slug"] or "N/A"
+    se_usd = cmp["per_capture_clustered_se_usd"]
+    mean_cap_str = _fmt_usd_signed(cmp["per_capture_mean_diff_usd"] * MICRO_PER_USD)
+    clustered_str = (
+        f"{mean_cap_str} ± {_fmt_usd_unsigned(int(round(se_usd * MICRO_PER_USD)))}"
+        if se_usd is not None
+        else f"{mean_cap_str} (SE N/A; need >= 2 sessions)"
+    )
+
+    lines.extend(
+        [
+            (
+                f"| Best Single-Window Delta ($) | {_fmt_usd_signed(cmp['best_window_delta_micro'])} | "
+                f"{best_note} ({_fmt_pct(cmp['top1_share_of_gross_gains_pct'], decimals=1)} of gross gains) |"
+            ),
+            (
+                f"| Worst Single-Window Delta ($) | {_fmt_usd_signed(cmp['worst_window_delta_micro'])} | "
+                f"{worst_note} |"
+            ),
+            (
+                f"| Net Delta Excl. Top-1 Window ($) | {_fmt_usd_signed(cmp['net_delta_excl_top1_micro'])} | "
+                f"Top-1 share of gross gains: {_fmt_pct(cmp['top1_share_of_gross_gains_pct'], decimals=1)} |"
+            ),
+            (
+                f"| Net Delta Excl. Top-3 Windows ($) | {_fmt_usd_signed(cmp['net_delta_excl_top3_micro'])} | "
+                f"Top-3 share of gross gains: {_fmt_pct(cmp['top3_share_of_gross_gains_pct'], decimals=1)} |"
+            ),
+            (
+                f"| Session-Level Outcomes | "
+                f"{cmp['sessions_improved']} imp / {cmp['sessions_worsened']} wor / {cmp['sessions_unchanged']} unch | "
+                f"Verified sessions ({cmp['verified_sessions']} total) |"
+            ),
+            (
+                f"| Per-Capture Mean Delta ± Clustered SE ($) | {clustered_str} | "
+                f"Session-clustered across {cmp['verified_sessions']} session(s) |"
+            ),
+            "",
+            "### 5. Per-Session Breakdown (Verified Captures)",
+            "",
+            "| Capture ID | Win (C) | Base Realized ($) | Cand Realized ($) | Delta ($) | Fills (B / C) | Stranded >=5sh Win (B / C) | Gate Acts / Cancels |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
+
+    for row in perf["per_capture"]:
+        lines.append(
+            f"| `{row['capture_id']}` | {row['complete_windows']} | "
+            f"{_fmt_usd_signed(row['baseline_realized_micro'])} | "
+            f"{_fmt_usd_signed(row['candidate_realized_micro'])} | "
+            f"{_fmt_usd_signed(row['paired_realized_diff_micro'])} | "
+            f"{row['baseline_fills']} / {row['candidate_fills']} | "
+            f"{row['baseline_stranded_windows']} / {row['candidate_stranded_windows']} | "
+            f"{row['candidate_gate_activations']} / {row['candidate_gate_cancels']} |"
+        )
+
+    lines.append("")
+    return "\n".join(lines)
+
+
 def render_progress_markdown(report: dict[str, Any]) -> str:
     t = report["totals"]
     lines = [
@@ -1601,6 +2435,9 @@ def render_progress_markdown(report: dict[str, Any]) -> str:
         f"| Candidate gate activations | {t['candidate_gate_activations']} | Evals: {t['candidate_gate_evals']}, Cancels: {t['candidate_gate_cancels']} |",
         "",
     ]
+    perf_md = render_performance_markdown(report)
+    if perf_md:
+        lines.append(perf_md)
     return "\n".join(lines)
 
 
@@ -1787,11 +2624,6 @@ def cmd_verify_capture(args: argparse.Namespace) -> int:
     return 0 if metadata["integrity_ok"] else 1
 
 
-def _fmt_usd_signed(micro: int) -> str:
-    sign = "+" if micro > 0 else ("-" if micro < 0 else "")
-    return f"{sign}${abs(micro) / MICRO_PER_USD:.4f}"
-
-
 def _print_replay_stage_done(capture_id: str, stage: str, run: dict[str, Any]) -> None:
     summary = run["parsed"]["summary"]
     gate_part = (
@@ -1897,7 +2729,10 @@ def cmd_progress_report(args: argparse.Namespace) -> int:
     report = write_or_refresh_progress_reports(
         dirs, include_performance=args.include_performance
     )
-    print(json.dumps(report, indent=2))
+    if getattr(args, "format", "markdown") == "json":
+        print(json.dumps(report, indent=2))
+    else:
+        print(render_progress_markdown(report))
     return 0
 
 
@@ -1934,6 +2769,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_prg = sub.add_parser("progress-report", help="Generate collection progress report.")
     p_prg.add_argument("--experiment-id", required=True)
     p_prg.add_argument("--include-performance", action="store_true")
+    p_prg.add_argument(
+        "--format",
+        choices=("markdown", "json"),
+        default="markdown",
+        help="Stdout output format (both JSON and Markdown files are always written to reports/).",
+    )
     p_prg.add_argument("--out-root", type=Path, default=DEFAULT_OUT_ROOT)
 
     return parser

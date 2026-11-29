@@ -930,3 +930,901 @@ def test_cmd_paired_replay_prints_stage_progress_and_forwards_stream_output(
             assert all("capture_output" not in kw for kw in seen_kwargs)
         else:
             assert all(kw.get("capture_output") is True for kw in seen_kwargs)
+
+
+def _write_custom_lifecycle_bundle(
+    base_dir: Path,
+    prefix: str,
+    *,
+    input_sha: str,
+    is_cand: bool,
+    window_specs: list[dict[str, Any]],
+) -> Path:
+    jsonl_path = base_dir / f"{prefix}.jsonl"
+    manifest_path = base_dir / f"{prefix}.manifest.json"
+    fin_path = base_dir / f"{prefix}.finalization.json"
+
+    events: list[dict[str, Any]] = []
+    ts_cursor = 1_795_800_000_000
+    mono_cursor = 1_000
+    sim_id = 1
+
+    total_fills = 0
+    total_partial = 0
+    total_full = 0
+    total_merges = 0
+    total_pairs_merged = 0
+    total_merge_gain = 0
+    pos_merge_gain = 0
+    neg_merge_loss = 0
+    total_realized = 0
+    total_unrealized = 0
+    total_incomplete_mtm = 0
+    total_settlement = 0
+    total_fees = 0
+    total_rebate = 0
+    total_flattens = 0
+    total_flatten_shares = 0
+    total_shares_bought = 0
+    total_volume_in = 0
+    total_orders_submitted = 0
+    total_gate_evals = 0
+    total_gate_acts = 0
+    total_gate_sups = 0
+    total_gate_cancels = 0
+    total_dust = 0
+    total_stranded = 0
+    last_q_up = 0
+    last_q_dn = 0
+
+    for wspec in window_specs:
+        slug = str(wspec["slug"])
+        w_idx = int(wspec["window_index"])
+        complete = bool(wspec.get("complete", True))
+        winning = wspec.get("winning_outcome", "Up" if complete else None)
+        q_up = 0
+        q_dn = 0
+        w_fills = 0
+        w_merges = 0
+        w_pairs = 0
+        w_merge_gain = 0
+        w_flattens = 0
+        w_flatten_shares = 0
+        w_fees = 0
+        w_flatten_trade_pnl = 0
+        w_rebate = int(wspec.get("estimated_rebate_micro", 0))
+        w_settle = int(wspec.get("settlement_pnl_delta_micro", 0))
+        w_unreal = int(wspec.get("unrealized_pnl_micro", 0)) if not complete else 0
+
+        for fill_spec in wspec.get("fills", []):
+            outcome, side, price_micro, shares_micro, is_partial = fill_spec
+            total_orders_submitted += 1
+            events.append(
+                {
+                    "ts_unix_ms": ts_cursor,
+                    "mono_ns": mono_cursor,
+                    "event": "order_lifecycle",
+                    "payload": {
+                        "market_slug": slug,
+                        "event_kind": "submitted",
+                        "sim_id": sim_id,
+                        "outcome": outcome,
+                        "side": side,
+                        "price_micro": price_micro,
+                        "size_micro": shares_micro,
+                        "submitted_at_ms": ts_cursor,
+                        "ack_at_ms": None,
+                        "cancel_requested_at_ms": None,
+                        "cancel_ack_at_ms": None,
+                        "cancel_latency_ms": None,
+                        "queue_depth_state": "Known",
+                        "volume_ahead_micro": 0,
+                    },
+                }
+            )
+            ts_cursor += 100
+            mono_cursor += 10
+            events.append(
+                {
+                    "ts_unix_ms": ts_cursor,
+                    "mono_ns": mono_cursor,
+                    "event": "fill",
+                    "payload": {
+                        "market_slug": slug,
+                        "sim_id": sim_id,
+                        "outcome": outcome,
+                        "side": side,
+                        "price_micro": price_micro,
+                        "filled_shares_micro": shares_micro,
+                        "fill_ts_ms": ts_cursor,
+                        "is_maker": True,
+                        "submitted_at_ms": ts_cursor - 100,
+                        "ack_at_ms": ts_cursor - 50,
+                        "cancel_requested_at_ms": None,
+                        "is_partial_fill": is_partial,
+                        "order_original_size_micro": shares_micro * (2 if is_partial else 1),
+                        "order_remaining_size_micro": shares_micro if is_partial else 0,
+                        "queue_depth_state": "Known",
+                        "volume_ahead_at_submit_micro": 0,
+                    },
+                }
+            )
+            sim_id += 1
+            ts_cursor += 100
+            mono_cursor += 10
+            w_fills += 1
+            total_fills += 1
+            if is_partial:
+                total_partial += 1
+            else:
+                total_full += 1
+            if side == "Buy":
+                total_shares_bought += shares_micro
+                total_volume_in += (shares_micro * price_micro) // ftp.MICRO_PER_USD
+                if outcome == "Up":
+                    q_up += shares_micro
+                else:
+                    q_dn += shares_micro
+            else:
+                if outcome == "Up":
+                    q_up -= shares_micro
+                else:
+                    q_dn -= shares_micro
+
+        for merged_pairs, realized_gain in wspec.get("merges", []):
+            events.append(
+                {
+                    "ts_unix_ms": ts_cursor,
+                    "mono_ns": mono_cursor,
+                    "event": "merge",
+                    "payload": {
+                        "market_slug": slug,
+                        "merged_pairs_micro": merged_pairs,
+                        "avg_cost_up_micro": 490_000,
+                        "avg_cost_dn_micro": 490_000,
+                        "pair_cost_micro": 980_000,
+                        "realized_gain_micro": realized_gain,
+                        "total_merged_micro": total_pairs_merged + merged_pairs,
+                    },
+                }
+            )
+            ts_cursor += 100
+            mono_cursor += 10
+            q_up -= merged_pairs
+            q_dn -= merged_pairs
+            w_merges += 1
+            w_pairs += merged_pairs
+            w_merge_gain += realized_gain
+            total_merges += 1
+            total_pairs_merged += merged_pairs
+            total_merge_gain += realized_gain
+            if realized_gain >= 0:
+                pos_merge_gain += realized_gain
+            else:
+                neg_merge_loss += abs(realized_gain)
+
+        for flat_spec in wspec.get("flattens", []):
+            outcome, side, price_micro, shares_micro, fee_micro, trade_pnl_micro = flat_spec
+            if side == "Buy":
+                total_shares_bought += shares_micro
+                total_volume_in += (shares_micro * price_micro) // ftp.MICRO_PER_USD
+                if outcome == "Up":
+                    q_up += shares_micro
+                else:
+                    q_dn += shares_micro
+            else:
+                if outcome == "Up":
+                    q_up -= shares_micro
+                else:
+                    q_dn -= shares_micro
+            w_flattens += 1
+            w_flatten_shares += shares_micro
+            w_fees += fee_micro
+            w_flatten_trade_pnl += trade_pnl_micro
+            total_flattens += 1
+            total_flatten_shares += shares_micro
+            events.append(
+                {
+                    "ts_unix_ms": ts_cursor,
+                    "mono_ns": mono_cursor,
+                    "event": "flatten",
+                    "payload": {
+                        "market_slug": slug,
+                        "outcome": outcome,
+                        "side": side,
+                        "price_micro": price_micro,
+                        "size_micro": shares_micro,
+                        "requested_size_micro": shares_micro,
+                        "fee_micro": fee_micro,
+                        "realized_pnl_micro": w_merge_gain + w_flatten_trade_pnl - w_fees,
+                        "submitted_at_ms": ts_cursor - 90,
+                        "executed_at_ms": ts_cursor,
+                        "latency_ms": 90,
+                        "reason": "mandatory_flatten",
+                    },
+                }
+            )
+            ts_cursor += 100
+            mono_cursor += 10
+
+        unpaired = abs(q_up - q_dn)
+        if unpaired == 0:
+            w_dust, w_stranded = 0, 0
+        elif unpaired < ftp.FIVE_SHARES_MICRO:
+            w_dust, w_stranded = unpaired, 0
+        else:
+            w_dust, w_stranded = 0, unpaired
+
+        w_realized = w_merge_gain + w_flatten_trade_pnl - w_fees + w_settle
+        w_net = w_realized + w_unreal
+        w_gate_evals = int(wspec.get("gate_evals", 10 if is_cand else 0))
+        w_gate_acts = int(wspec.get("gate_acts", 0))
+        w_gate_sups = int(wspec.get("gate_sups", 0))
+        w_gate_cancels = int(wspec.get("gate_cancels", 0))
+
+        total_realized += w_realized
+        total_unrealized += w_unreal
+        if not complete:
+            total_incomplete_mtm += w_unreal
+        total_settlement += w_settle
+        total_fees += w_fees
+        total_rebate += w_rebate
+        total_gate_evals += w_gate_evals
+        total_gate_acts += w_gate_acts
+        total_gate_sups += w_gate_sups
+        total_gate_cancels += w_gate_cancels
+        total_dust += w_dust
+        total_stranded += w_stranded
+        last_q_up, last_q_dn = q_up, q_dn
+
+        events.append(
+            {
+                "ts_unix_ms": ts_cursor,
+                "mono_ns": mono_cursor,
+                "event": "window_end",
+                "payload": {
+                    "market_slug": slug,
+                    "window_index": w_idx,
+                    "complete": complete,
+                    "winning_outcome": winning,
+                    "net_pnl_micro": w_net,
+                    "realized_pnl_micro": w_realized,
+                    "unrealized_pnl_micro": w_unreal,
+                    "settlement_pnl_delta_micro": w_settle,
+                    "fees_paid_micro": w_fees,
+                    "estimated_rebate_micro": w_rebate,
+                    "fills_count": w_fills,
+                    "merges_count": w_merges,
+                    "total_pairs_merged_micro": w_pairs,
+                    "flatten_attempts": int(wspec.get("flatten_attempts", w_flattens)),
+                    "flattens_executed": w_flattens,
+                    "flatten_shares_filled_micro": w_flatten_shares,
+                    "flatten_unavailable_ticks": 0,
+                    "residual_dust_ticks": 0,
+                    "residual_q_up_micro": q_up,
+                    "residual_q_dn_micro": q_dn,
+                    "max_abs_unpaired_micro": int(wspec.get("max_abs_unpaired_micro", unpaired)),
+                    "incomplete_window_mtm_pnl_micro": 0 if complete else w_unreal,
+                    "residual_dust_shares_micro": w_dust,
+                    "residual_stranded_shares_micro": w_stranded,
+                    "entry_gate_evals": w_gate_evals,
+                    "entry_gate_activations": w_gate_acts,
+                    "entry_gate_suppressions": w_gate_sups,
+                    "entry_gate_cancels": w_gate_cancels,
+                },
+            }
+        )
+        ts_cursor += 100
+        mono_cursor += 10
+
+    complete_cnt = sum(1 for w in window_specs if w.get("complete", True))
+    incomplete_cnt = len(window_specs) - complete_cnt
+    summary = {
+        "source": "replay",
+        "market_slug": str(window_specs[-1]["slug"]),
+        "ticks_evaluated": 1000,
+        "phase_transitions": 3 * len(window_specs),
+        "orders_submitted": total_orders_submitted,
+        "orders_replaced": 0,
+        "orders_canceled": 0,
+        "orders_held": 100,
+        "flattens_executed": total_flattens,
+        "flatten_attempts": sum(int(w.get("flatten_attempts", len(w.get("flattens", [])))) for w in window_specs),
+        "flatten_shares_filled_micro": total_flatten_shares,
+        "flatten_unavailable_ticks": 0,
+        "residual_dust_ticks": 0,
+        "breaker_trips": 0,
+        "fills_count": total_fills,
+        "merges_count": total_merges,
+        "total_pairs_merged_micro": total_pairs_merged,
+        "total_shares_bought_micro": total_shares_bought,
+        "volume_in_micro": total_volume_in,
+        "total_merge_gain_micro": total_merge_gain,
+        "positive_merge_gain_micro": pos_merge_gain,
+        "negative_merge_loss_micro": neg_merge_loss,
+        "q_up_micro": 0 if complete_cnt == len(window_specs) else last_q_up,
+        "q_dn_micro": 0 if complete_cnt == len(window_specs) else last_q_dn,
+        "net_delta_micro": 0 if complete_cnt == len(window_specs) else (last_q_up - last_q_dn),
+        "realized_pnl_micro": total_realized,
+        "unrealized_pnl_micro": total_unrealized,
+        "net_pnl_micro": total_realized + total_unrealized,
+        "settlement_pnl_micro": total_settlement,
+        "fees_paid_micro": total_fees,
+        "estimated_rebate_micro": total_rebate,
+        "epochs_completed": complete_cnt,
+        "epoch_rollovers": max(0, len(window_specs) - 1),
+        "rpm_60s": 2,
+        "fill_ratio": 1.0,
+        "markout_1s_bps": 0.0,
+        "markout_5s_bps": 0.0,
+        "entry_gate_evals": total_gate_evals,
+        "entry_gate_activations": total_gate_acts,
+        "entry_gate_suppressions": total_gate_sups,
+        "entry_gate_cancels": total_gate_cancels,
+        "partial_fills_count": total_partial,
+        "full_fills_count": total_full,
+        "unknown_depth_submissions": 0,
+        "cancel_latency_samples": 0,
+        "max_cancel_latency_ms": 0,
+        "feed_stale_trips": 0,
+        "feed_disconnect_events": 0,
+        "out_of_order_events": 0,
+        "incomplete_window_mtm_pnl_micro": total_incomplete_mtm,
+        "windows_total": len(window_specs),
+        "windows_complete": complete_cnt,
+        "windows_incomplete": incomplete_cnt,
+        "residual_dust_shares_micro": total_dust,
+        "residual_stranded_shares_micro": total_stranded,
+        "reconciliation_diff_micro": 0,
+        "pricing_latency": {"p50_ns": 100},
+        "risk_latency": {"p50_ns": 100},
+        "total_latency": {"p50_ns": 200},
+    }
+    events.append(
+        {
+            "ts_unix_ms": ts_cursor,
+            "mono_ns": mono_cursor,
+            "event": "summary",
+            "payload": summary,
+        }
+    )
+
+    jsonl_bytes = "".join(json.dumps(e) + "\n" for e in events).encode("utf-8")
+    jsonl_path.write_bytes(jsonl_bytes)
+
+    cand_settings = ftp.FROZEN_CANDIDATE_SETTINGS if is_cand else ftp.FROZEN_BASELINE_SETTINGS
+    manifest = _base_manifest(
+        exp_id=f"replay-{'admit-cancel' if is_cand else 'baseline'}-{prefix}-bbbbbbbbbbbb",
+        input_sha=input_sha,
+        cand_settings=cand_settings,
+    )
+    manifest_bytes = json.dumps(manifest, indent=2).encode("utf-8")
+    manifest_path.write_bytes(manifest_bytes)
+
+    fin = {
+        "schema_version": 1,
+        "experiment_id": manifest["experiment_id"],
+        "manifest_sha256": _sha256_bytes(manifest_bytes),
+        "end_utc": "2026-11-28T09:05:00Z",
+        "output_jsonl_sha256": _sha256_bytes(jsonl_bytes),
+        "windows_total": len(window_specs),
+        "windows_complete": complete_cnt,
+        "windows_incomplete": incomplete_cnt,
+        "reconciliation_ok": True,
+        "reconciliation_diff_micro": 0,
+        "feed_stale_trips": 0,
+        "feed_disconnect_events": 0,
+        "out_of_order_events": 0,
+        "session_valid": True,
+        "invalidation_reasons": [],
+    }
+    fin_path.write_bytes(json.dumps(fin, indent=2).encode("utf-8"))
+    return jsonl_path
+
+
+def _register_verified_session(
+    dirs: ftp.ExperimentDirs,
+    capture_id: str,
+    utc_day: str,
+    base_windows: list[dict[str, Any]],
+    cand_windows: list[dict[str, Any]],
+) -> None:
+    capture = dirs.raw / f"{capture_id}.jsonl"
+    capture.write_text(
+        '{"ts_unix_ms":1,"mono_ns":1,"event":"market_discovered","payload":{}}\n',
+        encoding="utf-8",
+    )
+    input_sha = ftp.sha256_file(capture)
+    cap_dir = dirs.manifests / capture_id
+    cap_dir.mkdir(parents=True, exist_ok=True)
+
+    b_jsonl = _write_custom_lifecycle_bundle(
+        cap_dir,
+        "baseline_run1",
+        input_sha=input_sha,
+        is_cand=False,
+        window_specs=base_windows,
+    )
+    c_jsonl = _write_custom_lifecycle_bundle(
+        cap_dir,
+        "candidate_run1",
+        input_sha=input_sha,
+        is_cand=True,
+        window_specs=cand_windows,
+    )
+
+    def _load(p: Path, variant: str) -> dict[str, Any]:
+        mp = p.with_suffix(".manifest.json")
+        fp = p.with_suffix(".finalization.json")
+        errs, m, f = ftp.verify_finalization_integrity(mp, fp, p)
+        return {
+            "variant": variant,
+            "elapsed_secs": 0.1,
+            "jsonl_path": str(p),
+            "manifest_path": str(mp),
+            "finalization_path": str(fp),
+            "manifest": m,
+            "finalization": f,
+            "finalization_errors": errs,
+            "parsed": ftp.parse_and_reconcile_lifecycle_jsonl(p, variant),
+        }
+
+    bundle = ftp.verify_paired_replay_bundle(
+        capture_path=capture,
+        baseline1=_load(b_jsonl, "baseline"),
+        candidate=_load(c_jsonl, "candidate"),
+        baseline2=None,
+    )
+    assert bundle["all_passed"] is True, bundle["errors"]
+    ftp.write_immutable_json(dirs.reports / f"{capture_id}.paired_verification.json", bundle)
+
+    complete_cnt = sum(1 for w in cand_windows if w.get("complete", True))
+    incomplete_cnt = len(cand_windows) - complete_cnt
+    meta = {
+        "capture_id": capture_id,
+        "capture_sha256": input_sha,
+        "utc_days": [utc_day],
+        "window_slugs": [w["slug"] for w in cand_windows],
+        "completed_windows": complete_cnt,
+        "incomplete_windows": incomplete_cnt,
+        "stale_timeouts": 0,
+        "disconnects": 0,
+        "integrity_ok": True,
+    }
+    ftp.write_immutable_json(dirs.metadata / f"{capture_id}.metadata.json", meta)
+
+
+def test_performance_evaluation_reconciles_waterfall_entry_hedge_risk_and_outliers(
+    tmp_path: Path,
+) -> None:
+    dirs = ftp.prepare_experiment_dirs(tmp_path, "exp-eval-full-v1")
+
+    # Session 1 (3 windows):
+    # w1: Improved (Baseline stranded 20sh UP -> -$9.00 settle; Candidate gate blocks entry -> $0.00)
+    # w2: Worsened (Baseline earns +$0.80 merge; Candidate earns +$0.30 merge)
+    # w3: Unchanged (Both earn +$0.40 merge with flat + add-on + hedge fills)
+    _register_verified_session(
+        dirs,
+        "28-11_05-00-00Z_15m_3w",
+        "2026-11-28",
+        base_windows=[
+            {
+                "slug": "btc-updown-5m-1795800000",
+                "window_index": 1,
+                "fills": [("Up", "Buy", 450_000, 20_000_000, False)],
+                "merges": [],
+                "settlement_pnl_delta_micro": -9_000_000,
+                "max_abs_unpaired_micro": 20_000_000,
+                "estimated_rebate_micro": 1_000,
+            },
+            {
+                "slug": "btc-updown-5m-1795800300",
+                "window_index": 2,
+                "fills": [
+                    ("Up", "Buy", 480_000, 20_000_000, False),
+                    ("Down", "Buy", 480_000, 20_000_000, False),
+                ],
+                "merges": [(20_000_000, 800_000)],
+                "max_abs_unpaired_micro": 20_000_000,
+                "estimated_rebate_micro": 2_000,
+            },
+            {
+                "slug": "btc-updown-5m-1795800600",
+                "window_index": 3,
+                "fills": [
+                    ("Up", "Buy", 490_000, 10_000_000, True),
+                    ("Up", "Buy", 490_000, 10_000_000, False),
+                    ("Down", "Buy", 490_000, 20_000_000, False),
+                ],
+                "merges": [(20_000_000, 400_000)],
+                "max_abs_unpaired_micro": 20_000_000,
+                "estimated_rebate_micro": 2_000,
+            },
+        ],
+        cand_windows=[
+            {
+                "slug": "btc-updown-5m-1795800000",
+                "window_index": 1,
+                "fills": [],
+                "merges": [],
+                "settlement_pnl_delta_micro": 0,
+                "max_abs_unpaired_micro": 0,
+                "gate_evals": 100,
+                "gate_acts": 12,
+                "gate_sups": 10,
+                "gate_cancels": 2,
+            },
+            {
+                "slug": "btc-updown-5m-1795800300",
+                "window_index": 2,
+                "fills": [
+                    ("Up", "Buy", 490_000, 20_000_000, False),
+                    ("Down", "Buy", 495_000, 20_000_000, False),
+                ],
+                "merges": [(20_000_000, 300_000)],
+                "max_abs_unpaired_micro": 20_000_000,
+                "estimated_rebate_micro": 1_500,
+                "gate_evals": 100,
+                "gate_acts": 3,
+                "gate_sups": 3,
+                "gate_cancels": 0,
+            },
+            {
+                "slug": "btc-updown-5m-1795800600",
+                "window_index": 3,
+                "fills": [
+                    ("Up", "Buy", 490_000, 10_000_000, True),
+                    ("Up", "Buy", 490_000, 10_000_000, False),
+                    ("Down", "Buy", 490_000, 20_000_000, False),
+                ],
+                "merges": [(20_000_000, 400_000)],
+                "max_abs_unpaired_micro": 20_000_000,
+                "estimated_rebate_micro": 2_000,
+                "gate_evals": 100,
+                "gate_acts": 0,
+                "gate_sups": 0,
+                "gate_cancels": 0,
+            },
+        ],
+    )
+
+    # Session 2 (2 windows on next UTC day):
+    # w4: Baseline has taker Sell flatten + dust remainder + cross-tick merge loss; Candidate merges cleanly
+    # w5: Both earn -$1.00 cross-tick merge loss vs +$0.50 gain? Make Candidate improve by +$2.00 via avoiding loss.
+    _register_verified_session(
+        dirs,
+        "29-11_05-00-00Z_10m_2w",
+        "2026-11-29",
+        base_windows=[
+            {
+                "slug": "btc-updown-5m-1795886400",
+                "window_index": 1,
+                "fills": [
+                    ("Up", "Buy", 520_000, 10_000_000, False),
+                    ("Down", "Buy", 510_000, 6_000_000, True),
+                ],
+                "merges": [(6_000_000, -180_000)],
+                "flattens": [("Up", "Sell", 480_000, 2_000_000, 15_000, -80_000)],
+                "settlement_pnl_delta_micro": -1_040_000,
+                "max_abs_unpaired_micro": 10_000_000,
+                "estimated_rebate_micro": 500,
+            },
+            {
+                "slug": "btc-updown-5m-1795886700",
+                "window_index": 2,
+                "fills": [("Down", "Buy", 500_000, 10_000_000, False)],
+                "merges": [],
+                "settlement_pnl_delta_micro": -5_000_000,
+                "max_abs_unpaired_micro": 10_000_000,
+                "estimated_rebate_micro": 500,
+            },
+        ],
+        cand_windows=[
+            {
+                "slug": "btc-updown-5m-1795886400",
+                "window_index": 1,
+                "fills": [
+                    ("Up", "Buy", 490_000, 10_000_000, False),
+                    ("Down", "Buy", 490_000, 10_000_000, False),
+                ],
+                "merges": [(10_000_000, 200_000)],
+                "max_abs_unpaired_micro": 10_000_000,
+                "estimated_rebate_micro": 900,
+                "gate_evals": 100,
+                "gate_acts": 4,
+                "gate_sups": 2,
+                "gate_cancels": 1,
+            },
+            {
+                "slug": "btc-updown-5m-1795886700",
+                "window_index": 2,
+                "fills": [("Down", "Buy", 500_000, 6_000_000, True)],
+                "merges": [],
+                "settlement_pnl_delta_micro": -3_000_000,
+                "max_abs_unpaired_micro": 6_000_000,
+                "estimated_rebate_micro": 300,
+                "gate_evals": 100,
+                "gate_acts": 2,
+                "gate_sups": 2,
+                "gate_cancels": 0,
+            },
+        ],
+    )
+
+    report = ftp.build_progress_report(dirs, include_performance=True)
+    perf = report["performance"]
+    assert perf is not None
+    b = perf["baseline"]
+    c = perf["candidate"]
+    d = perf["delta"]
+    cmp = perf["comparison"]
+
+    # Exact PnL waterfall identity for both Baseline and Candidate
+    assert (
+        b["merge_pnl_micro"] + b["settlement_pnl_micro"] + b["flatten_trade_pnl_micro"] - b["fees_paid_micro"]
+        == b["realized_net_pnl_micro"]
+    )
+    assert (
+        c["merge_pnl_micro"] + c["settlement_pnl_micro"] + c["flatten_trade_pnl_micro"] - c["fees_paid_micro"]
+        == c["realized_net_pnl_micro"]
+    )
+    assert b["positive_merge_gain_micro"] + b["negative_merge_loss_micro"] == b["merge_pnl_micro"]
+    assert c["positive_merge_gain_micro"] + c["negative_merge_loss_micro"] == c["merge_pnl_micro"]
+
+    # Baseline totals:
+    # w1=-9_000_000, w2=+800_000, w3=+400_000, w4=(-180_000 - 80_000 - 15_000 - 1_040_000 = -1_315_000), w5=-5_000_000
+    assert b["realized_net_pnl_micro"] == -14_115_000
+    assert b["merge_pnl_micro"] == 1_020_000
+    assert b["positive_merge_gain_micro"] == 1_200_000
+    assert b["negative_merge_loss_micro"] == -180_000
+    assert b["settlement_pnl_micro"] == -15_040_000
+    assert b["flatten_trade_pnl_micro"] == -80_000
+    assert b["fees_paid_micro"] == 15_000
+    assert b["residual_dust_shares_micro"] == 2_000_000
+    assert b["material_stranded_windows"] == 2
+    assert b["settlement_exposed_windows"] == 3
+    assert b["peak_unpaired_shares_micro"] == 20_000_000
+
+    # Candidate totals:
+    # w1=0, w2=+300_000, w3=+400_000, w4=+200_000, w5=-3_000_000
+    assert c["realized_net_pnl_micro"] == -2_100_000
+    assert c["merge_pnl_micro"] == 900_000
+    assert c["settlement_pnl_micro"] == -3_000_000
+    assert c["flatten_trade_pnl_micro"] == 0
+    assert c["fees_paid_micro"] == 0
+    assert c["material_stranded_windows"] == 1
+    assert c["entry_gate_evals"] == 500
+    assert c["entry_gate_activations"] == 21
+    assert c["entry_gate_suppressions"] == 17
+    assert c["entry_gate_cancels"] == 3
+
+    # Chronological max drawdown:
+    # Base cum: -9.00, -8.20, -7.80, -9.115, -14.115 => peak 0 -> trough -14.115 => DD = 14_115_000
+    # Cand cum:  0.00, +0.30, +0.70, +0.90,  -2.10  => peak +0.90 -> trough -2.10 => DD = 3_000_000
+    assert b["max_drawdown_micro"] == 14_115_000
+    assert c["max_drawdown_micro"] == 3_000_000
+
+    # Fill classification (Flat Leg-1 / Add-on / Hedge)
+    assert b["fill_classification_verified"] is True
+    assert b["entry_flat_fills"] == 5
+    assert b["entry_addon_fills"] == 1
+    assert b["hedge_fills"] == 3
+    assert b["entry_flat_fills"] + b["entry_addon_fills"] + b["hedge_fills"] == b["fills_count"]
+
+    assert c["fill_classification_verified"] is True
+    assert c["entry_flat_fills"] == 4
+    assert c["entry_addon_fills"] == 1
+    assert c["hedge_fills"] == 3
+    assert c["entry_flat_fills"] + c["entry_addon_fills"] + c["hedge_fills"] == c["fills_count"]
+
+    # Window-level paired comparison & outlier concentration
+    # Window deltas: w1=+9_000_000, w2=-500_000, w3=0, w4=+1_515_000, w5=+2_000_000
+    assert d["realized_net_pnl_micro"] == 12_015_000
+    assert cmp["evaluated_complete_windows"] == 5
+    assert cmp["distinct_utc_days"] == 2
+    assert cmp["improved_windows"] == 3
+    assert cmp["worsened_windows"] == 1
+    assert cmp["unchanged_windows"] == 1
+    assert cmp["changed_windows"] == 4
+    assert cmp["gross_gains_micro"] == 12_515_000
+    assert cmp["gross_losses_micro"] == -500_000
+    assert cmp["gross_gains_micro"] + cmp["gross_losses_micro"] == d["realized_net_pnl_micro"]
+    assert cmp["best_window_delta_micro"] == 9_000_000
+    assert cmp["best_window_slug"] == "btc-updown-5m-1795800000"
+    assert cmp["worst_window_delta_micro"] == -500_000
+    assert cmp["worst_window_slug"] == "btc-updown-5m-1795800300"
+    assert cmp["net_delta_excl_top1_micro"] == 3_015_000
+    assert cmp["net_delta_excl_top3_micro"] == -500_000
+    assert cmp["top1_share_of_gross_gains_pct"] == pytest.approx(100.0 * 9_000_000 / 12_515_000)
+    assert cmp["top3_share_of_gross_gains_pct"] == pytest.approx(100.0)
+    assert cmp["merge_pnl_retention_pct"] == pytest.approx(100.0 * 900_000 / 1_020_000)
+    assert cmp["changed_window_quantiles_micro"]["median"] == pytest.approx(1_757_500.0)
+    assert cmp["sessions_improved"] == 2
+    assert cmp["sessions_worsened"] == 0
+    assert cmp["sessions_unchanged"] == 0
+    assert cmp["per_capture_clustered_se_usd"] is not None
+
+    md = ftp.render_progress_markdown(report)
+    for heading in (
+        "## Strategy Evaluation — `cand_b_admit_cancel` vs Baseline Config #6",
+        "### 1. Performance (Complete Windows — Realized at 0% Rebate Floor)",
+        "### 2. Trading Activity (Complete Windows)",
+        "### 3. Risk & Inventory (Complete Windows)",
+        "### 4. Comparison Quality & Outlier Concentration (Complete Paired Windows)",
+        "### 5. Per-Session Breakdown (Verified Captures)",
+    ):
+        assert heading in md
+    assert "bps" not in md.lower()
+    assert "bp" not in md.lower()
+    assert "+$12.0150" in md
+    assert "$0.0150" in md
+    assert "88.2%" in md
+
+
+def test_performance_evaluation_excludes_incomplete_windows_from_realized_and_activity(
+    tmp_path: Path,
+) -> None:
+    dirs = ftp.prepare_experiment_dirs(tmp_path, "exp-incomplete-excl-v1")
+
+    _register_verified_session(
+        dirs,
+        "28-11_10-00-00Z_10m_2w",
+        "2026-11-28",
+        base_windows=[
+            {
+                "slug": "btc-updown-5m-1795801000",
+                "window_index": 1,
+                "complete": True,
+                "fills": [
+                    ("Up", "Buy", 490_000, 20_000_000, False),
+                    ("Down", "Buy", 490_000, 20_000_000, False),
+                ],
+                "merges": [(20_000_000, 400_000)],
+                "estimated_rebate_micro": 1_000,
+            },
+            {
+                "slug": "btc-updown-5m-1795801300",
+                "window_index": 2,
+                "complete": False,
+                "fills": [("Up", "Buy", 500_000, 20_000_000, False)],
+                "merges": [],
+                "unrealized_pnl_micro": -2_000_000,
+                "max_abs_unpaired_micro": 20_000_000,
+                "estimated_rebate_micro": 9_000,
+            },
+        ],
+        cand_windows=[
+            {
+                "slug": "btc-updown-5m-1795801000",
+                "window_index": 1,
+                "complete": True,
+                "fills": [
+                    ("Up", "Buy", 490_000, 20_000_000, False),
+                    ("Down", "Buy", 490_000, 20_000_000, False),
+                ],
+                "merges": [(20_000_000, 400_000)],
+                "estimated_rebate_micro": 1_000,
+                "gate_evals": 50,
+                "gate_acts": 2,
+                "gate_sups": 1,
+                "gate_cancels": 1,
+            },
+            {
+                "slug": "btc-updown-5m-1795801300",
+                "window_index": 2,
+                "complete": False,
+                "fills": [("Down", "Buy", 400_000, 10_000_000, True)],
+                "merges": [],
+                "unrealized_pnl_micro": 1_250_000,
+                "max_abs_unpaired_micro": 10_000_000,
+                "estimated_rebate_micro": 7_000,
+                "gate_evals": 80,
+                "gate_acts": 99,
+                "gate_sups": 99,
+                "gate_cancels": 99,
+            },
+        ],
+    )
+
+    report = ftp.build_progress_report(dirs, include_performance=True)
+    perf = report["performance"]
+    assert perf is not None
+    b = perf["baseline"]
+    c = perf["candidate"]
+    cmp = perf["comparison"]
+
+    # Complete-only totals must strictly exclude the incomplete trailing window
+    assert cmp["evaluated_complete_windows"] == 1
+    assert cmp["excluded_incomplete_windows"] == 1
+    assert b["realized_net_pnl_micro"] == 400_000
+    assert c["realized_net_pnl_micro"] == 400_000
+    assert b["fills_count"] == 2
+    assert c["fills_count"] == 2
+    assert b["material_stranded_shares_micro"] == 0
+    assert c["material_stranded_shares_micro"] == 0
+    assert b["estimated_rebate_micro"] == 1_000
+    assert c["estimated_rebate_micro"] == 1_000
+    assert c["entry_gate_activations"] == 2
+
+    # Incomplete-window MTM is reported strictly separately
+    assert b["incomplete_window_mtm_pnl_micro"] == -2_000_000
+    assert c["incomplete_window_mtm_pnl_micro"] == 1_250_000
+    assert perf["incomplete_window_mtm_baseline_micro"] == -2_000_000
+    assert perf["incomplete_window_mtm_candidate_micro"] == 1_250_000
+
+    md = ftp.render_progress_markdown(report)
+    assert "Incomplete-Window MTM PnL ($)" in md
+    assert "-$2.0000" in md
+    assert "+$1.2500" in md
+    assert "1 incomplete window(s) excluded above" in md
+
+
+def test_performance_evaluation_zero_fill_and_single_session_edge_cases(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    out_root = tmp_path / "out"
+    dirs = ftp.prepare_experiment_dirs(out_root, "exp-zero-fill-v1")
+
+    _register_verified_session(
+        dirs,
+        "28-11_12-00-00Z_5m_1w",
+        "2026-11-28",
+        base_windows=[
+            {
+                "slug": "btc-updown-5m-1795802000",
+                "window_index": 1,
+                "fills": [],
+                "merges": [],
+            }
+        ],
+        cand_windows=[
+            {
+                "slug": "btc-updown-5m-1795802000",
+                "window_index": 1,
+                "fills": [],
+                "merges": [],
+                "gate_evals": 40,
+                "gate_acts": 5,
+                "gate_sups": 3,
+                "gate_cancels": 1,
+            }
+        ],
+    )
+
+    args_md = ftp.build_arg_parser().parse_args(
+        [
+            "progress-report",
+            "--experiment-id",
+            "exp-zero-fill-v1",
+            "--include-performance",
+            "--out-root",
+            str(out_root),
+        ]
+    )
+    assert args_md.format == "markdown"
+    assert ftp.cmd_progress_report(args_md) == 0
+    md_out = capsys.readouterr().out
+    assert "## Strategy Evaluation — `cand_b_admit_cancel` vs Baseline Config #6" in md_out
+    assert "| Realized Return on Buy Volume (%) | N/A | N/A | N/A |" in md_out
+    assert "Merge retention: N/A" in md_out
+    assert "| Median Paired Delta — Changed Windows ($) | N/A |" in md_out
+    assert "SE N/A; need >= 2 sessions" in md_out
+
+    args_json = ftp.build_arg_parser().parse_args(
+        [
+            "progress-report",
+            "--experiment-id",
+            "exp-zero-fill-v1",
+            "--include-performance",
+            "--format",
+            "json",
+            "--out-root",
+            str(out_root),
+        ]
+    )
+    assert ftp.cmd_progress_report(args_json) == 0
+    parsed_stdout = json.loads(capsys.readouterr().out)
+    assert parsed_stdout["performance"]["comparison"]["evaluated_complete_windows"] == 1
+    assert parsed_stdout["performance"]["comparison"]["top1_share_of_gross_gains_pct"] is None
+    assert parsed_stdout["performance"]["baseline"]["return_on_buy_volume_pct"] is None

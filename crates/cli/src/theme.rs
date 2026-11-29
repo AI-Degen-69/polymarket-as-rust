@@ -10,8 +10,8 @@ use core_types::MicroUsdc;
 use risk_lifecycle::{EpochPhase, RiskTier};
 
 pub(crate) use crate::width::{
-    EPOCH_RULE_WIDTH, PHASE_RULE_WIDTH, RULE_WIDTH, pad_visible_left, pad_visible_right,
-    visible_width,
+    EPOCH_RULE_WIDTH, PHASE_RULE_WIDTH, RULE_WIDTH, TERMINAL_WIDTH, pad_visible_left,
+    pad_visible_right, visible_width,
 };
 
 const STATE_UNINIT: u8 = 0;
@@ -41,8 +41,14 @@ pub(crate) enum Badge {
     Warn,
     Fail,
     Order,
+    Pause,
     Suppr,
     Resume,
+    Submit,
+    Replace,
+    Cancel,
+    Mixed,
+    Gate,
     Latency,
     Epoch,
     Window,
@@ -275,6 +281,12 @@ impl Theme {
         self.muted(&ch.repeat(PHASE_RULE_WIDTH))
     }
 
+    /// Full-width horizontal rule spanning the entire terminal budget.
+    pub(crate) fn terminal_rule(self) -> String {
+        let ch = if self.unicode { "─" } else { "-" };
+        self.muted(&ch.repeat(TERMINAL_WIDTH))
+    }
+
     /// True when the terminal can render Unicode box-drawing glyphs.
     pub(crate) const fn box_drawing(self) -> bool {
         self.unicode
@@ -284,16 +296,6 @@ impl Theme {
     pub(crate) fn epoch_rule(self) -> String {
         let ch = if self.unicode { "═" } else { "=" };
         self.muted(&ch.repeat(EPOCH_RULE_WIDTH))
-    }
-
-    /// Single-character icon used by the epoch block: `◆` header, `★` rollover.
-    pub(crate) const fn epoch_icon(self, rollover: bool) -> &'static str {
-        match (self.unicode, rollover) {
-            (true, true) => "★",
-            (true, false) => "◆",
-            (false, true) => "*",
-            (false, false) => "+",
-        }
     }
 
     /// Short upper-case phase label (`QUOTE`, `LOCKOUT`, `FLATTEN`, `TERMINAL`).
@@ -306,26 +308,7 @@ impl Theme {
         }
     }
 
-    /// Phase icon with its phase color: `▶` green, `⚠` amber, `▼` dark orange, `■` red.
-    pub(crate) fn phase_icon(self, phase: EpochPhase) -> String {
-        if !self.unicode {
-            let ascii = match phase {
-                EpochPhase::ActiveQuoting => ">",
-                EpochPhase::PreExpiryLockout => "!",
-                EpochPhase::MandatoryFlatten => "v",
-                EpochPhase::TerminalLockout => "#",
-            };
-            return ascii.to_string();
-        }
-        match phase {
-            EpochPhase::ActiveQuoting => self.bold_green("▶"),
-            EpochPhase::PreExpiryLockout => self.bold_yellow("⚠"),
-            EpochPhase::MandatoryFlatten => self.wrap("38;5;208", "▼"),
-            EpochPhase::TerminalLockout => self.bold_red("■"),
-        }
-    }
-
-    /// Short phase label colored to match its icon.
+    /// Short phase label colored by phase severity.
     pub(crate) fn phase_tag_styled(self, phase: EpochPhase) -> String {
         let tag = Self::phase_tag(phase);
         match phase {
@@ -377,8 +360,14 @@ impl Theme {
             Badge::Warn => self.bold_yellow("[WARN]"),
             Badge::Fail => self.bold_red("[FAIL]"),
             Badge::Order => self.cyan("[ORDER]"),
+            Badge::Pause => self.yellow("[PAUSE]"),
             Badge::Suppr => self.yellow("[SUPPR]"),
             Badge::Resume => self.green("[RESUME]"),
+            Badge::Submit => self.green("[SUBMIT]"),
+            Badge::Replace => self.cyan("[REPLACE]"),
+            Badge::Cancel => self.yellow("[CANCEL]"),
+            Badge::Mixed => self.bold_yellow("[MIXED]"),
+            Badge::Gate => self.bold_magenta("[GATE]"),
             Badge::Latency => self.bold_yellow("[LATENCY]"),
             Badge::Epoch => self.bold_cyan("[WINDOW]"),
             Badge::Window => self.bold_cyan("[WINDOW]"),
@@ -386,7 +375,7 @@ impl Theme {
             Badge::Signal => self.bold_yellow("[SIGNAL]"),
             Badge::Tier => self.bold_yellow("[TIER]"),
             Badge::Info => self.cyan("[INFO]"),
-            Badge::Heartbeat => self.bold_red("[♥ BEAT]"),
+            Badge::Heartbeat => self.bold("[BEAT]"),
             Badge::Maker => self.bold_green("[MAKER]"),
             Badge::Taker => self.bold_yellow("[TAKER]"),
         }
@@ -434,7 +423,7 @@ impl Theme {
         }
     }
 
-    /// Formats BTC spot vs strike delta (`+$14 (+2bp)` green / `-$14 (-2bp)` red / `n/a` muted).
+    /// Formats BTC spot vs strike delta (`+$14 (+0.02%)` green / `-$14 (-0.02%)` red / `n/a` muted).
     pub(crate) fn fmt_spot_vs_strike(self, spot: Option<f64>, strike: Option<f64>) -> String {
         let (Some(spot_px), Some(strike_px)) = (spot, strike) else {
             return self.muted("n/a");
@@ -443,15 +432,15 @@ impl Theme {
             return self.muted("n/a");
         }
         let diff = spot_px - strike_px;
-        let bp = ((diff / strike_px) * 10_000.0).round() as i64;
+        let pct = (diff / strike_px) * 100.0;
         let sign = if diff < 0.0 { "-" } else { "+" };
-        let bp_sign = if bp < 0 { "-" } else { "+" };
+        let pct_sign = if pct < 0.0 { "-" } else { "+" };
         let abs_diff = diff.abs();
-        let abs_bp = bp.unsigned_abs();
+        let abs_pct = pct.abs();
         let raw = if abs_diff >= 10.0 || (abs_diff - abs_diff.round()).abs() < 0.05 {
-            format!("{sign}${abs_diff:.0} ({bp_sign}{abs_bp}bp)")
+            format!("{sign}${abs_diff:.0} ({pct_sign}{abs_pct:.2}%)")
         } else {
-            format!("{sign}${abs_diff:.2} ({bp_sign}{abs_bp}bp)")
+            format!("{sign}${abs_diff:.2} ({pct_sign}{abs_pct:.2}%)")
         };
 
         if diff > 0.0 {
@@ -659,22 +648,18 @@ mod tests {
         let plain = Theme::plain();
         assert_eq!(
             plain.fmt_spot_vs_strike(Some(90_014.0), Some(90_000.0)),
-            "+$14 (+2bp)"
+            "+$14 (+0.02%)"
         );
         assert_eq!(
             plain.fmt_spot_vs_strike(Some(89_986.0), Some(90_000.0)),
-            "-$14 (-2bp)"
+            "-$14 (-0.02%)"
         );
         assert_eq!(plain.fmt_spot_vs_strike(None, Some(90_000.0)), "n/a");
     }
 
     #[test]
-    fn phase_icons_rules_and_tags_are_distinct_and_width_bounded() {
+    fn phase_rules_and_tags_are_distinct_and_width_bounded() {
         let plain = Theme::plain();
-        assert_eq!(plain.phase_icon(EpochPhase::ActiveQuoting), ">");
-        assert_eq!(plain.phase_icon(EpochPhase::PreExpiryLockout), "!");
-        assert_eq!(plain.phase_icon(EpochPhase::MandatoryFlatten), "v");
-        assert_eq!(plain.phase_icon(EpochPhase::TerminalLockout), "#");
         assert_eq!(Theme::phase_tag(EpochPhase::ActiveQuoting), "QUOTE");
         assert_eq!(Theme::phase_tag(EpochPhase::PreExpiryLockout), "LOCKOUT");
         assert_eq!(Theme::phase_tag(EpochPhase::MandatoryFlatten), "FLATTEN");
@@ -685,15 +670,6 @@ mod tests {
         let styled = Theme::styled();
         assert_eq!(styled.bar(), "│");
         assert_eq!(styled.arrow(), "➔");
-        assert_eq!(
-            visible_width(&styled.phase_icon(EpochPhase::MandatoryFlatten)),
-            1
-        );
-        assert!(
-            styled
-                .phase_icon(EpochPhase::MandatoryFlatten)
-                .contains("\x1b[38;5;208m")
-        );
         assert_eq!(
             strip_ansi(&styled.phase_tag_styled(EpochPhase::TerminalLockout)),
             "TERMINAL"
@@ -711,20 +687,24 @@ mod tests {
         assert_eq!(pad_visible_right(plain, 20), plain);
 
         let styled = Theme::styled();
-        let btc = format!("BTC {}", styled.red("-$29 (-5bp)"));
-        assert_eq!(strip_ansi(&btc), "BTC -$29 (-5bp)");
-        assert_eq!(visible_width(&btc), 15);
-        let padded = pad_visible_right(&btc, 19);
-        assert_eq!(visible_width(&padded), 19);
-        assert_eq!(strip_ansi(&padded), "BTC -$29 (-5bp)    ");
+        let btc = format!("BTC {}", styled.red("-$29 (-0.05%)"));
+        assert_eq!(strip_ansi(&btc), "BTC -$29 (-0.05%)");
+        assert_eq!(visible_width(&btc), 17);
+        let padded = pad_visible_right(&btc, 21);
+        assert_eq!(visible_width(&padded), 21);
+        assert_eq!(strip_ansi(&padded), "BTC -$29 (-0.05%)    ");
 
         let inv = "Inv 0U/1.5D (Δ-1.5)";
         assert_eq!(visible_width(inv), 19);
         assert_eq!(visible_width(&pad_visible_right(inv, 25)), 25);
 
         let hb = styled.badge(Badge::Heartbeat);
-        assert_eq!(strip_ansi(&hb), "[♥ BEAT]");
-        assert_eq!(visible_width(&hb), 8);
+        assert_eq!(strip_ansi(&hb), "[BEAT]");
+        assert_eq!(visible_width(&hb), 6);
+
+        let gate = styled.badge(Badge::Gate);
+        assert_eq!(strip_ansi(&gate), "[GATE]");
+        assert_eq!(visible_width(&gate), 6);
 
         assert_eq!(Theme::plain().strikethrough("51.48¢"), "~51.48¢~");
         assert_eq!(styled.strikethrough("51.48¢"), "\x1b[2;9m51.48¢\x1b[0m");

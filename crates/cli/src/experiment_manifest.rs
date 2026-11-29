@@ -590,6 +590,7 @@ mod tests {
             exp_entry_toxic_spread_micro: exp_spread,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::AdmitCancel,
+            candidate_id: None,
             jsonl,
         }
     }

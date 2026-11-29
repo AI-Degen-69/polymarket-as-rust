@@ -179,6 +179,18 @@ impl SimTelemetry {
         self.trajectories.push(snapshot);
     }
 
+    /// Returns the total posted outcome shares recorded for fill ratio.
+    #[must_use]
+    pub const fn total_posted_shares(&self) -> SharesMicro {
+        self.total_posted_shares
+    }
+
+    /// Returns the total filled outcome shares recorded for fill ratio.
+    #[must_use]
+    pub const fn total_filled_shares(&self) -> SharesMicro {
+        self.total_filled_shares
+    }
+
     /// Returns the overall fill ratio `filled / posted`.
     #[must_use]
     pub fn fill_ratio(&self) -> f64 {
@@ -186,6 +198,38 @@ impl SimTelemetry {
             0.0
         } else {
             self.total_filled_shares.0 as f64 / self.total_posted_shares.0 as f64
+        }
+    }
+
+    /// Returns the number of completed 1-second markout samples.
+    #[must_use]
+    pub const fn markout_1s_count(&self) -> u64 {
+        self.markout_1s_count
+    }
+
+    /// Returns the number of completed 5-second markout samples.
+    #[must_use]
+    pub const fn markout_5s_count(&self) -> u64 {
+        self.markout_5s_count
+    }
+
+    /// Average 1-second post-fill markout in micro-USDC per share, or `None` when no samples exist.
+    #[must_use]
+    pub fn avg_markout_1s_micro(&self) -> Option<f64> {
+        if self.markout_1s_count == 0 {
+            None
+        } else {
+            Some(self.markout_1s_sum_micro as f64 / self.markout_1s_count as f64)
+        }
+    }
+
+    /// Average 5-second post-fill markout in micro-USDC per share, or `None` when no samples exist.
+    #[must_use]
+    pub fn avg_markout_5s_micro(&self) -> Option<f64> {
+        if self.markout_5s_count == 0 {
+            None
+        } else {
+            Some(self.markout_5s_sum_micro as f64 / self.markout_5s_count as f64)
         }
     }
 
@@ -234,5 +278,52 @@ impl SimTelemetry {
     #[must_use]
     pub fn pending_markout_probe_count(&self) -> usize {
         self.markout_probes.len()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn telemetry_getters_expose_posted_filled_and_markout_samples() {
+        let mut tel = SimTelemetry::new().unwrap();
+        assert_eq!(tel.total_posted_shares(), SharesMicro::ZERO);
+        assert_eq!(tel.total_filled_shares(), SharesMicro::ZERO);
+        assert_eq!(tel.markout_1s_count(), 0);
+        assert_eq!(tel.markout_5s_count(), 0);
+        assert_eq!(tel.avg_markout_1s_micro(), None);
+        assert_eq!(tel.avg_markout_5s_micro(), None);
+
+        tel.record_order_posted(SharesMicro(20_000_000));
+        let fill = SimFill {
+            sim_id: 1,
+            outcome: Outcome::Up,
+            side: OrderSide::Buy,
+            price: MicroUsdc(480_000),
+            filled_shares: SharesMicro(5_000_000),
+            fill_ts_ms: 1_000,
+            is_maker: true,
+        };
+        tel.record_fill(
+            &fill,
+            SignedSharesMicro::ZERO,
+            SignedSharesMicro(5_000_000),
+            MicroUsdc(490_000),
+        );
+        assert_eq!(tel.total_posted_shares(), SharesMicro(20_000_000));
+        assert_eq!(tel.total_filled_shares(), SharesMicro(5_000_000));
+        assert_eq!(tel.avg_markout_1s_micro(), None);
+        assert_eq!(tel.avg_markout_5s_micro(), None);
+
+        tel.update_markouts(2_000, MicroUsdc(500_000), MicroUsdc(500_000));
+        assert_eq!(tel.markout_1s_count(), 1);
+        assert_eq!(tel.markout_5s_count(), 0);
+        assert_eq!(tel.avg_markout_1s_micro(), Some(10_000.0));
+        assert_eq!(tel.avg_markout_5s_micro(), None);
+
+        tel.update_markouts(6_000, MicroUsdc(485_000), MicroUsdc(515_000));
+        assert_eq!(tel.markout_5s_count(), 1);
+        assert_eq!(tel.avg_markout_5s_micro(), Some(-5_000.0));
     }
 }

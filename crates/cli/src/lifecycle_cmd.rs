@@ -46,18 +46,20 @@ use crate::experiment_manifest::{
 use crate::feeds_cmd::{parse_duration_arg, shutdown_actors, spawn_actors};
 use crate::feeds_report::{RawJsonlEnvelope, ReplayPolyEvent};
 use crate::lifecycle_report::{
-    CancelAllRecord, EntryGateEvent, FillTelemetryMeta, LifecycleDisplayMode, LifecycleReportStats,
-    LifecycleStepRow, LifecycleStreamReporter, OrderActionTelemetry, OrderLifecycleEvent,
-    SuppressionContext, WindowEndEvent, print_breaker_trip, print_epoch_banner,
-    print_epoch_rollover, print_lifecycle_fill, print_lifecycle_flatten, print_lifecycle_header,
-    print_lifecycle_merge, print_lifecycle_summary, print_phase_transition, print_tier_transition,
-    record_breaker_jsonl, record_cancel_all_jsonl, record_entry_gate_jsonl,
+    CancelAllRecord, CandidateGateHeaderConfig, EntryGateEvent, EntryGateLegSnapshot,
+    EntryGateStepSnapshot, FillTelemetryMeta, LifecycleDisplayMode, LifecycleHeaderInfo,
+    LifecycleReportStats, LifecycleStepRow, LifecycleStreamReporter, OrderActionTelemetry,
+    OrderLifecycleEvent, SuppressionContext, WindowEndEvent, fmt_usd_full, format_kv_line,
+    format_section_banner, print_breaker_trip, print_epoch_banner, print_epoch_rollover,
+    print_lifecycle_fill, print_lifecycle_flatten, print_lifecycle_header, print_lifecycle_merge,
+    print_lifecycle_summary, print_phase_transition, print_stream_column_header,
+    print_tier_transition, record_breaker_jsonl, record_cancel_all_jsonl, record_entry_gate_jsonl,
     record_epoch_rollover_jsonl, record_lifecycle_fill_jsonl, record_lifecycle_flatten_jsonl,
     record_lifecycle_flatten_unfilled_jsonl, record_lifecycle_merge_jsonl,
     record_lifecycle_summary_jsonl, record_order_action_jsonl, record_order_lifecycle_jsonl,
     record_phase_transition_jsonl, record_risk_tier_jsonl, record_window_end_jsonl,
 };
-use crate::theme::{self, Badge};
+use crate::theme::{self, Badge, Theme};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LifecycleSourceMode {
@@ -238,6 +240,7 @@ pub(crate) struct LifecycleArgs {
     pub(crate) exp_entry_toxic_spread_micro: Option<u64>,
     pub(crate) exp_entry_toxic_flow_window_ms: u64,
     pub(crate) exp_entry_toxic_mode: ExpEntryToxicMode,
+    pub(crate) candidate_id: Option<String>,
     pub(crate) jsonl: PathBuf,
 }
 
@@ -626,25 +629,66 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
     let _timer_guard = HighResTimerGuard::acquire_1ms()?;
     let clock = MonotonicClock::start();
 
-    print_lifecycle_header(
-        match args.source {
-            LifecycleSourceMode::Live => "Live WebSockets",
-            LifecycleSourceMode::SimEpoch => "Simulated 5m Epoch (SimEpoch)",
-            LifecycleSourceMode::Replay => "Offline Replay (JSONL)",
-        },
-        args.display,
-        args.v_max,
-        args.base_size,
-        args.fast_forward,
-        match args.fault {
-            CliFaultMode::None => "None",
-            CliFaultMode::Stale => "Stale Feed (> 3.5s silence)",
-            CliFaultMode::Tier4 => "Force Tier 4 Hard Stop (u = 0.95)",
-            CliFaultMode::TickChange => "Tick Size Change (0.01 -> 0.001)",
-            CliFaultMode::Disconnect => "Polymarket WS Disconnect",
-        },
-        &args.jsonl,
-    );
+    let source_label = match args.source {
+        LifecycleSourceMode::Live => "Live WebSockets",
+        LifecycleSourceMode::SimEpoch => "Simulated 5m Epoch (SimEpoch)",
+        LifecycleSourceMode::Replay => "Offline Replay (JSONL)",
+    };
+    let fault_label = match args.fault {
+        CliFaultMode::None => "None",
+        CliFaultMode::Stale => "Stale Feed (> 3.5s silence)",
+        CliFaultMode::Tier4 => "Force Tier 4 Hard Stop (u = 0.95)",
+        CliFaultMode::TickChange => "Tick Size Change (0.01 -> 0.001)",
+        CliFaultMode::Disconnect => "Polymarket WS Disconnect",
+    };
+    let candidate_gate =
+        args.exp_entry_toxic_spread_micro
+            .map(|spread| CandidateGateHeaderConfig {
+                mode: match args.exp_entry_toxic_mode {
+                    ExpEntryToxicMode::Admit => "admit",
+                    ExpEntryToxicMode::AdmitCancel => "admit-cancel",
+                },
+                spread_threshold_micro: spread,
+                flow_window_ms: args.exp_entry_toxic_flow_window_ms,
+            });
+    let baseline_config_label = if args.source == LifecycleSourceMode::SimEpoch {
+        "synthetic (sim-epoch)"
+    } else if args.math.is_any_set() {
+        "defaults/env + CLI overrides"
+    } else {
+        "defaults/env"
+    };
+    let config_hash_short = if args.source == LifecycleSourceMode::SimEpoch {
+        None
+    } else {
+        Some(
+            crate::experiment_manifest::hash_strategy_config(&check_cfg)?
+                .chars()
+                .take(12)
+                .collect::<String>(),
+        )
+    };
+    let queue_decay_label = match args.queue_decay {
+        paper_sim::QueueDecayPolicy::Conservative => "Conservative",
+        paper_sim::QueueDecayPolicy::Optimistic => "Optimistic",
+    };
+    print_lifecycle_header(&LifecycleHeaderInfo {
+        source_label,
+        replay_input: replay_input.as_deref(),
+        display: args.display,
+        verbose_latency: args.verbose_latency,
+        candidate_gate,
+        candidate_id: args.candidate_id.as_deref(),
+        baseline_config_label,
+        config_hash_short: config_hash_short.as_deref(),
+        v_max_usd: args.v_max,
+        base_size: args.base_size,
+        latency_ms: (args.source != LifecycleSourceMode::SimEpoch).then_some(args.latency_ms),
+        queue_decay: (args.source != LifecycleSourceMode::SimEpoch).then_some(queue_decay_label),
+        fast_forward: (args.source == LifecycleSourceMode::SimEpoch).then_some(args.fast_forward),
+        fault: fault_label,
+        jsonl_path: &args.jsonl,
+    });
 
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -679,7 +723,11 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
     let mut pricing_lat = LatencyTracker::new()?;
     let mut risk_lat = LatencyTracker::new()?;
     let mut total_lat = LatencyTracker::new()?;
-    let mut stats = LifecycleReportStats::default();
+    let mut stats = LifecycleReportStats {
+        ledger_accounting_available: false,
+        entry_gate_enabled: false,
+        ..Default::default()
+    };
 
     let (harness, mut priority_rx, mut routine_rx) = ActorPipelineHarness::new(64, 16);
 
@@ -728,6 +776,7 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
     // Simulated 5m epoch time range: 300 seconds down to 0 seconds.
     let start_ms = 1_700_000_000_000u64;
     let expiry_ms = start_ms + 300_000; // 300s horizon
+    print_stream_column_header(args.display);
     print_epoch_banner(1, "sim-epoch", None, start_ms, expiry_ms);
     let mut reporter = LifecycleStreamReporter::new(args.display, theme::current())
         .with_verbose_latency(args.verbose_latency);
@@ -736,6 +785,7 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
 
     let mut current_phase: Option<EpochPhase> = None;
     let mut current_tier = RiskTier::Tier1Normal;
+    let mut last_breaker = BreakerStatus::ArmActive;
     let mut sim_q_up = SharesMicro::ZERO;
     let mut sim_q_dn = SharesMicro::ZERO;
     let mut sim_cost_up = MicroUsdc::ZERO;
@@ -1086,18 +1136,20 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
                 phase: trace.phase,
                 tier: trace.tier,
                 u_e6: trace.utilization_u_e6,
+                breaker: trace.breaker,
                 q_up: sim_q_up,
                 q_dn: sim_q_dn,
                 net_delta: net_delta / 1_000_000,
                 quote: step_quote,
                 suppression_ctx: None,
+                entry_gate: None,
                 spot_usd: None,
                 strike_usd: None,
                 resting_bid_up,
                 resting_bid_dn,
                 avg_cost_up: None,
                 avg_cost_dn: None,
-                net_pnl_micro: 0,
+                net_pnl_micro: None,
                 action_up: &trace.action_up,
                 action_dn: &trace.action_dn,
                 cancel_all_reason: trace.cancel_all_reason.as_deref(),
@@ -1131,7 +1183,10 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
             )?;
 
             if let BreakerStatus::Tripped { .. } = trace.breaker {
-                stats.breaker_trips += 1;
+                stats.breaker_trips = stats.breaker_trips.saturating_add(1);
+            }
+            if trace.breaker != last_breaker {
+                last_breaker = trace.breaker;
                 print_breaker_trip(now_ms, tau_secs, trace.breaker);
                 record_breaker_jsonl(&mut jsonl, now_ms, now_ns, trace.breaker, 0)?;
             }
@@ -1513,7 +1568,11 @@ impl LivePaperSimulator {
             window_max_abs_unpaired_micro: 0,
             reporter: LifecycleStreamReporter::new(display, theme::current())
                 .with_verbose_latency(verbose_latency),
-            stats: LifecycleReportStats::default(),
+            stats: LifecycleReportStats {
+                entry_gate_enabled: entry_toxicity_cfg.is_some(),
+                entry_gate_mode: entry_toxicity_cfg.map(EntryToxicityConfig::mode_str),
+                ..Default::default()
+            },
         };
         let _ = sim.publish_registry_snapshot();
         Ok(sim)
@@ -2338,6 +2397,7 @@ impl LivePaperSimulator {
             Outcome::Down => self.book_dn.is_crossed(),
         };
         if book_is_crossed {
+            self.stats.flatten_failures = self.stats.flatten_failures.saturating_add(1);
             record_lifecycle_flatten_unfilled_jsonl(
                 jsonl,
                 now_ms,
@@ -2445,6 +2505,7 @@ impl LivePaperSimulator {
                 &due.reason,
             )?;
         } else {
+            self.stats.flatten_failures = self.stats.flatten_failures.saturating_add(1);
             record_lifecycle_flatten_unfilled_jsonl(
                 jsonl,
                 now_ms,
@@ -2475,6 +2536,7 @@ impl LivePaperSimulator {
         jsonl: &mut JsonlWriter,
     ) -> Result<(), Box<dyn Error>> {
         if let Some(pf) = self.pending_flatten.take() {
+            self.stats.flatten_failures = self.stats.flatten_failures.saturating_add(1);
             record_lifecycle_flatten_unfilled_jsonl(
                 jsonl,
                 now_ms,
@@ -3140,12 +3202,15 @@ impl LivePaperSimulator {
 
             if self.current_phase != Some(r_trace.phase) {
                 self.stats.phase_transitions = self.stats.phase_transitions.saturating_add(1);
-                print_phase_transition(
-                    self.current_phase,
-                    r_trace.phase,
-                    tau_secs,
-                    "Live epoch horizon",
-                );
+                let phase_reason = match r_trace.phase {
+                    EpochPhase::ActiveQuoting => "Active quoting window",
+                    EpochPhase::PreExpiryLockout => {
+                        "Pre-expiry lockout (T-60s); accumulation frozen"
+                    }
+                    EpochPhase::MandatoryFlatten => "Mandatory flatten (T-30s); unwind excess",
+                    EpochPhase::TerminalLockout => "Terminal lockout (T-15s); quoting ceased",
+                };
+                print_phase_transition(self.current_phase, r_trace.phase, tau_secs, phase_reason);
                 record_phase_transition_jsonl(
                     jsonl,
                     now_ms,
@@ -3153,7 +3218,7 @@ impl LivePaperSimulator {
                     self.current_phase,
                     r_trace.phase,
                     tau_secs,
-                    "Live epoch horizon transition",
+                    phase_reason,
                 )?;
                 self.current_phase = Some(r_trace.phase);
             }
@@ -3222,24 +3287,78 @@ impl LivePaperSimulator {
             let m_dn = mid_dn.unwrap_or(MicroUsdc(500_000));
             let net_pnl_micro = self.ledger.net_pnl_micro(m_up, m_dn);
             let net_delta = self.ledger.net_inventory().as_i64() / ONE_SHARE_MICRO as i64;
+            let entry_gate_step = entry_gate_snap.map(|(eval_up, eval_dn, gate_cfg)| {
+                let make_leg = |eval: EntryToxicityEval,
+                                had_resting: bool,
+                                active_bid: Option<MicroUsdc>,
+                                desired_bid: Option<MicroUsdc>,
+                                action: &OrderAction| {
+                    let resting_quote_canceled = eval.activated
+                        && is_flat_at_eval
+                        && gate_cfg.cancel_resting
+                        && matches!(
+                            action,
+                            OrderAction::Cancel {
+                                reason: CancelReason::RiskSuppressed,
+                                ..
+                            }
+                        );
+                    let entry_suppressed = eval.activated
+                        && is_flat_at_eval
+                        && !had_resting
+                        && desired_bid.is_some()
+                        && matches!(action, OrderAction::Hold);
+                    EntryGateLegSnapshot {
+                        activated: eval.activated,
+                        spread_micro: eval.spread_micro,
+                        trailing_signed_flow_micro: eval.trailing_signed_flow_micro,
+                        entry_suppressed,
+                        resting_quote_canceled,
+                        canceled_price: resting_quote_canceled.then_some(active_bid).flatten(),
+                    }
+                };
+                EntryGateStepSnapshot {
+                    mode: gate_cfg.mode_str(),
+                    spread_threshold_micro: gate_cfg.spread_threshold_micro,
+                    flow_window_ms: gate_cfg.flow_window_ms,
+                    is_flat: is_flat_at_eval,
+                    up: make_leg(
+                        eval_up,
+                        had_resting_up,
+                        active_bid_up,
+                        desired_bid_up,
+                        &r_trace.action_up,
+                    ),
+                    dn: make_leg(
+                        eval_dn,
+                        had_resting_dn,
+                        active_bid_dn,
+                        desired_bid_dn,
+                        &r_trace.action_dn,
+                    ),
+                }
+            });
+
             self.reporter.on_step(&LifecycleStepRow {
                 now_ms,
                 tau_secs,
                 phase: r_trace.phase,
                 tier: r_trace.tier,
                 u_e6: r_trace.utilization_u_e6,
+                breaker: r_trace.breaker,
                 q_up: self.ledger.filled_up,
                 q_dn: self.ledger.filled_dn,
                 net_delta,
                 quote: pricing_ack.quote,
                 suppression_ctx: pricing_ack.suppression_ctx,
+                entry_gate: entry_gate_step,
                 spot_usd: self.latest_spot,
                 strike_usd: self.strike_usd,
                 resting_bid_up,
                 resting_bid_dn,
                 avg_cost_up: self.ledger.avg_cost_up(),
                 avg_cost_dn: self.ledger.avg_cost_dn(),
-                net_pnl_micro,
+                net_pnl_micro: Some(net_pnl_micro),
                 action_up: &r_trace.action_up,
                 action_dn: &r_trace.action_dn,
                 cancel_all_reason: r_trace.cancel_all_reason.as_deref(),
@@ -3272,22 +3391,20 @@ impl LivePaperSimulator {
                 action_telemetry,
             )?;
 
-            if let Some((eval_up, eval_dn, gate_cfg)) = entry_gate_snap {
-                for (outcome, eval, had_resting, desired_bid, action, last_active) in [
+            if let (Some((eval_up, eval_dn, gate_cfg)), Some(gate_step)) =
+                (entry_gate_snap, entry_gate_step)
+            {
+                for (outcome, eval, leg_step, last_active) in [
                     (
                         Outcome::Up,
                         eval_up,
-                        had_resting_up,
-                        desired_bid_up,
-                        &r_trace.action_up,
+                        gate_step.up,
                         &mut self.last_entry_gate_active_up,
                     ),
                     (
                         Outcome::Down,
                         eval_dn,
-                        had_resting_dn,
-                        desired_bid_dn,
-                        &r_trace.action_dn,
+                        gate_step.dn,
                         &mut self.last_entry_gate_active_dn,
                     ),
                 ] {
@@ -3298,32 +3415,17 @@ impl LivePaperSimulator {
                         self.stats.entry_gate_activations =
                             self.stats.entry_gate_activations.saturating_add(1);
                     }
-                    let resting_quote_canceled = eval.activated
-                        && is_flat_at_eval
-                        && gate_cfg.cancel_resting
-                        && matches!(
-                            action,
-                            OrderAction::Cancel {
-                                reason: CancelReason::RiskSuppressed,
-                                ..
-                            }
-                        );
-                    if resting_quote_canceled {
+                    if leg_step.resting_quote_canceled {
                         self.stats.entry_gate_cancels =
                             self.stats.entry_gate_cancels.saturating_add(1);
                     }
-                    let entry_suppressed = eval.activated
-                        && is_flat_at_eval
-                        && !had_resting
-                        && desired_bid.is_some()
-                        && matches!(action, OrderAction::Hold);
-                    if entry_suppressed {
+                    if leg_step.entry_suppressed {
                         self.stats.entry_gate_suppressions =
                             self.stats.entry_gate_suppressions.saturating_add(1);
                     }
                     if eval.activated
-                        || entry_suppressed
-                        || resting_quote_canceled
+                        || leg_step.entry_suppressed
+                        || leg_step.resting_quote_canceled
                         || eval.activated != *last_active
                     {
                         record_entry_gate_jsonl(
@@ -3339,8 +3441,8 @@ impl LivePaperSimulator {
                                 eval_ts_ms: eval.eval_ts_ms,
                                 outcome,
                                 is_flat: is_flat_at_eval,
-                                entry_suppressed,
-                                resting_quote_canceled,
+                                entry_suppressed: leg_step.entry_suppressed,
+                                resting_quote_canceled: leg_step.resting_quote_canceled,
                                 mode: gate_cfg.mode_str(),
                                 threshold_spread_micro: gate_cfg.spread_threshold_micro,
                                 flow_window_ms: gate_cfg.flow_window_ms,
@@ -3904,8 +4006,14 @@ impl LivePaperSimulator {
             .set_final_inventory(self.ledger.filled_up, self.ledger.filled_dn);
         self.stats.rpm_60s = self.telemetry.rpm_60s(now_ms);
         self.stats.fill_ratio = self.telemetry.fill_ratio();
+        self.stats.posted_shares_micro = self.telemetry.total_posted_shares().0;
+        self.stats.filled_shares_micro = self.telemetry.total_filled_shares().0;
         self.stats.markout_1s_bps = self.telemetry.avg_markout_1s_bps();
         self.stats.markout_5s_bps = self.telemetry.avg_markout_5s_bps();
+        self.stats.markout_1s_samples = self.telemetry.markout_1s_count();
+        self.stats.markout_5s_samples = self.telemetry.markout_5s_count();
+        self.stats.markout_1s_micro = self.telemetry.avg_markout_1s_micro();
+        self.stats.markout_5s_micro = self.telemetry.avg_markout_5s_micro();
         Ok(())
     }
 }
@@ -4099,158 +4207,177 @@ fn finalize_and_report_session(
     Ok(())
 }
 
-/// Formats a micro-USDC amount as dollars, keeping at least 2 decimals but showing
-/// sub-cent precision when present (e.g. `$0.98`, `$0.981`, `$0.015`).
-fn fmt_usd_full(micro: u64) -> String {
-    let dollars = micro / 1_000_000;
-    let mut frac = format!("{:06}", micro % 1_000_000);
-    while frac.len() > 2 && frac.ends_with('0') {
-        frac.pop();
+/// Formats a probability bound in `[0, 1]` as a percentage (`0.8` -> `80%`, `0.65` -> `65%`).
+fn fmt_prob_pct(p: f64) -> String {
+    let mut s = format!("{:.2}", p * 100.0);
+    if s.contains('.') {
+        while s.ends_with('0') {
+            s.pop();
+        }
+        if s.ends_with('.') {
+            s.pop();
+        }
     }
-    format!("${dollars}.{frac}")
+    format!("{s}%")
 }
 
-/// Prints the effective engine tuning that will drive this epoch (live/replay).
-fn print_engine_config_banner(cfg: &EngineConfig) {
-    let t = theme::current();
-    println!("{}", t.section("Active Config's Parameters"));
+/// Formats a normalized price cap in `[0, 1]` as dollars (`0.65` -> `$0.65`).
+fn fmt_price_cap_usd(p: f64) -> String {
+    let micro = ((p * 1_000_000.0) + 1e-9).floor() as u64;
+    fmt_usd_full(micro)
+}
+
+/// Formats the effective engine tuning using the same double-column KV layout and
+/// robust top/bottom header borders as the startup lifecycle header.
+fn format_engine_config_banner(t: Theme, cfg: &EngineConfig) -> String {
+    let bool_val = |v: bool| {
+        if v { t.green("true") } else { t.muted("false") }
+    };
+    let dry_run_val = if cfg.dry_run {
+        t.green("true")
+    } else {
+        t.bold_red("false")
+    };
+    let exec_mode_val = match cfg.execution_mode {
+        core_types::ExecutionMode::Paper => t.bold_green("Paper"),
+        core_types::ExecutionMode::DryRun => t.yellow("DryRun"),
+        core_types::ExecutionMode::CanaryLive => t.bold_red("CanaryLive"),
+    };
+    let opt_str = |opt: Option<String>| opt.map_or_else(|| t.muted("off"), |v| t.bold(&v));
 
     let rows: [(&str, String, &str); 21] = [
         (
-            "Gamma",
-            cfg.gamma.to_string(),
+            "Gamma:",
+            t.bold(&cfg.gamma.to_string()),
             "Risk aversion strength; scales the variance spread term",
         ),
         (
-            "Variance Mode",
-            format!("{:?}", cfg.variance_mode),
+            "Variance Mode:",
+            t.cyan(&format!("{:?}", cfg.variance_mode)),
             "Remaining-variance estimate into expiry",
         ),
         (
-            "Kappa Mode",
-            format!("{:?}", cfg.kappa_mode),
+            "Kappa Mode:",
+            t.cyan(&format!("{:?}", cfg.kappa_mode)),
             "How quickly order depth thins away from best price",
         ),
         (
-            "SG Mode",
-            format!("{:?}", cfg.sg_mode),
+            "SG Mode:",
+            t.cyan(&format!("{:?}", cfg.sg_mode)),
             "Smooths tick noise using past prices only (no look-ahead)",
         ),
         (
-            "Include Variance Spread",
-            cfg.include_variance_spread.to_string(),
+            "Include Variance Spread:",
+            bool_val(cfg.include_variance_spread),
             "Adds gamma*V_rem variance term to spread",
         ),
         (
-            "Min Combined Spread",
-            format!(
+            "Min Combined Spread:",
+            t.bold(&format!(
                 "{} ({} tick)",
                 fmt_usd_full(cfg.min_combined_spread_micro.0),
                 cfg.min_spread_ticks
-            ),
+            )),
             "Floor on combined quote spread",
         ),
         (
-            "Max Combined Bid",
-            fmt_usd_full(cfg.max_combined_bid_micro.0),
+            "Max Combined Bid:",
+            t.bold(&fmt_usd_full(cfg.max_combined_bid_micro.0)),
             "Cap on UP+DOWN bid sum",
         ),
         (
-            "Cross Tick Loss Cap",
-            match cfg.max_cross_tick_loss_micro {
-                Some(m) => format!("{m} micro-USDC"),
-                None => "off".to_string(),
-            },
+            "Cross Tick Loss Cap:",
+            opt_str(cfg.max_cross_tick_loss_micro.map(fmt_usd_full)),
             "Maximum loss absorbed to close a cross-tick pair",
         ),
         (
-            "Max Entry Prob",
-            cfg.max_entry_prob
-                .map(|p| p.to_string())
-                .unwrap_or_else(|| "off".to_string()),
+            "Max Entry Prob:",
+            opt_str(cfg.max_entry_prob.map(fmt_prob_pct)),
             "Blocks fresh entries outside [1-p, p]",
         ),
         (
-            "Max Entry Price",
-            cfg.max_entry_price
-                .map(|p| p.to_string())
-                .unwrap_or_else(|| "off".to_string()),
-            "Blocks fresh entries strictly above p",
+            "Max Entry Price:",
+            opt_str(cfg.max_entry_price.map(fmt_price_cap_usd)),
+            "Blocks fresh entries priced strictly above this",
         ),
         (
-            "Lead/Lag Threshold",
-            cfg.lead_lag_cancel_threshold.to_string(),
+            "Lead/Lag Threshold:",
+            t.bold(&cfg.lead_lag_cancel_threshold.to_string()),
             "Defensive-cancel trigger on lead/lag shift",
         ),
         (
-            "Lead/Lag Window",
-            format!("{} ms", cfg.lead_lag_window_ms),
+            "Lead/Lag Window:",
+            t.bold(&format!("{} ms", cfg.lead_lag_window_ms)),
             "Lookback window for the lead/lag signal",
         ),
         (
-            "Lead/Lag Cooldown",
-            format!("{} ms", cfg.lead_lag_cooldown_ms),
+            "Lead/Lag Cooldown:",
+            t.bold(&format!("{} ms", cfg.lead_lag_cooldown_ms)),
             "Minimum time between defensive cancels",
         ),
         (
-            "Lead/Lag Directional",
-            cfg.lead_lag_directional.to_string(),
+            "Lead/Lag Directional:",
+            bool_val(cfg.lead_lag_directional),
             "Cancel only the endangered side",
         ),
         (
-            "Hedge Skew Multiplier",
-            cfg.hedge_skew_mult.to_string(),
+            "Hedge Skew Multiplier:",
+            t.bold(&cfg.hedge_skew_mult.to_string()),
             "Reduce-side skew strength: 1=full, 0=passive",
         ),
         (
-            "Cap Tier-1 Reducing",
-            cfg.cap_tier1_reducing_to_delta.to_string(),
+            "Cap Tier-1 Reducing:",
+            bool_val(cfg.cap_tier1_reducing_to_delta),
             "Limit Tier-1 reduce size to |delta q|",
         ),
         (
-            "Tier-1 Hedge Trigger",
-            cfg.tier1_hedge_trigger_price
-                .map(|p| p.to_string())
-                .unwrap_or_else(|| "off".to_string()),
+            "Tier-1 Hedge Trigger:",
+            opt_str(cfg.tier1_hedge_trigger_price.map(|p| p.to_string())),
             "Opposing ask unlocking T1/T2 deficit hedge",
         ),
         (
-            "Entry Open Delay",
-            format!("{} s", cfg.entry_open_delay_secs),
+            "Entry Open Delay:",
+            t.bold(&format!("{} s", cfg.entry_open_delay_secs)),
             "Opening seconds skipping fresh Leg-1 entries",
         ),
         (
-            "Entry Cutoff",
-            cfg.entry_cutoff_secs
-                .map(|s| format!("{s} s"))
-                .unwrap_or_else(|| "off".to_string()),
+            "Entry Cutoff:",
+            opt_str(cfg.entry_cutoff_secs.map(|s| format!("{s} s"))),
             "Elapsed seconds stopping fresh Leg-1 entries",
         ),
         (
-            "Execution Mode",
-            format!("{:?}", cfg.execution_mode),
+            "Execution Mode:",
+            exec_mode_val,
             "Paper / dry-run / canary-live safety mode",
         ),
         (
-            "Dry Run",
-            cfg.dry_run.to_string(),
+            "Dry Run:",
+            dry_run_val,
             "Order gates armed; no live dispatch",
         ),
     ];
 
-    let label_w = rows.iter().map(|(l, _, _)| l.len()).max().unwrap_or(10);
-    let val_w = rows.iter().map(|(_, v, _)| v.len()).max().unwrap_or(10);
-    let desc_w = rows.iter().map(|(_, _, d)| d.len()).max().unwrap_or(20);
-
-    let row = |label: &str, val: &str, desc: &str| {
-        format!("  {label:<label_w$} | {val:>val_w$} | {desc:<desc_w$}")
-    };
-    println!("{}", row("Parameter", "Value", "Description"));
-    println!("{}", "-".repeat(label_w + val_w + desc_w + 8));
-
+    let mut lines = Vec::with_capacity(rows.len() + 1);
+    lines.push(format_section_banner(
+        t,
+        "ACTIVE CONFIG PARAMETERS",
+        Some("effective engine tuning and guard thresholds"),
+    ));
     for (label, val, desc) in rows {
-        println!("{}", row(label, &val, desc));
+        let val_cell = crate::width::pad_visible_right(&val, crate::width::CONFIG_VALUE_WIDTH);
+        lines.push(format_kv_line(
+            t,
+            label,
+            &format!("{val_cell} {}", t.gray(desc)),
+        ));
     }
+    lines.join("\n")
+}
+
+/// Prints the effective engine tuning that will drive this epoch (live/replay).
+fn print_engine_config_banner(cfg: &EngineConfig) {
+    println!();
+    println!("{}", format_engine_config_banner(theme::current(), cfg));
 }
 
 /// Deterministic priority order when two live ingress events share identical `rx_mono_ns`.
@@ -4406,12 +4533,14 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
     )?;
 
     println!(
-        "  {} Actors: {} | local 8-station FIFO paper simulator armed (V_max=${}, base={}sh, 40ms wire latency)",
+        "  {} Actors: {} | local 8-station FIFO paper simulator armed (V_max=${}, base={}sh, {}ms wire latency)",
         t.badge(Badge::Info),
         args.pinning.summary(),
         args.v_max,
-        args.base_size
+        args.base_size,
+        args.latency_ms
     );
+    print_stream_column_header(args.display);
     print_epoch_banner(
         sess.sim.epoch_num,
         &sess.sim.desc.slug,
@@ -4907,6 +5036,7 @@ async fn run_replay_epoch(
                         FeedHealthMode::Organic,
                         true,
                     )?;
+                    print_stream_column_header(args.display);
                     print_epoch_banner(
                         sess.sim.epoch_num,
                         &sess.sim.desc.slug,
@@ -5245,6 +5375,7 @@ async fn run_canonical_replay_epoch(
                         FeedHealthMode::SyntheticFallback,
                         false,
                     )?;
+                    print_stream_column_header(args.display);
                     print_epoch_banner(
                         sess.sim.epoch_num,
                         &sess.sim.desc.slug,
@@ -6652,6 +6783,7 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            candidate_id: None,
             jsonl: temp_jsonl_path("sim_epoch_rejects_math"),
         })
         .unwrap_err();
@@ -6683,6 +6815,7 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            candidate_id: None,
             jsonl: temp_jsonl_path("sim_epoch_rejects_latency"),
         })
         .unwrap_err();
@@ -6902,6 +7035,7 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            candidate_id: None,
             jsonl: out.clone(),
         })
         .unwrap_err();
@@ -6928,6 +7062,7 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            candidate_id: None,
             jsonl: fixture.clone(),
         })
         .unwrap_err();
@@ -6965,6 +7100,7 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            candidate_id: None,
             jsonl: out.clone(),
         });
         assert!(ok_res.is_ok(), "replay failed: {ok_res:?}");
@@ -7010,6 +7146,7 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            candidate_id: None,
             jsonl,
         };
 
@@ -7075,6 +7212,7 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            candidate_id: None,
             jsonl: out.clone(),
         })
         .unwrap();
@@ -7274,6 +7412,7 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            candidate_id: None,
             jsonl: out_path.clone(),
         })
         .unwrap();
@@ -7417,6 +7556,7 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            candidate_id: None,
             jsonl: out_path.clone(),
         })
         .unwrap();
@@ -7941,6 +8081,7 @@ mod tests {
                 exp_entry_toxic_spread_micro: Some(30_000),
                 exp_entry_toxic_flow_window_ms: 5_000,
                 exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+                candidate_id: None,
                 jsonl: temp_jsonl_path("toxic_reject_non_replay"),
             })
             .unwrap_err();
@@ -8086,6 +8227,7 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            candidate_id: None,
             jsonl: out_path.clone(),
         })
         .unwrap();
@@ -9276,5 +9418,88 @@ mod tests {
         assert_eq!(sum["payload"]["windows_complete"], 1);
         assert_eq!(sum["payload"]["windows_incomplete"], 1);
         assert_eq!(sum["payload"]["reconciliation_diff_micro"], 0);
+    }
+
+    #[test]
+    fn config_banner_helpers_format_prob_pct_and_price_cap_usd() {
+        assert_eq!(fmt_prob_pct(0.8), "80%");
+        assert_eq!(fmt_prob_pct(0.725), "72.5%");
+        assert_eq!(fmt_price_cap_usd(0.65), "$0.65");
+        assert_eq!(fmt_price_cap_usd(0.655), "$0.655");
+    }
+
+    #[test]
+    fn header_and_config_banner_share_framed_style_and_kv_alignment() {
+        let cfg = EngineConfig::from_lookup(|_| Ok(None)).unwrap();
+        let hdr = crate::lifecycle_report::format_lifecycle_header(
+            Theme::plain(),
+            &LifecycleHeaderInfo {
+                source_label: "Offline Replay (JSONL)",
+                replay_input: Some(Path::new("logs/captures/cap.jsonl")),
+                display: LifecycleDisplayMode::Stream,
+                verbose_latency: false,
+                candidate_gate: None,
+                candidate_id: None,
+                baseline_config_label: "defaults/env",
+                config_hash_short: Some("abcdef123456"),
+                v_max_usd: 50,
+                base_size: 20,
+                latency_ms: Some(40),
+                queue_decay: Some("Conservative"),
+                fast_forward: None,
+                fault: "None",
+                jsonl_path: Path::new("logs/lifecycle/out.jsonl"),
+            },
+        );
+        let cfg_banner = format_engine_config_banner(Theme::plain(), &cfg);
+
+        let hdr_lines: Vec<&str> = hdr.lines().collect();
+        let cfg_lines: Vec<&str> = cfg_banner.lines().collect();
+        // Both headers share the exact same top & bottom epoch-style frame rules.
+        assert_eq!(hdr_lines[0], Theme::plain().epoch_rule());
+        assert_eq!(hdr_lines[2], Theme::plain().epoch_rule());
+        assert_eq!(cfg_lines[0], Theme::plain().epoch_rule());
+        assert_eq!(cfg_lines[2], Theme::plain().epoch_rule());
+        assert!(cfg_lines[1].contains("ACTIVE CONFIG PARAMETERS"));
+
+        // Values in both Header and Active Config Parameters start at the exact same column.
+        let expected_val_col = 2 + crate::width::KV_LABEL_WIDTH + 1;
+        let run_mode_row = hdr_lines.iter().find(|l| l.contains("Run Mode:")).unwrap();
+        let gamma_row = cfg_lines.iter().find(|l| l.contains("Gamma:")).unwrap();
+        let inc_var_row = cfg_lines
+            .iter()
+            .find(|l| l.contains("Include Variance Spread:"))
+            .unwrap();
+        assert_eq!(run_mode_row.find("Baseline"), Some(expected_val_col));
+        assert_eq!(
+            gamma_row.find(&cfg.gamma.to_string()),
+            Some(expected_val_col)
+        );
+        assert_eq!(
+            inc_var_row.find(&cfg.include_variance_spread.to_string()),
+            Some(expected_val_col)
+        );
+
+        // No ASCII table pipes in KV rows; formatted values use expected units.
+        for row in &cfg_lines[3..] {
+            assert!(!row.contains(" | "), "unexpected table pipe in {row}");
+            assert!(
+                crate::theme::visible_width(row) <= crate::width::TERMINAL_WIDTH,
+                "{row}"
+            );
+        }
+        assert!(cfg_banner.contains("80%"), "{cfg_banner}");
+        assert!(cfg_banner.contains("$0.65"), "{cfg_banner}");
+
+        let styled_cfg = format_engine_config_banner(Theme::styled(), &cfg);
+        assert!(styled_cfg.contains("\x1b[2m"), "missing gray labels");
+        assert!(styled_cfg.contains("\x1b[32mtrue"), "missing green true");
+        for line in styled_cfg.lines() {
+            assert!(
+                crate::theme::visible_width(line) <= crate::width::TERMINAL_WIDTH,
+                "{}",
+                crate::width::strip_ansi(line)
+            );
+        }
     }
 }
