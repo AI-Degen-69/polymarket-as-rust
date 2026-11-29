@@ -1,6 +1,6 @@
 # Project State
 
-- **Last verified repository state:** `2026-11-29T11:34:10Z` (`2026-11-29 13:34:10+02:00`), commit `ff2221b1eb82655f5e9d3bd8c13f1edd78fbd40d` on `main`.
+- **Last verified repository state:** `2026-11-29T12:00Z` (`2026-11-29 14:00+02:00`), commit `2ca9f32f6a7d3b77b941ef8dd009dc0dd2d82967` (PR #92) on `main`.
 - **Operational audit snapshot:** `2026-11-29T11:34Z`. Campaign counts and feed findings below were read from metadata, manifests, and logs in the current forward-testing worktree.
 - **Status volatility:** Repository facts are checked at the stated commit. Process and campaign counts are point-in-time observations and can change.
 
@@ -23,7 +23,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 ### Current main
 
-- **[Verified Fact] HEAD:** `ff2221b1eb82655f5e9d3bd8c13f1edd78fbd40d`, synced with `origin/main`; primary checkout was clean after fast-forward.
+- **[Verified Fact] HEAD:** `2ca9f32f6a7d3b77b941ef8dd009dc0dd2d82967` (merge of PR #92), synced with `origin/main`, with the primary checkout on `main` and a clean tree.
 - **[Verified Fact] PRs merged after #82:**
   - **#83:** Added this project-state entry point, separating verified repository facts from dated operations.
   - **#84:** Set live terminal output as the default for lengthy replays and tests.
@@ -33,13 +33,14 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - **#88:** Promoted the #87 telemetry fix to `main`.
   - **#89:** Added a visual presentation for PR #85.
   - **#90:** Retained clean complete windows from partially damaged captures while quarantining damaged windows.
+  - **#92:** Synchronized this project-state file with `main` after PR #90.
 - **[Verified Fact]** Core phases 0–5, historical data tooling, and the NEX Amoy sandbox are implemented. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and [docs/README.md](docs/README.md).
 
 ### Current operational worktrees
 
 | Checkout | Branch | Commit | Snapshot |
 | :--- | :--- | :--- | :--- |
-| Primary checkout | `docs/sync-project-state-20261129` | `ff2221b` | Documentation update in progress |
+| Primary checkout | `main` | `2ca9f32` | Clean tree, synced with `origin/main` |
 | Forward-testing checkout | `forward-campaign/fwd-20261128-cand-b-v1` | `64da9da` | Campaign files audited read-only |
 
 ## 3. Strategy and Evaluation
@@ -79,6 +80,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - Session 8: quarantined; 45 disconnects (24 CLOB, 21 Binance), 11 Binance stale timeouts, and 13 ring overflows, including 656 dropped Binance frames. Its 15 raw complete windows received no campaign credit and were not replayed.
   - Session 9: capture health clean; replay reported one feed-stale trip and no disconnect trip. Passed.
 - **Performance observation:** The progress report records a candidate-minus-baseline paired realized delta of **+$8.8456** across the 8 accepted captures, with a worst complete-window delta of **−$0.5742**. This is an early, one-date audit snapshot across 120 windows, below the 400–500-window planning target and 7–10 UTC dates. It is not evidence of established profitability.
+- **Delta concentration [Audit Snapshot — 2026-11-29]:** The paired delta rests on one window. Of the 120 windows, **114 are exact ties** between candidate and baseline, 4 are positive, and 2 are negative. One window in capture `28-11_15-25-43Z` contributed `$7.80`, or **88.18%** of the total delta. The 95% bootstrap interval over windows is `[-$0.7303, +$25.8877]`, which contains zero. Dropping the best capture leaves `+$1.0456`. Fills were 171 for the baseline and 157 for the candidate, both below the 400-fill gate. Stranded shares were `$24.60` in both runs, so the gate did not reduce stranded exposure in this sample.
 
 The campaign report and paired verification manifests remain in the forward worktree under `logs/forward-testing/fwd-20261128-cand_b_v1/`. These are local operational artifacts and are not committed.
 
