@@ -18,7 +18,7 @@ Entry point for everything under `docs/`. Start here instead of guessing at a fi
 ## Forward testing
 
 - [lifecycle-demo-forward-testing-audit.md](lifecycle-demo-forward-testing-audit.md) — audit of `poly-as lifecycle` as a live-demo forward-testing harness: proof that no live order-submission path is reachable, candidate flag isolation, and the simulator realism blockers.
-- [forward-testing-smoke-test-and-collection-protocol.md](forward-testing-smoke-test-and-collection-protocol.md) — exact capture and paired-replay commands, feed-health policy, window retention rules, and the pre-registered collection and promotion protocol.
+- [forward-testing-smoke-test-and-collection-protocol.md](forward-testing-smoke-test-and-collection-protocol.md) — exact capture and paired-replay commands, feed-health policy, window retention rules, collection targets, and the session-inclusion acceptance criteria.
 
 ## Historical data (PMData)
 
