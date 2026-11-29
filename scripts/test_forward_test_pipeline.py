@@ -1336,7 +1336,9 @@ def _register_verified_session(
     utc_day: str,
     base_windows: list[dict[str, Any]],
     cand_windows: list[dict[str, Any]],
-) -> None:
+    *,
+    expect_all_passed: bool = True,
+) -> dict[str, Any]:
     capture = dirs.raw / f"{capture_id}.jsonl"
     capture.write_text(
         '{"ts_unix_ms":1,"mono_ns":1,"event":"market_discovered","payload":{}}\n',
@@ -1383,7 +1385,8 @@ def _register_verified_session(
         candidate=_load(c_jsonl, "candidate"),
         baseline2=None,
     )
-    assert bundle["all_passed"] is True, bundle["errors"]
+    if expect_all_passed:
+        assert bundle["all_passed"] is True, bundle["errors"]
     ftp.write_immutable_json(dirs.reports / f"{capture_id}.paired_verification.json", bundle)
 
     complete_cnt = sum(1 for w in cand_windows if w.get("complete", True))
@@ -1400,6 +1403,7 @@ def _register_verified_session(
         "integrity_ok": True,
     }
     ftp.write_immutable_json(dirs.metadata / f"{capture_id}.metadata.json", meta)
+    return bundle
 
 
 def test_performance_evaluation_reconciles_waterfall_entry_hedge_risk_and_outliers(
@@ -1821,12 +1825,31 @@ def test_performance_evaluation_zero_fill_and_single_session_edge_cases(
         ],
     )
 
+    args_default = ftp.build_arg_parser().parse_args(
+        [
+            "progress-report",
+            "--experiment-id",
+            "exp-zero-fill-v1",
+            "--include-performance",
+            "--out-root",
+            str(out_root),
+        ]
+    )
+    assert args_default.format == "json"
+    assert ftp.cmd_progress_report(args_default) == 0
+    parsed_stdout = json.loads(capsys.readouterr().out)
+    assert parsed_stdout["performance"]["comparison"]["evaluated_complete_windows"] == 1
+    assert parsed_stdout["performance"]["comparison"]["top1_share_of_gross_gains_pct"] is None
+    assert parsed_stdout["performance"]["baseline"]["return_on_buy_volume_pct"] is None
+
     args_md = ftp.build_arg_parser().parse_args(
         [
             "progress-report",
             "--experiment-id",
             "exp-zero-fill-v1",
             "--include-performance",
+            "--format",
+            "markdown",
             "--out-root",
             str(out_root),
         ]
@@ -1840,20 +1863,112 @@ def test_performance_evaluation_zero_fill_and_single_session_edge_cases(
     assert "| Median Paired Delta — Changed Windows ($) | N/A |" in md_out
     assert "SE N/A; need >= 2 sessions" in md_out
 
-    args_json = ftp.build_arg_parser().parse_args(
-        [
-            "progress-report",
-            "--experiment-id",
-            "exp-zero-fill-v1",
-            "--include-performance",
-            "--format",
-            "json",
-            "--out-root",
-            str(out_root),
-        ]
+
+def test_session_utc_days_are_order_independent() -> None:
+    epoch_session = {
+        "paired_windows": [("btc-updown-5m-1795800000", 0, 0)],
+        "meta": {"utc_days": ["2026-11-27"]},
+    }
+    fallback_session = {
+        "paired_windows": [("btc-updown-5m-alpha", 0, 0)],
+        "meta": {"utc_days": ["2026-11-28"]},
+    }
+
+    def _collect(sessions: list[dict[str, Any]]) -> set[str]:
+        days: set[str] = set()
+        for session in sessions:
+            days |= ftp._resolve_session_utc_days(
+                session["paired_windows"], session["meta"]
+            )
+        return days
+
+    forward = _collect([epoch_session, fallback_session])
+    reverse = _collect([fallback_session, epoch_session])
+
+    assert forward == reverse == {"2026-11-27", "2026-11-28"}
+    # Epoch-bearing window wins over the capture metadata fallback.
+    assert ftp._resolve_session_utc_days(
+        [("btc-updown-5m-1795800000", 0, 0)], {"utc_days": ["2026-12-01"]}
+    ) == {"2026-11-27"}
+    # A session without epochs still contributes its own metadata days.
+    assert ftp._resolve_session_utc_days(
+        [("btc-updown-5m-alpha", 0, 0)], {"utc_days": ["2026-11-28"]}
+    ) == {"2026-11-28"}
+
+
+def test_performance_distinct_utc_days_includes_epoch_less_session_fallback(
+    tmp_path: Path,
+) -> None:
+    dirs = ftp.prepare_experiment_dirs(tmp_path / "out", "exp-days-v1")
+    epoch_windows = [
+        {"slug": "btc-updown-5m-1795800000", "window_index": 1, "fills": [], "merges": []}
+    ]
+    epoch_less_windows = [
+        {"slug": "btc-updown-5m-alpha", "window_index": 1, "fills": [], "merges": []}
+    ]
+    _register_verified_session(
+        dirs,
+        "28-11_12-00-00Z_5m_1w",
+        "2026-11-27",
+        base_windows=epoch_windows,
+        cand_windows=epoch_windows,
     )
-    assert ftp.cmd_progress_report(args_json) == 0
-    parsed_stdout = json.loads(capsys.readouterr().out)
-    assert parsed_stdout["performance"]["comparison"]["evaluated_complete_windows"] == 1
-    assert parsed_stdout["performance"]["comparison"]["top1_share_of_gross_gains_pct"] is None
-    assert parsed_stdout["performance"]["baseline"]["return_on_buy_volume_pct"] is None
+    _register_verified_session(
+        dirs,
+        "28-11_13-00-00Z_5m_1w",
+        "2026-11-28",
+        base_windows=epoch_less_windows,
+        cand_windows=epoch_less_windows,
+    )
+
+    report = ftp.build_progress_report(dirs, include_performance=True)
+    comparison = report["performance"]["comparison"]
+    assert comparison["verified_sessions"] == 2
+    assert comparison["distinct_utc_days"] == 2
+
+
+def test_aggregate_rejects_ambiguous_duplicate_window_slugs() -> None:
+    dup = "btc-updown-5m-1795802000"
+    parsed = {
+        "label": "baseline",
+        "windows": [
+            {"market_slug": dup, "fills_count": 1},
+            {"market_slug": dup, "fills_count": 1},
+        ],
+        "rows": [],
+    }
+
+    # Duplicate window records for one complete slug: reject, never keep the last.
+    with pytest.raises(ftp.PipelineError, match="ambiguous duplicate window identities"):
+        ftp._aggregate_run_complete_windows(parsed, [dup])
+
+    # Duplicate slug in the complete-window list: reject, never double count.
+    with pytest.raises(ftp.PipelineError, match="ambiguous duplicate window identities"):
+        ftp._aggregate_run_complete_windows(parsed, [dup, dup])
+
+    # Legitimate distinct windows are not flagged as duplicates.
+    assert ftp._duplicate_window_slugs([dup]) == []
+    assert ftp._duplicate_window_slugs([dup, "btc-updown-5m-1795802300"]) == []
+
+
+def test_paired_verification_rejects_duplicate_window_slugs(tmp_path: Path) -> None:
+    dirs = ftp.prepare_experiment_dirs(tmp_path / "out", "exp-dup-v1")
+    dup = "btc-updown-5m-1795802000"
+    duplicate_windows = [
+        {"slug": dup, "window_index": 1, "fills": [], "merges": []},
+        {"slug": dup, "window_index": 2, "fills": [], "merges": []},
+    ]
+
+    bundle = _register_verified_session(
+        dirs,
+        "28-11_12-00-00Z_5m_2w",
+        "2026-11-27",
+        base_windows=duplicate_windows,
+        cand_windows=duplicate_windows,
+        expect_all_passed=False,
+    )
+
+    assert bundle["all_passed"] is False
+    assert any(
+        "duplicate window slugs in baseline run" in error for error in bundle["errors"]
+    ), bundle["errors"]

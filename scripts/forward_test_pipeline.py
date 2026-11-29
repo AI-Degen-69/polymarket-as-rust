@@ -1366,6 +1366,13 @@ def verify_paired_replay_bundle(
         errors.append(f"ticks_evaluated mismatch: baseline={base_ticks} != candidate={cand_ticks}")
     if base_slugs != cand_slugs:
         errors.append(f"window slug sequence mismatch: baseline={base_slugs} != candidate={cand_slugs}")
+    for run_label, slug_seq in (("baseline", base_slugs), ("candidate", cand_slugs)):
+        duplicates = _duplicate_window_slugs([str(s) for s in slug_seq])
+        if duplicates:
+            errors.append(
+                f"duplicate window slugs in {run_label} run: {duplicates} "
+                "(window identity must be unique for paired evaluation)"
+            )
 
     cand_telemetry = inspect_candidate_telemetry(candidate["parsed"])
     if not cand_telemetry["ok"]:
@@ -1487,11 +1494,49 @@ def _extract_slug_epoch(slug: str) -> int | None:
     return None
 
 
+def _duplicate_window_slugs(slugs: list[str]) -> list[str]:
+    counts = Counter(str(s) for s in slugs)
+    return sorted(slug for slug, cnt in counts.items() if cnt > 1)
+
+
+def _resolve_session_utc_days(
+    paired_windows: list[tuple[str, int, int]],
+    capture_meta: dict[str, Any],
+) -> set[str]:
+    """Distinct UTC days for one session, independent of session iteration order.
+
+    Epoch-bearing slugs win. The capture metadata is a per-session fallback, so a
+    session without epochs still contributes its days when other sessions have them.
+    """
+    days: set[str] = set()
+    for slug, _base_real, _cand_real in paired_windows:
+        epoch = _extract_slug_epoch(slug)
+        if epoch is not None:
+            days.add(datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%Y-%m-%d"))
+    if not days:
+        days.update(str(day) for day in capture_meta.get("utc_days") or [])
+    return days
+
+
 def _aggregate_run_complete_windows(
     parsed: dict[str, Any],
     complete_slugs: list[str],
 ) -> dict[str, Any]:
     complete_slug_set = set(complete_slugs)
+    duplicate_slugs = set(_duplicate_window_slugs(complete_slugs)) | set(
+        _duplicate_window_slugs(
+            [
+                str(w.get("market_slug", ""))
+                for w in parsed["windows"]
+                if str(w.get("market_slug", "")) in complete_slug_set
+            ]
+        )
+    )
+    if duplicate_slugs:
+        raise PipelineError(
+            f"[{parsed.get('label')}] ambiguous duplicate window identities: "
+            f"{sorted(duplicate_slugs)}"
+        )
     win_by_slug = {
         str(w["market_slug"]): w
         for w in parsed["windows"]
@@ -1907,16 +1952,9 @@ def build_progress_report(
                 max_dd_base = max(max_dd_base, peak_base - cum_base_realized)
                 peak_cand = max(peak_cand, cum_cand_realized)
                 max_dd_cand = max(max_dd_cand, peak_cand - cum_cand_realized)
-                epoch = _extract_slug_epoch(slug)
-                if epoch is not None:
-                    eval_utc_days.add(
-                        datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%Y-%m-%d")
-                    )
-
-            if not eval_utc_days:
-                meta = cap_meta_by_id.get(s["capture_id"]) or {}
-                for day in meta.get("utc_days") or []:
-                    eval_utc_days.add(str(day))
+            eval_utc_days |= _resolve_session_utc_days(
+                s["paired_windows"], cap_meta_by_id.get(s["capture_id"]) or {}
+            )
 
             b_real = int(b_agg["realized_net_pnl_micro"])
             c_real = int(c_agg["realized_net_pnl_micro"])
@@ -2784,7 +2822,7 @@ def cmd_progress_report(args: argparse.Namespace) -> int:
     report = write_or_refresh_progress_reports(
         dirs, include_performance=args.include_performance
     )
-    if getattr(args, "format", "markdown") == "json":
+    if getattr(args, "format", "json") == "json":
         print(json.dumps(report, indent=2))
     else:
         print(render_progress_markdown(report))
@@ -2826,9 +2864,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_prg.add_argument("--include-performance", action="store_true")
     p_prg.add_argument(
         "--format",
-        choices=("markdown", "json"),
-        default="markdown",
-        help="Stdout output format (both JSON and Markdown files are always written to reports/).",
+        choices=("json", "markdown"),
+        default="json",
+        help=(
+            "Stdout output format (default: json, matching the pre-redesign CLI contract). "
+            "Both JSON and Markdown files are always written to reports/."
+        ),
     )
     p_prg.add_argument("--out-root", type=Path, default=DEFAULT_OUT_ROOT)
 
