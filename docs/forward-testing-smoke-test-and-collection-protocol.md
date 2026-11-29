@@ -22,7 +22,7 @@ All commands were verified directly against `target/debug/poly-as.exe --help`, `
 ```
 
 2. **Finalizing a recording:**
-   `poly-as feeds --discover --windows <N>` automatically waits for the next fresh 5-minute UTC boundary (unless `--allow-mid-window`), tracks each window via `WindowCaptureTracker`, holds `TRAILING_WINDOW_EXPIRY_GRACE_MS = 1500` (max `5000ms` extra wait) after window `N` expiry, drains all ring buffers, writes `feeds_summary`, and closes the JSONL writer ([feeds_cmd.rs](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/crates/cli/src/feeds_cmd.rs#L274-L315)). In [forward_test_pipeline.py](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/scripts/forward_test_pipeline.py), `record` atomically promotes the verified `.inprogress.jsonl` file to `<stamp>_<actual_dur>_<observed>w.jsonl` (or `.incomplete.jsonl` on error/interrupt) without overwriting existing files.
+   `poly-as feeds --discover --windows <N>` automatically waits for the next fresh 5-minute UTC boundary (unless `--allow-mid-window`), tracks each window via `WindowCaptureTracker`, holds `TRAILING_WINDOW_EXPIRY_GRACE_MS = 1500` (max `5000ms` extra wait) after window `N` expiry, drains all ring buffers, writes `feeds_summary`, and closes the JSONL writer ([feeds_cmd.rs](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/crates/cli/src/feeds_cmd.rs#L274-L315)). In [forward_test_pipeline.py](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/scripts/forward_test_pipeline.py), `record` atomically promotes the verified `.inprogress.jsonl` file to `<stamp>_<actual_dur>_<retained>w.jsonl`, where `<retained>` counts only the windows that survive retention (Section 16). It promotes to `.incomplete.jsonl` when no window survives or the run did not exit cleanly, and never overwrites existing files.
 
 3. **Validating recording completeness:**
 
@@ -208,7 +208,7 @@ Isolated strictly from `logs/captures/`, `scripts/dev_captures_manifest.json`, a
 
 ```text
 logs/forward-testing/<experiment_id>/
-  raw/          # Immutable finalized <stamp>_<dur>_<N>w.jsonl captures (.inprogress / .incomplete separated)
+  raw/          # Immutable finalized <stamp>_<dur>_<retained>w.jsonl captures (.inprogress / .incomplete separated)
   metadata/     # experiment_identity.json, <capture_id>.metadata.json, <capture_id>.feeds_replay.jsonl
   manifests/    # <capture_id>/{baseline_run1,candidate_run1,baseline_run2}.{jsonl,manifest.json,finalization.json}
   reports/      # <capture_id>.paired_verification.json, collection_progress.{json,md}
@@ -256,7 +256,7 @@ python -B scripts/forward_test_pipeline.py progress-report --experiment-id fwd-2
 
 ## 12. Stop & Recovery Procedure
 
-- **Graceful Stop:** Press `Ctrl+C` once. `forward_test_pipeline.py` forwards the interrupt to `poly-as`, waits up to 15s for `feeds_summary` flush, renames the file to `.incomplete.jsonl`, and writes metadata with `integrity_ok: false`.
+- **Graceful Stop:** Press `Ctrl+C` once. `forward_test_pipeline.py` forwards the interrupt to `poly-as`, waits up to 15s for `feeds_summary` flush, renames the file to `.incomplete.jsonl`, and writes metadata with `integrity_ok: false`. Retention does not apply to an interrupted run.
 - **Never Resume Mid-Window:** Do not append to or replay `.inprogress.jsonl` or `.incomplete.jsonl` files in formal evaluation. Start a fresh session; `feeds --discover` automatically waits for the next clean 5-minute UTC boundary.
 - **Duplicate / Overlap Protection:** `verify_capture_file` checks SHA-256 and window slugs against all existing `metadata/*.metadata.json` files and flags any duplicate or overlapping session.
 
@@ -275,11 +275,12 @@ python -B scripts/forward_test_pipeline.py progress-report --experiment-id fwd-2
 
 A forward-testing session is valid for inclusion only when ALL hold:
 
-1. `capture.integrity_ok == true` (`feeds_summary` present, `outer_non_monotonic == 0`, `inner_non_monotonic == 0`, `clock_drift_exceeded == false`, `ring_overflows == 0`, `duplicate_of == []`, `overlaps_with == []`).
-2. `paired_verification.all_passed == true` (`compare_paired_manifests` empty, `verify_finalization_integrity` empty, `reconciliation_diff_micro == 0`, `out_of_order_events == 0`, `git_dirty == false`).
-3. Baseline repeat passes with `0` non-profiling diffs.
-4. Only complete windows (`complete == true`) enter realized paired Net PnL comparisons; incomplete windows are reported separately as MTM.
-5. Capture-level clustering (per-capture and per-UTC-day summaries) is reported alongside window-level metrics.
+1. `capture.integrity_ok == true`. This requires a present `feeds_summary`, `outer_non_monotonic == 0`, `inner_non_monotonic == 0`, `clock_drift_exceeded == false`, `duplicate_of == []`, `overlaps_with == []`, no `ring_overflows_unattributed` issue, and no `no_complete_windows_retained` issue.
+2. `capture.accepted_windows >= 1` and the filename count equals `capture.accepted_windows` (Section 16).
+3. `paired_verification.all_passed == true` (`compare_paired_manifests` empty, `verify_finalization_integrity` empty, `reconciliation_diff_micro == 0`, `out_of_order_events == 0`, `git_dirty == false`).
+4. Baseline repeat passes with `0` non-profiling diffs.
+5. Only retained complete windows (`complete == true`, not overflow-damaged) enter realized paired Net PnL comparisons. Excluded windows enter no comparison.
+6. Capture-level clustering (per-capture and per-UTC-day summaries) is reported alongside window-level metrics.
 
 ---
 
@@ -345,7 +346,8 @@ When invoked with `record --experiment-id fwd-20261127-cand_b_v1 --windows 15 --
 - `feeds` **does not** wait for replacement windows if any window is truncated or interrupted early.
 - A window counts as `complete = true` only if it rolled over at/after `expiry_ts_ms` (`feeds_cmd.rs:401-409`) or, for the final window, `adj_now_ms.max(last_event_ts_ms) >= expiry_ts_ms` and either `market_resolved_seen` or expiry grace elapsed without an early interrupt (`feeds_cmd.rs:481-509`).
 - Incomplete windows **never** count toward `completed_windows`.
-- Post-capture, `verify_capture_file` (`lines 747-757`) verifies `feeds_summary` exists, `incomplete_windows == 0`, `completed_windows >= requested_windows`, and `shutdown_reason == "completed_requested_windows"`. Any mismatch sets `integrity_ok = False`, demotes the file to `.incomplete.jsonl`, and aborts `cmd_record`.
+- Post-capture, `verify_capture_file` treats `incomplete_windows > 0`, `completed_windows < requested_windows`, and `shutdown_reason != "completed_requested_windows"` as truncation notes (`truncation_issues`), not hard faults. A partial trailing window shortens the retained set instead of rejecting the capture (Section 16).
+- `integrity_ok = False` now requires a hard fault: `missing_feeds_summary`, `feeds_replay_failed`, `invalid_json_lines`, `outer_non_monotonic`, `clock_drift_exceeded`, `zero_markets_discovered`, `feed_ready_missing`, `ring_overflows_unattributed`, `duplicate_sha256_of`, `overlapping_windows`, or `no_complete_windows_retained`.
 
 ### 15.3 Session Semantics (`--sessions 4 --gap-secs 300`)
 
@@ -370,7 +372,7 @@ When invoked with `record --experiment-id fwd-20261127-cand_b_v1 --windows 15 --
 | `metadata/experiment_identity.json` | `write_immutable_json` (`O_EXCL`) | Immutable; mismatches on `git_commit_sha` / `binary_sha256` fail closed |
 | `.record.lock` | `os.open(..., O_EXCL)` | Blocks live concurrent PID; auto-recovers only dead PID |
 | `raw/<stamp>_15w.inprogress.jsonl` | `reserve_unique_path` (`O_EXCL`, `-2`, `-3`...) | Direct write into reserved inode (no TOCTOU unlink) |
-| `raw/<stamp>_<dur>_<obs>w[.incomplete].jsonl` | `promote_capture_file` (`os.link` + `unlink`, `-2`...) | Never overwrites existing captures |
+| `raw/<stamp>_<dur>_<retained>w[.incomplete].jsonl` | `promote_capture_file` (`os.link` + `unlink`, `-2`...) | Never overwrites existing captures. `<retained>` is `accepted_windows` after exclusion (Section 16) |
 | `metadata/<capture_id>.metadata.json` | `write_immutable_json` (`O_EXCL`) | Never overwrites existing metadata |
 | `manifests/<capture_id>/*` & `reports/*.paired_verification.json` | `run_replay_variant` pre-check + `O_EXCL` | Never overwrites existing replay outputs or verification reports |
 | `reports/collection_progress.{json,md}` | `_atomic_write_text` (`tmp.<pid>` + `os.replace`) | Derived summary refreshed atomically; counts valid non-duplicate captures only |
@@ -379,7 +381,7 @@ When invoked with `record --experiment-id fwd-20261127-cand_b_v1 --windows 15 --
 
 Before launch, the code audit identified and fixed three concrete risks in `forward_test_pipeline.py` (with unit tests in `test_forward_test_pipeline.py`, `15/15` passing):
 
-1. **Incomplete-window validation & valid-only progress accounting:** `verify_capture_file` now marks `incomplete_windows > 0`, `completed_windows < requested_windows`, or `shutdown_reason != "completed_requested_windows"` as `integrity_ok = False` (forcing `.incomplete.jsonl` archival). `build_progress_report` now counts `complete_5m_windows` and `distinct_utc_days` exclusively from valid, non-duplicate captures (`integrity_ok == True`), while reporting `raw_complete_5m_windows_all_recordings` separately.
+1. **Incomplete-window validation & valid-only progress accounting:** `verify_capture_file` now marks `incomplete_windows > 0`, `completed_windows < requested_windows`, or `shutdown_reason != "completed_requested_windows"` as `integrity_ok = False` (forcing `.incomplete.jsonl` archival). `build_progress_report` now counts `complete_5m_windows` and `distinct_utc_days` exclusively from valid, non-duplicate captures (`integrity_ok == True`), while reporting `raw_complete_5m_windows_all_recordings` separately. Section 16 supersedes the `integrity_ok = False` part of this item for incomplete windows and ring overflows. Hard faults still set `integrity_ok = False`.
 2. **Concurrent-run `.record.lock`, TOCTOU removal, and atomic progress reports:** Added PID-verified `.record.lock` (`acquire_record_lock` / `release_record_lock`), removed the `.unlink()` gap after `reserve_unique_path` (`JsonlWriter::create` writes straight to the reserved path), and switched progress report writes to temp-file `os.replace`.
 3. **Safe Windows Ctrl+C handling:** Removed duplicate `proc.send_signal(signal.CTRL_C_EVENT)` after `KeyboardInterrupt` on Windows so Python waits cleanly up to 15s for `poly-as.exe` to flush `feeds_summary` instead of aborting itself on a second console-group interrupt.
 
@@ -387,12 +389,12 @@ Before launch, the code audit identified and fixed three concrete risks in `forw
 
 | # | Scenario | What Happens Today | Files Remaining | Recoverable? | Rerun Safe? | Manual Intervention? |
 |---|---|---|---|---|---|---|
-| 1 | **Network disconnect during recording** | `ClobMarketWsActor` / `BinanceSpotWsActor` auto-reconnect and log `feed_health` `Disconnected`/`Ready`. If window completes, `feeds` finishes (`rc=0`); if not, `verify_capture_file` flags issues. | Finalized `.jsonl` or `.incomplete.jsonl` + `.metadata.json` + `.feeds_replay.jsonl` | Completed windows intact; `.incomplete.jsonl` stays excluded from formal paired replay | **Yes** | Inspect `stale_timeouts` / `disconnects` in metadata |
-| 2 | **Feed process (`poly-as`) exits unexpectedly** | If 0 bytes written, empty placeholder removed and `PipelineError` raised. If partial data written, `verify_capture_file` sees missing `feeds_summary` / `< requested`, archives as `.incomplete.jsonl` + metadata (`integrity_ok=False`), releases `.record.lock`, aborts batch. | `.incomplete.jsonl` + `.metadata.json` (or none if 0 bytes) | Partial file preserved (not valid for Gate M); earlier sessions untouched | **Yes** | Restart batch for remaining windows |
+| 1 | **Network disconnect during recording** | `ClobMarketWsActor` / `BinanceSpotWsActor` auto-reconnect and log `feed_health` `Disconnected`/`Ready`. If the run exits `rc=0`, the capture finalizes as `_<retained>w.jsonl`. Only overflow-damaged windows are dropped. | Finalized `_<retained>w.jsonl` or `.incomplete.jsonl` + `.metadata.json` + `.feeds_replay.jsonl` | Every retained window stays valid for Gate M. An `.incomplete.jsonl` stays excluded from formal paired replay | **Yes** | Inspect `stale_timeouts` / `disconnects` in metadata |
+| 2 | **Feed process (`poly-as`) exits unexpectedly** | If 0 bytes written, empty placeholder removed and `PipelineError` raised. If partial data written, the nonzero exit keeps the file as `.incomplete.jsonl` + metadata (`integrity_ok=False`), because retention needs a clean `rc=0`. The run releases `.record.lock` and aborts the batch. | `.incomplete.jsonl` + `.metadata.json` (or none if 0 bytes) | Partial file preserved for diagnostics; earlier sessions untouched | **Yes** | Restart batch for remaining windows |
 | 3 | **Python process interrupted with `Ctrl+C`** | `_wait_for_interrupted_child` lets `poly-as` flush `feeds_summary` (up to 15s), archives as `.incomplete.jsonl` + metadata (`interrupted=True, integrity_ok=False`), releases `.record.lock`, exits with code 2. | `.incomplete.jsonl` + `.metadata.json` | Preserved for diagnostics; excluded from `complete_5m_windows` | **Yes** | Wait for next run; no mid-window resume |
 | 4 | **Windows terminal closes (`CTRL_CLOSE_EVENT`)** | OS terminates `python` and `poly-as` immediately without running `finally`. | Orphaned `raw/*.inprogress.jsonl` and stale `.record.lock` | Partial raw JSONL remains on disk; valid earlier sessions untouched | **Yes** (stale `.record.lock` auto-clears on dead PID) | Optionally rename/run `verify-capture` or move `.inprogress.jsonl` to `.incomplete.jsonl` |
 | 5 | **Machine reboots** | Same as terminal close; OS kills processes mid-write. | Orphaned `raw/*.inprogress.jsonl` and stale `.record.lock` | Earlier finalized sessions intact; active session truncated | **Yes** (dead PID lock auto-clears) | Clean up/archive orphaned `.inprogress.jsonl` |
-| 6 | **Session `k` finishes, session `k+1` fails** | Session `k` is already finalized in `raw/`, `metadata/`, and `collection_progress.{json,md}`. Session `k+1` aborts into `.incomplete.jsonl` and exits before `k+2`. | Valid session `1..k` `.jsonl` + failed `k+1` `.incomplete.jsonl` | Sessions `1..k` 100% preserved and replayable | **Yes** | Run `record` for remaining sessions |
+| 6 | **Session `k` finishes, session `k+1` fails** | Session `k` is already finalized in `raw/`, `metadata/`, and `collection_progress.{json,md}`. Session `k+1` lands as `_<retained>w.jsonl` when its run exits `rc=0` with surviving windows, otherwise as `.incomplete.jsonl`, and exits before `k+2`. | Valid session `1..k` `.jsonl` + failed `k+1` capture | Sessions `1..k` 100% preserved and replayable | **Yes** | Run `record` for remaining sessions |
 | 7 | **Recording exists, metadata/replay manifest missing** | `raw/<id>.jsonl` exists without `<id>.metadata.json` or `manifests/<id>/`. | `raw/<id>.jsonl` | **Yes:** run `verify-capture --input ...` then `paired-replay --capture ... --repeat-baseline` | **Yes** | Run `verify-capture` / `paired-replay` |
 | 8 | **Metadata exists, raw recording incomplete** | `metadata/<id>.metadata.json` has `integrity_ok=False`, raw file is `.incomplete.jsonl`, `build_progress_report` excludes it from `complete_5m_windows`, `paired-replay` refuses `.incomplete`/`.inprogress`. | `.incomplete.jsonl` + `.metadata.json` (`integrity_ok=False`) | Not usable for formal Gate M (excluded by guard) | **Yes** | None required (safely quarantined) |
 | 9 | **Same experiment command executed twice sequentially** | Reuses `experiment_identity.json` (only if `git_commit_sha` & `binary_sha256` match), allocates new timestamped capture names (`-2` if same second), records fresh non-overlapping windows, updates progress report. | All prior + new captures preserved | Fully additive | **Yes** | None |
@@ -427,3 +429,65 @@ Exact PowerShell command to launch the first controlled collection batch (do not
 $env:PYTHONDONTWRITEBYTECODE="1"
 python -B scripts/forward_test_pipeline.py record --experiment-id fwd-20261127-cand_b_v1 --windows 15 --sessions 4 --gap-secs 300
 ```
+
+---
+
+## 16. Window Retention Rule
+
+A capture keeps every complete window that ring overflow did not damage. The filename states how many windows survived.
+
+### 16.1 What Gets Excluded
+
+| Case | Effect |
+|---|---|
+| Partial trailing window (`complete == false`) | Every window after the first incomplete one is dropped |
+| Ring-overflow window (one or more `RingOverflow` events inside its span) | That window alone is dropped. Windows after it are kept |
+| Overflow event that matches no window | Capture rejected (`ring_overflows_unattributed`) |
+| Hard data fault (bad JSON, non-monotonic rows, clock drift, feed not ready, duplicate, overlap) | Capture rejected |
+| No window survives | Capture rejected (`no_complete_windows_retained`) and archived as `.incomplete.jsonl` |
+
+Retention needs a clean process exit (`rc == 0`, no interrupt). A killed or interrupted `poly-as` still archives as `.incomplete.jsonl`.
+
+### 16.2 How Windows Map to Events
+
+`_overflow_events_by_window` assigns each `RingOverflow` event to the window whose `[start_ts_ms, expiry_ts_ms)` span contains the event `ts_unix_ms`. The event timestamp is the only attribution signal.
+
+A window with no attributed event is never dropped. A session whose stall produced no overflow events keeps every complete window it recorded.
+
+### 16.3 Rewrite
+
+`truncate_capture_to_retained_windows` writes a new file. It keeps events in `[window.start_ts_ms, next_window.start_ts_ms)` for each retained window, so post-expiry events survive. Then it:
+
+- Drops the old `feeds_summary` line and appends a new one.
+- Sets `requested_windows`, `observed_windows`, and `completed_windows` to the retained count.
+- Sets `incomplete_windows` to `0` and `shutdown_reason` to `completed_requested_windows`.
+- Renumbers retained windows from `1`.
+- Reduces `health.disconnects`, `health.stale_timeouts`, `health.ring_overflows`, and `health.parse_warnings` by the counts dropped.
+
+`clob_stats` and `binance_stats` stay session-wide. They cannot be recomputed from JSONL, so the metadata records `stats_note`.
+
+The rewritten file must pass `verify_capture_file` again. If it does not, the original is archived as `.incomplete.jsonl` and the batch aborts.
+
+### 16.4 Filename and Metadata
+
+The filename uses `accepted_windows` as `<retained>`: `<stamp>_<dur>_<retained>w.jsonl`. A capture with 15 observed windows and 2 overflow-damaged windows becomes `_13w.jsonl`.
+
+Metadata gains a `truncation` block:
+
+| Field | Meaning |
+|---|---|
+| `observed_windows_before_truncation` | Window count before exclusion |
+| `accepted_windows` | Retained window count |
+| `excluded_windows` | Number of dropped windows |
+| `excluded_window_slugs` | Slugs of dropped windows |
+| `excluded_window_reasons` | Reason per slug, for example `ring_overflow_events=13` |
+| `dropped_events` | Raw JSONL events removed |
+| `dropped_health_counts` | Health counters removed |
+| `retained_ranges` | Kept time spans in milliseconds |
+| `stats_note` | Reminder that feed stats stay session-wide |
+
+`build_progress_report` counts these captures in `truncated_captures` and `truncated_windows_dropped`. Retained windows still count toward `complete_5m_windows`.
+
+### 16.5 Consequence
+
+A retained capture has a real gap in its timeline where a window was dropped. Replay tolerates the gap because window completeness is time-based. Windows after the gap keep their own spans and renumber cleanly.
