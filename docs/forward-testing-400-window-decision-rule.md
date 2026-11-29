@@ -40,7 +40,7 @@ A window enters the dataset only if all of these hold:
 | Complete windows | `complete == true` for both runs |
 | Paired replay | `all_passed == true` in the paired verification report |
 | Determinism | `baseline_run2` reproduces `baseline_run1` |
-| Both runs present | `analysis/extract.py` aborts on a window count or slug mismatch |
+| Both runs present | `scripts/build_paired_dataset.py` aborts on a window count or slug mismatch |
 
 Excluded without exception:
 
@@ -61,6 +61,10 @@ It rejects every capture that fails a row of the table above.
 It reports the rejected windows and captures with the failing condition.
 It reports the windows the capture filter dropped, with the count per reason.
 A window whose capture is unknown to the campaign is rejected.
+
+**Rebuild.** Run `scripts/build_paired_dataset.py --campaign-dir <campaign dir>`.
+It reads the paired reports, follows each run `jsonl_path`, and writes `windows_paired.json` and `fills.json`.
+The output for the 135-window dataset matches the previous extraction byte for byte.
 
 **Target:** 400 accepted windows, which is about 27 captures of 15 windows each.
 
