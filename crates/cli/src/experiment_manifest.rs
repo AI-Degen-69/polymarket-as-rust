@@ -160,6 +160,8 @@ impl CandidateSettingsManifest {
 pub(crate) struct ExperimentRunManifest {
     pub(crate) schema_version: u32,
     pub(crate) experiment_id: String,
+    /// Operator-supplied candidate label (`--candidate-id`); display/identity only.
+    pub(crate) candidate_id: Option<String>,
     pub(crate) runtime_mode: String,
     pub(crate) git_commit_sha: String,
     pub(crate) git_dirty: bool,
@@ -374,6 +376,7 @@ pub(crate) fn build_run_manifest(
     Ok(ExperimentRunManifest {
         schema_version: MANIFEST_SCHEMA_VERSION,
         experiment_id,
+        candidate_id: ctx.args.candidate_id.clone(),
         runtime_mode: ctx.runtime_mode.to_string(),
         git_commit_sha,
         git_dirty,
@@ -644,6 +647,30 @@ mod tests {
         let _ = std::fs::remove_file(&input_path);
         let _ = std::fs::remove_file(&manifest_path);
         let _ = std::fs::remove_file(&fin_path);
+    }
+
+    #[test]
+    fn manifest_records_explicit_candidate_id() {
+        let jsonl_path = temp_path("cand_id", "jsonl");
+        let cfg = EngineConfig::from_lookup(|_| Ok(None)).unwrap();
+        let mut args = sample_args(jsonl_path, Some(30_000));
+        args.candidate_id = Some("cand_b_admit_cancel".to_string());
+        let ctx = ManifestBuildContext {
+            runtime_mode: "replay",
+            dataset_or_session_id: "cap_01",
+            input_capture_path: None,
+            feed_health_policy: "organic",
+            fee_schedule: FeeSchedule::btc_5m_default(),
+            taker_delay_ms: 50,
+            cfg: &cfg,
+            args: &args,
+        };
+        let manifest = build_run_manifest(&ctx).unwrap();
+        assert_eq!(
+            manifest.candidate_id.as_deref(),
+            Some("cand_b_admit_cancel")
+        );
+        assert!(manifest.experiment_id.contains("admit-cancel"));
     }
 
     #[test]

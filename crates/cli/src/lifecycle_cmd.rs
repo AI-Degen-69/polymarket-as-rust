@@ -1210,6 +1210,7 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
         last_now_ns,
         "sim-epoch",
         "sim-epoch",
+        args.candidate_id.as_deref(),
         &stats,
         &p_summary,
         &r_summary,
@@ -1396,6 +1397,8 @@ struct PendingEpochSettlement {
 /// Local 8-station FIFO paper simulator wired into the live Pricing + Risk actor pipeline.
 struct LivePaperSimulator {
     desc: MarketDescriptor,
+    /// Operator-supplied candidate label recorded in the summary JSONL.
+    candidate_id: Option<String>,
     book_up: BookMaintainer,
     book_dn: BookMaintainer,
     latest_up: Option<FixedBook<10>>,
@@ -1475,6 +1478,7 @@ impl LivePaperSimulator {
     #[allow(clippy::too_many_arguments)]
     fn new(
         desc: MarketDescriptor,
+        candidate_id: Option<String>,
         broker_config: FifoBrokerConfig,
         v_max_micro: MicroUsdc,
         base_size_shares: u64,
@@ -1497,6 +1501,7 @@ impl LivePaperSimulator {
 
         let sim = Self {
             desc,
+            candidate_id,
             book_up: BookMaintainer::new(Outcome::Up),
             book_dn: BookMaintainer::new(Outcome::Down),
             latest_up: None,
@@ -4129,6 +4134,7 @@ fn spawn_managed_session(
         });
     let sim = LivePaperSimulator::new(
         desc,
+        args.candidate_id.clone(),
         broker_cfg,
         v_max_micro,
         args.base_size,
@@ -4195,6 +4201,7 @@ fn finalize_and_report_session(
         final_ns,
         source_tag,
         &sim.desc.slug,
+        sim.candidate_id.as_deref(),
         &sim.stats,
         &p_summary,
         &r_summary,
@@ -5884,6 +5891,7 @@ mod tests {
         };
         let sim = LivePaperSimulator::new(
             desc,
+            None,
             broker_cfg,
             v_max_micro,
             base_size,
@@ -5979,6 +5987,7 @@ mod tests {
                 final_ms * 1_000_000,
                 "live",
                 &self.sim.desc.slug,
+                self.sim.candidate_id.as_deref(),
                 &self.sim.stats,
                 &p,
                 &r,
@@ -7212,13 +7221,33 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
-            candidate_id: None,
+            candidate_id: Some("cand_test_label".to_string()),
             jsonl: out.clone(),
         })
         .unwrap();
 
         let sum = read_summary_payload(&out);
         assert_eq!(sum["epoch_rollovers"].as_u64().unwrap(), 1);
+        // Candidate identity and the new accounting fields reach the summary JSONL.
+        assert_eq!(sum["candidate_id"], "cand_test_label");
+        assert_eq!(sum["ledger_accounting_available"], true);
+        for key in [
+            "flatten_failures",
+            "posted_shares_micro",
+            "filled_shares_micro",
+            "markout_1s_samples",
+            "markout_5s_samples",
+            "markout_1s_micro",
+            "markout_5s_micro",
+        ] {
+            assert!(sum.get(key).is_some(), "summary JSONL missing {key}");
+        }
+
+        let manifest: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(manifest_path_for_jsonl(&out)).unwrap())
+                .unwrap();
+        assert_eq!(manifest["candidate_id"], "cand_test_label");
+
         let contents = std::fs::read_to_string(&out).unwrap();
         assert!(contents.contains("\"event\":\"epoch_rollover\""));
 
