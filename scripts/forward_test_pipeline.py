@@ -1985,6 +1985,8 @@ def build_progress_report(
     incomplete_windows = 0
     feed_interruptions = 0
     data_quality_failures = 0
+    truncated_captures = 0
+    truncated_windows_dropped = 0
 
     for cap in captures:
         cid = str(cap.get("capture_id", ""))
@@ -2000,6 +2002,12 @@ def build_progress_report(
         is_valid_unique = bool(cap.get("integrity_ok")) and (not cap_sha or cap_sha not in seen_valid_shas)
         if not cap.get("integrity_ok"):
             data_quality_failures += 1
+        truncation_info = cap.get("truncation")
+        if isinstance(truncation_info, dict) and bool(cap.get("integrity_ok")):
+            excluded_count = int(truncation_info.get("excluded_windows") or 0)
+            if excluded_count > 0:
+                truncated_captures += 1
+                truncated_windows_dropped += excluded_count
         if is_valid_unique:
             if cap_sha:
                 seen_valid_shas.add(cap_sha)
@@ -2261,6 +2269,8 @@ def build_progress_report(
             "complete_5m_windows": complete_windows,
             "raw_complete_5m_windows_all_recordings": raw_complete_windows,
             "incomplete_5m_windows": incomplete_windows,
+            "truncated_captures": truncated_captures,
+            "truncated_windows_dropped": truncated_windows_dropped,
             "distinct_utc_days": len(distinct_days),
             "utc_days_list": sorted(distinct_days),
             "duplicate_captures": len(duplicate_shas),
@@ -2664,6 +2674,7 @@ def render_progress_markdown(report: dict[str, Any]) -> str:
         f"| Total recordings | {t['total_recordings']} | Distinct captures: {t['distinct_captures']} |",
         f"| Complete 5m windows | {t['complete_5m_windows']} | Valid unique captures (raw all: {t['raw_complete_5m_windows_all_recordings']}); bar: 400–500 (80% power: 1,500–3,000) |",
         f"| Incomplete windows | {t['incomplete_5m_windows']} | Excluded from realized PnL |",
+        f"| Truncated captures | {t['truncated_captures']} | Retained windows from partial sessions, {t['truncated_windows_dropped']} dropped |",
         f"| Distinct UTC days | {t['distinct_utc_days']} | Target: 7–10 UTC days |",
         f"| Duplicate captures | {t['duplicate_captures']} | Must be 0 |",
         f"| Overlapping window slugs | {t['overlapping_window_slugs']} | Must be 0 |",
