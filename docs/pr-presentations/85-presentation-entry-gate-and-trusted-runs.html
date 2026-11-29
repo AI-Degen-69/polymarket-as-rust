@@ -346,7 +346,10 @@
   --display stream --v-max 50 --base-size 20 --latency-ms 40 --queue-decay conservative `
   --gamma 0.12 --include-variance-spread true --min-spread-ticks 1 --max-combined-bid-micro 980000 `
   --max-cross-tick-loss-micro 80000 --max-entry-prob 0.8 --max-entry-price 0.65 `
-  --entry-open-delay-secs 15 --entry-cutoff-secs 120</div>
+  --lead-lag-threshold 0.015 --lead-lag-window-ms 1000 --lead-lag-cooldown-ms 1000 `
+  --lead-lag-directional true --hedge-skew-mult 1 --cap-tier1-hedge true `
+  --tier1-hedge-trigger-price off --entry-open-delay-secs 15 --entry-cutoff-secs 120 `
+  --source-filter all --min-book-quality any</div>
       <p class="expect">בתיקיית הפלט מופיעים שלושה קבצים: <b>&lt;baseline&gt;.jsonl</b>, <b>&lt;baseline&gt;.manifest.json</b> ו־<b>&lt;baseline&gt;.finalization.json</b>.</p>
     </li>
     <li>
