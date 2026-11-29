@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>כשהשוק זז נגדנו, ההזמנה נעצרת — עדכון #85</title>
+<style>
+  :root{
+    --bg:#f6f7fb;
+    --panel:#ffffff;
+    --panel-2:#eef0f8;
+    --ink:#161a2b;
+    --ink-dim:#5b6280;
+    --line:#dde0ec;
+    --accent:#3b34c9;
+    --accent-soft:#e7e5fb;
+    --ok:#0f766e;
+    --ok-soft:#e0f2ee;
+    --stop:#b42318;
+    --stop-soft:#fbe6e4;
+    --radius:14px;
+    --font:system-ui,-apple-system,"Segoe UI",Roboto,"Heebo",Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important;transition:none !important}
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--ink);font-family:var(--font);
+    line-height:1.65;padding:28px 20px 72px;max-width:1120px;margin:0 auto;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent)}
+  .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+  code{
+    direction:ltr;unicode-bidi:isolate;font-family:var(--mono);
+    font-size:.86em;background:var(--panel-2);border:1px solid var(--line);
+    border-radius:6px;padding:1px 6px;white-space:nowrap;
+  }
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;font-size:13px}
+  .meta a,.meta span{
+    border:1px solid var(--line);border-radius:999px;padding:4px 13px;
+    text-decoration:none;background:var(--panel);color:var(--ink-dim);
+  }
+  .meta a:hover{border-color:var(--accent);color:var(--accent)}
+  .meta .live{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  header{margin-bottom:26px}
+  .kicker{font-size:12.5px;letter-spacing:.06em;color:var(--accent);font-weight:700;margin-bottom:8px}
+  h1{font-size:clamp(27px,4.2vw,44px);line-height:1.16;letter-spacing:-.01em;margin-bottom:12px}
+  .lede{font-size:clamp(15.5px,1.9vw,18.5px);color:#414963;max-width:64ch}
+
+  .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:26px;align-items:start}
+  @media (max-width:860px){.split{grid-template-columns:1fr}}
+
+  .story{display:grid;gap:12px}
+  .story section{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px 18px;border-inline-start:4px solid var(--accent);
+  }
+  .story h2{font-size:15.5px;margin-bottom:5px}
+  .story p{font-size:14.5px;color:#4a5269}
+  .story strong{color:var(--ink)}
+  .story section:nth-child(2){border-inline-start-color:#6b63e0}
+  .story section:nth-child(3){border-inline-start-color:var(--ok)}
+
+  .stage{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px;position:sticky;top:18px;
+  }
+  @media (max-width:860px){.stage{position:static}}
+  .stage h2{font-size:16px;margin-bottom:3px}
+  .stage .hint{font-size:13px;color:var(--ink-dim);margin-bottom:14px}
+
+  /* ---- gate ---- */
+  .lane{
+    position:relative;border:1px solid var(--line);border-radius:12px;
+    background:linear-gradient(180deg,#fbfbfe,#f1f3fa);padding:14px 14px 18px;
+    overflow:hidden;margin-bottom:14px;
+  }
+  .lane.open{border-color:#b7e0d8;background:linear-gradient(180deg,#fbfefd,#eef8f5)}
+  .lane.shut{border-color:#f0c6c1;background:linear-gradient(180deg,#fffbfa,#fdefed)}
+  .lane-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+  .chip{
+    font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 10px;border:1px solid;
+    direction:ltr;unicode-bidi:isolate;
+  }
+  .chip.go{color:var(--ok);border-color:#a9d8ce;background:var(--ok-soft)}
+  .chip.stop{color:var(--stop);border-color:#f0c6c1;background:var(--stop-soft)}
+  .lane-name{font-size:12.5px;color:var(--ink-dim)}
+  .lane-name b{color:var(--ink)}
+  .track{
+    position:relative;height:64px;display:flex;align-items:center;justify-content:center;
+    direction:ltr;
+  }
+  .track .dash{
+    position:absolute;inset:26px 0 auto;height:2px;
+    background:repeating-linear-gradient(90deg,#c3c9dd 0 8px,transparent 8px 16px);
+  }
+  .quote-card{
+    position:relative;z-index:2;display:inline-flex;align-items:center;gap:8px;
+    background:#fff;border:1.5px solid var(--accent);border-radius:10px;
+    padding:7px 12px;font-size:12.5px;font-weight:700;color:var(--accent);
+    box-shadow:0 2px 6px rgba(30,35,70,.07);
+    transition:opacity .2s ease,filter .2s ease,transform .2s ease;
+  }
+  .lane.shut .quote-card{opacity:.42;filter:grayscale(1);transform:translateY(3px)}
+  .lane.shut .quote-card::after{
+    content:"✕";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:22px;color:var(--stop);opacity:.85;background:rgba(255,255,255,.35);border-radius:9px;
+  }
+  .barrier{
+    position:absolute;inset-inline:0;top:26px;height:0;z-index:3;
+    background:repeating-linear-gradient(135deg,#b42318 0 10px,#8f1a12 10px 20px);
+    border-radius:3px;transition:height .24s ease,top .24s ease;
+  }
+  .lane.shut .barrier{height:34px;top:9px}
+  .lane-foot{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--ink-dim);margin-top:2px}
+  .lane-foot b{color:var(--ink)}
+  .cancel-note{
+    margin-top:10px;font-size:12.5px;border-radius:10px;padding:8px 11px;
+    background:var(--panel-2);color:var(--ink-dim);border:1px dashed var(--line);
+  }
+  .cancel-note.on{background:var(--stop-soft);border-color:#f0c6c1;color:#7d1c14}
+
+  .cond{display:grid;gap:6px;margin-bottom:14px}
+  .cond-row{
+    display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;
+    font-size:13px;padding:6px 9px;border-radius:9px;background:var(--panel-2);
+  }
+  .cond-row .mark{font-weight:800;text-align:center}
+  .cond-row.yes{background:var(--stop-soft)}
+  .cond-row.yes .mark{color:var(--stop)}
+  .cond-row.no .mark{color:var(--ink-dim)}
+  .cond-row .val{font-family:var(--mono);font-size:11.5px;color:var(--ink-dim);direction:ltr}
+
+  .controls{display:grid;gap:13px;margin-bottom:14px}
+  .ctl label{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--ink-dim);margin-bottom:2px}
+  .ctl label b{color:var(--ink);font-family:var(--mono);font-size:12px;direction:ltr}
+  input[type=range]{width:100%;direction:ltr;accent-color:var(--accent);height:22px}
+  .ends{display:flex;justify-content:space-between;font-size:11px;color:var(--ink-dim);direction:ltr;margin-top:-4px}
+  .switch{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+  .switch button{
+    font:inherit;font-size:12px;font-weight:700;border-radius:999px;cursor:pointer;
+    border:1.5px solid var(--line);background:#fff;color:var(--ink-dim);padding:4px 14px;
+  }
+  .switch button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+  .modes{display:flex;gap:6px}
+  .modes button{
+    font:inherit;font-size:12px;font-weight:700;font-family:var(--mono);cursor:pointer;
+    border:1.5px solid var(--line);background:#fff;color:var(--ink-dim);
+    border-radius:9px;padding:6px 12px;direction:ltr;
+  }
+  .modes button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .readout{
+    background:#131726;color:#d9deee;border-radius:11px;padding:12px 14px;
+    font-family:var(--mono);font-size:11.5px;line-height:1.75;direction:ltr;text-align:left;
+    overflow-x:auto;white-space:pre;
+  }
+  .readout .k{color:#9aa6c9}
+  .readout .on{color:#7fe3c4}
+  .readout .off{color:#f0a49c}
+
+  .supports{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:34px}
+  @media (max-width:860px){.supports{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .card h2{font-size:16px;margin-bottom:4px}
+  .card .sub{font-size:12.5px;color:var(--ink-dim);margin-bottom:12px}
+  .locklist{display:grid;gap:10px}
+  .locklist div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;font-size:13.5px;color:#4a5269}
+  .locklist span.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);margin-top:8px}
+  .locklist b{color:var(--ink)}
+  .statline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:10px}
+  .stat{border-radius:11px;background:var(--panel-2);padding:10px 8px;text-align:center}
+  .stat b{display:block;font-size:19px;line-height:1.2;direction:ltr;font-variant-numeric:tabular-nums}
+  .stat span{display:block;font-size:11px;color:var(--ink-dim);margin-top:3px;line-height:1.4}
+  .caveat{font-size:12.5px;color:#6a4a48;background:#fdf3f2;border:1px solid #f2d7d4;border-radius:10px;padding:9px 11px}
+
+  .runway{margin-top:34px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+  .runway h2{font-size:17px;margin-bottom:4px}
+  .runway .sub{font-size:13px;color:var(--ink-dim);margin-bottom:16px}
+  .steps{counter-reset:s;list-style:none;display:grid;gap:16px}
+  .steps li{counter-increment:s;position:relative;padding-inline-start:42px}
+  .steps li::before{
+    content:counter(s);position:absolute;inset-inline-start:0;top:0;width:28px;height:28px;
+    border-radius:50%;border:1px solid var(--line);background:var(--panel-2);
+    display:flex;align-items:center;justify-content:center;font-size:12.5px;
+    font-weight:800;color:var(--accent);
+  }
+  .steps h3{font-size:14.5px;margin-bottom:2px}
+  .steps p{font-size:13.5px;color:#4a5269;margin-bottom:6px}
+  .cmds{
+    background:#131726;color:#d9deee;border-radius:10px;padding:11px 13px;
+    font-family:var(--mono);font-size:11.8px;line-height:1.8;direction:ltr;text-align:left;
+    overflow-x:auto;white-space:pre-wrap;word-break:break-word;
+  }
+  .cmds .c{color:#7d88ab}
+  .expect{font-size:12.5px;color:var(--ok);background:var(--ok-soft);border-radius:8px;padding:6px 10px;margin-top:6px}
+  .expect b{font-family:var(--mono);font-size:11.5px;direction:ltr;unicode-bidi:isolate}
+  footer{margin-top:28px;font-size:12px;color:var(--ink-dim)}
+</style>
+</head>
+<body>
+
+<nav class="meta">
+  <a class="live" href="https://github.com/AI-Degen-69/polymarket-as-rust/pull/85">עדכון #85 — הוטמע</a>
+  <a href="https://github.com/AI-Degen-69/polymarket-as-rust/pull/85/files">מה השתנה</a>
+  <span>33 קבצים · 23 שינויים</span>
+</nav>
+
+<header>
+  <div class="kicker">השער נסגר רק כשכל התנאים מתקיימים</div>
+  <h1>כשהשוק זז נגדנו, ההזמנה נעצרת</h1>
+  <p class="lede">
+    לפני: הזמנה יצאה גם לתוך מסחר שזז נגדנו, והרצה חוזרת יכלה לדרוס את התיעוד של ההרצה הקודמת.
+    עכשיו: הזמנה נעצרת כשהפער במחיר רחב והזרימה נגדנו, וההרצה מסרבת לגעת בתיעוד קיים.
+  </p>
+</header>
+
+<div class="split">
+  <div class="story">
+    <section>
+      <h2>הבעיה</h2>
+      <p>הסימולטור נתן מספרים, אבל <strong>אי אפשר היה לסמוך עליהם</strong>. הקלטה נגמרה לפני תום החלון, ניתוק של הפיד לא סומן, והרצה חוזרת דרסה את הפלט של קודמתה. במקביל, הזמנה נשלחה גם לתוך זרימת מסחר שעובדת נגדנו.</p>
+    </section>
+    <section>
+      <h2>מה השתנה</h2>
+      <p>כל הרצה פותחת <strong>תיעוד נעול</strong> עם טביעת אצבע של הקוד ושל ההגדרות, וכותבת חתימת סיום בסופה. כל חלון הקלטה מדווח אם הושלם. מצב הפיד נקבע לפי נתונים אמיתיים. ושער חדש בודק פער מחיר וזרימת מסחר לפני הזמנה ראשונה — <strong>רק בהרצה חוזרת</strong>.</p>
+    </section>
+    <section>
+      <h2>המציאות החדשה</h2>
+      <p>הרצה חוזרת לאותו נתיב <strong>נעצרת לפני שהיא נוגעת בקובץ הקודם</strong>. השוואה בין שתי הרצות נכשלת אם הזהות לא ניתנת לאימות. השער פועל רק כשאנחנו שטוחים, ולא משנה כלום אחרי שהרגל הראשונה התמלאה.</p>
+    </section>
+  </div>
+
+  <div class="stage">
+    <h2>שער הכניסה — נסו בעצמכם</h2>
+    <p class="hint">הזיזו את הפער ואת הזרימה. השער נסגר רק כשכל שלושת התנאים מתקיימים יחד.</p>
+
+    <div class="lane open" id="lane">
+      <div class="lane-top">
+        <span class="chip go" id="chip">activated: false</span>
+        <span class="lane-name">הזמנה ראשונה · <b>UP</b></span>
+      </div>
+      <div class="track">
+        <span class="dash" aria-hidden="true"></span>
+        <span class="barrier" aria-hidden="true"></span>
+        <span class="quote-card">bid 20sh</span>
+      </div>
+      <div class="lane-foot">
+        <span id="footState"><b>ההזמנה יוצאת</b> — אין התנגדות</span>
+        <span id="footMode" class="ltr">admit-cancel</span>
+      </div>
+      <div class="cancel-note" id="cancelNote">במצב <code>admit</code> ההזמנה שעל הספר נשארת. במצב <code>admit-cancel</code> היא מבוטלת.</div>
+    </div>
+
+    <div class="cond">
+      <div class="cond-row no" id="cSpread">
+        <span class="mark">✕</span>
+        <span>הפער גדול או שווה לסף</span>
+        <span class="val"><span class="ltr">spread &gt;= 30000</span></span>
+      </div>
+      <div class="cond-row no" id="cFlow">
+        <span class="mark">✕</span>
+        <span>הזרימה נטו נגדנו</span>
+        <span class="val"><span class="ltr">flow &gt; 0</span></span>
+      </div>
+      <div class="cond-row yes" id="cFlat">
+        <span class="mark">✓</span>
+        <span>אין לנו פוזיציה</span>
+        <span class="val"><span class="ltr">is_flat</span></span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="ctl">
+        <label for="sSpread">פער מחיר בין Bid ל־Ask <b id="vSpread">3 טיקים</b></label>
+        <input id="sSpread" type="range" min="1" max="10" step="1" value="3" aria-describedby="eSpread">
+        <div class="ends" id="eSpread"><span>1 tick · 10,000</span><span>10 ticks · 100,000</span></div>
+      </div>
+      <div class="ctl">
+        <label for="sFlow">זרימת מסחר נטו ב־5,000ms <b id="vFlow">+25 מניות</b></label>
+        <input id="sFlow" type="range" min="-200" max="200" step="5" value="25" aria-describedby="eFlow">
+        <div class="ends" id="eFlow"><span>−200 · איתנו</span><span>+200 · נגדנו</span></div>
+      </div>
+      <div class="switch">
+        <span>פוזיציה שטוחה (<span class="ltr">q_up == 0 &amp;&amp; q_dn == 0</span>)</span>
+        <button id="bFlat" type="button" aria-pressed="true">כן</button>
+      </div>
+      <div class="switch">
+        <span>מצב השער</span>
+        <span class="modes" role="group" aria-label="מצב השער">
+          <button id="mAdmit" type="button" aria-pressed="false">admit</button>
+          <button id="mCancel" type="button" aria-pressed="true">admit-cancel</button>
+        </span>
+      </div>
+    </div>
+
+    <div class="readout" id="readout" aria-live="polite"></div>
+  </div>
+</div>
+
+<div class="supports">
+  <div class="card">
+    <h2>מה עוד ננעל בכל הרצה</h2>
+    <p class="sub">אלה השינויים שמאפשרים לסמוך על המספרים, לא רק לחשב אותם.</p>
+    <div class="locklist">
+      <div><span class="dot"></span><span><b>תיעוד פתיחה וחתימת סיום.</b> כל הרצה כותבת שתי חתימות. הרצה חוזרת לאותו נתיב עוצרת עם המסר <code>refusing to overwrite existing experiment manifest</code> — והקובץ הקודם נשאר שלם.</span></div>
+      <div><span class="dot"></span><span><b>חלון הקלטה שמדווח אמת.</b> ההקלטה ממתינה <code>1,500ms</code> אחרי תום החלון, עד תקרה של <code>5,000ms</code>, וכל חלון מקבל <code>complete</code> משלו. רק נתוני שוק נספרים — לא עדכוני אורקל ולא מצב פיד.</span></div>
+      <div><span class="dot"></span><span><b>מצב פיד מנתונים אמיתיים.</b> כל פיד עובר בין <code>Healthy</code>, <code>Delayed</code>, <code>Stale</code>, <code>Disconnected</code> ו־<code>Recovered</code>. פולימרקט נחשב תקוע אחרי <code>3,000ms</code> שקט, ובינאנס אחרי <code>2,000ms</code>.</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>המספרים</h2>
+    <p class="sub">השוואה על 241 חלונות פיתוח, אותם נתונים, אותו מנוע.</p>
+    <div class="statline">
+      <div class="stat"><b>+$20.04</b><span>יתרון נטו מול הבסיס</span></div>
+      <div class="stat"><b>15</b><span>חלונות שהשתנו מתוך 241</span></div>
+      <div class="stat"><b>4.41x</b><span>רווח מול מחיר ההחמצה</span></div>
+    </div>
+    <p class="caveat">זה מדגם פיתוח בלבד. 12 חלונות השתפרו, 3 נפגעו, ואחד מהם היה התראת שווא שעלתה $5.23. אין עדיין תוצאת פורוורד־טסט או הולדאאוט, ולכן זה לא אישור רווחיות.</p>
+  </div>
+</div>
+
+<div class="runway">
+  <h2>בודקים בעצמכם במוצר האמיתי</h2>
+  <p class="sub">שישה צעדים בטרמינל PowerShell מתיקיית הפרויקט. כל צעד אומר מה לראות כדי לדעת שזה עבד.</p>
+  <ol class="steps">
+    <li>
+      <h3>רואים את השער קיים, ומוגבל להרצה חוזרת</h3>
+      <p>הריצו את העזרה של פקודת המחזור וחפשו את שלושת הדגלים.</p>
+      <div class="cmds">rtk .\target\debug\poly-as.exe lifecycle --help | Select-String "exp-entry-toxic"</div>
+      <p class="expect">רואים שלושה דגלים: <b>--exp-entry-toxic-spread-micro</b>, <b>--exp-entry-toxic-flow-window-ms</b> ו־<b>--exp-entry-toxic-mode</b>, ועל האחרון נכתב <b>Replay-only entry toxicity gate mode</b>.</p>
+    </li>
+    <li>
+      <h3>מקליטים ארבעה חלונות מלאים</h3>
+      <p>פותחים הקלטה חדשה. ההקלטה ממתינה לתום החלון האחרון לפני שהיא נסגרת.</p>
+      <div class="cmds">rtk .\target\debug\poly-as.exe feeds --discover --windows 4 --jsonl logs/forward-testing/&lt;experiment_id&gt;/raw/&lt;stamp&gt;_4w.inprogress.jsonl</div>
+      <p class="expect">בשורת הסיכום רואים <b>completed_windows=4</b>, <b>incomplete_windows=0</b> ו־<b>shutdown_reason=completed_requested_windows</b>.</p>
+    </li>
+    <li>
+      <h3>מריצים את הבסיס על ההקלטה</h3>
+      <p>אותה פקודה מהפרוטוקול, עם נתיב פלט חדש. בסופה נוצרת חתימת סיום.</p>
+      <div class="cmds">rtk .\target\debug\poly-as.exe lifecycle --source replay --input &lt;raw_capture.jsonl&gt; --jsonl &lt;baseline.jsonl&gt; `
+  --display stream --v-max 50 --base-size 20 --latency-ms 40 --queue-decay conservative `
+  --gamma 0.12 --include-variance-spread true --min-spread-ticks 1 --max-combined-bid-micro 980000 `
+  --max-cross-tick-loss-micro 80000 --max-entry-prob 0.8 --max-entry-price 0.65 `
+  --entry-open-delay-secs 15 --entry-cutoff-secs 120</div>
+      <p class="expect">בתיקיית הפלט מופיעים שלושה קבצים: <b>&lt;baseline&gt;.jsonl</b>, <b>&lt;baseline&gt;.manifest.json</b> ו־<b>&lt;baseline&gt;.finalization.json</b>.</p>
+    </li>
+    <li>
+      <h3>מפעילים את השער על אותה הקלטה</h3>
+      <p>מוסיפים שלושה דגלים לאותה פקודה, עם נתיב פלט חדש.</p>
+      <div class="cmds">  --exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel</div>
+      <p class="expect">בסיכום רואים <b>entry_gate_evals</b> גדול מאפס, ו־<b>entry_gate_activations</b>, <b>entry_gate_suppressions</b> ו־<b>entry_gate_cancels</b>. בקובץ הפלט, כל שורת <b>"event":"entry_gate"</b> עם <b>activated: true</b> מקיימת <b>spread_micro &gt;= 30000</b>, <b>trailing_signed_flow_micro &gt; 0</b> ו־<b>is_flat: true</b>.</p>
+    </li>
+    <li>
+      <h3>מנסים להרוס הרצה קודמת — ונדחים</h3>
+      <p>מריצים שוב את הצעד הקודם עם אותו נתיב פלט בדיוק.</p>
+      <div class="cmds">rtk .\target\debug\poly-as.exe lifecycle --source replay --input &lt;raw_capture.jsonl&gt; --jsonl &lt;candidate.jsonl&gt;</div>
+      <p class="expect">ההרצה נעצרת מיד עם <b>refusing to overwrite existing experiment manifest</b>. בדקו את גודל הקובץ הישן — הוא לא השתנה ולא נמחק.</p>
+    </li>
+    <li>
+      <h3>מוודאים שהשער לא יכול לפעול בשוק חי</h3>
+      <p>מנסים להפעיל את הדגל בלי הקלטה.</p>
+      <div class="cmds">rtk .\target\debug\poly-as.exe lifecycle --source live --exp-entry-toxic-spread-micro 30000</div>
+      <p class="expect">מתקבלת שגיאה מיידית: <b>--exp-entry-toxic-spread-micro</b> is replay-only (<b>--source replay</b>). הפקודה לא פותחת חיבור ולא שולחת הזמנה.</p>
+    </li>
+  </ol>
+</div>
+
+<footer>
+  עדכון #85 הוטמע בענף הראשי ב־29.11.2026. השער והתיעוד הנעול פעילים כברירת מחדל רק בהרצה חוזרת. שלב הסגירה (צינור VI) טרם בוצע.
+</footer>
+
+<script>
+(function () {
+  var state = { ticks: 3, flowShares: 25, flat: true, mode: "admit-cancel" };
+  var THRESHOLD = 30000;
+  var SHARE_MICRO = 1000000;
+
+  var lane = document.getElementById("lane");
+  var chip = document.getElementById("chip");
+  var footState = document.getElementById("footState");
+  var footMode = document.getElementById("footMode");
+  var cancelNote = document.getElementById("cancelNote");
+  var readout = document.getElementById("readout");
+  var vSpread = document.getElementById("vSpread");
+  var vFlow = document.getElementById("vFlow");
+  var sSpread = document.getElementById("sSpread");
+  var sFlow = document.getElementById("sFlow");
+  var bFlat = document.getElementById("bFlat");
+  var mAdmit = document.getElementById("mAdmit");
+  var mCancel = document.getElementById("mCancel");
+  var cSpread = document.getElementById("cSpread");
+  var cFlow = document.getElementById("cFlow");
+  var cFlat = document.getElementById("cFlat");
+
+  function num(n) {
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  function setRow(el, met) {
+    el.className = "cond-row " + (met ? "yes" : "no");
+    el.querySelector(".mark").textContent = met ? "\u2713" : "\u2715";
+  }
+
+  function render() {
+    var spreadMicro = state.ticks * 10000;
+    var flowMicro = state.flowShares * SHARE_MICRO;
+    var spreadMet = spreadMicro >= THRESHOLD;
+    var flowMet = flowMicro > 0;
+    var activated = spreadMet && flowMet && state.flat;
+    var suppress = activated;
+    var cancelResting = activated && state.mode === "admit-cancel";
+
+    vSpread.textContent = state.ticks + " טיקים";
+    vFlow.textContent = (state.flowShares > 0 ? "+" : "") + state.flowShares + " מניות";
+
+    setRow(cSpread, spreadMet);
+    setRow(cFlow, flowMet);
+    setRow(cFlat, state.flat);
+
+    lane.className = "lane " + (activated ? "shut" : "open");
+    chip.className = "chip " + (activated ? "stop" : "go");
+    chip.textContent = "activated: " + (activated ? "true" : "false");
+
+    if (activated) {
+      footState.innerHTML = "<b>ההזמנה נעצרת</b> — " +
+        (cancelResting ? "אין הזמנה חדשה, והזמנה שעל הספר מבוטלת" : "אין הזמנה חדשה, והזמנה שעל הספר נשארת");
+    } else {
+      footState.innerHTML = "<b>ההזמנה יוצאת</b> — אין התנגדות";
+    }
+    footMode.textContent = state.mode;
+
+    if (cancelResting) {
+      cancelNote.className = "cancel-note on";
+      cancelNote.textContent = "הזמנה שכבר על הספר מבוטלת, עם השהיית רשת של 40ms.";
+    } else {
+      cancelNote.className = "cancel-note";
+      cancelNote.textContent = state.mode === "admit"
+        ? "במצב admit רק הזמנות חדשות נחסמות. הזמנה שעל הספר נשארת."
+        : "במצב admit-cancel הזמנה שעל הספר מבוטלת גם היא.";
+    }
+
+    readout.innerHTML =
+      '<span class="k">{ "event":</span> "entry_gate",' + "\n" +
+      '  <span class="k">"spread_micro":</span> ' + spreadMicro + ",\n" +
+      '  <span class="k">"trailing_signed_flow_micro":</span> ' + flowMicro + ",\n" +
+      '  <span class="k">"is_flat":</span> ' + (state.flat ? '<span class="on">true</span>' : '<span class="off">false</span>') + ",\n" +
+      '  <span class="k">"activated":</span> ' + (activated ? '<span class="on">true</span>' : '<span class="off">false</span>') + ",\n" +
+      '  <span class="k">"entry_suppressed":</span> ' + (suppress ? '<span class="on">true</span>' : '<span class="off">false</span>') + ",\n" +
+      '  <span class="k">"resting_quote_canceled":</span> ' + (cancelResting ? '<span class="on">true</span>' : '<span class="off">false</span>') + ",\n" +
+      '  <span class="k">"mode":</span> "' + state.mode + '",\n' +
+      '  <span class="k">"threshold_spread_micro":</span> 30000,\n' +
+      '  <span class="k">"flow_window_ms":</span> 5000 }';
+  }
+
+  sSpread.addEventListener("input", function () {
+    state.ticks = parseInt(sSpread.value, 10);
+    render();
+  });
+  sFlow.addEventListener("input", function () {
+    state.flowShares = parseInt(sFlow.value, 10);
+    render();
+  });
+  bFlat.addEventListener("click", function () {
+    state.flat = !state.flat;
+    bFlat.setAttribute("aria-pressed", state.flat ? "true" : "false");
+    bFlat.textContent = state.flat ? "כן" : "לא";
+    render();
+  });
+  function setMode(mode) {
+    state.mode = mode;
+    mAdmit.setAttribute("aria-pressed", mode === "admit" ? "true" : "false");
+    mCancel.setAttribute("aria-pressed", mode === "admit-cancel" ? "true" : "false");
+    render();
+  }
+  mAdmit.addEventListener("click", function () { setMode("admit"); });
+  mCancel.addEventListener("click", function () { setMode("admit-cancel"); });
+
+  render();
+})();
+</script>
+</body>
+</html>
