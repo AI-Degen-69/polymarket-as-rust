@@ -40,7 +40,7 @@ A window enters the dataset only if all of these hold:
 | Complete windows | `complete == true` for both runs |
 | Paired replay | `all_passed == true` in the paired verification report |
 | Determinism | `baseline_run2` reproduces `baseline_run1` |
-| Window count | 15 requested and 15 observed |
+| Both runs present | `analysis/extract.py` aborts on a window count or slug mismatch |
 
 Excluded without exception:
 
@@ -49,13 +49,20 @@ Excluded without exception:
 - Windows missing from either run.
 - Any window where the paired replay reports an ordering or input mismatch.
 
+**Partial captures.** A capture enters every window that passes the per-window checks above. A capture may request 15 windows and retain fewer, because the capture filter drops a broken window on its own. A per-window drop does not invalidate the capture or its remaining windows.
+
+**Why a per-window drop is safe.** The capture filter reads four signals: window completeness, CLOB readiness, ring overflow, and feed gaps. It never reads fills or PnL. A drop cannot select on the outcome.
+
+**Guardrail.** If the capture filter ever reads fills, PnL, or any outcome-derived value, partial captures become selection. Section 2 must then be revoked for partial captures.
+
 **Enforcement.** Run `scripts/forward_window_verdict.py --campaign-dir <campaign dir>`.
 The runner reads `metadata/*.metadata.json` and `reports/*.paired_verification.json`.
 It rejects every capture that fails a row of the table above.
 It reports the rejected windows and captures with the failing condition.
+It reports the windows the capture filter dropped, with the count per reason.
 A window whose capture is unknown to the campaign is rejected.
 
-**Target:** 400 accepted windows, which is 27 complete captures at 15 windows each.
+**Target:** 400 accepted windows, which is about 27 captures of 15 windows each.
 
 **Day requirement:** at least 10 distinct UTC dates, and at least 3 captures on each included date.
 
@@ -292,7 +299,7 @@ Report the direction of the fill-count difference. Do not assume the gate only s
 | Engine commit | `7059363ae2a93f64cda376ee3a1dbbafd736e68a` |
 | Binary SHA-256 | `a027c322fd8167393186768811b53c49d354f879be48f51a32f76c1c87742cdf` |
 | Window length | 300 s |
-| Windows per capture | 15 |
+| Windows per capture | 15 requested, every retained window enters |
 | Bootstrap seed | `20261129`, 10,000 resamples |
 | Capture protocol | [forward-testing-smoke-test-and-collection-protocol.md](forward-testing-smoke-test-and-collection-protocol.md) |
 
@@ -304,7 +311,7 @@ No strategy parameter changes during collection. No change to the binary. No cha
 
 The verdict report states, in this order:
 
-1. Accepted windows, captures, distinct dates.
+1. Accepted windows, captures, distinct dates, and windows dropped by the capture filter.
 2. Primary result: mean difference, window-level CI, day-clustered CI.
 3. Notional-weighted return with CI.
 4. Secondary metrics, each with a sign and a count.
@@ -320,7 +327,7 @@ If the verdict is **UNDETERMINED**, the report states what sample size and effec
 
 ## 10. Amendment log
 
-The three amendments were made on 2026-11-29, before any verdict existed and before the 400-window dataset was collected. Section 5.2 forbids changes after unblinding. These changes precede it.
+The four amendments were made on 2026-11-29, before any verdict existed and before the 400-window dataset was collected. Section 5.2 forbids changes after unblinding. These changes precede it.
 
 ### Amendment 1 — tail guardrail
 
@@ -352,6 +359,18 @@ The three amendments were made on 2026-11-29, before any verdict existed and bef
 
 **Reason.** The runner now applies the section 2 acceptance table, and the dataset gained the 29 November capture. Section 4 must describe the dataset the runner measures.
 
-**Evidence.** On the 11 recorded captures the gate accepts 9 and rejects 2. The quarantined 28 November capture fails `integrity_ok` and has no paired verification. The 13-window capture requested 13 windows and has no paired verification. The 135 accepted windows span two UTC dates.
+**Evidence.** On the 11 recorded captures the gate accepts 9 and rejects 2. The quarantined 28 November capture fails `integrity_ok` and has no paired verification. The 13-window capture requested 13 windows and has no paired verification. The 135 accepted windows span two UTC dates. Amendment 4 removes the window-count reason from the second capture.
 
 **Effect on the document.** The required sample grows. Windows for 80% power rise from `745` to `864`. Windows for **GO** rise from `850` to `1,200`. The day-clustered interval now exists. Amendment 2 loses its `745` and `850` figures to this one.
+
+### Amendment 4 — a broken window no longer rejects its capture
+
+**Was:** a capture entered the dataset only when 15 windows were requested and 15 observed. A capture that kept 13 of 15 was rejected whole.
+
+**Now:** a capture enters every window that passes the per-window checks. A broken window is dropped alone. The capture stays admissible. Section 2 no longer counts windows per capture.
+
+**Reason.** The count rule discarded good data. On `29-11_14-20-42Z_1h19m19s_13w` the capture filter dropped two windows for feed gaps: `btc-updown-5m-1795963800` (`feed_gap_events(disconnects=1,stale_timeouts=1)`) and `btc-updown-5m-1795966500` (`feed_gap_events(disconnects=1)`). The other 13 windows are complete and clean. A broken window is not a reason to discard 13 good ones.
+
+**Evidence.** `forward_test_pipeline.py` retains a window on four signals only: `incomplete_window`, `clob_ready_missing`, `ring_overflow_events`, and `feed_gap_events`. It reads no fill and no PnL. The record lives in the metadata field `truncation.excluded_window_reasons`. The 13-window capture now fails section 2 on one condition only: `no_paired_verification`. It enters after a paired replay reports `all_passed`.
+
+**Effect on the document.** No accepted window changes. All 9 accepted captures hold 15 of 15, so the dataset stays at 135 windows on two dates and the verdict stays `UNDETERMINED`. The 13 retained windows from 29 November join the dataset after their replay.

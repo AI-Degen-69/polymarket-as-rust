@@ -4,7 +4,7 @@
 Implements docs/forward-testing-400-window-decision-rule.md:
 
   0. Section 2 acceptance: capture integrity, paired verification, determinism,
-     and the 15-window capture shape.
+     and per-window completeness.
   1. Window-level bootstrap of the mean paired return.
   2. Day-clustered bootstrap over UTC dates.
   3. Risk guardrails from the window rows.
@@ -31,7 +31,6 @@ MIN_WINDOWS = 400
 MIN_DATES = 10
 RESAMPLES = 10_000
 SEED = 20261129
-EXPECTED_CAPTURE_WINDOWS = 15
 
 
 def mean(xs: list[float]) -> float:
@@ -95,10 +94,6 @@ def capture_rejections(campaign: Path) -> dict[str, list[str]]:
         captures.add(cap)
         if meta.get("integrity_ok") is not True:
             reasons[cap].append("integrity_ok_false")
-        if meta.get("requested_windows") != EXPECTED_CAPTURE_WINDOWS:
-            reasons[cap].append("requested_windows")
-        if meta.get("observed_windows") != EXPECTED_CAPTURE_WINDOWS:
-            reasons[cap].append("observed_windows")
 
     for cap in sorted(captures):
         path = campaign / "reports" / f"{cap}.paired_verification.json"
@@ -111,14 +106,33 @@ def capture_rejections(campaign: Path) -> dict[str, list[str]]:
         repeat = report.get("deterministic_baseline_repeat") or {}
         if not (repeat.get("executed") and repeat.get("identical")):
             reasons[cap].append("baseline_not_reproducible")
-        complete = [
-            (run.get("finalization") or {}).get("windows_complete")
-            for run in (report.get("runs") or {}).values()
-        ]
-        if complete and any(c != EXPECTED_CAPTURE_WINDOWS for c in complete):
-            reasons[cap].append("incomplete_run")
 
     return {cap: reasons[cap] for cap in sorted(captures)}
+
+
+def capture_filter_drops(campaign: Path) -> dict:
+    """Windows the capture filter dropped, counted by reason.
+
+    The filter reads window completeness, CLOB readiness, ring overflow, and feed
+    gaps only. It never reads fills or PnL, so a drop cannot select on outcome.
+    Every recorded capture counts, so the operator sees each dropped window.
+    """
+    total = 0
+    by_reason: dict[str, int] = defaultdict(int)
+    captures: list[str] = []
+    for path in sorted((campaign / "metadata").glob("*.metadata.json")):
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        cap = meta.get("capture_id") or path.name.removesuffix(".metadata.json")
+        drops = (meta.get("truncation") or {}).get("excluded_window_reasons")
+        if drops is None:
+            drops = meta.get("excluded_window_reasons") or {}
+        if not drops:
+            continue
+        captures.append(cap)
+        for reason in drops.values():
+            total += 1
+            by_reason[reason.split("=")[0].split("(")[0].strip()] += 1
+    return {"total": total, "by_reason": dict(sorted(by_reason.items())), "captures": captures}
 
 
 def baseline_notional(windows: list[dict], fills: list[dict]) -> dict[tuple[str, str], float]:
@@ -219,6 +233,7 @@ def build_report(
     notional: dict[tuple[str, str], float] | None,
     notional_per_window: float | None,
     rejections: dict[str, list[str]] | None = None,
+    capture_drops: dict | None = None,
 ) -> dict:
     usable, excluded_by_reason = accept_rows(windows, rejections)
     deltas = [((r.get("paired_realized_diff_micro") or 0) / 1e6) for r in usable]
@@ -239,6 +254,9 @@ def build_report(
             if reasons
         ],
     }
+
+    if capture_drops and capture_drops.get("total"):
+        report["capture_filter_drops"] = capture_drops
 
     if not usable:
         report["verdict"] = "UNDETERMINED"
@@ -341,6 +359,11 @@ def print_report(report: dict) -> None:
     row("captures rejected", len(rejected))
     for item in rejected:
         print(f"  {item['capture']:<44} windows={item['windows']:<4} {', '.join(item['reasons'])}")
+    drops = report.get("capture_filter_drops") or {}
+    if drops.get("total"):
+        row("capture filter drops", drops["total"])
+        for reason, count in sorted((drops.get("by_reason") or {}).items()):
+            row(f"  {reason}", count)
     row("distinct UTC dates", report.get("distinct_dates", "-"))
     if "delta_usd_total" in report:
         row("delta USD total", report["delta_usd_total"])
@@ -390,7 +413,8 @@ def main(argv: list[str] | None = None) -> int:
         notional = baseline_notional(windows, fills)
 
     rejections = capture_rejections(campaign)
-    report = build_report(windows, notional, args.notional_per_window, rejections)
+    drops = capture_filter_drops(campaign)
+    report = build_report(windows, notional, args.notional_per_window, rejections, drops)
     print_report(report)
     if args.json:
         Path(args.json).write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
