@@ -570,9 +570,11 @@ function Get-SurvivalInputs {
 }
 
 # Spec Filter 4 - Minimum Sample Size ([strategy-verification-spec.md](../docs/strategy-verification-spec.md)):
-# under this many fills the G1-G6 thresholds cannot decide either way, so the verdict must not read
-# as PASS or FAIL. The gate cells keep their measured state so the sample's shape stays visible.
-$script:MinValidationFills = 400
+# the decision unit is completed windows, never fills. Fills per window move with every new capture,
+# so a fill count cannot carry a go/no-go: 400 fills meant 160 windows at the old 2.5 rate and 275
+# windows at the measured 1.456 rate. Under this many windows the G1-G6 thresholds cannot decide
+# either way, so the verdict must not read as PASS or FAIL. Gate cells keep their measured state.
+$script:MinValidationWindows = 400
 
 function Evaluate-SurvivalGateRow {
     param(
@@ -583,7 +585,7 @@ function Evaluate-SurvivalGateRow {
         [double]$DragVal,
         [double]$NbrVal,
         [double]$TailDragVal = [double]::NaN,
-        [double]$TotalFills = [double]::NaN
+        [double]$TotalWindows = [double]::NaN
     )
     $g1 = if ([double]::IsNaN($ISVal)) { "N/A" } elseif ($ISVal -gt 0.0) { "PASS" } else { "FAIL" }
     $g2 = if ([double]::IsNaN($OOSVal)) { "N/A" } elseif ($OOSVal -gt 0.0) { "PASS" } else { "FAIL" }
@@ -599,8 +601,8 @@ function Evaluate-SurvivalGateRow {
     foreach ($kv in @(@("G1", $g1), @("G2", $g2), @("G3", $g3), @("G4", $g4), @("G5", $g5), @("G6", $g6))) {
         if ($kv[1] -eq "FAIL") { $failGate = $kv[0]; break }
     }
-    # Unknown fill count (legacy callers) stays on the old behaviour rather than silently under-powering.
-    $underpowered = (-not [double]::IsNaN($TotalFills)) -and ($TotalFills -lt $script:MinValidationFills)
+    # Unknown window count (legacy callers) stays on the old behaviour rather than silently under-powering.
+    $underpowered = (-not [double]::IsNaN($TotalWindows)) -and ($TotalWindows -lt $script:MinValidationWindows)
     $verdict = if ($underpowered) { "UNDERPOWERED" }
         elseif ($failGate -ne "") { "FAIL($failGate)" }
         elseif ($g1 -eq "N/A" -or $g2 -eq "N/A" -or $g3 -eq "N/A") { "NEEDS-OOS" }
@@ -675,16 +677,16 @@ function Update-SurvivalVerdicts {
         }
         $grow.NbrNum = if ($tot -gt 0) { ($prof0 / $tot) * 100.0 } else { [double]::NaN }
         $tailDrag0 = if ($null -ne $grow.PSObject.Properties["TailDragNum"]) { [double]$grow.TailDragNum } else { [double]::NaN }
-        $fillsProp = $grow.PSObject.Properties["FillsNum"]
-        $totalFills = if ($null -ne $fillsProp -and $null -ne $fillsProp.Value) { [double]$fillsProp.Value } else { [double]::NaN }
-        $eval0 = Evaluate-SurvivalGateRow -ISVal $grow.ISNum -OOSVal $grow.OOSNum -RetainVal $grow.RetainNum -MaxDDVal $grow.MaxDDNum -DragVal $grow.DragNum -NbrVal $grow.NbrNum -TailDragVal $tailDrag0 -TotalFills $totalFills
+        $winProp = $grow.PSObject.Properties["WindowsNum"]
+        $totalWindows = if ($null -ne $winProp -and $null -ne $winProp.Value) { [double]$winProp.Value } else { [double]::NaN }
+        $eval0 = Evaluate-SurvivalGateRow -ISVal $grow.ISNum -OOSVal $grow.OOSNum -RetainVal $grow.RetainNum -MaxDDVal $grow.MaxDDNum -DragVal $grow.DragNum -NbrVal $grow.NbrNum -TailDragVal $tailDrag0 -TotalWindows $totalWindows
         $grow.G1 = $eval0.G1; $grow.G2 = $eval0.G2; $grow.G3 = $eval0.G3
         $grow.G4 = $eval0.G4; $grow.G5 = $eval0.G5; $grow.G6 = $eval0.G6
         $grow.Verdict = $eval0.Verdict
 
         if ($null -ne $grow.PSObject.Properties["ISNum3"]) {
             $grow.NbrNum3 = if ($tot -gt 0) { ($prof3 / $tot) * 100.0 } else { [double]::NaN }
-            $eval3 = Evaluate-SurvivalGateRow -ISVal $grow.ISNum3 -OOSVal $grow.OOSNum3 -RetainVal $grow.RetainNum3 -MaxDDVal $grow.MaxDDNum3 -DragVal $grow.DragNum -NbrVal $grow.NbrNum3 -TailDragVal $tailDrag0 -TotalFills $totalFills
+            $eval3 = Evaluate-SurvivalGateRow -ISVal $grow.ISNum3 -OOSVal $grow.OOSNum3 -RetainVal $grow.RetainNum3 -MaxDDVal $grow.MaxDDNum3 -DragVal $grow.DragNum -NbrVal $grow.NbrNum3 -TailDragVal $tailDrag0 -TotalWindows $totalWindows
             $grow.G1_3 = $eval3.G1; $grow.G2_3 = $eval3.G2; $grow.G3_3 = $eval3.G3
             $grow.G4_3 = $eval3.G4; $grow.G5_3 = $eval3.G5; $grow.G6_3 = $eval3.G6
             $grow.Verdict3 = $eval3.Verdict
@@ -1234,6 +1236,7 @@ function Read-CaptureJsonlMetrics {
         CaptureName     = $Cap.Name
         CaptureStem     = $Cap.Stem
         Windows         = $Cap.Windows
+        SampleWindows   = $(if ([double]::IsNaN($totWindowsPayload) -or $totWindowsPayload -le 0) { [int]$Cap.Windows } else { [int]$totWindowsPayload })
         Fills           = $fills
         Merges          = $merges
         QuantityNum     = $qtyBought
@@ -1286,6 +1289,7 @@ function Complete-ConfigRunAggregation {
         [System.Globalization.CultureInfo]$Culture = [System.Globalization.CultureInfo]::InvariantCulture
     )
     $sumFills = 0
+    $sumWindows = 0
     $sumMerges = 0
     $sumQty = 0.0
     $sumPairs = 0.0
@@ -1311,6 +1315,7 @@ function Complete-ConfigRunAggregation {
     $sumWinTotal = 0
 
     foreach ($c in $CapRuns) {
+        $sumWindows += if ($null -ne $c.PSObject.Properties["SampleWindows"]) { [int]$c.SampleWindows } else { [int]$c.Windows }
         $sumFills += $c.Fills
         $sumMerges += $c.Merges
         $sumQty += $c.QuantityNum
@@ -1412,6 +1417,7 @@ function Complete-ConfigRunAggregation {
         Time           = ("{0:F2}s" -f $CfgElapsedSec)
         QuantityNum    = $sumQty
         FillsNum       = $sumFills
+        WindowsNum     = $(if ($sumWindows -gt 0) { $sumWindows } else { $TotalWindows })
         Quantity       = $qtyPlain
         PairsNum       = $sumPairs
         Pairs          = $sumPairs.ToString("F2", $Culture)
@@ -2623,7 +2629,7 @@ try {
     $plainSummary.Add("")
     $plainSummary.Add("  STRATEGY VERIFICATION - G1-G6 SURVIVAL GATES (Dual 0% Floor vs. 3% Tier-1)")
     $plainSummary.Add("  G1 In Sample>0 | G2 Out Sample>0 | G3 Retention>=50% | G4 Max Drawdown<=25% | G5 Drag<=30%/50% | G6 Neighbors>=60% | QueueDecay=$QueueDecay (promotion requires conservative)")
-    $plainSummary.Add("  Filter 4 (minimum sample size): a config needs >= $($script:MinValidationFills) fills across the sample; below that its Verdict reads UNDERPOWERED and is neither a pass nor a failure.")
+    $plainSummary.Add("  Filter 4 (minimum sample size): a config needs >= $($script:MinValidationWindows) completed windows across the sample; below that its Verdict reads UNDERPOWERED and is neither a pass nor a failure. Fill count is a diagnostic, not a gate.")
     if (-not $isMultiCapture) {
         $plainSummary.Add("  NOTE: single-capture run - In Sample / Out Sample + Max Drawdown report N/A. Re-run with -AllCaptures (or multi -InputPath) for full walk-forward verdicts.")
     }
@@ -2654,7 +2660,7 @@ try {
     $approved0Count = @($sorted | Where-Object { $_.Verdict -eq "APPROVED" }).Count
     $approved3Count = @($sorted | Where-Object { $_.Verdict3 -eq "APPROVED" }).Count
     $underpoweredCount = @($sorted | Where-Object { $_.Verdict -eq "UNDERPOWERED" -or $_.Verdict3 -eq "UNDERPOWERED" }).Count
-    $plainSummary.Add(("  Verdicts: @0% {0}/{3} APPROVED | @3% {1}/{3} APPROVED | {2} UNDERPOWERED (<{4} fills) | FAIL(Gx) = first failed gate | NEEDS-OOS = re-run multi-capture | N/A = inputs incomplete" -f $approved0Count, $approved3Count, $underpoweredCount, $sorted.Count, $script:MinValidationFills))
+    $plainSummary.Add(("  Verdicts: @0% {0}/{3} APPROVED | @3% {1}/{3} APPROVED | {2} UNDERPOWERED (<{4} windows) | FAIL(Gx) = first failed gate | NEEDS-OOS = re-run multi-capture | N/A = inputs incomplete" -f $approved0Count, $approved3Count, $underpoweredCount, $sorted.Count, $script:MinValidationWindows))
     # Write the leaderboard before printing, so an interrupted console dump still leaves the ranked artifact.
     $plainSummary | Set-Content -LiteralPath $summaryPath -Encoding utf8
 
@@ -2690,7 +2696,7 @@ try {
     Write-Host ""
     Write-Host (Format-ColorText -Text "🛡️  STRATEGY VERIFICATION - G1-G6 SURVIVAL GATES (Dual 0% Floor vs. 3% Tier-1)" -Code $AnsiBoldCyan)
     Write-Host (Format-ColorText -Text "  G1 In Sample>0 | G2 Out Sample>0 | G3 Retention>=50% | G4 Max Drawdown<=25% | G5 Drag<=30%/50% | G6 Neighbors>=60%" -Code $AnsiGray)
-    Write-Host (Format-ColorText -Text ("  Filter 4 minimum sample size: under {0} fills the Verdict reads UNDERPOWERED, not PASS or FAIL (gate cells stay measured)." -f $script:MinValidationFills) -Code $AnsiGray)
+    Write-Host (Format-ColorText -Text ("  Filter 4 minimum sample size: under {0} completed windows the Verdict reads UNDERPOWERED, not PASS or FAIL (gate cells stay measured)." -f $script:MinValidationWindows) -Code $AnsiGray)
     if ($QueueDecay -ne "conservative") {
         Write-Host (Format-ColorText -Text ("  NOTE: QueueDecay={0} (exploratory) - promotion requires -QueueDecay conservative." -f $QueueDecay) -Code $AnsiBoldYellow)
     }
