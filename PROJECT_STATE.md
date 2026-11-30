@@ -24,7 +24,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 ### Current main
 
-- **[Verified Fact] HEAD:** the merge commit of PR #105 on `main`, synced with `origin/main`, with the primary checkout on `main` and a clean tracked tree. Two untracked explainer files sit under `docs/explanations/`.
+- **[Verified Fact] HEAD:** the merge commit of PR #107 on `main`, synced with `origin/main`, with the primary checkout on `main` and a clean tracked tree. Two untracked explainer files sit under `docs/explanations/`.
 - **[Verified Fact] PRs merged after #82:**
   - **#83:** Added this project-state entry point, separating verified repository facts from dated operations.
   - **#84:** Set live terminal output as the default for lengthy replays and tests.
@@ -44,13 +44,14 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - **#103:** Added the sample-size table and the delta concentration to the decision rule.
   - **#104:** Recorded the completed replay set and the 234-window verdict.
   - **#105:** Recorded the 248-window verdict after the 30-11 capture.
+  - **#107:** Recorded the 263-window verdict after the 30-11 evening capture.
 - **[Verified Fact]** Core phases 0–5, historical data tooling, and the NEX Amoy sandbox are implemented. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and [docs/README.md](docs/README.md).
 
 ### Current operational worktrees
 
 | Checkout | Branch | Commit | Snapshot |
 | :--- | :--- | :--- | :--- |
-| Primary checkout | `main` | merge of PR #105 | Clean tracked tree, synced with `origin/main` |
+| Primary checkout | `main` | merge of PR #107 | Clean tracked tree, synced with `origin/main` |
 | Forward-testing checkout | `forward-campaign/fwd-20261128-cand-b-v1` | `64da9da` | Campaign files audited read-only |
 
 ## 3. Strategy and Evaluation
@@ -77,27 +78,27 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 ## 4. Forward-Testing Campaign Audit
 
-**[Audit Snapshot — 2026-11-30T19:28Z]** The current campaign is `fwd-20261128-cand_b_v1`, in the separate worktree `forward-campaign/fwd-20261128-cand-b-v1` on branch `forward-campaign/fwd-20261128-cand-b-v1`. The campaign identity records engine commit `7059363ae2a93f64cda376ee3a1dbbafd736e68a`, clean at capture, and frozen candidate settings.
+**[Audit Snapshot — 2026-11-30T22:14Z]** The current campaign is `fwd-20261128-cand_b_v1`, in the separate worktree `forward-campaign/fwd-20261128-cand-b-v1` on branch `forward-campaign/fwd-20261128-cand-b-v1`. The campaign identity records engine commit `7059363ae2a93f64cda376ee3a1dbbafd736e68a`, clean at capture, and frozen candidate settings.
 
-- **Processes:** A read-only check at `2026-11-30T19:28Z` found no capture process and no replay process.
-- **Recordings:** 18 finalized recordings hold 264 complete windows. 17 captures pass acceptance. The recording `28-11_18-30-52Z` stays quarantined, and its 15 windows keep no campaign credit.
-- **Valid windows:** 248 usable windows of 249 paired. `2026-11-28` holds 8 accepted captures, `2026-11-29` holds 5, and `2026-11-30` holds 4.
-- **Verified pairs:** 17 captures and 248 windows pass paired replay with `all_passed == true`. `analysis/windows_paired.json` holds 249 rows and was last rebuilt `2026-11-30T19:28Z`. No replay backlog.
-- **Replay throughput:** Measured on `2026-11-30` on capture `29-11_22-44-20Z` (`1h15m41s` tape): `baseline_run1` took `864.8s`, or `5.2` times real time. `candidate_run1` took `387.1s` on the same tape, because the gate suppresses quotes. Three runs cost about `35 min` per capture, assuming the repeat baseline matches the first. Verification runs faster than recording here. A second measurement on `30-11_17-11-52Z` (`1h18m9s` tape) took `279.3s`, `228.2s`, and `266.5s`, about `13 min` for three runs.
+- **Processes:** A read-only check at `2026-11-30T22:14Z` found no capture process and no replay process.
+- **Recordings:** 19 finalized recordings hold 279 complete windows. 264 windows carry campaign credit from 18 accepted captures. The recording `28-11_18-30-52Z` stays quarantined, and its 15 windows keep no campaign credit.
+- **Valid windows:** 263 usable windows of 264 paired. `2026-11-28` holds 8 accepted captures, `2026-11-29` holds 5, and `2026-11-30` holds 5.
+- **Verified pairs:** 18 captures and 263 windows pass paired replay with `all_passed == true`. `analysis/windows_paired.json` holds 264 rows and was last rebuilt `2026-11-30T22:14Z`. No replay backlog.
+- **Replay throughput:** Measured on `2026-11-30` on capture `29-11_22-44-20Z` (`1h15m41s` tape): `baseline_run1` took `864.8s`, or `5.2` times real time. `candidate_run1` took `387.1s` on the same tape, because the gate suppresses quotes. Three runs cost about `35 min` per capture, assuming the repeat baseline matches the first. Verification runs faster than recording here. A second measurement on `30-11_17-11-52Z` (`1h18m9s` tape) took `279.3s`, `228.2s`, and `266.5s`, about `13 min` for three runs. A third measurement on `30-11_19-26-48Z` (`1h18m13s` tape) took `994.9s`, `970.3s`, and `1032.9s`, about `50 min` for three runs, because the candidate run did not shorten.
 - **Progress counters:** 5 truncated captures dropped 6 windows. The campaign holds 0 duplicate captures, 0 overlapping slugs, 61 feed-health interruptions, and 1 data-quality failure (Session 8).
-- **Verdict status:** `UNDETERMINED`. The runner covers 248 usable windows and excludes 1 incomplete window from `28-11_18-30-52Z` (`integrity_ok_false`). It reports 3 distinct UTC dates, `+$8.4529` total delta (`+$0.034084` per window), delta sd `$0.863502`, `$7.7545` notional per window, `+0.4395%` return per window, return sd `11.1355%`, window CI `[-0.8718%, +1.9238%]`, day CI `[-1.9772%, +2.2265%]`, and `476` windows for `+/-1%`. All six guardrails pass. The verdict remains `UNDETERMINED` at 248 windows against the 400 required.
-- **Remaining work:** 152 windows to reach 400, and 7 UTC dates to reach 10.
+- **Verdict status:** `UNDETERMINED`. The runner covers 263 usable windows and excludes 1 incomplete window from `28-11_18-30-52Z` (`integrity_ok_false`). It reports 3 distinct UTC dates, `+$8.3549` total delta (`+$0.031768` per window), delta sd `$0.838756`, `$7.9524` notional per window, `+0.3995%` return per window, return sd `10.5472%`, window CI `[-0.7838%, +1.7453%]`, day CI `[-1.9280%, +1.7144%]`, and `427` windows for `+/-1%`. All six guardrails pass. The verdict remains `UNDETERMINED` at 263 windows against the 400 required.
+- **Remaining work:** 137 windows to reach 400, and 7 UTC dates to reach 10.
 
 **[Verified Fact] Pre-registered verdict rule:** [forward-testing-400-window-decision-rule.md](docs/forward-testing-400-window-decision-rule.md) fixes the primary metric, the risk guardrails, the sample size, and the four verdict classes. [forward_window_verdict.py](scripts/forward_window_verdict.py) executes that rule and enforces the section 2 acceptance table from the `metadata/` and `reports/` directories. It rejects a capture whose integrity fails. It admits a partial capture, because the capture filter drops a broken window alone without reading fills or PnL (Amendment 4). [build_paired_dataset.py](scripts/build_paired_dataset.py) rebuilds `windows_paired.json` and `fills.json` from the paired reports.
 
-**[Observation — 2026-11-30]** The per-window delta is concentrated. Recomputed from `analysis/windows_paired.json` over the 248 rows where `base_complete` and `cand_complete` are both true, as `cand_net_pnl_micro - base_net_pnl_micro`: total `+$8.4529`; 220 windows are exact ties, 15 are positive, and 13 are negative. Two windows carry most of the total:
+**[Observation — 2026-11-30]** The per-window delta is concentrated. Recomputed from `analysis/windows_paired.json` over the 263 rows where `base_complete` and `cand_complete` are both true, as `cand_net_pnl_micro - base_net_pnl_micro`: total `+$8.3549`; 232 windows are exact ties, 17 are positive, and 14 are negative. Two windows carry most of the total:
 
-- `btc-updown-5m-1795882200` contributes `+$7.8000`, or `92.3%` of the total.
-- `btc-updown-5m-1796007600` contributes `+$7.6483`, or `90.5%` of the total.
+- `btc-updown-5m-1795882200` contributes `+$7.8000`, or `93.4%` of the total.
+- `btc-updown-5m-1796007600` contributes `+$7.6483`, or `91.5%` of the total.
 
-The top 3 windows hold `210.0%` of the total and the top 5 hold `253.4%`. Dropping the largest window leaves a mean delta of `+$0.002643` per window (`+0.0341%`). The two largest windows together exceed the total delta, and the remaining 246 windows net `-$6.9954`.
+The top 3 windows hold `212.5%` of the total and the top 5 hold `256.4%`. Dropping the largest window leaves a mean delta of `+$0.002118` per window (`+0.0266%`). The two largest windows together exceed the total delta, and the remaining 261 windows net `-$7.0934`.
 
-At sd `11.1355%` and 400 windows the half-width is about `+/-1.09%` against a mean of `0.4395%`, so the pre-registered rule will return `UNDETERMINED` at 400 windows unless the mean rises. Do not change the rule to fix this.
+At sd `10.5472%` and 400 windows the half-width is about `+/-1.03%` against a mean of `0.3995%`, so the pre-registered rule will return `UNDETERMINED` at 400 windows unless the mean rises. Do not change the rule to fix this.
 
 The campaign report and paired verification manifests remain in the forward worktree under `logs/forward-testing/fwd-20261128-cand_b_v1/`. These are local operational artifacts and are not committed.
 
@@ -133,6 +134,6 @@ PR #85 merged forward-testing telemetry and manifests into `main`. That telemetr
 **[Recommendation]**
 
 1. Collect on new UTC dates. The day rule binds: 3 of 10 dates now, with at least 3 captures per date. Keep Session 8 excluded.
-2. 7 UTC dates remain and bind harder than the window count. The window count is 152 short of 400, but the dates are the constraint that 400 windows alone will not fix.
+2. 7 UTC dates remain and bind harder than the window count. The window count is 137 short of 400, but the dates are the constraint that 400 windows alone will not fix.
 3. Keep parameters frozen. Do not treat the paired delta as a result. Reassess at the pre-registered breadth and fill gates.
 4. Plan the three remaining telemetry and scoring fixes as separate engineering changes. Preserve sealed Holdout data until the unlock manifest and inspection ledger are committed.
