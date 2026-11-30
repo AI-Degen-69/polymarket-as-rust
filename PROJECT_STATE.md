@@ -86,7 +86,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - `30-11_00-07-28Z_1h17m33s_15w`: 15 windows.
   - `30-11_01-31-42Z_1h18m19s_15w`: 15 windows.
   - `30-11_02-57-13Z_1h17m48s_15w`: 15 windows, finalized with `integrity_ok=true` and no issues.
-- **Replay throughput:** Observed on `2026-11-30`: one replay advances about one tape minute per wall minute. A capture needs three runs, so a 1h17m tape costs about 3.8 h. Verification limits campaign throughput, not recording.
+- **Replay throughput:** Measured on `2026-11-30` on capture `29-11_22-44-20Z` (`1h15m41s` tape): `baseline_run1` took `864.8s`, or `5.2` times real time. `candidate_run1` took `387.1s` on the same tape, because the gate suppresses quotes. Three runs cost about `35 min` per capture, assuming the repeat baseline matches the first. Verification runs faster than recording here.
 - **Progress counters:** 4 truncated captures dropped 5 windows. The campaign holds 0 duplicate captures, 0 overlapping slugs, 61 feed-health interruptions, and 1 data-quality failure (Session 8).
 - **Verdict status:** `UNDETERMINED`. No verdict run covers the 176-window dataset. The runner last executed at 161 windows and reported `+0.922%` mean return, sd `10.998%`, window CI `[-0.353%, +2.911%]`, and day CI `[+0.041%, +1.223%]`. Those figures are stale.
 
@@ -129,5 +129,4 @@ PR #85 merged forward-testing telemetry and manifests into `main`. That telemetr
 1. Finish paired replay for the 4 pending captures. Then rebuild the dataset and rerun the verdict runner.
 2. Continue collection on new UTC dates. The day rule binds: 3 of 10 dates now, with at least 3 captures per date. Keep Session 8 excluded.
 3. Do not change strategy parameters or treat the paired delta as a result. Reassess at the pre-registered breadth and fill gates.
-4. Test parallel replay on one capture before using it for the backlog. Sequential replay cannot keep pace with 3 captures per day.
-5. Plan the three remaining telemetry and scoring fixes as separate engineering changes. Preserve sealed Holdout data until the unlock manifest and inspection ledger are committed.
+4. Plan the three remaining telemetry and scoring fixes as separate engineering changes. Preserve sealed Holdout data until the unlock manifest and inspection ledger are committed.
