@@ -124,6 +124,7 @@ The campaign report and paired verification manifests remain in the forward work
 1. `LifecycleMergeEvent` lacks maker-versus-flatten provenance and flatten fee attribution.
 2. `WindowEndEvent` lacks per-window positive and negative merge-gain breakdowns.
 3. `Get-SurvivalInputs` in [sweep-params.ps1](scripts/sweep-params.ps1) still collects `complete=false` window events into `WindowNets`; incomplete windows can affect realized gate metrics.
+4. Ring overflows: the quarantined capture `28-11_18-30-52Z` hit 13 ring overflows. Its tape is kept as the only evidence. This is a watch item, not a blocker, and is deferred until it recurs in another capture.
 
 PR #85 merged forward-testing telemetry and manifests into `main`. That telemetry now supports the campaign's paired-replay verification.
 
