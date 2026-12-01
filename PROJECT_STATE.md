@@ -94,7 +94,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 - **Replay throughput:** Measured on `2026-11-30` on capture `29-11_22-44-20Z` (`1h15m41s` tape): `baseline_run1` took `864.8s`, or `5.2` times real time. `candidate_run1` took `387.1s` on the same tape, because the gate suppresses quotes. Three runs cost about `35 min` per capture, assuming the repeat baseline matches the first. Verification runs faster than recording here. A second measurement on `30-11_17-11-52Z` (`1h18m9s` tape) took `279.3s`, `228.2s`, and `266.5s`, about `13 min` for three runs. A third measurement on `30-11_19-26-48Z` (`1h18m13s` tape) took `994.9s`, `970.3s`, and `1032.9s`, about `50 min` for three runs, because the candidate run did not shorten.
 - **Progress counters:** 5 truncated captures dropped 6 windows. The campaign holds 0 duplicate captures, 0 overlapping slugs, 61 feed-health interruptions, and 1 data-quality failure (Session 8).
 - **Verdict status:** `UNDETERMINED`. The runner covers 263 usable windows and excludes 1 incomplete window from `28-11_18-30-52Z` (`integrity_ok_false`). It reports 3 distinct UTC dates, `+$8.3549` total delta (`+$0.031768` per window), delta sd `$0.838756`, `$7.9524` notional per window, `+0.3995%` return per window, return sd `10.5472%`, window CI `[-0.7838%, +1.7453%]`, day CI `[-1.9280%, +1.7144%]`, and `427` windows for `+/-1%`. All six guardrails pass. The verdict remains `UNDETERMINED` at 263 windows against the 400 required.
-- **Remaining work:** 137 windows to reach 400, and 7 UTC dates to reach 10.
+- **Remaining work:** 137 windows to reach 400, and 7 UTC dates to reach 10. Amendment 5 on 2026-12-01 supersedes the date figure. See the decision note below.
 
 **[Verified Fact] Pre-registered verdict rule:** [forward-testing-400-window-decision-rule.md](docs/forward-testing-400-window-decision-rule.md) fixes the primary metric, the risk guardrails, the sample size, and the four verdict classes. [forward_window_verdict.py](scripts/forward_window_verdict.py) executes that rule and enforces the section 2 acceptance table from the `metadata/` and `reports/` directories. It rejects a capture whose integrity fails. It admits a partial capture, because the capture filter drops a broken window alone without reading fills or PnL (Amendment 4). [build_paired_dataset.py](scripts/build_paired_dataset.py) rebuilds `windows_paired.json` and `fills.json` from the paired reports.
 
@@ -108,6 +108,8 @@ The top 3 windows hold `212.5%` of the total and the top 5 hold `256.4%`. Droppi
 At sd `10.5472%` and 400 windows the half-width is about `+/-1.03%` against a mean of `0.3995%`, so the pre-registered rule will return `UNDETERMINED` at 400 windows unless the mean rises. Do not change the rule to fix this.
 
 The campaign report and paired verification manifests remain in the forward worktree under `logs/forward-testing/fwd-20261128-cand_b_v1/`. These are local operational artifacts and are not committed.
+
+**[Decision — 2026-12-01]** The owner lowered the UTC-date floor for the verdict from `10` to `3`. `MIN_WINDOWS = 400` and every verdict threshold stay unchanged. PR #116 records this as Amendment 5 in [forward-testing-400-window-decision-rule.md](docs/forward-testing-400-window-decision-rule.md). Amendment 5 follows the `UNDETERMINED` reading at 263 windows. It is a disclosed exception to section 5.2, not a pre-registered rule. The campaign now satisfies the date gate at 3 dates. The window gate still blocks, at 278 usable windows on the last live read.
 
 ## 5. Data Governance
 
@@ -140,7 +142,7 @@ PR #85 merged forward-testing telemetry and manifests into `main`. That telemetr
 
 **[Recommendation]**
 
-1. Collect on new UTC dates. The day rule binds: 3 of 10 dates now, with at least 3 captures per date. Keep Session 8 excluded.
-2. 7 UTC dates remain and bind harder than the window count. The window count is 137 short of 400, but the dates are the constraint that 400 windows alone will not fix.
+1. Collect to 400 windows. Amendment 5 lowers the date floor to 3, so the date gate no longer binds. Only the window gate remains. Keep Session 8 excluded.
+2. Keep the window floor. Do not lower `MIN_WINDOWS`. At the measured `+0.3995%` mean and `10.5472%` sd, the 400-window verdict is `UNDETERMINED` by arithmetic, so more windows cannot promote the candidate.
 3. Keep parameters frozen. Do not treat the paired delta as a result. Reassess at the pre-registered breadth and fill gates.
 4. Plan the three remaining telemetry and scoring fixes as separate engineering changes. Preserve sealed Holdout data until the unlock manifest and inspection ledger are committed.

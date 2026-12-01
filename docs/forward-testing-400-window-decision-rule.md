@@ -68,7 +68,7 @@ The output for the 135-window dataset matches the previous extraction byte for b
 
 **Target:** 400 accepted windows, which is about 27 captures of 15 windows each.
 
-**Day requirement:** at least 10 distinct UTC dates, and at least 3 captures on each included date.
+**Day requirement:** at least 3 distinct UTC dates (Amendment 5), and at least 3 captures on each included date.
 
 The day requirement is not cosmetic. See section 7.
 
@@ -253,7 +253,7 @@ Each atom holds at least 25% of the mass. The 2.5 and 97.5 percentiles fall insi
 
 The day-clustered `CONDITIONAL` label depends on `11-29` staying above zero. Removal of one `11-29` window moves the lower bound to `-0.92%`. Removal of another moves it to `+0.63%`.
 
-The rule evaluates only after `10` distinct UTC dates exist. This subsection shows the reason for that floor.
+The rule evaluates only after `3` distinct UTC dates exist (Amendment 5). This subsection shows why a date floor is needed at all.
 
 ### 4.4 Sensitivity
 
@@ -346,7 +346,7 @@ Two facts follow.
 
 The absolute result and the relative result rest on two different captures, on two different dates.
 
-This is why section 2 requires 10 distinct dates.
+This is why a date floor exists. Amendment 5 lowers that floor from `10` to `3`.
 
 ### 7.3 Most windows carry no information
 
@@ -406,7 +406,7 @@ If the verdict is **UNDETERMINED**, the report states what sample size and effec
 
 ## 10. Amendment log
 
-The four amendments were made on 2026-11-29, before any verdict existed and before the 400-window dataset was collected. Section 5.2 forbids changes after unblinding. These changes precede it.
+Amendments 1 to 4 were made on 2026-11-29, before any verdict existed and before the 400-window dataset was collected. They precede section 5.2. Amendment 5 was made on 2026-12-01, after the `UNDETERMINED` report at 263 windows was read. Section 5.2 names the day requirement as a value that must not change after unblinding. Amendment 5 changes it anyway, by owner decision. Amendment 5 is therefore a recorded exception to section 5.2, not a compliant pre-registration. It is disclosed here so that no later reader treats the `3`-date floor as pre-registered. The verdict it produces carries that caveat.
 
 ### Amendment 1 — tail guardrail
 
@@ -453,3 +453,15 @@ The four amendments were made on 2026-11-29, before any verdict existed and befo
 **Evidence.** `forward_test_pipeline.py` retains a window on four signals only: `incomplete_window`, `clob_ready_missing`, `ring_overflow_events`, and `feed_gap_events`. It reads no fill and no PnL. The record lives in the metadata field `truncation.excluded_window_reasons`. The 13-window capture now fails section 2 on one condition only: `no_paired_verification`. It enters after a paired replay reports `all_passed`.
 
 **Effect on the document.** No accepted window changes. All 9 accepted captures hold 15 of 15, so the dataset stays at 135 windows on two dates and the verdict stays `UNDETERMINED`. The 13 retained windows from 29 November join the dataset after their replay.
+
+### Amendment 5 — date floor reduced from 10 to 3
+
+**Was:** at least 10 distinct UTC dates.
+
+**Now:** at least 3 distinct UTC dates. The 400-window floor is unchanged.
+
+**Reason.** Owner decision. The 10-date floor required about 4 more recording days for no decision gain. At 400 windows the window-level half-width is about `±1.03%` against a mean of `+0.3995%`, so the verdict is `UNDETERMINED` by arithmetic. Extra dates cannot change that.
+
+**Evidence.** Snapshot `2026-11-30T22:14Z`: 263 usable windows on 3 UTC dates, `+$8.3549` total delta, `+$0.031768` per window, return standard deviation `10.5472%`, window CI `[-0.7838%, +1.7453%]`, day-clustered CI `[-1.9280%, +1.7144%]`, 427 windows needed for `±1%`, and all six guardrails pass.
+
+**Effect on the document.** The date gate stops blocking at 3 dates. The verdict stays `UNDETERMINED` at 263 windows and at 400 windows. No threshold, metric, or window count changes.
