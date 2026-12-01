@@ -12,6 +12,10 @@ given. Does not touch MIN_WINDOWS or any threshold.
 
 Results: docs/paper-fill-print-test.md
 
+Requires run labels. Each `fills.json` row carries `run`, written by
+build_paired_dataset.py. The script stops when a label is missing, because only
+that script knows which arm wrote which fill.
+
 Usage:
     python scripts/measure_trade_through_gift.py --campaign-dir <dir> [--captures a,b] [--json <path>]
 """
@@ -40,6 +44,15 @@ def load_fills(campaign_dir: str) -> list[dict]:
     path = os.path.join(campaign_dir, "analysis", "fills.json")
     with open(path, "r", encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def share(count: int, total: int) -> str:
+    return "n/a" if not total else f"{100.0 * count / total:.2f}%"
+
+
+def unlabeled_count(fills: list[dict]) -> int:
+    """Count rows without a run label. build_paired_dataset.py writes the label."""
+    return sum(1 for fill in fills if not fill.get("run"))
 
 
 def read_anchor(path: str) -> tuple[int, int]:
@@ -90,7 +103,8 @@ def scan_prints(path: str) -> list[tuple[str, str, int, int, int, int]]:
 def measure_capture(
     fills: list[dict],
     prints: list[tuple[str, str, int, int, int, int]],
-) -> dict:
+) -> dict[str, collections.Counter]:
+    """Counts per run label. Each fill belongs to exactly one run."""
     # index: (outcome, side, price) -> sorted ts list
     by_level: dict[tuple[str, str, int], list[int]] = collections.defaultdict(list)
     by_ts: dict[tuple[str, int], list[tuple[str, int]]] = collections.defaultdict(list)
@@ -102,8 +116,11 @@ def measure_capture(
     for ts_list in by_level.values():
         ts_list.sort()
 
-    counts = collections.Counter()
+    by_run: dict[str, collections.Counter] = collections.defaultdict(
+        collections.Counter
+    )
     for fill in fills:
+        counts = by_run[fill["run"]]
         outcome = fill["outcome"]
         side = fill["side"]
         price = int(fill["price_micro"])
@@ -168,7 +185,7 @@ def measure_capture(
         if earlier == 0 and later == 0:
             counts["through_no_print_anywhere"] += 1
 
-    return counts
+    return by_run
 
 
 def main() -> int:
@@ -180,6 +197,16 @@ def main() -> int:
 
     campaign_dir = args.campaign_dir
     fills = load_fills(campaign_dir)
+    missing = unlabeled_count(fills)
+    if missing:
+        print(
+            f"ERROR: {missing} of {len(fills)} fills carry no run label.\n"
+            f"Rebuild {os.path.join(campaign_dir, 'analysis', 'fills.json')} "
+            "with scripts/build_paired_dataset.py, then rerun this script.",
+            file=sys.stderr,
+            flush=True,
+        )
+        return 2
 
     per_capture_fills: dict[str, list[dict]] = collections.defaultdict(list)
     for fill in fills:
@@ -192,6 +219,9 @@ def main() -> int:
 
     raw_dir = os.path.join(campaign_dir, "raw")
     totals = collections.Counter()
+    run_totals: dict[str, collections.Counter] = collections.defaultdict(
+        collections.Counter
+    )
     per_capture: dict[str, dict] = {}
     started = time.time()
     bytes_read = 0
@@ -206,29 +236,58 @@ def main() -> int:
         prints = scan_prints(path)
         elapsed = time.time() - t0
         bytes_read += size
-        counts = measure_capture(per_capture_fills.get(capture, []), prints)
-        counts["prints"] = len(prints)
-        counts["bytes"] = size
-        counts["seconds"] = round(elapsed, 2)
-        per_capture[capture] = dict(counts)
-        totals.update(counts)
+        cap_runs = measure_capture(per_capture_fills.get(capture, []), prints)
+        for run, counts in cap_runs.items():
+            totals.update(counts)
+            run_totals[run].update(counts)
+        per_capture[capture] = {
+            "prints": len(prints),
+            "bytes": size,
+            "seconds": round(elapsed, 2),
+            "runs": {run: dict(counts) for run, counts in cap_runs.items()},
+        }
+        cap_fills = sum(c.get("fills", 0) for c in cap_runs.values())
+        cap_through = sum(c.get("trade_through", 0) for c in cap_runs.values())
+        cap_matched = sum(c.get("matched_by_exchange_ts", 0) for c in cap_runs.values())
+        cap_unmatched = sum(c.get("unmatched_print", 0) for c in cap_runs.values())
         rate = size / elapsed / 1e6 if elapsed > 0 else 0
         print(
-            f"{capture}: prints={len(prints)} fills={counts['fills']} "
-            f"through={counts['trade_through']} matched={counts['matched_by_exchange_ts']} "
-            f"unmatched={counts['unmatched_print']} {elapsed:.1f}s {rate:.0f} MB/s",
+            f"{capture}: prints={len(prints)} fills={cap_fills} "
+            f"through={cap_through} matched={cap_matched} "
+            f"unmatched={cap_unmatched} {elapsed:.1f}s {rate:.0f} MB/s",
             flush=True,
         )
 
     wall = time.time() - started
+    totals["prints"] = sum(rec["prints"] for rec in per_capture.values())
+    totals["bytes"] = bytes_read
+    totals["seconds"] = round(sum(rec["seconds"] for rec in per_capture.values()), 2)
     report = {
         "campaign_dir": campaign_dir,
         "captures_scanned": len(per_capture),
         "bytes_read": bytes_read,
         "wall_seconds": round(wall, 2),
         "totals": dict(totals),
+        "runs": {run: dict(counts) for run, counts in run_totals.items()},
         "per_capture": per_capture,
     }
+
+    print("\n=== by run ===")
+    for run in sorted(run_totals):
+        rc = run_totals[run]
+        through = rc.get("trade_through", 0)
+        print(
+            f"{run}: fills={rc.get('fills', 0)} at_price={rc.get('at_price', 0)} "
+            f"through={through} "
+            f"earlier={rc.get('through_level_printed_earlier', 0)} "
+            f"({share(rc.get('through_level_printed_earlier', 0), through)}) "
+            f"no_earlier={rc.get('through_no_earlier_print', 0)} "
+            f"({share(rc.get('through_no_earlier_print', 0), through)}) "
+            f"never_printed={rc.get('through_no_print_anywhere', 0)} "
+            f"({share(rc.get('through_no_print_anywhere', 0), through)}) "
+            f"later={rc.get('through_level_printed_later', 0)} "
+            f"({share(rc.get('through_level_printed_later', 0), through)})"
+        )
 
     print("\n=== totals ===")
     for key in (
@@ -250,15 +309,11 @@ def main() -> int:
 
     through = totals.get("trade_through", 0)
     if through:
-        print(
-            "rate earlier-print-at-our-price: %.2f%%"
-            % (100.0 * totals.get("through_level_printed_earlier", 0) / through)
-        )
-        print(
-            "rate later-print-at-our-price: %.2f%%"
-            % (100.0 * totals.get("through_level_printed_later", 0) / through)
-        )
-    print("bytes: %.2f GiB in %.1fs" % (bytes_read / 2**30, wall))
+        earlier = totals.get("through_level_printed_earlier", 0)
+        later = totals.get("through_level_printed_later", 0)
+        print(f"rate earlier-print-at-our-price: {share(earlier, through)}")
+        print(f"rate later-print-at-our-price: {share(later, through)}")
+    print(f"bytes: {bytes_read / 2**30:.2f} GiB in {wall:.1f}s")
 
     if args.json:
         with open(args.json, "w", encoding="utf-8") as handle:

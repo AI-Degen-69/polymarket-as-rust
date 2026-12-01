@@ -173,9 +173,11 @@ def build_dataset(campaign: Path, out: Path) -> dict:
         # Candidate fills come first and baseline fills second. The verdict
         # runner reads the baseline block from the tail of each capture.
         for p in data["candidate_run1"]["fills"]:
-            fill_rows.append({"capture": cap, **_fill_fields(p)})
+            fill_rows.append({"capture": cap, "run": "candidate_run1",
+                              **_fill_fields(p)})
         for p in data["baseline_run1"]["fills"]:
-            fill_rows.append({"capture": cap, **_fill_fields(p)})
+            fill_rows.append({"capture": cap, "run": "baseline_run1",
+                              **_fill_fields(p)})
         for p in data["candidate_run1"]["merges"]:
             merge_rows.append({"capture": cap, **_merge_fields(p)})
         for p in data["baseline_run1"]["merges"]:

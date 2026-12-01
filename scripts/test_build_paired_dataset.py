@@ -126,6 +126,7 @@ def test_rebuild_pairs_windows_and_writes_companion_tables() -> None:
 
         fills = json.loads((out / "fills.json").read_text(encoding="utf-8"))
         assert [f["side"] for f in fills] == ["cand", "base"]
+        assert [f["run"] for f in fills] == ["candidate_run1", "baseline_run1"]
 
         # Gates come from the candidate run only, so the baseline gate is ignored.
         gates = json.loads((out / "gates.json").read_text(encoding="utf-8"))
