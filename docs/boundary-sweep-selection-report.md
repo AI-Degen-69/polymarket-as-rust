@@ -5,8 +5,8 @@
 - **Summary Artifact:** `logs/sweeps/25-11_21-55-50Z_boundary-9runs_20caps-226w/summary.txt` *(git-ignored local sweep output)*
 - **Run Date / Runtime:** November 25–26, 2026 (`23:56` local start, `741.99s` across `6` parallel workers)
 - **Prior Baseline Reference:** [sweep-results-investigation.md](sweep-results-investigation.md)
-- **Classification:** **`Config #6/9` (`$0.65, 120s, T1=off`) selected as provisional research baseline** (`336` fills across `226` windows, below the `400`-fill validation bar).
-- **No qualifying survival pass was earned.** The `21`-capture replay on the corrected `5cf74b9` binary (`351` fills, `26-11_07-55-07Z_1runs_21caps-241w`) fails G3 and G5, and is itself below the `400`-fill bar, so under spec Filter 4 the result reads **`UNDERPOWERED`** — neither a pass nor a failure. Values are unchanged. Analysis: [sweep-results-investigation.md](sweep-results-investigation.md) Part III.
+- **Classification:** **`Config #6/9` (`$0.65, 120s, T1=off`) selected as provisional research baseline** (`336` fills across `226` windows, below the `400`-window validation bar).
+- **No qualifying survival pass was earned.** The `21`-capture replay on the corrected `5cf74b9` binary (`351` fills, `26-11_07-55-07Z_1runs_21caps-241w`) fails G3 and G5, and is itself below the `400`-window bar, so under spec Filter 4 the result reads **`UNDERPOWERED`** — neither a pass nor a failure. Values are unchanged. Analysis: [sweep-results-investigation.md](sweep-results-investigation.md) Part III.
 
 > [!NOTE]
 > **Epistemic Labeling Throughout This Report:** Sections and columns explicitly distinguish **(Observed)** raw event/summary data from the `180` JSONL files, **(Derived)** ratios and normalized scores, **(Interpretation)** causal trade-offs, and **(Recommendations)** for the next research phase.
@@ -42,7 +42,7 @@ Weights, normalization bounds, and survival eligibility were fixed **before rank
 **Mandatory Eligibility Gate:** A configuration must pass **all six unmodified survival gates (`G1–G6`)** at `QueueDecay=conservative` to be promoted, regardless of composite score.
 
 > [!IMPORTANT]
-> **This sweep does not clear Filter 4.** Every gate figure below was produced on a `336`-fill sample, under spec Filter 4's `400`-fill minimum ([strategy-verification-spec.md](strategy-verification-spec.md) §5.1.4). `scripts/sweep-params.ps1` now reports such a sample as `UNDERPOWERED`, so the `APPROVED` cells in §3.4 and §3.5 are **measured gate output**, not an earned eligibility. `#6/9` was selected as a research baseline on that basis; it is not a validated strategy and its values have not changed since.
+> **This sweep does not clear Filter 4.** Every gate figure below was produced on a `336`-fill sample, under spec Filter 4's `400`-window minimum ([strategy-verification-spec.md](strategy-verification-spec.md) §5.1.4). `scripts/sweep-params.ps1` now reports such a sample as `UNDERPOWERED`, so the `APPROVED` cells in §3.4 and §3.5 are **measured gate output**, not an earned eligibility. `#6/9` was selected as a research baseline on that basis; it is not a validated strategy and its values have not changed since.
 
 ### 2.2 Sub-Metric Weights and Normalization
 
@@ -120,7 +120,7 @@ Weights, normalization bounds, and survival eligibility were fixed **before rank
 
 *(In all nine configs, G1, G2, G3, G4, and G6 = `100%` PASS. Failures in `#1, #2, #4, #5` are strictly G5: `Drag > 30%` on `#1/#2` and `TailDrag >= 50.04%` / `51.0%` on `#4/#5`.)*
 
-**† Measured gate output, not an eligibility pass.** All nine rows carry `336` fills against spec Filter 4's `400`-fill bar, so under the enforcement added in `scripts/sweep-params.ps1` (`Evaluate-SurvivalGateRow -TotalFills`, PR #77) each of them reads **`UNDERPOWERED`** rather than `APPROVED` or `FAIL(G5)`. The per-gate cells are kept because they still describe the sample's shape; they do not establish that the thresholds were met on an adequate sample.
+**† Measured gate output, not an eligibility pass.** All nine rows carry `336` fills against spec Filter 4's `400`-window bar, so under the enforcement added in `scripts/sweep-params.ps1` (`Evaluate-SurvivalGateRow -TotalWindows`, PR #77) each of them reads **`UNDERPOWERED`** rather than `APPROVED` or `FAIL(G5)`. The per-gate cells are kept because they still describe the sample's shape; they do not establish that the thresholds were met on an adequate sample.
 
 ### 3.5 Final Scored Ranking Table *(Derived)*
 
@@ -162,15 +162,15 @@ All `120s` configs are the best entry cutoff tested in this sweep (`120s` is the
 
 ### 4.3 Criticality: Why `#6/9` Is a *Provisional* Research Baseline (Not Production-Validated)
 
-The `+2.2`-point weighted margin (`79.9` vs `77.7`) over `#3/9` rests on a **226-window sample** with **`336` fills** (below [strategy-verification-spec.md](strategy-verification-spec.md#L159)'s `400`-fill minimum) where `20` captures are heavily influenced by `Cap#20` (`+$21.24`, `36.1%` of `#6`'s total Net P&L). Therefore, `#6/9` is promoted strictly as the **next research baseline**, while `#3/9` remains the top benchmark challenger for independent sample validation.
+The `+2.2`-point weighted margin (`79.9` vs `77.7`) over `#3/9` rests on a **226-window sample** with **`336` fills** (below [strategy-verification-spec.md](strategy-verification-spec.md#L161)'s `400`-window minimum) where `20` captures are heavily influenced by `Cap#20` (`+$21.24`, `36.1%` of `#6`'s total Net P&L). Therefore, `#6/9` is promoted strictly as the **next research baseline**, while `#3/9` remains the top benchmark challenger for independent sample validation.
 
-**This holds after revalidation.** Replaying `21` captures on the corrected `5cf74b9` binary (`351` fills, `241` windows) gives `+$31.68` IS / `+$1.61` OOS, `11.66%` retention and `39.11% / 63.08%` drag/tail — a G3 and G5 failure. That failure is not evidence against `$0.65 / 120s`: it is the same config on both sides of the comparison, and at `351` fills the estimate is undecidable. One `-$9.00` mandatory flatten moves retention from `12%` to `78%`; leave-one-capture-out spans `-30.7%` to `78.1%`; the OOS mean is `+$0.0220`/window with `t = 0.13` (`95%` CI `[-$0.3247, +$0.3686]`). Under Filter 4 the verdict is therefore `UNDERPOWERED`. Consequences: keep the values, gather captures past the `400`-fill bar with OOS spread across several days, **do not** re-promote from this grid (its ranking still contains `Cap#20`'s `-$10.50` timing-bug profit, which `5cf74b9` removed), and **do not** loosen the `50% / 30% / 50%` thresholds. Full analysis: [sweep-results-investigation.md](sweep-results-investigation.md) Part III.
+**This holds after revalidation.** Replaying `21` captures on the corrected `5cf74b9` binary (`351` fills, `241` windows) gives `+$31.68` IS / `+$1.61` OOS, `11.66%` retention and `39.11% / 63.08%` drag/tail — a G3 and G5 failure. That failure is not evidence against `$0.65 / 120s`: it is the same config on both sides of the comparison, and at `351` fills the estimate is undecidable. One `-$9.00` mandatory flatten moves retention from `12%` to `78%`; leave-one-capture-out spans `-30.7%` to `78.1%`; the OOS mean is `+$0.0220`/window with `t = 0.13` (`95%` CI `[-$0.3247, +$0.3686]`). Under Filter 4 the verdict is therefore `UNDERPOWERED`. Consequences: keep the values, gather captures past the `400`-window bar with OOS spread across several days, **do not** re-promote from this grid (its ranking still contains `Cap#20`'s `-$10.50` timing-bug profit, which `5cf74b9` removed), and **do not** loosen the `50% / 30% / 50%` thresholds. Full analysis: [sweep-results-investigation.md](sweep-results-investigation.md) Part III.
 
 ---
 
 ## 5. Promoted Defaults & Reproducibility
 
-Promoted cleanly to [DEFAULTS.json](../DEFAULTS.json) (with strict JSON `"provenance"` object validated by `DefaultsProvenance` in `crates/core-types/src/config.rs`) — a provisional promotion: the values are unchanged and remain unvalidated at the `400`-fill bar (§4.3), and synchronized across all six calibration files in the surface at selection time (`DEFAULTS.json`, `.env.example`, `crates/core-types/src/config.rs`, `crates/core-types/src/lib.rs`, `crates/cli/src/main.rs`, `scripts/sweep-params.ps1`; see `AGENTS.md` §10):
+Promoted cleanly to [DEFAULTS.json](../DEFAULTS.json) (with strict JSON `"provenance"` object validated by `DefaultsProvenance` in `crates/core-types/src/config.rs`) — a provisional promotion: the values are unchanged and remain unvalidated at the `400`-window bar (§4.3), and synchronized across all six calibration files in the surface at selection time (`DEFAULTS.json`, `.env.example`, `crates/core-types/src/config.rs`, `crates/core-types/src/lib.rs`, `crates/cli/src/main.rs`, `scripts/sweep-params.ps1`; see `AGENTS.md` §10):
 - `max_entry_price = 0.65` (`MAX_ENTRY_PRICE=0.65`)
 - `entry_cutoff_secs = 120` (`ENTRY_CUTOFF_SECS=120`)
 - `entry_open_delay_secs = 15` (`ENTRY_OPEN_DELAY_SECS=15`)

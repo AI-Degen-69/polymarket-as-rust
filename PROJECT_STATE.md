@@ -1,9 +1,9 @@
 # Project State
 
-- **Last verified repository state:** `2026-11-30T19:28Z`, `main` at the merge commit of PR #105, synced with `origin/main`. That merge advances the previous `f7f5bd3` (merge of PR #104).
+- **Last verified repository state:** `2026-12-01T00:41Z`, `main` at `334b4ca`, the merge commit of PR #112, synced with `origin/main`. That merge closes the Filter 4 window-gate chain: PR #108 `a13b353`, #109 `83f9973`, #110 `d5b4bdc`, #111 `dcdc9fa`, #112 `334b4ca`.
 - **Operational audit snapshot:** `2026-11-30T19:28Z` for campaign counters. A read-only campaign check found no active `poly-as.exe` and no replay process.
 - **Status volatility:** Repository facts are checked at the stated commit. Process and campaign counts are point-in-time observations and can change.
-- **Scope of these facts:** Repository facts below were checked on `main` after the merge of PR #105. Later documentation-only merges advance `main` without changing them.
+- **Scope of these facts:** Repository facts below were checked on `main` after the merge of PR #112. Later documentation-only merges advance `main` without changing them.
 
 > **Epistemic labels:** **[Verified Fact]** checked against repository state; **[Audit Snapshot]** point-in-time operational observation; **[Hypothesis]** candidate claim under test; **[Recommendation]** prioritized next action.
 
@@ -24,7 +24,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 ### Current main
 
-- **[Verified Fact] HEAD:** the merge commit of PR #107 on `main`, synced with `origin/main`, with the primary checkout on `main` and a clean tracked tree. Two untracked explainer files sit under `docs/explanations/`.
+- **[Verified Fact] HEAD:** `334b4ca`, the merge commit of PR #112 on `main`, synced with `origin/main`, with the primary checkout on `main` and a clean tracked tree. Two untracked explainer files sit under `docs/explanations/`, plus `scripts/.tmp-verify.ps1`.
 - **[Verified Fact] PRs merged after #82:**
   - **#83:** Added this project-state entry point, separating verified repository facts from dated operations.
   - **#84:** Set live terminal output as the default for lengthy replays and tests.
@@ -45,13 +45,18 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - **#104:** Recorded the completed replay set and the 234-window verdict.
   - **#105:** Recorded the 248-window verdict after the 30-11 capture.
   - **#107:** Recorded the 263-window verdict after the 30-11 evening capture.
+  - **#108:** Made Filter 4 count complete windows instead of fills, with the measured `1.456` fills/window rate and the `t`-value table.
+  - **#109:** Gated the sample-size verdict on windows in `scripts/sweep-params.ps1` through `MinValidationWindows` and `-TotalWindows`.
+  - **#110:** Synced the spec's Filter 4 enforcement paragraph to the window gate and named the window-count source.
+  - **#111:** Restated the collection targets, the validation bar, and the survival threshold in windows.
+  - **#112:** Raised both boundary-report collection targets to `400` complete windows.
 - **[Verified Fact]** Core phases 0–5, historical data tooling, and the NEX Amoy sandbox are implemented. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and [docs/README.md](docs/README.md).
 
 ### Current operational worktrees
 
 | Checkout | Branch | Commit | Snapshot |
 | :--- | :--- | :--- | :--- |
-| Primary checkout | `main` | merge of PR #107 | Clean tracked tree, synced with `origin/main` |
+| Primary checkout | `main` | merge of PR #112 | Clean tracked tree, synced with `origin/main` |
 | Forward-testing checkout | `forward-campaign/fwd-20261128-cand-b-v1` | `64da9da` | Campaign files audited read-only |
 
 ## 3. Strategy and Evaluation
