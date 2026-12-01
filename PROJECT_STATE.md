@@ -104,6 +104,12 @@ The campaign report and paired verification manifests remain in the forward work
 
 **[Decision — 2026-12-01]** The owner lowered the UTC-date floor for the verdict from `10` to `3`. `MIN_WINDOWS = 400` and every verdict threshold stay unchanged. PR #116 records this as Amendment 5 in [forward-testing-400-window-decision-rule.md](docs/forward-testing-400-window-decision-rule.md). Amendment 5 follows the `UNDETERMINED` reading at `278` windows. It is a disclosed exception to section 5.2, not a pre-registered rule. The campaign now satisfies the date gate at 3 dates. The window gate still blocks, at 278 usable windows on the last live read.
 
+**[Refresh procedure]** Every forward-audit refresh follows these four steps.
+1. Run `scripts/forward_window_verdict.py` fresh. Do not copy a figure from this file.
+2. Read the six progress counters from `reports/collection_progress.json`. Do not count manifests.
+3. Stamp the snapshot from the `windows_paired.json` modification time, not from the clock.
+4. Grep the whole file for every figure being replaced before committing. Sections 4 and 8 both quote the mean and variability figures.
+
 ## 5. Data Governance
 
 | Capture group | Classification | Permitted use |
