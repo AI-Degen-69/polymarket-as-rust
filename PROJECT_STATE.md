@@ -136,6 +136,6 @@ PR #85 merged forward-testing telemetry and manifests into `main`. That telemetr
 **[Recommendation]**
 
 1. Collect to 400 windows. Amendment 5 lowers the date floor to 3, so the date gate no longer binds. Only the window gate remains. Keep Session 8 excluded.
-2. Keep the window floor. Do not lower `MIN_WINDOWS`. At the measured `+0.3995%` mean and `10.5472%` sd, the 400-window verdict is `UNDETERMINED` by arithmetic, so more windows cannot promote the candidate.
+2. Keep the window floor. Do not lower `MIN_WINDOWS`. At the measured `+0.352%` mean and `10.5832%` sd, the 400-window verdict is `UNDETERMINED` by arithmetic, so more windows cannot promote the candidate.
 3. Keep parameters frozen. Do not treat the paired delta as a result. Reassess at the pre-registered breadth and fill gates.
 4. Plan the three remaining telemetry and scoring fixes as separate engineering changes. Preserve sealed Holdout data until the unlock manifest and inspection ledger are committed.
