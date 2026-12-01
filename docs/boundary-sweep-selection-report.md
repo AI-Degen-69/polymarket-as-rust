@@ -209,9 +209,11 @@ Prioritize failure modes already exposed by the `226w` replay:
 
 ### C. Targeted Follow-Up Experiments (Zero Broad Grid Search)
 
-1. **Fresh Live Capture Bake-Off (`+275`–`300` new live `5m` windows, ~`20–24h` recording):** Freeze `#6/9` (`$0.65, 120s`) and `#3/9` (`$0.60, 120s`) and test exclusively on brand-new live captures (`>= 275` complete windows for both, the old `> 400`-fill target at the measured `1.456` fills/window) to resolve their `+2.2`-pt tie without snooping the existing `226w` set.
+1. **Fresh Live Capture Bake-Off (`+400`–`425` new live `5m` windows, ~`33–35h` recording):** Freeze `#6/9` (`$0.65, 120s`) and `#3/9` (`$0.60, 120s`) and test exclusively on brand-new live captures (at least `400` complete windows for both, the Filter 4 sample gate) to resolve their `+2.2`-pt tie without snooping the existing `226w` set.
 2. **Bounded Cross-Tick Loss Grid on `$0.65` (`3` runs):** Vary only `MaxCrossTickLossMicros ∈ {40000, 60000, 80000}` holding `$0.65, 120s, T1=off` fixed to test whether tightening cross-tick loss trims `#6/9`'s `$20.42` negative merges (`Cap#14`) without starving pair completions.
-3. **Early-Epoch Entry Delay Check (`3` runs, once the live sample reaches `>= 275` complete windows):** Test `EntryOpenDelays ∈ {15, 30, 45}` specifically to see whether skipping opening-15s chop avoids instant one-way crash traps like `1795517700`.
+3. **Early-Epoch Entry Delay Check (`3` runs, once the live sample reaches at least `400` complete windows):** Test `EntryOpenDelays ∈ {15, 30, 45}` specifically to see whether skipping opening-15s chop avoids instant one-way crash traps like `1795517700`.
+
+> **Sampling note:** `400` fills was the older, looser bar. At the measured `1.456` fills/window it equals `274.6` windows, about `31%` below the `400`-window Filter 4 gate. Both targets above now follow the gate.
 
 ### D. Live Execution Readiness Checklist (Mandatory Before Canary Capital)
 
