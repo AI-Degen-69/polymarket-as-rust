@@ -21,6 +21,7 @@ Entry point for everything under `docs/`. Start here instead of guessing at a fi
 - [forward-testing-smoke-test-and-collection-protocol.md](forward-testing-smoke-test-and-collection-protocol.md) — exact capture and paired-replay commands, feed-health policy, window retention rules, collection targets, and the session-inclusion acceptance criteria.
 - [forward-testing-400-window-decision-rule.md](forward-testing-400-window-decision-rule.md) — pre-registered verdict thresholds, metric definitions, sample-size arithmetic, and the known validity threats for the 400-window campaign verdict. Executed by [../scripts/forward_window_verdict.py](../scripts/forward_window_verdict.py).
 - [forward-delta-attribution.md](forward-delta-attribution.md) — where the campaign delta sits: `278` usable windows, exact tie rate, the two windows that carry the total, and the removal test that flips the total negative. Recomputed by [../scripts/forward_delta_attribution.py](../scripts/forward_delta_attribution.py).
+- [paper-fill-print-test.md](paper-fill-print-test.md) — was the level we filled at a level the tape visited? Across `315` windows and `1,236` trade-through fills, `58.74%` had an earlier print at the filled level and `20.23%` never printed there at all. Measured by [../scripts/measure_trade_through_gift.py](../scripts/measure_trade_through_gift.py). No verdict.
 
 ## Historical data (PMData)
 
