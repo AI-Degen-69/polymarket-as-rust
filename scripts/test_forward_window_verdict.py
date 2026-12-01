@@ -10,13 +10,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from forward_window_verdict import (  # noqa: E402
+from forward_window_verdict import (
     baseline_notional,
     bootstrap_mean_ci,
     build_report,
     capture_date,
-    capture_rejections,
     capture_filter_drops,
+    capture_rejections,
 )
 
 DATES = [f"0{d}-11" for d in range(1, 10)] + ["10-11"]
@@ -32,9 +32,9 @@ def _row(date: str, index: int, delta_usd: float, *, worst: float = 0.0) -> dict
         "market_slug": f"btc-updown-5m-{index}",
         "base_complete": True,
         "cand_complete": True,
-        "base_realized_pnl_micro": int(round(base * 1e6)),
-        "cand_realized_pnl_micro": int(round(cand * 1e6)),
-        "paired_realized_diff_micro": int(round(delta_usd * 1e6)),
+        "base_realized_pnl_micro": round(base * 1e6),
+        "cand_realized_pnl_micro": round(cand * 1e6),
+        "paired_realized_diff_micro": round(delta_usd * 1e6),
         "base_fees_paid_micro": 0,
         "cand_fees_paid_micro": 0,
         "base_flatten_attempts": 0,

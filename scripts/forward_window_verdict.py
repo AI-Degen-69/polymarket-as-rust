@@ -22,7 +22,6 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-
 # Defaults copied from the pre-registration. Change them only in the document.
 GO_LOWER_PCT = 0.50
 COND_LOWER_PCT = 0.25
@@ -372,7 +371,7 @@ def print_report(report: dict) -> None:
     if "guardrails" in report:
         print("-" * 62)
         for g in report["guardrails"]:
-            print(f"{g['name']:<34} {str(g['value']):<22} {g['limit']:<12} {'PASS' if g['ok'] else 'FAIL'}")
+            print(f"{g['name']:<34} {g['value']!s:<22} {g['limit']:<12} {'PASS' if g['ok'] else 'FAIL'}")
     print("-" * 62)
     row("VERDICT", report["verdict"])
     row("reason", report["verdict_reason"])
