@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Would our order have been filled?</title>
+<style>
+  :root {
+    --bg: #0e1116;
+    --panel: #161b23;
+    --panel-2: #1d242e;
+    --line: #2b3542;
+    --ink: #e6ebf2;
+    --ink-dim: #a3b0c1;
+    --ink-faint: #78859a;
+    --amber: #f0b429;
+    --teal: #38bdb0;
+    --violet: #9d8bf5;
+    --red: #ef6b6b;
+    --green: #4ec9a0;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 24px 96px; }
+
+  header { padding: 72px 0 36px; border-bottom: 1px solid var(--line); }
+  .eyebrow {
+    font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--amber); font-weight: 700; margin: 0 0 16px;
+  }
+  h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.12; margin: 0 0 18px; letter-spacing: -.02em; }
+  .lede { font-size: 19px; color: var(--ink-dim); margin: 0; max-width: 62ch; }
+
+  h2 {
+    font-size: 13px; letter-spacing: .13em; text-transform: uppercase;
+    color: var(--ink-faint); font-weight: 700;
+    margin: 64px 0 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line);
+  }
+  h2 .n { color: var(--amber); margin-right: 10px; }
+  .subtitle { font-size: 24px; font-weight: 650; letter-spacing: -.01em; margin: 18px 0 14px; }
+  h3 { font-size: 18px; margin: 0 0 8px; }
+  p { margin: 0 0 14px; max-width: 68ch; }
+  strong { color: #fff; font-weight: 650; }
+  .muted { color: var(--ink-faint); }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 16px; padding: 24px 26px; margin: 0 0 20px;
+  }
+  .panel.tight { padding: 20px 22px; }
+
+  .callout { border-left: 3px solid var(--amber); background: rgba(240,180,41,.07); padding: 18px 22px; border-radius: 0 12px 12px 0; margin: 0 0 20px; }
+  .callout.risk { border-left-color: var(--red); background: rgba(239,107,107,.07); }
+  .callout.good { border-left-color: var(--green); background: rgba(78,201,160,.07); }
+  .callout p:last-child { margin-bottom: 0; }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 0 20px; }
+  @media (max-width: 780px) { .cards { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 20px;
+  }
+  .card .kind {
+    font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    display: inline-block; margin-bottom: 10px; padding: 3px 9px; border-radius: 5px;
+  }
+  .card.at .kind { background: rgba(56,189,176,.16); color: var(--teal); }
+  .card.past .kind { background: rgba(239,107,107,.16); color: var(--red); }
+  .card.away .kind { background: rgba(157,139,245,.16); color: var(--violet); }
+  .card p { font-size: 15.5px; color: var(--ink-dim); margin-bottom: 0; }
+
+  table { width: 100%; border-collapse: collapse; margin: 0 0 14px; font-size: 15.5px; }
+  th, td { text-align: left; padding: 13px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--ink-faint); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
+  tbody tr:last-child td { border-bottom: none; }
+  .yes { color: var(--green); font-weight: 600; }
+  .no { color: var(--ink-faint); }
+  .partial { color: var(--amber); font-weight: 600; }
+
+  figure { margin: 0 0 18px; }
+  figcaption { font-size: 13.5px; color: var(--ink-faint); margin-top: 12px; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+
+  .slider-row { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-bottom: 22px; }
+  @media (max-width: 680px) { .slider-row { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 13.5px; color: var(--ink-dim); margin-bottom: 8px; font-weight: 600; }
+  label b { color: var(--amber); font-size: 17px; margin-left: 6px; }
+  input[type="range"] {
+    width: 100%; appearance: none; height: 6px; border-radius: 3px;
+    background: var(--panel-2); outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--amber); border: 3px solid #0e1116; cursor: pointer;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--amber); border: 3px solid #0e1116; cursor: pointer;
+  }
+  input[type="range"]:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; }
+
+  .bar { display: flex; height: 46px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #0b0f14; }
+  .bar div { display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; color: #0e1116; transition: width .28s ease; overflow: hidden; white-space: nowrap; }
+  .bar .seg-ahead { background: var(--amber); }
+  .bar .seg-ours { background: var(--green); color: #062018; }
+  .bar .seg-rest { background: #232c38; color: var(--ink-faint); }
+
+  .readout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+  @media (max-width: 680px) { .readout { grid-template-columns: 1fr; } }
+  .readout div { background: var(--panel-2); border-radius: 10px; padding: 12px 14px; }
+  .readout .v { display: block; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+  .readout .l { font-size: 12px; color: var(--ink-faint); }
+  .readout .a .v { color: var(--amber); }
+  .readout .b .v { color: var(--green); }
+  .readout .c .v { color: var(--ink-dim); }
+
+  .legend { display: flex; gap: 20px; flex-wrap: wrap; font-size: 13px; color: var(--ink-dim); margin-top: 12px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; }
+
+  .seg-control { display: inline-flex; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin-bottom: 20px; gap: 4px; }
+  .seg-control button {
+    background: transparent; color: var(--ink-dim); border: 0;
+    padding: 9px 20px; border-radius: 999px; cursor: pointer;
+    font-size: 14px; font-weight: 650; font-family: inherit;
+  }
+  .seg-control button[aria-pressed="true"] { background: var(--amber); color: #12160c; }
+  .seg-control button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .swap[hidden] { display: none; }
+
+  .rank { list-style: none; padding: 0; margin: 0; counter-reset: r; }
+  .rank li { position: relative; padding: 16px 0 16px 46px; border-bottom: 1px solid var(--line); }
+  .rank li:last-child { border-bottom: none; }
+  .rank li::before {
+    counter-increment: r; content: counter(r);
+    position: absolute; left: 0; top: 15px;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--panel-2); border: 1px solid var(--line);
+    display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--amber);
+  }
+  .rank .t { font-weight: 650; display: block; margin-bottom: 3px; }
+  .rank .d { color: var(--ink-dim); font-size: 15px; display: block; margin-bottom: 10px; }
+  .meter { height: 7px; border-radius: 4px; background: #232c38; overflow: hidden; max-width: 320px; }
+  .meter i { display: block; height: 100%; border-radius: 4px; }
+  .meter .h { background: var(--red); width: 96%; }
+  .meter .m { background: var(--amber); width: 58%; }
+  .meter .l { background: var(--teal); width: 26%; }
+
+  .summary { background: linear-gradient(160deg, #1a212b, #141a22); border: 1px solid var(--line); border-radius: 16px; padding: 26px 28px; }
+  .summary p:last-child { margin-bottom: 0; }
+
+  footer { margin-top: 64px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: 13.5px; }
+  footer p { max-width: 70ch; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Practice simulator · plain English</p>
+  <h1>Would our order have been filled?</h1>
+  <p class="lede">Our profit tests depend on one question. If our order had been resting in a real market, would anyone have traded with us? This page explains the rule that answers it, and where the rule is too generous.</p>
+</header>
+
+<h2><span class="n">01</span> The question we ask</h2>
+<p>We record a real market once. That recording holds every price change and every trade, exactly as it happened.</p>
+<p>Each recorded trade states its price and its size. So we always know how many shares changed hands, and at what price.</p>
+<p>Later we ask a different question. We put our rules into that recording and see what would have happened.</p>
+<p>Both sides of the test read the same recording. That is what makes the comparison between them fair.</p>
+<p>The answer to "would we be filled" carries every profit number we report. So the rule deserves a plain explanation.</p>
+
+<h2><span class="n">02</span> The line at the counter</h2>
+<p class="subtitle">Our order joins the back of a line.</p>
+<p>Picture a busy ticket counter. People are already waiting. Our order stands behind them.</p>
+<p>The counter serves the front of the line first. We are served only when the serving reaches us.</p>
+<p>Two things decide our turn: how many people stand ahead of us, and how big the arriving order is.</p>
+
+<div class="panel">
+  <div class="slider-row">
+    <div>
+      <label for="ahead">People ahead of you <b id="aheadVal">12</b></label>
+      <input type="range" id="ahead" min="0" max="45" step="1" value="12">
+    </div>
+    <div>
+      <label for="size">Size of the arriving order <b id="sizeVal">30</b></label>
+      <input type="range" id="size" min="0" max="70" step="1" value="30">
+    </div>
+  </div>
+
+  <div class="bar" id="fillBar" role="img" aria-label="Where the arriving order goes">
+    <div class="seg-ahead" id="segAhead"></div>
+    <div class="seg-ours" id="segOurs"></div>
+    <div class="seg-rest" id="segRest"></div>
+  </div>
+  <p id="barDesc" class="muted" style="font-size:13.5px;margin-top:12px;margin-bottom:0;">Drag either slider. The bar shows where the arriving order goes.</p>
+
+  <div class="readout">
+    <div class="a"><span class="v" id="outAhead">0</span><span class="l">shares used up by the line</span></div>
+    <div class="b"><span class="v" id="outOurs">0</span><span class="l">shares that reach you</span></div>
+    <div class="c"><span class="v" id="outRest">0</span><span class="l">shares for people behind you</span></div>
+  </div>
+
+  <div class="legend">
+    <span><i style="background:var(--amber)"></i>The line ahead of you</span>
+    <span><i style="background:var(--green)"></i>Your order</span>
+    <span><i style="background:#232c38"></i>Everyone behind you</span>
+  </div>
+</div>
+<p class="muted" style="font-size:14px">Your order is 20 shares in this test. That is the real size the strategy quotes.</p>
+
+<h2><span class="n">03</span> Three things can happen</h2>
+<div class="cards">
+  <div class="card at">
+    <span class="kind">At our price</span>
+    <h3>Someone trades at the price we offered</h3>
+    <p>They join the line. Only the part of their order that is bigger than the line ahead of us reaches us. A small order leaves us waiting.</p>
+  </div>
+  <div class="card past">
+    <span class="kind">Past our price</span>
+    <h3>Someone trades below the price we offered</h3>
+    <p>We are filled at once, up to our size. The line ahead is skipped, and that part is fair. A sale below our price proves our own price level was clear.</p>
+  </div>
+  <div class="card away">
+    <span class="kind">Other side</span>
+    <h3>Someone trades away from us</h3>
+    <p>Nothing happens. A buyer who wants to buy does not touch our offer to buy. They stand in a different line.</p>
+  </div>
+</div>
+
+<h2><span class="n">04</span> When we cannot see the line</h2>
+<p>The recording does not always show how many people are ahead of us. The rule treats that honestly.</p>
+<table>
+  <thead>
+    <tr>
+      <th style="width:38%">What we knew when we joined</th>
+      <th>If someone trades at our price</th>
+      <th>If someone trades past our price</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>We saw a line of 12 people</td>
+      <td class="partial">Only the surplus beyond 12 reaches us</td>
+      <td class="yes">Filled in full</td>
+    </tr>
+    <tr>
+      <td>We saw that nobody was waiting</td>
+      <td class="yes">Filled in full</td>
+      <td class="yes">Filled in full</td>
+    </tr>
+    <tr>
+      <td>The line was out of sight</td>
+      <td class="no">Nothing</td>
+      <td class="yes">Filled in full</td>
+    </tr>
+    <tr>
+      <td>No market data had arrived yet</td>
+      <td class="no">Nothing</td>
+      <td class="no">Nothing</td>
+    </tr>
+  </tbody>
+</table>
+<p>If we cannot see the line, we do not claim a place at the front. We wait for a trade that goes past us instead.</p>
+<div class="callout good">
+  <p>This rule protects the test. It stops the model from handing us fills that a crowded line would have blocked.</p>
+</div>
+
+<h2><span class="n">05</span> Two settings</h2>
+<p>The line can shrink for two different reasons. The setting decides which reasons are allowed to move us forward.</p>
+
+<div class="seg-control" role="group" aria-label="Choose the setting">
+  <button id="btnCautious" aria-pressed="true">Cautious · used in our test</button>
+  <button id="btnGenerous" aria-pressed="false">Generous · not used</button>
+</div>
+
+<div class="panel swap" id="demoCautious">
+  <h3>Cautious</h3>
+  <p>You move forward only when someone actually trades at your price.</p>
+  <figure>
+    <svg viewBox="0 0 640 120" role="img" aria-label="Five people ahead of our order. Three of them leave the line. Our order stays where it is.">
+      <g fill="#3a4658">
+        <circle cx="60" cy="44" r="11"/><circle cx="110" cy="44" r="11"/><circle cx="160" cy="44" r="11"/>
+      </g>
+      <g fill="#232c38">
+        <circle cx="210" cy="44" r="11" stroke="#3a4658" stroke-dasharray="3 3" stroke-width="1.5" fill="none"/>
+        <circle cx="260" cy="44" r="11" stroke="#3a4658" stroke-dasharray="3 3" stroke-width="1.5" fill="none"/>
+        <circle cx="310" cy="44" r="11" stroke="#3a4658" stroke-dasharray="3 3" stroke-width="1.5" fill="none"/>
+      </g>
+      <circle cx="500" cy="44" r="14" fill="#4ec9a0"/>
+      <text x="500" y="49" text-anchor="middle" font-size="12" font-weight="700" fill="#062018">us</text>
+      <text x="60" y="92" font-size="12" fill="#78859a">3 people leave the line (they cancel)</text>
+      <text x="500" y="92" text-anchor="middle" font-size="12" fill="#f0b429">you do not move</text>
+      <line x1="30" y1="70" x2="600" y2="70" stroke="#2b3542" stroke-width="1"/>
+    </svg>
+    <figcaption>Cancellations and book changes do not move us forward. Only real trades do.</figcaption>
+  </figure>
+</div>
+
+<div class="panel swap" id="demoGenerous" hidden>
+  <h3>Generous</h3>
+  <p>You move forward every time someone ahead of you leaves, even when nobody trades.</p>
+  <figure>
+    <svg viewBox="0 0 640 120" role="img" aria-label="Five people ahead of our order. Three of them leave, and our order moves forward to second place.">
+      <g fill="#3a4658">
+        <circle cx="60" cy="44" r="11"/><circle cx="110" cy="44" r="11"/>
+      </g>
+      <circle cx="220" cy="44" r="14" fill="#4ec9a0"/>
+      <text x="220" y="49" text-anchor="middle" font-size="12" font-weight="700" fill="#062018">us</text>
+      <text x="60" y="92" font-size="12" fill="#78859a">3 people leave the line (they cancel)</text>
+      <text x="220" y="92" text-anchor="middle" font-size="12" fill="#ef6b6b">you jump forward for free</text>
+      <line x1="30" y1="70" x2="600" y2="70" stroke="#2b3542" stroke-width="1"/>
+    </svg>
+    <figcaption>Free promotion with no trade. That is why we do not use it.</figcaption>
+  </figure>
+</div>
+
+<p>We run the cautious setting. It produces fewer fills. It also asks less of the recording, so its fills are easier to defend.</p>
+
+<h2><span class="n">06</span> Where the model is too kind</h2>
+<p class="subtitle">Our fills leave no trace. That error runs against us, not for us.</p>
+<p>Here is the story in one example. Our order offers to buy at 45 cents.</p>
+<p>The recording shows someone selling at 44 cents. In a real market our 45-cent order would have been hit first.</p>
+<p>The 44-cent sale could not have happened while our order was resting there. Our order would have absorbed it.</p>
+<p>The model ignores that. It fills us at 45 cents, and it leaves the rest of the recording untouched.</p>
+
+<div class="callout risk">
+  <p><strong>One gift, not three.</strong> Our fill leaves no trace in the recording. The sale is counted as if it never met us.</p>
+</div>
+
+<p>Two charges against the model do not survive a check.</p>
+<p><strong>We were not given a place we lacked.</strong> Our bid sat quoted at 45 cents. A sale at 44 cents proves nothing was still resting at 45 when it printed. So our bid was the only thing at that price, and a real seller would have hit it first. The fill is ours.</p>
+<p><strong>We were not given more size than the sale.</strong> Each recorded sale states its own size, and we get the smaller of our own shares and that size. The size does the work, and no sweep is needed. A sale at 44 cents means a seller accepted 44 cents. A bid of ours at 45 was worth more to that seller, so it would have been hit first, for up to the shares that sale carried.</p>
+<p>One charge looked like it survived. It does not.</p>
+<p>The charge: our fill takes shares from the market, and the recording keeps them. Later ticks would show less depth than the recording shows.</p>
+<p>That part is true. The recording is one fixed history, and our fill sits inside it.</p>
+<p>The real question is what the model does with that leftover depth. Nothing. It never turns it into an easier fill.</p>
+<p>A resting order carries a count of the shares in front of it. A later book update can only lower that count. It can never raise it.</p>
+<p>Once a price trades through us, that count is already zero. No later depth can move us up the line.</p>
+<p>A new order takes its starting count from the recorded depth. Shares we already took make that line longer, not shorter. The order waits longer, and it fills less.</p>
+<p>So the shares we took cannot come back as a second fill. The error points against us, and it is small.</p>
+
+<p>Two smaller charges remain, and neither is large.</p>
+<ol class="rank">
+  <li>
+    <span class="t">Counting a sale in full when part of it would have been ours</span>
+    <span class="d">On a sale at our own price, the print is treated as free volume for us. Part of it would have been our own shares.</span>
+    <div class="meter"><i class="m"></i></div>
+  </li>
+  <li>
+    <span class="t">Never letting the line grow</span>
+    <span class="d">New arrivals ahead of us are ignored, so they can never push us back.</span>
+    <div class="meter"><i class="l"></i></div>
+  </li>
+</ol>
+
+<h2><span class="n">07</span> What this means for the comparison</h2>
+<p>Both rules are tested on the same recording. Both face the same weaknesses.</p>
+<p>That is what makes the comparison between them useful. The weaknesses hit both sides.</p>
+<p>They do not cancel exactly. The new rule holds back in risky moments, so it rests orders less often.</p>
+<p>Fewer resting orders means fewer fills of every kind. Whether the extra fills help or hurt is not measured.</p>
+<div class="callout">
+  <p><strong>So the direction of the bias is open.</strong> Read the measured gain as less certain than the raw number suggests. It is not yet a ceiling, and not yet a floor.</p>
+</div>
+<p>This is a judgment from the mechanics, not a measured correction. We have not measured the size or the sign of the error. The honest position: the model tells us which rule behaves better on the same recording. It does not tell us how much money either rule will make.</p>
+
+<h2><span class="n">08</span> One small flaw we found</h2>
+<p>During a fast price move, two of our orders can rest at different prices for a moment.</p>
+<p>The model serves them in the order they were placed. A real market serves the best price first.</p>
+<p>A trade can therefore fill our older, worse-priced order before our newer, better one.</p>
+<div class="callout">
+  <p>We have not fixed it. A fix would change the test and invalidate the windows we have already collected. It is recorded for the project owner and needs a fresh test if it is ever fixed.</p>
+</div>
+
+<h2><span class="n">09</span> In one paragraph</h2>
+<div class="summary">
+  <p>We record a real market once. Our simulator then asks whether a resting order would have been filled. It uses a line: you join the back, and only the surplus of an arriving trade reaches you.</p>
+  <p>If the market trades past your price, the model fills you and assumes your order was invisible.</p>
+  <p>That fill is fair. A sale below your price proves nothing was left at your price.</p>
+  <p>Our fill leaves no trace, so the recording keeps the shares we took. The model never spends them a second time in our favour.</p>
+  <p>Two smaller openings remain. The line in front of us never grows with new arrivals. And merged cash is credited before it settles.</p>
+  <p>The comparison between two rules stays useful, because both face the same rules. The absolute profit stays uncertain, in both directions.</p>
+</div>
+
+<footer>
+  <p>Built from the simulation code in this repository. No product code was changed to produce this page.</p>
+  <p>This page explains mechanics. It contains no result and no recommendation. Profit figures from the practice simulator are estimates under the assumptions described above.</p>
+</footer>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var OUR_SIZE = 20;
+  var bar = document.getElementById("fillBar");
+  var aheadEl = document.getElementById("ahead");
+  var sizeEl = document.getElementById("size");
+  var aheadVal = document.getElementById("aheadVal");
+  var sizeVal = document.getElementById("sizeVal");
+  var segAhead = document.getElementById("segAhead");
+  var segOurs = document.getElementById("segOurs");
+  var segRest = document.getElementById("segRest");
+  var outAhead = document.getElementById("outAhead");
+  var outOurs = document.getElementById("outOurs");
+  var outRest = document.getElementById("outRest");
+
+  function render() {
+    var ahead = Number(aheadEl.value);
+    var size = Number(sizeEl.value);
+
+    aheadVal.textContent = String(ahead);
+    sizeVal.textContent = String(size);
+
+    if (size === 0) {
+      segAhead.style.width = "0%";
+      segOurs.style.width = "0%";
+      segRest.style.width = "100%";
+      segAhead.textContent = "";
+      segOurs.textContent = "";
+      segRest.textContent = "no order arrived";
+      outAhead.textContent = "0";
+      outOurs.textContent = "0";
+      outRest.textContent = "0";
+      bar.setAttribute("aria-label", "No order arrived.");
+      return;
+    }
+
+    var used = Math.min(ahead, size);
+    var reach = Math.max(0, Math.min(size - ahead, OUR_SIZE));
+    var rest = size - used - reach;
+
+    var pctUsed = (used / size) * 100;
+    var pctReach = (reach / size) * 100;
+    var pctRest = (rest / size) * 100;
+
+    segAhead.style.width = pctUsed + "%";
+    segOurs.style.width = pctReach + "%";
+    segRest.style.width = pctRest + "%";
+
+    segAhead.textContent = pctUsed > 14 ? used + " ahead" : "";
+    segOurs.textContent = pctReach > 14 ? reach + " to you" : "";
+    segRest.textContent = pctRest > 20 ? rest + " behind" : "";
+
+    outAhead.textContent = String(used);
+    outOurs.textContent = String(reach);
+    outRest.textContent = String(rest);
+
+    bar.setAttribute(
+      "aria-label",
+      used + " shares used up by the line, " + reach + " shares reach your order, " + rest + " shares for people behind you."
+    );
+  }
+
+  aheadEl.addEventListener("input", render);
+  sizeEl.addEventListener("input", render);
+
+  var btnCautious = document.getElementById("btnCautious");
+  var btnGenerous = document.getElementById("btnGenerous");
+  var demoCautious = document.getElementById("demoCautious");
+  var demoGenerous = document.getElementById("demoGenerous");
+
+  function select(which) {
+    var cautious = which === "cautious";
+    btnCautious.setAttribute("aria-pressed", String(cautious));
+    btnGenerous.setAttribute("aria-pressed", String(!cautious));
+    demoCautious.hidden = !cautious;
+    demoGenerous.hidden = cautious;
+  }
+
+  btnCautious.addEventListener("click", function () { select("cautious"); });
+  btnGenerous.addEventListener("click", function () { select("generous"); });
+
+  render();
+})();
+</script>
+</body>
+</html>
