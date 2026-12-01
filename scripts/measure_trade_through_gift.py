@@ -42,31 +42,6 @@ def load_fills(campaign_dir: str) -> list[dict]:
         return json.load(handle)
 
 
-def window_bounds(campaign_dir: str) -> dict[str, list[tuple[int, int, str]]]:
-    """capture -> [(start_ms, end_ms, slug)] sorted by start."""
-    path = os.path.join(campaign_dir, "analysis", "windows_paired.json")
-    with open(path, "r", encoding="utf-8") as handle:
-        windows = json.load(handle)
-    out: dict[str, dict[str, int]] = collections.defaultdict(dict)
-    for win in windows:
-        slug = win.get("market_slug") or ""
-        start = window_start_from_slug(slug)
-        if start is None:
-            continue
-        out[win["capture"]][slug] = start
-    return {
-        cap: sorted(((s, s + WINDOW_MS, slug) for slug, s in slugs.items()))
-        for cap, slugs in out.items()
-    }
-
-
-def window_for_ts(bounds: list[tuple[int, int, str]], ts_ms: int) -> str | None:
-    for start, end, slug in bounds:
-        if start <= ts_ms < end:
-            return slug
-    return None
-
-
 def read_anchor(path: str) -> tuple[int, int]:
     """Replay anchors the sim clock on the first envelope: (ts_unix_ms, mono_ns)."""
     with open(path, "rb") as handle:
@@ -113,9 +88,7 @@ def scan_prints(path: str) -> list[tuple[str, str, int, int, int, int]]:
 
 
 def measure_capture(
-    capture: str,
     fills: list[dict],
-    bounds: list[tuple[int, int, str]],
     prints: list[tuple[str, str, int, int, int, int]],
 ) -> dict:
     # index: (outcome, side, price) -> sorted ts list
@@ -207,7 +180,6 @@ def main() -> int:
 
     campaign_dir = args.campaign_dir
     fills = load_fills(campaign_dir)
-    bounds = window_bounds(campaign_dir)
 
     per_capture_fills: dict[str, list[dict]] = collections.defaultdict(list)
     for fill in fills:
@@ -234,9 +206,7 @@ def main() -> int:
         prints = scan_prints(path)
         elapsed = time.time() - t0
         bytes_read += size
-        counts = measure_capture(
-            capture, per_capture_fills.get(capture, []), bounds.get(capture, []), prints
-        )
+        counts = measure_capture(per_capture_fills.get(capture, []), prints)
         counts["prints"] = len(prints)
         counts["bytes"] = size
         counts["seconds"] = round(elapsed, 2)

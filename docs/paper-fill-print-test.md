@@ -19,11 +19,11 @@ It does not measure the size of any bias. It measures whether the level existed 
 | Campaign | `fwd-20261128-cand_b_v1` |
 | Captures scanned | `22` |
 | Capture files in `raw/` | `26` |
-| Paired windows | `315` |
+| Paired windows | `315` — campaign sample only. The test does not read `windows_paired.json`. |
 | Window length | `300,000` ms |
-| Inputs | `<campaign>/analysis/fills.json`, `<campaign>/analysis/windows_paired.json`, `<campaign>/raw/<capture>.jsonl` |
+| Inputs | `<campaign>/analysis/fills.json`, `<campaign>/raw/<capture>.jsonl` |
 | Data read | `22.75` GiB |
-| Wall time | `49.0` s |
+| Wall time | `49`–`55` s across two full runs |
 
 The campaign directory sits outside this repository, in the forward-testing worktree. Captures are read only and are not committed.
 
