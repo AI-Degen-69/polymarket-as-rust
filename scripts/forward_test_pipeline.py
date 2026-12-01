@@ -711,6 +711,12 @@ def truncate_capture_to_retained_windows(
 
     Per-feed `clob_stats`/`binance_stats` counters stay session-wide because they
     cannot be recomputed from the raw JSONL.
+
+    The rewritten summary carries a `truncation` block with the excluded window
+    reasons, the source window counts, and the source session's feed-health
+    counters. Without it a promoted partial capture reads as a pristine capture,
+    because health rows inside excluded spans are gone. `verify_capture_file`
+    surfaces that block as top-level metadata.
     """
     if not retained_records:
         raise PipelineError("Refusing to truncate a capture with zero retained windows")
@@ -813,6 +819,25 @@ def truncate_capture_to_retained_windows(
                 copy["window_index"] = pos + 1
                 renumbered.append(copy)
 
+            stats: dict[str, Any] = {
+                "accepted_windows": retained_count,
+                "excluded_windows": len(excluded),
+                "excluded_window_slugs": excluded_slugs,
+                "excluded_window_reasons": dict(excluded_reasons or {}),
+                "retained_ranges": ranges,
+                "dropped_events": dropped_events,
+                "dropped_health_counts": dropped_health,
+                "kept_ready_feeds": sorted(kept_ready_feeds),
+                "settlement_marker_kept": marker_kept,
+                "source_requested_windows": original_summary.get("requested_windows"),
+                "source_observed_windows": original_summary.get("observed_windows"),
+                "source_completed_windows": original_summary.get("completed_windows"),
+                "source_incomplete_windows": original_summary.get("incomplete_windows"),
+                "source_shutdown_reason": original_summary.get("shutdown_reason"),
+                "source_feed_health": dict(original_summary.get("health") or {}),
+                "stats_note": "clob_stats/binance_stats counters remain session-wide; not recomputed",
+            }
+
             new_summary = dict(original_summary)
             new_summary["requested_windows"] = retained_count
             new_summary["observed_windows"] = retained_count
@@ -821,6 +846,7 @@ def truncate_capture_to_retained_windows(
             new_summary["shutdown_reason"] = "completed_requested_windows"
             new_summary["windows"] = renumbered
             new_summary["health"] = health
+            new_summary["truncation"] = stats
 
             tail_ts_ms = int(last_kept["ts_unix_ms"]) if last_kept else 0
             tail_mono_ns = (int(last_kept["mono_ns"]) if last_kept else 0) + 1
@@ -839,18 +865,8 @@ def truncate_capture_to_retained_windows(
         dest_path.unlink(missing_ok=True)
         raise
 
-    return {
-        "accepted_windows": retained_count,
-        "excluded_windows": len(excluded),
-        "excluded_window_slugs": excluded_slugs,
-        "excluded_window_reasons": dict(excluded_reasons or {}),
-        "retained_ranges": ranges,
-        "dropped_events": dropped_events,
-        "dropped_health_counts": dropped_health,
-        "kept_ready_feeds": sorted(kept_ready_feeds),
-        "settlement_marker_kept": marker_kept,
-        "stats_note": "clob_stats/binance_stats counters remain session-wide; not recomputed",
-    }
+    return stats
+
 
 def verify_capture_file(
     capture_path: Path,
@@ -1069,7 +1085,13 @@ def verify_capture_file(
     integrity_ok = not hard_issues
     issues = hard_issues + truncation_issues
 
-    return {
+    truncation_provenance: dict[str, Any] | None = None
+    if isinstance(feeds_summary, dict):
+        block = feeds_summary.get("truncation")
+        if isinstance(block, dict):
+            truncation_provenance = dict(block)
+
+    metadata: dict[str, Any] = {
         "schema_version": 1,
         "capture_id": resolved.stem,
         "capture_path": str(resolved),
@@ -1125,6 +1147,19 @@ def verify_capture_file(
         "integrity_ok": integrity_ok,
         "issues": issues,
     }
+    if truncation_provenance is not None:
+        metadata["truncation"] = truncation_provenance
+        if not metadata["excluded_window_reasons"]:
+            metadata["excluded_window_reasons"] = {
+                str(slug): str(reason)
+                for slug, reason in (
+                    truncation_provenance.get("excluded_window_reasons") or {}
+                ).items()
+            }
+        source_health = truncation_provenance.get("source_feed_health")
+        if isinstance(source_health, dict):
+            metadata["source_feed_health"] = dict(source_health)
+    return metadata
 
 
 def compare_paired_manifests(baseline: dict[str, Any], candidate: dict[str, Any]) -> list[str]:
