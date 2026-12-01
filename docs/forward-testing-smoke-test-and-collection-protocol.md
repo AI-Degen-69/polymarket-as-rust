@@ -362,7 +362,7 @@ When invoked with `record --experiment-id fwd-20261127-cand_b_v1 --windows 15 --
 
 - **One 4 × 15 batch:** `60` complete windows (`~6–10 GB` raw JSONL based on the `451.8 MB` 4-window Smoke Test), taking `~5.5 hours` wall-clock.
 - **Reaching `400–500` complete windows:** Requires **7–8 batches** (`420–480` complete windows, `~42–80 GB` raw data).
-- **Distinct UTC days (`7–10`):** `build_progress_report` counts `distinct_utc_days` from each valid capture's `utc_days` list (`window_slugs` / `market_discovered.start_ts_ms` UTC calendar dates, `lines 610-616, 1397-1404`), **not** raw elapsed wall-clock time. Running 1 batch per UTC day over 7–8 UTC days satisfies both `400–500` complete windows and `>= 7` distinct UTC days. `400–500` windows is an initial mechanism-confirmation target and does **not** prove 80% Net PnL statistical power (`1,500–3,000` windows).
+- **Distinct UTC days (`10` required for a verdict):** `build_progress_report` counts `distinct_utc_days` from each valid capture's `utc_days` list (`window_slugs` / `market_discovered.start_ts_ms` UTC calendar dates, `lines 610-616, 1397-1404`), **not** raw elapsed wall-clock time. Running 1 batch per UTC day over 7–8 UTC days reaches the `400–500` window target but covers only `7–8` dates. The verdict rule needs `10` distinct UTC dates. `400–500` windows is an initial mechanism-confirmation target and does **not** prove 80% Net PnL statistical power (`1,500–3,000` windows).
 
 ### 15.5 File & Directory Behavior and Overwrite Protection
 
