@@ -89,6 +89,23 @@ def test_single_date_is_undetermined() -> None:
     assert "distinct UTC dates" in report["verdict_reason"]
 
 
+def test_three_dates_pass_the_date_gate() -> None:
+    rows = []
+    for n, d in enumerate(DATES[:3]):
+        rows += [_row(d, i, 0.20) for i in range(134 if n < 2 else 132)]
+    report = build_report(rows, None, notional_per_window=5.09)
+    assert report["windows_used"] == 400
+    assert report["distinct_dates"] == 3
+    assert "distinct UTC dates" not in report["verdict_reason"]
+
+
+def test_two_dates_fail_the_date_gate() -> None:
+    rows = [_row(d, i, 0.20) for d in DATES[:2] for i in range(200)]
+    report = build_report(rows, None, notional_per_window=5.09)
+    assert report["verdict"] == "UNDETERMINED"
+    assert report["verdict_reason"] == "only 2 distinct UTC dates, 3 required"
+
+
 def test_short_campaign_is_undetermined() -> None:
     report = build_report(_campaign(0.20, n_per_date=10), None, notional_per_window=5.09)
     assert report["verdict"] == "UNDETERMINED"

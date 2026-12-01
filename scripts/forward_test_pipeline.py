@@ -2402,7 +2402,7 @@ def build_progress_report(
         "targets": {
             "mechanism_confirmation_min_windows": 400,
             "mechanism_confirmation_max_windows": 500,
-            "mechanism_confirmation_min_utc_days": 10,
+            "mechanism_confirmation_min_utc_days": 3,
             "full_power_windows_estimate": "1500-3000 (not proven at 400-500)",
         },
         "duplicate_shas": duplicate_shas,
@@ -2790,7 +2790,7 @@ def render_progress_markdown(report: dict[str, Any]) -> str:
         f"| Complete 5m windows | {t['complete_5m_windows']} | Valid unique captures (raw all: {t['raw_complete_5m_windows_all_recordings']}); bar: 400–500 (80% power: 1,500–3,000) |",
         f"| Incomplete windows | {t['incomplete_5m_windows']} | Excluded from realized PnL |",
         f"| Truncated captures | {t['truncated_captures']} | Retained windows from partial sessions, {t['truncated_windows_dropped']} dropped |",
-        f"| Distinct UTC days | {t['distinct_utc_days']} | Target: 10 UTC days (pre-registration) |",
+        f"| Distinct UTC days | {t['distinct_utc_days']} | Target: 3 UTC days (Amendment 5) |",
         f"| Duplicate captures | {t['duplicate_captures']} | Must be 0 |",
         f"| Overlapping window slugs | {t['overlapping_window_slugs']} | Must be 0 |",
         f"| Feed-health interruptions | {t['feed_health_interruptions']} | Stale + disconnect events |",
