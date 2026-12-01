@@ -26,6 +26,7 @@ threshold, metric, or figure.
 | `verdict.json` | The runner output for this dataset, unedited. |
 | `captures.csv` | `32` captures: `30` used, `2` rejected. Provenance and hashes per capture. |
 | `inputs.sha256` | SHA-256 of the two uncommitted verdict inputs and of every paired report and tape. |
+| `build_bundle.py` | Regenerates the two CSV files and `inputs.sha256` from the campaign artifacts. |
 | `verify_bundle.py` | Recomputes the verdict from the two CSV files and compares it with `verdict.json`. |
 
 ## 3. Result under record
@@ -79,18 +80,29 @@ Expected output ends with `RESULT: all checks passed`.
 
 Optionally pass `--campaign-dir <path>` to also re-check the report hashes in
 `captures.csv` against the campaign directory.
+Run this verifier after any rebuild in section 6.
 
 ## 6. Rebuild the bundle from the campaign
 
-Run these from the campaign worktree if the dataset changes.
+Run these from a clone with access to the campaign directory. This rebuilds the
+bundle from the raw artifacts, not from the committed CSV files.
 
 ```powershell
+cd "C:\Users\Tiger\Agents\Projects\AI Trading\polymarket-as-rust"
 $camp = "C:\Users\Tiger\.gemini\antigravity\worktrees\polymarket-as-rust\forward-campaign-fwd-20261128-cand-b-v1\logs\forward-testing\fwd-20261128-cand_b_v1"
+
 rtk python scripts\forward_window_verdict.py --windows "$camp\analysis\windows_paired.json" --campaign-dir $camp --fills "$camp\analysis\fills.json" --json docs\forward-verdict-404w\verdict.json
+
+rtk python docs\forward-verdict-404w\build_bundle.py --campaign-dir $camp
+
+rtk python docs\forward-verdict-404w\verify_bundle.py
 ```
 
-Then regenerate the CSV files from the same inputs. The CSV columns are listed
-in section 7. Do not hand-edit a row.
+`build_bundle.py` writes `windows_paired.csv`, `captures.csv` and `inputs.sha256`
+into this directory. It reads the campaign read-only.
+On the recorded dataset it reproduces the committed files byte for byte, so
+`git status` stays clean after a rebuild.
+If a row changes, the dataset changed. Do not hand-edit a row.
 
 ## 7. Column notes
 
