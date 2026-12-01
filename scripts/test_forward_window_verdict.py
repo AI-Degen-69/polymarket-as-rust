@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from forward_window_verdict import (  # noqa: E402
+    baseline_notional,
     bootstrap_mean_ci,
     build_report,
     capture_date,
@@ -53,6 +54,16 @@ def _campaign(per_window_usd: float, n_per_date: int = 40) -> list[dict]:
         for i in range(n_per_date):
             rows.append(_row(d, i, per_window_usd))
     return rows
+
+
+def test_baseline_notional_reads_run_label_not_row_order() -> None:
+    fills = [
+        {"capture": "c1", "market_slug": "m1", "run": "candidate_run1",
+         "price_micro": 900_000, "filled_shares_micro": 1_000_000},
+        {"capture": "c1", "market_slug": "m1", "run": "baseline_run1",
+         "price_micro": 500_000, "filled_shares_micro": 2_000_000},
+    ]
+    assert baseline_notional(fills) == {("c1", "m1"): 1.0}
 
 
 def test_capture_date_parses_utc_day() -> None:

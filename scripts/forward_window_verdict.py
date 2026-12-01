@@ -135,27 +135,19 @@ def capture_filter_drops(campaign: Path) -> dict:
     return {"total": total, "by_reason": dict(sorted(by_reason.items())), "captures": captures}
 
 
-def baseline_notional(windows: list[dict], fills: list[dict]) -> dict[tuple[str, str], float]:
+def baseline_notional(fills: list[dict]) -> dict[tuple[str, str], float]:
     """Baseline fill notional keyed by (capture, market_slug).
 
-    fills.json stores candidate fills first and baseline fills second for each
-    capture. The baseline count per capture comes from the window rows.
+    Reads the `run` label written by build_paired_dataset.py. That script is the
+    only place that sets fill order and arm, so no row position is used here.
     """
-    base_counts: dict[str, int] = defaultdict(int)
-    for row in windows:
-        base_counts[row["capture"]] += int(row.get("base_fills_count") or 0)
-
-    by_capture: dict[str, list[dict]] = defaultdict(list)
-    for fill in fills:
-        by_capture[fill["capture"]].append(fill)
-
     notional: dict[tuple[str, str], float] = defaultdict(float)
-    for capture, block in by_capture.items():
-        n_base = base_counts.get(capture, 0)
-        for fill in (block[-n_base:] if n_base else []):
-            price = (fill.get("price_micro") or 0) / 1e6
-            shares = (fill.get("filled_shares_micro") or 0) / 1e6
-            notional[(capture, fill["market_slug"])] += price * shares
+    for fill in fills:
+        if fill.get("run") != "baseline_run1":
+            continue
+        price = (fill.get("price_micro") or 0) / 1e6
+        shares = (fill.get("filled_shares_micro") or 0) / 1e6
+        notional[(fill["capture"], fill["market_slug"])] += price * shares
     return notional
 
 
@@ -410,7 +402,15 @@ def main(argv: list[str] | None = None) -> int:
     notional = None
     if args.fills:
         fills = json.loads(Path(args.fills).read_text(encoding="utf-8"))
-        notional = baseline_notional(windows, fills)
+        missing = sum(1 for fill in fills if not fill.get("run"))
+        if missing:
+            print(
+                f"error: {missing} of {len(fills)} fills in {args.fills} carry no run label. "
+                "Rebuild with scripts/build_paired_dataset.py.",
+                file=sys.stderr,
+            )
+            return 2
+        notional = baseline_notional(fills)
 
     rejections = capture_rejections(campaign)
     drops = capture_filter_drops(campaign)
