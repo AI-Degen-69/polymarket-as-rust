@@ -170,8 +170,8 @@ def build_dataset(campaign: Path, out: Path) -> dict:
                 "trailing_signed_flow_micro": p.get("trailing_signed_flow_micro"),
             })
 
-        # Candidate fills come first and baseline fills second. The verdict
-        # runner reads the baseline block from the tail of each capture.
+        # Candidate fills come first and baseline fills second. Every row carries
+        # its `run` label, so downstream scripts read the arm, not the position.
         for p in data["candidate_run1"]["fills"]:
             fill_rows.append({"capture": cap, "run": "candidate_run1",
                               **_fill_fields(p)})
