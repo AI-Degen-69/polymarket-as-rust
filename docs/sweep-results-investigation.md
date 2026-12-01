@@ -305,18 +305,18 @@ Window-level stats recomputed from `26-11_07-55-07Z_1runs_21caps-241w` (`241` wi
 - OOS is `5` captures: `+$1.73, -$0.40, +$1.78, +$10.75, -$12.24`. One capture is `-$12.24`, and `Cap #21`'s `-$9.00` is a mandatory flatten into a `Bk 99/-----/1` book — an event that occurred in roughly `0.4%` of windows.
 - Leave-one-capture-out retention spans `-30.7%` to `78.1%`. Dropping the single `-$9.00` window alone lifts OOS to `78%`, i.e. from `FAIL(G3)` to `PASS`. G3 needed `$6.88` of OOS net against `$1.61` actual, so the gate flipped on one tail event — the signature of an under-powered sample, not of a strategy edge.
 - The expected cost of that tail is ~`$0.036`/window at a `0.4%` event rate, against an IS edge of `$0.19`/window. The point estimate is not destroyed by the tail; the estimator is just too noisy at `351` fills.
-- Spec Filter 4 ([strategy-verification-spec.md](strategy-verification-spec.md)) already requires `>=400` fills and `>=150` windows; this sample is under the fill bar. The `20`-capture run (`336` fills) was under it too, so the `162%`/`100%` "passes" carry the same caveat.
+- Spec Filter 4 ([strategy-verification-spec.md](strategy-verification-spec.md)) already requires `>=400` windows; this sample is under that bar. The `20`-capture run (`336` fills) was under it too, so the `162%`/`100%` "passes" carry the same caveat.
 
 ### 12. What would settle it
 
-1. **Gather more captures (primary).** At ~`16.7` fills per capture, roughly `3` more captures of similar length crosses `400`, but the real requirement is OOS spread across several days and regimes — the deciding question is whether `+$0.19`/window IS survives outside the current `5` OOS captures.
+1. **Gather more captures (primary).** At ~`16.7` fills per capture, roughly `3` more captures of similar length crosses `400` fills, or `274.6` windows, but the real requirement is OOS spread across several days and regimes — the deciding question is whether `+$0.19`/window IS survives outside the current `5` OOS captures.
 2. **Do not loosen the thresholds.** G3 `>=50%` and G5 `<=30%/50%` were not what failed here; sample size was. Loosening them would convert noise into approval.
 3. **Do not re-promote from the boundary grid** until the grid is re-run on the corrected binary.
-4. **Make the gate say so.** A sweep below the fill bar must not print `APPROVED` or `FAIL(Gx)` (see §13).
+4. **Make the gate say so.** A sweep below the window bar must not print `APPROVED` or `FAIL(Gx)` (see §13).
 
 ### 13. Filter 4 enforced in the sweep runner
 
-`Evaluate-SurvivalGateRow` ([sweep-params.ps1](../scripts/sweep-params.ps1)) now takes `-TotalFills`; `Update-SurvivalVerdicts` forwards each result row's `FillsNum` (added to the config aggregation from `summary.fills_count`), and any config with fewer than `$script:MinValidationFills = 400` fills gets the verdict **`UNDERPOWERED`** instead of `APPROVED` or `FAIL(Gx)`. The per-gate cells keep their measured `PASS`/`FAIL`/`N/A` state so the sample's shape stays visible, the verdict column widened to `12` characters, and the summary prints the under-powered config count plus the bar. Callers that pass no fill count keep the previous behaviour rather than being silently reclassified. Tests: `pwsh -NoProfile -File scripts/sweep-style.tests.ps1`.
+`Evaluate-SurvivalGateRow` ([sweep-params.ps1](../scripts/sweep-params.ps1)) now takes `-TotalWindows`; `Update-SurvivalVerdicts` forwards each result row's `WindowsNum` (summed in the config aggregation from each capture's `SampleWindows`, which reads payload `windows_count` or `total_windows`), and any config with fewer than `$script:MinValidationWindows = 400` completed windows gets the verdict **`UNDERPOWERED`** instead of `APPROVED` or `FAIL(Gx)`. The per-gate cells keep their measured `PASS`/`FAIL`/`N/A` state so the sample's shape stays visible, the verdict column widened to `12` characters, and the summary prints the under-powered config count plus the bar. Callers that pass no window count keep the previous behaviour rather than being silently reclassified. Tests: `pwsh -NoProfile -File scripts/sweep-style.tests.ps1`.
 
 ### 14. Scope of this conclusion
 
