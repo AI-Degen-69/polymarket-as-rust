@@ -4,7 +4,7 @@ Entry point for everything under `docs/`. Start here instead of guessing at a fi
 
 ## Specification & verification
 
-- [strategy-verification-spec.md](strategy-verification-spec.md) — the verification standard: sweep matrix, 70/30 in-sample / out-of-sample split, survival gates G1–G6, and the 400-fill validation bar.
+- [strategy-verification-spec.md](strategy-verification-spec.md) — the verification standard: sweep matrix, 70/30 in-sample / out-of-sample split, survival gates G1–G6, and the 400-window validation bar.
 
 ## Strategy research
 
