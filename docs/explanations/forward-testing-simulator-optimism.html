@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulator optimism — why a +$8.72 edge might be an artifact</title>
+<style>
+  :root {
+    --bg: #0e1116;
+    --panel: #161b23;
+    --panel-2: #1d242e;
+    --line: #2b3542;
+    --ink: #e6ebf2;
+    --ink-dim: #9aa7b8;
+    --ink-faint: #6d7a8c;
+    --amber: #f0b429;
+    --teal: #38bdb0;
+    --violet: #9d8bf5;
+    --red: #ef6b6b;
+    --green: #4ec9a0;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 24px 96px; }
+  header { padding: 64px 0 32px; border-bottom: 1px solid var(--line); }
+  .eyebrow {
+    font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--amber); font-weight: 600; margin: 0 0 14px;
+  }
+  h1 { font-size: clamp(28px, 4.6vw, 42px); line-height: 1.15; margin: 0 0 16px; letter-spacing: -.02em; }
+  h1 span { color: var(--amber); }
+  .lede { font-size: 18px; color: var(--ink-dim); margin: 0; max-width: 60ch; }
+  h2 {
+    font-size: 13px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--ink-faint); font-weight: 700;
+    margin: 56px 0 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line);
+  }
+  h3 { font-size: 18px; margin: 28px 0 8px; }
+  p { margin: 0 0 14px; }
+  a { color: var(--teal); }
+  code, .mono { font-family: var(--mono); font-size: .87em; }
+  code { background: var(--panel-2); padding: 2px 6px; border-radius: 4px; color: #cfd8e4; }
+  pre {
+    background: #0b0f14; border: 1px solid var(--line); border-radius: 10px;
+    padding: 16px 18px; overflow-x: auto; margin: 0 0 16px;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.65;
+  }
+  pre .c { color: var(--ink-faint); }
+  pre .k { color: #c792ea; }
+  pre .n { color: #f2c98a; }
+  pre .s { color: #9ad8a0; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 22px 24px; margin: 0 0 20px;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } }
+  .callout { border-left: 3px solid var(--amber); background: rgba(240,180,41,.07); padding: 16px 20px; border-radius: 0 10px 10px 0; margin: 0 0 20px; }
+  .callout.risk { border-left-color: var(--red); background: rgba(239,107,107,.07); }
+  .callout.good { border-left-color: var(--green); background: rgba(78,201,160,.07); }
+  .callout p:last-child { margin-bottom: 0; }
+  .tag {
+    display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; padding: 3px 8px; border-radius: 5px; margin-right: 8px;
+    vertical-align: 2px;
+  }
+  .tag.verified { background: rgba(78,201,160,.16); color: var(--green); }
+  .tag.obs { background: rgba(240,180,41,.16); color: var(--amber); }
+  .tag.gap { background: rgba(239,107,107,.16); color: var(--red); }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 18px; font-size: 14.5px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--ink-faint); font-size: 12px; letter-spacing: .07em; text-transform: uppercase; font-weight: 700; }
+  td.num { font-family: var(--mono); text-align: right; white-space: nowrap; }
+  .neg { color: var(--red); }
+  .pos { color: var(--green); }
+  .steps { counter-reset: s; list-style: none; padding: 0; margin: 0 0 18px; }
+  .steps li { position: relative; padding-left: 44px; margin-bottom: 16px; }
+  .steps li::before {
+    counter-increment: s; content: counter(s);
+    position: absolute; left: 0; top: 1px;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--panel-2); border: 1px solid var(--line);
+    display: grid; place-items: center;
+    font-size: 13px; font-weight: 700; color: var(--amber);
+  }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tabs button {
+    background: var(--panel-2); color: var(--ink-dim); border: 1px solid var(--line);
+    padding: 9px 16px; border-radius: 999px; cursor: pointer;
+    font-size: 13.5px; font-weight: 600; font-family: inherit;
+  }
+  .tabs button[aria-selected="true"] { background: var(--amber); color: #12160c; border-color: var(--amber); }
+  .tabs button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .tabpanel[hidden] { display: none; }
+  figure { margin: 0 0 20px; }
+  figcaption { font-size: 13px; color: var(--ink-faint); margin-top: 10px; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  @media (max-width: 720px) { .kpi { grid-template-columns: 1fr 1fr; } }
+  .kpi div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .kpi .v { font-family: var(--mono); font-size: 20px; font-weight: 600; display: block; }
+  .kpi .l { font-size: 12px; color: var(--ink-faint); }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--ink-dim); margin-bottom: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+    html { scroll-behavior: auto; }
+  }
+  .fade { animation: fade .5s ease both; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Forward campaign · fwd-20261128-cand_b_v1</p>
+  <h1>Simulator optimism: why a <span>+$8.72</span> edge might be an artifact</h1>
+  <p class="lede">The paper simulator fills our orders against a recorded tape that never reacts to us. Both strategies get that benefit. But only the baseline sits in the book during toxic sweeps, so only the baseline collects the inflated fills. That asymmetry is what the two pre-registered checks measure.</p>
+</header>
+
+<h2>1. The short answer</h2>
+
+<p><span class="tag gap">Gap</span><strong>Item 3 is a pair of tests, not a build.</strong> Protocol §7.1 and §7.2 each name a "conservative mitigation / sensitivity check" to run "after collecting the 400–500w dataset". Neither exists in the repository. Nobody has computed them.</p>
+
+<p>Both checks exist to answer one question: <strong>how much of the candidate's advantage comes from the simulator being too generous to the baseline?</strong></p>
+
+<div class="kpi">
+  <div><span class="v pos">+$8.7227</span><span class="l">candidate − baseline, 9 captures</span></div>
+  <div><span class="v">381</span><span class="l">total fills, 205 base / 176 cand</span></div>
+  <div><span class="v">89.42%</span><span class="l">of delta from one capture</span></div>
+  <div><span class="v">0</span><span class="l">sensitivity checks run</span></div>
+</div>
+
+<h2>2. What the campaign compares</h2>
+
+<figure>
+<svg viewBox="0 0 860 210" role="img" aria-label="Two strategies sharing one recorded tape: baseline stays resting during wide spreads, candidate suppresses flat bids.">
+  <rect x="0" y="0" width="860" height="210" fill="none"/>
+  <!-- shared tape -->
+  <rect x="300" y="16" width="260" height="46" rx="8" fill="#1d242e" stroke="#2b3542"/>
+  <text x="430" y="38" text-anchor="middle" fill="#e6ebf2" font-size="13" font-weight="600">recorded market tape</text>
+  <text x="430" y="54" text-anchor="middle" fill="#6d7a8c" font-size="11">trades + L2 book, fixed forever</text>
+
+  <!-- arrows -->
+  <path d="M330 62 L200 108" stroke="#38bdb0" stroke-width="1.6" marker-end="url(#a1)"/>
+  <path d="M530 62 L660 108" stroke="#9d8bf5" stroke-width="1.6" marker-end="url(#a2)"/>
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#38bdb0"/></marker>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#9d8bf5"/></marker>
+  </defs>
+
+  <!-- baseline -->
+  <rect x="40" y="112" width="300" height="80" rx="10" fill="#141c1c" stroke="#38bdb0" stroke-opacity=".5"/>
+  <text x="60" y="136" fill="#38bdb0" font-size="13" font-weight="700">BASELINE · Config #6</text>
+  <text x="60" y="156" fill="#9aa7b8" font-size="12">rests through wide spreads ≥ $0.03</text>
+  <text x="60" y="174" fill="#9aa7b8" font-size="12">absorbs the sell sweeps</text>
+
+  <!-- candidate -->
+  <rect x="520" y="112" width="300" height="80" rx="10" fill="#181528" stroke="#9d8bf5" stroke-opacity=".5"/>
+  <text x="540" y="136" fill="#9d8bf5" font-size="13" font-weight="700">CANDIDATE · admit-cancel</text>
+  <text x="540" y="156" fill="#9aa7b8" font-size="12">suppresses or cancels flat bids</text>
+  <text x="540" y="174" fill="#9aa7b8" font-size="12">absent during the sweeps</text>
+</svg>
+<figcaption>Both replays read identical bytes. The only difference is which orders exist when a print arrives.</figcaption>
+</figure>
+
+<p>The mechanism under test is <strong>adverse selection</strong>. A resting bid at a wide spread is attractive until informed flow arrives. If the gate removes the bid exactly then, losses from those windows should fall. That is the hypothesis.</p>
+
+<h2>3. How a fill actually happens</h2>
+
+<p>All fills come from one function. This is the real branch, trimmed of the sell side and the ack plumbing.</p>
+
+<pre><code><span class="c">// crates/paper-sim/src/fifo_book.rs:522  on_public_trade_inner</span>
+<span class="k">let mut</span> trade_avail = trade_size.0;          <span class="c">// one print, shared across our orders</span>
+
+<span class="k">for</span> order <span class="k">in</span> self.orders.values_mut() {
+    <span class="k">if</span> order.queue_depth_state == QueueDepthState::Missing { <span class="k">continue</span>; }
+
+    <span class="k">if</span> trade_price.0 <span class="n">&lt;</span> order.price.0 {
+        <span class="c">// traded strictly through our bid</span>
+        <span class="k">let</span> fill_qty = order.remaining_size.0.min(trade_avail);
+        order.volume_ahead = SharesMicro::ZERO;   <span class="c">// assume we are at the front</span>
+        trade_avail = trade_avail.saturating_sub(fill_qty);
+        <span class="c">// ... emit SimFill { is_maker: true }</span>
+    } <span class="k">else if</span> trade_price.0 == order.price.0 <span class="n">&amp;&amp;</span> allow_at_price {
+        <span class="c">// traded at our price: queue depletion</span>
+        <span class="k">let</span> reachable = trade_avail.saturating_sub(order.volume_ahead.0);
+        <span class="k">let</span> fill_qty = order.remaining_size.0.min(reachable);
+        <span class="c">// ... emit SimFill { is_maker: true }</span>
+    }
+}</code></pre>
+
+<p>Two fill types follow from this. The split between them is exactly what check §7.2 asks us to report.</p>
+
+<div class="grid2">
+  <div class="panel">
+    <h3 style="margin-top:0;color:var(--teal)">At-price fill</h3>
+    <p class="mono" style="color:var(--ink-dim);font-size:13px">trade_price == order.price</p>
+    <p style="margin:0;font-size:14.5px">Print lands exactly on our price. We fill only the volume beyond <code>volume_ahead</code>. This is the honest branch. It models the queue.</p>
+  </div>
+  <div class="panel">
+    <h3 style="margin-top:0;color:var(--amber)">Trade-through fill</h3>
+    <p class="mono" style="color:var(--ink-dim);font-size:13px">trade_price &lt; order.price</p>
+    <p style="margin:0;font-size:14.5px">Print lands below our bid. We fill <code>min(remaining, trade_avail)</code> and set the queue ahead to zero. This is the branch that flatters us.</p>
+  </div>
+</div>
+
+<h2>4. Where the optimism enters</h2>
+
+<p><strong>The tape still never reacts to us.</strong> Our fill does remove shares that the recording keeps. That leftover depth cannot come back as a second fill. A resting order only loses queue, never gains it. Once a price trades through us, its queue is already zero. Shares we took therefore make a later order wait longer, not fill sooner.</p>
+
+<ol class="steps">
+  <li><strong>Trade-through assumes we are first in line.</strong> Setting <code>volume_ahead = 0</code> means no queue in front of us at a price level we never actually reached.</li>
+  <li><strong>Merged capital is credited instantly.</strong> This is the separate §7.1 limitation. <code>PaperLedger::record_fill</code> runs <code>execute_pair_merge</code> on the same tick, instead of waiting for Polygon settlement of roughly 15–30 seconds.</li>
+</ol>
+
+<div class="callout risk">
+  <p><strong>Direction of the bias is not established.</strong> Both strategies read the same fill engine. Our measurement of 1,236 trade-through fills shows that branch is price-conservative. It fills us at our own price while the tape printed a worse one.</p>
+  <p>One channel still favours us. The queue ahead of a resting order never grows, so fills arrive slightly too easily. We have not measured its size.</p>
+  <p>The candidate is designed to stay out of wide-spread toxic flow. Whether that collects more or fewer fill-engine gains is untested.</p>
+  <p>So <code>+$8.7227</code> carries a bias of unknown sign. Treat it as neither an upper bound nor a floor.</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 860 240" role="img" aria-label="Timeline: a sell sweep fills the baseline bid, while the recorded book keeps the depth that a real fill would have removed.">
+  <text x="20" y="24" fill="#6d7a8c" font-size="11" letter-spacing=".08em">T0 — PRINT ARRIVES BELOW OUR BID</text>
+  <!-- book ladder -->
+  <g font-size="12">
+    <text x="20" y="60" fill="#9aa7b8">recorded asks</text>
+    <rect x="150" y="48" width="150" height="16" rx="3" fill="#243040"/>
+    <rect x="150" y="48" width="90" height="16" rx="3" fill="#38bdb0" opacity=".28"/>
+    <text x="312" y="60" fill="#6d7a8c">depth</text>
+
+    <text x="20" y="104" fill="#e6ebf2" font-weight="600">OUR BID $0.62</text>
+    <rect x="150" y="92" width="150" height="18" rx="3" fill="#1d242e" stroke="#f0b429"/>
+    <text x="312" y="105" fill="#f0b429">resting, 20 shares</text>
+
+    <text x="20" y="148" fill="#9aa7b8">recorded bids</text>
+    <rect x="150" y="136" width="150" height="16" rx="3" fill="#243040"/>
+    <rect x="150" y="136" width="120" height="16" rx="3" fill="#38bdb0" opacity=".2"/>
+  </g>
+  <path d="M470 100 L560 100" stroke="#ef6b6b" stroke-width="2" marker-end="url(#a3)"/>
+  <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#ef6b6b"/></marker></defs>
+  <text x="472" y="90" fill="#ef6b6b" font-size="11" font-weight="600">sell sweep @ $0.58</text>
+
+  <g font-size="12">
+    <text x="580" y="60" fill="#4ec9a0" font-weight="600">simulator</text>
+    <text x="580" y="80" fill="#9aa7b8">fills 20 shares</text>
+    <text x="580" y="98" fill="#9aa7b8">tape unchanged</text>
+    <text x="580" y="116" fill="#9aa7b8">next tick still shows</text>
+    <text x="580" y="134" fill="#9aa7b8">the same depth</text>
+
+    <text x="580" y="172" fill="#9aa7b8" font-weight="600">real venue</text>
+    <text x="580" y="192" fill="#9aa7b8">fills 20 shares</text>
+    <text x="580" y="210" fill="#9aa7b8">we consumed depth</text>
+  </g>
+  <line x1="560" y1="150" x2="840" y2="150" stroke="#2b3542" stroke-dasharray="3 3"/>
+</svg>
+<figcaption>Illustrative ladder. The depth stays on the tape, but the model never turns it into a second fill.</figcaption>
+</figure>
+
+<h2>5. The two pre-registered checks</h2>
+
+<div class="tabs" role="tablist" aria-label="Sensitivity checks">
+  <button role="tab" id="tab-1" aria-controls="panel-1" aria-selected="true">§7.2 Trade-through split</button>
+  <button role="tab" id="tab-2" aria-controls="panel-2" aria-selected="false">§7.1 Inventory lockup</button>
+</div>
+
+<div class="tabpanel" id="panel-1" role="tabpanel" aria-labelledby="tab-1">
+  <div class="panel">
+    <p><strong>What it computes.</strong> For each side, count and value fills where <code>trade_price == order.price</code> versus <code>trade_price &lt; order.price</code>.</p>
+    <p><strong>Why it decides the question.</strong> If baseline profit and loss is dominated by trade-through fills during sweeps, then most of the delta is the simulator paying baseline for liquidity that would not have existed.</p>
+    <p style="margin-bottom:0"><strong>Second half.</strong> Replay with stricter print headroom, or with <code>base_size=10</code>. Requiring a deeper print to count as a fill removes the marginal trade-through fills and shows whether the delta survives.</p>
+  </div>
+  <table>
+    <thead><tr><th>Result</th><th>Reading</th></tr></thead>
+    <tbody>
+      <tr><td>Delta holds with at-price fills only</td><td>The mechanism is real and does not depend on simulator generosity.</td></tr>
+      <tr><td>Delta shrinks but stays positive</td><td>Real effect, smaller magnitude. Restate the estimate, do not restate the sign.</td></tr>
+      <tr><td>Delta collapses to about zero</td><td>The edge was the fill engine. The candidate has no demonstrated value.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="tabpanel" id="panel-2" role="tabpanel" aria-labelledby="tab-2" hidden>
+  <div class="panel">
+    <p><strong>What it computes.</strong> Per window, track rolling 15-second merged notional plus committed inventory. Flag every window above <code>$100</code>.</p>
+    <p><strong>Why it decides the question.</strong> The simulator credits merged capital on the same tick. Real merges wait roughly 15–30 seconds. A window that recycled capital repeatedly would be materially wrong, and its paired result cannot be trusted.</p>
+    <p style="margin-bottom:0"><strong>Second half.</strong> Re-check the flagged windows under a conservative settlement lockup, where merged capital is unavailable for a fixed delay.</p>
+  </div>
+  <table>
+    <thead><tr><th>Result</th><th>Reading</th></tr></thead>
+    <tbody>
+      <tr><td>No window exceeds $100</td><td>Capital recycling never binds. Both runs are unaffected.</td></tr>
+      <tr><td>A few windows exceed it, delta unchanged without them</td><td>Verdict stands on the remaining windows.</td></tr>
+      <tr><td>Flagged windows carry the delta</td><td>The result depends on a timing assumption that is false on chain.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>6. Why this is the highest-value item</h2>
+
+<p>Every other open task adds data. This one tests whether the data already collected means what we think it means.</p>
+
+<table>
+  <thead><tr><th>Question</th><th>Answered by</th><th>Needs</th></tr></thead>
+  <tbody>
+    <tr><td>Is the mechanism present?</td><td>400–500 windows across 7 UTC days</td><td>More recording, about Dec 4</td></tr>
+    <tr><td>Is the measured delta inflated?</td><td>§7.2 trade-through split</td><td>Existing replays only</td></tr>
+    <tr><td>Does capital timing distort it?</td><td>§7.1 inventory flag</td><td>Existing replays only</td></tr>
+    <tr><td>Is it profitable?</td><td>1,500–3,000 windows</td><td>Not planned</td></tr>
+  </tbody>
+</table>
+
+<p>The two middle rows can be computed from the 9 captures already on disk. Each capture's replay output is about 55 MB. That is one minute of reading, not weeks of recording.</p>
+
+<h2>7. The data we already have</h2>
+
+<div class="legend">
+  <span><i style="background:var(--green)"></i>candidate ahead</span>
+  <span><i style="background:var(--red)"></i>baseline ahead</span>
+  <span><i style="background:var(--ink-faint)"></i>exact tie</span>
+</div>
+
+<figure>
+<svg id="deltaChart" viewBox="0 0 860 280" role="img" aria-label="Bar chart of paired delta per capture across nine captures."></svg>
+<figcaption>Paired realized delta per capture, in dollars. Four captures are exact ties. One capture contributes 89.42% of the total.</figcaption>
+</figure>
+
+<div class="callout">
+  <p><span class="tag obs">Observation</span>These numbers are verified from the nine <code>paired_verification.json</code> files. The trade-through split behind them is <strong>not yet computed</strong>. That is the whole point of item 3.</p>
+</div>
+
+<h2>8. What would change the verdict</h2>
+
+<ul>
+  <li><strong>Split shows baseline's losses are mostly at-price fills.</strong> Then the delta is not a fill-engine artifact, and the gate is doing real work.</li>
+  <li><strong>Split shows baseline's losses are mostly trade-through.</strong> Then the delta is suspect until the stricter-headroom replay reruns it.</li>
+  <li><strong>Stricter headroom removes most fills on both sides.</strong> Then the sample cannot answer the question yet, and the honest label is underpowered, not positive.</li>
+</ul>
+
+<p>Any of those three outcomes is useful. The current state, where the check has never been run, is the only one that tells us nothing.</p>
+
+<footer>
+  <p>Sources: <code>crates/paper-sim/src/fifo_book.rs</code> (fill branches), <code>crates/paper-sim/src/accounting.rs</code> (merge credit), <code>docs/forward-testing-smoke-test-and-collection-protocol.md</code> §7.1 and §7.2, and the nine paired verification reports under <code>logs/forward-testing/fwd-20261128-cand_b_v1/reports/</code>.</p>
+  <p>Campaign snapshot 2026-11-29, 135 windows, 9 accepted captures, 2 UTC days.</p>
+</footer>
+
+</div>
+
+<script>
+(function () {
+  var data = [
+    { label: "04-22", delta: 0 },
+    { label: "05-51", delta: -574200 },
+    { label: "07-23", delta: 0 },
+    { label: "08-51", delta: 757600 },
+    { label: "13-37", delta: 0 },
+    { label: "15-25", delta: 7800000 },
+    { label: "17-02", delta: 0 },
+    { label: "20-28", delta: 862200 },
+    { label: "29-11 12-21", delta: -122900 }
+  ];
+
+  var svg = document.getElementById("deltaChart");
+  var NS = "http://www.w3.org/2000/svg";
+  var W = 860, H = 280;
+  var padL = 64, padR = 20, padT = 20, padB = 56;
+  var plotW = W - padL - padR;
+  var plotH = H - padT - padB;
+  var zeroY = padT + plotH * 0.52;
+  var maxUp = 7800000;
+  var maxDown = 600000;
+  var scaleUp = (zeroY - padT) / maxUp;
+  var scaleDown = (padT + plotH - zeroY) / maxDown;
+
+  function el(name, attrs) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) { n.setAttribute(k, attrs[k]); }
+    return n;
+  }
+
+  // gridlines
+  [0, 2000000, 4000000, 6000000, 8000000].forEach(function (v) {
+    var y = zeroY - v * scaleUp;
+    svg.appendChild(el("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "#222b36", "stroke-width": 1 }));
+    var t = el("text", { x: padL - 10, y: y + 4, fill: "#6d7a8c", "font-size": 11, "text-anchor": "end" });
+    t.textContent = v === 0 ? "$0" : "$" + (v / 1000000).toFixed(0) + "M";
+    svg.appendChild(t);
+  });
+
+  var barW = Math.min(56, (plotW / data.length) - 18);
+  var step = plotW / data.length;
+
+  data.forEach(function (d, i) {
+    var cx = padL + step * i + step / 2;
+    var h = d.delta >= 0 ? d.delta * scaleUp : Math.abs(d.delta) * scaleDown;
+    var y = d.delta >= 0 ? zeroY - h : zeroY;
+    var color = d.delta > 0 ? "#4ec9a0" : (d.delta < 0 ? "#ef6b6b" : "#6d7a8c");
+    var bar = el("rect", {
+      x: cx - barW / 2, y: d.delta === 0 ? zeroY - 2 : y,
+      width: barW, height: d.delta === 0 ? 2 : Math.max(2, h),
+      rx: 3, fill: color, opacity: 0.86
+    });
+    var title = el("title", {});
+    title.textContent = d.label + ": $" + (d.delta / 1000000).toFixed(4);
+    bar.appendChild(title);
+    svg.appendChild(bar);
+
+    var lab = el("text", {
+      x: cx, y: H - padB + 20, fill: "#9aa7b8", "font-size": 11, "text-anchor": "middle"
+    });
+    lab.textContent = d.label;
+    svg.appendChild(lab);
+
+    if (d.delta !== 0) {
+      var val = el("text", {
+        x: cx, y: d.delta > 0 ? y - 6 : y + h + 14,
+        fill: color, "font-size": 11, "font-weight": 600, "text-anchor": "middle"
+      });
+      val.textContent = "$" + (d.delta / 1000000).toFixed(2);
+      svg.appendChild(val);
+    }
+  });
+
+  svg.appendChild(el("line", {
+    x1: padL, y1: zeroY, x2: W - padR, y2: zeroY, stroke: "#3a4658", "stroke-width": 1.5
+  }));
+  var zt = el("text", { x: W - padR, y: zeroY - 8, fill: "#6d7a8c", "font-size": 11, "text-anchor": "end" });
+  zt.textContent = "zero";
+  svg.appendChild(zt);
+
+  // tabs
+  var tabs = [
+    { btn: document.getElementById("tab-1"), panel: document.getElementById("panel-1") },
+    { btn: document.getElementById("tab-2"), panel: document.getElementById("panel-2") }
+  ];
+  tabs.forEach(function (group) {
+    group.btn.addEventListener("click", function () {
+      tabs.forEach(function (g) {
+        var on = g === group;
+        g.btn.setAttribute("aria-selected", on ? "true" : "false");
+        g.panel.hidden = !on;
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>
