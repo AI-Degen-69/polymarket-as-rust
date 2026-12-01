@@ -74,6 +74,8 @@ param(
 
     [Nullable[uint64]]$BaseSize = $null,
 
+    [Nullable[double]]$BaseNotional = $null,
+
     [int]$Workers = 1,
 
     [string]$OutputDir = "",
@@ -1535,7 +1537,9 @@ if ($null -eq $MaxCombinedBidMicro) { [uint64]$MaxCombinedBidMicro = [uint64]$en
 if ([string]::IsNullOrWhiteSpace($QueueDecay)) { $QueueDecay = ([string]$simDef.queue_decay).ToLowerInvariant() }
 if ($QueueDecay -notin @("conservative", "optimistic")) { throw "Invalid QueueDecay '$QueueDecay' (expected conservative or optimistic)" }
 if ($null -eq $VMax) { [uint64]$VMax = [uint64]([Math]::Floor([double]$engDef.max_notional_per_leg_micro / 1e6)) } else { [uint64]$VMax = [uint64]$VMax }
-if ($null -eq $BaseSize) { [uint64]$BaseSize = [uint64]([Math]::Floor([double]$engDef.base_order_size_shares / 1e6)) } else { [uint64]$BaseSize = [uint64]$BaseSize }
+if ($null -eq $BaseNotional) { [double]$BaseNotional = [double]$engDef.base_order_notional_micro / 1e6 } else { [double]$BaseNotional = [double]$BaseNotional }
+if ($null -eq $BaseSize) { [uint64]$BaseSize = 0 } else { [uint64]$BaseSize = [uint64]$BaseSize }
+$NominalBaseShares = if ($BaseSize -gt 0) { [uint64]$BaseSize } else { [uint64]([Math]::Floor([double]$BaseNotional / 0.5)) }
 $parsedGammas = @($Gammas | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' } | ForEach-Object {
     [double]::Parse($_, $inv)
 })
@@ -2039,6 +2043,7 @@ try {
     }
     $manifest = [ordered]@{
         base_size     = [int]$BaseSize
+        base_notional = [double]$BaseNotional
         v_max         = [double]$VMax
         queue_decay   = [string]$QueueDecay
         capture_stems = @($captures | ForEach-Object { [string]$_.Stem })
@@ -2166,7 +2171,7 @@ try {
             if ($null -eq $minCt -or $fi.CreationTime -lt $minCt) { $minCt = $fi.CreationTime }
             if ($null -eq $maxWt -or $fi.LastWriteTime -gt $maxWt) { $maxWt = $fi.LastWriteTime }
 
-            $parsedCap = Read-CaptureJsonlMetrics -OutJsonl $outJsonl -Cap $cap -CapIdx $capIdx -BaseSize $BaseSize -MaxCombinedBidMicro $MaxCombinedBidMicro -WinColW $winColW -TblSep $tblSep -Culture $inv
+            $parsedCap = Read-CaptureJsonlMetrics -OutJsonl $outJsonl -Cap $cap -CapIdx $capIdx -BaseSize $NominalBaseShares -MaxCombinedBidMicro $MaxCombinedBidMicro -WinColW $winColW -TblSep $tblSep -Culture $inv
             Write-HostHud $parsedCap.RowText
             $capRuns.Add($parsedCap.CapRun)
         }
@@ -2214,6 +2219,7 @@ try {
                         "--input", $cap.Path,
                         "--v-max", ([uint64]$VMax).ToString($inv),
                         "--base-size", ([uint64]$BaseSize).ToString($inv),
+                        "--base-notional-usd", ([double]$BaseNotional).ToString($inv),
                         "--queue-decay", $QueueDecay,
                         "--gamma", $spec.GammaStr,
                         "--include-variance-spread", $spec.VarStr,
@@ -2235,7 +2241,7 @@ try {
                     )
 
                     Invoke-CaptureReplayProcess -BinPath $binPath -CliArgs $cliArgs -EnvOverrides $spec.EnvOverrides -OutLog $outLog -WorkingDirectory $repoRoot -Label ("{0}/{1}" -f $cap.Stem, $spec.Stem)
-                    $parsedCap = Read-CaptureJsonlMetrics -OutJsonl $outJsonl -Cap $cap -CapIdx $capIdx -BaseSize $BaseSize -MaxCombinedBidMicro $MaxCombinedBidMicro -WinColW $winColW -TblSep $tblSep -Culture $inv
+                    $parsedCap = Read-CaptureJsonlMetrics -OutJsonl $outJsonl -Cap $cap -CapIdx $capIdx -BaseSize $NominalBaseShares -MaxCombinedBidMicro $MaxCombinedBidMicro -WinColW $winColW -TblSep $tblSep -Culture $inv
                     Write-HostHud $parsedCap.RowText
                     $capRuns.Add($parsedCap.CapRun)
                 }
@@ -2294,6 +2300,8 @@ try {
                 $wWinColW = $using:winColW
                 $wVMax = [uint64]$using:VMax
                 $wBaseSize = [uint64]$using:BaseSize
+                $wBaseNotional = [double]$using:BaseNotional
+                $wNominalBase = if ($wBaseSize -gt 0) { $wBaseSize } else { [uint64]([Math]::Floor($wBaseNotional / 0.5)) }
                 $wQueueDecay = $using:QueueDecay
                 $wMaxBidMicro = [uint64]$using:MaxCombinedBidMicro
                 $wBinPath = $using:binPath
@@ -2332,6 +2340,7 @@ try {
                         "--input", $cap.Path,
                         "--v-max", $wVMax.ToString($wInv),
                         "--base-size", $wBaseSize.ToString($wInv),
+                        "--base-notional-usd", ([double]$wBaseNotional).ToString($wInv),
                         "--queue-decay", $wQueueDecay,
                         "--gamma", $spec.GammaStr,
                         "--include-variance-spread", $spec.VarStr,
@@ -2353,7 +2362,7 @@ try {
                     )
 
                     Invoke-CaptureReplayProcess -BinPath $wBinPath -CliArgs $cliArgs -EnvOverrides $spec.EnvOverrides -OutLog $outLog -WorkingDirectory $wRepoRoot -Label ("{0}/{1}" -f $cap.Stem, $spec.Stem)
-                    $parsedCap = Read-CaptureJsonlMetrics -OutJsonl $outJsonl -Cap $cap -CapIdx $capIdx -BaseSize $wBaseSize -MaxCombinedBidMicro $wMaxBidMicro -WinColW $wWinColW -TblSep $tblSepLocal -Culture $wInv
+                    $parsedCap = Read-CaptureJsonlMetrics -OutJsonl $outJsonl -Cap $cap -CapIdx $capIdx -BaseSize $wNominalBase -MaxCombinedBidMicro $wMaxBidMicro -WinColW $wWinColW -TblSep $tblSepLocal -Culture $wInv
                     $buffer.Add($parsedCap.RowText)
                     $capRuns.Add($parsedCap.CapRun)
                 }

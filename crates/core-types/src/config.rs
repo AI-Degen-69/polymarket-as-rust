@@ -121,8 +121,12 @@ pub struct EngineConfig {
     pub gamma: f64,
     /// Maximum unhedged dollar notional allowed per leg (`$50.00` default).
     pub max_notional_per_leg_micro: MicroUsdc,
-    /// Baseline order size in outcome shares (`20` shares default).
+    /// Legacy fixed baseline order size in outcome shares (`20` shares default).
+    /// Used only when `base_order_notional_micro` is `None`.
     pub base_order_size_shares: SharesMicro,
+    /// Baseline dollar budget per leg (`$10.00` default). Quote size becomes
+    /// `floor(budget / leg price)`, so capital per leg stays fixed as price moves.
+    pub base_order_notional_micro: Option<MicroUsdc>,
     /// Minimum combined spread floor (`$0.01` default, calibrated 1-tick BBO floor).
     pub min_combined_spread_micro: MicroUsdc,
     /// Minimum combined spread floor in integer ticks (`1` default).
@@ -187,6 +191,7 @@ struct RawEngineConfig {
     gamma: f64,
     max_notional_per_leg_micro: MicroUsdc,
     base_order_size_shares: SharesMicro,
+    base_order_notional_micro: Option<MicroUsdc>,
     min_combined_spread_micro: MicroUsdc,
     min_spread_ticks: u32,
     max_combined_bid_micro: MicroUsdc,
@@ -227,6 +232,7 @@ impl Default for RawEngineConfig {
             gamma: d.gamma,
             max_notional_per_leg_micro: d.max_notional_per_leg_micro,
             base_order_size_shares: d.base_order_size_shares,
+            base_order_notional_micro: d.base_order_notional_micro,
             min_combined_spread_micro: d.min_combined_spread_micro,
             min_spread_ticks: d.min_spread_ticks,
             max_combined_bid_micro: d.max_combined_bid_micro,
@@ -270,6 +276,7 @@ impl TryFrom<RawEngineConfig> for EngineConfig {
             gamma: raw.gamma,
             max_notional_per_leg_micro: raw.max_notional_per_leg_micro,
             base_order_size_shares: raw.base_order_size_shares,
+            base_order_notional_micro: raw.base_order_notional_micro,
             min_combined_spread_micro: raw.min_combined_spread_micro,
             min_spread_ticks: raw.min_spread_ticks,
             max_combined_bid_micro: raw.max_combined_bid_micro,
@@ -317,6 +324,7 @@ impl fmt::Debug for EngineConfig {
                 &self.max_notional_per_leg_micro,
             )
             .field("base_order_size_shares", &self.base_order_size_shares)
+            .field("base_order_notional_micro", &self.base_order_notional_micro)
             .field("min_combined_spread_micro", &self.min_combined_spread_micro)
             .field("min_spread_ticks", &self.min_spread_ticks)
             .field("max_combined_bid_micro", &self.max_combined_bid_micro)
@@ -381,6 +389,7 @@ struct EmbeddedEngineDefaults {
     gamma: f64,
     max_notional_per_leg_micro: MicroUsdc,
     base_order_size_shares: SharesMicro,
+    base_order_notional_micro: Option<MicroUsdc>,
     min_combined_spread_micro: MicroUsdc,
     min_spread_ticks: u32,
     max_combined_bid_micro: MicroUsdc,
@@ -484,6 +493,7 @@ fn parse_defaults_bundle_from_str(json: &str) -> Result<DefaultBundle, ConfigErr
         gamma: e.gamma,
         max_notional_per_leg_micro: e.max_notional_per_leg_micro,
         base_order_size_shares: e.base_order_size_shares,
+        base_order_notional_micro: e.base_order_notional_micro,
         min_combined_spread_micro: e.min_combined_spread_micro,
         min_spread_ticks: e.min_spread_ticks,
         max_combined_bid_micro: e.max_combined_bid_micro,
@@ -558,6 +568,7 @@ impl EngineConfig {
             gamma: 0.12,
             max_notional_per_leg_micro: MicroUsdc(50_000_000),
             base_order_size_shares: SharesMicro(20_000_000),
+            base_order_notional_micro: Some(MicroUsdc(10_000_000)),
             min_combined_spread_micro: MicroUsdc(10_000),
             min_spread_ticks: 1,
             max_combined_bid_micro: MicroUsdc(980_000),
@@ -700,6 +711,12 @@ where
     }
     if let Some(v) = non_empty(lookup, "BASE_ORDER_SIZE_SHARES")? {
         cfg.base_order_size_shares = SharesMicro(parse_micro("BASE_ORDER_SIZE_SHARES", &v)?);
+        cfg.base_order_notional_micro = None;
+    }
+    // The dollar budget wins when both keys are present.
+    if let Some(v) = non_empty(lookup, "BASE_ORDER_NOTIONAL_USD")? {
+        cfg.base_order_notional_micro =
+            Some(MicroUsdc(parse_micro("BASE_ORDER_NOTIONAL_USD", &v)?));
     }
     if let Some(v) = non_empty(lookup, "MIN_COMBINED_SPREAD_USD")? {
         cfg.min_combined_spread_micro = MicroUsdc(parse_micro("MIN_COMBINED_SPREAD_USD", &v)?);
@@ -944,6 +961,13 @@ fn validate_math_bounds(cfg: &EngineConfig) -> Result<(), ConfigError> {
 }
 
 fn validate_risk_limits(cfg: &EngineConfig) -> Result<(), ConfigError> {
+    if let Some(notional) = cfg.base_order_notional_micro
+        && (notional.0 == 0 || notional.0 > MAX_NOTIONAL_PER_LEG_MICRO)
+    {
+        return Err(invariant(format!(
+            "base_order_notional_micro must be in (0, {MAX_NOTIONAL_PER_LEG_MICRO}]"
+        )));
+    }
     if !cfg.gamma.is_finite() || cfg.gamma <= 0.0 || cfg.gamma > MAX_GAMMA {
         return Err(invariant(format!(
             "gamma must be finite in (0, {MAX_GAMMA}], got {}",
@@ -957,8 +981,9 @@ fn validate_risk_limits(cfg: &EngineConfig) -> Result<(), ConfigError> {
             "max_notional_per_leg_micro must be in (0, {MAX_NOTIONAL_PER_LEG_MICRO}]"
         )));
     }
-    if cfg.base_order_size_shares.0 == 0
-        || !cfg.base_order_size_shares.0.is_multiple_of(SIZE_STEP_MICRO)
+    if cfg.base_order_notional_micro.is_none()
+        && (cfg.base_order_size_shares.0 == 0
+            || !cfg.base_order_size_shares.0.is_multiple_of(SIZE_STEP_MICRO))
     {
         return Err(invariant(format!(
             "base_order_size_shares ({}) must be > 0 and aligned to {SIZE_STEP_MICRO}",
@@ -1355,6 +1380,7 @@ mod tests {
             gamma,
             max_notional_per_leg_micro,
             base_order_size_shares,
+            base_order_notional_micro,
             min_combined_spread_micro,
             max_combined_bid_micro,
             hysteresis_tick_buffer,

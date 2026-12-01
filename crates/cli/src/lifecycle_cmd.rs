@@ -11,6 +11,7 @@ use core_types::{
     BookLevel, ClockOffsetEstimator, EngineConfig, FeeSchedule, FixedBook, HighResTimerGuard,
     JsonlWriter, LatencyTracker, MarketDescriptor, MicroUsdc, MonotonicClock, ONE_DOLLAR_MICRO,
     ONE_SHARE_MICRO, OrderSide, Outcome, SharesMicro, SignedSharesMicro, TickPrecision,
+    shares_for_notional,
 };
 use feeds::{
     BinanceSpotEvent, BookMaintainer, DEFAULT_RING_CAPACITY, DepthLookup, FeedHealthEvent, FeedId,
@@ -218,6 +219,25 @@ impl EntryToxicityTracker {
     }
 }
 
+/// Resolves the baseline sizing mode. A non-zero `--base-size` keeps the legacy
+/// fixed share count, otherwise the per-leg dollar budget applies.
+fn resolve_base_notional(args: &LifecycleArgs, cfg: &EngineConfig) -> Option<MicroUsdc> {
+    if args.base_size > 0 {
+        return None;
+    }
+    args.base_notional_usd
+        .map(|usd| MicroUsdc((usd * core_types::ONE_DOLLAR_MICRO as f64).round() as u64))
+        .or(cfg.base_order_notional_micro)
+}
+
+/// Operator-facing label for the active baseline sizing mode.
+fn base_sizing_label(args: &LifecycleArgs, cfg: &EngineConfig) -> String {
+    match resolve_base_notional(args, cfg) {
+        Some(notional) => format!("${:.2}", notional.0 as f64 / 1_000_000.0),
+        None => format!("{}sh", args.base_size),
+    }
+}
+
 pub(crate) struct LifecycleArgs {
     pub(crate) source: LifecycleSourceMode,
     pub(crate) display: LifecycleDisplayMode,
@@ -228,6 +248,7 @@ pub(crate) struct LifecycleArgs {
     pub(crate) fast_forward: bool,
     pub(crate) fault: CliFaultMode,
     pub(crate) v_max: u64,
+    pub(crate) base_notional_usd: Option<f64>,
     pub(crate) base_size: u64,
     pub(crate) latency_ms: u64,
     pub(crate) queue_decay: paper_sim::QueueDecayPolicy,
@@ -798,8 +819,12 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
 
         // Simulate fills during ActiveQuoting to build realistic inventory
         if elapsed_secs == 40 && sim_q_up == SharesMicro::ZERO {
-            sim_q_up = SharesMicro::from_raw(args.base_size * ONE_SHARE_MICRO);
-            sim_cost_up = MicroUsdc(args.base_size * bid_up_val);
+            let seeded = match resolve_base_notional(&args, &sim_cfg) {
+                Some(notional) => shares_for_notional(notional, MicroUsdc(bid_up_val)),
+                None => SharesMicro::from_raw(args.base_size * ONE_SHARE_MICRO),
+            };
+            sim_q_up = seeded;
+            sim_cost_up = MicroUsdc(seeded.as_u64().saturating_mul(bid_up_val) / ONE_SHARE_MICRO);
         }
 
         // Publish updated order registry snapshot
@@ -1371,6 +1396,7 @@ struct LivePaperSimulator {
     pending_feedback: Vec<RiskFeedback>,
     v_max_micro: MicroUsdc,
     base_size_shares: u64,
+    base_notional_micro: Option<MicroUsdc>,
     max_entry_prob: Option<f64>,
     max_entry_price: Option<f64>,
     tier1_hedge_trigger_micro: Option<MicroUsdc>,
@@ -1423,6 +1449,7 @@ impl LivePaperSimulator {
         broker_config: FifoBrokerConfig,
         v_max_micro: MicroUsdc,
         base_size_shares: u64,
+        base_notional_micro: Option<MicroUsdc>,
         max_entry_prob: Option<f64>,
         max_entry_price: Option<f64>,
         tier1_hedge_trigger_price: Option<f64>,
@@ -1470,6 +1497,7 @@ impl LivePaperSimulator {
             pending_feedback: Vec::with_capacity(16),
             v_max_micro,
             base_size_shares,
+            base_notional_micro,
             max_entry_prob,
             max_entry_price,
             tier1_hedge_trigger_micro,
@@ -2111,12 +2139,15 @@ impl LivePaperSimulator {
             ),
         };
         let is_reducing = unhedged_opp > unhedged_leg;
-        let base_cap_shares = if is_reducing {
-            ((self.base_size_shares as f64) * 2.5).floor() as u64
-        } else {
-            self.base_size_shares
+        let base_cap = match self.base_notional_micro {
+            Some(notional) => shares_for_notional(notional, price),
+            None => SharesMicro::from_raw(self.base_size_shares.saturating_mul(ONE_SHARE_MICRO)),
         };
-        let max_base = SharesMicro::from_raw(base_cap_shares.saturating_mul(ONE_SHARE_MICRO));
+        let max_base = if is_reducing {
+            SharesMicro::from_raw((base_cap.as_u64() as f64 * 2.5).floor() as u64)
+        } else {
+            base_cap
+        };
 
         let remaining_v_max = self.v_max_micro.0.saturating_sub(unhedged_cost_leg);
         let max_by_v_max_whole = remaining_v_max / price.0;
@@ -3989,6 +4020,7 @@ fn spawn_managed_session(
         RiskConfig {
             v_max_micro,
             base_order_size_shares: args.base_size,
+            base_order_notional_micro: resolve_base_notional(args, cfg),
             min_order_size_shares: min_order_shares,
             cap_tier1_reducing_to_delta: cfg.cap_tier1_reducing_to_delta,
             ..Default::default()
@@ -4024,6 +4056,7 @@ fn spawn_managed_session(
         broker_cfg,
         v_max_micro,
         args.base_size,
+        resolve_base_notional(args, cfg),
         cfg.max_entry_prob,
         cfg.max_entry_price,
         cfg.tier1_hedge_trigger_price,
@@ -4406,11 +4439,11 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
     )?;
 
     println!(
-        "  {} Actors: {} | local 8-station FIFO paper simulator armed (V_max=${}, base={}sh, 40ms wire latency)",
+        "  {} Actors: {} | local 8-station FIFO paper simulator armed (V_max=${}, base={}, 40ms wire latency)",
         t.badge(Badge::Info),
         args.pinning.summary(),
         args.v_max,
-        args.base_size
+        base_sizing_label(&args, &cfg)
     );
     print_epoch_banner(
         sess.sim.epoch_num,
@@ -5729,6 +5762,7 @@ mod tests {
             RiskConfig {
                 v_max_micro,
                 base_order_size_shares: base_size,
+                base_order_notional_micro: None,
                 min_order_size_shares: 5,
                 ..Default::default()
             },
@@ -5756,6 +5790,7 @@ mod tests {
             broker_cfg,
             v_max_micro,
             base_size,
+            None,
             cfg.max_entry_prob,
             cfg.max_entry_price,
             cfg.tier1_hedge_trigger_price,
@@ -6640,6 +6675,7 @@ mod tests {
             fault: CliFaultMode::None,
             v_max: 50,
             base_size: 20,
+            base_notional_usd: None,
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides {
@@ -6674,6 +6710,7 @@ mod tests {
             fault: CliFaultMode::None,
             v_max: 50,
             base_size: 20,
+            base_notional_usd: None,
             latency_ms: 250,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
@@ -6893,6 +6930,7 @@ mod tests {
             fault: CliFaultMode::None,
             v_max: 50,
             base_size: 20,
+            base_notional_usd: None,
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
@@ -6919,6 +6957,7 @@ mod tests {
             fault: CliFaultMode::None,
             v_max: 50,
             base_size: 20,
+            base_notional_usd: None,
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
@@ -6948,6 +6987,7 @@ mod tests {
             fault: CliFaultMode::None,
             v_max: 50,
             base_size: 20,
+            base_notional_usd: None,
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Optimistic,
             math: crate::MathOverrides {
@@ -6993,6 +7033,7 @@ mod tests {
             fault: CliFaultMode::None,
             v_max: 50,
             base_size: 20,
+            base_notional_usd: None,
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Optimistic,
             math: crate::MathOverrides {
@@ -7066,6 +7107,7 @@ mod tests {
             fault: CliFaultMode::None,
             v_max: 50,
             base_size: 20,
+            base_notional_usd: None,
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
@@ -7265,6 +7307,7 @@ mod tests {
             fault: CliFaultMode::None,
             v_max: 50,
             base_size: 20,
+            base_notional_usd: None,
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
@@ -7408,6 +7451,7 @@ mod tests {
             fault: CliFaultMode::None,
             v_max: 50,
             base_size: 20,
+            base_notional_usd: None,
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
@@ -7932,6 +7976,7 @@ mod tests {
                 fault: CliFaultMode::None,
                 v_max: 50,
                 base_size: 20,
+                base_notional_usd: None,
                 latency_ms: 40,
                 queue_decay: paper_sim::QueueDecayPolicy::Conservative,
                 math: crate::MathOverrides::default(),
@@ -8077,6 +8122,7 @@ mod tests {
             fault: CliFaultMode::None,
             v_max: 50,
             base_size: 20,
+            base_notional_usd: None,
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),

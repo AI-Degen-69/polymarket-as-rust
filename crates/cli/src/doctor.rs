@@ -180,10 +180,13 @@ fn print_config_summary(cfg: &EngineConfig) {
         t.kv(
             "Locked Math/Risk:",
             &format!(
-                "gamma={:.2} | V_max=${:.2} | base_size={} shares | min_spread=${:.2} | max_pair_bid=${:.2}",
+                "gamma={:.2} | V_max=${:.2} | base={} | min_spread=${:.2} | max_pair_bid=${:.2}",
                 cfg.gamma,
                 cfg.max_notional_per_leg_micro.to_usd_f64(),
-                cfg.base_order_size_shares.to_shares_f64(),
+                match cfg.base_order_notional_micro {
+                    Some(notional) => format!("${:.2}/leg", notional.to_usd_f64()),
+                    None => format!("{} shares", cfg.base_order_size_shares.to_shares_f64()),
+                },
                 cfg.min_combined_spread_micro.to_usd_f64(),
                 cfg.max_combined_bid_micro.to_usd_f64(),
             )

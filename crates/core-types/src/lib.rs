@@ -40,7 +40,7 @@ pub use money::{
     DecimalFracPolicy, FeeSchedule, FinitePosF64, MICRO_SCALE, MicroUsdc, ONE_CENT_MICRO,
     ONE_DOLLAR_MICRO, ONE_SHARE_MICRO, OrderSide, SIZE_STEP_MICRO, SharesMicro, SignedSharesMicro,
     TickPrecision, WireAmounts, encode_buy_amounts, encode_sell_amounts, floor_to_tick,
-    parse_decimal_micro, parse_decimal_scaled,
+    parse_decimal_micro, parse_decimal_scaled, shares_for_notional,
 };
 pub use sandbox::{
     DataOrigin, NEX_AMOY_EXCHANGE, NEX_AMOY_POSITION_MANAGER, NEX_CHAIN_ID, NEX_CLOB_URL,
@@ -229,6 +229,10 @@ mod tests {
         assert_eq!(cfg.wallet_mode, WalletMode::DepositWallet1271);
         assert_eq!(cfg.max_notional_per_leg_micro, MicroUsdc(50_000_000));
         assert_eq!(cfg.base_order_size_shares, SharesMicro(20_000_000));
+        assert_eq!(
+            cfg.base_order_notional_micro,
+            Some(crate::MicroUsdc(10_000_000))
+        );
         assert_eq!(cfg.min_combined_spread_micro, MicroUsdc(10_000));
         assert_eq!(cfg.min_spread_ticks, 1);
         assert_eq!(cfg.max_combined_bid_micro, MicroUsdc(980_000));

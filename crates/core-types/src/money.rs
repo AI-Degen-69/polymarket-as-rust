@@ -135,6 +135,20 @@ impl SharesMicro {
     }
 }
 
+/// Converts a per-leg dollar budget into lot-aligned shares at `price`.
+///
+/// Computes `floor(notional / price)`, then floors to [`SIZE_STEP_MICRO`].
+/// Returns zero when `price` is zero.
+#[must_use]
+pub fn shares_for_notional(notional: MicroUsdc, price: MicroUsdc) -> SharesMicro {
+    if price.0 == 0 {
+        return SharesMicro::ZERO;
+    }
+    let raw = (u128::from(notional.0) * u128::from(ONE_SHARE_MICRO)) / u128::from(price.0);
+    let stepped = (raw / u128::from(SIZE_STEP_MICRO)) * u128::from(SIZE_STEP_MICRO);
+    SharesMicro::from_raw(u64::try_from(stepped).unwrap_or(u64::MAX))
+}
+
 impl fmt::Display for SharesMicro {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt_micro_units(f, self.0)
@@ -645,5 +659,20 @@ impl FeeSchedule {
             return Ok(MicroUsdc::ZERO);
         }
         self.compute_taker_fee_micro(shares, price)
+    }
+}
+
+#[cfg(test)]
+mod notional_sizing_tests {
+    use super::*;
+
+    #[test]
+    fn shares_for_notional_scales_inversely_with_price() {
+        let notional = MicroUsdc(10_000_000);
+        let shares = |price| shares_for_notional(notional, MicroUsdc(price)).as_u64();
+        assert_eq!(shares(500_000), 20 * ONE_SHARE_MICRO);
+        assert_eq!(shares(650_000), 15_380_000);
+        assert_eq!(shares(350_000), 28_570_000);
+        assert_eq!(shares(0), 0);
     }
 }

@@ -58,14 +58,6 @@ fn default_v_max_usd() -> u64 {
     )
 }
 
-fn default_base_size_shares() -> u64 {
-    micro_to_whole_units(
-        "base_order_size_shares",
-        EngineConfig::default().base_order_size_shares.as_u64(),
-        20,
-    )
-}
-
 /// Simulated wire place/cancel delay used by `lifecycle` replay and live runs. Not a
 /// `DEFAULTS.json` calibration knob: it models venue latency, not the strategy.
 const DEFAULT_LATENCY_MS: u64 = 40;
@@ -683,8 +675,12 @@ enum Commands {
         /// Maximum dollar position capital in USD (`DEFAULTS.json`: `$50`).
         #[arg(long, default_value_t = default_v_max_usd())]
         v_max: u64,
-        /// Base order size in whole shares (`DEFAULTS.json`: `20`).
-        #[arg(long, default_value_t = default_base_size_shares())]
+        /// Baseline dollar budget per leg (`DEFAULTS.json`: `$10` when unset).
+        /// Quote size is `floor(budget / price)`, so capital per leg stays fixed.
+        #[arg(long)]
+        base_notional_usd: Option<f64>,
+        /// Legacy fixed share base. Non-zero overrides `--base-notional-usd`.
+        #[arg(long, default_value_t = 0)]
         base_size: u64,
         /// Simulated wire placement & cancel latency in milliseconds (`40ms` default;
         /// `--source live` / `--source replay` only).
@@ -833,6 +829,7 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             fast_forward,
             inject_fault,
             v_max,
+            base_notional_usd,
             base_size,
             latency_ms,
             queue_decay,
@@ -868,6 +865,7 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 CliFaultModeArg::Disconnect => CliFaultMode::Disconnect,
             },
             v_max,
+            base_notional_usd,
             base_size,
             latency_ms,
             queue_decay: queue_decay.into(),
@@ -1740,7 +1738,6 @@ mod tests {
         assert!(v_max_micro >= MICRO_SCALE && v_max_micro.is_multiple_of(MICRO_SCALE));
         assert!(base_micro >= MICRO_SCALE && base_micro.is_multiple_of(MICRO_SCALE));
         assert_eq!(default_v_max_usd(), 50);
-        assert_eq!(default_base_size_shares(), 20);
         assert_eq!(micro_to_whole_units("test_fractional", 50_500_000, 50), 50);
     }
 

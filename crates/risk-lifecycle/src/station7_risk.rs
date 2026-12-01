@@ -1,4 +1,6 @@
-use core_types::{MicroUsdc, ONE_SHARE_MICRO, Outcome, SharesMicro, SignedSharesMicro};
+use core_types::{
+    MicroUsdc, ONE_SHARE_MICRO, Outcome, SharesMicro, SignedSharesMicro, shares_for_notional,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::error::RiskLifecycleError;
@@ -170,8 +172,12 @@ impl Default for OrderRegistrySnapshot {
 pub struct RiskConfig {
     /// Maximum allowable unhedged dollar capital per leg (`V_max`).
     pub v_max_micro: MicroUsdc,
-    /// Operator configured base order size in whole shares.
+    /// Legacy fixed baseline order size in whole shares, used only when
+    /// `base_order_notional_micro` is `None`.
     pub base_order_size_shares: u64,
+    /// Baseline dollar budget per leg. When `Some`, quote size is
+    /// `floor(budget / price)` per leg, so committed capital stays fixed as price moves.
+    pub base_order_notional_micro: Option<MicroUsdc>,
     /// Market minimum allowable order size in whole shares (typically 5).
     pub min_order_size_shares: u64,
     /// Threshold upper bound for Tier 1 Normal (default 0.20).
@@ -189,6 +195,7 @@ impl Default for RiskConfig {
         Self {
             v_max_micro: MicroUsdc(50_000_000), // $50.00
             base_order_size_shares: 20,
+            base_order_notional_micro: None,
             min_order_size_shares: 5,
             tier1_max_u: 0.20,
             tier2_max_u: 0.60,
@@ -206,9 +213,14 @@ impl RiskConfig {
                 "v_max_micro must be strictly positive".to_string(),
             ));
         }
-        if self.base_order_size_shares == 0 {
+        if self.base_order_notional_micro.is_none() && self.base_order_size_shares == 0 {
             return Err(RiskLifecycleError::InvalidConfig(
                 "base_order_size_shares must be strictly positive".to_string(),
+            ));
+        }
+        if self.base_order_notional_micro.is_some_and(|n| n.0 == 0) {
+            return Err(RiskLifecycleError::InvalidConfig(
+                "base_order_notional_micro must be strictly positive when set".to_string(),
             ));
         }
         if self.min_order_size_shares == 0 {
@@ -536,7 +548,12 @@ impl DollarNotionalRiskEngine {
         available_usdc: MicroUsdc,
     ) -> Option<SharesMicro> {
         let v_max = self.config.v_max_micro.0;
-        let base_shares = self.config.base_order_size_shares;
+        let base_shares = match self.config.base_order_notional_micro {
+            Some(notional) => shares_for_notional(notional, price)
+                .as_u64()
+                .div_euclid(ONE_SHARE_MICRO),
+            None => self.config.base_order_size_shares,
+        };
         let min_order_micro = SharesMicro::from_raw(
             self.config
                 .min_order_size_shares
@@ -684,12 +701,46 @@ mod tests {
     }
 
     #[test]
+    fn dollar_base_holds_notional_constant_across_prices() {
+        // $10 per leg: 20 shares at $0.50, 15 at $0.65, 28 at $0.35.
+        let config = RiskConfig {
+            v_max_micro: MicroUsdc(50_000_000),
+            base_order_size_shares: 0,
+            base_order_notional_micro: Some(MicroUsdc(10_000_000)),
+            min_order_size_shares: 5,
+            ..Default::default()
+        };
+        let engine = DollarNotionalRiskEngine::new(config).unwrap();
+        let snapshot = OrderRegistrySnapshot {
+            available_usdc_micro: MicroUsdc(100_000_000),
+            ..Default::default()
+        };
+        let size_at = |price: u64| {
+            let input = RiskEvaluationInput {
+                bid_up: Some(MicroUsdc(price)),
+                ..Default::default()
+            };
+            engine
+                .evaluate(&snapshot, &input)
+                .unwrap()
+                .size_up
+                .expect("size above minimum lot")
+                .as_u64()
+                / ONE_SHARE_MICRO
+        };
+        assert_eq!(size_at(500_000), 20);
+        assert_eq!(size_at(650_000), 15);
+        assert_eq!(size_at(350_000), 28);
+    }
+
+    #[test]
     fn test_vector_2_martingale_crash() {
         // Martingale Crash Vector: Bought 100 UP @ $0.50 (cost=$50), price crashes to $0.10
         // -> u = 50/50 = 1.00 (Tier4HardStop, NOT Tier 1!).
         let config = RiskConfig {
             v_max_micro: MicroUsdc(50_000_000), // $50.00
             base_order_size_shares: 20,
+            base_order_notional_micro: None,
             min_order_size_shares: 5,
             ..Default::default()
         };
@@ -726,6 +777,7 @@ mod tests {
         let config = RiskConfig {
             v_max_micro: MicroUsdc(50_000_000), // $50.00
             base_order_size_shares: 20,
+            base_order_notional_micro: None,
             min_order_size_shares: 5,
             tier1_max_u: 0.20,
             tier2_max_u: 0.60,
