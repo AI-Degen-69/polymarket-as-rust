@@ -2786,3 +2786,66 @@ def test_truncate_capture_to_retained_windows_drops_interior_windows(tmp_path: P
         f"btc-updown-5m-{starts[2]}",
         f"btc-updown-5m-{starts[4]}",
     ]
+
+def test_truncated_capture_metadata_carries_source_exclusions_and_health(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "overflow-gap.jsonl"
+    starts = _write_overflow_capture(capture, window_count=5, overflow_windows=(2, 4))
+    _inject_health_event(capture, starts[1] + 1000, "Disconnected", "PolymarketClob")
+
+    rows = [
+        json.loads(line)
+        for line in capture.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    summary = rows[-1]["payload"]
+    summary["health"]["disconnects"] = 1
+    rows[-1]["payload"] = summary
+    capture.write_text(
+        "".join(json.dumps(r) + chr(10) for r in rows), encoding="utf-8"
+    )
+
+    reasons = {
+        f"btc-updown-5m-{starts[1]}": "ring_overflow_events=1; feed_gap_events(disconnects=1)",
+        f"btc-updown-5m-{starts[3]}": "ring_overflow_events=1",
+    }
+    retained = [w for w in summary["windows"] if w["window_index"] not in (2, 4)]
+    dest = tmp_path / "retained.jsonl"
+    ftp.truncate_capture_to_retained_windows(capture, dest, retained, summary, reasons)
+
+    kept = [
+        json.loads(line)
+        for line in dest.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    block = kept[-1]["payload"]["truncation"]
+    assert block["excluded_window_reasons"] == reasons
+    assert block["source_requested_windows"] == 5
+    assert block["source_feed_health"]["disconnects"] == 1
+    assert block["source_feed_health"]["ring_overflows"] == 2
+
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+    meta = ftp.verify_capture_file(dest, binary=fake_bin, cwd=tmp_path)
+
+    assert meta["integrity_ok"] is True
+    assert meta["excluded_window_reasons"] == reasons
+    assert meta["truncation"]["excluded_windows"] == 2
+    assert meta["source_feed_health"]["disconnects"] == 1
+    assert meta["source_feed_health"]["ring_overflows"] == 2
+    assert meta["disconnects"] == 0
+    assert meta["health_summary"]["disconnects"] == 0
+
+
+def test_verify_capture_file_adds_no_truncation_keys_for_plain_capture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "plain.jsonl"
+    _write_overflow_capture(capture, window_count=3, overflow_windows=())
+    fake_bin = _stub_verify_environment(monkeypatch, tmp_path)
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+
+    assert meta["integrity_ok"] is True
+    assert "truncation" not in meta
+    assert "source_feed_health" not in meta

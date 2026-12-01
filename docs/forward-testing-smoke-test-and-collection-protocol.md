@@ -496,12 +496,20 @@ Metadata gains a `truncation` block:
 | `excluded_windows` | Number of dropped windows |
 | `excluded_window_slugs` | Slugs of dropped windows |
 | `excluded_window_reasons` | Reason per slug, for example `ring_overflow_events=13` |
+| `source_requested_windows` | Requested count before exclusion |
+| `source_observed_windows` | Observed count before exclusion |
+| `source_completed_windows` | Completed count before exclusion |
+| `source_incomplete_windows` | Incomplete count before exclusion |
+| `source_shutdown_reason` | Shutdown reason before exclusion |
+| `source_feed_health` | Session health counters before exclusion |
 | `dropped_events` | Raw JSONL events removed |
 | `dropped_health_counts` | Health counters removed |
 | `retained_ranges` | Kept time spans in milliseconds |
 | `kept_ready_feeds` | Feeds whose `Ready` row survived from an excluded window |
 | `settlement_marker_kept` | Whether a post-expiry record was kept so the last retained window settles |
 | `stats_note` | Reminder that feed stats stay session-wide |
+
+The block is also written into the capture's rewritten `feeds_summary`. `verify_capture_file` promotes it to top-level `truncation`, `excluded_window_reasons`, and `source_feed_health`. A promoted partial capture therefore never reads as pristine, even when re-verified later.
 
 `build_progress_report` counts these captures in `truncated_captures` and `truncated_windows_dropped`. Retained windows still count toward `complete_5m_windows`.
 
