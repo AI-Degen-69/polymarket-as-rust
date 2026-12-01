@@ -102,6 +102,8 @@ rtk python docs\forward-verdict-404w\verify_bundle.py
 into this directory. It reads the campaign read-only.
 On the recorded dataset it reproduces the committed files byte for byte, so
 `git status` stays clean after a rebuild.
+Git normalises line endings on commit. A clone with `core.autocrlf=false` may
+show line-ending-only changes after a rebuild.
 If a row changes, the dataset changed. Do not hand-edit a row.
 
 ## 7. Column notes
