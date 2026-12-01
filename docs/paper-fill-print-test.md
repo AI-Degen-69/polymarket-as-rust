@@ -19,7 +19,7 @@ It does not measure the size of any bias. It measures whether the level existed 
 | Campaign | `fwd-20261128-cand_b_v1` |
 | Captures scanned | `22` |
 | Capture files in `raw/` | `26` |
-| Paired windows | `315` — campaign sample only. The test does not read `windows_paired.json`. |
+| Paired windows | `315` — campaign sample. Read only when a fills file carries no run labels. |
 | Window length | `300,000` ms |
 | Inputs | `<campaign>/analysis/fills.json`, `<campaign>/raw/<capture>.jsonl` |
 | Data read | `22.75` GiB |
@@ -27,12 +27,17 @@ It does not measure the size of any bias. It measures whether the level existed 
 
 The campaign directory sits outside this repository, in the forward-testing worktree. Captures are read only and are not committed.
 
-`fills.json` merges the baseline run and the candidate run and carries no run label. Arms cannot be separated from it. All counts below are for both arms together.
+Every fill carries its run label (`candidate_run1` or `baseline_run1`), written by [../scripts/build_paired_dataset.py](../scripts/build_paired_dataset.py).
+
+Older fills files carry no label. For those the script splits each capture block by block order: candidate fills first, baseline fills last, using `base_fills_count` from `windows_paired.json`. That is the same rule [forward_window_verdict.py](../scripts/forward_window_verdict.py) already uses for baseline notional. On the file measured here, the two blocks add up exactly to the row count: `950 + 828 = 1,778`.
+
+**Snapshot.** The campaign is live. Its `analysis/fills.json` held `24` captures and `1,944` fills at `2026-12-01 08:12` UTC, after this run. Every figure below describes the `22`-capture snapshot listed here. Run the script without `--captures` to measure the current file.
 
 ## Method
 
 For every fill:
 
+0. Read its run label, or derive it from block order when labels are absent.
 1. Find the print that shares the fill's sim clock (`fill_ts_ms`).
 2. Classify it: at-price if a matching-side print sits at our price, trade-through if it sits strictly worse than our price.
 3. For trade-through fills only, look up every print at our exact price, on the opposite side, in the same window. Compare their timestamps with the fill time.
@@ -61,6 +66,20 @@ Truth standard for a "print at our price": same outcome, opposite aggressor side
 | Never printed at our price in the window | `250` | `20.23%` |
 
 Print counts, not fill counts: `2,145` earlier prints, `1,914` later prints. Mean `1.74` earlier and `1.55` later per trade-through fill.
+
+### By run (Observed)
+
+| Measure | `baseline_run1` | `candidate_run1` |
+|---|---:|---:|
+| Fills | `950` | `828` |
+| At-price | `290` | `252` |
+| Trade-through | `660` | `576` |
+| Earlier print at our price | `386` (`58.48%`) | `340` (`59.03%`) |
+| No earlier print at our price | `274` (`41.52%`) | `236` (`40.97%`) |
+| Never printed at our price in the window | `135` (`20.45%`) | `115` (`19.97%`) |
+| Later print at our price | `345` (`52.27%`) | `298` (`51.74%`) |
+
+Each column sums to its arm's fill count, and the two arms sum to every total above. The arms behave the same. The widest gap is `0.55` points on the earlier-print rate, over `660` and `576` fills.
 
 ### Join health (Observed)
 
@@ -104,7 +123,9 @@ Four files in `raw/` were not scanned. Two carry `.inprogress` or `.incomplete`.
 
 ## Interpretation
 
-**Interpretation, not measurement.** The trade-through branch fills us at our own price while the tape printed a worse one. A bid filled at `$0.45` on a print at `$0.44` pays more than the market traded. That branch is price-conservative, for a buyer and for a seller.
+**Interpretation, not measurement.** The per-arm split does not change the reading. Both arms fail the same way and pass the same way, so the merged totals above are a fair summary.
+
+The trade-through branch fills us at our own price while the tape printed a worse one. A bid filled at `$0.45` on a print at `$0.44` pays more than the market traded. That branch is price-conservative, for a buyer and for a seller.
 
 The `20.23%` with no print at our price anywhere is the clearest single number. Those fills rest entirely on a print that never visited our level. For a passive order that was already resting, a print through our price means our shares must have been hit first. So the fill follows from the mechanics, not from the tape coinciding with us.
 
