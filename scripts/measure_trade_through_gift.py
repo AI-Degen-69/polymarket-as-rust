@@ -12,6 +12,10 @@ given. Does not touch MIN_WINDOWS or any threshold.
 
 Results: docs/paper-fill-print-test.md
 
+Requires run labels. Each `fills.json` row carries `run`, written by
+build_paired_dataset.py. The script stops when a label is missing, because only
+that script knows which arm wrote which fill.
+
 Usage:
     python scripts/measure_trade_through_gift.py --campaign-dir <dir> [--captures a,b] [--json <path>]
 """
@@ -27,7 +31,6 @@ import time
 
 WINDOW_MS = 300_000
 PRINT_MARK = b'"poly_trade"'
-UNLABELED = "unlabeled"
 
 
 def window_start_from_slug(slug: str) -> int | None:
@@ -47,39 +50,9 @@ def share(count: int, total: int) -> str:
     return "n/a" if not total else f"{100.0 * count / total:.2f}%"
 
 
-def label_runs(fills: list[dict], campaign_dir: str) -> tuple[list[dict], str]:
-    """Return fills carrying a run label, plus how that label was obtained.
-
-    Newer `fills.json` rows carry `run` from build_paired_dataset.py. Older rows
-    do not. Those follow the layout that script has always written: the
-    candidate block first and the baseline block last inside each capture. The
-    baseline block length is the capture's `base_fills_count` total.
-    """
-    if fills and all(fill.get("run") for fill in fills):
-        return fills, "fill rows"
-
-    path = os.path.join(campaign_dir, "analysis", "windows_paired.json")
-    if not os.path.exists(path):
-        return [dict(fill, run=UNLABELED) for fill in fills], UNLABELED
-
-    with open(path, "r", encoding="utf-8") as handle:
-        windows = json.load(handle)
-    base_counts: collections.Counter[str] = collections.Counter()
-    for row in windows:
-        base_counts[row["capture"]] += int(row.get("base_fills_count") or 0)
-
-    blocks: dict[str, list[dict]] = collections.defaultdict(list)
-    for fill in fills:
-        blocks[fill["capture"]].append(fill)
-
-    labelled: list[dict] = []
-    for capture, block in blocks.items():
-        n_base = min(base_counts.get(capture, 0), len(block))
-        split = len(block) - n_base
-        for index, fill in enumerate(block):
-            run = "baseline_run1" if index >= split else "candidate_run1"
-            labelled.append(dict(fill, run=run))
-    return labelled, "block order plus windows_paired.json base_fills_count"
+def unlabeled_count(fills: list[dict]) -> int:
+    """Count rows without a run label. build_paired_dataset.py writes the label."""
+    return sum(1 for fill in fills if not fill.get("run"))
 
 
 def read_anchor(path: str) -> tuple[int, int]:
@@ -147,7 +120,7 @@ def measure_capture(
         collections.Counter
     )
     for fill in fills:
-        counts = by_run[fill.get("run") or UNLABELED]
+        counts = by_run[fill["run"]]
         outcome = fill["outcome"]
         side = fill["side"]
         price = int(fill["price_micro"])
@@ -223,8 +196,17 @@ def main() -> int:
     args = parser.parse_args()
 
     campaign_dir = args.campaign_dir
-    fills, run_source = label_runs(load_fills(campaign_dir), campaign_dir)
-    print(f"run labels: {run_source}", flush=True)
+    fills = load_fills(campaign_dir)
+    missing = unlabeled_count(fills)
+    if missing:
+        print(
+            f"ERROR: {missing} of {len(fills)} fills carry no run label.\n"
+            f"Rebuild {os.path.join(campaign_dir, 'analysis', 'fills.json')} "
+            "with scripts/build_paired_dataset.py, then rerun this script.",
+            file=sys.stderr,
+            flush=True,
+        )
+        return 2
 
     per_capture_fills: dict[str, list[dict]] = collections.defaultdict(list)
     for fill in fills:
@@ -285,7 +267,6 @@ def main() -> int:
         "captures_scanned": len(per_capture),
         "bytes_read": bytes_read,
         "wall_seconds": round(wall, 2),
-        "run_label_source": run_source,
         "totals": dict(totals),
         "runs": {run: dict(counts) for run, counts in run_totals.items()},
         "per_capture": per_capture,

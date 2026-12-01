@@ -19,7 +19,6 @@ It does not measure the size of any bias. It measures whether the level existed 
 | Campaign | `fwd-20261128-cand_b_v1` |
 | Captures scanned | `22` |
 | Capture files in `raw/` | `26` |
-| Paired windows | `315` — campaign sample. Read only when a fills file carries no run labels. |
 | Window length | `300,000` ms |
 | Inputs | `<campaign>/analysis/fills.json`, `<campaign>/raw/<capture>.jsonl` |
 | Data read | `22.75` GiB |
@@ -27,9 +26,9 @@ It does not measure the size of any bias. It measures whether the level existed 
 
 The campaign directory sits outside this repository, in the forward-testing worktree. Captures are read only and are not committed.
 
-Every fill carries its run label (`candidate_run1` or `baseline_run1`), written by [../scripts/build_paired_dataset.py](../scripts/build_paired_dataset.py).
+Every fill carries its run label (`candidate_run1` or `baseline_run1`), written by [../scripts/build_paired_dataset.py](../scripts/build_paired_dataset.py). That script is the only place that sets fill order and arm. The test reads the label and never infers it.
 
-Older fills files carry no label. For those the script splits each capture block by block order: candidate fills first, baseline fills last, using `base_fills_count` from `windows_paired.json`. That is the same rule [forward_window_verdict.py](../scripts/forward_window_verdict.py) already uses for baseline notional. On the file measured here, the two blocks add up exactly to the row count: `950 + 828 = 1,778`.
+If any fill lacks a label, the test stops and asks you to rebuild `fills.json`. Rebuild with `python scripts/build_paired_dataset.py --campaign-dir <campaign>`, then rerun the test. No other arm rule exists.
 
 **Snapshot.** The campaign is live. Its `analysis/fills.json` held `24` captures and `1,944` fills at `2026-12-01 08:12` UTC, after this run. Every figure below describes the `22`-capture snapshot listed here. Run the script without `--captures` to measure the current file.
 
@@ -37,7 +36,7 @@ Older fills files carry no label. For those the script splits each capture block
 
 For every fill:
 
-0. Read its run label, or derive it from block order when labels are absent.
+0. Read its run label. Stop when a label is missing.
 1. Find the print that shares the fill's sim clock (`fill_ts_ms`).
 2. Classify it: at-price if a matching-side print sits at our price, trade-through if it sits strictly worse than our price.
 3. For trade-through fills only, look up every print at our exact price, on the opposite side, in the same window. Compare their timestamps with the fill time.
