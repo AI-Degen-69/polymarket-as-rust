@@ -89,6 +89,7 @@ delta_i = candidate_realized_pnl_i - baseline_realized_pnl_i
 Report the mean, the 95% confidence interval, and the notional-weighted return.
 
 **Notional** is the sum of `price × shares` over baseline fills in the window.
+A baseline fill is a `fills.json` row labelled `baseline_run1` by `build_paired_dataset.py`.
 
 **Return** is `delta_i / notional_i`. The notional-weighted return is `sum(delta) / sum(notional)`.
 
