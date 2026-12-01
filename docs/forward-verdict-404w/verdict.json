@@ -1,0 +1,119 @@
+{
+ "windows_used": 404,
+ "windows_excluded": 1,
+ "windows_excluded_by_reason": {
+  "incomplete_window": 1
+ },
+ "captures_used": 30,
+ "captures_rejected": [
+  {
+   "capture": "01-12_15-33-06Z_3m47s_1w.incomplete",
+   "windows": 0,
+   "reasons": [
+    "integrity_ok_false",
+    "no_paired_verification"
+   ]
+  },
+  {
+   "capture": "28-11_18-30-52Z_1h19m28s_15w.incomplete",
+   "windows": 0,
+   "reasons": [
+    "integrity_ok_false",
+    "no_paired_verification"
+   ]
+  }
+ ],
+ "capture_filter_drops": {
+  "total": 9,
+  "by_reason": {
+   "feed_gap_events": 8,
+   "incomplete_window": 1
+  },
+  "captures": [
+   "01-12_11-16-24Z_1h3m36s_10w",
+   "01-12_15-33-06Z_3m47s_1w.incomplete",
+   "29-11_14-20-42Z_1h19m19s_13w",
+   "29-11_16-53-25Z_1h16m36s_14w",
+   "29-11_18-39-05Z_1h15m56s_14w",
+   "29-11_22-44-20Z_1h15m41s_14w",
+   "30-11_17-11-52Z_1h18m9s_14w"
+  ]
+ },
+ "delta_usd_total": 7.1592,
+ "delta_usd_mean": 0.017721,
+ "delta_usd_sd": 0.913938,
+ "baseline_notional_usd_total": 3032.3431,
+ "notional_per_window_usd": 7.5058,
+ "return_pct_mean": 0.2361,
+ "return_pct_sd": 12.1764,
+ "coef_variation": 51.574,
+ "notional_weighted_return_pct": 0.2361,
+ "window_ci95_pct": [
+  -0.9522,
+  1.4163
+ ],
+ "day_ci95_pct": [
+  -0.9799,
+  1.0809
+ ],
+ "distinct_dates": 4,
+ "windows_per_date": {
+  "11-28": 120,
+  "11-29": 69,
+  "11-30": 101,
+  "12-01": 114
+ },
+ "hald_width_sqrt_n": 23.8658,
+ "n_for_one_pct": 570,
+ "guardrails": [
+  {
+   "name": "cand_tail_le_base",
+   "value": [
+    -12.3938,
+    -12.3938
+   ],
+   "limit": "cand >= base",
+   "ok": true
+  },
+  {
+   "name": "failed_flattens",
+   "value": 0,
+   "limit": "0",
+   "ok": true
+  },
+  {
+   "name": "flatten_attempts",
+   "value": 0,
+   "limit": "reported",
+   "ok": true
+  },
+  {
+   "name": "cand_stranded_le_base",
+   "value": [
+    164.09,
+    134.13
+   ],
+   "limit": "cand <= base",
+   "ok": true
+  },
+  {
+   "name": "cand_dust_ticks_le_base",
+   "value": [
+    12000,
+    10050
+   ],
+   "limit": "cand <= base",
+   "ok": true
+  },
+  {
+   "name": "fees_micro",
+   "value": 0,
+   "limit": "0",
+   "ok": true
+  }
+ ],
+ "window_level_verdict": "UNDETERMINED",
+ "day_level_verdict": "UNDETERMINED",
+ "verdict": "UNDETERMINED",
+ "verdict_reason": "day-clustered interval is binding"
+}
