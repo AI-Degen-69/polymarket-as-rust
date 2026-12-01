@@ -56,9 +56,9 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 ### Current operational worktrees
 
-| Checkout | Branch | Commit | Snapshot |
+| Checkout | Branch | Verified commit | Snapshot |
 | :--- | :--- | :--- | :--- |
-| Primary checkout | `main` | `6696f32` (merge of PR #114) | Clean tracked tree, synced with `origin/main` |
+| Primary checkout | `main` | `6696f32` (merge of PR #114) | Snapshot `2026-12-01T01:04Z`: clean tracked tree, synced with `origin/main` |
 | Forward-testing checkout | `forward-campaign/fwd-20261128-cand-b-v1` | `64da9da` | Campaign files audited read-only |
 
 ## 3. Strategy and Evaluation
