@@ -27,6 +27,7 @@ import time
 
 WINDOW_MS = 300_000
 PRINT_MARK = b'"poly_trade"'
+UNLABELED = "unlabeled"
 
 
 def window_start_from_slug(slug: str) -> int | None:
@@ -40,6 +41,45 @@ def load_fills(campaign_dir: str) -> list[dict]:
     path = os.path.join(campaign_dir, "analysis", "fills.json")
     with open(path, "r", encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def share(count: int, total: int) -> str:
+    return "n/a" if not total else f"{100.0 * count / total:.2f}%"
+
+
+def label_runs(fills: list[dict], campaign_dir: str) -> tuple[list[dict], str]:
+    """Return fills carrying a run label, plus how that label was obtained.
+
+    Newer `fills.json` rows carry `run` from build_paired_dataset.py. Older rows
+    do not. Those follow the layout that script has always written: the
+    candidate block first and the baseline block last inside each capture. The
+    baseline block length is the capture's `base_fills_count` total.
+    """
+    if fills and all(fill.get("run") for fill in fills):
+        return fills, "fill rows"
+
+    path = os.path.join(campaign_dir, "analysis", "windows_paired.json")
+    if not os.path.exists(path):
+        return [dict(fill, run=UNLABELED) for fill in fills], UNLABELED
+
+    with open(path, "r", encoding="utf-8") as handle:
+        windows = json.load(handle)
+    base_counts: collections.Counter[str] = collections.Counter()
+    for row in windows:
+        base_counts[row["capture"]] += int(row.get("base_fills_count") or 0)
+
+    blocks: dict[str, list[dict]] = collections.defaultdict(list)
+    for fill in fills:
+        blocks[fill["capture"]].append(fill)
+
+    labelled: list[dict] = []
+    for capture, block in blocks.items():
+        n_base = min(base_counts.get(capture, 0), len(block))
+        split = len(block) - n_base
+        for index, fill in enumerate(block):
+            run = "baseline_run1" if index >= split else "candidate_run1"
+            labelled.append(dict(fill, run=run))
+    return labelled, "block order plus windows_paired.json base_fills_count"
 
 
 def read_anchor(path: str) -> tuple[int, int]:
@@ -90,7 +130,8 @@ def scan_prints(path: str) -> list[tuple[str, str, int, int, int, int]]:
 def measure_capture(
     fills: list[dict],
     prints: list[tuple[str, str, int, int, int, int]],
-) -> dict:
+) -> dict[str, collections.Counter]:
+    """Counts per run label. Each fill belongs to exactly one run."""
     # index: (outcome, side, price) -> sorted ts list
     by_level: dict[tuple[str, str, int], list[int]] = collections.defaultdict(list)
     by_ts: dict[tuple[str, int], list[tuple[str, int]]] = collections.defaultdict(list)
@@ -102,8 +143,11 @@ def measure_capture(
     for ts_list in by_level.values():
         ts_list.sort()
 
-    counts = collections.Counter()
+    by_run: dict[str, collections.Counter] = collections.defaultdict(
+        collections.Counter
+    )
     for fill in fills:
+        counts = by_run[fill.get("run") or UNLABELED]
         outcome = fill["outcome"]
         side = fill["side"]
         price = int(fill["price_micro"])
@@ -168,7 +212,7 @@ def measure_capture(
         if earlier == 0 and later == 0:
             counts["through_no_print_anywhere"] += 1
 
-    return counts
+    return by_run
 
 
 def main() -> int:
@@ -179,7 +223,8 @@ def main() -> int:
     args = parser.parse_args()
 
     campaign_dir = args.campaign_dir
-    fills = load_fills(campaign_dir)
+    fills, run_source = label_runs(load_fills(campaign_dir), campaign_dir)
+    print(f"run labels: {run_source}", flush=True)
 
     per_capture_fills: dict[str, list[dict]] = collections.defaultdict(list)
     for fill in fills:
@@ -192,6 +237,9 @@ def main() -> int:
 
     raw_dir = os.path.join(campaign_dir, "raw")
     totals = collections.Counter()
+    run_totals: dict[str, collections.Counter] = collections.defaultdict(
+        collections.Counter
+    )
     per_capture: dict[str, dict] = {}
     started = time.time()
     bytes_read = 0
@@ -206,29 +254,59 @@ def main() -> int:
         prints = scan_prints(path)
         elapsed = time.time() - t0
         bytes_read += size
-        counts = measure_capture(per_capture_fills.get(capture, []), prints)
-        counts["prints"] = len(prints)
-        counts["bytes"] = size
-        counts["seconds"] = round(elapsed, 2)
-        per_capture[capture] = dict(counts)
-        totals.update(counts)
+        cap_runs = measure_capture(per_capture_fills.get(capture, []), prints)
+        for run, counts in cap_runs.items():
+            totals.update(counts)
+            run_totals[run].update(counts)
+        per_capture[capture] = {
+            "prints": len(prints),
+            "bytes": size,
+            "seconds": round(elapsed, 2),
+            "runs": {run: dict(counts) for run, counts in cap_runs.items()},
+        }
+        cap_fills = sum(c.get("fills", 0) for c in cap_runs.values())
+        cap_through = sum(c.get("trade_through", 0) for c in cap_runs.values())
+        cap_matched = sum(c.get("matched_by_exchange_ts", 0) for c in cap_runs.values())
+        cap_unmatched = sum(c.get("unmatched_print", 0) for c in cap_runs.values())
         rate = size / elapsed / 1e6 if elapsed > 0 else 0
         print(
-            f"{capture}: prints={len(prints)} fills={counts['fills']} "
-            f"through={counts['trade_through']} matched={counts['matched_by_exchange_ts']} "
-            f"unmatched={counts['unmatched_print']} {elapsed:.1f}s {rate:.0f} MB/s",
+            f"{capture}: prints={len(prints)} fills={cap_fills} "
+            f"through={cap_through} matched={cap_matched} "
+            f"unmatched={cap_unmatched} {elapsed:.1f}s {rate:.0f} MB/s",
             flush=True,
         )
 
     wall = time.time() - started
+    totals["prints"] = sum(rec["prints"] for rec in per_capture.values())
+    totals["bytes"] = bytes_read
+    totals["seconds"] = round(sum(rec["seconds"] for rec in per_capture.values()), 2)
     report = {
         "campaign_dir": campaign_dir,
         "captures_scanned": len(per_capture),
         "bytes_read": bytes_read,
         "wall_seconds": round(wall, 2),
+        "run_label_source": run_source,
         "totals": dict(totals),
+        "runs": {run: dict(counts) for run, counts in run_totals.items()},
         "per_capture": per_capture,
     }
+
+    print("\n=== by run ===")
+    for run in sorted(run_totals):
+        rc = run_totals[run]
+        through = rc.get("trade_through", 0)
+        print(
+            f"{run}: fills={rc.get('fills', 0)} at_price={rc.get('at_price', 0)} "
+            f"through={through} "
+            f"earlier={rc.get('through_level_printed_earlier', 0)} "
+            f"({share(rc.get('through_level_printed_earlier', 0), through)}) "
+            f"no_earlier={rc.get('through_no_earlier_print', 0)} "
+            f"({share(rc.get('through_no_earlier_print', 0), through)}) "
+            f"never_printed={rc.get('through_no_print_anywhere', 0)} "
+            f"({share(rc.get('through_no_print_anywhere', 0), through)}) "
+            f"later={rc.get('through_level_printed_later', 0)} "
+            f"({share(rc.get('through_level_printed_later', 0), through)})"
+        )
 
     print("\n=== totals ===")
     for key in (
@@ -250,15 +328,11 @@ def main() -> int:
 
     through = totals.get("trade_through", 0)
     if through:
-        print(
-            "rate earlier-print-at-our-price: %.2f%%"
-            % (100.0 * totals.get("through_level_printed_earlier", 0) / through)
-        )
-        print(
-            "rate later-print-at-our-price: %.2f%%"
-            % (100.0 * totals.get("through_level_printed_later", 0) / through)
-        )
-    print("bytes: %.2f GiB in %.1fs" % (bytes_read / 2**30, wall))
+        earlier = totals.get("through_level_printed_earlier", 0)
+        later = totals.get("through_level_printed_later", 0)
+        print(f"rate earlier-print-at-our-price: {share(earlier, through)}")
+        print(f"rate later-print-at-our-price: {share(later, through)}")
+    print(f"bytes: {bytes_read / 2**30:.2f} GiB in {wall:.1f}s")
 
     if args.json:
         with open(args.json, "w", encoding="utf-8") as handle:
