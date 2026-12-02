@@ -101,8 +101,6 @@ struct SimulatorConfigFingerprint {
     queue_decay: String,
     feed_health_policy: String,
     queue_model_version: String,
-    source_filter: String,
-    min_book_quality: String,
     fault_mode: String,
     allow_mid_window: bool,
     fast_forward: bool,
@@ -298,8 +296,6 @@ pub(crate) fn hash_simulator_config(
         queue_decay: format!("{:?}", ctx.args.queue_decay),
         feed_health_policy: ctx.feed_health_policy.to_string(),
         queue_model_version: QUEUE_MODEL_VERSION.to_string(),
-        source_filter: ctx.args.source_filter.as_str().to_string(),
-        min_book_quality: ctx.args.min_book_quality.as_str().to_string(),
         fault_mode: fault_mode_str(ctx.args.fault).to_string(),
         allow_mid_window: ctx.args.allow_mid_window,
         fast_forward: ctx.args.fast_forward,
@@ -598,7 +594,6 @@ pub(crate) fn verify_finalization_integrity(
 mod tests {
     use super::*;
     use core_types::{ExecutionMode, MicroUsdc};
-    use historical_data::{BookQualityFilter, SourceFilter};
     use secrecy::SecretString;
     use std::path::PathBuf;
 
@@ -618,8 +613,6 @@ mod tests {
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
             pinning: risk_lifecycle::CorePinning::default(),
-            source_filter: SourceFilter::All,
-            min_book_quality: BookQualityFilter::Any,
             exp_entry_toxic_spread_micro: exp_spread,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::AdmitCancel,
