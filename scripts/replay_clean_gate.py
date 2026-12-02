@@ -221,9 +221,10 @@ def run_scan(args: argparse.Namespace) -> int:
         f"edge limit {_sec(args.max_edge_ms)} | line gap limit {_sec(args.max_line_gap_ms)} | "
         f"book silence warn {_sec(args.max_silence_ms)}"
     )
+    total_caps = len(captures)
     print(
-        f"[gate] {'capture':<29} {'clean':>7} {'span':>6} {'start':>7} {'stop':>7} "
-        f"{'book':>7} {'line':>7} {'warn':>5}"
+        f"[gate] {'#/of':<5} {'capture':<29} {'wins':>8} {'left':>7}  "
+        f"{'clean':>7} {'span':>6} {'start':>7} {'stop':>7} {'book':>7} {'line':>7} {'warn':>5}"
     )
     excluded: list[dict] = []
     total_windows = 0
@@ -241,6 +242,12 @@ def run_scan(args: argparse.Namespace) -> int:
         if not raw.exists():
             print(f"[gate] {capture}: SKIP, raw file missing")
             continue
+        print(
+            f"[gate] {cap_no + 1:>2}/{total_caps:<2} {capture:<29} "
+            f"{len(windows):>3} wins {total_caps - cap_no - 1:>2} left  ",
+            end="",
+            flush=True,
+        )
         rows = scan(
             raw, windows, args.max_silence_ms, args.window_ms, args.max_edge_ms, args.max_line_gap_ms
         )
@@ -263,8 +270,6 @@ def run_scan(args: argparse.Namespace) -> int:
             }
         )
         total_windows += len(windows)
-        if cap_no:
-            print()
         edges = [r["head_ms"] for r in rows if r["head_ms"] is not None]
         tails = [r["tail_ms"] for r in rows if r["tail_ms"] is not None]
         spans = sorted({r["span_ms"] for r in rows})
@@ -272,7 +277,7 @@ def run_scan(args: argparse.Namespace) -> int:
         clean_txt = f"{len(windows) - len(failed)}/{len(windows)}"
         warned = sum(1 for r in rows if r["warn"])
         print(
-            f"[gate] {capture:<29} {clean_txt:>7} {span_txt:>6} "
+            f"{clean_txt:>7} {span_txt:>6} "
             f"{_sec(max(edges, default=0)):>7} {_sec(max(tails, default=0)):>7} "
             f"{_sec(report['captures'][-1]['worst_silence_ms']):>7} "
             f"{_sec(max((r['line_gap_ms'] for r in rows), default=0)):>7} {warned:>5}"
