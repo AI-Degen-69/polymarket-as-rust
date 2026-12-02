@@ -1,28 +1,29 @@
 # Forward delta attribution
 
-**Date:** 2026-12-01
-**Source:** `.../forward-campaign-fwd-20261128-cand-b-v1/logs/forward-testing/fwd-20261128-cand_b_v1/analysis/windows_paired.json`
-**Script:** `scripts/forward_delta_attribution.py`
+**Date:** 2026-12-02
+**Source:** `.../forward-campaign-fwd-20261128-cand-b-v1/logs/forward-testing/fwd-20261128-cand_b_v1/analysis/windows_paired_clean.json`
+**Gate:** `scripts/replay_clean_gate.py` at commit `4d23cea`
+**Script:** `scripts/forward_delta_attribution.py --notional-per-window 7.7427`
 
 ## 1. Question
 
-Does the campaign delta survive removal of its two largest windows?
+Does the campaign delta survive removal of its largest windows?
 
 ## 2. Method
 
-The script reads `windows_paired.json` and keeps only rows where `base_complete` and `cand_complete` are both true.
+The script reads the gate-cleaned table and keeps rows where `base_complete` and `cand_complete` are both true.
 
-**Observed.** The file holds `279` rows. `278` rows pass both completeness flags.
+**Observed.** `windows_paired.json` holds `517` rows. The gate excluded `4` of them. The clean table holds `513` rows. `512` rows pass both completeness flags.
 
-The delta of a window is `paired_realized_diff_micro`. **Observed.** It equals `cand_net_pnl_micro - base_net_pnl_micro` on all `278` usable rows, with no mismatch. The two fields agree, so the figures below match the method in `PROJECT_STATE.md`.
+**Observed.** The delta of a window is `paired_realized_diff_micro`. It equals `cand_net_pnl_micro - base_net_pnl_micro` on all `512` usable rows, with no mismatch.
 
-**Observed.** The file was last written `2026-12-01T00:03:27Z`. SHA-256 prefix `9F55055CED4F4E31`.
+**Observed.** The clean table SHA-256 is `d509aa7f5f2c069f2b2a8a4aa2c222638da6fb635b042db423e52fa8f3515e99`.
 
-**Observed.** The dataset spans three UTC dates: `11-28` with `120` windows, `11-29` with `69`, and `11-30` with `89`. Nineteen captures supply these windows.
+**Observed.** The dataset spans five UTC dates: `11-28` with `117` windows, `11-29` with `69`, `11-30` with `101`, `12-01` with `137`, and `12-02` with `88`. Forty captures supply these windows.
 
 Windows are ranked by absolute delta. "Largest" means the window with the largest absolute delta. Share is the window delta divided by the total delta.
 
-**Observed.** `278` usable windows is the same count the verdict runner reports as `windows_used` on this dataset.
+**Observed.** `512` usable windows is the `windows_used` figure in the [512-window verdict record](forward-verdict-512w/README.md).
 
 ## 3. Observed
 
@@ -30,59 +31,62 @@ Windows are ranked by absolute delta. "Largest" means the window with the larges
 
 | Figure | Value |
 |---|---|
-| Usable windows | `278` |
-| Total delta | `+$7.5572` |
-| Delta per window | `+$0.027184` |
-| Exact ties | `245` |
-| Positive | `18` |
-| Negative | `15` |
-| Mean return per window on `$7.9524` notional | `+0.3418%` |
+| Usable windows | `512` |
+| Total delta | `+$23.1574` |
+| Delta per window | `+$0.045229` |
+| Exact ties | `444` |
+| Positive | `40` |
+| Negative | `28` |
+| Mean return per window on `$7.7427` notional | `+0.5842%` |
 
-**Derived.** `245` of `278` windows are exact ties, or `88.1%`. Only `33` windows carry a non-zero delta.
+**Derived.** `444` of `512` windows are exact ties, or `86.7%`. Only `68` windows carry a non-zero delta.
 
 ### 3.2 Top five windows by absolute delta
 
 | Market | Date | Delta | Share of total |
 |---|---|---|---|
-| `btc-updown-5m-1795882200` | `11-28` | `+$7.8000` | `103.21%` |
-| `btc-updown-5m-1796007600` | `11-30` | `+$7.6483` | `101.21%` |
-| `btc-updown-5m-1795995300` | `11-29` | `-$5.2464` | `-69.42%` |
-| `btc-updown-5m-1795978200` | `11-29` | `-$3.6985` | `-48.94%` |
-| `btc-updown-5m-1795974300` | `11-29` | `+$2.3068` | `30.52%` |
+| `btc-updown-5m-1796169300` | `12-01` | `+$13.0450` | `56.33%` |
+| `btc-updown-5m-1796102400` | `12-01` | `-$9.9541` | `-42.98%` |
+| `btc-updown-5m-1795882200` | `11-28` | `+$7.8000` | `33.68%` |
+| `btc-updown-5m-1796007600` | `11-30` | `+$7.6483` | `33.03%` |
+| `btc-updown-5m-1796190000` | `12-02` | `+$6.3383` | `27.37%` |
 
-**Derived.** The two largest windows sum to `+$15.4483`, which is `204.42%` of the total delta.
+**Derived.** The two largest windows sum to `+$3.0909`, which is `13.35%` of the total delta. The five largest absolute deltas carry `45.0%` of the total absolute delta.
 
 ### 3.3 Removal test
 
 | Set | Windows | Total delta | Delta per window | Mean return |
 |---|---|---|---|---|
-| All | `278` | `+$7.5572` | `+$0.027184` | `+0.3418%` |
-| Largest removed | `277` | `-$0.2428` | `-$0.000877` | `-0.0110%` |
-| Top two removed | `276` | `-$7.8911` | `-$0.028591` | `-0.3595%` |
+| All | `512` | `+$23.1574` | `+$0.045229` | `+0.5842%` |
+| Largest removed | `511` | `+$10.1124` | `+$0.019789` | `+0.2556%` |
+| Top two removed | `510` | `+$20.0665` | `+$0.039346` | `+0.5082%` |
+| Top five removed | `507` | `-$1.7201` | `-$0.003393` | `-0.0438%` |
 
-**Derived.** The remaining `276` windows net `-$7.8911`.
+**Derived.** The total stays positive when the two largest windows are removed. It turns negative when the five largest are removed.
 
 ### 3.4 By UTC date
 
 | Date | Windows | Total delta | Delta per window | Ties | Pos | Neg | Top two removed |
 |---|---|---|---|---|---|---|---|
-| `11-28` | `120` | `+$8.8456` | `+$0.073713` | `114` | `4` | `2` | `+$0.0533` (`+$0.000452`) |
+| `11-28` | `117` | `+$8.8456` | `+$0.075603` | `111` | `4` | `2` | `+$0.0533` (`+$0.000463`) |
 | `11-29` | `69` | `-$10.5793` | `-$0.153323` | `57` | `4` | `8` | `-$1.6344` (`-$0.024394`) |
-| `11-30` | `89` | `+$9.2909` | `+$0.104392` | `74` | `10` | `5` | `-$0.2674` (`-$0.003074`) |
+| `11-30` | `101` | `+$9.0843` | `+$0.089944` | `83` | `12` | `6` | `-$0.4740` (`-$0.004788`) |
+| `12-01` | `137` | `+$12.8532` | `+$0.093819` | `118` | `12` | `7` | `+$9.7623` (`+$0.072313`) |
+| `12-02` | `88` | `+$2.9536` | `+$0.033564` | `75` | `8` | `5` | `+$0.4726` (`+$0.005495`) |
 
-**Derived.** The three date totals sum to `+$7.5572`. The busiest date holds `15` non-tie windows out of `89`.
+**Derived.** The five date totals sum to `+$23.1574`. `12-01` is the busiest date, with `19` non-tie windows of `137`. It also carries `55.5%` of the total delta.
 
 ## 4. Interpretation
 
-**Interpretation.** The answer to the question is no. The campaign delta does not survive removal of its two largest windows. It flips from `+$7.5572` to `-$7.8911`.
+**Interpretation.** The answer to the question is yes for two windows. The total survives removal of the two largest windows, from `+$23.1574` to `+$20.0665`.
 
-**Interpretation.** The positive total is two windows, not a repeatable per-window effect. The other `276` windows net a loss of `-$7.8911` between them.
+**Interpretation.** The total does not survive removal of five windows. It falls to `-$1.7201`. The positive result therefore rests on a handful of windows, not on a broad per-window effect.
 
-**Interpretation.** The sign already flips when only the largest window is removed. The result is not sensitive to which of the two windows is called first.
+**Interpretation.** The concentration is higher than the two-window count suggests. The five largest absolute deltas carry `45.0%` of the total absolute delta, and the largest single window carries `56.33%` of the net total.
 
-**Interpretation.** The per-date split shows the same shape. Each date's total rests on one or two windows, and the top-two-removed mean is near zero on `11-28` and negative on the other two dates.
+**Interpretation.** The `86.7%` tie rate is consistent with a candidate that rarely changes the outcome. On most windows the two runs place the same orders and realize the same PnL.
 
-**Interpretation.** The `88.1%` tie rate is consistent with a candidate that rarely changes the outcome. On most windows the two runs place the same orders and realize the same PnL.
+**Interpretation.** The per-date split shows the same shape. `12-01` holds the two largest windows and stays positive without them. `11-29` is negative on its own and needs no removal to turn negative.
 
 ## 5. What it does not say
 
@@ -90,31 +94,14 @@ This document computes no `GO`, `CONDITIONAL`, or `NO-GO` verdict. It applies no
 
 A delta that fails the removal test does not by itself decide the collection question. It removes one argument for more recording. The rule still governs the verdict, and this document does not change it.
 
-The `278`-window dataset is not the final dataset. A capture may still be running in the campaign worktree. Any later rebuild of `windows_paired.json` changes these figures, and the date and hash above identify the snapshot used here.
+The campaign is complete at `40` captures and `517` windows. A later rebuild of `windows_paired.json` would change these figures. The hash above identifies the snapshot used here.
 
-This document does not explain why the two largest windows differ. It records the size of the difference and where the delta sits. Cause needs a per-window execution trace, which is a separate investigation.
+This document does not explain why the largest windows differ. It records the size of the difference and where the delta sits. Cause needs a per-window execution trace, which is a separate investigation.
 
-## 6. Disagreement with `PROJECT_STATE.md`
+## 6. Relation to earlier records
 
-`PROJECT_STATE.md` records a `263`-window snapshot dated `2026-11-30T22:14Z`. This document recomputes on `278` windows at `2026-12-01T00:03Z`. The dataset grew by `15` windows and one capture.
+The [404-window verdict bundle](forward-verdict-404w/README.md) records an unfiltered `404`-window run. This document uses the gate-cleaned `512`-window set, which the [512-window verdict record](forward-verdict-512w/README.md) governs. `PROJECT_STATE.md` still cites an older snapshot. This document does not edit it.
 
-| Figure | `PROJECT_STATE.md` (263) | Recomputed (278) |
-|---|---|---|
-| Usable windows | `263` | `278` |
-| Rows in file | `264` | `279` |
-| Captures | `18` | `19` |
-| Total delta | `+$8.3549` | `+$7.5572` |
-| Delta per window | `+$0.031768` | `+$0.027184` |
-| Ties / positive / negative | `232 / 17 / 14` | `245 / 18 / 15` |
-| Largest window share | `93.4%` | `103.21%` |
-| Second window share | `91.5%` | `101.21%` |
-| Mean with largest removed | `+$0.002118` | `-$0.000877` |
-| Remaining windows net | `-$7.0934` (`261` windows) | `-$7.8911` (`276` windows) |
+**Observed.** The two largest windows are `btc-updown-5m-1796169300` at `+$13.0450` and `btc-updown-5m-1796102400` at `-$9.9541`. The second is a loss.
 
-**Observed.** The two largest windows are unchanged: `btc-updown-5m-1795882200` at `+$7.8000` and `btc-updown-5m-1796007600` at `+$7.6483`. The total moved down, so their shares rose above `100%`.
-
-**Observed.** The mean with the largest window removed changes sign, from `+$0.002118` to `-$0.000877`. The `PROJECT_STATE.md` figure was already near zero and the new windows pushed it below zero.
-
-**Observed.** `PROJECT_STATE.md` attributes the one excluded window to `28-11_18-30-52Z` with `integrity_ok_false`. In this snapshot the one incomplete row is `29-11_14-20-42Z_1h19m19s_13w`.
-
-**Interpretation.** The qualitative claim in `PROJECT_STATE.md` holds and is now stronger. The quantitative figures need a refresh at the owner's decision. This document does not edit `PROJECT_STATE.md`.
+**Interpretation.** The removal test passes at two windows and fails at five. The larger sample adds two windows that reset the total. It does not change the method.

@@ -17,7 +17,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from forward_window_verdict import capture_date  # noqa: E402
 
-NOTIONAL_USD = 7.9524
 TOP_N = 5
 
 
@@ -43,7 +42,12 @@ def _drop_largest(deltas: list[float], n: int) -> dict:
     return _summary(ranked[n:])
 
 
-def build_attribution(rows: list[dict]) -> dict:
+def build_attribution(rows: list[dict], notional_per_window: float) -> dict:
+    """Removal test for one paired window table.
+
+    ``notional_per_window`` is the mean baseline notional the verdict runner
+    used. Pass the recorded ``notional_per_window_usd``, never a constant.
+    """
     usable = [r for r in rows if r.get("base_complete") and r.get("cand_complete")]
     entries = [
         {
@@ -66,6 +70,7 @@ def build_attribution(rows: list[dict]) -> dict:
 
     return {
         "rows_read": len(rows),
+        "notional_per_window": notional_per_window,
         "usable": overall,
         "top": [{**e, "share_pct": _share(e["delta_usd"], total)} for e in top],
         "without_largest": _drop_largest(deltas, 1),
@@ -78,10 +83,10 @@ def build_attribution(rows: list[dict]) -> dict:
             for date, ds in sorted(by_date.items())
         },
         "return_pct": {
-            "per_window": 100.0 * overall["per_window_usd"] / NOTIONAL_USD,
+            "per_window": 100.0 * overall["per_window_usd"] / notional_per_window,
             "without_top_two": 100.0
             * _drop_largest(deltas, 2)["per_window_usd"]
-            / NOTIONAL_USD,
+            / notional_per_window,
         },
     }
 
@@ -119,7 +124,7 @@ def render(report: dict) -> None:
         )
     print()
     print(
-        f"mean return on ${NOTIONAL_USD:.4f} notional: "
+        f"mean return on ${report['notional_per_window']:.4f} notional: "
         f"{report['return_pct']['per_window']:>7.4f}% per window, "
         f"{report['return_pct']['without_top_two']:>7.4f}% without top two"
     )
@@ -128,10 +133,12 @@ def render(report: dict) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--windows", required=True, help="windows_paired.json")
+    parser.add_argument("--notional-per-window", type=float, required=True,
+                        help="mean baseline notional per window, from verdict.json")
     args = parser.parse_args(argv)
 
     rows = json.loads(Path(args.windows).read_text(encoding="utf-8"))
-    render(build_attribution(rows))
+    render(build_attribution(rows, args.notional_per_window))
     return 0
 
 
