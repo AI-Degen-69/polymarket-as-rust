@@ -1,9 +1,9 @@
 # Project State
 
-- **Last verified repository state:** `2026-12-01T20:22Z`. The facts below were checked on `main` at `0a542bc`, the merge commit of PR #126, synced with `origin/main`.
+- **Last verified repository state:** `2026-12-02T16:15Z`. The repository facts below were checked against `origin/main` at `4d23cea`, the merge commit of PR #132.
 - **Operational audit snapshot:** `2026-12-02T14:55Z` (from `windows_paired.json` modification time) for campaign counters. No active `poly-as.exe` or replay process was running.
 - **Status volatility:** Repository facts are checked at the stated commit. Process and campaign counts are point-in-time observations and can change.
-- **Scope of these facts:** Repository facts below were checked on `main` after the merge of PR #114. Later documentation-only merges advance `main` without changing them.
+- **Scope of these facts:** Repository facts below were checked on `main` after the merge of PR #132. Later documentation-only merges advance `main` without changing them.
 
 > **Epistemic labels:** **[Verified Fact]** checked against repository state; **[Audit Snapshot]** point-in-time operational observation; **[Hypothesis]** candidate claim under test; **[Recommendation]** prioritized next action.
 
@@ -24,7 +24,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 ### Current main
 
-- **[Verified Fact] HEAD:** `main` is synced with `origin/main`, and the primary checkout is clean. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. The facts here were checked at `0a542bc`, the merge commit of PR #126. Two untracked explainer files sit under `docs/explanations/`, plus `scripts/__pycache__/`.
+- **[Verified Fact] HEAD:** `main` matches `origin/main` at `4d23cea`, the merge commit of PR #132. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. Untracked files in the primary checkout: two explainers under `docs/explanations/` and two `topology-snapshot` files at the repository root.
 - **[Verified Fact] PRs merged after #82:**
   - **#83:** Added this project-state entry point, separating verified repository facts from dated operations.
   - **#84:** Set live terminal output as the default for lengthy replays and tests.
@@ -55,13 +55,16 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - **#116:** Recorded Amendment 5 (lowered UTC-date floor from `10` to `3`, keeping `MIN_WINDOWS = 400`).
   - **#122–#125:** Published paper-fill print test results, split fill run labels in datasets/verdict scripts, and cleared ruff findings.
   - **#126:** Recorded truncation provenance (`truncation`, `excluded_window_reasons`, `source_feed_health`) inside capture metadata and `feeds_summary`.
+  - **#127:** Recorded the `404`-window forward verdict.
+  - **#128–#129:** Added the auditable `404`-window verdict bundle and its generator.
+  - **#130–#132:** Gated replay input per 300 s window, aligned the gate output, and showed live gate progress.
 - **[Verified Fact]** Core phases 0–5, historical data tooling, and the NEX Amoy sandbox are implemented. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and [docs/README.md](docs/README.md).
 
 ### Current operational worktrees
 
 | Checkout | Branch | Verified commit | Snapshot |
 | :--- | :--- | :--- | :--- |
-| Primary checkout | `main` | `0a542bc` (merge of PR #126) | Snapshot `2026-12-01T20:22Z`: clean tracked tree, synced with `origin/main` |
+| Primary checkout | `main` | `4d23cea` (merge of PR #132) | Snapshot `2026-12-02T16:15Z`: `main` matches `origin/main`; the working checkout is on `docs/forward-deep-dive-512w` for the open forward-testing PR |
 | Forward-testing checkout | `forward-campaign/fwd-20261128-cand-b-v1` | `d8fb14b` | Campaign files audited read-only |
 
 ## 3. Strategy and Evaluation
