@@ -16,6 +16,15 @@ The written quality bar for this repo. These are non-negotiable gates; anything 
 - **PowerShell AST syntax clean.** Every `scripts/*.ps1` file must parse with zero errors under `[System.Management.Automation.Language.Parser]::ParseFile(...)`.
 - **PowerShell style tests pass.** `pwsh -NoProfile -File scripts/sweep-style.tests.ps1` must pass.
 
+### Data Pipeline & Python Scripts (`scripts/data_*.py`, `scripts/exp_*.py`)
+
+- **Targeted unit tests pass.** `pytest` covering all `scripts/data_*.py` and `scripts/exp_*.py` modules must pass with zero skipped tests.
+- **Ruff lint clean on pipeline modules.** `ruff check` must pass with zero errors on every new or modified `scripts/data_*.py` and `scripts/exp_*.py` file.
+- **Zero Holdout leakage.** Sealed Holdout captures (`#22`, `#24–#26`, stems and timestamp markers) must never be opened, hashed, replayed, or exported into `data/pristine/`.
+- **Pristine export invariant.** Every exported file in `data/pristine/` must pass `poly-as feeds --replay` (exit `0`, zero monotonicity violations, uncrossed EOF books) and `scripts/data_clean_gate.py` (`0` failures, `out_of_order == 0`, `partial_lines == 0`) before being registered in `data/pristine/manifest.json`.
+- **No new external dependencies.** Zero new Cargo crates or third-party Python packages without explicit owner approval (stdlib-only Python for `data_*` / `exp_*` runtime scripts).
+- **No strategy or calibration drift.** Pipeline work must not alter `DEFAULTS.json` or Avellaneda-Stoikov / paper-simulator behavior.
+
 ### Prohibited files and artifacts
 
 - **Zero secrets or runtime data commits.** Never stage or commit `.env`, `.env.*` (except `.env.example`), API keys, private keys, `logs/`, `data/`, `*.jsonl`, or `*.log`.
