@@ -176,21 +176,27 @@ result is not separable from noise at this sample size. The positive total rests
 on a small number of windows. The guardrails show the candidate is not worse on
 risk, inventory, or fees.
 
-## 8. Deviations from the pre-registered targets
+## 8. Deviations from the recorded targets
 
-The rule targets `400` to `500` windows across at least `7` UTC dates.
+The decision rule requires at least `400` accepted windows. Amendment 5 sets the
+verdict date floor at `3` UTC dates. The campaign plan also records collection
+targets of `400` to `500` windows across `7` UTC dates. Those collection targets
+are not the verdict gate.
 
-| Target | Required | This run | Status |
-| :--- | :--- | :--- | :--- |
-| Window count | `400` to `500` | `512` | Above the band |
-| UTC dates | at least `7` | `5` | Below the minimum |
+| Item | Value | Source | This run | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| Window minimum | `400` | Decision rule | `512` | Met |
+| Verdict date floor | `3` | Amendment 5 | `5` | Met |
+| Collection window target | `400` to `500` | Campaign plan | `512` | Above the band |
+| Collection date target | `7` | Campaign plan | `5` | Below the target |
 
-The window count exceeds the band by `12`. Cutting back to `500` would remove
-windows chosen after the result is known. That is selection on the outcome. The
-record therefore reports all `512` and discloses the overshoot.
+The window count exceeds the collection band by `12`. Cutting back to `500`
+would remove windows chosen after the result is known. That is selection on the
+outcome. The record therefore reports all `512` and discloses the overshoot.
 
-The date shortfall is the real limit. Five days cannot support a day-clustered
-claim. That shortfall is why the day interval decides the verdict.
+The date shortfall is against the collection target, not the verdict floor. The
+floor is met at `5` dates. Five dates still cannot support a day-clustered claim,
+so the day interval decides the verdict.
 
 ## 9. Limits
 
