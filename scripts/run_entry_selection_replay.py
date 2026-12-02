@@ -203,10 +203,6 @@ def build_base_cli_args(input_path: Path, jsonl_path: Path) -> list[str]:
         "15",
         "--entry-cutoff-secs",
         "120",
-        "--source-filter",
-        "all",
-        "--min-book-quality",
-        "any",
     ]
 
 

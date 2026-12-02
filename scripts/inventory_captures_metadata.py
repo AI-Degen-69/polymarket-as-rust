@@ -32,7 +32,6 @@ from dev_dataset_guard import (
 CAPTURE_NAME_RE = re.compile(
     r"^(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})Z_([^_.]+)(?:_(\d+)w)?(\.inprogress)?\.jsonl$"
 )
-CANONICAL_NAME_RE = re.compile(r"^(.+?)-(\d+)_(\d+)w\.jsonl$")
 MARKET_DISCOVERED_BYTES_TIGHT = b'"event":"market_discovered"'
 MARKET_DISCOVERED_BYTES_SPACED = b'"event": "market_discovered"'
 
@@ -318,52 +317,7 @@ def inventory_captures(
     }
 
 
-def inventory_canonical(canonical_dir: Path) -> dict[str, Any]:
-    """Build a filename-and-stat-only summary of canonical JSONL files."""
-    if not canonical_dir.is_dir():
-        return {"canonical_dir": str(canonical_dir), "exists": False, "total_files": 0}
-
-    files = sorted((p for p in canonical_dir.iterdir() if p.is_file() and p.suffix == ".jsonl"), key=lambda p: p.name)
-    groups: dict[str, int] = defaultdict(int)
-    epochs: list[int] = []
-    total_bytes = 0
-    total_windows = 0
-    for p in files:
-        total_bytes += p.stat().st_size
-        m = CANONICAL_NAME_RE.match(p.name)
-        if m:
-            prefix, epoch_s, w_s = m.groups()
-            groups[prefix] += 1
-            epochs.append(int(epoch_s))
-            total_windows += int(w_s)
-        else:
-            groups["other"] += 1
-
-    span = None
-    if epochs:
-        span = {
-            "first_start_utc": datetime.fromtimestamp(min(epochs), tz=timezone.utc).strftime(
-                "%Y-%m-%dT%H:%M:%SZ"
-            ),
-            "last_start_utc": datetime.fromtimestamp(max(epochs), tz=timezone.utc).strftime(
-                "%Y-%m-%dT%H:%M:%SZ"
-            ),
-        }
-
-    return {
-        "canonical_dir": str(canonical_dir),
-        "exists": True,
-        "total_files": len(files),
-        "total_windows_from_names": total_windows,
-        "total_bytes": total_bytes,
-        "groups": dict(sorted(groups.items())),
-        "epoch_span": span,
-        "first_file": files[0].name if files else None,
-        "last_file": files[-1].name if files else None,
-    }
-
-
-def format_markdown_report(cap_inv: dict[str, Any], canon_inv: dict[str, Any]) -> str:
+def format_markdown_report(cap_inv: dict[str, Any]) -> str:
     """Format a concise Markdown inventory summary."""
     s = cap_inv["summary"]
     lines = [
@@ -386,19 +340,6 @@ def format_markdown_report(cap_inv: dict[str, Any], canon_inv: dict[str, Any]) -
             f"{r['start_utc'] or '—'} | {r['mtime_utc']} | {r['window_count'] or '—'} | {gap} | "
             f"`{r['category']}` | `{r['completeness']}` | {'yes (envelope only)' if r['file_opened'] else 'no'} |"
         )
-    lines.extend(
-        [
-            "",
-            "## Canonical Directory Summary",
-            "",
-            f"- Directory: `{canon_inv['canonical_dir']}` (exists={canon_inv['exists']})",
-            f"- Files: `{canon_inv.get('total_files', 0)}`, total bytes: `{canon_inv.get('total_bytes', 0):,}`, groups: `{canon_inv.get('groups', {})}`",
-        ]
-    )
-    if canon_inv.get("epoch_span"):
-        lines.append(
-            f"- Span: `{canon_inv['epoch_span']['first_start_utc']}` to `{canon_inv['epoch_span']['last_start_utc']}`"
-        )
     return "\n".join(lines)
 
 
@@ -407,26 +348,23 @@ def main(argv: list[str] | None = None) -> int:
         description="Metadata-only capture inventory (never opens Holdout #22 or reads outcomes)."
     )
     parser.add_argument("--captures-dir", type=Path, default=None)
-    parser.add_argument("--canonical-dir", type=Path, default=None)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST_PATH)
     parser.add_argument("--no-scan-structure", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
     captures_dir = args.captures_dir or resolve_logs_path("logs/captures", anchor_file=__file__)
-    canonical_dir = args.canonical_dir or resolve_logs_path("data/canonical", anchor_file=__file__)
 
     cap_inv = inventory_captures(
         captures_dir,
         manifest_path=args.manifest,
         scan_structure=not args.no_scan_structure,
     )
-    canon_inv = inventory_canonical(canonical_dir)
 
     if args.json:
-        print(json.dumps({"captures": cap_inv, "canonical": canon_inv}, indent=2))
+        print(json.dumps({"captures": cap_inv}, indent=2))
     else:
-        print(format_markdown_report(cap_inv, canon_inv))
+        print(format_markdown_report(cap_inv))
     return 0
 
 
