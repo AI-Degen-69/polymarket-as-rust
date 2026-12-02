@@ -30,7 +30,7 @@ def test_removal_uses_absolute_delta_and_drops_incomplete_rows() -> None:
         _row("29-11_04-22-10Z_1h17m51s_15w", 3, 0.0),
         _row("29-11_04-22-10Z_1h17m51s_15w", 4, 99.0, complete=False),
     ]
-    report = build_attribution(rows)
+    report = build_attribution(rows, 7.7427)
 
     assert report["rows_read"] == 5
     assert report["usable"]["windows"] == 4

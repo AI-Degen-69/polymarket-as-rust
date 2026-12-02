@@ -686,21 +686,6 @@ def build_stats(rows: list[dict], fills: list[dict], experiment: str, windows_pa
     return stats
 
 
-def stats_segment_buckets(entries: list[dict]) -> dict[str, dict]:
-    buckets: dict[str, list[dict]] = defaultdict(list)
-    for e in entries:
-        fills = e["base_fills"]
-        key = "0" if fills == 0 else "1" if fills == 1 else "2" if fills == 2 else "3+"
-        buckets[key].append(e)
-    return {
-        b: {
-            "windows": len(buckets[b]),
-            "delta_usd_mean": mean([e["delta_usd"] for e in buckets[b]]),
-        }
-        for b in sorted(buckets)
-    }
-
-
 # ---------------------------------------------------------------- html
 
 
