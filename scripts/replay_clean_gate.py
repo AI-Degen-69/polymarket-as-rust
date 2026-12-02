@@ -16,7 +16,7 @@ every window carries 1-3 s holes in both populations.
 
 Thresholds default to the measured envelope of the 517 clean windows in this
 campaign: late start 1482 ms, early stop 2115 ms, line gap 1848 ms. Both edge
-and line-gap defaults sit at 2500 ms, above those maxima with headroom.
+and line-gap defaults sit at 2250 ms, above those maxima.
 Metadata events_count and first_event_ts_ms are not compared to raw line counts.
 They differ by design and such a comparison only produced noise.
 
@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -190,6 +191,21 @@ def scan(
     return rows
 
 
+def _sec(ms) -> str:
+    """Milliseconds as seconds with two decimals, or n/a."""
+    return "n/a" if ms is None else f"{ms / 1000:.2f}s"
+
+
+def _span(ms: int) -> str:
+    """A duration as seconds, with decimals only when needed."""
+    return f"{ms / 1000:g}s"
+
+
+def _reason(text: str) -> str:
+    """Rewrite the millisecond numbers inside a reason code as seconds."""
+    return re.sub(r"(\d+)ms", lambda m: _sec(int(m.group(1))), text)
+
+
 def run_scan(args: argparse.Namespace) -> int:
     campaign = Path(args.campaign_dir)
     captures = args.capture
@@ -200,7 +216,17 @@ def run_scan(args: argparse.Namespace) -> int:
             if not p.name.endswith(".incomplete.metadata.json")
         )
 
+    print(
+        f"[gate] {len(captures)} captures | window {_span(args.window_ms)} | "
+        f"edge limit {_sec(args.max_edge_ms)} | line gap limit {_sec(args.max_line_gap_ms)} | "
+        f"book silence warn {_sec(args.max_silence_ms)}"
+    )
+    print(
+        f"[gate] {'capture':<29} {'clean':>7} {'span':>6} {'start':>7} {'stop':>7} "
+        f"{'book':>7} {'line':>7} {'warn':>5}"
+    )
     excluded: list[dict] = []
+    total_windows = 0
     report = {
         "window_ms": args.window_ms,
         "max_edge_ms": args.max_edge_ms,
@@ -209,7 +235,7 @@ def run_scan(args: argparse.Namespace) -> int:
         "captures": [],
         "excluded_windows": 0,
     }
-    for capture in captures:
+    for cap_no, capture in enumerate(captures):
         meta, windows = load_windows(campaign, capture)
         raw = campaign / "raw" / f"{capture}.jsonl"
         if not raw.exists():
@@ -236,32 +262,50 @@ def run_scan(args: argparse.Namespace) -> int:
                 "rows": rows,
             }
         )
+        total_windows += len(windows)
+        if cap_no:
+            print()
         edges = [r["head_ms"] for r in rows if r["head_ms"] is not None]
         tails = [r["tail_ms"] for r in rows if r["tail_ms"] is not None]
         spans = sorted({r["span_ms"] for r in rows})
+        span_txt = _span(spans[0]) if len(spans) == 1 else f"{spans[0] / 1000:g}-{spans[-1] / 1000:g}s"
+        clean_txt = f"{len(windows) - len(failed)}/{len(windows)}"
+        warned = sum(1 for r in rows if r["warn"])
         print(
-            f"[gate] {capture}: {len(windows) - len(failed)}/{len(windows)} windows clean | "
-            f"span {spans} ms | late start max {max(edges, default=0)} ms | "
-            f"early stop max {max(tails, default=0)} ms | book gap max "
-            f"{report['captures'][-1]['worst_silence_ms']} ms | line gap max "
-            f"{max((r['line_gap_ms'] for r in rows), default=0)} ms | "
-            f"{sum(1 for r in rows if r['warn'])} warn"
+            f"[gate] {capture:<29} {clean_txt:>7} {span_txt:>6} "
+            f"{_sec(max(edges, default=0)):>7} {_sec(max(tails, default=0)):>7} "
+            f"{_sec(report['captures'][-1]['worst_silence_ms']):>7} "
+            f"{_sec(max((r['line_gap_ms'] for r in rows), default=0)):>7} {warned:>5}"
         )
         if args.verbose:
+            print(
+                f"        {'win':<5} {'span':>5} {'start':>7} {'stop':>7} "
+                f"{'book':>7} {'line':>7} {'lines':>11} {'meta':>11}"
+            )
             for r in rows:
+                label = f"w{r['window']:02d}"
+                meta_txt = "-" if r["meta_events"] is None else f"{r['meta_events']:,}"
                 print(
-                    f"        w{r['window']:02d} span={r['span_ms']} head={r['head_ms']} "
-                    f"tail={r['tail_ms']} gap={r['silence_ms']} lgap={r['line_gap_ms']} "
-                    f"lines={r['raw_lines']} "
-                    f"ev={r['meta_events']} {'PASS' if r['pass'] else 'FAIL'}"
-                    + (f" warns={','.join(r['warn'])}" if r['warn'] else "")
+                    f"        {label:<5} {_span(r['span_ms']):>5} "
+                    f"{_sec(r['head_ms']):>7} {_sec(r['tail_ms']):>7} "
+                    f"{_sec(r['silence_ms']):>7} {_sec(r['line_gap_ms']):>7} "
+                    f"{r['raw_lines']:>11,} {meta_txt:>11}  "
+                    f"{'PASS' if r['pass'] else 'FAIL'}"
+                    + (f"  {','.join(r['warn'])}" if r["warn"] else "")
                 )
         for r in failed:
-            print(f"        window {r['window']} EXCLUDE: {', '.join(r['reasons'])}")
+            print(
+                f"        w{r['window']:02d} EXCLUDE  "
+                + ", ".join(_reason(x) for x in r["reasons"])
+            )
         if meta.get("integrity_ok") is not True or meta.get("feeds_replay_ok") is not True:
             print("        capture-level flag: file integrity or replay check failed")
 
-    print(f"[gate] excluded windows: {len(excluded)}. Captures stay replayable and lose only these windows.")
+    print(
+        f"[gate] {len(report['captures'])} captures | {total_windows} windows | "
+        f"{total_windows - len(excluded)} clean | {len(excluded)} excluded"
+    )
+    print("[gate] an excluded window leaves replay only for itself. Captures stay replayable.")
     if args.write_exclusions:
         Path(args.write_exclusions).write_text(json.dumps({"excluded": excluded}, indent=2), encoding="utf-8")
         print(f"[gate] wrote {args.write_exclusions}")
@@ -294,8 +338,8 @@ def main() -> int:
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--max-silence-ms", type=int, default=3000)
     ap.add_argument("--window-ms", type=int, default=300000)
-    ap.add_argument("--max-edge-ms", type=int, default=2500)
-    ap.add_argument("--max-line-gap-ms", type=int, default=2500)
+    ap.add_argument("--max-edge-ms", type=int, default=2250)
+    ap.add_argument("--max-line-gap-ms", type=int, default=2250)
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--write-exclusions")
     ap.add_argument("--json")
