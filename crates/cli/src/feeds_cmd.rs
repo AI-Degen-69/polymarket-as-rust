@@ -152,7 +152,7 @@ async fn run_discover(
         None => {
             let start_stamp = log_paths::format_utc_stamp(SystemTime::now());
             let inprogress_path = log_paths::reserve_capture_inprogress_path(
-                Path::new(log_paths::CAPTURES_DIR),
+                Path::new(log_paths::RAW_DATA_DIR),
                 &start_stamp,
                 duration,
             )?;

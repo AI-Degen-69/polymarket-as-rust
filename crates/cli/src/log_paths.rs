@@ -10,8 +10,10 @@ use chrono::{DateTime, Utc};
 
 use crate::feeds_report::canonical_target_path;
 
-/// Default directory for finalized live feed captures.
-pub(crate) const CAPTURES_DIR: &str = "logs/captures";
+/// Default directory for untouched live feed captures (`feeds --discover`).
+pub(crate) const RAW_DATA_DIR: &str = "data/raw";
+/// Default directory for gate-verified standalone 300s replay windows.
+pub(crate) const PRISTINE_DATA_DIR: &str = "data/pristine";
 
 /// Format a `SystemTime` as UTC `DD-MM_HH-MM-SSZ` (e.g., `22-11_11-00-00Z`).
 pub(crate) fn format_utc_stamp(now: SystemTime) -> String {
@@ -219,13 +221,13 @@ pub(crate) fn find_latest_capture(captures_dir: &Path) -> Result<PathBuf, Box<dy
     })
 }
 
-/// Resolve `--input` for `--source replay`, auto-picking the newest capture in `logs/captures/`
+/// Resolve `--input` for `--source replay`, auto-picking the newest window in `data/pristine/`
 /// when `--input` is omitted, and rejecting `--input == --jsonl`.
 pub(crate) fn resolve_replay_input(
     input: Option<&Path>,
     jsonl: &Path,
 ) -> Result<PathBuf, Box<dyn Error>> {
-    resolve_replay_input_in(input, jsonl, Path::new(CAPTURES_DIR))
+    resolve_replay_input_in(input, jsonl, Path::new(PRISTINE_DATA_DIR))
 }
 
 pub(crate) fn resolve_replay_input_in(
@@ -379,5 +381,11 @@ mod tests {
         assert!(!p1.exists() && !p2.exists() && !p3.exists());
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn default_data_directories_split_raw_and_pristine() {
+        assert_eq!(RAW_DATA_DIR, "data/raw");
+        assert_eq!(PRISTINE_DATA_DIR, "data/pristine");
     }
 }
