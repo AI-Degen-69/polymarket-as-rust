@@ -2781,28 +2781,28 @@
   "gate_by_date": [
    {
     "date": "11-28",
-    "activations_per_window": 0.0,
-    "cancels_per_window": 0.0
+    "activations_per_window": 220.94871794871796,
+    "cancels_per_window": 9.572649572649572
    },
    {
     "date": "11-29",
-    "activations_per_window": 0.0,
-    "cancels_per_window": 0.0
+    "activations_per_window": 325.39130434782606,
+    "cancels_per_window": 11.159420289855072
    },
    {
     "date": "11-30",
-    "activations_per_window": 0.0,
-    "cancels_per_window": 0.0
+    "activations_per_window": 231.6138613861386,
+    "cancels_per_window": 7.237623762376238
    },
    {
     "date": "12-01",
-    "activations_per_window": 0.0,
-    "cancels_per_window": 0.0
+    "activations_per_window": 228.37226277372264,
+    "cancels_per_window": 6.54014598540146
    },
    {
     "date": "12-02",
-    "activations_per_window": 0.0,
-    "cancels_per_window": 0.0
+    "activations_per_window": 199.39772727272728,
+    "cancels_per_window": 5.363636363636363
    }
   ],
   "fill_buckets": [

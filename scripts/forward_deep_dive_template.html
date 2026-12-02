@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Forward deep dive — 404 windows</title>
+<title>Forward deep dive</title>
 <style>
   :root{
     --ink:#1C1C1A; --g1:#2E2E2B; --g2:#454541; --g3:#5C5C57; --g4:#7A7A74;
@@ -46,6 +46,7 @@
   .verdict .nums b{display:block;font-size:15px;color:var(--paper);font-weight:700}
   table{width:100%;border-collapse:collapse;font-size:13px}
   th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--g6);vertical-align:baseline}
+  td:not(:first-child),th:not(:first-child){padding-left:12px}
   th{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--g3);font-weight:700;border-bottom-color:var(--g4)}
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;padding-right:0}
   tbody tr:last-child td{border-bottom:0}
@@ -53,6 +54,7 @@
   .kv div{border-top:2px solid var(--ink);padding-top:8px}
   .kv .k{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--g3);font-weight:700}
   .kv .v{font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .kv .v.sm{font-size:19px;letter-spacing:0}
   .kv .m{font-size:11.5px;color:var(--g3)}
   .legend{display:flex;gap:16px;font-size:11.5px;color:var(--g3);margin-top:10px}
   .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
@@ -72,7 +74,7 @@
 
   <header>
     <div class="kicker">Forward testing · descriptive replay</div>
-    <h1>What the admit-cancel gate changes inside 404 windows</h1>
+    <h1 id="doc-title"></h1>
     <p class="lede" id="lede"></p>
     <div class="meta" id="meta"></div>
   </header>
@@ -95,7 +97,7 @@
         <div class="src">windows_paired.json · observed</div>
       </div>
       <div class="card">
-        <h3 style="margin-top:0">Where the 405 rows went</h3>
+        <h3 style="margin-top:0" id="rows-went"></h3>
         <table id="excluded-table"></table>
         <div class="note">The capture filter drops a window on completeness, CLOB readiness, ring overflow, or feed gaps only. It never reads fills or PnL. A drop cannot select on the outcome.</div>
         <div class="src">verdict runner section 2 · observed</div>
@@ -389,7 +391,7 @@
       const cy=box.y+step*(i+0.5);
       const x=box.x+(it.value-lo)/span*box.w;
       add(svg,'rect',{x:Math.min(x,zero),y:cy-bh/2,width:Math.max(1,Math.abs(x-zero)),height:bh,rx:Math.min(4,bh/2),fill:it.value<0?C.g4:C.ink});
-      add(svg,'text',{x:box.x-10,y:cy+3.4,'text-anchor':'end','font-size':9.5,fill:C.g3,'font-weight':600},it.label);
+      add(svg,'text',{x:6,y:cy+3.4,'text-anchor':'start','font-size':9.5,fill:C.g3,'font-weight':600},it.label);
       add(svg,'text',{x:(it.value<0?x-7:x+7),y:cy+3.4,'text-anchor':it.value<0?'end':'start','font-size':9.5,fill:C.g3,'font-weight':700},opts.fmt(it.value));
     });
     return svg;
@@ -444,6 +446,10 @@
   // ---------------------------------------------------------------- bind
   const s = S.sample, e = S.effect, r = S.ratios, m = S.mechanism, l = S.levels, rb = S.robustness;
 
+  document.title = `Forward deep dive — ${num(s.windows_used)} windows`;
+  $('doc-title').textContent = `What the admit-cancel gate changes inside ${num(s.windows_used)} windows`;
+  $('rows-went').textContent = `Where the ${num(s.rows_read)} rows went`;
+
   $('lede').innerHTML = `${num(s.windows_used)} paired windows, ${num(s.informative)} of them informative. The report describes what the candidate changes and how thin the evidence is. It does not decide the campaign.`;
 
   $('meta').innerHTML = [
@@ -466,7 +472,7 @@
     ].join('');
   }
 
-  const kv = (items) => items.map(i=>`<div><div class="k">${i.k}</div><div class="v">${i.v}</div><div class="m">${i.m||''}</div></div>`).join('');
+  const kv = (items) => items.map(i=>`<div><div class="k">${i.k}</div><div class="v${i.sm?' sm':''}">${i.v}</div><div class="m">${i.m||''}</div></div>`).join('');
   $('sample-kv').innerHTML = kv([
     {k:'windows used', v:num(s.windows_used), m:`${num(s.windows_excluded)} excluded, incomplete`},
     {k:'exact ties', v:pct(s.tie_share_pct,1), m:`${num(s.ties)} windows, zero difference`},
@@ -486,10 +492,10 @@
   $('effect-kv').innerHTML = kv([
     {k:'delta per window', v:usd(e.delta_usd_mean,4), m:`${usd(e.delta_usd_total,4)} total`},
     {k:'return per window', v:pct(e.return_pct_mean,3), m:`on ${usd(e.notional_per_window_usd,4)} notional`},
-    {k:'window CI95', v:`${pct(e.window_ci95_pct[0],2)} … ${pct(e.window_ci95_pct[1],2)}`, m:'bootstrap over windows'},
-    {k:'day CI95', v:e.day_ci95_pct?`${pct(e.day_ci95_pct[0],2)} … ${pct(e.day_ci95_pct[1],2)}`:'—', m:'bootstrap over dates'},
+    {k:'window CI95', v:`${pct(e.window_ci95_pct[0],2)} … ${pct(e.window_ci95_pct[1],2)}`, m:'bootstrap over windows', sm:1},
+    {k:'day CI95', v:e.day_ci95_pct?`${pct(e.day_ci95_pct[0],2)} … ${pct(e.day_ci95_pct[1],2)}`:'—', m:'bootstrap over dates', sm:1},
     {k:'P(delta > 0)', v:pct(e.prob_positive_pct,1), m:'share of bootstrap means'},
-    {k:'n for ±1%', v:num(Math.ceil(e.n_for_one_pct)), m:'normal approximation'}
+    {k:'n for ±1%', v:num(Math.round(e.n_for_one_pct)), m:'normal approximation'}
   ]);
 
   $('hist-sub').textContent = `${num(s.ties)} windows (${pct(s.tie_share_pct,1)}) are exact ties and are left out of the bins. The remaining ${num(s.informative)} windows spread across ${usd(rb.top_abs_delta_usd,2)} at the extreme.`;

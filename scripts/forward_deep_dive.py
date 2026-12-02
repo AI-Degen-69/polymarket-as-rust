@@ -603,6 +603,8 @@ def build_stats(rows: list[dict], fills: list[dict], experiment: str, windows_pa
             "outcome": r.get("base_winning_outcome") or "unknown",
             "base_fills": r.get("base_fills_count") or 0,
             "cand_fills": r.get("cand_fills_count") or 0,
+            "cand_entry_gate_activations": r.get("cand_entry_gate_activations") or 0,
+            "cand_entry_gate_cancels": r.get("cand_entry_gate_cancels") or 0,
         }
         for r in usable
     ]
