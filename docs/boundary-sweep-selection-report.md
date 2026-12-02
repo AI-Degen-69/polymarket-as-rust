@@ -183,7 +183,9 @@ Promoted cleanly to [DEFAULTS.json](../DEFAULTS.json) (with strict JSON `"proven
 
 ### A. Historical Dataset Expansion via PMData (Respecting Fidelity Boundaries)
 
-Per the Phase 0 historical verification audit ([pmdata-phase0-historical-report.md](pmdata-phase0-historical-report.md) and [pmdata/reconcile.md](pmdata/reconcile.md)):
+> **Historical record.** The PMData pipeline (`crates/historical-data`, `poly-as pmdata`, `--source-filter`, `--min-book-quality`) was removed from `main` on 2026-12-02. The links and commands below describe a research option that no longer exists in the codebase. They are kept as the record of what was evaluated. Git history holds the removed implementation and its documentation.
+
+Per the Phase 0 historical verification audit:
 - **Hard fidelity limits (cannot skip):**
   1. **21-day free-tier cutoff:** Trailing `21` days return `HTTP 403`; live captures from `2026-11-22..25` cannot be reconciled against PMData until **`>= 2026-12-13..16`**.
   2. **Missing live-latency semantics:** PMData rows carry `mono_ns = null`, `clock_sync = null`, `EstimatedReplayClock`, and **`MissingBinanceSpot`**. Never use PMData to tune lead-lag latency (`lead_lag_window_ms`) or sub-100ms queue priority.
