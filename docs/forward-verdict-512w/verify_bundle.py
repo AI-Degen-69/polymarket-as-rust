@@ -86,8 +86,11 @@ def main(argv: list[str] | None = None) -> int:
 
     # The runner keys dates as mm-dd. The CSV carries a full ISO date.
     by_date: dict[str, list[float]] = defaultdict(list)
-    for row, value in zip(used, returns):
+    for row, value in zip(used, returns, strict=True):
         by_date[row["utc_date"][5:]].append(value)
+
+    delta_mean = sum(deltas) / len(deltas)
+    delta_sd = (sum((d - delta_mean) ** 2 for d in deltas) / len(deltas)) ** 0.5
 
     worst_base = min(float(r["base_realized_pnl_usd"]) for r in used)
     worst_cand = min(float(r["cand_realized_pnl_usd"]) for r in used)
@@ -116,9 +119,8 @@ def main(argv: list[str] | None = None) -> int:
         ("windows per date", dict(sorted((d, len(v)) for d, v in by_date.items())),
          recorded["windows_per_date"]),
         ("delta total", round(sum(deltas), 6), recorded["delta_usd_total"]),
-        ("delta mean", round(sum(deltas) / len(deltas), 6), recorded["delta_usd_mean"]),
-        ("delta sd", round((sum((d - sum(deltas) / len(deltas)) ** 2 for d in deltas)
-                            / len(deltas)) ** 0.5, 6), recorded["delta_usd_sd"]),
+        ("delta mean", round(delta_mean, 6), recorded["delta_usd_mean"]),
+        ("delta sd", round(delta_sd, 6), recorded["delta_usd_sd"]),
         ("notional/window", round(scale, 4), recorded["notional_per_window_usd"]),
         ("return mean %", round(point, 4), recorded["return_pct_mean"]),
         ("return sd %", round(sd, 4), recorded["return_pct_sd"]),

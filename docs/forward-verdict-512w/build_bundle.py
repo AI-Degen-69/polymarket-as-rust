@@ -92,11 +92,11 @@ def build_windows(
             (fill.get("price_micro") or 0) / 1e6 * (fill.get("filled_shares_micro") or 0) / 1e6
         )
 
-    used = [
-        r for r in windows
+    kept = {
+        (r["capture"], r["window_index"]) for r in windows
         if r.get("base_complete") and r.get("cand_complete")
-        and (r["capture"], r["window_index"]) not in exclusions
-    ]
+    } - set(exclusions)
+    used = [r for r in windows if (r["capture"], r["window_index"]) in kept]
     scale = sum(notional.get((r["capture"], r["market_slug"]), 0.0) for r in used) / len(used)
 
     rows = []
@@ -112,10 +112,7 @@ def build_windows(
             "base_complete": str(bool(r.get("base_complete"))).lower(),
             "cand_complete": str(bool(r.get("cand_complete"))).lower(),
             "gate_exclusion": exclusions.get((r["capture"], r["window_index"]), ""),
-            "used_in_verdict": str(
-                bool(r.get("base_complete") and r.get("cand_complete"))
-                and (r["capture"], r["window_index"]) not in exclusions
-            ).lower(),
+            "used_in_verdict": str((r["capture"], r["window_index"]) in kept).lower(),
             "base_net_pnl_usd": f"{(r.get('base_net_pnl_micro') or 0) / 1e6:.6f}",
             "cand_net_pnl_usd": f"{(r.get('cand_net_pnl_micro') or 0) / 1e6:.6f}",
             "base_realized_pnl_usd": f"{(r.get('base_realized_pnl_micro') or 0) / 1e6:.6f}",
