@@ -6,3 +6,5 @@ logs/
 data/
 *.jsonl
 *.log
+__pycache__/
+*.pyc

@@ -20,7 +20,6 @@ clap.workspace = true
 core-types = { path = "../core-types" }
 execution = { path = "../execution" }
 feeds = { path = "../feeds" }
-historical-data = { path = "../historical-data" }
 hex.workspace = true
 math-engine = { path = "../math-engine" }
 paper-sim = { path = "../paper-sim" }

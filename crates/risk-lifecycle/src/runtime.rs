@@ -515,7 +515,7 @@ pub enum FeedHealthMode {
     /// Enforces real arrival timestamps and `FeedHealthEvent` transitions (`--source live` and live-JSONL `--source replay`).
     #[default]
     Organic,
-    /// Stamps synthetic heartbeats each tick when running without real feed actors (`sim-epoch` or sparse PMData-only canonical replay).
+    /// Stamps synthetic heartbeats each tick when running without real feed actors (`sim-epoch`).
     SyntheticFallback,
 }
 

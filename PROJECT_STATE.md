@@ -55,7 +55,8 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - **#116:** Recorded Amendment 5 (lowered UTC-date floor from `10` to `3`, keeping `MIN_WINDOWS = 400`).
   - **#122–#125:** Published paper-fill print test results, split fill run labels in datasets/verdict scripts, and cleared ruff findings.
   - **#126:** Recorded truncation provenance (`truncation`, `excluded_window_reasons`, `source_feed_health`) inside capture metadata and `feeds_summary`.
-- **[Verified Fact]** Core phases 0–5, historical data tooling, and the NEX Amoy sandbox are implemented. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and [docs/README.md](docs/README.md).
+- **[Verified Fact]** Core phases 0–5 and the NEX Amoy sandbox are implemented. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and [docs/README.md](docs/README.md).
+- **[Decision — 2026-12-02]** The PMData historical pipeline was removed from `main`. Deleted: the `historical-data` crate, `poly-as pmdata`, the `--source-filter` and `--min-book-quality` replay flags, the canonical (`CanonicalEvent`) replay branch, the `PMDATA_*` config keys, and `docs/pmdata/`. No strategy or calibration default changed. Git history keeps the removed code and research reports. The `data/pmdata` and `data/canonical` folders were already absent from disk.
 
 ### Current operational worktrees
 
@@ -136,6 +137,7 @@ The campaign report and paired verification manifests remain in the forward work
 2. `WindowEndEvent` lacks per-window positive and negative merge-gain breakdowns.
 3. `Get-SurvivalInputs` in [sweep-params.ps1](scripts/sweep-params.ps1) still collects `complete=false` window events into `WindowNets`; incomplete windows can affect realized gate metrics.
 4. Ring overflows: the quarantined capture `28-11_18-30-52Z` hit 13 ring overflows. Its tape is kept as the only evidence. This is a watch item, not a blocker, and is deferred until it recurs in another capture.
+5. Replay gap coverage: the canonical replay path removal also removed the only test that drove a gap over `600s` through `lifecycle --source replay` and asserted mandatory flatten before settlement. Simulator-level `MandatoryFlatten` coverage remains ([lifecycle_cmd.rs](crates/cli/src/lifecycle_cmd.rs)). A replacement test on the raw capture replay path is missing.
 
 PR #85 merged forward-testing telemetry and manifests into `main`. That telemetry now supports the campaign's paired-replay verification.
 

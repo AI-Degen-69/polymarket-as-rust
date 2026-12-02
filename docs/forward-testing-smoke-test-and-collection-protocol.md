@@ -46,8 +46,7 @@ $env:PYTHONDONTWRITEBYTECODE="1"; python -B scripts/forward_test_pipeline.py ver
   --max-cross-tick-loss-micro 80000 --max-entry-prob 0.8 --max-entry-price 0.65 `
   --lead-lag-threshold 0.015 --lead-lag-window-ms 1000 --lead-lag-cooldown-ms 1000 `
   --lead-lag-directional true --hedge-skew-mult 1 --cap-tier1-hedge true `
-  --tier1-hedge-trigger-price off --entry-open-delay-secs 15 --entry-cutoff-secs 120 `
-  --source-filter all --min-book-quality any
+  --tier1-hedge-trigger-price off --entry-open-delay-secs 15 --entry-cutoff-secs 120
 ```
 
 6. **Running `cand_b_admit_cancel` (frozen):**

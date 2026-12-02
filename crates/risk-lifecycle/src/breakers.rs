@@ -86,7 +86,7 @@ pub struct BreakerConfig {
     pub binance_delayed_ms: u64,
     /// Binance staleness timeout in milliseconds (default 2,000ms).
     pub binance_stale_ms: u64,
-    /// Whether Binance feed liveness is enforced by the breaker suite (false for PMData-only canonical replay).
+    /// Whether Binance feed liveness is enforced by the breaker suite (false for `sim-epoch`, which has no feeds).
     pub binance_required: bool,
     /// Maximum clock drift in milliseconds (default 1,000ms).
     pub max_clock_drift_ms: i64,
