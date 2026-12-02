@@ -26,12 +26,6 @@ Entry point for everything under `docs/`. Start here instead of guessing at a fi
 - [forward-delta-attribution.md](forward-delta-attribution.md) — where the campaign delta sits on the gate-cleaned `512` windows: exact tie rate, the five windows that carry the total, and the removal test that turns negative at five windows. Recomputed by [../scripts/forward_delta_attribution.py](../scripts/forward_delta_attribution.py).
 - [paper-fill-print-test.md](paper-fill-print-test.md) — was the level we filled at a level the tape visited? Across `315` windows and `1,236` trade-through fills, `58.74%` had an earlier print at the filled level and `20.23%` never printed there at all. Measured by [../scripts/measure_trade_through_gift.py](../scripts/measure_trade_through_gift.py). No verdict.
 
-## Historical data (PMData)
-
-- [hybrid-historical-pipeline.md](hybrid-historical-pipeline.md) — architecture, L2 ingestion modes, quota accounting, research-suitability matrix, and known provider limits.
-- [pmdata/README.md](pmdata/README.md) — subcommand usage guide: [catalog](pmdata/catalog.md), [download](pmdata/download.md), [normalize](pmdata/normalize.md), [reconcile](pmdata/reconcile.md), [status](pmdata/status.md), [verify-historical](pmdata/verify-historical.md).
-- [pmdata-phase0-historical-report.md](pmdata-phase0-historical-report.md) — Phase 0 historical verification audit and fidelity findings.
-
 ## Operations
 
 - [poly-as-cheatsheet.md](poly-as-cheatsheet.md) — every `poly-as` subcommand, flag, and env override in one page.

@@ -2,11 +2,11 @@
 
 > **Document Status:** **Phases 0–5 are completed and tagged (`phase-0-complete` through `phase-5-complete`).** This document is **not** an active greenfield phased build prompt. Treat **Architecture**, **Global Constraints**, **Section 1**, and **Section 2** as the active technical specification (with strategy defaults owned by [`DEFAULTS.json`](DEFAULTS.json)); treat **Sections 3–5** as the archived historical build record (`AGENTS.md` §3).
 
-**Goal:** Pure-Rust, terminal-first, zero-UI, zero-allocation-hot-path Avellaneda-Stoikov dual-bid market maker for Polymarket's 5-minute Bitcoin UP/DOWN binary prediction series (with `5m`/`15m`/`1h` historical canonical replay support), progressing from typed foundations through live feeds, quantitative math stations, FIFO paper simulation, risk/lifecycle actors, and Polymarket CLOB execution/settlement building blocks.
+**Goal:** Pure-Rust, terminal-first, zero-UI, zero-allocation-hot-path Avellaneda-Stoikov dual-bid market maker for Polymarket's 5-minute Bitcoin UP/DOWN binary prediction series, progressing from typed foundations through live feeds, quantitative math stations, FIFO paper simulation, risk/lifecycle actors, and Polymarket CLOB execution/settlement building blocks.
 
-**Architecture:** Modular 8-crate Cargo workspace (`core-types`, `feeds`, `historical-data`, `math-engine`, `paper-sim`, `risk-lifecycle`, `execution`, `cli`) running a hybrid Tokio I/O + pinned OS-thread actor pipeline. Per-feed `rtrb` SPSC ringbuffers feed a pinned Pricing thread; Pricing publishes latest-wins conflated quotes (`ArcSwap`) to a pinned Risk thread; Risk sends non-blocking intents over bounded `tokio::sync::mpsc` to the Execution/Paper Tokio actor; Execution publishes lock-free `OrderRegistrySnapshot` updates back via `ArcSwap` to eliminate cyclic deadlocks. `historical-data` adds PMData catalog/quota-guarded downloads and `CanonicalEvent` normalization (`5m`/`15m`/`1h`), and `execution::nex` adds live NEX Amoy sandbox support. The `poly-as` CLI prints human-readable telemetry to stdout and structured JSONL logs to `logs/`.
+**Architecture:** Modular 7-crate Cargo workspace (`core-types`, `feeds`, `math-engine`, `paper-sim`, `risk-lifecycle`, `execution`, `cli`) running a hybrid Tokio I/O + pinned OS-thread actor pipeline. Per-feed `rtrb` SPSC ringbuffers feed a pinned Pricing thread; Pricing publishes latest-wins conflated quotes (`ArcSwap`) to a pinned Risk thread; Risk sends non-blocking intents over bounded `tokio::sync::mpsc` to the Execution/Paper Tokio actor; Execution publishes lock-free `OrderRegistrySnapshot` updates back via `ArcSwap` to eliminate cyclic deadlocks. `execution::nex` adds live NEX Amoy sandbox support. The `poly-as` CLI prints human-readable telemetry to stdout and structured JSONL logs to `logs/`.
 
-**Tech Stack:** Rust MSRV `1.89+` (`edition = "2024"`, target `x86_64-pc-windows-msvc`), `tokio`, `tokio-tungstenite` (`TCP_NODELAY`), `reqwest` (rustls), `rtrb`, `arc-swap`, `alloy` (`sol!`, `eip712_domain!`, `PrivateKeySigner`), `hmac`/`sha2`/`base64` (`URL_SAFE`), `hdrhistogram` (`7.5`), `arrow-array`/`arrow-schema`/`parquet`/`zip` (`historical-data`), `secrecy`, `thiserror`, `clap`, `serde`/`serde_json`, `windows-sys` (`timeBeginPeriod`/`CreateWaitableTimerExW`), `wiremock`.
+**Tech Stack:** Rust MSRV `1.89+` (`edition = "2024"`, target `x86_64-pc-windows-msvc`), `tokio`, `tokio-tungstenite` (`TCP_NODELAY`), `reqwest` (rustls), `rtrb`, `arc-swap`, `alloy` (`sol!`, `eip712_domain!`, `PrivateKeySigner`), `hmac`/`sha2`/`base64` (`URL_SAFE`), `hdrhistogram` (`7.5`), `secrecy`, `thiserror`, `clap`, `serde`/`serde_json`, `windows-sys` (`timeBeginPeriod`/`CreateWaitableTimerExW`), `wiremock`.
 
 ## Global Constraints
 
@@ -105,21 +105,20 @@
 polymarket-as-rust/
 ├── .gitignore
 ├── .env.example
-├── Cargo.toml                         # 8-crate workspace root + strict deny lints
+├── Cargo.toml                         # 7-crate workspace root + strict deny lints
 ├── DEFAULTS.json                      # Canonical non-secret engine & simulation defaults
 ├── IMPLEMENTATION_PLAN.md             # Technical specification + archived Phase 0-5 record
 ├── logs/                              # Gitignored JSONL telemetry output
-├── data/                              # Gitignored PMData cache & canonical datasets
+├── data/                              # Gitignored local datasets
 ├── scripts/                           # PowerShell sweep/style checks & Python research/key helpers
 └── crates/
     ├── core-types/                    # Phase 0: Fixed-point types, config, errors, clock, HDR, JSONL, sandbox profile
     ├── feeds/                         # Phase 1: Gamma v1/v2 discovery, Binance/CLOB/PolyBolt WSS, rtrb
-    ├── historical-data/               # Post-Phase-5: PMData catalog/downloader, CanonicalEvent normalizer, reconcile
     ├── math-engine/                   # Phase 2: Zero-alloc Stations 1-6 + lead-lag + PipelineTrace
     ├── paper-sim/                     # Phase 3: FIFO queue-aware simulator, VWAP merge, SimTelemetry
     ├── risk-lifecycle/                # Phase 4: Stations 7-8, Tiers 1-4, 300s FSM, actor wiring
     ├── execution/                     # Phase 5 + Post-Phase-5: EIP-712 V2/V3, L2 HMAC, REST/Heartbeats, /ws/user, Merge preview, NEX sandbox
-    └── cli/                           # Unified binary `poly-as` (`doctor`, `feeds`, `trace`, `lifecycle`, `pmdata`, `sandbox`, `exec`)
+    └── cli/                           # Unified binary `poly-as` (`doctor`, `feeds`, `trace`, `lifecycle`, `sandbox`, `exec`)
 ```
 
 ---

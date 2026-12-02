@@ -14,10 +14,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from dev_dataset_guard import DEFAULT_MANIFEST_PATH  # noqa: E402
-from inventory_captures_metadata import (  # noqa: E402
-    inventory_canonical,
-    inventory_captures,
-)
+from inventory_captures_metadata import inventory_captures  # noqa: E402
 
 
 def _write_minimal_capture(path: Path, slugs: list[tuple[str, int, int]], *, include_summary: bool) -> None:
@@ -137,7 +134,7 @@ def test_classifies_finalized_inprogress_truncated_and_overlap(tmp_path: Path) -
     assert c3["is_truncated"] is True
 
 
-def test_detects_byte_size_duplicates_and_canonical_summary(tmp_path: Path) -> None:
+def test_detects_byte_size_duplicates(tmp_path: Path) -> None:
     cap_dir = tmp_path / "captures"
     cap_dir.mkdir()
     f1 = cap_dir / "26-11_21-05-00Z_5m_1w.jsonl"
@@ -158,12 +155,3 @@ def test_detects_byte_size_duplicates_and_canonical_summary(tmp_path: Path) -> N
     inv = inventory_captures(cap_dir, manifest_path=DEFAULT_MANIFEST_PATH)
     assert len(inv["duplicate_byte_sizes"]) == 1
     assert all(c["duplicate_size"] for c in inv["captures"])
-
-    canon_dir = tmp_path / "canonical"
-    canon_dir.mkdir()
-    (canon_dir / "btc-updown-15m-1784073600_1w.jsonl").write_text("{}\n", encoding="utf-8")
-    (canon_dir / "btc-updown-15m-1784074500_1w.jsonl").write_text("{}\n", encoding="utf-8")
-    canon = inventory_canonical(canon_dir)
-    assert canon["total_files"] == 2
-    assert canon["total_windows_from_names"] == 2
-    assert canon["groups"] == {"btc-updown-15m": 2}

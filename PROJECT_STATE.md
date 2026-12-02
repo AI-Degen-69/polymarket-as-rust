@@ -140,6 +140,7 @@ The campaign report and paired verification manifests remain in the forward work
 2. `WindowEndEvent` lacks per-window positive and negative merge-gain breakdowns.
 3. `Get-SurvivalInputs` in [sweep-params.ps1](scripts/sweep-params.ps1) still collects `complete=false` window events into `WindowNets`; incomplete windows can affect realized gate metrics.
 4. Ring overflows: the quarantined capture `28-11_18-30-52Z` hit 13 ring overflows. Its tape is kept as the only evidence. This is a watch item, not a blocker, and is deferred until it recurs in another capture.
+5. Replay gap coverage: the canonical replay path removal also removed the only test that drove a gap over `600s` through `lifecycle --source replay` and asserted mandatory flatten before settlement. Simulator-level `MandatoryFlatten` coverage remains ([lifecycle_cmd.rs](crates/cli/src/lifecycle_cmd.rs)). A replacement test on the raw capture replay path is missing.
 
 PR #85 merged forward-testing telemetry and manifests into `main`. That telemetry now supports the campaign's paired-replay verification.
 

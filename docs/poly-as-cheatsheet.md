@@ -16,7 +16,7 @@ poly-as <command> --help
 
 Non-secret engine and simulation defaults come from root [`DEFAULTS.json`](../DEFAULTS.json) (embedded at compile time). All subcommands read `.env` (if present) and validated process env; see [`.env.example`](../.env.example) for env keys. CLI flags override env values, which override `DEFAULTS.json`.
 
-**Host-clock preflight:** Live commands (`feeds --discover`, `trace --source live`, `lifecycle --source live`, and `exec --mode canary-live`) automatically verify local clock drift against exchange time (`CLOCK_DRIFT_MAX_MS`, default `1000ms`) and check the Windows `w32time` service before starting; offline replay, `doctor`, `sandbox`, and `pmdata` skip this check.
+**Host-clock preflight:** Live commands (`feeds --discover`, `trace --source live`, `lifecycle --source live`, and `exec --mode canary-live`) automatically verify local clock drift against exchange time (`CLOCK_DRIFT_MAX_MS`, default `1000ms`) and check the Windows `w32time` service before starting; offline replay, `doctor`, and `sandbox` skip this check.
 
 ---
 
@@ -30,7 +30,6 @@ Non-secret engine and simulation defaults come from root [`DEFAULTS.json`](../DE
 | Watch math-engine ticks | `poly-as trace --source replay --input <file>.jsonl` |
 | Compare configs / performance sweep | `pwsh -File scripts/sweep-params.ps1` (see below) |
 | Full risk/lifecycle epoch | `poly-as lifecycle --source sim-epoch` |
-| Download/normalize/reconcile historical PMData | `poly-as pmdata catalog\|download\|status\|normalize\|verify-historical\|reconcile` |
 | Verify signing + settlement preview | `poly-as exec` |
 | NEX sandbox checks | `poly-as sandbox health` / `markets` / `book` / `validate` / `feeds` |
 
@@ -154,38 +153,10 @@ Flags:
 | `--queue-decay conservative\|optimistic` | FIFO queue decay policy (default from `DEFAULTS.json`: `conservative`) |
 | `--pin-pricing-core N` | Pin Pricing actor OS thread to CPU core N |
 | `--pin-risk-core N` | Pin Risk actor OS thread to CPU core N |
-| `--source-filter all\|live\|pmdata` | Source filter for canonical replay (default `all`) |
-| `--min-book-quality any\|direct-yes\|direct-both` | Minimum book derivation quality for canonical replay (default `any`) |
 | Math overrides | See the shared table below |
 | `--jsonl PATH` | Output telemetry path |
 
 Log default: `logs/lifecycle/<DD-MM_HH-MM-SSZ>.jsonl`.
-
----
-
-## Historical Data (PMData)
-
-### `pmdata <action>`
-Query the free PMData catalog, download historical L2/trade files under the `650`-unit quota ledger, normalize to `CanonicalEvent` JSONL, audit cached samples, or reconcile against live captures. Full per-command reference: [`docs/pmdata/README.md`](pmdata/README.md).
-
-```powershell
-poly-as pmdata catalog --asset btc --interval 15m --from-date 2026-10-28 --to-date 2026-11-03
-poly-as pmdata status
-poly-as pmdata download --date 2026-10-28 --asset btc --interval 15m --mode full --dry-run
-poly-as pmdata download --market-slug btc-updown-15m-1793146500 --mode full
-poly-as pmdata normalize --source live-jsonl --input logs/captures/<file>.jsonl --output data/canonical/live.canonical.jsonl
-poly-as pmdata verify-historical --samples btc-updown-15m-1793146500
-poly-as pmdata reconcile --live logs/captures/<file>.jsonl --yes-l2 <yes.parquet> --no-l2 <no.parquet> --trades <trades.parquet>
-```
-
-| Action | Purpose | Key flags |
-|---|---|---|
-| `catalog` | Fetch/query `markets.parquet` (`0` quota) | `--force-refresh`, `--filter`, `--interval`, `--asset`, `--from-date`, `--to-date`, `--limit` |
-| `download` | Download single market or Day Bundle (`<= 650` cap) | `--date`, `--from-date`, `--to-date`, `--asset`, `--interval`, `--market-slug`, `--mode full\|quota-saving`, `--include-onchain`, `--dry-run`, `--yes` |
-| `status` | Print persistent quota ledger (`data/pmdata/manifest.json`) | *(none)* |
-| `normalize` | Convert PMData Parquets or live JSONL to canonical JSONL | `--source pmdata\|live-jsonl`, `--input`, `--yes-l2`, `--no-l2`, `--trades`, `--onchain-fills`, `--market-slug`, `--catalog`, `--mode`, `--resolution-override up\|down`, `--output` |
-| `verify-historical` | Phase 0 schema/reconstruction audit of cached samples (`0` quota) | `--samples`, `--catalog`, `--data-dir`, `--report-out` |
-| `reconcile` | 10-axis comparison of one live capture vs PMData (`0` quota) | `--live`, `--yes-l2`, `--no-l2`, `--trades`, `--catalog`, `--market-slug`, `--mode`, `--report-out` |
 
 ---
 
