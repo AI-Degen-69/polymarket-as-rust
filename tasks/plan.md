@@ -6,7 +6,7 @@ Branch: docs/plan-data-pristine-pipeline | Issue: ad-hoc (no GitHub issue reques
 
 - **Size tier:** **Large** — cross-cutting changes across Rust CLI path defaults (`crates/cli`), PowerShell sweep discovery (`scripts/sweep-params.ps1`), Python data/experiment script suite (`scripts/data_*.py`, `scripts/exp_*.py`), standalone 1-window JSONL exporter, and local corpus migration (`512` approved windows).
 - **Task type:** **Code + Docs**
-- **Base commit:** `origin/main` at `f427e94` (`Merge pull request #134 from AI-Degen-69/chore/remove-pmdata-canonical`).
+- **Base commit:** `origin/main` at `9cd4c55` (`Merge pull request #133 from AI-Degen-69/docs/forward-deep-dive-512w`, including PR #134 PMData removal at `f427e94`).
 - **Skills routed:** `spec-driven-development`, `constraint-driven-development`, `api-and-interface-design`, `planning-and-task-breakdown`, `test-driven-development`, `incremental-implementation`, `documentation-and-adrs`.
 - **Agent personas:** `code-explorer` / `type-design-analyzer` not needed separately — all target files (`log_paths.rs`, `feeds_cmd.rs`, `feeds_report.rs`, `lifecycle_cmd.rs`, `trace_cmd.rs`, `main.rs`, `sweep-params.ps1`, `replay_clean_gate.py`, `forward_test_pipeline.py`, `dev_dataset_guard.py`, `inventory_captures_metadata.py`) were inspected directly on `f427e94`.
 
@@ -90,7 +90,8 @@ pub(crate) const PRISTINE_DATA_DIR: &str = "data/pristine";
         "max_book_silence_ms": 2240,
         "max_line_gap_ms": 450,
         "out_of_order": 0,
-        "partial_lines": 0
+        "partial_lines": 0,
+        "warn": []
       },
       "exported_utc": "2026-12-03T00:00:00Z"
     }
@@ -107,7 +108,7 @@ pub(crate) const PRISTINE_DATA_DIR: &str = "data/pristine";
 - `scripts/data_record_raw.py`: CLI (`--windows <N>`, `--sessions <M>`, `--gap-secs <S>`, `--out-dir data/raw`, `--quarantine-dir data/quarantine`). Records live captures into `data/raw/`, invokes `data_verify_raw.py`, and optionally chains `--export-pristine`.
 - `scripts/data_verify_raw.py`: CLI (`--input <jsonl>` or `--raw-dir data/raw`, `--binary <poly-as>`, `--quarantine-dir data/quarantine`). Runs `poly-as feeds --replay`, monotonic/clock/health verification, and writes sidecar `.metadata.json` or quarantines failures.
 - `scripts/data_inventory.py`: CLI (`--data-dir data`, `--json <out>`). Summarizes `data/raw/`, `data/pristine/`, `data/quarantine/` counts, UTC dates, and sizes without opening `data/holdout-sealed/`.
-- `scripts/exp_paired_replay.py`, `scripts/exp_build_dataset.py`, `scripts/exp_window_verdict.py`, `scripts/exp_delta_attribution.py`: experiment scripts reading `data/pristine/` (or explicit `--capture` / `--campaign-dir`) and writing all outputs to `logs/`.
+- `scripts/exp_paired_replay.py`, `scripts/exp_build_dataset.py`, `scripts/exp_window_verdict.py`, `scripts/exp_delta_attribution.py`, `scripts/exp_deep_dive.py` (+ `exp_deep_dive_template.html`): experiment scripts reading `data/pristine/` (or explicit `--capture` / `--campaign-dir`) and writing all outputs to `logs/`. Retain `"PMDATA_"` in `SENSITIVE_ENV_PREFIXES` as a local env-redaction guard.
 
 ---
 
@@ -183,11 +184,12 @@ T2 (data_guard.py + data_clean_gate.py) ──────────┼──�
   - `scripts/exp_build_dataset.py` (from `build_paired_dataset.py`)
   - `scripts/exp_window_verdict.py` (from `forward_window_verdict.py`)
   - `scripts/exp_delta_attribution.py` (from `forward_delta_attribution.py`)
+  - `scripts/exp_deep_dive.py` + `scripts/exp_deep_dive_template.html` (from `forward_deep_dive.py` + `forward_deep_dive_template.html`, generalized with neutral/data-driven `<h2>` titles, conditional Entry Gate section when `cand_entry_gate_evals == 0`, and `YYYY-MM-DD_<slug>_1w` date parsing)
   - `scripts/test_exp_*.py` (updated test imports)
   - `scripts/sweep-params.ps1`
   - `scripts/sweep-style.tests.ps1`
 - **Build:**
-  - Complete the `exp_*` naming migration and remove obsolete legacy script names (`forward_test_pipeline.py`, `replay_clean_gate.py`, `dev_dataset_guard.py`, `inventory_captures_metadata.py`, `build_paired_dataset.py`, `forward_window_verdict.py`, `forward_delta_attribution.py`) after zero-reference checks across `scripts/` and active docs.
+  - Complete the `exp_*` naming migration and remove obsolete legacy script names (`forward_test_pipeline.py`, `replay_clean_gate.py`, `dev_dataset_guard.py`, `inventory_captures_metadata.py`, `build_paired_dataset.py`, `forward_window_verdict.py`, `forward_delta_attribution.py`, `forward_deep_dive.py`, `forward_deep_dive_template.html`) after zero-reference checks across `scripts/` and active docs. Preserve `"PMDATA_"` in `SENSITIVE_ENV_PREFIXES` inside `data_record_raw.py` / `exp_paired_replay.py`.
   - Update `scripts/sweep-params.ps1` to default to `data/pristine/` (with Git common-dir worktree fallback), accept 1-window `_1w.jsonl` files (`$MinWindows = 1` default for single-window pools), and adjust `-Quick` to pick a small chronological slice of pristine windows (e.g. `10` windows) instead of requiring `_5w.jsonl`.
 - **Verification:** PowerShell AST check, `pwsh -NoProfile -File scripts/sweep-style.tests.ps1`, `pytest scripts`, `ruff check scripts/data_*.py scripts/exp_*.py scripts/test_data_*.py scripts/test_exp_*.py`.
 

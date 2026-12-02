@@ -1,6 +1,6 @@
 # Specification: Experiment-Agnostic `data/raw → pristine` Window Pipeline
 
-**Branch:** `docs/plan-data-pristine-pipeline` (branched from `origin/main` at `f427e94`, post-PR #134)
+**Branch:** `docs/plan-data-pristine-pipeline` (branched from `origin/main` at `9cd4c55`, post-PR #134 & PR #133)
 **Status:** Planned (ready for Station III build)
 **Scope:** Re-architect market-data storage under `data/`, establish the `raw → verified → clean → approved → pristine` window state pipeline, align Rust CLI defaults and PowerShell sweeps to `data/`, rename Python scripts to match their pipeline stage titles, and export the `512` approved windows from `forward-campaign-fwd-20261128-cand-b-v1` into the shared `data/pristine/` pool.
 
@@ -60,7 +60,7 @@ data/                                # Gitignored (never committed; enforced by 
 | **`pristine`** (slice & export) | `scripts/data_export_pristine.py` | *New* | Verified captures → `data/pristine/` + `manifest.json` |
 | **Guard & Manifest** | `scripts/data_guard.py` | `scripts/dev_dataset_guard.py` | Enforces Holdout lock & validates `data/pristine/manifest.json` |
 | **Inventory** | `scripts/data_inventory.py` | `scripts/inventory_captures_metadata.py` | Read-only summary of `data/{raw,pristine,quarantine}/` |
-| **Experiments** | `scripts/exp_paired_replay.py`, `scripts/exp_build_dataset.py`, `scripts/exp_window_verdict.py`, `scripts/exp_delta_attribution.py` | `forward_test_pipeline.py` (`paired-replay`/`progress-report`), `build_paired_dataset.py`, `forward_window_verdict.py`, `forward_delta_attribution.py` | Reads `data/pristine/` (or explicit path) → writes `logs/` |
+| **Experiments** | `scripts/exp_paired_replay.py`, `scripts/exp_build_dataset.py`, `scripts/exp_window_verdict.py`, `scripts/exp_delta_attribution.py`, `scripts/exp_deep_dive.py` (+ `exp_deep_dive_template.html`) | `forward_test_pipeline.py` (`paired-replay`/`progress-report`), `build_paired_dataset.py`, `forward_window_verdict.py`, `forward_delta_attribution.py`, `forward_deep_dive.py` (+ template, generalized for any A/B experiment) | Reads `data/pristine/` (or explicit path) → writes `logs/` |
 
 *(Note: `docs/forward-verdict-404w/verify_bundle.py` and `docs/forward-verdict-512w/verify_bundle.py` are stdlib self-contained and remain untouched.)*
 
