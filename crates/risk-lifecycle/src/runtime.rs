@@ -76,6 +76,10 @@ pub struct QuoteProposal {
     /// when `false`, only suppresses new quote admission/replace (`admit`).
     #[serde(default)]
     pub entry_toxic_cancel_resting: bool,
+    /// Replay-only dust tolerance in micro-shares for treating near-flat inventory as flat
+    /// in the entry toxicity gate (`0` = strict equality `unhedged_up == unhedged_dn`).
+    #[serde(default)]
+    pub entry_toxic_flat_tol_micro: u64,
     /// Nanosecond latency from pricing ingress to proposal publish.
     pub total_compute_ns: u64,
 }
@@ -104,6 +108,7 @@ impl Default for QuoteProposal {
             entry_toxic_up: false,
             entry_toxic_dn: false,
             entry_toxic_cancel_resting: false,
+            entry_toxic_flat_tol_micro: 0,
             total_compute_ns: 0,
         }
     }
@@ -817,7 +822,12 @@ impl RiskActor {
                 let (trace_flatten, cancel_all_reason) =
                     self.send_risk_flatten(risk_decision.flatten, now_ns);
 
-                let is_flat = snapshot.unhedged_up == snapshot.unhedged_dn;
+                let is_flat = if proposal.entry_toxic_flat_tol_micro == 0 {
+                    snapshot.unhedged_up == snapshot.unhedged_dn
+                } else {
+                    snapshot.unhedged_up.0.abs_diff(snapshot.unhedged_dn.0)
+                        < proposal.entry_toxic_flat_tol_micro
+                };
                 let (mut auth_size_up, mut auth_size_dn) = self.apply_size_overlay(
                     &snapshot,
                     &risk_decision,
@@ -2867,6 +2877,85 @@ mod tests {
         h4.publish_quote(make_prop(true, true));
         let t4 = a4.step(1_000_000, 0).unwrap().unwrap();
         assert!(matches!(t4.action_up, OrderAction::SubmitNew { .. }));
+    }
+
+    #[test]
+    fn entry_toxicity_gate_respects_dust_flat_tolerance() {
+        let build = || {
+            let (harness, p_rx, r_rx) = ActorPipelineHarness::new(16, 16);
+            let engine = DollarNotionalRiskEngine::new(RiskConfig::default()).unwrap();
+            let hysteresis = HysteresisGate::new(HysteresisConfig::default()).unwrap();
+            let lifecycle = EpochLifecycleController::new(LifecycleConfig::default()).unwrap();
+            let breakers = CircuitBreakers::new(BreakerConfig::default(), MicroUsdc(10_000), 0);
+            let actor = RiskActor::new(
+                harness.clone(),
+                engine,
+                hysteresis,
+                lifecycle,
+                breakers,
+                FaultInjection::None,
+            );
+            (actor, harness, p_rx, r_rx)
+        };
+        let make_prop = |tol_micro: u64| QuoteProposal {
+            seq: 1,
+            now_ms: 100_000,
+            expiry_ms: 300_000,
+            tick_size_micro: MicroUsdc(10_000),
+            quote: QuoteOutput::Active {
+                bid_up: Some(MicroUsdc(480_000)),
+                bid_dn: Some(MicroUsdc(490_000)),
+                pair_cost_micro: Some(MicroUsdc(970_000)),
+                gross_margin_bps: Some(300),
+            },
+            bid_up_raw: 0.48,
+            bid_dn_raw: 0.49,
+            best_bid_up: Some(MicroUsdc(470_000)),
+            best_ask_up: Some(MicroUsdc(510_000)),
+            best_bid_dn: Some(MicroUsdc(480_000)),
+            best_ask_dn: Some(MicroUsdc(510_000)),
+            entry_toxic_up: true,
+            entry_toxic_dn: false,
+            entry_toxic_cancel_resting: true,
+            entry_toxic_flat_tol_micro: tol_micro,
+            ..Default::default()
+        };
+
+        // 1. 0.01sh imbalance with tol=0 -> NOT flat -> gate bypassed -> UP submits.
+        let (mut a1, h1, _, _) = build();
+        h1.publish_registry_snapshot(OrderRegistrySnapshot {
+            unhedged_up: SharesMicro::from_raw(10_000),
+            unhedged_cost_up_micro: MicroUsdc(4_800),
+            available_usdc_micro: MicroUsdc(100_000_000),
+            ..Default::default()
+        });
+        h1.publish_quote(make_prop(0));
+        let t1 = a1.step(1_000_000, 0).unwrap().unwrap();
+        assert!(matches!(t1.action_up, OrderAction::SubmitNew { .. }));
+
+        // 2. 0.01sh imbalance with tol=1.0sh -> treated as flat -> toxic UP blocked.
+        let (mut a2, h2, _, _) = build();
+        h2.publish_registry_snapshot(OrderRegistrySnapshot {
+            unhedged_up: SharesMicro::from_raw(10_000),
+            unhedged_cost_up_micro: MicroUsdc(4_800),
+            available_usdc_micro: MicroUsdc(100_000_000),
+            ..Default::default()
+        });
+        h2.publish_quote(make_prop(core_types::ONE_SHARE_MICRO));
+        let t2 = a2.step(1_000_000, 0).unwrap().unwrap();
+        assert_eq!(t2.action_up, OrderAction::Hold);
+
+        // 3. 1.0sh imbalance with tol=1.0sh (strict `<`) -> NOT flat -> gate bypassed.
+        let (mut a3, h3, _, _) = build();
+        h3.publish_registry_snapshot(OrderRegistrySnapshot {
+            unhedged_up: SharesMicro::from_raw(core_types::ONE_SHARE_MICRO),
+            unhedged_cost_up_micro: MicroUsdc(480_000),
+            available_usdc_micro: MicroUsdc(100_000_000),
+            ..Default::default()
+        });
+        h3.publish_quote(make_prop(core_types::ONE_SHARE_MICRO));
+        let t3 = a3.step(1_000_000, 0).unwrap().unwrap();
+        assert!(matches!(t3.action_up, OrderAction::SubmitNew { .. }));
     }
 
     #[test]

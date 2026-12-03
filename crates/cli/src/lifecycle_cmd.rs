@@ -96,6 +96,7 @@ struct EntryToxicityConfig {
     spread_threshold_micro: u64,
     flow_window_ms: u64,
     cancel_resting: bool,
+    flat_tol_micro: u64,
 }
 
 impl EntryToxicityConfig {
@@ -234,6 +235,8 @@ pub(crate) struct LifecycleArgs {
     pub(crate) exp_entry_toxic_spread_micro: Option<u64>,
     pub(crate) exp_entry_toxic_flow_window_ms: u64,
     pub(crate) exp_entry_toxic_mode: ExpEntryToxicMode,
+    pub(crate) exp_entry_toxic_flat_tol_micro: u64,
+    pub(crate) exp_leg1_max_notional_micro: Option<u64>,
     pub(crate) candidate_id: Option<String>,
     pub(crate) jsonl: PathBuf,
 }
@@ -256,6 +259,7 @@ struct PricingJob {
     entry_toxic_up: bool,
     entry_toxic_dn: bool,
     entry_toxic_cancel_resting: bool,
+    entry_toxic_flat_tol_micro: u64,
     spot_ticks: Vec<(u64, f64)>,
     up_trade_sizes: Vec<SharesMicro>,
     reset_epoch: bool,
@@ -429,6 +433,7 @@ fn pricing_actor_loop(
                     entry_toxic_up: job.entry_toxic_up,
                     entry_toxic_dn: job.entry_toxic_dn,
                     entry_toxic_cancel_resting: job.entry_toxic_cancel_resting,
+                    entry_toxic_flat_tol_micro: job.entry_toxic_flat_tol_micro,
                     total_compute_ns: trace.timings.total_compute_ns,
                 });
                 let suppression_ctx = trace.pricer.map(|p| SuppressionContext {
@@ -577,6 +582,29 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
         }
         if args.exp_entry_toxic_flow_window_ms == 0 {
             return Err("`--exp-entry-toxic-flow-window-ms` must be > 0".into());
+        }
+    }
+    if args.exp_entry_toxic_flat_tol_micro > 0 {
+        if args.source != LifecycleSourceMode::Replay {
+            return Err(
+                "`--exp-entry-toxic-flat-tol-micro` is replay-only (`--source replay`)".into(),
+            );
+        }
+        if args.exp_entry_toxic_spread_micro.is_none() {
+            return Err(
+                "`--exp-entry-toxic-flat-tol-micro` requires `--exp-entry-toxic-spread-micro`"
+                    .into(),
+            );
+        }
+    }
+    if let Some(max_notional_micro) = args.exp_leg1_max_notional_micro {
+        if args.source != LifecycleSourceMode::Replay {
+            return Err(
+                "`--exp-leg1-max-notional-micro` is replay-only (`--source replay`)".into(),
+            );
+        }
+        if max_notional_micro == 0 {
+            return Err("`--exp-leg1-max-notional-micro` must be > 0".into());
         }
     }
     if args.source == LifecycleSourceMode::SimEpoch && args.math.is_any_set() {
@@ -835,6 +863,7 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
             entry_toxic_up: false,
             entry_toxic_dn: false,
             entry_toxic_cancel_resting: false,
+            entry_toxic_flat_tol_micro: 0,
             total_compute_ns: 12_500,
         };
         harness.publish_quote(proposal);
@@ -1430,6 +1459,7 @@ struct LivePaperSimulator {
     cap_tier1_reducing_to_delta: bool,
     deficit_hedge_latch: DeficitHedgeOverrideLatch,
     entry_toxicity: Option<EntryToxicityTracker>,
+    exp_leg1_max_notional_micro: Option<u64>,
     cumulative_merged_cost_micro: u64,
     step_count: u64,
     current_phase: Option<EpochPhase>,
@@ -1538,6 +1568,7 @@ impl LivePaperSimulator {
             cap_tier1_reducing_to_delta,
             deficit_hedge_latch: DeficitHedgeOverrideLatch::new(),
             entry_toxicity: entry_toxicity_cfg.map(EntryToxicityTracker::new),
+            exp_leg1_max_notional_micro: None,
             cumulative_merged_cost_micro: 0,
             step_count: 0,
             current_phase: None,
@@ -1590,6 +1621,11 @@ impl LivePaperSimulator {
         };
         let _ = sim.publish_registry_snapshot();
         Ok(sim)
+    }
+
+    fn with_exp_leg1_max_notional_micro(mut self, cap: Option<u64>) -> Self {
+        self.exp_leg1_max_notional_micro = cap;
+        self
     }
 
     fn build_registry_snapshot(&self) -> OrderRegistrySnapshot {
@@ -2210,11 +2246,24 @@ impl LivePaperSimulator {
                 requested
             };
 
+        let is_real_hedge =
+            unhedged_opp.as_u64().saturating_sub(unhedged_leg.as_u64()) >= ONE_SHARE_MICRO;
+        let leg1_notional_cap = if let Some(max_notional_micro) = self.exp_leg1_max_notional_micro
+            && !is_real_hedge
+        {
+            let remaining_leg1 = max_notional_micro.saturating_sub(unhedged_cost_leg);
+            let max_leg1_whole = remaining_leg1 / price.0;
+            SharesMicro::from_raw(max_leg1_whole.saturating_mul(ONE_SHARE_MICRO))
+        } else {
+            requested
+        };
+
         let capped = requested
             .min(max_base)
             .min(max_by_v_max)
             .min(remaining_q_cap)
-            .min(hedge_only_cap);
+            .min(hedge_only_cap)
+            .min(leg1_notional_cap);
         if capped < self.desc.min_order_size_micro {
             None
         } else {
@@ -3060,7 +3109,15 @@ impl LivePaperSimulator {
             .map(|o| o.price);
 
         self.step_count = self.step_count.saturating_add(1);
-        let is_flat_at_eval = self.ledger.filled_up == self.ledger.filled_dn;
+        let flat_tol_micro = self
+            .entry_toxicity
+            .as_ref()
+            .map_or(0, |t| t.config.flat_tol_micro);
+        let is_flat_at_eval = if flat_tol_micro == 0 {
+            self.ledger.filled_up == self.ledger.filled_dn
+        } else {
+            self.ledger.filled_up.0.abs_diff(self.ledger.filled_dn.0) < flat_tol_micro
+        };
         let had_resting_up = self.has_any_active_broker_order(Outcome::Up, OrderSide::Buy);
         let had_resting_dn = self.has_any_active_broker_order(Outcome::Down, OrderSide::Buy);
         let entry_gate_snap = if self.epoch_settled {
@@ -3072,12 +3129,21 @@ impl LivePaperSimulator {
                 (eval_up, eval_dn, tracker.config)
             })
         };
-        let (entry_toxic_up, entry_toxic_dn, entry_toxic_cancel_resting) =
-            if let Some((eval_up, eval_dn, cfg)) = entry_gate_snap {
-                (eval_up.activated, eval_dn.activated, cfg.cancel_resting)
-            } else {
-                (false, false, false)
-            };
+        let (
+            entry_toxic_up,
+            entry_toxic_dn,
+            entry_toxic_cancel_resting,
+            entry_toxic_flat_tol_micro,
+        ) = if let Some((eval_up, eval_dn, cfg)) = entry_gate_snap {
+            (
+                eval_up.activated,
+                eval_dn.activated,
+                cfg.cancel_resting,
+                cfg.flat_tol_micro,
+            )
+        } else {
+            (false, false, false, 0)
+        };
         let pricing_job = PricingJob {
             seq: self.step_count,
             now_ms,
@@ -3115,6 +3181,7 @@ impl LivePaperSimulator {
             entry_toxic_up,
             entry_toxic_dn,
             entry_toxic_cancel_resting,
+            entry_toxic_flat_tol_micro,
             spot_ticks: std::mem::take(&mut self.pending_spot_ticks),
             up_trade_sizes: std::mem::take(&mut self.pending_up_trades),
             reset_epoch: std::mem::take(&mut self.pending_reset_epoch),
@@ -4237,6 +4304,7 @@ fn spawn_managed_session(
             spread_threshold_micro,
             flow_window_ms: args.exp_entry_toxic_flow_window_ms,
             cancel_resting: args.exp_entry_toxic_mode == ExpEntryToxicMode::AdmitCancel,
+            flat_tol_micro: args.exp_entry_toxic_flat_tol_micro,
         });
     let sim = LivePaperSimulator::new(
         desc,
@@ -4254,7 +4322,8 @@ fn spawn_managed_session(
         harness.clone(),
         priority_rx,
         routine_rx,
-    )?;
+    )?
+    .with_exp_leg1_max_notional_micro(args.exp_leg1_max_notional_micro);
 
     let mut supervisor = ActorSupervisor::new(harness);
     let actor_shutdown = supervisor.shutdown_flag();
@@ -6436,6 +6505,8 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            exp_entry_toxic_flat_tol_micro: 0,
+            exp_leg1_max_notional_micro: None,
             candidate_id: None,
             jsonl: temp_jsonl_path("sim_epoch_rejects_math"),
         })
@@ -6466,6 +6537,8 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            exp_entry_toxic_flat_tol_micro: 0,
+            exp_leg1_max_notional_micro: None,
             candidate_id: None,
             jsonl: temp_jsonl_path("sim_epoch_rejects_latency"),
         })
@@ -6684,6 +6757,8 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            exp_entry_toxic_flat_tol_micro: 0,
+            exp_leg1_max_notional_micro: None,
             candidate_id: None,
             jsonl: out.clone(),
         })
@@ -6709,6 +6784,8 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            exp_entry_toxic_flat_tol_micro: 0,
+            exp_leg1_max_notional_micro: None,
             candidate_id: None,
             jsonl: fixture.clone(),
         })
@@ -6745,6 +6822,8 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            exp_entry_toxic_flat_tol_micro: 0,
+            exp_leg1_max_notional_micro: None,
             candidate_id: None,
             jsonl: out.clone(),
         });
@@ -6789,6 +6868,8 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            exp_entry_toxic_flat_tol_micro: 0,
+            exp_leg1_max_notional_micro: None,
             candidate_id: None,
             jsonl,
         };
@@ -6853,6 +6934,8 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            exp_entry_toxic_flat_tol_micro: 0,
+            exp_leg1_max_notional_micro: None,
             candidate_id: Some("cand_test_label".to_string()),
             jsonl: out.clone(),
         })
@@ -7396,6 +7479,7 @@ mod tests {
             spread_threshold_micro: 30_000,
             flow_window_ms: 5_000,
             cancel_resting: false,
+            flat_tol_micro: 0,
         });
 
         let narrow_book = test_book(Outcome::Up, 490_000, 510_000, 10, 10_000);
@@ -7440,6 +7524,8 @@ mod tests {
                 exp_entry_toxic_spread_micro: Some(30_000),
                 exp_entry_toxic_flow_window_ms: 5_000,
                 exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+                exp_entry_toxic_flat_tol_micro: 0,
+                exp_leg1_max_notional_micro: None,
                 candidate_id: None,
                 jsonl: temp_jsonl_path("toxic_reject_non_replay"),
             })
@@ -7584,6 +7670,8 @@ mod tests {
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            exp_entry_toxic_flat_tol_micro: 0,
+            exp_leg1_max_notional_micro: None,
             candidate_id: None,
             jsonl: out_path.clone(),
         })
@@ -8234,6 +8322,7 @@ mod tests {
             spread_threshold_micro: 30_000,
             flow_window_ms: 5_000,
             cancel_resting: true,
+            flat_tol_micro: 0,
         }));
 
         // Wide spread (40_000 >= 30_000) + adverse sell trade on Up -> activates gate
@@ -8343,6 +8432,7 @@ mod tests {
             spread_threshold_micro: 30_000,
             flow_window_ms: 5_000,
             cancel_resting: true,
+            flat_tol_micro: 0,
         }));
 
         let quote_ts = start_ms + 20_000;
@@ -8858,5 +8948,116 @@ mod tests {
                 crate::width::strip_ansi(line)
             );
         }
+    }
+
+    #[tokio::test]
+    async fn cap_order_size_for_leg_respects_exp_leg1_max_notional_and_exempts_real_hedges() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "leg1_notional_cap",
+            test_market("btc-5m-leg1-cap", start_ms, expiry_ms),
+            50,
+            20,
+            0,
+        );
+        ctx.sim.exp_leg1_max_notional_micro = Some(8_000_000);
+        let req = SharesMicro::from_raw(20 * ONE_SHARE_MICRO);
+
+        // Flat inventory: $0.40 -> 20sh, $0.50 -> 16sh, $0.62 -> 12sh ($7.44), $0.65 -> 12sh ($7.80).
+        assert_eq!(
+            ctx.sim
+                .cap_order_size_for_leg(Outcome::Up, MicroUsdc(400_000), req),
+            Some(SharesMicro::from_raw(20 * ONE_SHARE_MICRO))
+        );
+        assert_eq!(
+            ctx.sim
+                .cap_order_size_for_leg(Outcome::Up, MicroUsdc(500_000), req),
+            Some(SharesMicro::from_raw(16 * ONE_SHARE_MICRO))
+        );
+        assert_eq!(
+            ctx.sim
+                .cap_order_size_for_leg(Outcome::Up, MicroUsdc(620_000), req),
+            Some(SharesMicro::from_raw(12 * ONE_SHARE_MICRO))
+        );
+        assert_eq!(
+            ctx.sim
+                .cap_order_size_for_leg(Outcome::Up, MicroUsdc(650_000), req),
+            Some(SharesMicro::from_raw(12 * ONE_SHARE_MICRO))
+        );
+
+        // Opposite dust (0.01sh Down): NOT a real hedge (< 1sh) -> Leg-1 cap still limits Up @ $0.62 to 12sh.
+        ctx.sim.ledger.filled_dn = SharesMicro::from_raw(10_000);
+        ctx.sim.ledger.cost_basis_dn_micro = 3_800;
+        assert_eq!(
+            ctx.sim
+                .cap_order_size_for_leg(Outcome::Up, MicroUsdc(620_000), req),
+            Some(SharesMicro::from_raw(12 * ONE_SHARE_MICRO))
+        );
+
+        // Real Leg-2 hedge (12sh Down unhedged): is_real_hedge == true -> Leg-1 cap does not shrink Down->Up hedge.
+        ctx.sim.ledger.filled_dn = SharesMicro::from_raw(12 * ONE_SHARE_MICRO);
+        ctx.sim.ledger.cost_basis_dn_micro = 6_000_000;
+        assert_eq!(
+            ctx.sim
+                .cap_order_size_for_leg(Outcome::Up, MicroUsdc(750_000), req),
+            Some(SharesMicro::from_raw(12 * ONE_SHARE_MICRO))
+        );
+    }
+
+    #[test]
+    fn exp_replay_only_dust_and_leg1_flags_validate_fail_closed() {
+        let base_args = |src: LifecycleSourceMode| LifecycleArgs {
+            source: src,
+            display: LifecycleDisplayMode::Stream,
+            verbose_latency: false,
+            input: None,
+            duration: "10s".to_string(),
+            allow_mid_window: false,
+            fast_forward: true,
+            fault: CliFaultMode::None,
+            v_max: 50,
+            base_size: 20,
+            latency_ms: 40,
+            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
+            math: crate::MathOverrides::default(),
+            pinning: CorePinning::default(),
+            exp_entry_toxic_spread_micro: Some(30_000),
+            exp_entry_toxic_flow_window_ms: 5_000,
+            exp_entry_toxic_mode: ExpEntryToxicMode::AdmitCancel,
+            exp_entry_toxic_flat_tol_micro: 1_000_000,
+            exp_leg1_max_notional_micro: None,
+            candidate_id: None,
+            jsonl: temp_jsonl_path("exp_flags_guard"),
+        };
+
+        for src in [LifecycleSourceMode::Live, LifecycleSourceMode::SimEpoch] {
+            let err = run(base_args(src)).unwrap_err();
+            assert!(err.to_string().contains("replay-only"), "err={err}");
+
+            let mut leg1_args = base_args(src);
+            leg1_args.exp_entry_toxic_spread_micro = None;
+            leg1_args.exp_entry_toxic_flat_tol_micro = 0;
+            leg1_args.exp_leg1_max_notional_micro = Some(8_000_000);
+            let err2 = run(leg1_args).unwrap_err();
+            assert!(err2.to_string().contains("replay-only"), "err2={err2}");
+        }
+
+        // flat_tol_micro > 0 without spread_micro must fail closed even on Replay.
+        let mut no_spread = base_args(LifecycleSourceMode::Replay);
+        no_spread.exp_entry_toxic_spread_micro = None;
+        let err3 = run(no_spread).unwrap_err();
+        assert!(
+            err3.to_string()
+                .contains("requires `--exp-entry-toxic-spread-micro`"),
+            "err3={err3}"
+        );
+
+        // leg1_max_notional_micro == 0 must fail closed even on Replay.
+        let mut zero_cap = base_args(LifecycleSourceMode::Replay);
+        zero_cap.exp_entry_toxic_flat_tol_micro = 0;
+        zero_cap.exp_leg1_max_notional_micro = Some(0);
+        let err4 = run(zero_cap).unwrap_err();
+        assert!(err4.to_string().contains("must be > 0"), "err4={err4}");
     }
 }

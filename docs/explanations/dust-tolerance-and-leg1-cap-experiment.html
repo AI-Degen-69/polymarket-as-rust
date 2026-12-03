@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ניסוי בקרה: סבילות אבק ותקרת כניסה של $8</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #12161f;
+    --panel-2: #181e2b;
+    --border: #232d40;
+    --text: #e6edf3;
+    --muted: #94a3b8;
+    --emerald: #34d399;
+    --emerald-bg: rgba(52, 211, 153, 0.12);
+    --rose: #fb7185;
+    --rose-bg: rgba(251, 113, 133, 0.12);
+    --amber: #fbbf24;
+    --amber-bg: rgba(251, 191, 36, 0.12);
+    --blue: #60a5fa;
+    --blue-bg: rgba(96, 165, 250, 0.12);
+    --violet: #a78bfa;
+    --violet-bg: rgba(167, 139, 250, 0.12);
+    --radius: 14px;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 85% -10%, rgba(96, 165, 250, 0.08), transparent 60%),
+                radial-gradient(900px 500px at 10% 10%, rgba(52, 211, 153, 0.06), transparent 55%),
+                var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.65;
+    padding: 28px 18px 64px;
+  }
+  .container {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 0.92em;
+    unicode-bidi: isolate;
+    direction: ltr;
+    display: inline-block;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    background: rgba(148, 163, 184, 0.12);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: 0.88em;
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline-block;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .pill-fact { background: var(--emerald-bg); color: var(--emerald); border-color: rgba(52, 211, 153, 0.35); }
+  .pill-hyp { background: var(--blue-bg); color: var(--blue); border-color: rgba(96, 165, 250, 0.35); }
+  .pill-bound { background: var(--amber-bg); color: var(--amber); border-color: rgba(251, 191, 36, 0.35); }
+  .pill-risk { background: var(--rose-bg); color: var(--rose); border-color: rgba(251, 113, 133, 0.35); }
+  .pill-lock { background: var(--violet-bg); color: var(--violet); border-color: rgba(167, 139, 250, 0.35); }
+
+  /* Header & Thesis */
+  .hero {
+    background: linear-gradient(145deg, rgba(24, 30, 43, 0.95), rgba(18, 22, 31, 0.98));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 26px 28px;
+    box-shadow: var(--shadow);
+  }
+  .hero-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .hero h1 {
+    margin: 0 0 12px;
+    font-size: clamp(1.45rem, 2.5vw, 2rem);
+    line-height: 1.3;
+    color: #fff;
+  }
+  .thesis-box {
+    background: rgba(52, 211, 153, 0.08);
+    border-right: 4px solid var(--emerald);
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 1.03rem;
+    color: var(--text);
+  }
+  .thesis-label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--emerald);
+    margin-bottom: 4px;
+  }
+
+  /* Stat Strip */
+  .stat-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+  .stat-val {
+    font-size: 1.55rem;
+    font-weight: 800;
+    margin: 4px 0 6px;
+    color: #fff;
+  }
+  .stat-sub {
+    font-size: 0.86rem;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  /* Section Cards */
+  .section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px 26px;
+    box-shadow: var(--shadow);
+  }
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    font-size: 1.25rem;
+    color: #fff;
+  }
+  .badge-num {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--blue-bg);
+    border: 1px solid rgba(96, 165, 250, 0.45);
+    color: var(--blue);
+    font-weight: 800;
+    font-size: 0.92rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .subcard {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .subcard h3 {
+    margin: 0 0 10px;
+    font-size: 1.04rem;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .subcard p {
+    margin: 0 0 10px;
+    font-size: 0.94rem;
+    color: var(--text);
+  }
+  .subcard p:last-child { margin-bottom: 0; }
+  ul.clean {
+    margin: 8px 0 0;
+    padding-right: 18px;
+    color: var(--text);
+    font-size: 0.93rem;
+  }
+  ul.clean li { margin-bottom: 7px; }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    margin-top: 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    text-align: right;
+  }
+  th, td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: rgba(24, 30, 43, 0.9);
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 0.82rem;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr.active-row {
+    background: rgba(52, 211, 153, 0.1);
+  }
+
+  /* SVG containers */
+  .svg-box {
+    background: #0d1119;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 12px;
+    overflow-x: auto;
+  }
+  svg { display: block; width: 100%; height: auto; }
+
+  /* Interactive Playground */
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+  .control-box {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .control-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.9rem;
+    font-weight: 700;
+    margin-bottom: 10px;
+    color: #fff;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--emerald);
+    cursor: pointer;
+  }
+  .toggle-group {
+    display: flex;
+    gap: 8px;
+  }
+  .toggle-btn {
+    flex: 1;
+    background: #0f141e;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .toggle-btn.active {
+    background: var(--emerald-bg);
+    color: var(--emerald);
+    border-color: var(--emerald);
+  }
+  .readout-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .readout-card {
+    background: #0f141e;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .readout-k { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+  .readout-v { font-size: 1.25rem; font-weight: 800; color: #fff; }
+  .readout-n { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+
+  /* Firewall & Decision Cards */
+  .firewall-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .fw-stage {
+    border-radius: 10px;
+    padding: 13px 15px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+  }
+  .fw-stage strong { display: block; margin-bottom: 4px; color: #fff; }
+  .checklist {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .chk-item {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-right: 3px solid var(--blue);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.91rem;
+  }
+  .verdict-card {
+    border-radius: 12px;
+    padding: 16px 18px;
+    border: 1px solid var(--border);
+  }
+  .v-go { background: rgba(52, 211, 153, 0.08); border-color: rgba(52, 211, 153, 0.38); }
+  .v-nogo { background: rgba(251, 113, 133, 0.08); border-color: rgba(251, 113, 133, 0.38); }
+  .v-hold { background: rgba(251, 191, 36, 0.08); border-color: rgba(251, 191, 36, 0.38); }
+
+  .c-em { color: var(--emerald); }
+  .c-ro { color: var(--rose); }
+  .c-am { color: var(--amber); }
+  .c-bl { color: var(--blue); }
+  .c-mu { color: var(--muted); }
+
+  @media (max-width: 900px) {
+    .stat-strip, .grid-4, .readout-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-2, .grid-3, .controls-grid, .firewall-bar, .checklist { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .stat-strip, .grid-4, .readout-grid { grid-template-columns: 1fr; }
+    body { padding: 16px 10px 44px; }
+    .hero, .section { padding: 18px 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HERO -->
+  <header class="hero">
+    <div class="hero-top">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <span class="pill pill-fact">עובדה מאומתת מ-Nov 28–30</span>
+        <span class="pill pill-hyp">עיצוב ניסוי מבוקר (Replay Only)</span>
+        <span class="pill pill-lock">DEFAULTS.json ללא שינוי</span>
+      </div>
+      <span class="mono c-mu">main @ d4f7c12</span>
+    </div>
+    <h1>למה להריץ ניסוי בקרה של סבילות אבק + תקרת כניסה של <span class="mono">$8</span>?</h1>
+    <div class="thesis-box">
+      <span class="thesis-label">הרעיון במשפט אחד</span>
+      ארבעה מתוך שבעת החלונות התקועים ב-<span class="mono">Nov 28–30</span> (<span class="mono">-$26.56</span> מתוך <span class="mono">-$36.31</span>) נולדו מאבק של <span class="mono">0.01sh</span> שכיבה את שער ההגנה או מכניסת <span class="mono">20sh</span> יקרה ב-<span class="mono">$0.62</span>, לכן ניסוי מבוקר בודק אם סבילות אבק (<span class="mono">&lt; 1sh</span>) ותקרת <span class="mono">$8</span> חותכות את הזנב בלי לפגוע ב-<span class="mono">Merge</span>.
+    </div>
+  </header>
+
+  <!-- TOP STAT STRIP -->
+  <section class="stat-strip" aria-label="מדדי מפתח">
+    <div class="stat-card">
+      <span class="pill pill-fact">עובדה מאומתת</span>
+      <div class="stat-val c-ro"><span class="mono">73.1%</span></div>
+      <p class="stat-sub">מהפסד התקועים ב-<span class="mono">Nov 28–30</span> (<span class="mono">-$26.56</span> מ-<span class="mono">-$36.31</span>) כלל אבק <span class="mono">0.01sh</span> מוקדם.</p>
+    </div>
+    <div class="stat-card">
+      <span class="pill pill-fact">עובדה מאומתת</span>
+      <div class="stat-val c-am"><span class="mono">3.25×</span></div>
+      <p class="stat-sub">פער סיכון ב-<span class="mono">20sh</span> קבועות: <span class="mono">$4.00</span> במחיר <span class="mono">$0.20</span> מול <span class="mono">$13.00</span> במחיר <span class="mono">$0.65</span>.</p>
+    </div>
+    <div class="stat-card">
+      <span class="pill pill-bound">חסם לא-סיבתי</span>
+      <div class="stat-val c-em"><span class="mono">-$12.39 → -$7.44</span></div>
+      <p class="stat-sub">ירידה תיאורטית של <span class="mono">40%</span> בחלון הגרוע ביותר (<span class="mono">1796060700</span>) תחת תקרת <span class="mono">$8</span>.</p>
+    </div>
+    <div class="stat-card">
+      <span class="pill pill-hyp">מבנה ניסוי</span>
+      <div class="stat-val c-bl"><span class="mono">3</span> זרועות + בקרה</div>
+      <p class="stat-sub">הפרדת אפקטים: <span class="mono">A</span> אבק לבד, <span class="mono">B</span> תקרת <span class="mono">$8</span> לבד, <span class="mono">A+B</span> יחד.</p>
+    </div>
+  </section>
+
+  <!-- SECTION 1: THE PROBLEM -->
+  <section class="section">
+    <div class="section-head">
+      <h2 class="section-title"><span class="badge-num">1</span> הבעיה: שני מנגנוני כשל מוכחים</h2>
+      <span class="pill pill-fact">מבוסס על קוד + ריפליי Nov 28–30</span>
+    </div>
+
+    <div class="grid-2">
+      <!-- Problem A -->
+      <div class="subcard">
+        <h3>
+          <span>א׳. מלכודת האבק (<span class="mono">0.01sh</span>) שמנטרלת את <span class="mono">cand_b</span></span>
+          <span class="pill pill-fact">עובדה מאומתת</span>
+        </h3>
+        <p>בקוד ב-<span class="mono">runtime.rs:820</span> וב-<span class="mono">lifecycle_cmd.rs:3063</span>, השער בודק שוויון מוחלט: <code>unhedged_up == unhedged_dn</code>.</p>
+        <p>מילוי חלקי זעיר של <span class="mono">0.01sh</span> (בשווי חצי סנט) הופך את המערכת ל-"לא שטוחה" ומכבה את ההגנה.</p>
+        <p>בנוסף, ב-<span class="mono">lifecycle_cmd.rs:2188</span>, אחזקת <span class="mono">0.01sh</span> בצד הנגדי מסמנת קנייה בצד השני כ-"מקטינה חשיפה" ומאפשרת קפיצה ל-<span class="mono">20sh</span> מלאות.</p>
+
+        <div class="svg-box" aria-label="תרשים זרימה מלכודת האבק">
+          <svg viewBox="0 0 540 112" role="img" aria-label="זרימת כשל האבק">
+            <defs>
+              <marker id="arrR" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0 L7,3.5 L0,7 Z" fill="#fb7185"/>
+              </marker>
+              <marker id="arrA" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0 L7,3.5 L0,7 Z" fill="#fbbf24"/>
+              </marker>
+            </defs>
+            <rect x="6" y="18" width="114" height="72" rx="9" fill="#181e2b" stroke="#fbbf24" stroke-width="1.4"/>
+            <text x="63" y="42" fill="#fbbf24" font-size="11" font-weight="700" text-anchor="middle">1. מילוי אבק</text>
+            <text x="63" y="60" fill="#e6edf3" font-size="11" text-anchor="middle">0.01sh ($0.005)</text>
+            <text x="63" y="77" fill="#94a3b8" font-size="9.5" text-anchor="middle">חשיפה זניחה</text>
+
+            <line x1="120" y1="54" x2="142" y2="54" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arrA)"/>
+
+            <rect x="144" y="18" width="120" height="72" rx="9" fill="#181e2b" stroke="#fb7185" stroke-width="1.4"/>
+            <text x="204" y="42" fill="#fb7185" font-size="11" font-weight="700" text-anchor="middle">2. is_flat = false</text>
+            <text x="204" y="60" fill="#e6edf3" font-size="11" text-anchor="middle">שער cand_b כבה</text>
+            <text x="204" y="77" fill="#94a3b8" font-size="9.5" text-anchor="middle">15–156 טיקים פרוצים</text>
+
+            <line x1="264" y1="54" x2="286" y2="54" stroke="#fb7185" stroke-width="1.8" marker-end="url(#arrR)"/>
+
+            <rect x="288" y="18" width="120" height="72" rx="9" fill="#181e2b" stroke="#fb7185" stroke-width="1.4"/>
+            <text x="348" y="42" fill="#fb7185" font-size="11" font-weight="700" text-anchor="middle">3. מילוי מלא רעיל</text>
+            <text x="348" y="60" fill="#e6edf3" font-size="11" text-anchor="middle">15–20sh נכנסות</text>
+            <text x="348" y="77" fill="#94a3b8" font-size="9.5" text-anchor="middle">או היפוך אבק מלא</text>
+
+            <line x1="408" y1="54" x2="430" y2="54" stroke="#fb7185" stroke-width="1.8" marker-end="url(#arrR)"/>
+
+            <rect x="432" y="18" width="102" height="72" rx="9" fill="rgba(251,113,133,0.14)" stroke="#fb7185" stroke-width="1.6"/>
+            <text x="483" y="44" fill="#fff" font-size="11" font-weight="800" text-anchor="middle">חלון תקוע</text>
+            <text x="483" y="64" fill="#fb7185" font-size="12" font-weight="800" text-anchor="middle">-$26.56</text>
+            <text x="483" y="80" fill="#94a3b8" font-size="9.5" text-anchor="middle">4 חלונות</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Problem B -->
+      <div class="subcard">
+        <h3>
+          <span>ב׳. אסימטריית סיכון ב-<span class="mono">20sh</span> קבועות</span>
+          <span class="pill pill-fact">עובדה מאומתת</span>
+        </h3>
+        <p>ב-<span class="mono">lifecycle_cmd.rs:2192–2217</span>, כניסה רגילה מוגבלת ל-<span class="mono">20sh</span> ולתקרת <span class="mono">v_max = $15</span>.</p>
+        <p>בגלל ש-<span class="mono">20 × $0.65 = $13.00 &lt; $15.00</span>, תקרת <span class="mono">v_max</span> אף פעם לא עוצרת הזמנה של <span class="mono">20sh</span>.</p>
+        <p>התוצאה היא סיכון לא אחיד: פי <span class="mono">3.25</span> יותר דולרים בסיכון במחיר <span class="mono">$0.65</span> לעומת <span class="mono">$0.20</span>.</p>
+
+        <div class="svg-box" aria-label="השוואת סיכון בדולרים מול תקרת $8">
+          <svg viewBox="0 0 520 132" role="img" aria-label="סיכון בדולרים ב-20 מניות מול תקרת 8 דולר">
+            <text x="12" y="16" fill="#94a3b8" font-size="10">סיכון מקסימלי בחלון ($): קו צהוב = תקרת $8</text>
+            <!-- Bars: $0.20 ($4), $0.40 ($8), $0.50 ($10), $0.62 ($12.40), $0.65 ($13) -->
+            <!-- Y scale: max $14 -> height 76px (y=102 down to y=26) -->
+            <!-- Ceiling $8 -> y = 102 - (8/14)*76 = 58.6 -->
+            <line x1="20" y1="58.6" x2="500" y2="58.6" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5,4"/>
+            <text x="498" y="53" fill="#fbbf24" font-size="10" font-weight="700" text-anchor="end">$8.00 תקרה</text>
+
+            <!-- $0.20: $4 -> h=21.7, y=80.3 -->
+            <rect x="44" y="80.3" width="52" height="21.7" rx="4" fill="#34d399"/>
+            <text x="70" y="75" fill="#e6edf3" font-size="10" font-weight="700" text-anchor="middle">$4.00</text>
+            <text x="70" y="118" fill="#94a3b8" font-size="10" text-anchor="middle">$0.20</text>
+
+            <!-- $0.40: $8 -> h=43.4, y=58.6 -->
+            <rect x="136" y="58.6" width="52" height="43.4" rx="4" fill="#34d399"/>
+            <text x="162" y="53" fill="#e6edf3" font-size="10" font-weight="700" text-anchor="middle">$8.00</text>
+            <text x="162" y="118" fill="#94a3b8" font-size="10" text-anchor="middle">$0.40</text>
+
+            <!-- $0.50: $10 -> h=54.3, y=47.7 -->
+            <rect x="228" y="47.7" width="52" height="54.3" rx="4" fill="#fb7185" fill-opacity="0.35" stroke="#fb7185"/>
+            <rect x="228" y="58.6" width="52" height="43.4" rx="4" fill="#60a5fa"/>
+            <text x="254" y="42" fill="#fb7185" font-size="10" font-weight="700" text-anchor="middle">$10→$8</text>
+            <text x="254" y="118" fill="#94a3b8" font-size="10" text-anchor="middle">$0.50</text>
+
+            <!-- $0.62: $12.40 -> h=67.3, y=34.7 -->
+            <rect x="320" y="34.7" width="52" height="67.3" rx="4" fill="#fb7185" fill-opacity="0.35" stroke="#fb7185"/>
+            <rect x="320" y="61.8" width="52" height="40.2" rx="4" fill="#60a5fa"/>
+            <text x="346" y="29" fill="#fb7185" font-size="10" font-weight="700" text-anchor="middle">$12.4→$7.4</text>
+            <text x="346" y="118" fill="#94a3b8" font-size="10" text-anchor="middle">$0.62</text>
+
+            <!-- $0.65: $13 -> h=70.6, y=31.4 -->
+            <rect x="412" y="31.4" width="52" height="70.6" rx="4" fill="#fb7185" fill-opacity="0.35" stroke="#fb7185"/>
+            <rect x="412" y="59.7" width="52" height="42.3" rx="4" fill="#60a5fa"/>
+            <text x="438" y="26" fill="#fb7185" font-size="10" font-weight="700" text-anchor="middle">$13→$7.8</text>
+            <text x="438" y="118" fill="#94a3b8" font-size="10" text-anchor="middle">$0.65</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Evidence table -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>חלון (<span class="mono">Nov 28–30</span>)</th>
+            <th>הפסד נטו</th>
+            <th>רצף מילויים מאומת</th>
+            <th>טיקים לא-שטוחים עם <span class="mono">spread&ge;3c &amp; flow&gt;0</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="mono">1796060700</span></td>
+            <td class="c-ro"><span class="mono">-$12.39</span></td>
+            <td><span class="mono">Down 0.01sh @ $0.38</span> ← <span class="mono">Up 20.00sh @ $0.62</span> (<span class="mono">+5.9s</span>)</td>
+            <td><span class="mono">156</span> טיקים (כולל היפוך אבק <span class="mono">-0.01 → +19.99</span>)</td>
+          </tr>
+          <tr>
+            <td><span class="mono">1796080200</span></td>
+            <td class="c-ro"><span class="mono">-$6.88</span></td>
+            <td><span class="mono">Down 0.01sh @ $0.51</span> ← <span class="mono">Down 19.00sh @ $0.48</span> (<span class="mono">+8.8s</span>)</td>
+            <td><span class="mono">73</span> טיקים</td>
+          </tr>
+          <tr>
+            <td><span class="mono">1796077200</span></td>
+            <td class="c-ro"><span class="mono">-$4.14</span></td>
+            <td><span class="mono">Down 0.01sh × 3</span> ← <span class="mono">Up 15.00sh @ $0.40</span></td>
+            <td><span class="mono">49</span> טיקים</td>
+          </tr>
+          <tr>
+            <td><span class="mono">1796010900</span></td>
+            <td class="c-ro"><span class="mono">-$3.15</span></td>
+            <td><span class="mono">Up 0.01sh × 2</span> ← <span class="mono">Up 19.00sh @ $0.21</span></td>
+            <td><span class="mono">15</span> טיקים</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 2: THE SOLUTION -->
+  <section class="section">
+    <div class="section-head">
+      <h2 class="section-title"><span class="badge-num">2</span> הפתרון: ניסוי מבוקר ב-<span class="mono">3</span> זרועות</h2>
+      <span class="pill pill-hyp">Replay-Only — ללא נגיעה ב-DEFAULTS.json</span>
+    </div>
+
+    <div class="grid-4">
+      <div class="subcard">
+        <h3><span>בקרה (<span class="mono">Arm 0</span>)</span><span class="pill pill-fact">בסיס</span></h3>
+        <p><span class="mono">cand_b_admit_cancel</span> הקפוא כיום.</p>
+        <ul class="clean">
+          <li>שוויון מוחלט <span class="mono">q_up == q_dn</span></li>
+          <li>כמות כניסה קבועה <span class="mono">20sh</span></li>
+        </ul>
+      </div>
+      <div class="subcard" style="border-color: rgba(96, 165, 250, 0.4);">
+        <h3><span>זרוע <span class="mono">A</span></span><span class="pill pill-hyp">אבק לבד</span></h3>
+        <p>סבילות אבק <span class="mono">|q_up - q_dn| &lt; 1.0sh</span> בשער <span class="mono">cand_b</span> בלבד.</p>
+        <ul class="clean">
+          <li>מונעת מאבק <span class="mono">0.01sh</span> לכבות את ההגנה</li>
+          <li>מודדת גם מניעת היפוך אבק מופרד</li>
+        </ul>
+      </div>
+      <div class="subcard" style="border-color: rgba(52, 211, 153, 0.4);">
+        <h3><span>זרוע <span class="mono">B</span></span><span class="pill pill-hyp">תקרת <span class="mono">$8</span></span></h3>
+        <p>תקרת נושיונל <span class="mono">$8</span> לרגל 1 בלבד (<span class="mono">floor($8 / price)</span>, תחום <span class="mono">5..20sh</span>).</p>
+        <ul class="clean">
+          <li>שומרת <span class="mono">20sh</span> מלאות עד <span class="mono">$0.40</span></li>
+          <li>לא מגבילה גידור של רגל 2</li>
+        </ul>
+      </div>
+      <div class="subcard" style="border-color: rgba(167, 139, 250, 0.45);">
+        <h3><span>זרוע <span class="mono">A+B</span></span><span class="pill pill-hyp">משולב</span></h3>
+        <p>הפעלת שני השינויים יחד בריפליי סיבתי מלא.</p>
+        <ul class="clean">
+          <li>בודקת אדיטיביות מול התנגשות</li>
+          <li>משווה ישירות מול <span class="mono">A</span> ומול <span class="mono">B</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="subcard" style="margin-top:16px;">
+      <p><strong>למה מפרידים ל-<span class="mono">A</span>, <span class="mono">B</span> ו-<span class="mono">A+B</span>?</strong> הפרדה מונעת מתיקון מנצח אחד להסתיר תיקון מזיק שני, ומבודדת כל סיבה ותוצאה.</p>
+      <p><strong>מדידת אמת בריפליי:</strong> נריץ ריפליי רב-חלוני עם סליקה אמיתית ונמדוד <span class="mono">WindowEndEvent.merge_gain_micro</span> ו-<span class="mono">markout_1s_bps</span> מ-<span class="mono">PR #138</span>.</p>
+    </div>
+  </section>
+
+  <!-- SECTION 3: INTERACTIVE PLAYGROUND -->
+  <section class="section">
+    <div class="section-head">
+      <h2 class="section-title"><span class="badge-num">3</span> מחשבון אינטראקטיבי: השפעת התקרה והאבק</h2>
+      <span class="pill pill-bound">סימולציית רגישות בזמן אמת</span>
+    </div>
+
+    <div class="controls-grid">
+      <div class="control-box">
+        <div class="control-label">
+          <span id="capSliderLabel">תקרת נושיונל לרגל 1</span>
+          <span class="mono c-em" id="capValLabel">$8.00</span>
+        </div>
+        <input id="capSlider" type="range" min="5" max="13" step="1" value="8" aria-labelledby="capSliderLabel" />
+        <div class="readout-n"><span class="mono">$13</span> = ללא תקרה מעשית (<span class="mono">20sh</span> קבוע)</div>
+      </div>
+
+      <div class="control-box">
+        <div class="control-label">
+          <span id="priceSliderLabel">מחיר כניסה נבדק</span>
+          <span class="mono c-bl" id="priceValLabel">$0.62</span>
+        </div>
+        <input id="priceSlider" type="range" min="20" max="65" step="1" value="62" aria-labelledby="priceSliderLabel" />
+        <div class="readout-n">טווח בדיקה: <span class="mono">$0.20</span> עד <span class="mono">$0.65</span></div>
+      </div>
+
+      <div class="control-box">
+        <div class="control-label">
+          <span>סבילות אבק ב-<span class="mono">is_flat</span></span>
+          <span class="mono c-am" id="dustModeLabel">&lt; 1.0sh</span>
+        </div>
+        <div class="toggle-group">
+          <button type="button" class="toggle-btn" id="btnDust0" data-dust="0">0sh (נוכחי)</button>
+          <button type="button" class="toggle-btn active" id="btnDust1" data-dust="1">&lt; 1sh (מוצע)</button>
+        </div>
+        <div class="readout-n" id="dustSimNote">אחרי מילוי <span class="mono">0.01sh</span>: שער <span class="mono">cand_b</span> נשאר פעיל.</div>
+      </div>
+    </div>
+
+    <div class="readout-grid">
+      <div class="readout-card">
+        <div class="readout-k">גודל הזמנה ברגל 1</div>
+        <div class="readout-v"><span class="mono" id="outShares">12sh</span></div>
+        <div class="readout-n" id="outSharesSub">מול <span class="mono">20sh</span> בבסיס</div>
+      </div>
+      <div class="readout-card">
+        <div class="readout-k">סיכון מקסימלי בחלון</div>
+        <div class="readout-v"><span class="mono" id="outRisk">$7.44</span></div>
+        <div class="readout-n" id="outRiskSub">בסיס <span class="mono">$12.40</span></div>
+      </div>
+      <div class="readout-card">
+        <div class="readout-k">חיתוך סיכון בדולרים</div>
+        <div class="readout-v c-em"><span class="mono" id="outSaved">-$4.96 (40%)</span></div>
+        <div class="readout-n" id="outMinOrder">תקף מעל מינימום <span class="mono">5sh</span></div>
+      </div>
+      <div class="readout-card">
+        <div class="readout-k">סטטוס <span class="mono">cand_b</span> על <span class="mono">0.01sh</span></div>
+        <div class="readout-v" id="outGateState">פעיל</div>
+        <div class="readout-n" id="outGateSub">חוסם טיקים רעילים באבק</div>
+      </div>
+    </div>
+
+    <div class="svg-box">
+      <svg id="simChart" viewBox="0 0 680 180" role="img" aria-label="גרף השוואת סיכון לפי מחיר"></svg>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>תקרת נושיונל (חסם לא-סיבתי על <span class="mono">Nov 28–30</span>)</th>
+            <th>חיסכון משוער בתקועים (<span class="mono">7w</span>)</th>
+            <th>ויתור משוער בטופ <span class="mono">10</span> בקרה</th>
+            <th>נטו תיאורטי עליון</th>
+          </tr>
+        </thead>
+        <tbody id="boundTableBody">
+          <tr data-cap="6">
+            <td><span class="mono">$6.00</span> (כ-<span class="mono">9–20sh</span>)</td>
+            <td class="c-em"><span class="mono">+$8.75</span></td>
+            <td class="c-ro"><span class="mono">-$6.20</span></td>
+            <td class="c-em"><span class="mono">+$2.54</span></td>
+          </tr>
+          <tr data-cap="8" class="active-row">
+            <td><span class="mono">$8.00</span> (כ-<span class="mono">12–20sh</span> — מומלץ)</td>
+            <td class="c-em"><span class="mono">+$5.25</span></td>
+            <td class="c-ro"><span class="mono">-$2.93</span></td>
+            <td class="c-em"><span class="mono">+$2.31</span></td>
+          </tr>
+          <tr data-cap="10">
+            <td><span class="mono">$10.00</span> (כ-<span class="mono">15–20sh</span>)</td>
+            <td class="c-em"><span class="mono">+$2.40</span></td>
+            <td class="c-ro"><span class="mono">-$1.07</span></td>
+            <td class="c-em"><span class="mono">+$1.32</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 4: EXPECTED OUTCOME & HONEST RISKS -->
+  <section class="section">
+    <div class="section-head">
+      <h2 class="section-title"><span class="badge-num">4</span> הצפי הכנה והסיכונים (עובדות מול השערות)</h2>
+      <span class="pill pill-risk">שקיפות הנדסית מלאה</span>
+    </div>
+
+    <div class="grid-2">
+      <div class="subcard">
+        <h3><span>מה צפוי להשתפר</span><span class="pill pill-hyp">השערה לבדיקה</span></h3>
+        <ul class="clean">
+          <li>ירידה בהפסד החלון הגרוע ביותר (<span class="mono">worst_window</span>) מ-<span class="mono">-$12.39</span> לכיוון <span class="mono">-$8.00</span>.</li>
+          <li>הצלה חלקית או עיכוב מועיל של כניסות בחלונות <span class="mono">0.01sh</span> בזכות השארת שער <span class="mono">cand_b</span> פעיל.</li>
+          <li>ירידה בסטיית התקן (<span class="mono">sd</span>) ושיפור ביחס <span class="mono">t-stat</span> גם אם הרווח הדולרי המצרפי מתאזן.</li>
+        </ul>
+      </div>
+
+      <div class="subcard">
+        <h3><span>איפה זה עלול להיכשל (חובה לבדוק בריפליי)</span><span class="pill pill-risk">סייגים קריטיים</span></h3>
+        <ul class="clean">
+          <li><strong>סייג <span class="mono">1c–2c</span> בשניית המילוי:</strong> ברגע שליחת הפקודה הקטלנית בכל <span class="mono">7</span> החלונות התקועים, ה-<span class="mono">spread</span> היה <span class="mono">1c–2c</span>, למרות שהיו <span class="mono">15–156</span> טיקים של <span class="mono">spread&ge;3c</span> מוקדם יותר בחלון. לכן סבילות אבק עשויה להציל פחות מ-<span class="mono">4/7</span> חלונות.</li>
+          <li><strong>השפעה סיבתית בתור:</strong> החסם <span class="mono">+$2.31</span> הוא הערכה ליניארית. בריפליי סיבתי, הזמנות <span class="mono">12–16sh</span> משנות התנהגות תור, עלולות להקטין רווחי <span class="mono">Merge</span>, או לייצר אבק שונה.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: PRE-REGISTERED DECISION RULE -->
+  <section class="section">
+    <div class="section-head">
+      <h2 class="section-title"><span class="badge-num">5</span> כלל החלטה רשום מראש (דו-שלבי)</h2>
+      <span class="pill pill-lock">הגנה מפני Overfitting</span>
+    </div>
+
+    <!-- Data Firewall -->
+    <div class="firewall-bar">
+      <div class="fw-stage" style="border-right: 3px solid var(--blue);">
+        <strong>שלב 1 — פיתוח ובחירה (<span class="mono">517w</span>)</strong>
+        <span class="c-mu"><span class="mono">Nov 28–30</span> (<span class="mono">276w</span>) + <span class="mono">Dev-21</span> (<span class="mono">241w</span>). כאן משווים את 3 הזרועות.</span>
+      </div>
+      <div class="fw-stage" style="border-right: 3px solid var(--amber);">
+        <strong>שלב 2 — אימות חד-פעמי OOS (<span class="mono">236w</span>)</strong>
+        <span class="c-mu"><span class="mono">Dec 01–02</span>. ריצה אחת בלבד לזרוע המנצחת, בלי כיוונון חוזר.</span>
+      </div>
+      <div class="fw-stage" style="border-right: 3px solid var(--violet);">
+        <strong>כספת נעולה (<span class="mono">Holdout</span>)</strong>
+        <span class="c-mu"><span class="mono">Dec 03+</span> ו-<span class="mono">data/holdout-sealed/</span> (<span class="mono">60w</span>). סגור לחלוטין.</span>
+      </div>
+    </div>
+
+    <h3 style="margin:0 0 10px; font-size:1rem; color:#fff;">תנאי מעבר משלב 1 לשלב 2 (חובה שכל ה-<span class="mono">5</span> יתקיימו)</h3>
+    <div class="checklist">
+      <div class="chk-item">
+        <strong>1. שיפור נטו בשני הסטים (<span class="mono">dNet</span>):</strong>
+        <span class="mono">dNet &ge; +$5.00</span> ב-<span class="mono">Nov 28–30</span> וגם <span class="mono">dNet &ge; $0.00</span> ב-<span class="mono">Dev-21</span>.
+      </div>
+      <div class="chk-item">
+        <strong>2. עמידות להסרת חריגים (<span class="mono">Trim-2</span>):</strong>
+        <span class="mono">dNet &gt; $0.00</span> נשאר חיובי גם אחרי הסרת <span class="mono">2</span> החלונות הטובים ביותר.
+      </div>
+      <div class="chk-item">
+        <strong>3. שימור מנוע המיזוג (<span class="mono">Merge</span>):</strong>
+        <span class="mono">Maker Merge Gain &ge; 90%</span> משל <span class="mono">cand_b</span> (ישירות מ-<span class="mono">WindowEndEvent</span>).
+      </div>
+      <div class="chk-item">
+        <strong>4. חיתוך זנב ותקועים:</strong>
+        <span class="mono">worst_window &ge; -$12.39</span>, הפסד התקועים לא מחמיר, ו-<span class="mono">ExpiryDrag</span> לא מחמיר.
+      </div>
+      <div class="chk-item" style="grid-column: 1 / -1;">
+        <strong>5. היגיינת ביצוע:</strong>
+        <span class="mono">fees_micro == 0</span>, אין ירידה של מעל <span class="mono">5 bps</span> ב-<span class="mono">MO1s</span>, ואבק שאריתי לא עולה ביותר מ-<span class="mono">+10%</span>.
+      </div>
+    </div>
+
+    <h3 style="margin:0 0 10px; font-size:1rem; color:#fff;">הכרעה סופית על <span class="mono">Dec 01–02</span> (ריצה חד-פעמית)</h3>
+    <div class="grid-3">
+      <div class="verdict-card v-go">
+        <h3 class="c-em" style="margin:0 0 8px;">GO — קידום מועמד</h3>
+        <ul class="clean">
+          <li><span class="mono">dNet &gt; $0.00</span> על <span class="mono">Dec 01–02</span></li>
+          <li><span class="mono">Merge Gain &ge; 90%</span></li>
+          <li>שיפור ב-<span class="mono">t-stat</span> וב-<span class="mono">worst_window</span></li>
+          <li>מקדמים כמועמד קפוא חדש (Replay/Shadow בלבד)</li>
+        </ul>
+      </div>
+      <div class="verdict-card v-nogo">
+        <h3 class="c-ro" style="margin:0 0 8px;">NO-GO — גניזה מיידית</h3>
+        <ul class="clean">
+          <li><span class="mono">dNet &lt; $0.00</span> על <span class="mono">Dec 01–02</span></li>
+          <li>או פגיעה מתחת ל-<span class="mono">90%</span> ב-<span class="mono">Merge Gain</span></li>
+          <li>או החמרה ב-<span class="mono">worst_window</span></li>
+          <li>גונזים את השינוי בלי לשחק בספים</li>
+        </ul>
+      </div>
+      <div class="verdict-card v-hold">
+        <h3 class="c-am" style="margin:0 0 8px;">HOLD — צבירת מדגם</h3>
+        <ul class="clean">
+          <li><span class="mono">dNet &ge; $0.00</span> אבל קרוב לאפס</li>
+          <li>ירידה של <span class="mono">&ge; 10%</span> ב-<span class="mono">sd</span></li>
+          <li><span class="mono">Merge Gain &ge; 90%</span> נשמר</li>
+          <li>צוברים עוד ימי pristine לפני נגיעה ב-<span class="mono">Holdout</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  var capSlider = document.getElementById("capSlider");
+  var priceSlider = document.getElementById("priceSlider");
+  var btnDust0 = document.getElementById("btnDust0");
+  var btnDust1 = document.getElementById("btnDust1");
+
+  var capValLabel = document.getElementById("capValLabel");
+  var priceValLabel = document.getElementById("priceValLabel");
+  var dustModeLabel = document.getElementById("dustModeLabel");
+  var dustSimNote = document.getElementById("dustSimNote");
+
+  var outShares = document.getElementById("outShares");
+  var outSharesSub = document.getElementById("outSharesSub");
+  var outRisk = document.getElementById("outRisk");
+  var outRiskSub = document.getElementById("outRiskSub");
+  var outSaved = document.getElementById("outSaved");
+  var outMinOrder = document.getElementById("outMinOrder");
+  var outGateState = document.getElementById("outGateState");
+  var outGateSub = document.getElementById("outGateSub");
+  var simChart = document.getElementById("simChart");
+  var boundRows = document.querySelectorAll("#boundTableBody tr");
+
+  var dustTol = 1;
+  var samplePrices = [0.20, 0.30, 0.40, 0.50, 0.62, 0.65];
+
+  function calcShares(capUsd, price) {
+    if (capUsd >= 13) return 20;
+    var raw = Math.floor(capUsd / price);
+    if (raw > 20) return 20;
+    if (raw < 5) return 5;
+    return raw;
+  }
+
+  function renderChart(capUsd, selectedPrice) {
+    var w = 680;
+    var h = 180;
+    var baseY = 142;
+    var maxUsd = 14;
+    var plotH = 104;
+    var leftPad = 48;
+    var step = (w - leftPad - 24) / samplePrices.length;
+
+    var parts = [];
+    parts.push('<text x="' + leftPad + '" y="18" fill="#94a3b8" font-size="11">השוואת סיכון בדולרים: עמודה אפורה/ורודה = 20sh קבוע | עמודה מלאה = עם תקרה</text>');
+
+    if (capUsd < 13) {
+      var ceilY = baseY - (capUsd / maxUsd) * plotH;
+      parts.push('<line x1="' + leftPad + '" y1="' + ceilY.toFixed(1) + '" x2="' + (w - 20) + '" y2="' + ceilY.toFixed(1) + '" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5,4"/>');
+      parts.push('<text x="' + (w - 22) + '" y="' + (ceilY - 5).toFixed(1) + '" fill="#fbbf24" font-size="10.5" font-weight="700" text-anchor="end">תקרה $' + capUsd.toFixed(0) + '</text>');
+    }
+
+    for (var i = 0; i < samplePrices.length; i++) {
+      var p = samplePrices[i];
+      var cx = leftPad + i * step + step * 0.5;
+      var bw = 44;
+      var bx = cx - bw / 2;
+
+      var baseRisk = 20 * p;
+      var baseH = (baseRisk / maxUsd) * plotH;
+      var baseTop = baseY - baseH;
+
+      var sh = calcShares(capUsd, p);
+      var capRisk = sh * p;
+      var capH = (capRisk / maxUsd) * plotH;
+      var capTop = baseY - capH;
+
+      var isNearSelected = Math.abs(p - selectedPrice) < 0.025;
+      var strokeAttr = isNearSelected ? ' stroke="#ffffff" stroke-width="1.6"' : '';
+      var fillColor = capRisk < baseRisk - 0.01 ? '#60a5fa' : '#34d399';
+
+      parts.push('<rect x="' + bx.toFixed(1) + '" y="' + baseTop.toFixed(1) + '" width="' + bw + '" height="' + baseH.toFixed(1) + '" rx="4" fill="#fb7185" fill-opacity="0.24" stroke="#fb7185" stroke-opacity="0.7" stroke-width="1"/>');
+      parts.push('<rect x="' + bx.toFixed(1) + '" y="' + capTop.toFixed(1) + '" width="' + bw + '" height="' + capH.toFixed(1) + '" rx="4" fill="' + fillColor + '"' + strokeAttr + '/>');
+
+      parts.push('<text x="' + cx.toFixed(1) + '" y="' + (Math.min(baseTop, capTop) - 5).toFixed(1) + '" fill="#e6edf3" font-size="10" font-weight="700" text-anchor="middle">$' + capRisk.toFixed(2) + '</text>');
+      parts.push('<text x="' + cx.toFixed(1) + '" y="' + (baseY + 16) + '" fill="' + (isNearSelected ? '#ffffff' : '#94a3b8') + '" font-size="10.5" font-weight="' + (isNearSelected ? '800' : '400') + '" text-anchor="middle">$' + p.toFixed(2) + '</text>');
+      parts.push('<text x="' + cx.toFixed(1) + '" y="' + (baseY + 30) + '" fill="#94a3b8" font-size="9.5" text-anchor="middle">' + sh + 'sh</text>');
+    }
+
+    simChart.innerHTML = parts.join('');
+  }
+
+  function update() {
+    var capUsd = Number(capSlider.value);
+    var price = Number(priceSlider.value) / 100;
+
+    capValLabel.textContent = capUsd >= 13 ? "ללא ($13+)" : "$" + capUsd.toFixed(2);
+    priceValLabel.textContent = "$" + price.toFixed(2);
+
+    var sh = calcShares(capUsd, price);
+    var risk = sh * price;
+    var baseRisk = 20 * price;
+    var diff = baseRisk - risk;
+    var pct = baseRisk > 0 ? (diff / baseRisk) * 100 : 0;
+
+    outShares.textContent = sh + "sh";
+    outSharesSub.textContent = sh === 20 ? "זהה לבסיס (20sh)" : "קוצץ מ-20sh בבסיס";
+    outRisk.textContent = "$" + risk.toFixed(2);
+    outRiskSub.textContent = "בסיס $" + baseRisk.toFixed(2);
+    outSaved.textContent = diff > 0.01 ? "-$" + diff.toFixed(2) + " (" + pct.toFixed(0) + "%)" : "$0.00 (0%)";
+    outSaved.className = diff > 0.01 ? "readout-v c-em" : "readout-v c-mu";
+    outMinOrder.textContent = sh >= 5 ? "עומד במינימום 5sh" : "מתחת למינימום";
+
+    if (dustTol === 1) {
+      dustModeLabel.textContent = "< 1.0sh";
+      dustSimNote.textContent = "אחרי מילוי 0.01sh: שער cand_b נשאר פעיל.";
+      outGateState.textContent = "פעיל";
+      outGateState.className = "readout-v c-em";
+      outGateSub.textContent = "0.01sh לא מכבה הגנה";
+    } else {
+      dustModeLabel.textContent = "0sh (מוחלט)";
+      dustSimNote.textContent = "אחרי מילוי 0.01sh: שער cand_b נכבה מיידית.";
+      outGateState.textContent = "כבוי";
+      outGateState.className = "readout-v c-ro";
+      outGateSub.textContent = "0.01sh מנטרל שער הגנה";
+    }
+
+    for (var i = 0; i < boundRows.length; i++) {
+      var rCap = Number(boundRows[i].getAttribute("data-cap"));
+      if (rCap === capUsd) {
+        boundRows[i].classList.add("active-row");
+      } else {
+        boundRows[i].classList.remove("active-row");
+      }
+    }
+
+    renderChart(capUsd, price);
+  }
+
+  capSlider.addEventListener("input", update);
+  priceSlider.addEventListener("input", update);
+
+  btnDust0.addEventListener("click", function () {
+    dustTol = 0;
+    btnDust0.classList.add("active");
+    btnDust1.classList.remove("active");
+    update();
+  });
+
+  btnDust1.addEventListener("click", function () {
+    dustTol = 1;
+    btnDust1.classList.add("active");
+    btnDust0.classList.remove("active");
+    update();
+  });
+
+  update();
+})();
+</script>
+</body>
+</html>
