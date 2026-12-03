@@ -28,7 +28,7 @@ Entry point for everything under `docs/`. Start here instead of guessing at a fi
 
 ## Operations
 
-- [poly-as-cheatsheet.md](poly-as-cheatsheet.md) — every `poly-as` subcommand, flag, and env override in one page.
+- [poly-as-cheatsheet.md](poly-as-cheatsheet.md) — every `poly-as` subcommand, flag, env override, and `data/raw` → `data/pristine` pipeline command in one page.
 - [nex-sandbox-runbook.md](nex-sandbox-runbook.md) — NEX sandbox (Amoy 80002) operator runbook for live-execution readiness.
 
 ## Explainers
