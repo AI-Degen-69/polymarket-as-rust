@@ -94,10 +94,12 @@ def verify_capture_file(
         feeds_replay_ok = False
         feeds_replay_exit = -1
     else:
-        cmd = [str(binary), "feeds", "--replay", str(capture_path)]
+        resolved_capture = capture_path.resolve()
+        cmd = [str(binary), "feeds", "--replay", str(resolved_capture)]
         if feeds_replay_out is not None:
-            feeds_replay_out.parent.mkdir(parents=True, exist_ok=True)
-            cmd.extend(["--replay-out", str(feeds_replay_out)])
+            resolved_out = feeds_replay_out.resolve()
+            resolved_out.parent.mkdir(parents=True, exist_ok=True)
+            cmd.extend(["--replay-out", str(resolved_out)])
         proc = subprocess.run(
             cmd,
             cwd=work_dir,
@@ -122,10 +124,15 @@ def verify_capture_file(
     has_poly_ready = False
     has_bin_ready = False
     ring_overflow_events = 0
+    malformed_summary = False
 
-    with capture_path.open("r", encoding="utf-8") as fh:
+    with capture_path.open("rb") as fh:
         for raw_line in fh:
-            line = raw_line.strip()
+            try:
+                line = raw_line.decode("utf-8").strip()
+            except UnicodeDecodeError:
+                invalid_lines += 1
+                continue
             if not line:
                 continue
             try:
@@ -144,7 +151,11 @@ def verify_capture_file(
                 outer_non_monotonic += 1
             prev_mono_ns = mono_ns
             if ev == "feeds_summary":
-                feeds_summary = rec.get("payload") or {}
+                payload = rec.get("payload")
+                if isinstance(payload, dict):
+                    feeds_summary = payload
+                else:
+                    malformed_summary = True
             elif ev == "clock_sync":
                 payload = rec.get("payload") or {}
                 if isinstance(payload, dict) and bool(payload.get("drift_exceeded", False)):
@@ -161,12 +172,34 @@ def verify_capture_file(
                     if "RingOverflow" in payload:
                         ring_overflow_events += 1
 
-    windows = list((feeds_summary or {}).get("windows") or [])
-    observed_windows = int((feeds_summary or {}).get("observed_windows") or len(windows))
-    completed_windows = int((feeds_summary or {}).get("completed_windows") or 0)
-    incomplete_windows = int((feeds_summary or {}).get("incomplete_windows") or 0)
-    health_summary = (feeds_summary or {}).get("health") or {}
-    ring_overflows_summary = int(health_summary.get("ring_overflows") or 0)
+    windows: list[dict[str, Any]] = []
+    observed_windows = 0
+    completed_windows = 0
+    incomplete_windows = 0
+    ring_overflows_summary = 0
+    if feeds_summary is not None:
+        raw_windows = feeds_summary.get("windows")
+        if raw_windows is not None and (
+            not isinstance(raw_windows, list)
+            or not all(isinstance(w, dict) for w in raw_windows)
+        ):
+            malformed_summary = True
+        else:
+            windows = list(raw_windows or [])
+        raw_health = feeds_summary.get("health")
+        if raw_health is not None and not isinstance(raw_health, dict):
+            malformed_summary = True
+            health_summary: dict[str, Any] = {}
+        else:
+            health_summary = raw_health or {}
+        try:
+            obs_raw = feeds_summary.get("observed_windows")
+            observed_windows = len(windows) if obs_raw is None else int(obs_raw)
+            completed_windows = int(feeds_summary.get("completed_windows") or 0)
+            incomplete_windows = int(feeds_summary.get("incomplete_windows") or 0)
+            ring_overflows_summary = int(health_summary.get("ring_overflows") or 0)
+        except (ValueError, TypeError):
+            malformed_summary = True
 
     issues: list[str] = []
     if binary is None:
@@ -177,7 +210,9 @@ def verify_capture_file(
         issues.append(f"invalid_lines_{invalid_lines}")
     if outer_non_monotonic > 0:
         issues.append(f"outer_non_monotonic_{outer_non_monotonic}")
-    if feeds_summary is None:
+    if malformed_summary:
+        issues.append("malformed_feeds_summary")
+    elif feeds_summary is None:
         issues.append("missing_feeds_summary")
     if observed_windows == 0:
         issues.append("zero_observed_windows")
@@ -222,6 +257,17 @@ def write_sidecar_atomic(meta_path: Path, metadata: dict[str, Any]) -> None:
     os.replace(tmp_path, meta_path)
 
 
+def _reserve_unique_quarantine(quarantine_dir: Path, filename: str) -> Path:
+    stem = filename[:-6] if filename.endswith(".jsonl") else Path(filename).stem
+    suffix = ".jsonl" if filename.endswith(".jsonl") else Path(filename).suffix
+    for idx in range(1, 1000):
+        name = f"{stem}{suffix}" if idx == 1 else f"{stem}-{idx}{suffix}"
+        cand = quarantine_dir / name
+        if not cand.exists() and not cand.with_suffix(".metadata.json").exists():
+            return cand
+    raise RuntimeError(f"Exhausted quarantine suffixes for {filename}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Verify raw captures in data/raw/.")
     group = ap.add_mutually_exclusive_group()
@@ -230,6 +276,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--binary", type=Path, default=None, help="Path to poly-as binary.")
     ap.add_argument("--quarantine-dir", type=Path, default=Path("data/quarantine"))
     args = ap.parse_args(argv)
+    if args.input is not None:
+        args.input = args.input.resolve()
+    args.raw_dir = args.raw_dir.resolve()
+    args.quarantine_dir = args.quarantine_dir.resolve()
+    if args.binary is not None and (len(args.binary.parts) > 1 or args.binary.exists()):
+        args.binary = args.binary.resolve()
 
     binary = resolve_binary(args.binary)
     if binary is None:
@@ -261,7 +313,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             failures += 1
             args.quarantine_dir.mkdir(parents=True, exist_ok=True)
-            q_file = args.quarantine_dir / cap_path.name
+            q_file = _reserve_unique_quarantine(args.quarantine_dir, cap_path.name)
             os.replace(cap_path, q_file)
             write_sidecar_atomic(q_file.with_suffix(".metadata.json"), meta)
             print(f"[verify-raw] QUARANTINED {cap_path.name}: {meta['issues']}")

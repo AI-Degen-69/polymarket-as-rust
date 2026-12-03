@@ -7,7 +7,10 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import data_guard as guard
 import data_inventory as inventory
 from test_data_guard import _build_synthetic_pristine_pool
 
@@ -42,3 +45,8 @@ def test_inventory_summarizes_pools_and_skips_holdout(tmp_path: Path) -> None:
     assert rep["pristine"]["utc_dates"] == ["2026-12-01"]
     assert rep["quarantine"]["file_count"] == 1
     assert rep["holdout_sealed"] == "skipped_by_policy"
+
+
+def test_inventory_rejects_holdout_directory_target(tmp_path: Path) -> None:
+    with pytest.raises(guard.DatasetGuardError, match="Holdout"):
+        inventory._summarize_dir(tmp_path / "holdout-sealed")

@@ -33,6 +33,8 @@ param(
 
     [switch]$Quick,
 
+    [switch]$IncludeForwardCampaign,
+
     [int]$MinWindows = 1,
 
     [string[]]$Gammas = @(),
@@ -1752,35 +1754,79 @@ if (-not (Test-Path -LiteralPath $pristineDir)) {
         }
     }
 }
+function Get-FrozenForwardPristineFilenames {
+    param([string]$PristineDir)
+    $frozen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $manifestPath = Join-Path $PristineDir "manifest.json"
+    if (-not (Test-Path -LiteralPath $manifestPath)) {
+        return ,$frozen
+    }
+    try {
+        $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    } catch {
+        return ,$frozen
+    }
+    if ($null -eq $manifest -or $null -eq $manifest.windows_by_slug) {
+        return ,$frozen
+    }
+    foreach ($prop in $manifest.windows_by_slug.PSObject.Properties) {
+        $entry = $prop.Value
+        if ($null -eq $entry) { continue }
+        $origin = [string]$entry.source_origin
+        if ($origin.StartsWith("forward-campaign", [System.StringComparison]::OrdinalIgnoreCase)) {
+            $fname = [string]$entry.filename
+            if (-not [string]::IsNullOrWhiteSpace($fname)) {
+                [void]$frozen.Add($fname)
+            }
+        }
+    }
+    return ,$frozen
+}
+
 try {
     if ($resolvedInputs.Count -eq 0) {
         if (-not (Test-Path -LiteralPath $pristineDir)) {
             throw "Pristine directory not found: $pristineDir (pass -InputPath or run scripts/data_export_pristine.py)"
         }
+        $frozenForwardFiles = if ($IncludeForwardCampaign) {
+            [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        } else {
+            Get-FrozenForwardPristineFilenames -PristineDir $pristineDir
+        }
         if ($Quick -or $AllCaptures) {
-            $matchedFiles = @(Get-ChildItem -LiteralPath $pristineDir -Filter "*.jsonl" -File |
+            $allFinalized = @(Get-ChildItem -LiteralPath $pristineDir -Filter "*.jsonl" -File |
                 Where-Object {
                     -not $_.Name.EndsWith(".inprogress.jsonl", [System.StringComparison]::OrdinalIgnoreCase) -and
                     $_.Name -match '_(\d+)w\.jsonl$' -and
                     [int]$Matches[1] -ge $MinWindows
-                } |
+                })
+            $matchedFiles = @($allFinalized |
+                Where-Object { -not $frozenForwardFiles.Contains($_.Name) } |
                 Sort-Object -Property Name, LastWriteTimeUtc)
             if ($Quick) {
                 $matchedFiles = @($matchedFiles | Select-Object -First 10)
                 Write-Host ("⚡ [QUICK] Captures ({0}): {1}" -f $matchedFiles.Count, (($matchedFiles | ForEach-Object { $_.Name }) -join ", "))
             }
             if ($matchedFiles.Count -eq 0) {
+                if ($allFinalized.Count -gt 0 -and $frozenForwardFiles.Count -gt 0 -and -not $IncludeForwardCampaign) {
+                    throw "All finalized pristine windows in $pristineDir belong to frozen forward-campaign origins (PROJECT_STATE.md data-governance lock); pass -InputPath for explicit evaluation or -IncludeForwardCampaign to override."
+                }
                 throw "No finalized .jsonl captures matching _<N>w.jsonl with N >= $MinWindows found in $pristineDir"
             }
             foreach ($f in $matchedFiles) {
                 $resolvedInputs.Add($f.FullName)
             }
         } else {
-            $latestFile = Get-ChildItem -LiteralPath $pristineDir -Filter "*.jsonl" -File |
-                Where-Object { -not $_.Name.EndsWith(".inprogress.jsonl", [System.StringComparison]::OrdinalIgnoreCase) } |
+            $allFinalized = @(Get-ChildItem -LiteralPath $pristineDir -Filter "*.jsonl" -File |
+                Where-Object { -not $_.Name.EndsWith(".inprogress.jsonl", [System.StringComparison]::OrdinalIgnoreCase) })
+            $latestFile = $allFinalized |
+                Where-Object { -not $frozenForwardFiles.Contains($_.Name) } |
                 Sort-Object -Property LastWriteTimeUtc -Descending |
                 Select-Object -First 1
             if ($null -eq $latestFile) {
+                if ($allFinalized.Count -gt 0 -and $frozenForwardFiles.Count -gt 0 -and -not $IncludeForwardCampaign) {
+                    throw "All finalized pristine windows in $pristineDir belong to frozen forward-campaign origins (PROJECT_STATE.md data-governance lock); pass -InputPath for explicit evaluation or -IncludeForwardCampaign to override."
+                }
                 throw "No finalized .jsonl captures found in $pristineDir (pass -InputPath or run scripts/data_export_pristine.py)"
             }
             $resolvedInputs.Add($latestFile.FullName)

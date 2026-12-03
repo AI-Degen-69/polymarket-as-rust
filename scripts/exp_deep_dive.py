@@ -82,21 +82,21 @@ def clustered_bootstrap(groups: dict[str, list[float]], resamples: int, seed: in
     return [percentile(means, 0.025), percentile(means, 0.975)]
 
 
-def capture_parts(capture: str) -> tuple[int, int, int, int, int]:
+def capture_parts(capture: str) -> tuple[int, int, int, int, int, int]:
     """Sort key from `01-12_01-04-08Z_1h53s_12w` or `2026-12-01_<slug>_1w`."""
     parts = capture.split("_")
     date_parts = parts[0].split("-")
     if len(date_parts) == 3 and len(date_parts[0]) == 4:
-        month, day = int(date_parts[1]), int(date_parts[2])
+        year, month, day = int(date_parts[0]), int(date_parts[1]), int(date_parts[2])
         try:
             start = datetime.fromtimestamp(int(parts[1].rsplit("-", 1)[-1]), tz=timezone.utc)
         except (IndexError, ValueError, OverflowError, OSError):
-            return month, day, 0, 0, 0
-        return start.month, start.day, start.hour, start.minute, start.second
+            return year, month, day, 0, 0, 0
+        return start.year, start.month, start.day, start.hour, start.minute, start.second
     day_month, clock = parts[:2]
     day, month = (int(x) for x in day_month.split("-"))
     hh, mm, ss = (int(x) for x in clock.rstrip("Z").split("-"))
-    return month, day, hh, mm, ss
+    return 0, month, day, hh, mm, ss
 
 
 def capture_date(capture: str) -> str:

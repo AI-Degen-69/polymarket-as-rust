@@ -61,6 +61,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--export-pristine", action="store_true")
     ap.add_argument("--source-origin", default="live-record-raw")
     args = ap.parse_args(argv)
+    args.out_dir = args.out_dir.resolve()
+    args.quarantine_dir = args.quarantine_dir.resolve()
+    args.pristine_dir = args.pristine_dir.resolve()
+    if args.binary is not None and (len(args.binary.parts) > 1 or args.binary.exists()):
+        args.binary = args.binary.resolve()
 
     if args.windows < 1 or args.sessions < 1:
         ap.error("--windows and --sessions must be >= 1")

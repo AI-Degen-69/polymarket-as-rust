@@ -182,7 +182,7 @@ pub(crate) fn finalize_capture_file(
 pub(crate) fn find_latest_capture(captures_dir: &Path) -> Result<PathBuf, Box<dyn Error>> {
     let entries = std::fs::read_dir(captures_dir).map_err(|err| {
         format!(
-            "no captures found in `{}` ({err}); run `poly-as feeds --discover` or pass `--input <path>`",
+            "no pristine windows found in `{}` ({err}); export with `python scripts/data_export_pristine.py` or pass `--input <path>`",
             captures_dir.display()
         )
     })?;
@@ -214,7 +214,7 @@ pub(crate) fn find_latest_capture(captures_dir: &Path) -> Result<PathBuf, Box<dy
 
     newest.map(|(_, p)| p).ok_or_else(|| {
         format!(
-            "no finalized .jsonl captures found in `{}` (run `poly-as feeds --discover` or pass `--input <path>`)",
+            "no finalized .jsonl windows found in `{}` (export with `python scripts/data_export_pristine.py` or pass `--input <path>`)",
             captures_dir.display()
         )
         .into()
@@ -327,7 +327,9 @@ mod tests {
     #[test]
     fn find_latest_capture_picks_newest_finalized_and_errors_when_empty() {
         let dir = unique_temp_dir("latest");
-        assert!(find_latest_capture(&dir).is_err());
+        let empty_err = find_latest_capture(&dir).unwrap_err().to_string();
+        assert!(empty_err.contains("data_export_pristine.py") && empty_err.contains("--input"));
+        assert!(!empty_err.contains("feeds --discover"));
 
         // In-progress and non-jsonl files must be ignored.
         std::fs::write(dir.join("22-11_12-00-00Z_20s.inprogress.jsonl"), "{}\n").unwrap();

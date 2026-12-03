@@ -297,7 +297,10 @@ def validate_pristine_pool(
     validated: dict[str, Path] = {}
     for slug in sorted(windows_by_slug):
         meta = windows_by_slug[slug]
-        path = ensure_within_dir(resolved_root, resolved_root / meta["filename"], must_exist=True)
+        candidate = resolved_root / meta["filename"]
+        if not candidate.is_file():
+            raise DatasetGuardError(f"Pristine window missing or not a regular file: {candidate}")
+        path = ensure_within_dir(resolved_root, candidate, must_exist=True)
         if not path.is_file():
             raise DatasetGuardError(f"Pristine window is not a regular file: {path}")
         if verify_hashes:

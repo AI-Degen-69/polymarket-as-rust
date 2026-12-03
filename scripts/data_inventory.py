@@ -21,6 +21,7 @@ import data_guard as guard
 
 
 def _summarize_dir(directory: Path) -> dict[str, Any]:
+    guard.assert_not_holdout(directory)
     if not directory.is_dir():
         return {"exists": False, "file_count": 0, "total_bytes": 0, "files": []}
     files = sorted(
@@ -45,6 +46,7 @@ def build_inventory(data_dir: Path) -> dict[str, Any]:
 
     raw_summary = _summarize_dir(raw_dir)
     quarantine_summary = _summarize_dir(quarantine_dir)
+    guard.assert_not_holdout(pristine_dir)
 
     pristine_manifest_path = pristine_dir / "manifest.json"
     pristine_windows = 0

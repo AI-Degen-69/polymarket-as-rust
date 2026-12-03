@@ -280,6 +280,8 @@ def run_scan(args: argparse.Namespace) -> int:
     )
     excluded: list[dict[str, Any]] = []
     total_windows = 0
+    failed_windows = 0
+    flag_failures = False
     report: dict[str, Any] = {
         "window_ms": args.window_ms,
         "max_edge_ms": args.max_edge_ms,
@@ -309,6 +311,7 @@ def run_scan(args: argparse.Namespace) -> int:
             args.max_line_gap_ms,
         )
         failed = [r for r in rows if not r["pass"]]
+        failed_windows += len(failed)
         for r in failed:
             excluded.append(
                 {"capture": capture, "window_index": r["window"], "reasons": r["reasons"]}
@@ -367,11 +370,12 @@ def run_scan(args: argparse.Namespace) -> int:
                 + ", ".join(_reason(x) for x in r["reasons"])
             )
         if meta.get("integrity_ok") is not True or meta.get("feeds_replay_ok") is not True:
+            flag_failures = True
             print("        capture-level flag: file integrity or replay check failed")
 
     print(
         f"[gate] {len(report['captures'])} captures | {total_windows} windows | "
-        f"{total_windows - len(excluded)} clean | {len(excluded)} excluded"
+        f"{total_windows - failed_windows} clean | {len(excluded)} excluded"
     )
     if args.write_exclusions:
         Path(args.write_exclusions).write_text(
@@ -380,7 +384,7 @@ def run_scan(args: argparse.Namespace) -> int:
         print(f"[gate] wrote {args.write_exclusions}")
     if args.json:
         Path(args.json).write_text(json.dumps(report, indent=2), encoding="utf-8")
-    if args.strict_pristine and (excluded or total_windows == 0):
+    if args.strict_pristine and (excluded or total_windows == 0 or flag_failures):
         return 1
     return 0
 

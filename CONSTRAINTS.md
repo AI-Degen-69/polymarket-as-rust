@@ -18,7 +18,7 @@ The written quality bar for this repo. These are non-negotiable gates; anything 
 
 ### Data Pipeline & Python Scripts (`scripts/data_*.py`, `scripts/exp_*.py`)
 
-- **Targeted unit tests pass.** `pytest` covering all `scripts/data_*.py` and `scripts/exp_*.py` modules must pass with zero skipped tests.
+- **Targeted unit tests pass.** `pytest` covering all `scripts/data_*.py` and `scripts/exp_*.py` modules must pass with zero skipped tests (build the CLI binary first with `cargo build -p cli` or `cargo test --workspace` so `poly-as` exists for replay-parity tests).
 - **Ruff lint clean on pipeline modules.** `ruff check` must pass with zero errors on every new or modified `scripts/data_*.py` and `scripts/exp_*.py` file.
 - **Zero Holdout leakage.** Sealed Holdout captures (`#22`, `#24–#26`, stems and timestamp markers) must never be opened, hashed, replayed, or exported into `data/pristine/`.
 - **Pristine export invariant.** Every exported file in `data/pristine/` must pass `poly-as feeds --replay` (exit `0`, zero monotonicity violations, uncrossed EOF books) and `scripts/data_clean_gate.py` (`0` failures, `out_of_order == 0`, `partial_lines == 0`) before being registered in `data/pristine/manifest.json`.

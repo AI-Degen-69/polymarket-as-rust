@@ -164,3 +164,40 @@ def test_minor_book_silence_warns_but_passes(tmp_path: Path) -> None:
 def test_sealed_holdout_input_is_rejected() -> None:
     with pytest.raises(guard.DatasetGuardError, match="Holdout"):
         gate.main(["--input", "data/holdout-sealed/26-11_07-40-00Z_1h15m_15w.jsonl"])
+
+
+def test_empty_capture_does_not_corrupt_clean_count_and_strict_flags_integrity(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    campaign = tmp_path / "campaign"
+    (campaign / "raw").mkdir(parents=True)
+    (campaign / "metadata").mkdir(parents=True)
+
+    # Capture 1: zero windows
+    (campaign / "raw" / "cap_empty.jsonl").write_text("{}\n", encoding="utf-8")
+    (campaign / "metadata" / "cap_empty.metadata.json").write_text(
+        json.dumps({"integrity_ok": True, "feeds_replay_ok": True, "windows": []}),
+        encoding="utf-8",
+    )
+    # Capture 2: 1 passing window
+    clean_p = campaign / "raw" / "cap_clean.jsonl"
+    _write_1w_jsonl(clean_p, silence_ms=1500)
+    _, windows = gate.load_windows_from_jsonl(clean_p)
+    (campaign / "metadata" / "cap_clean.metadata.json").write_text(
+        json.dumps({"integrity_ok": True, "feeds_replay_ok": True, "windows": windows}),
+        encoding="utf-8",
+    )
+
+    rc = gate.main(["--campaign-dir", str(campaign), "--all"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "1 windows | 1 clean | 2 excluded" in out or "1 windows | 1 clean | 1 excluded" in out
+
+    # Capture-level integrity_ok=False must fail --strict-pristine even when windows pass.
+    (campaign / "raw" / "cap_empty.jsonl").unlink()
+    (campaign / "metadata" / "cap_empty.metadata.json").unlink()
+    (campaign / "metadata" / "cap_clean.metadata.json").write_text(
+        json.dumps({"integrity_ok": False, "feeds_replay_ok": True, "windows": windows}),
+        encoding="utf-8",
+    )
+    assert gate.main(["--campaign-dir", str(campaign), "--all", "--strict-pristine"]) == 1

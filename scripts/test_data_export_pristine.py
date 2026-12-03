@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import data_export_pristine as exporter
@@ -268,36 +269,45 @@ def test_export_and_dedup(tmp_path: Path) -> None:
     _, slugs = _make_multi_window_capture(cap, num_windows=2)
     pristine_dir = tmp_path / "pristine"
     quarantine_dir = tmp_path / "quarantine"
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_text("", encoding="utf-8")
 
-    rc = exporter.main(
-        [
-            "--capture",
-            str(cap),
-            "--source-origin",
-            "unit-test",
-            "--pristine-dir",
-            str(pristine_dir),
-            "--quarantine-dir",
-            str(quarantine_dir),
-        ]
-    )
+    ok_proc = mock.MagicMock(returncode=0, stdout="", stderr="")
+    with mock.patch("subprocess.run", return_value=ok_proc):
+        rc = exporter.main(
+            [
+                "--capture",
+                str(cap),
+                "--source-origin",
+                "unit-test",
+                "--pristine-dir",
+                str(pristine_dir),
+                "--quarantine-dir",
+                str(quarantine_dir),
+                "--binary",
+                str(fake_bin),
+            ]
+        )
     assert rc == 0
     validated = guard.validate_pristine_pool(pristine_dir, verify_hashes=True)
     assert sorted(validated.keys()) == sorted(slugs)
 
     # Second run must deduplicate cleanly without overwriting.
-    rc2 = exporter.main(
-        [
-            "--capture",
-            str(cap),
-            "--source-origin",
-            "unit-test",
-            "--pristine-dir",
-            str(pristine_dir),
-            "--quarantine-dir",
-            str(quarantine_dir),
-        ]
-    )
+    with mock.patch("subprocess.run", return_value=ok_proc):
+        rc2 = exporter.main(
+            [
+                "--capture",
+                str(cap),
+                "--source-origin",
+                "unit-test",
+                "--pristine-dir",
+                str(pristine_dir),
+                "--quarantine-dir",
+                str(quarantine_dir),
+                "--binary",
+                str(fake_bin),
+            ]
+        )
     assert rc2 == 0
     manifest = guard.load_pristine_manifest(pristine_dir / "manifest.json")
     assert manifest["window_count"] == 2
@@ -305,8 +315,9 @@ def test_export_and_dedup(tmp_path: Path) -> None:
 
 def test_lifecycle_replay_parity_when_binary_available(tmp_path: Path) -> None:
     binary = exporter.resolve_poly_as_binary()
-    if binary is None:
-        return
+    assert binary is not None, (
+        "poly-as binary not found; build with `cargo build -p cli` before running pytest scripts"
+    )
 
     cap = tmp_path / "parity_2w.jsonl"
     _, slugs = _make_multi_window_capture(cap, num_windows=2)
@@ -467,3 +478,103 @@ def test_export_fails_closed_when_binary_missing(tmp_path: Path) -> None:
     )
     assert rc == 1
     assert not (tmp_path / "pristine" / "manifest.json").exists()
+
+
+def test_write_manifest_atomic_merges_external_entries(tmp_path: Path) -> None:
+    pristine_dir = tmp_path / "pristine"
+    manifest_path = pristine_dir / "manifest.json"
+    external_entry = {
+        "slug": "btc-updown-5m-1796086800",
+        "filename": "2026-12-01_btc-updown-5m-1796086800_1w.jsonl",
+        "utc_date": "2026-12-01",
+        "start_ts_ms": 1796086800000,
+        "expiry_ts_ms": 1796087100000,
+        "byte_size": 100,
+        "sha256": "a" * 64,
+        "source_capture_id": "cap-ext",
+        "source_window_index": 1,
+        "source_origin": "external",
+        "gate": {
+            "span_ms": 300_000,
+            "head_ms": 100,
+            "tail_ms": 100,
+            "max_book_silence_ms": 100,
+            "max_line_gap_ms": 100,
+            "out_of_order": 0,
+            "partial_lines": 0,
+            "warn": [],
+        },
+        "exported_utc": "2026-12-03T00:00:00Z",
+    }
+    local_entry = dict(external_entry)
+    local_entry["slug"] = "btc-updown-5m-1796087100"
+    local_entry["filename"] = "2026-12-01_btc-updown-5m-1796087100_1w.jsonl"
+    local_entry["start_ts_ms"] = 1796087100000
+    local_entry["expiry_ts_ms"] = 1796087400000
+
+    exporter.write_manifest_atomic(
+        manifest_path,
+        {
+            "schema_version": 1,
+            "updated_utc": "2026-12-03T00:00:00Z",
+            "window_count": 1,
+            "windows_by_slug": {external_entry["slug"]: external_entry},
+        },
+    )
+    exporter.write_manifest_atomic(
+        manifest_path,
+        {
+            "schema_version": 1,
+            "updated_utc": "2026-12-03T00:00:00Z",
+            "window_count": 1,
+            "windows_by_slug": {local_entry["slug"]: local_entry},
+        },
+    )
+    merged = guard.load_pristine_manifest(manifest_path)
+    assert merged["window_count"] == 2
+    assert external_entry["slug"] in merged["windows_by_slug"]
+    assert local_entry["slug"] in merged["windows_by_slug"]
+
+
+def test_export_rejects_source_missing_ready_or_clock_drift(tmp_path: Path) -> None:
+    no_ready = tmp_path / "no_ready.jsonl"
+    _make_multi_window_capture(no_ready, num_windows=1)
+    kept = [
+        ln
+        for ln in no_ready.read_text(encoding="utf-8").splitlines()
+        if json.loads(ln)["event"] != "feed_health"
+    ]
+    no_ready.write_text("\n".join(kept) + "\n", encoding="utf-8")
+
+    drift = tmp_path / "drift.jsonl"
+    _make_multi_window_capture(drift, num_windows=1)
+    drift_lines = []
+    for ln in drift.read_text(encoding="utf-8").splitlines():
+        rec = json.loads(ln)
+        if rec["event"] == "clock_sync":
+            rec["payload"]["drift_exceeded"] = True
+        drift_lines.append(json.dumps(rec, separators=(",", ":")))
+    drift.write_text("\n".join(drift_lines) + "\n", encoding="utf-8")
+
+    for bad_cap, expected_prefix in (
+        (no_ready, "source_feed_ready_missing"),
+        (drift, "source_clock_drift_exceeded"),
+    ):
+        pristine_dir = tmp_path / f"p_{bad_cap.stem}"
+        manifest = exporter.load_or_init_manifest(pristine_dir / "manifest.json")
+        _, windows = exporter.gate.load_windows_from_jsonl(bad_cap)
+        res = exporter.export_capture(
+            bad_cap.stem,
+            bad_cap,
+            windows,
+            source_origin="unit-test",
+            pristine_dir=pristine_dir,
+            quarantine_dir=tmp_path / "quarantine",
+            manifest=manifest,
+            binary=None,
+        )
+        assert res["exported"] == 0
+        assert any(
+            r.startswith(expected_prefix) for q in res["quarantined"] for r in q["reasons"]
+        )
+        assert not list(pristine_dir.glob("*.jsonl"))

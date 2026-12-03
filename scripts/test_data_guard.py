@@ -115,6 +115,15 @@ def test_holdout_match_is_case_insensitive() -> None:
             guard.assert_not_holdout(bad)
 
 
+def test_pristine_pool_missing_file_raises_dataset_guard_error(tmp_path: Path) -> None:
+    pristine_dir, manifest = _build_synthetic_pristine_pool(tmp_path, count=1)
+    slug = next(iter(manifest["windows_by_slug"]))
+    (pristine_dir / manifest["windows_by_slug"][slug]["filename"]).unlink()
+    with pytest.raises(guard.DatasetGuardError, match="missing or not a regular file"):
+        guard.validate_pristine_pool(pristine_dir)
+    assert guard.main(["--verify-pristine", "--pristine-dir", str(pristine_dir)]) == 1
+
+
 def test_pristine_manifest_rejects_nonzero_out_of_order_or_partial(tmp_path: Path) -> None:
     pristine_dir, manifest = _build_synthetic_pristine_pool(tmp_path, count=1)
     slug = next(iter(manifest["windows_by_slug"]))

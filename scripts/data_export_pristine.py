@@ -16,6 +16,9 @@ import os
 import shutil
 import subprocess
 import sys
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -83,13 +86,46 @@ def load_or_init_manifest(manifest_path: Path) -> dict[str, Any]:
     }
 
 
+@contextmanager
+def _manifest_lock(
+    manifest_path: Path, timeout_s: float = 30.0, stale_s: float = 300.0
+) -> Iterator[None]:
+    lock_path = manifest_path.with_name(".manifest.lock")
+    deadline = time.monotonic() + timeout_s
+    while True:
+        try:
+            with lock_path.open("x", encoding="utf-8") as lf:
+                lf.write(str(os.getpid()))
+            break
+        except FileExistsError:
+            try:
+                if time.time() - lock_path.stat().st_mtime > stale_s:
+                    lock_path.unlink(missing_ok=True)
+                    continue
+            except FileNotFoundError:
+                continue
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"Timed out waiting for manifest lock: {lock_path}")
+            time.sleep(0.05)
+    try:
+        yield
+    finally:
+        lock_path.unlink(missing_ok=True)
+
+
 def write_manifest_atomic(manifest_path: Path, manifest: dict[str, Any]) -> None:
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
-    manifest["window_count"] = len(manifest["windows_by_slug"])
-    manifest["updated_utc"] = _utc_now_iso()
-    tmp_path = manifest_path.with_suffix(".json.tmp")
-    tmp_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp_path, manifest_path)
+    with _manifest_lock(manifest_path):
+        if manifest_path.is_file():
+            disk = guard.load_pristine_manifest(manifest_path)
+            merged = dict(disk["windows_by_slug"])
+            merged.update(manifest["windows_by_slug"])
+            manifest["windows_by_slug"] = merged
+        manifest["window_count"] = len(manifest["windows_by_slug"])
+        manifest["updated_utc"] = _utc_now_iso()
+        tmp_path = manifest_path.with_name(f".{manifest_path.name}.{os.getpid()}.tmp")
+        tmp_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp_path, manifest_path)
 
 
 def _stamp_ready_health(feed: str, ts_ms: int, mono_ns: int) -> bytes:
@@ -359,6 +395,9 @@ def export_capture(
     n_win = len(ordered_windows)
     pending_settlement: list[dict[str, Any]] = []
     exported_utc = _utc_now_iso()
+    source_clock_drift_exceeded = False
+    source_has_poly_ready = False
+    source_has_bin_ready = False
 
     def _close_all() -> None:
         for state in by_slug_state.values():
@@ -380,10 +419,21 @@ def export_capture(
 
                 if ev == "clock_sync":
                     clock_sync_env = env
+                    payload = env.get("payload") or {}
+                    if isinstance(payload, dict) and bool(payload.get("drift_exceeded", False)):
+                        source_clock_drift_exceeded = True
                     continue
                 if ev == "feeds_summary":
                     source_summary = env.get("payload")
                     continue
+                if ev == "feed_health":
+                    payload = env.get("payload") or {}
+                    ready = payload.get("Ready") if isinstance(payload, dict) else None
+                    if isinstance(ready, dict):
+                        if ready.get("feed") == "PolymarketClob":
+                            source_has_poly_ready = True
+                        elif ready.get("feed") == "BinanceSpot":
+                            source_has_bin_ready = True
 
                 if ev == "market_discovered":
                     slug = (env.get("payload") or {}).get("slug")
@@ -469,6 +519,32 @@ def export_capture(
         raise
     finally:
         _close_all()
+
+    source_failures: list[str] = []
+    if source_clock_drift_exceeded:
+        source_failures.append("source_clock_drift_exceeded")
+    if not source_has_poly_ready or not source_has_bin_ready:
+        source_failures.append(
+            f"source_feed_ready_missing(poly={source_has_poly_ready},binance={source_has_bin_ready})"
+        )
+    if source_failures:
+        for st in by_slug_state.values():
+            st["tmp_path"].unlink(missing_ok=True)
+        for w in ordered_windows:
+            quarantined.append(
+                {
+                    "capture": capture_id,
+                    "window_index": w["window_index"],
+                    "slug": w["slug"],
+                    "reasons": list(source_failures),
+                }
+            )
+        return {
+            "capture": capture_id,
+            "exported": 0,
+            "skipped_existing": len(skipped_existing),
+            "quarantined": quarantined,
+        }
 
     exported_count = 0
     for w in ordered_windows:

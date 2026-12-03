@@ -133,6 +133,68 @@ def test_record_raw_rejects_holdout_output_dir(tmp_path: Path) -> None:
     assert not (tmp_path / "holdout-sealed").exists()
 
 
+def test_verify_capture_handles_invalid_utf8_and_malformed_summary(tmp_path: Path) -> None:
+    bad_utf8 = tmp_path / "bad_utf8.jsonl"
+    bad_utf8.write_bytes(b"\xff\xfe\xfd\n")
+
+    bad_summary = tmp_path / "bad_summary.jsonl"
+    _make_multi_window_capture(bad_summary, num_windows=1)
+    lines = bad_summary.read_text(encoding="utf-8").splitlines()
+    last = json.loads(lines[-1])
+    last["payload"] = ["not-a-dict"]
+    lines[-1] = json.dumps(last, separators=(",", ":"))
+    bad_summary.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    fake_bin = _fake_binary(tmp_path)
+    with mock.patch("subprocess.run", side_effect=_ok_run):
+        utf8_meta = verifier.verify_capture_file(bad_utf8, binary=fake_bin)
+        sum_meta = verifier.verify_capture_file(bad_summary, binary=fake_bin)
+
+    assert utf8_meta["integrity_ok"] is False
+    assert utf8_meta["invalid_lines"] == 1
+    assert sum_meta["integrity_ok"] is False
+    assert "malformed_feeds_summary" in sum_meta["issues"]
+
+
+def test_verify_raw_quarantine_collision_and_resolved_input_path(
+    tmp_path: Path, monkeypatch: object
+) -> None:
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    quarantine_dir = tmp_path / "quarantine"
+    quarantine_dir.mkdir()
+    existing_q = quarantine_dir / "dup.jsonl"
+    existing_q.write_text("existing\n", encoding="utf-8")
+
+    dup_raw = raw_dir / "dup.jsonl"
+    dup_raw.write_text("{corrupt\n", encoding="utf-8")
+
+    seen_cmds: list[list[str]] = []
+
+    def _capture_run(cmd: list[str], **_kwargs: object) -> mock.MagicMock:
+        seen_cmds.append(cmd)
+        return _ok_run()
+
+    monkeypatch.chdir(tmp_path)  # type: ignore[attr-defined]
+    fake_bin = _fake_binary(tmp_path)
+    with mock.patch("subprocess.run", side_effect=_capture_run):
+        rc = verifier.main(
+            [
+                "--input",
+                "raw/dup.jsonl",
+                "--quarantine-dir",
+                "quarantine",
+                "--binary",
+                str(fake_bin),
+            ]
+        )
+    assert rc == 1
+    assert existing_q.read_text(encoding="utf-8") == "existing\n"
+    assert (quarantine_dir / "dup-2.jsonl").is_file()
+    assert (quarantine_dir / "dup-2.metadata.json").is_file()
+    assert Path(seen_cmds[0][seen_cmds[0].index("--replay") + 1]).is_absolute()
+
+
 def test_record_raw_chains_export_pristine_with_mock_subprocess(tmp_path: Path) -> None:
     out_dir = tmp_path / "raw"
     quarantine_dir = tmp_path / "quarantine"
