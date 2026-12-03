@@ -1141,6 +1141,9 @@ function Read-CaptureJsonlMetrics {
             try {
                 $evObj = $evLine | ConvertFrom-Json
                 $evP = $evObj.payload
+                if ($evObj.event -eq "window_end" -and $null -ne $evP.PSObject.Properties["complete"] -and $evP.complete -eq $false) {
+                    continue
+                }
                 $wSlug = $null
                 foreach ($slugKey in @("expired_slug", "market_slug", "window_slug", "slug")) {
                     if ($null -eq $evP.PSObject.Properties[$slugKey]) { continue }

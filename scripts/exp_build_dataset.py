@@ -37,6 +37,8 @@ KEY_WINDOW = [
     "residual_dust_shares_micro", "residual_stranded_shares_micro",
     "entry_gate_evals", "entry_gate_activations", "entry_gate_suppressions",
     "entry_gate_cancels",
+    "merge_gain_micro", "positive_merge_gain_micro", "negative_merge_loss_micro",
+    "markout_1s_bps", "markout_5s_bps", "markout_1s_samples", "markout_5s_samples",
 ]
 
 
@@ -69,6 +71,7 @@ def _merge_fields(p: dict) -> dict:
     return {key: p.get(key) for key in (
         "market_slug", "merged_pairs_micro", "avg_cost_up_micro",
         "avg_cost_dn_micro", "pair_cost_micro", "realized_gain_micro",
+        "source", "is_maker", "flatten_fee_micro",
     )}
 
 
@@ -154,6 +157,13 @@ def build_dataset(campaign: Path, out: Path) -> dict:
                 wc["settlement_pnl_delta_micro"] - wb["settlement_pnl_delta_micro"])
             row["paired_fills_diff"] = wc["fills_count"] - wb["fills_count"]
             row["paired_merges_diff"] = wc["merges_count"] - wb["merges_count"]
+            wb_mrg = wb.get("merge_gain_micro")
+            wc_mrg = wc.get("merge_gain_micro")
+            row["paired_merge_gain_diff_micro"] = (
+                wc_mrg - wb_mrg
+                if wb_mrg is not None and wc_mrg is not None
+                else None
+            )
             rows.append(row)
 
         for p in data["candidate_run1"]["gates"]:

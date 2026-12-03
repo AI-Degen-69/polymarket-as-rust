@@ -213,6 +213,18 @@ impl SimTelemetry {
         self.markout_5s_count
     }
 
+    /// Returns the cumulative 1-second markout sum in micro-USDC.
+    #[must_use]
+    pub const fn markout_1s_sum_micro(&self) -> i64 {
+        self.markout_1s_sum_micro
+    }
+
+    /// Returns the cumulative 5-second markout sum in micro-USDC.
+    #[must_use]
+    pub const fn markout_5s_sum_micro(&self) -> i64 {
+        self.markout_5s_sum_micro
+    }
+
     /// Average 1-second post-fill markout in micro-USDC per share, or `None` when no samples exist.
     #[must_use]
     pub fn avg_markout_1s_micro(&self) -> Option<f64> {
