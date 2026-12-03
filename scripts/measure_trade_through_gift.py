@@ -13,7 +13,7 @@ given. Does not touch MIN_WINDOWS or any threshold.
 Results: docs/paper-fill-print-test.md
 
 Requires run labels. Each `fills.json` row carries `run`, written by
-build_paired_dataset.py. The script stops when a label is missing, because only
+exp_build_dataset.py. The script stops when a label is missing, because only
 that script knows which arm wrote which fill.
 
 Usage:
@@ -51,7 +51,7 @@ def share(count: int, total: int) -> str:
 
 
 def unlabeled_count(fills: list[dict]) -> int:
-    """Count rows without a run label. build_paired_dataset.py writes the label."""
+    """Count rows without a run label. exp_build_dataset.py writes the label."""
     return sum(1 for fill in fills if not fill.get("run"))
 
 
@@ -202,7 +202,7 @@ def main() -> int:
         print(
             f"ERROR: {missing} of {len(fills)} fills carry no run label.\n"
             f"Rebuild {os.path.join(campaign_dir, 'analysis', 'fills.json')} "
-            "with scripts/build_paired_dataset.py, then rerun this script.",
+            "with scripts/exp_build_dataset.py, then rerun this script.",
             file=sys.stderr,
             flush=True,
         )

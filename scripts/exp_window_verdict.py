@@ -72,9 +72,12 @@ def day_bootstrap_ci(
 
 
 def capture_date(capture: str) -> str:
-    """UTC date from a capture id such as 28-11_04-22-10Z_1h17m51s_15w."""
-    day_month = capture.split("_")[0]
-    day, month = day_month.split("-")
+    """UTC date from `28-11_04-22-10Z_...` or `2026-12-01_<slug>_1w`."""
+    date_part = capture.split("_")[0]
+    parts = date_part.split("-")
+    if len(parts) == 3 and len(parts[0]) == 4:
+        return f"{parts[1]}-{parts[2]}"
+    day, month = parts[0], parts[1]
     return f"{month}-{day}"
 
 
@@ -137,7 +140,7 @@ def capture_filter_drops(campaign: Path) -> dict:
 def baseline_notional(fills: list[dict]) -> dict[tuple[str, str], float]:
     """Baseline fill notional keyed by (capture, market_slug).
 
-    Reads the `run` label written by build_paired_dataset.py. That script is the
+    Reads the `run` label written by exp_build_dataset.py. That script is the
     only place that sets fill order and arm, so no row position is used here.
     """
     notional: dict[tuple[str, str], float] = defaultdict(float)
@@ -405,7 +408,7 @@ def main(argv: list[str] | None = None) -> int:
         if missing:
             print(
                 f"error: {missing} of {len(fills)} fills in {args.fills} carry no run label. "
-                "Rebuild with scripts/build_paired_dataset.py.",
+                "Rebuild with scripts/exp_build_dataset.py.",
                 file=sys.stderr,
             )
             return 2

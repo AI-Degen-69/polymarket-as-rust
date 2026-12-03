@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from forward_window_verdict import capture_date  # noqa: E402
+from exp_window_verdict import capture_date
 
 TOP_N = 5
 

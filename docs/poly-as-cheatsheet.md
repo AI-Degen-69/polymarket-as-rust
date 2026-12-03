@@ -26,7 +26,7 @@ Non-secret engine and simulation defaults come from root [`DEFAULTS.json`](../DE
 |---|---|
 | Sanity-check the environment | `poly-as doctor` |
 | Capture live feed data (record) | `poly-as feeds --discover --windows 2` |
-| Replay recorded data | `poly-as feeds --replay logs/captures/<file>.jsonl` |
+| Replay recorded data | `poly-as feeds --replay data/pristine/<file>.jsonl` |
 | Watch math-engine ticks | `poly-as trace --source replay --input <file>.jsonl` |
 | Compare configs / performance sweep | `pwsh -File scripts/sweep-params.ps1` (see below) |
 | Full risk/lifecycle epoch | `poly-as lifecycle --source sim-epoch` |
@@ -38,14 +38,14 @@ The canonical way to measure a config's performance is the offline sweep wrapper
 
 ```powershell
 pwsh -File scripts/sweep-params.ps1                                  # latest capture
-pwsh -File scripts/sweep-params.ps1 -InputPath logs/captures/<file>.jsonl
+pwsh -File scripts/sweep-params.ps1 -InputPath data/pristine/<file>.jsonl
 pwsh -File scripts/sweep-params.ps1 -AllCaptures -Gammas 0.25
 ```
 
 For a single replay of the current default config:
 
 ```powershell
-poly-as lifecycle --source replay --input logs/captures/<file>.jsonl
+poly-as lifecycle --source replay --input data/pristine/<file>.jsonl
 ```
 
 ---
@@ -76,8 +76,8 @@ poly-as feeds --discover --duration 60s
 poly-as feeds --discover --allow-mid-window
 
 # Offline replay
-poly-as feeds --replay logs/captures/<file>.jsonl
-poly-as feeds --replay logs/captures/<file>.jsonl --replay-out report.jsonl
+poly-as feeds --replay data/pristine/<file>.jsonl
+poly-as feeds --replay data/pristine/<file>.jsonl --replay-out report.jsonl
 ```
 
 Flags:
@@ -92,7 +92,7 @@ Flags:
 | `--replay-out PATH` | Separate report path for `--replay` (never overwrites input) |
 | `--jsonl PATH` | Output telemetry path |
 
-Capture default: `logs/captures/<stamp>_<dur>.inprogress.jsonl` (renamed on clean close).
+Capture default: `data/raw/<stamp>_<dur>.inprogress.jsonl` (renamed on clean close).
 
 ---
 
@@ -102,7 +102,7 @@ Capture default: `logs/captures/<stamp>_<dur>.inprogress.jsonl` (renamed on clea
 Stream live or replayed ticks through Stations 1–6.
 
 ```powershell
-poly-as trace --source replay --input logs/captures/<file>.jsonl
+poly-as trace --source replay --input data/pristine/<file>.jsonl
 poly-as trace --source live --ticks 25 --inventory 0
 ```
 
@@ -131,7 +131,7 @@ Run a deterministic 300s epoch, live feeds, or offline replay (legacy live JSONL
 
 ```powershell
 poly-as lifecycle --source sim-epoch
-poly-as lifecycle --source replay --input logs/captures/<file>.jsonl
+poly-as lifecycle --source replay --input data/pristine/<file>.jsonl
 poly-as lifecycle --source live --duration 90s --inject-fault tier4
 ```
 
@@ -142,7 +142,7 @@ Flags:
 | `--source live\|sim-epoch\|replay` | Source mode (default `sim-epoch`) |
 | `--display stream\|raw` | `stream` = events + heartbeats; `raw` = 10 Hz tick lines (default `stream`) |
 | `--verbose-latency` | Print every latency row, disabling the 10s nominal health-check throttle (default `false`) |
-| `--input PATH` | Input JSONL for `--source replay` (default: newest capture in `logs/captures/`) |
+| `--input PATH` | Input JSONL for `--source replay` (default: newest window in `data/pristine/`) |
 | `--duration <60s\|90s\|300s>` | Live run duration (default `90s`) |
 | `--allow-mid-window` | Start `--source live` mid-window |
 | `--fast-forward` | Fast-forward the virtual clock in `sim-epoch` mode |
@@ -242,7 +242,7 @@ Defaults shown match [`DEFAULTS.json`](../DEFAULTS.json), [`.env.example`](../.e
 | Feature | Default path |
 |---|---|
 | doctor | `logs/doctor/<stamp>.jsonl` |
-| feeds (capture) | `logs/captures/<stamp>_<dur>.inprogress.jsonl` |
+| feeds (capture) | `data/raw/<stamp>_<dur>.inprogress.jsonl` |
 | trace | `logs/trace/<stamp>.jsonl` |
 | lifecycle | `logs/lifecycle/<stamp>.jsonl` |
 | sandbox | `logs/sandbox/<stamp>_<action>.jsonl` |

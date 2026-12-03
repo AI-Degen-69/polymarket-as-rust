@@ -1,30 +1,53 @@
 #!/usr/bin/env python3
-"""Fail-closed Development dataset validation boundary.
+"""Fail-closed dataset validation boundary for raw, pristine, and legacy dev pools.
 
-Prevents Holdout Capture #22, active .inprogress captures, unknown stems,
-or out-of-directory paths from entering offline analysis or replay scripts.
+Prevents sealed Holdout captures (#22, #24-#26, holdout-sealed/), active
+.inprogress captures, unknown stems, or out-of-directory paths from entering
+offline analysis or replay scripts.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
+import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 DEFAULT_MANIFEST_PATH = Path(__file__).resolve().with_name("dev_captures_manifest.json")
 EXPECTED_DEV_COUNT = 21
-HOLDOUT_FORBIDDEN_STEMS = frozenset({"26-11_07-40-00Z_1h15m_15w"})
-HOLDOUT_FORBIDDEN_MARKERS = ("07-40-00Z",)
+HOLDOUT_FORBIDDEN_STEMS = frozenset(
+    {
+        "26-11_07-40-00Z_1h15m_15w",
+        "26-11_19-25-00Z_1h14m59s_15w",
+        "26-11_21-05-00Z_1h14m59s_15w",
+        "26-11_22-45-00Z_1h14m59s_15w",
+    }
+)
+HOLDOUT_FORBIDDEN_MARKERS = (
+    "07-40-00Z",
+    "26-11_19-25-00Z",
+    "26-11_21-05-00Z",
+    "26-11_22-45-00Z",
+    "holdout-sealed",
+)
+PRISTINE_SCHEMA_VERSION = 1
+WINDOW_SPAN_MS = 300_000
+MAX_EDGE_MS = 2250
+MAX_LINE_GAP_MS = 2250
+_UTC_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class DatasetGuardError(ValueError):
     """Raised when dataset boundary validation fails."""
 
 
-def resolve_logs_path(subdir: str, *, anchor_file: str | Path | None = None) -> Path:
+def resolve_data_path(subdir: str, *, anchor_file: str | Path | None = None) -> Path:
     """Resolve <repo-root>/<subdir>, falling back to the main checkout of a worktree."""
     here = (
         Path(anchor_file).resolve().parent
@@ -50,6 +73,9 @@ def resolve_logs_path(subdir: str, *, anchor_file: str | Path | None = None) -> 
     return Path(common).resolve().parent / subdir
 
 
+resolve_logs_path = resolve_data_path
+
+
 def ensure_within_dir(base_dir: Path, target: Path, *, must_exist: bool = False) -> Path:
     """Verify that `target` resolves strictly inside `base_dir`."""
     resolved_base = base_dir.resolve(strict=False)
@@ -67,7 +93,29 @@ def ensure_within_dir(base_dir: Path, target: Path, *, must_exist: bool = False)
     return resolved_target
 
 
-def _check_stem_syntax_and_holdout(stem: Any, forbidden_stems: set[str], forbidden_markers: tuple[str, ...]) -> str:
+def assert_not_holdout(path: Path | str) -> Path:
+    """Fail closed if `path` references any sealed Holdout directory, stem, or marker."""
+    p = Path(path)
+    raw_str = str(path)
+    resolved_str = str(p.resolve(strict=False))
+    haystacks = (raw_str.lower(), resolved_str.lower())
+    lowered_parts = [part.lower() for part in p.parts]
+    if "holdout-sealed" in lowered_parts or any("holdout-sealed" in h for h in haystacks):
+        raise DatasetGuardError(f"Holdout directory explicitly rejected: {path}")
+    for marker in HOLDOUT_FORBIDDEN_MARKERS:
+        marker_lc = marker.lower()
+        if any(marker_lc in h for h in haystacks):
+            raise DatasetGuardError(f"Holdout marker {marker!r} found in path: {path}")
+    forbidden_lc = {s.lower() for s in HOLDOUT_FORBIDDEN_STEMS}
+    stem = p.name.removesuffix(".jsonl")
+    if stem.lower() in forbidden_lc or p.stem.lower() in forbidden_lc:
+        raise DatasetGuardError(f"Holdout capture stem explicitly rejected: {path}")
+    return p
+
+
+def _check_stem_syntax_and_holdout(
+    stem: Any, forbidden_stems: set[str], forbidden_markers: tuple[str, ...]
+) -> str:
     if not isinstance(stem, str) or not stem:
         raise DatasetGuardError(f"Invalid capture stem: {stem!r}")
     if "/" in stem or "\\" in stem or ".." in stem or Path(stem).name != stem:
@@ -75,14 +123,200 @@ def _check_stem_syntax_and_holdout(stem: Any, forbidden_stems: set[str], forbidd
     lowered = stem.lower()
     if ".inprogress" in lowered or "inprogress" in lowered:
         raise DatasetGuardError(f"In-progress capture stem rejected: {stem!r}")
-    if stem in forbidden_stems:
+    if lowered in {s.lower() for s in forbidden_stems}:
         raise DatasetGuardError(f"Holdout capture stem explicitly rejected: {stem!r}")
     for marker in forbidden_markers:
-        if marker in stem:
+        if marker.lower() in lowered:
             raise DatasetGuardError(
                 f"Holdout marker {marker!r} found in capture stem: {stem!r}"
             )
     return stem
+
+
+def _is_valid_sha256(val: Any) -> bool:
+    return (
+        isinstance(val, str)
+        and len(val) == 64
+        and all(c in "0123456789abcdef" for c in val.lower())
+    )
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while chunk := f.read(1024 * 1024):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def load_pristine_manifest(manifest_path: Path | None = None) -> dict[str, Any]:
+    """Load and validate `data/pristine/manifest.json`."""
+    if manifest_path is None:
+        manifest_path = resolve_data_path("data/pristine") / "manifest.json"
+    assert_not_holdout(manifest_path)
+    if not manifest_path.is_file():
+        raise DatasetGuardError(f"Pristine manifest missing: {manifest_path}")
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise DatasetGuardError(f"Failed to read pristine manifest {manifest_path}: {exc}") from exc
+
+    if not isinstance(data, dict):
+        raise DatasetGuardError("Pristine manifest root must be a JSON object")
+    if data.get("schema_version") != PRISTINE_SCHEMA_VERSION:
+        raise DatasetGuardError(
+            f"Unsupported pristine manifest schema_version: {data.get('schema_version')!r}"
+        )
+    if not isinstance(data.get("updated_utc"), str) or not data["updated_utc"]:
+        raise DatasetGuardError("Pristine manifest missing updated_utc")
+
+    windows_by_slug = data.get("windows_by_slug")
+    if not isinstance(windows_by_slug, dict):
+        raise DatasetGuardError("Pristine manifest windows_by_slug must be a JSON object")
+
+    window_count = data.get("window_count")
+    if not isinstance(window_count, int) or window_count != len(windows_by_slug):
+        raise DatasetGuardError(
+            f"Pristine manifest window_count mismatch: {window_count!r} != {len(windows_by_slug)}"
+        )
+
+    forbidden_stems = set(HOLDOUT_FORBIDDEN_STEMS)
+    for key, entry in windows_by_slug.items():
+        if not isinstance(entry, dict):
+            raise DatasetGuardError(f"Pristine entry for {key!r} must be an object")
+        slug = _check_stem_syntax_and_holdout(
+            entry.get("slug"), forbidden_stems, HOLDOUT_FORBIDDEN_MARKERS
+        )
+        if slug != key:
+            raise DatasetGuardError(f"Pristine entry key {key!r} != slug {slug!r}")
+
+        utc_date = entry.get("utc_date")
+        if not isinstance(utc_date, str) or not _UTC_DATE_RE.match(utc_date):
+            raise DatasetGuardError(f"Invalid utc_date for {slug}: {utc_date!r}")
+
+        expected_filename = f"{utc_date}_{slug}_1w.jsonl"
+        filename = entry.get("filename")
+        if filename != expected_filename:
+            raise DatasetGuardError(
+                f"Filename mismatch for {slug}: {filename!r} != {expected_filename!r}"
+            )
+        assert_not_holdout(filename)
+
+        start_ts = entry.get("start_ts_ms")
+        expiry_ts = entry.get("expiry_ts_ms")
+        if (
+            not isinstance(start_ts, int)
+            or not isinstance(expiry_ts, int)
+            or expiry_ts - start_ts != WINDOW_SPAN_MS
+        ):
+            raise DatasetGuardError(
+                f"Invalid window span timestamps for {slug}: {start_ts!r}..{expiry_ts!r}"
+            )
+
+        byte_size = entry.get("byte_size")
+        if not isinstance(byte_size, int) or byte_size <= 0:
+            raise DatasetGuardError(f"Invalid byte_size for {slug}: {byte_size!r}")
+
+        sha256 = entry.get("sha256")
+        if not _is_valid_sha256(sha256):
+            raise DatasetGuardError(f"Invalid sha256 for {slug}: {sha256!r}")
+
+        src_cap = entry.get("source_capture_id")
+        if not isinstance(src_cap, str) or not src_cap:
+            raise DatasetGuardError(f"Missing source_capture_id for {slug}")
+        assert_not_holdout(src_cap)
+
+        src_wi = entry.get("source_window_index")
+        if not isinstance(src_wi, int) or src_wi < 1:
+            raise DatasetGuardError(f"Invalid source_window_index for {slug}: {src_wi!r}")
+
+        if not isinstance(entry.get("source_origin"), str) or not entry["source_origin"]:
+            raise DatasetGuardError(f"Missing source_origin for {slug}")
+        if not isinstance(entry.get("exported_utc"), str) or not entry["exported_utc"]:
+            raise DatasetGuardError(f"Missing exported_utc for {slug}")
+
+        gate = entry.get("gate")
+        if not isinstance(gate, dict):
+            raise DatasetGuardError(f"Missing gate summary for {slug}")
+        if gate.get("span_ms") != WINDOW_SPAN_MS:
+            raise DatasetGuardError(f"Invalid gate span_ms for {slug}: {gate.get('span_ms')!r}")
+        if gate.get("out_of_order") != 0 or gate.get("partial_lines") != 0:
+            raise DatasetGuardError(
+                f"Pristine gate requires out_of_order==0 and partial_lines==0 for {slug}"
+            )
+        for edge_key in ("head_ms", "tail_ms"):
+            edge_val = gate.get(edge_key)
+            if not isinstance(edge_val, int) or edge_val < 0 or edge_val > MAX_EDGE_MS:
+                raise DatasetGuardError(f"Invalid gate {edge_key} for {slug}: {edge_val!r}")
+        line_gap = gate.get("max_line_gap_ms")
+        if not isinstance(line_gap, int) or line_gap < 0 or line_gap > MAX_LINE_GAP_MS:
+            raise DatasetGuardError(f"Invalid gate max_line_gap_ms for {slug}: {line_gap!r}")
+        silence = gate.get("max_book_silence_ms")
+        if not isinstance(silence, int) or silence < 0:
+            raise DatasetGuardError(
+                f"Invalid gate max_book_silence_ms for {slug}: {silence!r}"
+            )
+        if not isinstance(gate.get("warn"), list):
+            raise DatasetGuardError(f"Invalid gate warn list for {slug}")
+
+    return data
+
+
+def validate_pristine_pool(
+    pristine_dir: Path | str | None = None,
+    *,
+    verify_hashes: bool = True,
+) -> dict[str, Path]:
+    """Validate every file in `data/pristine/` against `manifest.json`."""
+    root = (
+        Path(pristine_dir)
+        if pristine_dir is not None
+        else resolve_data_path("data/pristine")
+    )
+    assert_not_holdout(root)
+    if not root.is_dir():
+        raise DatasetGuardError(f"Pristine directory does not exist: {root}")
+    resolved_root = root.resolve(strict=True)
+
+    manifest = load_pristine_manifest(resolved_root / "manifest.json")
+    windows_by_slug: dict[str, dict[str, Any]] = manifest["windows_by_slug"]
+    expected_filenames = {entry["filename"]: slug for slug, entry in windows_by_slug.items()}
+
+    for entry in sorted(os.scandir(resolved_root), key=lambda e: e.name):
+        assert_not_holdout(entry.name)
+        lowered = entry.name.lower()
+        if ".inprogress" in lowered:
+            raise DatasetGuardError(
+                f"In-progress artifact present in pristine dir {resolved_root}: {entry.name}"
+            )
+        if entry.name.endswith(".jsonl") and entry.name not in expected_filenames:
+            raise DatasetGuardError(
+                f"Unregistered JSONL file in pristine dir {resolved_root}: {entry.name}"
+            )
+
+    validated: dict[str, Path] = {}
+    for slug in sorted(windows_by_slug):
+        meta = windows_by_slug[slug]
+        candidate = resolved_root / meta["filename"]
+        if not candidate.is_file():
+            raise DatasetGuardError(f"Pristine window missing or not a regular file: {candidate}")
+        path = ensure_within_dir(resolved_root, candidate, must_exist=True)
+        if not path.is_file():
+            raise DatasetGuardError(f"Pristine window is not a regular file: {path}")
+        if verify_hashes:
+            actual_size = path.stat().st_size
+            if actual_size != meta["byte_size"]:
+                raise DatasetGuardError(
+                    f"Byte size mismatch for {slug}: actual={actual_size} != manifest={meta['byte_size']}"
+                )
+            actual_sha = _sha256_file(path)
+            if actual_sha != meta["sha256"].lower():
+                raise DatasetGuardError(
+                    f"SHA-256 mismatch for {slug}: actual={actual_sha} != manifest={meta['sha256']}"
+                )
+        validated[slug] = path
+
+    return validated
 
 
 def load_dev_manifest(manifest_path: Path = DEFAULT_MANIFEST_PATH) -> dict[str, Any]:
@@ -130,11 +364,7 @@ def load_dev_manifest(manifest_path: Path = DEFAULT_MANIFEST_PATH) -> dict[str, 
         if not isinstance(byte_size, int) or byte_size <= 0:
             raise DatasetGuardError(f"Invalid byte_size for {stem}: {byte_size!r}")
         sha256 = entry.get("sha256")
-        if (
-            not isinstance(sha256, str)
-            or len(sha256) != 64
-            or any(c not in "0123456789abcdef" for c in sha256.lower())
-        ):
+        if not _is_valid_sha256(sha256):
             raise DatasetGuardError(f"Invalid sha256 hex digest for {stem}: {sha256!r}")
 
         by_stem[stem] = {
@@ -264,14 +494,6 @@ def validate_sweep_inputs(
     return stems, replay_paths
 
 
-def _sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        while chunk := f.read(1024 * 1024):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def validate_raw_captures(
     captures_dir: Path | str,
     stems: Sequence[str],
@@ -280,10 +502,7 @@ def validate_raw_captures(
     verify_hashes: bool = True,
     require_complete_set: bool = False,
 ) -> dict[str, Path]:
-    """Validate requested raw capture paths against the 21-capture Development manifest.
-
-    Never opens, reads, or hashes any file outside the validated allowlist.
-    """
+    """Validate requested raw capture paths against the 21-capture Development manifest."""
     cap_root = Path(captures_dir)
     if not cap_root.is_dir():
         raise DatasetGuardError(f"Captures directory does not exist: {cap_root}")
@@ -300,7 +519,6 @@ def validate_raw_captures(
 
     for stem in validated_stems:
         expected_name = f"{stem}.jsonl"
-        # Filename-only collision check for this stem (never opens non-allowlisted files).
         stem_matches = [
             name
             for name in dir_names
@@ -340,3 +558,35 @@ def validate_raw_captures(
         validated_paths[stem] = cap_path
 
     return validated_paths
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Validate pristine and dev dataset boundaries.")
+    ap.add_argument("--verify-pristine", action="store_true", help="Verify data/pristine/ against manifest.json.")
+    ap.add_argument("--pristine-dir", type=Path, default=None, help="Override data/pristine directory.")
+    ap.add_argument("--no-verify-hashes", action="store_true", help="Skip SHA-256 verification.")
+    ap.add_argument("--check-path", type=str, default=None, help="Verify a path is not sealed Holdout or .inprogress.")
+    args = ap.parse_args(argv)
+
+    if not args.verify_pristine and not args.check_path:
+        ap.error("Specify --verify-pristine or --check-path")
+
+    try:
+        if args.check_path:
+            p = assert_not_holdout(args.check_path)
+            if ".inprogress" in p.name.lower():
+                raise DatasetGuardError(f"In-progress path rejected: {args.check_path}")
+            print(f"[guard] OK: {args.check_path}")
+        if args.verify_pristine:
+            validated = validate_pristine_pool(
+                args.pristine_dir, verify_hashes=not args.no_verify_hashes
+            )
+            print(f"[guard] pristine pool OK: {len(validated)} windows verified")
+    except DatasetGuardError as exc:
+        print(f"[guard] ERROR: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -10,8 +10,10 @@ use chrono::{DateTime, Utc};
 
 use crate::feeds_report::canonical_target_path;
 
-/// Default directory for finalized live feed captures.
-pub(crate) const CAPTURES_DIR: &str = "logs/captures";
+/// Default directory for untouched live feed captures (`feeds --discover`).
+pub(crate) const RAW_DATA_DIR: &str = "data/raw";
+/// Default directory for gate-verified standalone 300s replay windows.
+pub(crate) const PRISTINE_DATA_DIR: &str = "data/pristine";
 
 /// Format a `SystemTime` as UTC `DD-MM_HH-MM-SSZ` (e.g., `22-11_11-00-00Z`).
 pub(crate) fn format_utc_stamp(now: SystemTime) -> String {
@@ -180,7 +182,7 @@ pub(crate) fn finalize_capture_file(
 pub(crate) fn find_latest_capture(captures_dir: &Path) -> Result<PathBuf, Box<dyn Error>> {
     let entries = std::fs::read_dir(captures_dir).map_err(|err| {
         format!(
-            "no captures found in `{}` ({err}); run `poly-as feeds --discover` or pass `--input <path>`",
+            "no pristine windows found in `{}` ({err}); export with `python scripts/data_export_pristine.py` or pass `--input <path>`",
             captures_dir.display()
         )
     })?;
@@ -212,20 +214,20 @@ pub(crate) fn find_latest_capture(captures_dir: &Path) -> Result<PathBuf, Box<dy
 
     newest.map(|(_, p)| p).ok_or_else(|| {
         format!(
-            "no finalized .jsonl captures found in `{}` (run `poly-as feeds --discover` or pass `--input <path>`)",
+            "no finalized .jsonl windows found in `{}` (export with `python scripts/data_export_pristine.py` or pass `--input <path>`)",
             captures_dir.display()
         )
         .into()
     })
 }
 
-/// Resolve `--input` for `--source replay`, auto-picking the newest capture in `logs/captures/`
+/// Resolve `--input` for `--source replay`, auto-picking the newest window in `data/pristine/`
 /// when `--input` is omitted, and rejecting `--input == --jsonl`.
 pub(crate) fn resolve_replay_input(
     input: Option<&Path>,
     jsonl: &Path,
 ) -> Result<PathBuf, Box<dyn Error>> {
-    resolve_replay_input_in(input, jsonl, Path::new(CAPTURES_DIR))
+    resolve_replay_input_in(input, jsonl, Path::new(PRISTINE_DATA_DIR))
 }
 
 pub(crate) fn resolve_replay_input_in(
@@ -325,7 +327,9 @@ mod tests {
     #[test]
     fn find_latest_capture_picks_newest_finalized_and_errors_when_empty() {
         let dir = unique_temp_dir("latest");
-        assert!(find_latest_capture(&dir).is_err());
+        let empty_err = find_latest_capture(&dir).unwrap_err().to_string();
+        assert!(empty_err.contains("data_export_pristine.py") && empty_err.contains("--input"));
+        assert!(!empty_err.contains("feeds --discover"));
 
         // In-progress and non-jsonl files must be ignored.
         std::fs::write(dir.join("22-11_12-00-00Z_20s.inprogress.jsonl"), "{}\n").unwrap();
@@ -379,5 +383,11 @@ mod tests {
         assert!(!p1.exists() && !p2.exists() && !p3.exists());
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn default_data_directories_split_raw_and_pristine() {
+        assert_eq!(RAW_DATA_DIR, "data/raw");
+        assert_eq!(PRISTINE_DATA_DIR, "data/pristine");
     }
 }

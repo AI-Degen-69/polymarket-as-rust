@@ -1,0 +1,580 @@
+#!/usr/bin/env python3
+"""Unit and replay-parity tests for scripts/data_export_pristine.py."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import data_export_pristine as exporter
+import data_guard as guard
+
+
+def _dumps(obj: dict) -> bytes:
+    return json.dumps(obj, separators=(",", ":")).encode("utf-8") + b"\n"
+
+
+def _make_multi_window_capture(path: Path, *, num_windows: int = 2) -> tuple[int, list[str]]:
+    base_ts = 1796087100000
+    mono = 1_000_000_000
+    lines: list[bytes] = []
+    slugs: list[str] = []
+    windows_meta: list[dict] = []
+
+    for wi in range(1, num_windows + 1):
+        start_ts = base_ts + (wi - 1) * 300_000
+        expiry_ts = start_ts + 300_000
+        slug = f"btc-updown-5m-{start_ts // 1000}"
+        slugs.append(slug)
+        lines.append(
+            _dumps(
+                {
+                    "ts_unix_ms": start_ts,
+                    "mono_ns": mono,
+                    "event": "market_discovered",
+                    "payload": {
+                        "condition_id": f"0xcond{wi}",
+                        "slug": slug,
+                        "question": f"Will BTC go up in window {wi}?",
+                        "version": "PolyV2",
+                        "neg_risk": False,
+                        "asset_id_up": f"up{wi}",
+                        "asset_id_dn": f"dn{wi}",
+                        "tick_size_micro": 10_000,
+                        "min_order_size_micro": 5_000_000,
+                        "taker_delay_ms": 50,
+                        "fee_schedule": {"fee_rate_e6": 50_000, "maker_fee_zero": True},
+                        "start_ts_ms": start_ts,
+                        "expiry_ts_ms": expiry_ts,
+                        "strike_price_usd": 90000.0,
+                    },
+                }
+            )
+        )
+        if wi == 1:
+            lines.append(
+                _dumps(
+                    {
+                        "ts_unix_ms": start_ts,
+                        "mono_ns": mono + 100,
+                        "event": "clock_sync",
+                        "payload": {
+                            "source": "binance_rest_ms",
+                            "local_unix_ms": start_ts,
+                            "exchange_unix_ms": start_ts,
+                            "offset_ms": 0,
+                            "clob_offset_ms": 0,
+                            "binance_offset_ms": 0,
+                            "binance_error": None,
+                            "clob_error": None,
+                            "drift_exceeded": False,
+                        },
+                    }
+                )
+            )
+            lines.append(
+                _dumps(
+                    {
+                        "ts_unix_ms": start_ts,
+                        "mono_ns": mono + 200,
+                        "event": "feed_health",
+                        "payload": {
+                            "Ready": {
+                                "feed": "BinanceSpot",
+                                "ts_unix_ms": start_ts,
+                                "mono_ns": mono + 200,
+                            }
+                        },
+                    }
+                )
+            )
+            lines.append(
+                _dumps(
+                    {
+                        "ts_unix_ms": start_ts,
+                        "mono_ns": mono + 300,
+                        "event": "feed_health",
+                        "payload": {
+                            "Ready": {
+                                "feed": "PolymarketClob",
+                                "ts_unix_ms": start_ts,
+                                "mono_ns": mono + 300,
+                            }
+                        },
+                    }
+                )
+            )
+
+        # Populate Binance + Poly books every 1s across the 300s window.
+        for sec in range(1, 300):
+            ts = start_ts + sec * 1000
+            mono += 1_000_000_000
+            lines.append(
+                _dumps(
+                    {
+                        "ts_unix_ms": ts,
+                        "mono_ns": mono,
+                        "event": "binance_tick",
+                        "payload": {
+                            "BookTicker": {
+                                "bid_e8": 9_000_000_000_000 + sec * 1000,
+                                "ask_e8": 9_000_000_100_000 + sec * 1000,
+                                "bid_qty_e8": 100_000_000,
+                                "ask_qty_e8": 100_000_000,
+                                "update_id": wi * 10_000 + sec,
+                                "rx_mono_ns": mono,
+                            }
+                        },
+                    }
+                )
+            )
+            lines.append(
+                _dumps(
+                    {
+                        "ts_unix_ms": ts,
+                        "mono_ns": mono + 10_000,
+                        "event": "poly_book",
+                        "payload": {
+                            "BookSnapshot": {
+                                "outcome": "Up",
+                                "book": {
+                                    "outcome": "Up",
+                                    "bids": [{"price": 500_000, "size": 10_000_000}],
+                                    "asks": [{"price": 520_000, "size": 10_000_000}],
+                                    "last_update_ns": mono + 10_000,
+                                    "exchange_ts_ms": ts,
+                                },
+                                "rx_mono_ns": mono + 10_000,
+                                "exch_ts_ms": ts,
+                                "epoch": wi - 1,
+                            }
+                        },
+                    }
+                )
+            )
+            lines.append(
+                _dumps(
+                    {
+                        "ts_unix_ms": ts,
+                        "mono_ns": mono + 20_000,
+                        "event": "poly_book",
+                        "payload": {
+                            "BookSnapshot": {
+                                "outcome": "Down",
+                                "book": {
+                                    "outcome": "Down",
+                                    "bids": [{"price": 480_000, "size": 10_000_000}],
+                                    "asks": [{"price": 500_000, "size": 10_000_000}],
+                                    "last_update_ns": mono + 20_000,
+                                    "exchange_ts_ms": ts,
+                                },
+                                "rx_mono_ns": mono + 20_000,
+                                "exch_ts_ms": ts,
+                                "epoch": wi - 1,
+                            }
+                        },
+                    }
+                )
+            )
+
+        # Post-expiry settlement tick for the last window.
+        if wi == num_windows:
+            mono += 1_000_000_000
+            lines.append(
+                _dumps(
+                    {
+                        "ts_unix_ms": expiry_ts + 50,
+                        "mono_ns": mono,
+                        "event": "binance_tick",
+                        "payload": {
+                            "BookTicker": {
+                                "bid_e8": 9_000_300_000_000,
+                                "ask_e8": 9_000_300_100_000,
+                                "bid_qty_e8": 100_000_000,
+                                "ask_qty_e8": 100_000_000,
+                                "update_id": 999999,
+                                "rx_mono_ns": mono,
+                            }
+                        },
+                    }
+                )
+            )
+
+        windows_meta.append(
+            {
+                "window_index": wi,
+                "slug": slug,
+                "start_ts_ms": start_ts,
+                "expiry_ts_ms": expiry_ts,
+                "complete": True,
+                "reached_expiry": True,
+                "events_count": 300 * 3,
+            }
+        )
+        mono += 1_000_000_000
+
+    lines.append(
+        _dumps(
+            {
+                "ts_unix_ms": base_ts + num_windows * 300_000 + 100,
+                "mono_ns": mono + 100,
+                "event": "feeds_summary",
+                "payload": {
+                    "market_slug": slugs[0],
+                    "poly_books": 0,
+                    "poly_price_changes": 0,
+                    "poly_trades": 0,
+                    "poly_tick_changes": 0,
+                    "poly_bba": 0,
+                    "binance_tickers": 0,
+                    "binance_trades": 0,
+                    "polybolt_events": 0,
+                    "peak_poly_slots": 0,
+                    "peak_binance_slots": 0,
+                    "peak_oracle_slots": 0,
+                    "ring_capacity": 65536,
+                    "health": {
+                        "clob_state": "Ready",
+                        "binance_state": "Ready",
+                        "polybolt_state": "Disabled",
+                        "ring_overflows": 0,
+                        "stale_timeouts": 0,
+                        "parse_warnings": 0,
+                        "disconnects": 0,
+                        "market_resolved": False,
+                    },
+                    "clob_stats": {"feed": "PolymarketClob", "frames_received": 0, "events_pushed": 0, "ring_overflows": 0, "parse_warnings": 0, "reconnects": 0, "stale_timeouts": 0, "pongs_received": 0, "pings_replied": 0, "health_events_dropped": 0, "latency": None},
+                    "binance_stats": {"feed": "BinanceSpot", "frames_received": 0, "events_pushed": 0, "ring_overflows": 0, "parse_warnings": 0, "reconnects": 0, "stale_timeouts": 0, "pongs_received": 0, "pings_replied": 0, "health_events_dropped": 0, "latency": None},
+                    "polybolt_stats": {"feed": "PolyBolt", "frames_received": 0, "events_pushed": 0, "ring_overflows": 0, "parse_warnings": 0, "reconnects": 0, "stale_timeouts": 0, "pongs_received": 0, "pings_replied": 0, "health_events_dropped": 0, "latency": None},
+                    "requested_windows": num_windows,
+                    "observed_windows": num_windows,
+                    "completed_windows": num_windows,
+                    "incomplete_windows": 0,
+                    "shutdown_reason": "completed_requested_windows",
+                    "windows": windows_meta,
+                },
+            }
+        )
+    )
+    path.write_bytes(b"".join(lines))
+    return base_ts, slugs
+
+
+def test_export_and_dedup(tmp_path: Path) -> None:
+    cap = tmp_path / "synthetic_2w.jsonl"
+    _, slugs = _make_multi_window_capture(cap, num_windows=2)
+    pristine_dir = tmp_path / "pristine"
+    quarantine_dir = tmp_path / "quarantine"
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_text("", encoding="utf-8")
+
+    ok_proc = mock.MagicMock(returncode=0, stdout="", stderr="")
+    with mock.patch("subprocess.run", return_value=ok_proc):
+        rc = exporter.main(
+            [
+                "--capture",
+                str(cap),
+                "--source-origin",
+                "unit-test",
+                "--pristine-dir",
+                str(pristine_dir),
+                "--quarantine-dir",
+                str(quarantine_dir),
+                "--binary",
+                str(fake_bin),
+            ]
+        )
+    assert rc == 0
+    validated = guard.validate_pristine_pool(pristine_dir, verify_hashes=True)
+    assert sorted(validated.keys()) == sorted(slugs)
+
+    # Second run must deduplicate cleanly without overwriting.
+    with mock.patch("subprocess.run", return_value=ok_proc):
+        rc2 = exporter.main(
+            [
+                "--capture",
+                str(cap),
+                "--source-origin",
+                "unit-test",
+                "--pristine-dir",
+                str(pristine_dir),
+                "--quarantine-dir",
+                str(quarantine_dir),
+                "--binary",
+                str(fake_bin),
+            ]
+        )
+    assert rc2 == 0
+    manifest = guard.load_pristine_manifest(pristine_dir / "manifest.json")
+    assert manifest["window_count"] == 2
+
+
+def test_lifecycle_replay_parity_when_binary_available(tmp_path: Path) -> None:
+    binary = exporter.resolve_poly_as_binary()
+    assert binary is not None, (
+        "poly-as binary not found; build with `cargo build -p cli` before running pytest scripts"
+    )
+
+    cap = tmp_path / "parity_2w.jsonl"
+    _, slugs = _make_multi_window_capture(cap, num_windows=2)
+    pristine_dir = tmp_path / "pristine"
+    quarantine_dir = tmp_path / "quarantine"
+
+    assert (
+        exporter.main(
+            [
+                "--capture",
+                str(cap),
+                "--source-origin",
+                "parity-test",
+                "--pristine-dir",
+                str(pristine_dir),
+                "--quarantine-dir",
+                str(quarantine_dir),
+                "--binary",
+                str(binary),
+            ]
+        )
+        == 0
+    )
+
+    multi_log = tmp_path / "multi_lifecycle.jsonl"
+    proc_multi = subprocess.run(
+        [
+            str(binary),
+            "lifecycle",
+            "--source",
+            "replay",
+            "--input",
+            str(cap),
+            "--jsonl",
+            str(multi_log),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc_multi.returncode == 0, proc_multi.stderr
+    multi_ends = _window_ends(multi_log)
+    assert sorted(multi_ends) == sorted(slugs)
+
+    validated = guard.validate_pristine_pool(pristine_dir, verify_hashes=True)
+    for slug in slugs:
+        one_log = tmp_path / f"{slug}_lifecycle.jsonl"
+        proc_one = subprocess.run(
+            [
+                str(binary),
+                "lifecycle",
+                "--source",
+                "replay",
+                "--input",
+                str(validated[slug]),
+                "--jsonl",
+                str(one_log),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc_one.returncode == 0, proc_one.stderr
+        assert one_log.is_file()
+        one_ends = _window_ends(one_log)
+        assert list(one_ends) == [slug]
+        multi_end, one_end = multi_ends[slug], one_ends[slug]
+        assert multi_end["complete"] is True
+        assert one_end["complete"] is True
+        assert one_end["winning_outcome"] == multi_end["winning_outcome"]
+        assert one_end["fills_count"] == multi_end["fills_count"]
+        assert one_end["realized_pnl_micro"] == multi_end["realized_pnl_micro"]
+
+
+def _window_ends(lifecycle_log: Path) -> dict[str, dict]:
+    ends: dict[str, dict] = {}
+    for line in lifecycle_log.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        if rec.get("event") == "window_end":
+            payload = rec["payload"]
+            ends[payload["market_slug"]] = payload
+    return ends
+
+
+def test_settlement_tick_captured_after_intervening_book_event(tmp_path: Path) -> None:
+    cap = tmp_path / "settle_1w.jsonl"
+    base_ts, slugs = _make_multi_window_capture(cap, num_windows=1)
+    expiry_ts = base_ts + 300_000
+    lines = cap.read_bytes().splitlines(keepends=True)
+    tick_idx = next(
+        i for i, ln in enumerate(lines) if json.loads(ln)["ts_unix_ms"] == expiry_ts + 50
+    )
+    tick_mono = json.loads(lines[tick_idx])["mono_ns"]
+    stray_book = _dumps(
+        {
+            "ts_unix_ms": expiry_ts + 10,
+            "mono_ns": tick_mono - 1_000,
+            "event": "poly_book",
+            "payload": {
+                "BookSnapshot": {
+                    "outcome": "Up",
+                    "book": {
+                        "outcome": "Up",
+                        "bids": [{"price": 500_000, "size": 10_000_000}],
+                        "asks": [{"price": 520_000, "size": 10_000_000}],
+                        "last_update_ns": tick_mono - 1_000,
+                        "exchange_ts_ms": expiry_ts + 10,
+                    },
+                    "rx_mono_ns": tick_mono - 1_000,
+                    "exch_ts_ms": expiry_ts + 10,
+                    "epoch": 0,
+                }
+            },
+        }
+    )
+    lines.insert(tick_idx, stray_book)
+    cap.write_bytes(b"".join(lines))
+
+    _, windows = exporter.gate.load_windows_from_jsonl(cap)
+    pristine_dir = tmp_path / "pristine"
+    manifest = exporter.load_or_init_manifest(pristine_dir / "manifest.json")
+    res = exporter.export_capture(
+        cap.stem,
+        cap,
+        windows,
+        source_origin="unit-test",
+        pristine_dir=pristine_dir,
+        quarantine_dir=tmp_path / "quarantine",
+        manifest=manifest,
+        binary=None,
+    )
+    assert res["exported"] == 1, res
+    out = pristine_dir / manifest["windows_by_slug"][slugs[0]]["filename"]
+    ts_events = [
+        (json.loads(ln)["ts_unix_ms"], json.loads(ln)["event"])
+        for ln in out.read_bytes().splitlines()
+    ]
+    assert (expiry_ts + 50, "binance_tick") in ts_events
+    assert (expiry_ts + 10, "poly_book") not in ts_events
+
+
+def test_export_fails_closed_when_binary_missing(tmp_path: Path) -> None:
+    cap = tmp_path / "nobin_2w.jsonl"
+    _make_multi_window_capture(cap, num_windows=2)
+    rc = exporter.main(
+        [
+            "--capture",
+            str(cap),
+            "--binary",
+            str(tmp_path / "missing-poly-as.exe"),
+            "--pristine-dir",
+            str(tmp_path / "pristine"),
+            "--quarantine-dir",
+            str(tmp_path / "quarantine"),
+        ]
+    )
+    assert rc == 1
+    assert not (tmp_path / "pristine" / "manifest.json").exists()
+
+
+def test_write_manifest_atomic_merges_external_entries(tmp_path: Path) -> None:
+    pristine_dir = tmp_path / "pristine"
+    manifest_path = pristine_dir / "manifest.json"
+    external_entry = {
+        "slug": "btc-updown-5m-1796086800",
+        "filename": "2026-12-01_btc-updown-5m-1796086800_1w.jsonl",
+        "utc_date": "2026-12-01",
+        "start_ts_ms": 1796086800000,
+        "expiry_ts_ms": 1796087100000,
+        "byte_size": 100,
+        "sha256": "a" * 64,
+        "source_capture_id": "cap-ext",
+        "source_window_index": 1,
+        "source_origin": "external",
+        "gate": {
+            "span_ms": 300_000,
+            "head_ms": 100,
+            "tail_ms": 100,
+            "max_book_silence_ms": 100,
+            "max_line_gap_ms": 100,
+            "out_of_order": 0,
+            "partial_lines": 0,
+            "warn": [],
+        },
+        "exported_utc": "2026-12-03T00:00:00Z",
+    }
+    local_entry = dict(external_entry)
+    local_entry["slug"] = "btc-updown-5m-1796087100"
+    local_entry["filename"] = "2026-12-01_btc-updown-5m-1796087100_1w.jsonl"
+    local_entry["start_ts_ms"] = 1796087100000
+    local_entry["expiry_ts_ms"] = 1796087400000
+
+    exporter.write_manifest_atomic(
+        manifest_path,
+        {
+            "schema_version": 1,
+            "updated_utc": "2026-12-03T00:00:00Z",
+            "window_count": 1,
+            "windows_by_slug": {external_entry["slug"]: external_entry},
+        },
+    )
+    exporter.write_manifest_atomic(
+        manifest_path,
+        {
+            "schema_version": 1,
+            "updated_utc": "2026-12-03T00:00:00Z",
+            "window_count": 1,
+            "windows_by_slug": {local_entry["slug"]: local_entry},
+        },
+    )
+    merged = guard.load_pristine_manifest(manifest_path)
+    assert merged["window_count"] == 2
+    assert external_entry["slug"] in merged["windows_by_slug"]
+    assert local_entry["slug"] in merged["windows_by_slug"]
+
+
+def test_export_rejects_source_missing_ready_or_clock_drift(tmp_path: Path) -> None:
+    no_ready = tmp_path / "no_ready.jsonl"
+    _make_multi_window_capture(no_ready, num_windows=1)
+    kept = [
+        ln
+        for ln in no_ready.read_text(encoding="utf-8").splitlines()
+        if json.loads(ln)["event"] != "feed_health"
+    ]
+    no_ready.write_text("\n".join(kept) + "\n", encoding="utf-8")
+
+    drift = tmp_path / "drift.jsonl"
+    _make_multi_window_capture(drift, num_windows=1)
+    drift_lines = []
+    for ln in drift.read_text(encoding="utf-8").splitlines():
+        rec = json.loads(ln)
+        if rec["event"] == "clock_sync":
+            rec["payload"]["drift_exceeded"] = True
+        drift_lines.append(json.dumps(rec, separators=(",", ":")))
+    drift.write_text("\n".join(drift_lines) + "\n", encoding="utf-8")
+
+    for bad_cap, expected_prefix in (
+        (no_ready, "source_feed_ready_missing"),
+        (drift, "source_clock_drift_exceeded"),
+    ):
+        pristine_dir = tmp_path / f"p_{bad_cap.stem}"
+        manifest = exporter.load_or_init_manifest(pristine_dir / "manifest.json")
+        _, windows = exporter.gate.load_windows_from_jsonl(bad_cap)
+        res = exporter.export_capture(
+            bad_cap.stem,
+            bad_cap,
+            windows,
+            source_origin="unit-test",
+            pristine_dir=pristine_dir,
+            quarantine_dir=tmp_path / "quarantine",
+            manifest=manifest,
+            binary=None,
+        )
+        assert res["exported"] == 0
+        assert any(
+            r.startswith(expected_prefix) for q in res["quarantined"] for r in q["reasons"]
+        )
+        assert not list(pristine_dir.glob("*.jsonl"))

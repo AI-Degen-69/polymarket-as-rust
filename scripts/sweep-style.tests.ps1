@@ -352,6 +352,33 @@ try {
         if (Test-Path -LiteralPath $tmpOutParent) { Remove-Item -LiteralPath $tmpOutParent -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
+    # --- Frozen forward-campaign exclusion in Get-FrozenForwardPristineFilenames ---
+    $fnAst = [System.Management.Automation.Language.Parser]::ParseInput($scriptText, [ref]$null, [ref]$null)
+    $fnDef = $fnAst.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq "Get-FrozenForwardPristineFilenames" }, $true)
+    Assert-True ($null -ne $fnDef) "Get-FrozenForwardPristineFilenames helper exists in sweep-params.ps1"
+    if ($null -ne $fnDef) {
+        Invoke-Expression $fnDef.Extent.Text
+        $tmpPristine = Join-Path ([System.IO.Path]::GetTempPath()) ("poly_as_frozen_test_" + [Guid]::NewGuid().ToString("N"))
+        New-Item -ItemType Directory -Path $tmpPristine -Force | Out-Null
+        try {
+            $manifestObj = @{
+                schema_version = 1
+                windows_by_slug = @{
+                    "s-fwd" = @{ filename = "2026-12-01_s-fwd_1w.jsonl"; source_origin = "forward-campaign-fwd-20261128-cand_b_v1" }
+                    "s-dev" = @{ filename = "2026-11-22_s-dev_1w.jsonl"; source_origin = "dev-21-captures" }
+                    "s-raw" = @{ filename = "2026-12-03_s-raw_1w.jsonl"; source_origin = "live-record-raw" }
+                }
+            }
+            $manifestObj | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $tmpPristine "manifest.json") -Encoding utf8
+            $frozenSet = Get-FrozenForwardPristineFilenames -PristineDir $tmpPristine
+            Assert-True ($frozenSet.Contains("2026-12-01_s-fwd_1w.jsonl")) "Get-FrozenForwardPristineFilenames excludes forward-campaign origin"
+            Assert-True (-not $frozenSet.Contains("2026-11-22_s-dev_1w.jsonl")) "Get-FrozenForwardPristineFilenames keeps dev origin"
+            Assert-True (-not $frozenSet.Contains("2026-12-03_s-raw_1w.jsonl")) "Get-FrozenForwardPristineFilenames keeps live-record-raw origin"
+        } finally {
+            if (Test-Path -LiteralPath $tmpPristine) { Remove-Item -LiteralPath $tmpPristine -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+    }
+
     # --- Syntax check of sweep-params.ps1 --------------------------------
     $parseErrs = $null
     $parseTokens = $null

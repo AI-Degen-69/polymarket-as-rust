@@ -10,22 +10,21 @@ captures (#22, #24-#26) strictly untouched.
 from __future__ import annotations
 
 import argparse
-from collections import Counter
 import ctypes
-from dataclasses import dataclass
-from datetime import datetime, timezone
 import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import re
 import signal
 import subprocess
 import sys
 import time
+from collections import Counter
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
-
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT_ROOT = REPO_ROOT / "logs" / "forward-testing"
@@ -175,8 +174,8 @@ PROFILING_LATENCY_FIELDS = frozenset({"pricing_latency", "risk_latency", "total_
 
 ALLOWED_TOOLING_MAINTENANCE_PATHS = frozenset(
     {
-        "scripts/forward_test_pipeline.py",
-        "scripts/test_forward_test_pipeline.py",
+        "scripts/exp_paired_replay.py",
+        "scripts/test_exp_paired_replay.py",
         "docs/forward-testing-smoke-test-and-collection-protocol.md",
     }
 )
@@ -338,7 +337,7 @@ def utc_now_stamp() -> str:
 
 
 def format_duration_compact(seconds: float) -> str:
-    total = max(1, int(round(seconds)))
+    total = max(1, round(seconds))
     hours = total // 3600
     mins = (total % 3600) // 60
     secs = total % 60
@@ -525,12 +524,11 @@ def ensure_or_verify_experiment_identity(
         if existing.get("binary_sha256") != binary_sha:
             mismatches.append(f"binary_sha256: {existing.get('binary_sha256')} != {binary_sha}")
         existing_sha = str(existing.get("git_commit_sha", ""))
-        if existing_sha != git_sha:
-            if not (
-                existing.get("binary_sha256") == binary_sha
-                and _is_allowed_tooling_maintenance_drift(existing_sha, git_sha, cwd)
-            ):
-                mismatches.append(f"git_commit_sha: {existing_sha} != {git_sha}")
+        if existing_sha != git_sha and not (
+            existing.get("binary_sha256") == binary_sha
+            and _is_allowed_tooling_maintenance_drift(existing_sha, git_sha, cwd)
+        ):
+            mismatches.append(f"git_commit_sha: {existing_sha} != {git_sha}")
         if mismatches:
             raise PipelineError(
                 f"Experiment identity mismatch for `{experiment_id}` (refusing to mix versions): "
@@ -635,9 +633,8 @@ def scan_object_for_secrets(obj: Any, source_label: str) -> list[str]:
         if isinstance(node, dict):
             for k, v in node.items():
                 key_lower = str(k).lower()
-                if any(bad in key_lower for bad in FORBIDDEN_ARTIFACT_KEYS):
-                    if v is not None and v != "":
-                        findings.append(f"{source_label}:{path}.{k} contains sensitive key")
+                if any(bad in key_lower for bad in FORBIDDEN_ARTIFACT_KEYS) and v is not None and v != "":
+                    findings.append(f"{source_label}:{path}.{k} contains sensitive key")
                 _walk(v, f"{path}.{k}")
         elif isinstance(node, list):
             for idx, item in enumerate(node):
@@ -895,6 +892,7 @@ def verify_capture_file(
         text=True,
         encoding="utf-8",
         errors="replace",
+        check=False,
     )
     feeds_replay_ok = proc.returncode == 0
     feeds_replay_report: dict[str, Any] | None = None
@@ -1550,6 +1548,7 @@ def run_replay_variant(
             [str(binary), *cli_args],
             cwd=cwd,
             env=safe_env,
+            check=False,
         )
     else:
         proc = subprocess.run(
@@ -1560,6 +1559,7 @@ def run_replay_variant(
             text=True,
             encoding="utf-8",
             errors="replace",
+            check=False,
         )
     elapsed_s = round(time.perf_counter() - t0, 3)
     if proc.returncode != 0:
@@ -1721,7 +1721,7 @@ def _compute_clustered_se(values: list[float]) -> float | None:
     return math.sqrt(var / n)
 
 
-def _fmt_usd_signed(micro: int | float) -> str:
+def _fmt_usd_signed(micro: float) -> str:
     sign = "+" if micro > 0 else ("-" if micro < 0 else "")
     return f"{sign}${abs(micro) / MICRO_PER_USD:.4f}"
 
@@ -1765,8 +1765,8 @@ def _linear_quantile(sorted_vals: list[int], q: float) -> float:
     if len(sorted_vals) == 1:
         return float(sorted_vals[0])
     pos = (len(sorted_vals) - 1) * q
-    lo = int(math.floor(pos))
-    hi = int(math.ceil(pos))
+    lo = math.floor(pos)
+    hi = math.ceil(pos)
     if lo == hi:
         return float(sorted_vals[lo])
     frac = pos - lo
@@ -2753,7 +2753,7 @@ def render_performance_markdown(report: dict[str, Any]) -> str:
     se_usd = cmp["per_capture_clustered_se_usd"]
     mean_cap_str = _fmt_usd_signed(cmp["per_capture_mean_diff_usd"] * MICRO_PER_USD)
     clustered_str = (
-        f"{mean_cap_str} ± {_fmt_usd_unsigned(int(round(se_usd * MICRO_PER_USD)))}"
+        f"{mean_cap_str} ± {_fmt_usd_unsigned(round(se_usd * MICRO_PER_USD))}"
         if se_usd is not None
         else f"{mean_cap_str} (SE N/A; need >= 2 sessions)"
     )

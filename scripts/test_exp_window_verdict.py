@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from forward_window_verdict import (
+from exp_window_verdict import (
     baseline_notional,
     bootstrap_mean_ci,
     build_report,

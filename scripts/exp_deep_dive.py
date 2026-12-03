@@ -19,6 +19,7 @@ import math
 import random
 import sys
 from collections import Counter, defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 SEED = 20261129
@@ -81,16 +82,30 @@ def clustered_bootstrap(groups: dict[str, list[float]], resamples: int, seed: in
     return [percentile(means, 0.025), percentile(means, 0.975)]
 
 
-def capture_parts(capture: str) -> tuple[int, int, int, int, int]:
-    """Sort key from a capture id such as 01-12_01-04-08Z_1h53s_12w."""
-    day_month, clock = capture.split("_")[:2]
+def capture_parts(capture: str) -> tuple[int, int, int, int, int, int]:
+    """Sort key from `01-12_01-04-08Z_1h53s_12w` or `2026-12-01_<slug>_1w`."""
+    parts = capture.split("_")
+    date_parts = parts[0].split("-")
+    if len(date_parts) == 3 and len(date_parts[0]) == 4:
+        year, month, day = int(date_parts[0]), int(date_parts[1]), int(date_parts[2])
+        try:
+            start = datetime.fromtimestamp(int(parts[1].rsplit("-", 1)[-1]), tz=timezone.utc)
+        except (IndexError, ValueError, OverflowError, OSError):
+            return year, month, day, 0, 0, 0
+        return start.year, start.month, start.day, start.hour, start.minute, start.second
+    day_month, clock = parts[:2]
     day, month = (int(x) for x in day_month.split("-"))
     hh, mm, ss = (int(x) for x in clock.rstrip("Z").split("-"))
-    return month, day, hh, mm, ss
+    return 0, month, day, hh, mm, ss
 
 
 def capture_date(capture: str) -> str:
-    day, month = capture.split("_")[0].split("-")
+    """UTC date from `28-11_04-22-10Z_...` or `2026-12-01_<slug>_1w`."""
+    date_part = capture.split("_")[0]
+    parts = date_part.split("-")
+    if len(parts) == 3 and len(parts[0]) == 4:
+        return f"{parts[1]}-{parts[2]}"
+    day, month = parts[0], parts[1]
     return f"{month}-{day}"
 
 
@@ -124,7 +139,7 @@ def binomial_two_sided(wins: int, losses: int) -> float | None:
     if n == 0:
         return None
     tail = min(wins, losses)
-    p = sum(math.comb(n, k) for k in range(0, tail + 1)) / 2**n
+    p = sum(math.comb(n, k) for k in range(tail + 1)) / 2**n
     return min(1.0, 2 * p)
 
 
@@ -744,7 +759,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.html:
         template = Path(args.template) if args.template else Path(__file__).with_name(
-            "forward_deep_dive_template.html"
+            "exp_deep_dive_template.html"
         )
         html_out = Path(args.html)
         html_out.parent.mkdir(parents=True, exist_ok=True)

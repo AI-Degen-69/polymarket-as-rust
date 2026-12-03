@@ -601,7 +601,7 @@ enum Commands {
         /// Optional separate output JSONL report path for `--replay` (never overwrites `--replay`).
         #[arg(long)]
         replay_out: Option<PathBuf>,
-        /// Output path for structured JSONL telemetry log during `--discover` (defaults to `logs/captures/<stamp>_<dur>.inprogress.jsonl` renamed on close).
+        /// Output path for structured JSONL telemetry log during `--discover` (defaults to `data/raw/<stamp>_<dur>.inprogress.jsonl` renamed on close).
         #[arg(long)]
         jsonl: Option<PathBuf>,
     },
@@ -610,7 +610,7 @@ enum Commands {
         /// Feed source (`live` WebSockets or `replay` JSONL log).
         #[arg(long, value_enum, default_value_t = CliTraceSource::Live)]
         source: CliTraceSource,
-        /// Input JSONL path used when `--source replay` (defaults to newest capture in `logs/captures/`).
+        /// Input JSONL path used when `--source replay` (defaults to newest window in `data/pristine/`).
         #[arg(long)]
         input: Option<PathBuf>,
         /// Station 1 Savitzky-Golay filter mode (`causal` default or `symmetric`).
@@ -645,7 +645,7 @@ enum Commands {
         /// Print every latency row, disabling the 10s nominal health-check throttle.
         #[arg(long, default_value_t = false)]
         verbose_latency: bool,
-        /// Input JSONL path used when `--source replay` (defaults to newest capture in `logs/captures/`).
+        /// Input JSONL path used when `--source replay` (defaults to newest window in `data/pristine/`).
         #[arg(long)]
         input: Option<PathBuf>,
         /// Live run duration (`60s`, `90s`, `300s`).
