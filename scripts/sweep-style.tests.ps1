@@ -272,6 +272,15 @@ try {
         $mSummOnly = (Read-CaptureJsonlMetrics -OutJsonl $summaryOnlyPath -Cap $fakeCap -CapIdx 0 -BaseSize 20 -MaxCombinedBidMicro 980000 -WinColW 12 -TblSep " | ").CapRun
         Assert-True ([double]::IsNaN($mSummOnly.MergePosNum) -and [double]::IsNaN($mSummOnly.MergeNegLossNum)) "summary-only legacy JSONL with merges>0 does not mistake missing merge events for 0.0"
         Assert-True ($mSummOnly.VolumeInNum -gt 0.0) "summary-only legacy JSONL with fills>0 falls back to synthetic volume instead of 0.0"
+
+        $incompleteWinPath = Join-Path $tmpMetricDir "incomplete_window.jsonl"
+        @(
+            '{"event":"window_end","payload":{"market_slug":"btc-updown-5m-1","complete":true,"net_pnl_micro":1000000,"estimated_rebate_micro":0}}',
+            '{"event":"window_end","payload":{"market_slug":"btc-updown-5m-2","complete":false,"net_pnl_micro":5000000,"estimated_rebate_micro":0}}',
+            '{"event":"summary","payload":{"realized_pnl_micro":1000000,"unrealized_pnl_micro":5000000,"net_pnl_micro":6000000,"estimated_rebate_micro":0,"total_pairs_merged_micro":0,"fills_count":1,"merges_count":0,"rpm_60s":1,"markout_1s_bps":0,"markout_5s_bps":0,"settlement_pnl_micro":0}}'
+        ) | Set-Content -LiteralPath $incompleteWinPath -Encoding utf8
+        $mInc = (Read-CaptureJsonlMetrics -OutJsonl $incompleteWinPath -Cap $fakeCap -CapIdx 0 -BaseSize 20 -MaxCombinedBidMicro 980000 -WinColW 12 -TblSep " | ").CapRun
+        Assert-True ($mInc.WindowNets.Count -eq 1 -and [Math]::Abs($mInc.WindowNets[0] - 1.0) -lt 1e-6) "Read-CaptureJsonlMetrics excludes complete=false window_end events from WindowNets"
     } finally {
         if (Test-Path -LiteralPath $tmpMetricDir) { Remove-Item -LiteralPath $tmpMetricDir -Recurse -Force -ErrorAction SilentlyContinue }
     }

@@ -43,13 +43,14 @@ use crate::feeds_report::{RawJsonlEnvelope, ReplayPolyEvent};
 use crate::lifecycle_report::{
     CancelAllRecord, CandidateGateHeaderConfig, EntryGateEvent, EntryGateLegSnapshot,
     EntryGateStepSnapshot, FillTelemetryMeta, LifecycleDisplayMode, LifecycleHeaderInfo,
-    LifecycleReportStats, LifecycleStepRow, LifecycleStreamReporter, OrderActionTelemetry,
-    OrderLifecycleEvent, SuppressionContext, WindowEndEvent, fmt_usd_full, format_kv_line,
-    format_section_banner, print_breaker_trip, print_epoch_banner, print_epoch_rollover,
-    print_lifecycle_fill, print_lifecycle_flatten, print_lifecycle_header, print_lifecycle_merge,
-    print_lifecycle_summary, print_phase_transition, print_stream_column_header,
-    print_tier_transition, record_breaker_jsonl, record_cancel_all_jsonl, record_entry_gate_jsonl,
-    record_epoch_rollover_jsonl, record_lifecycle_fill_jsonl, record_lifecycle_flatten_jsonl,
+    LifecycleReportStats, LifecycleStepRow, LifecycleStreamReporter, MergeProvenance,
+    OrderActionTelemetry, OrderLifecycleEvent, SuppressionContext, WindowEndEvent, fmt_usd_full,
+    format_kv_line, format_section_banner, print_breaker_trip, print_epoch_banner,
+    print_epoch_rollover, print_lifecycle_fill, print_lifecycle_flatten, print_lifecycle_header,
+    print_lifecycle_merge, print_lifecycle_summary, print_phase_transition,
+    print_stream_column_header, print_tier_transition, record_breaker_jsonl,
+    record_cancel_all_jsonl, record_entry_gate_jsonl, record_epoch_rollover_jsonl,
+    record_lifecycle_fill_jsonl, record_lifecycle_flatten_jsonl,
     record_lifecycle_flatten_unfilled_jsonl, record_lifecycle_merge_jsonl,
     record_lifecycle_summary_jsonl, record_order_action_jsonl, record_order_lifecycle_jsonl,
     record_phase_transition_jsonl, record_risk_tier_jsonl, record_window_end_jsonl,
@@ -1463,6 +1464,13 @@ struct LivePaperSimulator {
     window_start_flatten_shares_micro: u64,
     window_start_flatten_unavailable_ticks: usize,
     window_start_residual_dust_ticks: usize,
+    window_start_merge_gain_micro: i64,
+    window_start_positive_merge_gain_micro: u64,
+    window_start_negative_merge_loss_micro: u64,
+    window_start_markout_1s_sum_micro: i64,
+    window_start_markout_1s_count: u64,
+    window_start_markout_5s_sum_micro: i64,
+    window_start_markout_5s_count: u64,
     window_max_abs_unpaired_micro: u64,
     reporter: LifecycleStreamReporter,
     stats: LifecycleReportStats,
@@ -1564,6 +1572,13 @@ impl LivePaperSimulator {
             window_start_flatten_shares_micro: 0,
             window_start_flatten_unavailable_ticks: 0,
             window_start_residual_dust_ticks: 0,
+            window_start_merge_gain_micro: 0,
+            window_start_positive_merge_gain_micro: 0,
+            window_start_negative_merge_loss_micro: 0,
+            window_start_markout_1s_sum_micro: 0,
+            window_start_markout_1s_count: 0,
+            window_start_markout_5s_sum_micro: 0,
+            window_start_markout_5s_count: 0,
             window_max_abs_unpaired_micro: 0,
             reporter: LifecycleStreamReporter::new(display, theme::current())
                 .with_verbose_latency(verbose_latency),
@@ -1980,7 +1995,7 @@ impl LivePaperSimulator {
 
         let inv_before = self.ledger.net_inventory();
         if let Some(merge) = self.ledger.record_fill(fill)? {
-            self.record_merge_event(&merge, now_ms, now_ns, jsonl)?;
+            self.record_merge_event(&merge, MergeProvenance::maker(), now_ms, now_ns, jsonl)?;
         }
         self.update_window_max_unpaired();
         let inv_after = self.ledger.net_inventory();
@@ -2027,6 +2042,7 @@ impl LivePaperSimulator {
     fn record_merge_event(
         &mut self,
         merge: &MergeEvent,
+        provenance: MergeProvenance,
         now_ms: u64,
         now_ns: u64,
         jsonl: &mut JsonlWriter,
@@ -2054,6 +2070,7 @@ impl LivePaperSimulator {
             &self.desc.slug,
             merge,
             self.ledger.total_pairs_merged,
+            provenance,
         )?;
         Ok(())
     }
@@ -2451,7 +2468,13 @@ impl LivePaperSimulator {
                 SharesMicro(fill_shares),
             )?;
             if let Some(merge) = merge_opt {
-                self.record_merge_event(&merge, now_ms, now_ns, jsonl)?;
+                self.record_merge_event(
+                    &merge,
+                    MergeProvenance::taker_flatten(fee.0),
+                    now_ms,
+                    now_ns,
+                    jsonl,
+                )?;
             }
             total_filled_micro = total_filled_micro.saturating_add(fill_shares);
             total_fee_micro = total_fee_micro.saturating_add(fee.0);
@@ -3620,6 +3643,36 @@ impl LivePaperSimulator {
             .stats
             .entry_gate_cancels
             .saturating_sub(self.window_start_entry_gate_cancels);
+        let window_merge_gain_micro = self
+            .ledger
+            .total_merge_gain_micro
+            .saturating_sub(self.window_start_merge_gain_micro);
+        let window_positive_merge_gain_micro = self
+            .ledger
+            .positive_merge_gain_micro
+            .saturating_sub(self.window_start_positive_merge_gain_micro);
+        let window_negative_merge_loss_micro = self
+            .ledger
+            .negative_merge_loss_micro
+            .saturating_sub(self.window_start_negative_merge_loss_micro);
+        let window_mo1s_samples = self
+            .telemetry
+            .markout_1s_count()
+            .saturating_sub(self.window_start_markout_1s_count);
+        let window_mo1s_sum = self
+            .telemetry
+            .markout_1s_sum_micro()
+            .saturating_sub(self.window_start_markout_1s_sum_micro);
+        let window_mo1s_bps = window_markout_bps(window_mo1s_sum, window_mo1s_samples);
+        let window_mo5s_samples = self
+            .telemetry
+            .markout_5s_count()
+            .saturating_sub(self.window_start_markout_5s_count);
+        let window_mo5s_sum = self
+            .telemetry
+            .markout_5s_sum_micro()
+            .saturating_sub(self.window_start_markout_5s_sum_micro);
+        let window_mo5s_bps = window_markout_bps(window_mo5s_sum, window_mo5s_samples);
         let unpaired_micro = residual_q_up_micro.abs_diff(residual_q_dn_micro);
         let min_order_micro = self.desc.min_order_size_micro.as_u64();
         let (window_dust_shares_micro, window_stranded_shares_micro) = if unpaired_micro == 0 {
@@ -3675,6 +3728,13 @@ impl LivePaperSimulator {
                 entry_gate_activations: window_entry_gate_activations,
                 entry_gate_suppressions: window_entry_gate_suppressions,
                 entry_gate_cancels: window_entry_gate_cancels,
+                merge_gain_micro: window_merge_gain_micro,
+                positive_merge_gain_micro: window_positive_merge_gain_micro,
+                negative_merge_loss_micro: window_negative_merge_loss_micro,
+                markout_1s_bps: window_mo1s_bps,
+                markout_5s_bps: window_mo5s_bps,
+                markout_1s_samples: window_mo1s_samples,
+                markout_5s_samples: window_mo5s_samples,
             },
         )?;
         self.window_start_realized_micro = self.ledger.realized_pnl_micro;
@@ -3692,6 +3752,13 @@ impl LivePaperSimulator {
         self.window_start_entry_gate_activations = self.stats.entry_gate_activations;
         self.window_start_entry_gate_suppressions = self.stats.entry_gate_suppressions;
         self.window_start_entry_gate_cancels = self.stats.entry_gate_cancels;
+        self.window_start_merge_gain_micro = self.ledger.total_merge_gain_micro;
+        self.window_start_positive_merge_gain_micro = self.ledger.positive_merge_gain_micro;
+        self.window_start_negative_merge_loss_micro = self.ledger.negative_merge_loss_micro;
+        self.window_start_markout_1s_sum_micro = self.telemetry.markout_1s_sum_micro();
+        self.window_start_markout_1s_count = self.telemetry.markout_1s_count();
+        self.window_start_markout_5s_sum_micro = self.telemetry.markout_5s_sum_micro();
+        self.window_start_markout_5s_count = self.telemetry.markout_5s_count();
         self.window_max_abs_unpaired_micro = 0;
         self.pending_settlement = Some(PendingEpochSettlement {
             expired_slug: self.desc.slug.clone(),
@@ -3918,6 +3985,36 @@ impl LivePaperSimulator {
                 .stats
                 .entry_gate_cancels
                 .saturating_sub(self.window_start_entry_gate_cancels);
+            let window_merge_gain_micro = self
+                .ledger
+                .total_merge_gain_micro
+                .saturating_sub(self.window_start_merge_gain_micro);
+            let window_positive_merge_gain_micro = self
+                .ledger
+                .positive_merge_gain_micro
+                .saturating_sub(self.window_start_positive_merge_gain_micro);
+            let window_negative_merge_loss_micro = self
+                .ledger
+                .negative_merge_loss_micro
+                .saturating_sub(self.window_start_negative_merge_loss_micro);
+            let window_mo1s_samples = self
+                .telemetry
+                .markout_1s_count()
+                .saturating_sub(self.window_start_markout_1s_count);
+            let window_mo1s_sum = self
+                .telemetry
+                .markout_1s_sum_micro()
+                .saturating_sub(self.window_start_markout_1s_sum_micro);
+            let window_mo1s_bps = window_markout_bps(window_mo1s_sum, window_mo1s_samples);
+            let window_mo5s_samples = self
+                .telemetry
+                .markout_5s_count()
+                .saturating_sub(self.window_start_markout_5s_count);
+            let window_mo5s_sum = self
+                .telemetry
+                .markout_5s_sum_micro()
+                .saturating_sub(self.window_start_markout_5s_sum_micro);
+            let window_mo5s_bps = window_markout_bps(window_mo5s_sum, window_mo5s_samples);
             let unpaired_micro = self.ledger.filled_up.0.abs_diff(self.ledger.filled_dn.0);
             let min_order_micro = self.desc.min_order_size_micro.as_u64();
             let (window_dust_shares_micro, window_stranded_shares_micro) = if unpaired_micro == 0 {
@@ -3974,6 +4071,13 @@ impl LivePaperSimulator {
                     entry_gate_activations: window_entry_gate_activations,
                     entry_gate_suppressions: window_entry_gate_suppressions,
                     entry_gate_cancels: window_entry_gate_cancels,
+                    merge_gain_micro: window_merge_gain_micro,
+                    positive_merge_gain_micro: window_positive_merge_gain_micro,
+                    negative_merge_loss_micro: window_negative_merge_loss_micro,
+                    markout_1s_bps: window_mo1s_bps,
+                    markout_5s_bps: window_mo5s_bps,
+                    markout_1s_samples: window_mo1s_samples,
+                    markout_5s_samples: window_mo5s_samples,
                 },
             )?;
         }
@@ -4018,6 +4122,14 @@ impl LivePaperSimulator {
 }
 
 const REPLAY_MANDATORY_FLATTEN_SECS: u64 = 30;
+
+fn window_markout_bps(sum_micro: i64, samples: u64) -> f64 {
+    if samples == 0 {
+        0.0
+    } else {
+        (sum_micro as f64 / samples as f64) / 100.0
+    }
+}
 
 #[allow(clippy::too_many_arguments)]
 fn build_risk_actor(

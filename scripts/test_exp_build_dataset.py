@@ -196,3 +196,60 @@ def test_report_without_runs_aborts() -> None:
 
         with pytest.raises(SystemExit, match="lacks runs"):
             build_dataset(root, root / "analysis")
+
+
+def test_build_dataset_exposes_window_merge_markout_and_merge_provenance() -> None:
+    with tempfile.TemporaryDirectory() as raw:
+        root = Path(raw)
+        _report(root)
+        manifest = root / "manifests" / CAPTURE
+        w_base = {
+            **_window(1, "btc-updown-5m-1", net=100, realized=100, fills=2),
+            "merge_gain_micro": 150,
+            "positive_merge_gain_micro": 200,
+            "negative_merge_loss_micro": 50,
+            "markout_1s_bps": -10.0,
+            "markout_5s_bps": 20.0,
+            "markout_1s_samples": 2,
+            "markout_5s_samples": 2,
+        }
+        w_cand = {
+            **_window(1, "btc-updown-5m-1", net=300, realized=300, fills=2),
+            "merge_gain_micro": 300,
+            "positive_merge_gain_micro": 300,
+            "negative_merge_loss_micro": 0,
+            "markout_1s_bps": 15.0,
+            "markout_5s_bps": 35.0,
+            "markout_1s_samples": 2,
+            "markout_5s_samples": 2,
+        }
+        m_cand = {
+            "market_slug": "btc-updown-5m-1",
+            "merged_pairs_micro": 5_000_000,
+            "avg_cost_up_micro": 450_000,
+            "avg_cost_dn_micro": 490_000,
+            "pair_cost_micro": 940_000,
+            "realized_gain_micro": 300,
+            "source": "taker_flatten",
+            "is_maker": False,
+            "flatten_fee_micro": 12_340,
+        }
+        for tag in ("baseline_run1", "baseline_run2"):
+            _write_run(manifest / f"{tag}.jsonl", [w_base], fills=[_fill("base")])
+        cand_path = manifest / "candidate_run1.jsonl"
+        _write_run(cand_path, [w_cand], fills=[_fill("cand")])
+        with cand_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"event": "merge", "payload": m_cand}) + "\n")
+
+        out = root / "analysis"
+        build_dataset(root, out)
+        rows = json.loads((out / "windows_paired.json").read_text(encoding="utf-8"))
+        assert rows[0]["base_merge_gain_micro"] == 150
+        assert rows[0]["cand_merge_gain_micro"] == 300
+        assert rows[0]["paired_merge_gain_diff_micro"] == 150
+        assert rows[0]["cand_markout_1s_bps"] == 15.0
+        assert rows[0]["cand_markout_5s_bps"] == 35.0
+        merges = json.loads((out / "merges.json").read_text(encoding="utf-8"))
+        assert merges[0]["source"] == "taker_flatten"
+        assert merges[0]["is_maker"] is False
+        assert merges[0]["flatten_fee_micro"] == 12_340

@@ -387,6 +387,31 @@ pub(crate) struct OrderLifecycleEvent<'a> {
     pub(crate) volume_ahead_micro: Option<u64>,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct MergeProvenance {
+    pub(crate) source: &'static str,
+    pub(crate) is_maker: bool,
+    pub(crate) flatten_fee_micro: u64,
+}
+
+impl MergeProvenance {
+    pub(crate) const fn maker() -> Self {
+        Self {
+            source: "maker",
+            is_maker: true,
+            flatten_fee_micro: 0,
+        }
+    }
+
+    pub(crate) const fn taker_flatten(flatten_fee_micro: u64) -> Self {
+        Self {
+            source: "taker_flatten",
+            is_maker: false,
+            flatten_fee_micro,
+        }
+    }
+}
+
 #[derive(Serialize)]
 struct LifecycleMergeEvent<'a> {
     market_slug: &'a str,
@@ -396,6 +421,9 @@ struct LifecycleMergeEvent<'a> {
     pair_cost_micro: u64,
     realized_gain_micro: i64,
     total_merged_micro: u64,
+    source: &'a str,
+    is_maker: bool,
+    flatten_fee_micro: u64,
 }
 
 #[derive(Serialize)]
@@ -469,6 +497,13 @@ pub(crate) struct WindowEndEvent<'a> {
     pub(crate) entry_gate_activations: usize,
     pub(crate) entry_gate_suppressions: usize,
     pub(crate) entry_gate_cancels: usize,
+    pub(crate) merge_gain_micro: i64,
+    pub(crate) positive_merge_gain_micro: u64,
+    pub(crate) negative_merge_loss_micro: u64,
+    pub(crate) markout_1s_bps: f64,
+    pub(crate) markout_5s_bps: f64,
+    pub(crate) markout_1s_samples: u64,
+    pub(crate) markout_5s_samples: u64,
 }
 
 #[derive(Serialize)]
@@ -3208,6 +3243,7 @@ pub(crate) fn record_lifecycle_merge_jsonl(
     market_slug: &str,
     merge: &MergeEvent,
     total_merged: SharesMicro,
+    provenance: MergeProvenance,
 ) -> Result<(), Box<dyn std::error::Error>> {
     jsonl.write_event(
         now_ms,
@@ -3221,6 +3257,9 @@ pub(crate) fn record_lifecycle_merge_jsonl(
             pair_cost_micro: merge.pair_cost.0,
             realized_gain_micro: merge.realized_gain_micro,
             total_merged_micro: total_merged.0,
+            source: provenance.source,
+            is_maker: provenance.is_maker,
+            flatten_fee_micro: provenance.flatten_fee_micro,
         },
     )?;
     Ok(())
@@ -5191,5 +5230,107 @@ mod summary_tests {
             "no breach highlight in summary"
         );
         assert!(styled.contains("\x1b[33m"), "breaker count not highlighted");
+    }
+
+    #[test]
+    fn merge_and_window_end_jsonl_include_provenance_and_breakdowns() {
+        let mut path = std::env::temp_dir();
+        path.push(format!(
+            "poly_as_merge_window_test_{}.jsonl",
+            std::process::id()
+        ));
+        let mut jsonl = JsonlWriter::create(&path).expect("open temp jsonl");
+        let merge = MergeEvent {
+            merged_pairs: SharesMicro(5_000_000),
+            avg_cost_up: MicroUsdc(450_000),
+            avg_cost_dn: MicroUsdc(510_000),
+            pair_cost: MicroUsdc(960_000),
+            realized_gain_micro: 200_000,
+        };
+        record_lifecycle_merge_jsonl(
+            &mut jsonl,
+            1_000,
+            2_000,
+            "btc-updown-5m-1",
+            &merge,
+            SharesMicro(5_000_000),
+            MergeProvenance::maker(),
+        )
+        .expect("write maker merge");
+        record_lifecycle_merge_jsonl(
+            &mut jsonl,
+            1_500,
+            2_500,
+            "btc-updown-5m-1",
+            &merge,
+            SharesMicro(10_000_000),
+            MergeProvenance::taker_flatten(12_340),
+        )
+        .expect("write taker flatten merge");
+        record_window_end_jsonl(
+            &mut jsonl,
+            2_000,
+            3_000,
+            &WindowEndEvent {
+                market_slug: "btc-updown-5m-1",
+                window_index: 1,
+                complete: true,
+                winning_outcome: Some(Outcome::Up),
+                net_pnl_micro: 200_000,
+                realized_pnl_micro: 200_000,
+                unrealized_pnl_micro: 0,
+                settlement_pnl_delta_micro: 0,
+                fees_paid_micro: 12_340,
+                estimated_rebate_micro: 0,
+                fills_count: 2,
+                merges_count: 2,
+                total_pairs_merged_micro: 10_000_000,
+                flatten_attempts: 1,
+                flattens_executed: 1,
+                flatten_shares_filled_micro: 5_000_000,
+                flatten_unavailable_ticks: 0,
+                residual_dust_ticks: 0,
+                residual_q_up_micro: 0,
+                residual_q_dn_micro: 0,
+                max_abs_unpaired_micro: 5_000_000,
+                incomplete_window_mtm_pnl_micro: 0,
+                residual_dust_shares_micro: 0,
+                residual_stranded_shares_micro: 0,
+                entry_gate_evals: 0,
+                entry_gate_activations: 0,
+                entry_gate_suppressions: 0,
+                entry_gate_cancels: 0,
+                merge_gain_micro: 400_000,
+                positive_merge_gain_micro: 500_000,
+                negative_merge_loss_micro: 100_000,
+                markout_1s_bps: -25.0,
+                markout_5s_bps: 40.0,
+                markout_1s_samples: 2,
+                markout_5s_samples: 2,
+            },
+        )
+        .expect("write window_end");
+        drop(jsonl);
+
+        let contents = std::fs::read_to_string(&path).expect("read temp jsonl");
+        let _ = std::fs::remove_file(&path);
+        let lines: Vec<&str> = contents.lines().collect();
+        assert_eq!(lines.len(), 3);
+        let m0: serde_json::Value = serde_json::from_str(lines[0]).expect("parse maker merge");
+        assert_eq!(m0["payload"]["source"], "maker");
+        assert_eq!(m0["payload"]["is_maker"], true);
+        assert_eq!(m0["payload"]["flatten_fee_micro"], 0);
+        let m1: serde_json::Value = serde_json::from_str(lines[1]).expect("parse flatten merge");
+        assert_eq!(m1["payload"]["source"], "taker_flatten");
+        assert_eq!(m1["payload"]["is_maker"], false);
+        assert_eq!(m1["payload"]["flatten_fee_micro"], 12_340);
+        let w0: serde_json::Value = serde_json::from_str(lines[2]).expect("parse window_end");
+        assert_eq!(w0["payload"]["merge_gain_micro"], 400_000);
+        assert_eq!(w0["payload"]["positive_merge_gain_micro"], 500_000);
+        assert_eq!(w0["payload"]["negative_merge_loss_micro"], 100_000);
+        assert_eq!(w0["payload"]["markout_1s_bps"], -25.0);
+        assert_eq!(w0["payload"]["markout_5s_bps"], 40.0);
+        assert_eq!(w0["payload"]["markout_1s_samples"], 2);
+        assert_eq!(w0["payload"]["markout_5s_samples"], 2);
     }
 }
