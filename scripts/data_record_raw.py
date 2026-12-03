@@ -16,6 +16,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import data_export_pristine as exporter
+import data_guard as guard
 import data_verify_raw as verifier
 
 
@@ -64,6 +65,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.windows < 1 or args.sessions < 1:
         ap.error("--windows and --sessions must be >= 1")
 
+    try:
+        guard.assert_not_holdout(args.out_dir)
+        guard.assert_not_holdout(args.pristine_dir)
+    except guard.DatasetGuardError as exc:
+        print(f"[record-raw] ERROR: {exc}", file=sys.stderr)
+        return 1
+
     binary = verifier.resolve_binary(args.binary)
     if binary is None:
         print("[record-raw] ERROR: poly-as binary not found", file=sys.stderr)
@@ -71,12 +79,14 @@ def main(argv: list[str] | None = None) -> int:
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     lock_path = args.out_dir / ".record.lock"
-    if lock_path.exists():
+    try:
+        with lock_path.open("x", encoding="utf-8") as lf:
+            lf.write(str(os.getpid()))
+    except FileExistsError:
         print(f"[record-raw] ERROR: lock file exists: {lock_path}", file=sys.stderr)
         return 1
 
     safe_env = verifier.build_safe_env()
-    lock_path.write_text(str(os.getpid()), encoding="utf-8")
     try:
         for session_idx in range(1, args.sessions + 1):
             stamp = _utc_stamp()

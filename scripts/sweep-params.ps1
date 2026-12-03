@@ -11,7 +11,7 @@
 .EXAMPLE
     pwsh -File scripts/sweep-params.ps1
 .EXAMPLE
-    pwsh -File scripts/sweep-params.ps1 -InputPath logs/captures/22-11_05-56-27Z_20s_1w.jsonl -Gammas 0.02,0.08,0.15 -VarianceSpreads false
+    pwsh -File scripts/sweep-params.ps1 -InputPath data/pristine/2026-12-01_btc-updown-5m-1796087100_1w.jsonl -Gammas 0.02,0.08,0.15 -VarianceSpreads false
 .EXAMPLE
     pwsh -File scripts/sweep-params.ps1 -AllCaptures -Gammas 0.25 -VarianceSpreads true -MinSpreadTicks 2 -MaxCombinedBidMicro 980000
 .EXAMPLE

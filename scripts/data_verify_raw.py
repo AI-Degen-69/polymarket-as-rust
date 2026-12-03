@@ -90,7 +90,10 @@ def verify_capture_file(
 
     feeds_replay_ok = True
     feeds_replay_exit = 0
-    if binary is not None:
+    if binary is None:
+        feeds_replay_ok = False
+        feeds_replay_exit = -1
+    else:
         cmd = [str(binary), "feeds", "--replay", str(capture_path)]
         if feeds_replay_out is not None:
             feeds_replay_out.parent.mkdir(parents=True, exist_ok=True)
@@ -115,6 +118,10 @@ def verify_capture_file(
     prev_mono_ns: int | None = None
     outer_non_monotonic = 0
     invalid_lines = 0
+    clock_drift_exceeded = False
+    has_poly_ready = False
+    has_bin_ready = False
+    ring_overflow_events = 0
 
     with capture_path.open("r", encoding="utf-8") as fh:
         for raw_line in fh:
@@ -138,14 +145,33 @@ def verify_capture_file(
             prev_mono_ns = mono_ns
             if ev == "feeds_summary":
                 feeds_summary = rec.get("payload") or {}
+            elif ev == "clock_sync":
+                payload = rec.get("payload") or {}
+                if isinstance(payload, dict) and bool(payload.get("drift_exceeded", False)):
+                    clock_drift_exceeded = True
+            elif ev == "feed_health":
+                payload = rec.get("payload") or {}
+                if isinstance(payload, dict):
+                    ready = payload.get("Ready")
+                    if isinstance(ready, dict):
+                        if ready.get("feed") == "PolymarketClob":
+                            has_poly_ready = True
+                        elif ready.get("feed") == "BinanceSpot":
+                            has_bin_ready = True
+                    if "RingOverflow" in payload:
+                        ring_overflow_events += 1
 
     windows = list((feeds_summary or {}).get("windows") or [])
     observed_windows = int((feeds_summary or {}).get("observed_windows") or len(windows))
     completed_windows = int((feeds_summary or {}).get("completed_windows") or 0)
     incomplete_windows = int((feeds_summary or {}).get("incomplete_windows") or 0)
+    health_summary = (feeds_summary or {}).get("health") or {}
+    ring_overflows_summary = int(health_summary.get("ring_overflows") or 0)
 
     issues: list[str] = []
-    if not feeds_replay_ok:
+    if binary is None:
+        issues.append("missing_poly_as_binary")
+    elif not feeds_replay_ok:
         issues.append(f"feeds_replay_exit_{feeds_replay_exit}")
     if invalid_lines > 0:
         issues.append(f"invalid_lines_{invalid_lines}")
@@ -155,6 +181,15 @@ def verify_capture_file(
         issues.append("missing_feeds_summary")
     if observed_windows == 0:
         issues.append("zero_observed_windows")
+    if clock_drift_exceeded:
+        issues.append("clock_drift_exceeded")
+    if not has_poly_ready or not has_bin_ready:
+        issues.append(f"feed_ready_missing(poly={has_poly_ready},binance={has_bin_ready})")
+    if ring_overflows_summary > ring_overflow_events:
+        issues.append(
+            f"ring_overflows_unattributed(summary={ring_overflows_summary},"
+            f"attributed={ring_overflow_events})"
+        )
 
     integrity_ok = len(issues) == 0
     return {
@@ -166,6 +201,10 @@ def verify_capture_file(
         "feeds_replay_ok": feeds_replay_ok,
         "invalid_lines": invalid_lines,
         "outer_non_monotonic": outer_non_monotonic,
+        "clock_drift_exceeded": clock_drift_exceeded,
+        "has_poly_ready": has_poly_ready,
+        "has_bin_ready": has_bin_ready,
+        "ring_overflows": ring_overflows_summary,
         "first_ts_ms": first_ts_ms,
         "last_ts_ms": last_ts_ms,
         "observed_windows": observed_windows,
@@ -193,6 +232,9 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     binary = resolve_binary(args.binary)
+    if binary is None:
+        print("[verify-raw] ERROR: poly-as binary not found", file=sys.stderr)
+        return 1
     if args.input:
         guard.assert_not_holdout(args.input)
         targets = [args.input]

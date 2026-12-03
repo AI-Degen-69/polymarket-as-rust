@@ -97,14 +97,18 @@ def assert_not_holdout(path: Path | str) -> Path:
     """Fail closed if `path` references any sealed Holdout directory, stem, or marker."""
     p = Path(path)
     raw_str = str(path)
+    resolved_str = str(p.resolve(strict=False))
+    haystacks = (raw_str.lower(), resolved_str.lower())
     lowered_parts = [part.lower() for part in p.parts]
-    if "holdout-sealed" in lowered_parts or "holdout-sealed" in raw_str.lower():
+    if "holdout-sealed" in lowered_parts or any("holdout-sealed" in h for h in haystacks):
         raise DatasetGuardError(f"Holdout directory explicitly rejected: {path}")
     for marker in HOLDOUT_FORBIDDEN_MARKERS:
-        if marker in raw_str:
+        marker_lc = marker.lower()
+        if any(marker_lc in h for h in haystacks):
             raise DatasetGuardError(f"Holdout marker {marker!r} found in path: {path}")
+    forbidden_lc = {s.lower() for s in HOLDOUT_FORBIDDEN_STEMS}
     stem = p.name.removesuffix(".jsonl")
-    if stem in HOLDOUT_FORBIDDEN_STEMS or p.stem in HOLDOUT_FORBIDDEN_STEMS:
+    if stem.lower() in forbidden_lc or p.stem.lower() in forbidden_lc:
         raise DatasetGuardError(f"Holdout capture stem explicitly rejected: {path}")
     return p
 
@@ -119,10 +123,10 @@ def _check_stem_syntax_and_holdout(
     lowered = stem.lower()
     if ".inprogress" in lowered or "inprogress" in lowered:
         raise DatasetGuardError(f"In-progress capture stem rejected: {stem!r}")
-    if stem in forbidden_stems:
+    if lowered in {s.lower() for s in forbidden_stems}:
         raise DatasetGuardError(f"Holdout capture stem explicitly rejected: {stem!r}")
     for marker in forbidden_markers:
-        if marker in stem:
+        if marker.lower() in lowered:
             raise DatasetGuardError(
                 f"Holdout marker {marker!r} found in capture stem: {stem!r}"
             )

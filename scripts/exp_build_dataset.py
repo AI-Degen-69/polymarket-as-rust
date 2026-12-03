@@ -6,7 +6,7 @@ Reads ``reports/<capture>.paired_verification.json``, follows each run's
 directory. Read-only on replay artifacts.
 
 Usage:
-    python -B scripts/build_paired_dataset.py --campaign-dir <campaign dir>
+    python -B scripts/exp_build_dataset.py --campaign-dir <campaign dir>
 """
 
 from __future__ import annotations

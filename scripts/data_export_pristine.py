@@ -318,6 +318,7 @@ def export_capture(
         }
 
     # Single streaming pass over capture_path to slice all target windows.
+    pristine_dir.mkdir(parents=True, exist_ok=True)
     by_slug_state: dict[str, dict[str, Any]] = {}
     ordered_windows = sorted(target_windows.values(), key=lambda w: w["start_ts_ms"])
     for w in ordered_windows:
@@ -330,7 +331,7 @@ def export_capture(
             "utc_date": utc_date,
             "final_path": pristine_dir / final_name,
             "tmp_path": tmp_path,
-            "fh": tmp_path.open("wb"),
+            "fh": None,
             "anchored": False,
             "anchor_ts": w["start_ts_ms"],
             "anchor_mono": 0,
@@ -356,8 +357,18 @@ def export_capture(
     source_summary: dict[str, Any] | None = None
     active_idx = 0
     n_win = len(ordered_windows)
+    pending_settlement: list[dict[str, Any]] = []
+    exported_utc = _utc_now_iso()
+
+    def _close_all() -> None:
+        for state in by_slug_state.values():
+            handle = state["fh"]
+            if handle is not None and not handle.closed:
+                handle.close()
 
     try:
+        for st in by_slug_state.values():
+            st["fh"] = st["tmp_path"].open("wb")
         with capture_path.open("rb") as src_fh:
             for raw_line in src_fh:
                 if not raw_line.strip():
@@ -394,18 +405,22 @@ def export_capture(
                     continue
 
                 while active_idx < n_win and ts >= ordered_windows[active_idx]["expiry_ts_ms"]:
-                    # Check if this line can serve as settlement marker for active_idx
                     st_done = by_slug_state[ordered_windows[active_idx]["slug"]]
-                    if (
-                        st_done["anchored"]
-                        and not st_done["settlement_written"]
-                        and ev not in BOOK_OR_DISCOVERY
-                    ):
-                        st_done["fh"].write(raw_line)
-                        st_done["last_ts"] = ts
-                        st_done["last_mono"] = mono
-                        st_done["settlement_written"] = True
+                    if st_done["anchored"] and not st_done["settlement_written"]:
+                        pending_settlement.append(st_done)
                     active_idx += 1
+
+                if pending_settlement and ev not in BOOK_OR_DISCOVERY:
+                    for st_done in list(pending_settlement):
+                        if (
+                            ts >= st_done["window"]["expiry_ts_ms"]
+                            and mono >= st_done["last_mono"]
+                        ):
+                            st_done["fh"].write(raw_line)
+                            st_done["last_ts"] = ts
+                            st_done["last_mono"] = mono
+                            st_done["settlement_written"] = True
+                            pending_settlement.remove(st_done)
 
                 if active_idx >= n_win:
                     continue
@@ -434,8 +449,6 @@ def export_capture(
                         st["counts"]["binance_tickers"] += 1
                     else:
                         st["counts"]["binance_trades"] += 1
-    finally:
-        exported_utc = _utc_now_iso()
         for st in by_slug_state.values():
             if st["anchored"]:
                 st["fh"].write(
@@ -449,7 +462,13 @@ def export_capture(
                         counts=st["counts"],
                     )
                 )
-            st["fh"].close()
+    except BaseException:
+        _close_all()
+        for st in by_slug_state.values():
+            st["tmp_path"].unlink(missing_ok=True)
+        raise
+    finally:
+        _close_all()
 
     exported_count = 0
     for w in ordered_windows:
@@ -532,6 +551,16 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     binary = resolve_poly_as_binary(args.binary)
+    if args.binary is not None and binary is None:
+        print(f"[export] ERROR: poly-as binary not found: {args.binary}", file=sys.stderr)
+        return 1
+    if not args.dry_run and binary is None:
+        print(
+            "[export] ERROR: poly-as binary not found; "
+            "cannot verify exported files with feeds --replay",
+            file=sys.stderr,
+        )
+        return 1
     if not args.dry_run:
         args.pristine_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = args.pristine_dir / "manifest.json"
@@ -563,15 +592,14 @@ def main(argv: list[str] | None = None) -> int:
         total_exported += res["exported"]
         total_skipped += res["skipped_existing"]
         all_quarantined.extend(res["quarantined"])
+        if not args.dry_run and res["exported"] > 0:
+            write_manifest_atomic(manifest_path, manifest)
         print(
             f"[export] {cap_id}: exported={res['exported']} "
             f"skipped={res['skipped_existing']} quarantined={len(res['quarantined'])}"
         )
         for q in res["quarantined"]:
             print(f"[export]   quarantined w{q['window_index']} ({q['slug']}): {q['reasons']}")
-
-    if not args.dry_run and total_exported > 0:
-        write_manifest_atomic(manifest_path, manifest)
 
     print(
         f"[export] DONE: exported={total_exported} skipped={total_skipped} "

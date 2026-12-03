@@ -465,7 +465,7 @@ Never sacrifice data integrity or an active experiment for engineering convenien
 
 Default to live terminal output for long-running paired replays and similar lengthy test commands whenever the command supports it.
 
-* For `forward_test_pipeline.py paired-replay`, explicitly pass `--stream-output`.
+* For `exp_paired_replay.py paired-replay`, explicitly pass `--stream-output`.
 * Do not disable streaming (for example, `stream_output=False`) on long-running replay jobs unless a specific technical reason requires it.
 * If output volume becomes excessive, choose a less-verbose display mode instead of suppressing output entirely.
 * Continue showing stage start and completion messages alongside final verification results.

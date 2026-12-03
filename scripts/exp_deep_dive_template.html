@@ -534,7 +534,7 @@
 
   if (!m.gate || !m.gate.evaluations) {
     $('entry-gate-section').style.display = 'none';
-  }
+  } else {
   $('mech-kv').innerHTML = kv([
     {k:'gate evaluations', v:num(m.gate.evaluations), m:'candidate arm'},
     {k:'activations', v:num(m.gate.activations), m:`${pct(m.gate.activation_rate_pct,2)} of evaluations`},
@@ -559,6 +559,7 @@
       ['windows with equal fills', '—', num(m.fills.windows_diff_zero)]
     ].map(([a,b,cc])=>`<tr><td>${a}</td><td class="num">${b}</td><td class="num">${cc}</td></tr>`).join('')
   }</tbody>`;
+  }
 
   groupedBars($('chart-levels'), S.figures.levels_by_date.map(d=>({label:d.date, base:d.base_mean_usd, cand:d.cand_mean_usd})),
     [{key:'base',color:C.g4},{key:'cand',color:C.ink}], {fmt:v=>usd(v,3)});

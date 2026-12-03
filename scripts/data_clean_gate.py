@@ -19,6 +19,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import data_guard as guard
+
 PREFIX = b'{"ts_unix_ms":'
 PREFIX_LEN = len(PREFIX)
 FAIL_HEALTH = {"StaleTimeout", "Disconnected", "RingOverflow", "Error"}
@@ -78,6 +84,7 @@ def scan(
     max_line_gap_ms: int = 2250,
 ) -> list[dict[str, Any]]:
     """Judge every window over its full span. Returns one row per window."""
+    guard.assert_not_holdout(capture_path)
     starts = [w["start_ts_ms"] for w in windows]
     ends = [w["expiry_ts_ms"] for w in windows]
     idx_list = [w["window_index"] for w in windows]
@@ -223,6 +230,7 @@ def _collect_targets(args: argparse.Namespace) -> list[tuple[str, Path, dict[str
     targets: list[tuple[str, Path, dict[str, Any], list[dict[str, Any]]]] = []
     if args.input:
         inp = Path(args.input)
+        guard.assert_not_holdout(inp)
         files = (
             [inp]
             if inp.is_file()
@@ -233,11 +241,13 @@ def _collect_targets(args: argparse.Namespace) -> list[tuple[str, Path, dict[str
             )
         )
         for path in files:
+            guard.assert_not_holdout(path)
             meta, windows = load_windows_from_jsonl(path)
             targets.append((path.stem, path, meta, windows))
         return targets
 
     campaign = Path(args.campaign_dir)
+    guard.assert_not_holdout(campaign)
     captures = args.capture
     if args.all or not captures:
         captures = sorted(
@@ -247,6 +257,7 @@ def _collect_targets(args: argparse.Namespace) -> list[tuple[str, Path, dict[str
         )
     for capture in captures:
         raw = campaign / "raw" / f"{capture}.jsonl"
+        guard.assert_not_holdout(raw)
         if not raw.exists():
             print(f"[gate] {capture}: SKIP, raw file missing")
             continue
