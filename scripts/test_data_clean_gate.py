@@ -7,8 +7,11 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import data_clean_gate as gate
+import data_guard as guard
 
 
 def _dumps(obj: dict) -> bytes:
@@ -156,3 +159,8 @@ def test_minor_book_silence_warns_but_passes(tmp_path: Path) -> None:
     assert row["pass"] is True
     assert row["max_book_silence_ms"] >= 3200
     assert any(w.startswith("book_silence_") for w in row["warn"])
+
+
+def test_sealed_holdout_input_is_rejected() -> None:
+    with pytest.raises(guard.DatasetGuardError, match="Holdout"):
+        gate.main(["--input", "data/holdout-sealed/26-11_07-40-00Z_1h15m_15w.jsonl"])

@@ -28,6 +28,20 @@ def test_build_safe_env_strips_sensitive_prefixes() -> None:
     assert "POLY_PRIVATE_KEY" not in safe
 
 
+def _ok_run(*_args: object, **_kwargs: object) -> mock.MagicMock:
+    res = mock.MagicMock()
+    res.returncode = 0
+    res.stdout = ""
+    res.stderr = ""
+    return res
+
+
+def _fake_binary(tmp_path: Path) -> Path:
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_text("", encoding="utf-8")
+    return fake_bin
+
+
 def test_verify_raw_writes_sidecar_and_quarantines_invalid(tmp_path: Path) -> None:
     raw_dir = tmp_path / "raw"
     raw_dir.mkdir()
@@ -39,21 +53,84 @@ def test_verify_raw_writes_sidecar_and_quarantines_invalid(tmp_path: Path) -> No
     bad = raw_dir / "01-12_02-00-00Z_10m_1w.jsonl"
     bad.write_text("{corrupt_json\n", encoding="utf-8")
 
-    rc = verifier.main(
-        [
-            "--raw-dir",
-            str(raw_dir),
-            "--quarantine-dir",
-            str(quarantine_dir),
-            "--binary",
-            str(tmp_path / "nonexistent_bin"),
-        ]
-    )
+    with mock.patch("subprocess.run", side_effect=_ok_run):
+        rc = verifier.main(
+            [
+                "--raw-dir",
+                str(raw_dir),
+                "--quarantine-dir",
+                str(quarantine_dir),
+                "--binary",
+                str(_fake_binary(tmp_path)),
+            ]
+        )
     assert rc == 1
     assert good.with_suffix(".metadata.json").is_file()
     assert not bad.exists()
     assert (quarantine_dir / bad.name).is_file()
     assert (quarantine_dir / bad.name).with_suffix(".metadata.json").is_file()
+
+
+def test_verify_raw_fails_closed_without_binary(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    _make_multi_window_capture(raw_dir / "01-12_01-00-00Z_10m_2w.jsonl", num_windows=2)
+    rc = verifier.main(
+        [
+            "--raw-dir",
+            str(raw_dir),
+            "--binary",
+            str(tmp_path / "missing-poly-as.exe"),
+            "--quarantine-dir",
+            str(tmp_path / "quarantine"),
+        ]
+    )
+    assert rc == 1
+    assert not list(raw_dir.glob("*.metadata.json"))
+
+
+def test_verify_capture_flags_clock_drift_and_missing_ready(tmp_path: Path) -> None:
+    drift = tmp_path / "drift.jsonl"
+    _make_multi_window_capture(drift, num_windows=1)
+    drift_lines = []
+    for line in drift.read_text(encoding="utf-8").splitlines():
+        rec = json.loads(line)
+        if rec["event"] == "clock_sync":
+            rec["payload"]["drift_exceeded"] = True
+        drift_lines.append(json.dumps(rec, separators=(",", ":")))
+    drift.write_text("\n".join(drift_lines) + "\n", encoding="utf-8")
+
+    no_ready = tmp_path / "no_ready.jsonl"
+    _make_multi_window_capture(no_ready, num_windows=1)
+    kept = [
+        line
+        for line in no_ready.read_text(encoding="utf-8").splitlines()
+        if json.loads(line)["event"] != "feed_health"
+    ]
+    no_ready.write_text("\n".join(kept) + "\n", encoding="utf-8")
+
+    fake_bin = _fake_binary(tmp_path)
+    with mock.patch("subprocess.run", side_effect=_ok_run):
+        drift_meta = verifier.verify_capture_file(drift, binary=fake_bin)
+        ready_meta = verifier.verify_capture_file(no_ready, binary=fake_bin)
+
+    assert drift_meta["integrity_ok"] is False
+    assert "clock_drift_exceeded" in drift_meta["issues"]
+    assert ready_meta["integrity_ok"] is False
+    assert any(issue.startswith("feed_ready_missing") for issue in ready_meta["issues"])
+
+
+def test_record_raw_rejects_holdout_output_dir(tmp_path: Path) -> None:
+    rc = recorder.main(
+        [
+            "--out-dir",
+            str(tmp_path / "holdout-sealed" / "raw"),
+            "--binary",
+            str(_fake_binary(tmp_path)),
+        ]
+    )
+    assert rc == 1
+    assert not (tmp_path / "holdout-sealed").exists()
 
 
 def test_record_raw_chains_export_pristine_with_mock_subprocess(tmp_path: Path) -> None:

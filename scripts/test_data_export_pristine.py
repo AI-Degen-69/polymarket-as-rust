@@ -348,6 +348,8 @@ def test_lifecycle_replay_parity_when_binary_available(tmp_path: Path) -> None:
         check=False,
     )
     assert proc_multi.returncode == 0, proc_multi.stderr
+    multi_ends = _window_ends(multi_log)
+    assert sorted(multi_ends) == sorted(slugs)
 
     validated = guard.validate_pristine_pool(pristine_dir, verify_hashes=True)
     for slug in slugs:
@@ -369,3 +371,99 @@ def test_lifecycle_replay_parity_when_binary_available(tmp_path: Path) -> None:
         )
         assert proc_one.returncode == 0, proc_one.stderr
         assert one_log.is_file()
+        one_ends = _window_ends(one_log)
+        assert list(one_ends) == [slug]
+        multi_end, one_end = multi_ends[slug], one_ends[slug]
+        assert multi_end["complete"] is True
+        assert one_end["complete"] is True
+        assert one_end["winning_outcome"] == multi_end["winning_outcome"]
+        assert one_end["fills_count"] == multi_end["fills_count"]
+        assert one_end["realized_pnl_micro"] == multi_end["realized_pnl_micro"]
+
+
+def _window_ends(lifecycle_log: Path) -> dict[str, dict]:
+    ends: dict[str, dict] = {}
+    for line in lifecycle_log.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        if rec.get("event") == "window_end":
+            payload = rec["payload"]
+            ends[payload["market_slug"]] = payload
+    return ends
+
+
+def test_settlement_tick_captured_after_intervening_book_event(tmp_path: Path) -> None:
+    cap = tmp_path / "settle_1w.jsonl"
+    base_ts, slugs = _make_multi_window_capture(cap, num_windows=1)
+    expiry_ts = base_ts + 300_000
+    lines = cap.read_bytes().splitlines(keepends=True)
+    tick_idx = next(
+        i for i, ln in enumerate(lines) if json.loads(ln)["ts_unix_ms"] == expiry_ts + 50
+    )
+    tick_mono = json.loads(lines[tick_idx])["mono_ns"]
+    stray_book = _dumps(
+        {
+            "ts_unix_ms": expiry_ts + 10,
+            "mono_ns": tick_mono - 1_000,
+            "event": "poly_book",
+            "payload": {
+                "BookSnapshot": {
+                    "outcome": "Up",
+                    "book": {
+                        "outcome": "Up",
+                        "bids": [{"price": 500_000, "size": 10_000_000}],
+                        "asks": [{"price": 520_000, "size": 10_000_000}],
+                        "last_update_ns": tick_mono - 1_000,
+                        "exchange_ts_ms": expiry_ts + 10,
+                    },
+                    "rx_mono_ns": tick_mono - 1_000,
+                    "exch_ts_ms": expiry_ts + 10,
+                    "epoch": 0,
+                }
+            },
+        }
+    )
+    lines.insert(tick_idx, stray_book)
+    cap.write_bytes(b"".join(lines))
+
+    _, windows = exporter.gate.load_windows_from_jsonl(cap)
+    pristine_dir = tmp_path / "pristine"
+    manifest = exporter.load_or_init_manifest(pristine_dir / "manifest.json")
+    res = exporter.export_capture(
+        cap.stem,
+        cap,
+        windows,
+        source_origin="unit-test",
+        pristine_dir=pristine_dir,
+        quarantine_dir=tmp_path / "quarantine",
+        manifest=manifest,
+        binary=None,
+    )
+    assert res["exported"] == 1, res
+    out = pristine_dir / manifest["windows_by_slug"][slugs[0]]["filename"]
+    ts_events = [
+        (json.loads(ln)["ts_unix_ms"], json.loads(ln)["event"])
+        for ln in out.read_bytes().splitlines()
+    ]
+    assert (expiry_ts + 50, "binance_tick") in ts_events
+    assert (expiry_ts + 10, "poly_book") not in ts_events
+
+
+def test_export_fails_closed_when_binary_missing(tmp_path: Path) -> None:
+    cap = tmp_path / "nobin_2w.jsonl"
+    _make_multi_window_capture(cap, num_windows=2)
+    rc = exporter.main(
+        [
+            "--capture",
+            str(cap),
+            "--binary",
+            str(tmp_path / "missing-poly-as.exe"),
+            "--pristine-dir",
+            str(tmp_path / "pristine"),
+            "--quarantine-dir",
+            str(tmp_path / "quarantine"),
+        ]
+    )
+    assert rc == 1
+    assert not (tmp_path / "pristine" / "manifest.json").exists()

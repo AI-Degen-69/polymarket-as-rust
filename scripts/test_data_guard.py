@@ -105,6 +105,16 @@ def test_holdout_paths_and_stems_rejected() -> None:
     assert guard.main(["--check-path", "data/pristine/2026-12-01_btc-updown-5m-1_1w.jsonl"]) == 0
 
 
+def test_holdout_match_is_case_insensitive() -> None:
+    for bad in (
+        "26-11_07-40-00z_1h15m_15w.jsonl",
+        "logs/captures/26-11_19-25-00z_1h14m59s_15w.jsonl",
+        "DATA/HOLDOUT-SEALED/foo.jsonl",
+    ):
+        with pytest.raises(guard.DatasetGuardError, match="Holdout"):
+            guard.assert_not_holdout(bad)
+
+
 def test_pristine_manifest_rejects_nonzero_out_of_order_or_partial(tmp_path: Path) -> None:
     pristine_dir, manifest = _build_synthetic_pristine_pool(tmp_path, count=1)
     slug = next(iter(manifest["windows_by_slug"]))
