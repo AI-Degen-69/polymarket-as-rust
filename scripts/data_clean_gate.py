@@ -16,6 +16,7 @@ import argparse
 import json
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -82,6 +83,7 @@ def scan(
     window_ms: int = 300000,
     max_edge_ms: int = 2250,
     max_line_gap_ms: int = 2250,
+    progress_cb: Callable[[int, int, int], None] | None = None,
 ) -> list[dict[str, Any]]:
     """Judge every window over its full span. Returns one row per window."""
     guard.assert_not_holdout(capture_path)
@@ -113,8 +115,16 @@ def scan(
                 return mid
         return None
 
+    total_bytes = capture_path.stat().st_size if progress_cb is not None else 0
+    bytes_read = 0
+    lines_seen = 0
     with capture_path.open("rb") as fh:
         for line in fh:
+            if progress_cb is not None:
+                bytes_read += len(line)
+                lines_seen += 1
+                if lines_seen % 4096 == 0:
+                    progress_cb(bytes_read, total_bytes, lines_seen)
             if not line.startswith(PREFIX):
                 continue
             try:
@@ -156,6 +166,9 @@ def scan(
             book_count[wi] += 1
             first_book.setdefault(wi, ts)
             last_book[wi] = ts
+
+    if progress_cb is not None:
+        progress_cb(total_bytes, total_bytes, lines_seen)
 
     rows = []
     for w in windows:

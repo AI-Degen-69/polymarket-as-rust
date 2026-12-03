@@ -17,6 +17,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import data_export_pristine as exporter
 import data_guard as guard
+import data_theme
 import data_verify_raw as verifier
 
 
@@ -60,6 +61,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--binary", type=Path, default=None)
     ap.add_argument("--export-pristine", action="store_true")
     ap.add_argument("--source-origin", default="live-record-raw")
+    ap.add_argument(
+        "--color",
+        choices=("auto", "always", "never"),
+        default="auto",
+        help="Color and Unicode output mode.",
+    )
     args = ap.parse_args(argv)
     args.out_dir = args.out_dir.resolve()
     args.quarantine_dir = args.quarantine_dir.resolve()
@@ -69,6 +76,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.windows < 1 or args.sessions < 1:
         ap.error("--windows and --sessions must be >= 1")
+
+    theme = data_theme.Theme.from_choice(args.color)
+    emitter = data_theme.StreamEmitter(theme)
 
     try:
         guard.assert_not_holdout(args.out_dir)
@@ -91,13 +101,76 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[record-raw] ERROR: lock file exists: {lock_path}", file=sys.stderr)
         return 1
 
+    total_stages = 4 if args.export_pristine else 2
+    manifest_path = args.pristine_dir / "manifest.json"
+    starting_pristine = (
+        len(exporter.load_or_init_manifest(manifest_path)["windows_by_slug"])
+        if args.export_pristine and manifest_path.is_file()
+        else 0
+    )
+    stages_desc = (
+        "1. Live Capture -> 2. Raw Verify -> 3. Clean Gate -> 4. Pristine Export"
+        if args.export_pristine
+        else "1. Live Capture -> 2. Raw Verify"
+    )
+    emitter.line(
+        theme.banner(
+            "POLY-AS DATA PIPELINE :: LIVE RECORD & EXPORT",
+            f"Sessions: {args.sessions} x {args.windows}w | Origin: {args.source_origin}",
+        )
+    )
+    emitter.line(theme.kv("Sessions", f"{args.sessions} x {args.windows} windows ({args.sessions * args.windows} total)"))
+    emitter.line(theme.kv("Gap Between Sessions", f"{args.gap_secs}s"))
+    emitter.line(theme.kv("Source Origin", args.source_origin))
+    emitter.line(theme.kv("Binary", str(binary)))
+    emitter.line(theme.kv("Raw Output", str(args.out_dir)))
+    if args.export_pristine:
+        emitter.line(theme.kv("Pristine Pool", f"{args.pristine_dir} ({starting_pristine} windows)"))
+    emitter.line(theme.kv("Pipeline Stages", stages_desc))
+
     safe_env = verifier.build_safe_env()
+    run_t0 = time.monotonic()
+    sessions_completed = 0
+    raw_finalized = 0
+    total_observed = 0
+    total_exported = 0
+    total_skipped = 0
+    all_quarantined: list[dict[str, object]] = []
+    current_pristine = starting_pristine
+    run_status = "PASS"
+    run_error = ""
+
+    def _emit_summary() -> None:
+        emitter.line()
+        emitter.line(theme.section("PIPELINE RUN SUMMARY"))
+        badge = "PASS" if run_status == "PASS" else "FAIL"
+        emitter.line(theme.kv("Status", f"{theme.badge(badge)} {run_error}".rstrip()))
+        emitter.line(theme.kv("Total Elapsed", data_theme.format_duration(time.monotonic() - run_t0)))
+        emitter.line(theme.kv("Sessions Completed", f"{sessions_completed}/{args.sessions}"))
+        emitter.line(theme.kv("Raw Finalized", f"{raw_finalized} file(s) ({total_observed} observed windows)"))
+        if args.export_pristine:
+            emitter.line(
+                theme.kv(
+                    "Pristine Delta",
+                    f"exported={total_exported} skipped={total_skipped} quarantined={len(all_quarantined)}",
+                )
+            )
+            emitter.line(theme.kv("Pristine Pool Total", f"{current_pristine} windows"))
+        for q in all_quarantined:
+            emitter.event(
+                "WARN",
+                f"  excluded {q.get('capture', '')} w{int(q.get('window_index') or 0):02d} "
+                f"({q.get('slug', '')}): {q.get('reasons', [])}",
+            )
+
     try:
         for session_idx in range(1, args.sessions + 1):
             stamp = _utc_stamp()
             inprogress = _reserve_unique(args.out_dir, f"{stamp}_{args.windows}w", ".inprogress.jsonl")
+            color_args = ["--color", args.color] if args.color != "auto" else []
             cmd = [
                 str(binary),
+                *color_args,
                 "feeds",
                 "--discover",
                 "--windows",
@@ -105,18 +178,50 @@ def main(argv: list[str] | None = None) -> int:
                 "--jsonl",
                 str(inprogress),
             ]
-            print(f"[record-raw] session {session_idx}/{args.sessions}: {inprogress}")
+            emitter.line()
+            emitter.line(theme.divider())
+            emitter.line(
+                theme.bold_cyan(
+                    f"  SESSION {session_idx}/{args.sessions} :: {stamp} ({args.windows} windows)"
+                )
+            )
+            emitter.line(theme.section(f"STAGE 1/{total_stages} :: LIVE CAPTURE"))
+            emitter.event("LIVE", f"Recording into {inprogress}")
+
             t0 = time.monotonic()
             proc = subprocess.run(cmd, cwd=SCRIPTS_DIR.parent, env=safe_env, check=False)
             elapsed = time.monotonic() - t0
             if not inprogress.is_file() or inprogress.stat().st_size == 0:
                 if inprogress.exists():
                     inprogress.unlink()
+                emitter.event(
+                    "FAIL",
+                    f"Empty capture (rc={proc.returncode}, elapsed={data_theme.format_duration(elapsed)})",
+                )
                 print(f"[record-raw] ERROR: empty capture (rc={proc.returncode})", file=sys.stderr)
+                run_status = "FAIL"
+                run_error = f"session {session_idx} empty capture (rc={proc.returncode})"
+                _emit_summary()
                 return 1
 
-            meta = verifier.verify_capture_file(inprogress, binary=binary, cwd=SCRIPTS_DIR.parent)
+            cap_bytes = inprogress.stat().st_size
+            cap_badge = "PASS" if proc.returncode == 0 else "WARN"
+            emitter.event(
+                cap_badge,
+                f"Capture finished rc={proc.returncode} "
+                f"({data_theme.format_duration(elapsed)}, {data_theme.format_bytes(cap_bytes)})",
+            )
+
+            emitter.line()
+            emitter.line(theme.section(f"STAGE 2/{total_stages} :: RAW VERIFICATION"))
+            meta = verifier.verify_capture_file(
+                inprogress,
+                binary=binary,
+                cwd=SCRIPTS_DIR.parent,
+                progress_cb=verifier.make_verify_progress_handler(emitter),
+            )
             obs_w = max(1, int(meta["observed_windows"]))
+            total_observed += int(meta["observed_windows"])
             dur_label = _format_duration_compact(elapsed)
             clean_final = proc.returncode == 0 and meta["integrity_ok"]
             if clean_final:
@@ -125,10 +230,14 @@ def main(argv: list[str] | None = None) -> int:
                 meta["capture_id"] = final_path.stem
                 meta["filename"] = final_path.name
                 verifier.write_sidecar_atomic(final_path.with_suffix(".metadata.json"), meta)
-                print(f"[record-raw] finalized {final_path.name} (windows={obs_w})")
+                raw_finalized += 1
+                emitter.event(
+                    "PASS",
+                    f"Finalized {final_path.name} "
+                    f"(windows={obs_w}, size={data_theme.format_bytes(int(meta['byte_size']))})",
+                )
                 if args.export_pristine:
                     args.pristine_dir.mkdir(parents=True, exist_ok=True)
-                    manifest_path = args.pristine_dir / "manifest.json"
                     manifest = exporter.load_or_init_manifest(manifest_path)
                     res = exporter.export_capture(
                         final_path.stem,
@@ -139,10 +248,24 @@ def main(argv: list[str] | None = None) -> int:
                         quarantine_dir=args.quarantine_dir,
                         manifest=manifest,
                         binary=binary,
+                        progress_cb=exporter.make_export_progress_handler(
+                            emitter,
+                            stage_prefix_gate=f"STAGE 3/{total_stages} :: CLEAN GATE",
+                            stage_prefix_export=f"STAGE 4/{total_stages} :: PRISTINE EXPORT",
+                        ),
                     )
+                    total_exported += res["exported"]
+                    total_skipped += res["skipped_existing"]
+                    all_quarantined.extend(res["quarantined"])
                     if res["exported"] > 0:
                         exporter.write_manifest_atomic(manifest_path, manifest)
-                    print(f"[record-raw] exported to pristine: {res['exported']}")
+                        current_pristine = len(manifest["windows_by_slug"])
+                        emitter.event(
+                            "DONE",
+                            f"Manifest updated: {manifest_path} (total_pristine={current_pristine})",
+                        )
+                    else:
+                        current_pristine = len(manifest["windows_by_slug"])
             else:
                 args.quarantine_dir.mkdir(parents=True, exist_ok=True)
                 q_path = _reserve_unique(
@@ -152,14 +275,23 @@ def main(argv: list[str] | None = None) -> int:
                 meta["capture_id"] = q_path.stem
                 meta["filename"] = q_path.name
                 verifier.write_sidecar_atomic(q_path.with_suffix(".metadata.json"), meta)
-                print(f"[record-raw] quarantined {q_path.name}: {meta['issues']}")
+                emitter.event("FAIL", f"Quarantined {q_path.name}: {meta['issues']}")
+                run_status = "FAIL"
+                run_error = f"session {session_idx} quarantined ({q_path.name})"
+                _emit_summary()
                 return 1
 
+            sessions_completed += 1
             if session_idx < args.sessions and args.gap_secs > 0:
+                emitter.event(
+                    "WAIT",
+                    f"Cooldown before session {session_idx + 1}/{args.sessions}: {args.gap_secs}s",
+                )
                 time.sleep(args.gap_secs)
     finally:
         lock_path.unlink(missing_ok=True)
 
+    _emit_summary()
     return 0
 
 
