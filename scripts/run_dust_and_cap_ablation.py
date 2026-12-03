@@ -129,6 +129,7 @@ class ReplayTarget:
     slug: str
     utc_date: str
     path: Path
+    verified_winner: str | None = None
 
 
 @dataclass(frozen=True)
@@ -175,6 +176,7 @@ def load_pristine_targets(
     manifest = load_pristine_manifest(manifest_path)
     windows_by_slug = manifest.get("windows_by_slug", {})
     allowed_csv_slugs: set[str] | None = None
+    verified_winners: dict[str, str] = {}
     if verdict_csv_path is not None and verdict_csv_path.is_file():
         allowed_csv_slugs = set()
         with verdict_csv_path.open("r", encoding="utf-8", newline="") as fh:
@@ -183,7 +185,11 @@ def load_pristine_targets(
                     row.get("used_in_verdict", "").lower() == "true"
                     and row.get("utc_date") in allowed_dates
                 ):
-                    allowed_csv_slugs.add(row["market_slug"])
+                    slug = row["market_slug"]
+                    allowed_csv_slugs.add(slug)
+                    winner = row.get("winning_outcome", "").strip()
+                    if winner in ("Up", "Down"):
+                        verified_winners[slug] = winner
 
     pristine_dir = manifest_path.parent
     targets: list[ReplayTarget] = []
@@ -195,7 +201,14 @@ def load_pristine_targets(
             continue
         fpath = pristine_dir / str(entry["filename"])
         assert_path_allowed(fpath, utc_date)
-        targets.append(ReplayTarget(slug=slug, utc_date=utc_date, path=fpath))
+        targets.append(
+            ReplayTarget(
+                slug=slug,
+                utc_date=utc_date,
+                path=fpath,
+                verified_winner=verified_winners.get(slug),
+            )
+        )
     return targets
 
 
@@ -298,12 +311,33 @@ def parse_replay_windows(
     terminal_winner: str | None = None,
 ) -> list[WindowRecord]:
     records: list[WindowRecord] = []
+    buy_cost_micro = 0
+    sell_proceeds_micro = 0
     with jsonl_path.open("r", encoding="utf-8") as fh:
         for line in fh:
             obj = json.loads(line)
-            if obj.get("event") != "window_end":
+            ev = obj.get("event")
+            pl = obj.get("payload", {})
+            if ev == "fill":
+                notional = (
+                    int(pl.get("filled_shares_micro", 0)) * int(pl.get("price_micro", 0))
+                ) // 1_000_000
+                if str(pl.get("side", "BUY")).upper() == "BUY":
+                    buy_cost_micro += notional
+                else:
+                    sell_proceeds_micro += notional
                 continue
-            pl = obj["payload"]
+            if ev == "flatten":
+                notional = (
+                    int(pl.get("size_micro", 0)) * int(pl.get("price_micro", 0))
+                ) // 1_000_000
+                if str(pl.get("side", "")).upper() == "BUY":
+                    buy_cost_micro += notional
+                else:
+                    sell_proceeds_micro += notional
+                continue
+            if ev != "window_end":
+                continue
             complete = bool(pl.get("complete", False))
             realized = int(pl.get("realized_pnl_micro", 0))
             net = int(pl.get("net_pnl_micro", 0))
@@ -313,7 +347,11 @@ def parse_replay_windows(
                 settled_net = net
             else:
                 payout = q_up if terminal_winner == "Up" else q_dn
-                settled_net = realized + payout
+                total_merged = int(pl.get("total_pairs_merged_micro", 0))
+                fees = int(pl.get("fees_paid_micro", 0))
+                settled_net = total_merged + payout + sell_proceeds_micro - buy_cost_micro - fees
+            buy_cost_micro = 0
+            sell_proceeds_micro = 0
             merge_gain = int(pl.get("merge_gain_micro", 0))
             expiry_drag = max(0, merge_gain - settled_net)
             records.append(
@@ -497,7 +535,10 @@ def _run_one_target(
         raise RuntimeError(
             f"Replay failed ({arm} on {target.slug}): rc={res.returncode}\n{res.stderr[-800:]}"
         )
-    winner = infer_terminal_winner_from_capture(target.path) if infer_winner else None
+    winner = (
+        target.verified_winner
+        or (infer_terminal_winner_from_capture(target.path) if infer_winner else None)
+    )
     return target.slug, parse_replay_windows(jsonl_out, terminal_winner=winner)
 
 

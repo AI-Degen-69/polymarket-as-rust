@@ -161,3 +161,53 @@ def test_evaluate_stage2_verdict() -> None:
 
     assert mod.evaluate_stage2_verdict(ctrl, go_arm)["verdict"] == "GO"
     assert mod.evaluate_stage2_verdict(ctrl, nogo_arm)["verdict"] == "NO_GO"
+
+
+def test_parse_replay_windows_incomplete_deducts_cost_basis(tmp_path: Path) -> None:
+    jsonl = tmp_path / "incomplete.jsonl"
+    # Window 1: 10sh Up @ $0.40 ($4.00) + 10sh Dn @ $0.55 ($5.50) -> 10sh merged ($10, +$0.50),
+    # plus 5sh Up @ $0.60 ($3.00) unmerged, Up loses (Down wins) -> net = +$0.50 - $3.00 = -$2.50.
+    # Window 2: 5sh Dn @ $0.40 ($2.00) unmerged, Dn wins ($5.00 payout) -> net = +$3.00.
+    events = [
+        {"event": "fill", "payload": {"side": "BUY", "filled_shares_micro": 10_000_000, "price_micro": 400_000}},
+        {"event": "fill", "payload": {"side": "BUY", "filled_shares_micro": 10_000_000, "price_micro": 550_000}},
+        {"event": "fill", "payload": {"side": "BUY", "filled_shares_micro": 5_000_000, "price_micro": 600_000}},
+        {
+            "event": "window_end",
+            "payload": {
+                "market_slug": "w_loss",
+                "complete": False,
+                "realized_pnl_micro": 500_000,
+                "net_pnl_micro": 1_000_000,
+                "total_pairs_merged_micro": 10_000_000,
+                "residual_q_up_micro": 5_000_000,
+                "residual_q_dn_micro": 0,
+                "merge_gain_micro": 500_000,
+                "fees_paid_micro": 0,
+                "residual_dust_shares_micro": 0,
+                "residual_stranded_shares_micro": 5_000_000,
+            },
+        },
+        {"event": "fill", "payload": {"side": "BUY", "filled_shares_micro": 5_000_000, "price_micro": 400_000}},
+        {
+            "event": "window_end",
+            "payload": {
+                "market_slug": "w_win",
+                "complete": False,
+                "realized_pnl_micro": 0,
+                "net_pnl_micro": 500_000,
+                "total_pairs_merged_micro": 0,
+                "residual_q_up_micro": 0,
+                "residual_q_dn_micro": 5_000_000,
+                "merge_gain_micro": 0,
+                "fees_paid_micro": 0,
+                "residual_dust_shares_micro": 0,
+                "residual_stranded_shares_micro": 5_000_000,
+            },
+        },
+    ]
+    jsonl.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
+    recs = mod.parse_replay_windows(jsonl, terminal_winner="Down")
+    assert len(recs) == 2
+    assert recs[0].settled_net_pnl_micro == -2_500_000
+    assert recs[1].settled_net_pnl_micro == 3_000_000
