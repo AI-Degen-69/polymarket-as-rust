@@ -690,6 +690,14 @@ enum Commands {
         /// Replay-only entry toxicity gate mode (`admit` or `admit-cancel`).
         #[arg(long, value_enum, default_value_t = CliExpEntryToxicMode::Admit)]
         exp_entry_toxic_mode: CliExpEntryToxicMode,
+        /// Replay-only dust tolerance in micro-shares for treating near-flat inventory as flat
+        /// in the entry toxicity gate (`0` = strict equality; e.g. `1000000` = `< 1sh`).
+        #[arg(long, default_value_t = 0)]
+        exp_entry_toxic_flat_tol_micro: u64,
+        /// Replay-only maximum dollar notional in micro-USDC for fresh Leg-1 entries
+        /// (e.g. `8000000` = `$8.00`; real reducing hedges `>= 1sh` are exempt).
+        #[arg(long)]
+        exp_leg1_max_notional_micro: Option<u64>,
         /// Optional explicit candidate identifier shown in the run header (display only, e.g. `cand_b_admit_cancel`).
         #[arg(long, value_parser = parse_candidate_id)]
         candidate_id: Option<String>,
@@ -813,6 +821,8 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             exp_entry_toxic_spread_micro,
             exp_entry_toxic_flow_window_ms,
             exp_entry_toxic_mode,
+            exp_entry_toxic_flat_tol_micro,
+            exp_leg1_max_notional_micro,
             candidate_id,
             jsonl,
         } => lifecycle_cmd::run(LifecycleArgs {
@@ -849,6 +859,8 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             exp_entry_toxic_spread_micro,
             exp_entry_toxic_flow_window_ms,
             exp_entry_toxic_mode: exp_entry_toxic_mode.into(),
+            exp_entry_toxic_flat_tol_micro,
+            exp_leg1_max_notional_micro,
             candidate_id,
             jsonl: jsonl.unwrap_or_else(|| log_paths::default_feature_log_path("lifecycle")),
         }),

@@ -616,6 +616,8 @@ mod tests {
             exp_entry_toxic_spread_micro: exp_spread,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::AdmitCancel,
+            exp_entry_toxic_flat_tol_micro: 0,
+            exp_leg1_max_notional_micro: None,
             candidate_id: None,
             jsonl,
         }
