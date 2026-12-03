@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""Verify raw multi-window captures in data/raw/ and write sidecar metadata.
+
+Runs `poly-as feeds --replay`, checks JSONL line integrity and outer monotonic
+clocks, writes `<stem>.metadata.json` on success, or quarantines failures.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import data_guard as guard
+
+SENSITIVE_ENV_PREFIXES = (
+    "POLY_",
+    "POLYMARKET_",
+    "SIGNER_",
+    "CLOB_",
+    "RELAYER_",
+    "CHAINLINK_",
+    "NEX_",
+    "GAMMA_",
+    "AMOY_",
+    "PMDATA_",
+)
+
+
+def build_safe_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
+    """Return a copy of the environment stripped of sensitive credential prefixes."""
+    src = os.environ if base_env is None else base_env
+    return {
+        k: v
+        for k, v in src.items()
+        if not any(k.upper().startswith(prefix) for prefix in SENSITIVE_ENV_PREFIXES)
+    }
+
+
+def resolve_binary(explicit: Path | None = None) -> Path | None:
+    if explicit is not None:
+        return explicit if explicit.is_file() else None
+    repo_root = SCRIPTS_DIR.parent
+    for rel in (
+        "target/release/poly-as.exe",
+        "target/debug/poly-as.exe",
+        "target/release/poly-as",
+        "target/debug/poly-as",
+    ):
+        cand = repo_root / rel
+        if cand.is_file():
+            return cand
+    found = shutil.which("poly-as")
+    return Path(found) if found else None
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        while chunk := fh.read(1024 * 1024):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def verify_capture_file(
+    capture_path: Path,
+    *,
+    binary: Path | None,
+    feeds_replay_out: Path | None = None,
+    cwd: Path | None = None,
+) -> dict[str, Any]:
+    """Verify a raw capture file and return structured metadata."""
+    guard.assert_not_holdout(capture_path)
+    if not capture_path.is_file():
+        raise FileNotFoundError(f"Capture file does not exist: {capture_path}")
+
+    work_dir = cwd or SCRIPTS_DIR.parent
+    safe_env = build_safe_env()
+
+    feeds_replay_ok = True
+    feeds_replay_exit = 0
+    if binary is not None:
+        cmd = [str(binary), "feeds", "--replay", str(capture_path)]
+        if feeds_replay_out is not None:
+            feeds_replay_out.parent.mkdir(parents=True, exist_ok=True)
+            cmd.extend(["--replay-out", str(feeds_replay_out)])
+        proc = subprocess.run(
+            cmd,
+            cwd=work_dir,
+            env=safe_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        feeds_replay_exit = proc.returncode
+        feeds_replay_ok = proc.returncode == 0
+
+    event_counts: Counter[str] = Counter()
+    feeds_summary: dict[str, Any] | None = None
+    first_ts_ms: int | None = None
+    last_ts_ms: int | None = None
+    prev_mono_ns: int | None = None
+    outer_non_monotonic = 0
+    invalid_lines = 0
+
+    with capture_path.open("r", encoding="utf-8") as fh:
+        for raw_line in fh:
+            line = raw_line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+                ts_ms = int(rec["ts_unix_ms"])
+                mono_ns = int(rec["mono_ns"])
+                ev = str(rec["event"])
+            except (ValueError, KeyError, TypeError):
+                invalid_lines += 1
+                continue
+            event_counts[ev] += 1
+            if first_ts_ms is None:
+                first_ts_ms = ts_ms
+            last_ts_ms = ts_ms
+            if prev_mono_ns is not None and mono_ns < prev_mono_ns:
+                outer_non_monotonic += 1
+            prev_mono_ns = mono_ns
+            if ev == "feeds_summary":
+                feeds_summary = rec.get("payload") or {}
+
+    windows = list((feeds_summary or {}).get("windows") or [])
+    observed_windows = int((feeds_summary or {}).get("observed_windows") or len(windows))
+    completed_windows = int((feeds_summary or {}).get("completed_windows") or 0)
+    incomplete_windows = int((feeds_summary or {}).get("incomplete_windows") or 0)
+
+    issues: list[str] = []
+    if not feeds_replay_ok:
+        issues.append(f"feeds_replay_exit_{feeds_replay_exit}")
+    if invalid_lines > 0:
+        issues.append(f"invalid_lines_{invalid_lines}")
+    if outer_non_monotonic > 0:
+        issues.append(f"outer_non_monotonic_{outer_non_monotonic}")
+    if feeds_summary is None:
+        issues.append("missing_feeds_summary")
+    if observed_windows == 0:
+        issues.append("zero_observed_windows")
+
+    integrity_ok = len(issues) == 0
+    return {
+        "capture_id": capture_path.stem,
+        "filename": capture_path.name,
+        "byte_size": capture_path.stat().st_size,
+        "sha256": _sha256_file(capture_path),
+        "integrity_ok": integrity_ok,
+        "feeds_replay_ok": feeds_replay_ok,
+        "invalid_lines": invalid_lines,
+        "outer_non_monotonic": outer_non_monotonic,
+        "first_ts_ms": first_ts_ms,
+        "last_ts_ms": last_ts_ms,
+        "observed_windows": observed_windows,
+        "completed_windows": completed_windows,
+        "incomplete_windows": incomplete_windows,
+        "windows": windows,
+        "event_counts": dict(event_counts),
+        "issues": issues,
+    }
+
+
+def write_sidecar_atomic(meta_path: Path, metadata: dict[str, Any]) -> None:
+    tmp_path = meta_path.with_suffix(".json.tmp")
+    tmp_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp_path, meta_path)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Verify raw captures in data/raw/.")
+    group = ap.add_mutually_exclusive_group()
+    group.add_argument("--input", type=Path, help="Single raw capture .jsonl to verify.")
+    group.add_argument("--raw-dir", type=Path, default=Path("data/raw"), help="Directory of raw captures.")
+    ap.add_argument("--binary", type=Path, default=None, help="Path to poly-as binary.")
+    ap.add_argument("--quarantine-dir", type=Path, default=Path("data/quarantine"))
+    args = ap.parse_args(argv)
+
+    binary = resolve_binary(args.binary)
+    if args.input:
+        guard.assert_not_holdout(args.input)
+        targets = [args.input]
+    else:
+        if not args.raw_dir.is_dir():
+            print(f"[verify-raw] directory not found: {args.raw_dir}")
+            return 0
+        targets = sorted(
+            p
+            for p in args.raw_dir.glob("*.jsonl")
+            if not p.name.endswith(".inprogress.jsonl")
+        )
+
+    failures = 0
+    for cap_path in targets:
+        guard.assert_not_holdout(cap_path)
+        meta = verify_capture_file(cap_path, binary=binary)
+        if meta["integrity_ok"]:
+            write_sidecar_atomic(cap_path.with_suffix(".metadata.json"), meta)
+            print(
+                f"[verify-raw] OK {cap_path.name} "
+                f"(windows={meta['observed_windows']}, complete={meta['completed_windows']})"
+            )
+        else:
+            failures += 1
+            args.quarantine_dir.mkdir(parents=True, exist_ok=True)
+            q_file = args.quarantine_dir / cap_path.name
+            os.replace(cap_path, q_file)
+            write_sidecar_atomic(q_file.with_suffix(".metadata.json"), meta)
+            print(f"[verify-raw] QUARANTINED {cap_path.name}: {meta['issues']}")
+
+    return 1 if failures > 0 else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
