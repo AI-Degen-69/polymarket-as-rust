@@ -22,7 +22,7 @@ import tempfile
 import time
 from typing import Any
 
-from dev_dataset_guard import (
+from data_guard import (
     DEFAULT_MANIFEST_PATH,
     DatasetGuardError,
     load_dev_manifest,

@@ -72,9 +72,12 @@ def day_bootstrap_ci(
 
 
 def capture_date(capture: str) -> str:
-    """UTC date from a capture id such as 28-11_04-22-10Z_1h17m51s_15w."""
-    day_month = capture.split("_")[0]
-    day, month = day_month.split("-")
+    """UTC date from `28-11_04-22-10Z_...` or `2026-12-01_<slug>_1w`."""
+    date_part = capture.split("_")[0]
+    parts = date_part.split("-")
+    if len(parts) == 3 and len(parts[0]) == 4:
+        return f"{parts[1]}-{parts[2]}"
+    day, month = parts[0], parts[1]
     return f"{month}-{day}"
 
 

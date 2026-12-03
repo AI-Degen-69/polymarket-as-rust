@@ -12,7 +12,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from build_paired_dataset import build_dataset  # noqa: E402
+from exp_build_dataset import build_dataset
 
 CAPTURE = "29-11_12-21-34Z_1h18m27s_15w"
 

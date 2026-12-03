@@ -24,7 +24,7 @@ from collections import Counter, defaultdict, deque
 from pathlib import Path
 from typing import Any
 
-import dev_dataset_guard
+import data_guard as dev_dataset_guard
 
 SWEEP_SUBDIR = Path("logs") / "sweeps" / "26-11_07-55-07Z_1runs_21caps-241w"
 CAPTURES_SUBDIR = Path("logs") / "captures"

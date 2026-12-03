@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for `scripts/forward_test_pipeline.py`."""
+"""Unit tests for `scripts/exp_paired_replay.py`."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import forward_test_pipeline as ftp  # noqa: E402
+import exp_paired_replay as ftp
 
 
 def _sha256_bytes(data: bytes) -> str:
@@ -754,7 +754,7 @@ def test_experiment_identity_allows_only_allowlisted_tooling_drift_with_same_bin
         ftp.subprocess,
         "run",
         _mock_git_run(
-            ["scripts/forward_test_pipeline.py", "scripts/test_forward_test_pipeline.py"]
+            ["scripts/exp_paired_replay.py", "scripts/test_exp_paired_replay.py"]
         ),
     )
     reused = ftp.ensure_or_verify_experiment_identity(dirs, "exp-drift-v1", fake_bin, cwd=tmp_path)
@@ -766,7 +766,7 @@ def test_experiment_identity_allows_only_allowlisted_tooling_drift_with_same_bin
         monkeypatch.setattr(
             ftp.subprocess,
             "run",
-            _mock_git_run(["scripts/forward_test_pipeline.py", forbidden_file]),
+            _mock_git_run(["scripts/exp_paired_replay.py", forbidden_file]),
         )
         with pytest.raises(ftp.PipelineError, match="git_commit_sha"):
             ftp.ensure_or_verify_experiment_identity(dirs, "exp-drift-v1", fake_bin, cwd=tmp_path)
@@ -775,7 +775,7 @@ def test_experiment_identity_allows_only_allowlisted_tooling_drift_with_same_bin
     monkeypatch.setattr(
         ftp.subprocess,
         "run",
-        _mock_git_run(["scripts/forward_test_pipeline.py"], ancestor_rc=1),
+        _mock_git_run(["scripts/exp_paired_replay.py"], ancestor_rc=1),
     )
     with pytest.raises(ftp.PipelineError, match="git_commit_sha"):
         ftp.ensure_or_verify_experiment_identity(dirs, "exp-drift-v1", fake_bin, cwd=tmp_path)
@@ -784,7 +784,7 @@ def test_experiment_identity_allows_only_allowlisted_tooling_drift_with_same_bin
     monkeypatch.setattr(
         ftp.subprocess,
         "run",
-        _mock_git_run(["scripts/forward_test_pipeline.py"]),
+        _mock_git_run(["scripts/exp_paired_replay.py"]),
     )
     fake_bin.write_bytes(b"binary-v2")
     with pytest.raises(ftp.PipelineError, match="binary_sha256"):
@@ -886,14 +886,21 @@ def test_cmd_paired_replay_prints_stage_progress_and_forwards_stream_output(
 
         seen_kwargs: list[dict[str, Any]] = []
 
-        def _fake_replay(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[Any]:
-            seen_kwargs.append(kwargs)
+        def _fake_replay(
+            cmd: list[str],
+            *,
+            _seen: list[dict[str, Any]] = seen_kwargs,
+            _sha: str = input_sha,
+            _stream: bool = stream_flag,
+            **kwargs: Any,
+        ) -> subprocess.CompletedProcess[Any]:
+            _seen.append(kwargs)
             out_jsonl = Path(cmd[cmd.index("--jsonl") + 1])
             is_cand = "--exp-entry-toxic-mode" in cmd
             _write_valid_lifecycle_bundle(
                 out_jsonl.parent,
                 out_jsonl.stem,
-                input_sha=input_sha,
+                input_sha=_sha,
                 cand_settings=(
                     ftp.FROZEN_CANDIDATE_SETTINGS if is_cand else ftp.FROZEN_BASELINE_SETTINGS
                 ),
@@ -901,8 +908,8 @@ def test_cmd_paired_replay_prints_stage_progress_and_forwards_stream_output(
             return subprocess.CompletedProcess(
                 args=cmd,
                 returncode=0,
-                stdout=None if stream_flag else "",
-                stderr=None if stream_flag else "",
+                stdout=None if _stream else "",
+                stderr=None if _stream else "",
             )
 
         monkeypatch.setattr(ftp.subprocess, "run", _fake_replay)

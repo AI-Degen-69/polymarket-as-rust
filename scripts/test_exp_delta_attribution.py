@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from forward_delta_attribution import build_attribution  # noqa: E402
+from exp_delta_attribution import build_attribution
 
 
 def _row(capture: str, index: int, delta_usd: float, *, complete: bool = True) -> dict:
@@ -18,7 +18,7 @@ def _row(capture: str, index: int, delta_usd: float, *, complete: bool = True) -
         "window_index": index,
         "base_complete": complete,
         "cand_complete": complete,
-        "paired_realized_diff_micro": int(round(delta_usd * 1e6)),
+        "paired_realized_diff_micro": round(delta_usd * 1e6),
     }
 
 

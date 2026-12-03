@@ -33,7 +33,7 @@ param(
 
     [switch]$Quick,
 
-    [int]$MinWindows = 2,
+    [int]$MinWindows = 1,
 
     [string[]]$Gammas = @(),
 
@@ -1739,49 +1739,49 @@ Push-Location $repoRoot
 # checkout (e.g. a worktree script against the main repo's captures), fall back to the
 # caller's logs directory so -AllCaptures / -Latest / sweep output resolve where the data is.
 $logsRoot = Join-Path $repoRoot "logs"
-if (-not (Test-Path -LiteralPath (Join-Path $logsRoot "captures"))) {
-    $callerLogs = Join-Path $origPwd "logs"
-    if (Test-Path -LiteralPath (Join-Path $callerLogs "captures")) { $logsRoot = $callerLogs }
+$pristineDir = Join-Path (Join-Path $repoRoot "data") "pristine"
+if (-not (Test-Path -LiteralPath $pristineDir)) {
+    $callerPristine = Join-Path (Join-Path $origPwd "data") "pristine"
+    if (Test-Path -LiteralPath $callerPristine) {
+        $pristineDir = $callerPristine
+    } else {
+        $gitCommon = (& git -C $repoRoot rev-parse --path-format=absolute --git-common-dir 2>$null)
+        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($gitCommon)) {
+            $commonPristine = Join-Path (Join-Path (Split-Path $gitCommon.Trim() -Parent) "data") "pristine"
+            if (Test-Path -LiteralPath $commonPristine) { $pristineDir = $commonPristine }
+        }
+    }
 }
 try {
     if ($resolvedInputs.Count -eq 0) {
-        $capturesDir = Join-Path $logsRoot "captures"
-        if (-not (Test-Path -LiteralPath $capturesDir)) {
-            throw "Captures directory not found: $capturesDir (pass -InputPath or run poly-as feeds --discover)"
+        if (-not (Test-Path -LiteralPath $pristineDir)) {
+            throw "Pristine directory not found: $pristineDir (pass -InputPath or run scripts/data_export_pristine.py)"
         }
         if ($Quick -or $AllCaptures) {
-            # -Quick reuses the -AllCaptures pool but keeps only the two shortest captures,
-            # floored at 5 windows so the IS/OOS split stays meaningful (a trailing partial
-            # window emits no per-window result); -MinWindows still wins if it is stricter.
-            $selectMinWindows = if ($Quick) { [Math]::Max($MinWindows, 5) } else { $MinWindows }
-            $matchedFiles = @(Get-ChildItem -LiteralPath $capturesDir -Filter "*.jsonl" -File |
+            $matchedFiles = @(Get-ChildItem -LiteralPath $pristineDir -Filter "*.jsonl" -File |
                 Where-Object {
                     -not $_.Name.EndsWith(".inprogress.jsonl", [System.StringComparison]::OrdinalIgnoreCase) -and
                     $_.Name -match '_(\d+)w\.jsonl$' -and
-                    [int]$Matches[1] -ge $selectMinWindows
+                    [int]$Matches[1] -ge $MinWindows
                 } |
-                Sort-Object -Property LastWriteTimeUtc)
+                Sort-Object -Property Name, LastWriteTimeUtc)
             if ($Quick) {
-                # Re-sort the shortest pair into time order so the IS/OOS walk-forward stays chronological.
-                $matchedFiles = @($matchedFiles |
-                    Sort-Object -Property @{ Expression = { [int]($_.Name -replace '^.*_(\d+)w\.jsonl$', '$1') } }, LastWriteTimeUtc |
-                    Select-Object -First 2 |
-                    Sort-Object -Property LastWriteTimeUtc)
-                Write-Host ("⚡ [QUICK] Captures: {0}" -f (($matchedFiles | ForEach-Object { $_.Name }) -join ", "))
+                $matchedFiles = @($matchedFiles | Select-Object -First 10)
+                Write-Host ("⚡ [QUICK] Captures ({0}): {1}" -f $matchedFiles.Count, (($matchedFiles | ForEach-Object { $_.Name }) -join ", "))
             }
             if ($matchedFiles.Count -eq 0) {
-                throw "No finalized .jsonl captures matching _<N>w.jsonl with N >= $selectMinWindows found in $capturesDir"
+                throw "No finalized .jsonl captures matching _<N>w.jsonl with N >= $MinWindows found in $pristineDir"
             }
             foreach ($f in $matchedFiles) {
                 $resolvedInputs.Add($f.FullName)
             }
         } else {
-            $latestFile = Get-ChildItem -LiteralPath $capturesDir -Filter "*.jsonl" -File |
+            $latestFile = Get-ChildItem -LiteralPath $pristineDir -Filter "*.jsonl" -File |
                 Where-Object { -not $_.Name.EndsWith(".inprogress.jsonl", [System.StringComparison]::OrdinalIgnoreCase) } |
                 Sort-Object -Property LastWriteTimeUtc -Descending |
                 Select-Object -First 1
             if ($null -eq $latestFile) {
-                throw "No finalized .jsonl captures found in $capturesDir (pass -InputPath or run poly-as feeds --discover)"
+                throw "No finalized .jsonl captures found in $pristineDir (pass -InputPath or run scripts/data_export_pristine.py)"
             }
             $resolvedInputs.Add($latestFile.FullName)
         }

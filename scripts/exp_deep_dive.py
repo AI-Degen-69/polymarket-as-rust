@@ -90,7 +90,12 @@ def capture_parts(capture: str) -> tuple[int, int, int, int, int]:
 
 
 def capture_date(capture: str) -> str:
-    day, month = capture.split("_")[0].split("-")
+    """UTC date from `28-11_04-22-10Z_...` or `2026-12-01_<slug>_1w`."""
+    date_part = capture.split("_")[0]
+    parts = date_part.split("-")
+    if len(parts) == 3 and len(parts[0]) == 4:
+        return f"{parts[1]}-{parts[2]}"
+    day, month = parts[0], parts[1]
     return f"{month}-{day}"
 
 
@@ -124,7 +129,7 @@ def binomial_two_sided(wins: int, losses: int) -> float | None:
     if n == 0:
         return None
     tail = min(wins, losses)
-    p = sum(math.comb(n, k) for k in range(0, tail + 1)) / 2**n
+    p = sum(math.comb(n, k) for k in range(tail + 1)) / 2**n
     return min(1.0, 2 * p)
 
 
@@ -744,7 +749,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.html:
         template = Path(args.template) if args.template else Path(__file__).with_name(
-            "forward_deep_dive_template.html"
+            "exp_deep_dive_template.html"
         )
         html_out = Path(args.html)
         html_out.parent.mkdir(parents=True, exist_ok=True)

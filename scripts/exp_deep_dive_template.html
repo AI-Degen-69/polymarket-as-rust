@@ -87,7 +87,7 @@
   </div>
 
   <section class="reveal">
-    <h2>The sample is large in windows and small in information</h2>
+    <h2>Sample Scope &amp; Effective Size</h2>
     <p class="sub">One window is one 5-minute <code>btc-updown-5m</code> market on a recorded tape, replayed twice. Counted directly in the tables.</p>
     <div class="kv" id="sample-kv"></div>
     <div class="grid2" style="margin-top:22px">
@@ -106,7 +106,7 @@
   </section>
 
   <section class="reveal">
-    <h2>The average window is a coin that lands on its edge</h2>
+    <h2>Per-Window Delta Distribution</h2>
     <p class="sub">Paired realized PnL difference per window, in USD, and as a return on baseline fill notional. The return scale is the mean baseline notional over the usable windows, the same scale the verdict runner uses.</p>
     <div class="kv" id="effect-kv"></div>
     <div class="grid2" style="margin-top:22px">
@@ -133,7 +133,7 @@
   </section>
 
   <section class="reveal">
-    <h2>A handful of windows carry the whole difference</h2>
+    <h2>Top-Window Concentration</h2>
     <p class="sub">Removal tests. Each row recomputes the campaign after deleting the largest absolute differences.</p>
     <div class="card">
       <div id="chart-conc"></div>
@@ -155,7 +155,7 @@
   </section>
 
   <section class="reveal">
-    <h2>The ratios describe a thin edge with a fat tail</h2>
+    <h2>Risk &amp; Return Ratios</h2>
     <p class="sub">Financial ratios on the per-window series. None of these is annualized. The sample spans a few UTC dates, so an annualized figure would be invented.</p>
     <div class="card">
       <table id="ratios-table"></table>
@@ -163,8 +163,8 @@
     </div>
   </section>
 
-  <section class="reveal">
-    <h2>The gate suppresses a lot and cancels a little</h2>
+  <section class="reveal" id="entry-gate-section">
+    <h2>Entry Gate Activity</h2>
     <p class="sub">Candidate gate activity per window, plus fill and merge counts for both arms. Gate counts come from the paired window rows, not the raw event log.</p>
     <div class="kv" id="mech-kv"></div>
     <div class="grid2" style="margin-top:22px">
@@ -183,7 +183,7 @@
   </section>
 
   <section class="reveal">
-    <h2>Both arms end positive, the candidate slightly higher</h2>
+    <h2>Arm PnL Comparison</h2>
     <p class="sub">Absolute level, not the difference. The paired design removes tape differences, so this section describes the two arms on identical windows.</p>
     <div class="grid2">
       <div class="card">
@@ -202,7 +202,7 @@
   </section>
 
   <section class="reveal">
-    <h2>The gate only moves windows that trade</h2>
+    <h2>Active vs. Idle Windows</h2>
     <p class="sub">Segments of the same windows. Each bucket shows the mean paired difference per window inside it.</p>
     <div class="grid2">
       <div class="card">
@@ -220,7 +220,7 @@
   </section>
 
   <section class="reveal">
-    <h2>No single date makes the direction, and no date proves it</h2>
+    <h2>Per-Date Breakdown</h2>
     <p class="sub">Robustness checks. Leave-one-date-out removes every window on one date, then recomputes the total.</p>
     <div class="card">
       <div id="chart-loo"></div>
@@ -242,7 +242,7 @@
   </section>
 
   <section class="reveal">
-    <h2>What this report does not show</h2>
+    <h2>Limitations &amp; Scope</h2>
     <div class="card">
       <ul id="limits"></ul>
       <div class="src">scope statement</div>
@@ -532,6 +532,9 @@
     ].map(([a,b,cc])=>`<tr><td>${a}</td><td class="num">${b}</td><td>${cc}</td></tr>`).join('')
   }</tbody>`;
 
+  if (!m.gate || !m.gate.evaluations) {
+    $('entry-gate-section').style.display = 'none';
+  }
   $('mech-kv').innerHTML = kv([
     {k:'gate evaluations', v:num(m.gate.evaluations), m:'candidate arm'},
     {k:'activations', v:num(m.gate.activations), m:`${pct(m.gate.activation_rate_pct,2)} of evaluations`},
