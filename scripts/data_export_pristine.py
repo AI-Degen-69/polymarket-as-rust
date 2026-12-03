@@ -17,7 +17,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -28,6 +28,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import data_clean_gate as gate
 import data_guard as guard
+import data_theme
 
 WINDOW_SPAN_MS = 300_000
 BOOK_OR_DISCOVERY = {
@@ -310,9 +311,41 @@ def export_capture(
     manifest: dict[str, Any],
     binary: Path | None,
     dry_run: bool = False,
+    progress_cb: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     guard.assert_not_holdout(capture_path)
-    gate_rows = {r["window"]: r for r in gate.scan(capture_path, windows)}
+    total_bytes = capture_path.stat().st_size if capture_path.is_file() else 0
+    t_gate = time.monotonic()
+    if progress_cb is not None:
+        progress_cb(
+            {
+                "stage": "clean_gate",
+                "status": "start",
+                "capture": capture_id,
+                "window_count": len(windows),
+                "total_bytes": total_bytes,
+            }
+        )
+    scan_rows = gate.scan(
+        capture_path,
+        windows,
+        progress_cb=(
+            (
+                lambda b, t, n: progress_cb(
+                    {
+                        "stage": "clean_gate",
+                        "status": "progress",
+                        "bytes_read": b,
+                        "total_bytes": t,
+                        "lines": n,
+                    }
+                )
+            )
+            if progress_cb is not None
+            else None
+        ),
+    )
+    gate_rows = {r["window"]: r for r in scan_rows}
 
     target_windows: dict[str, dict[str, Any]] = {}
     skipped_existing: list[str] = []
@@ -336,6 +369,19 @@ def export_capture(
             skipped_existing.append(slug)
             continue
         target_windows[slug] = w
+
+    if progress_cb is not None:
+        progress_cb(
+            {
+                "stage": "clean_gate",
+                "status": "done",
+                "rows": scan_rows,
+                "passed": len(target_windows),
+                "skipped_existing": list(skipped_existing),
+                "excluded": list(quarantined),
+                "elapsed_s": time.monotonic() - t_gate,
+            }
+        )
 
     if not target_windows:
         return {
@@ -405,11 +451,41 @@ def export_capture(
             if handle is not None and not handle.closed:
                 handle.close()
 
+    t_slice = time.monotonic()
+    bytes_read = 0
+    lines_seen = 0
+    if progress_cb is not None:
+        progress_cb(
+            {
+                "stage": "slice",
+                "status": "start",
+                "window_count": n_win,
+                "total_bytes": total_bytes,
+            }
+        )
+
     try:
         for st in by_slug_state.values():
             st["fh"] = st["tmp_path"].open("wb")
         with capture_path.open("rb") as src_fh:
             for raw_line in src_fh:
+                if progress_cb is not None:
+                    bytes_read += len(raw_line)
+                    lines_seen += 1
+                    if lines_seen % 4096 == 0:
+                        progress_cb(
+                            {
+                                "stage": "slice",
+                                "status": "progress",
+                                "bytes_read": bytes_read,
+                                "total_bytes": total_bytes,
+                                "lines": lines_seen,
+                                "windows_anchored": sum(
+                                    1 for st in by_slug_state.values() if st["anchored"]
+                                ),
+                                "window_count": n_win,
+                            }
+                        )
                 if not raw_line.strip():
                     continue
                 env = json.loads(raw_line)
@@ -520,6 +596,16 @@ def export_capture(
     finally:
         _close_all()
 
+    if progress_cb is not None:
+        progress_cb(
+            {
+                "stage": "slice",
+                "status": "done",
+                "window_count": n_win,
+                "elapsed_s": time.monotonic() - t_slice,
+            }
+        )
+
     source_failures: list[str] = []
     if source_clock_drift_exceeded:
         source_failures.append("source_clock_drift_exceeded")
@@ -547,21 +633,51 @@ def export_capture(
         }
 
     exported_count = 0
-    for w in ordered_windows:
+    for idx, w in enumerate(ordered_windows, 1):
         slug = w["slug"]
         st = by_slug_state[slug]
         tmp_path = st["tmp_path"]
         final_path = st["final_path"]
+        t_win = time.monotonic()
+        if progress_cb is not None:
+            progress_cb(
+                {
+                    "stage": "verify_window",
+                    "status": "start",
+                    "index": idx,
+                    "total": n_win,
+                    "window_index": w["window_index"],
+                    "slug": slug,
+                }
+            )
         if not st["anchored"]:
             tmp_path.unlink(missing_ok=True)
+            reasons = ["missing_market_discovered"]
             quarantined.append(
                 {
                     "capture": capture_id,
                     "window_index": w["window_index"],
                     "slug": slug,
-                    "reasons": ["missing_market_discovered"],
+                    "reasons": reasons,
                 }
             )
+            if progress_cb is not None:
+                progress_cb(
+                    {
+                        "stage": "verify_window",
+                        "status": "done",
+                        "index": idx,
+                        "total": n_win,
+                        "window_index": w["window_index"],
+                        "slug": slug,
+                        "filename": final_path.name,
+                        "ok": False,
+                        "reasons": reasons,
+                        "byte_size": 0,
+                        "sha256": "",
+                        "elapsed_s": time.monotonic() - t_win,
+                    }
+                )
             continue
 
         ok, reasons, gate_row = _verify_exported_file(tmp_path, w, binary)
@@ -577,17 +693,36 @@ def export_capture(
                     "reasons": reasons,
                 }
             )
+            if progress_cb is not None:
+                progress_cb(
+                    {
+                        "stage": "verify_window",
+                        "status": "done",
+                        "index": idx,
+                        "total": n_win,
+                        "window_index": w["window_index"],
+                        "slug": slug,
+                        "filename": q_path.name,
+                        "ok": False,
+                        "reasons": reasons,
+                        "byte_size": q_path.stat().st_size if q_path.is_file() else 0,
+                        "sha256": "",
+                        "elapsed_s": time.monotonic() - t_win,
+                    }
+                )
             continue
 
         os.replace(tmp_path, final_path)
+        byte_size = final_path.stat().st_size
+        sha256_hex = _sha256_file(final_path)
         manifest["windows_by_slug"][slug] = {
             "slug": slug,
             "filename": final_path.name,
             "utc_date": st["utc_date"],
             "start_ts_ms": w["start_ts_ms"],
             "expiry_ts_ms": w["expiry_ts_ms"],
-            "byte_size": final_path.stat().st_size,
-            "sha256": _sha256_file(final_path),
+            "byte_size": byte_size,
+            "sha256": sha256_hex,
             "source_capture_id": capture_id,
             "source_window_index": w["window_index"],
             "source_origin": source_origin,
@@ -604,6 +739,23 @@ def export_capture(
             "exported_utc": exported_utc,
         }
         exported_count += 1
+        if progress_cb is not None:
+            progress_cb(
+                {
+                    "stage": "verify_window",
+                    "status": "done",
+                    "index": idx,
+                    "total": n_win,
+                    "window_index": w["window_index"],
+                    "slug": slug,
+                    "filename": final_path.name,
+                    "ok": True,
+                    "reasons": [],
+                    "byte_size": byte_size,
+                    "sha256": sha256_hex,
+                    "elapsed_s": time.monotonic() - t_win,
+                }
+            )
 
     return {
         "capture": capture_id,
@@ -611,6 +763,110 @@ def export_capture(
         "skipped_existing": len(skipped_existing),
         "quarantined": quarantined,
     }
+
+
+def make_export_progress_handler(
+    emitter: data_theme.StreamEmitter,
+    *,
+    stage_prefix_gate: str = "STAGE 1/2 :: CLEAN GATE",
+    stage_prefix_export: str = "STAGE 2/2 :: PRISTINE EXPORT",
+) -> Callable[[dict[str, Any]], None]:
+    """Build a themed progress callback for `export_capture`."""
+    trackers: dict[str, data_theme.ByteProgressTracker] = {}
+
+    def _on_progress(ev: dict[str, Any]) -> None:
+        stage = ev.get("stage")
+        status = ev.get("status")
+        if stage == "clean_gate":
+            total = int(ev.get("total_bytes") or 0)
+            if status == "start":
+                emitter.line()
+                emitter.line(emitter.theme.section(stage_prefix_gate))
+                trackers["clean_gate"] = data_theme.ByteProgressTracker(total)
+                emitter.event(
+                    "GATE",
+                    f"Scanning {ev.get('window_count', 0)} windows in "
+                    f"{ev.get('capture', '')} ({data_theme.format_bytes(total)})",
+                )
+            elif status == "progress":
+                tracker = trackers.setdefault("clean_gate", data_theme.ByteProgressTracker(total))
+                bytes_read = int(ev.get("bytes_read") or 0)
+                if tracker.should_emit(bytes_read):
+                    emitter.progress_line(
+                        "GateScan",
+                        bytes_read,
+                        total,
+                        detail=f"{data_theme.format_bytes(bytes_read)} / "
+                        f"{data_theme.format_bytes(total)} "
+                        f"({int(ev.get('lines') or 0):,} lines)",
+                        elapsed_s=tracker.elapsed(),
+                    )
+            elif status == "done":
+                rows = list(ev.get("rows") or [])
+                skipped = set(ev.get("skipped_existing") or [])
+                data_theme.render_clean_gate_rows(emitter, rows, skipped_slugs=skipped)
+                elapsed = data_theme.format_duration(float(ev.get("elapsed_s") or 0.0))
+                excluded = list(ev.get("excluded") or [])
+                badge = "PASS" if not excluded else "WARN"
+                emitter.event(
+                    badge,
+                    f"Clean gate: eligible={ev.get('passed', 0)} "
+                    f"skipped={len(skipped)} excluded={len(excluded)} ({elapsed})",
+                )
+        elif stage == "slice":
+            total = int(ev.get("total_bytes") or 0)
+            if status == "start":
+                emitter.line()
+                emitter.line(emitter.theme.section(stage_prefix_export))
+                trackers["slice"] = data_theme.ByteProgressTracker(total)
+                emitter.event(
+                    "INFO",
+                    f"Step 1/2: Slicing {ev.get('window_count', 0)} window(s) "
+                    f"from {data_theme.format_bytes(total)}",
+                )
+            elif status == "progress":
+                tracker = trackers.setdefault("slice", data_theme.ByteProgressTracker(total))
+                bytes_read = int(ev.get("bytes_read") or 0)
+                if tracker.should_emit(bytes_read):
+                    emitter.progress_line(
+                        "Slice",
+                        bytes_read,
+                        total,
+                        detail=f"anchored={ev.get('windows_anchored', 0)}/{ev.get('window_count', 0)} "
+                        f"| {data_theme.format_bytes(bytes_read)} / {data_theme.format_bytes(total)}",
+                        elapsed_s=tracker.elapsed(),
+                    )
+            elif status == "done":
+                elapsed = data_theme.format_duration(float(ev.get("elapsed_s") or 0.0))
+                emitter.event(
+                    "PASS",
+                    f"Sliced {ev.get('window_count', 0)} candidate window(s) ({elapsed})",
+                )
+                emitter.event("INFO", "Step 2/2: Verifying & promoting 1w pristine files")
+        elif stage == "verify_window":
+            if status == "done":
+                idx = int(ev.get("index") or 0)
+                total = int(ev.get("total") or 0)
+                wi = int(ev.get("window_index") or 0)
+                filename = str(ev.get("filename") or "")
+                elapsed = data_theme.format_duration(float(ev.get("elapsed_s") or 0.0))
+                if ev.get("ok"):
+                    size_txt = data_theme.format_bytes(int(ev.get("byte_size") or 0))
+                    sha_short = str(ev.get("sha256") or "")[:12]
+                    emitter.event(
+                        "PASS",
+                        f"[{idx}/{total}] w{wi:02d} -> {filename} "
+                        f"({size_txt}, sha256={sha_short}..., {elapsed})",
+                    )
+                else:
+                    reasons = ", ".join(ev.get("reasons") or [])
+                    emitter.event(
+                        "FAIL",
+                        f"[{idx}/{total}] w{wi:02d} ({ev.get('slug', '')}) "
+                        f"quarantined: {reasons} ({elapsed})",
+                    )
+
+    return _on_progress
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -624,17 +880,25 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--binary", type=Path, default=None, help="Path to poly-as binary.")
     ap.add_argument("--workers", type=int, default=1, help="Reserved worker count.")
     ap.add_argument("--dry-run", action="store_true", help="Scan without writing files.")
+    ap.add_argument(
+        "--color",
+        choices=("auto", "always", "never"),
+        default="auto",
+        help="Color and Unicode output mode.",
+    )
     args = ap.parse_args(argv)
+
+    theme = data_theme.Theme.from_choice(args.color)
+    emitter = data_theme.StreamEmitter(theme)
 
     binary = resolve_poly_as_binary(args.binary)
     if args.binary is not None and binary is None:
-        print(f"[export] ERROR: poly-as binary not found: {args.binary}", file=sys.stderr)
+        emitter.event("ERROR", f"poly-as binary not found: {args.binary}")
         return 1
     if not args.dry_run and binary is None:
-        print(
-            "[export] ERROR: poly-as binary not found; "
-            "cannot verify exported files with feeds --replay",
-            file=sys.stderr,
+        emitter.event(
+            "ERROR",
+            "poly-as binary not found; cannot verify exported files with feeds --replay",
         )
         return 1
     if not args.dry_run:
@@ -649,9 +913,18 @@ def main(argv: list[str] | None = None) -> int:
     else:
         captures = _discover_capture_files(args.source_dir)
 
+    mode_label = "DRY-RUN" if args.dry_run else "EXPORT"
+    emitter.line(
+        theme.banner(
+            f"POLY-AS PRISTINE {mode_label}",
+            f"Origin: {args.source_origin} | Captures: {len(captures)} | Pristine: {args.pristine_dir}",
+        )
+    )
+
     total_exported = 0
     total_skipped = 0
     all_quarantined: list[dict[str, Any]] = []
+    progress_cb = make_export_progress_handler(emitter)
 
     for cap_id, cap_path, windows in captures:
         res = export_capture(
@@ -664,22 +937,36 @@ def main(argv: list[str] | None = None) -> int:
             manifest=manifest,
             binary=binary,
             dry_run=args.dry_run,
+            progress_cb=progress_cb,
         )
         total_exported += res["exported"]
         total_skipped += res["skipped_existing"]
         all_quarantined.extend(res["quarantined"])
         if not args.dry_run and res["exported"] > 0:
             write_manifest_atomic(manifest_path, manifest)
-        print(
+            emitter.event(
+                "DONE",
+                f"Manifest updated: {manifest_path} (total_pristine={len(manifest['windows_by_slug'])})",
+            )
+        emitter.event(
+            "INFO",
             f"[export] {cap_id}: exported={res['exported']} "
-            f"skipped={res['skipped_existing']} quarantined={len(res['quarantined'])}"
+            f"skipped={res['skipped_existing']} quarantined={len(res['quarantined'])}",
         )
         for q in res["quarantined"]:
-            print(f"[export]   quarantined w{q['window_index']} ({q['slug']}): {q['reasons']}")
+            emitter.event(
+                "WARN",
+                f"  excluded w{q['window_index']:02d} ({q['slug']}): {q['reasons']}",
+            )
 
-    print(
-        f"[export] DONE: exported={total_exported} skipped={total_skipped} "
-        f"quarantined={len(all_quarantined)} total_pristine={len(manifest['windows_by_slug'])}"
+    emitter.line()
+    emitter.line(theme.section("EXPORT SUMMARY"))
+    emitter.line(
+        theme.kv(
+            "Result",
+            f"exported={total_exported} skipped={total_skipped} "
+            f"quarantined={len(all_quarantined)} total_pristine={len(manifest['windows_by_slug'])}",
+        )
     )
     return 0
 

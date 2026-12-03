@@ -14,7 +14,9 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import data_guard as guard
+import data_theme
 
 SENSITIVE_ENV_PREFIXES = (
     "POLY_",
@@ -65,11 +68,23 @@ def resolve_binary(explicit: Path | None = None) -> Path | None:
     return Path(found) if found else None
 
 
-def _sha256_file(path: Path) -> str:
+def _sha256_file(
+    path: Path, *, progress_cb: Callable[[int, int], None] | None = None
+) -> str:
     h = hashlib.sha256()
+    total_bytes = path.stat().st_size if progress_cb is not None else 0
+    bytes_read = 0
+    chunk_idx = 0
     with path.open("rb") as fh:
         while chunk := fh.read(1024 * 1024):
             h.update(chunk)
+            if progress_cb is not None:
+                bytes_read += len(chunk)
+                chunk_idx += 1
+                if chunk_idx % 8 == 0:
+                    progress_cb(bytes_read, total_bytes)
+    if progress_cb is not None:
+        progress_cb(total_bytes, total_bytes)
     return h.hexdigest()
 
 
@@ -79,6 +94,7 @@ def verify_capture_file(
     binary: Path | None,
     feeds_replay_out: Path | None = None,
     cwd: Path | None = None,
+    progress_cb: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Verify a raw capture file and return structured metadata."""
     guard.assert_not_holdout(capture_path)
@@ -100,6 +116,9 @@ def verify_capture_file(
             resolved_out = feeds_replay_out.resolve()
             resolved_out.parent.mkdir(parents=True, exist_ok=True)
             cmd.extend(["--replay-out", str(resolved_out)])
+        if progress_cb is not None:
+            progress_cb({"step": "replay", "status": "start", "capture": capture_path.name})
+        t_replay = time.monotonic()
         proc = subprocess.run(
             cmd,
             cwd=work_dir,
@@ -112,6 +131,16 @@ def verify_capture_file(
         )
         feeds_replay_exit = proc.returncode
         feeds_replay_ok = proc.returncode == 0
+        if progress_cb is not None:
+            progress_cb(
+                {
+                    "step": "replay",
+                    "status": "done",
+                    "ok": feeds_replay_ok,
+                    "exit_code": feeds_replay_exit,
+                    "elapsed_s": time.monotonic() - t_replay,
+                }
+            )
 
     event_counts: Counter[str] = Counter()
     feeds_summary: dict[str, Any] | None = None
@@ -126,8 +155,28 @@ def verify_capture_file(
     ring_overflow_events = 0
     malformed_summary = False
 
+    total_bytes = capture_path.stat().st_size
+    bytes_read = 0
+    lines_seen = 0
+    t_scan = time.monotonic()
+    if progress_cb is not None:
+        progress_cb({"step": "scan", "status": "start", "total_bytes": total_bytes})
+
     with capture_path.open("rb") as fh:
         for raw_line in fh:
+            if progress_cb is not None:
+                bytes_read += len(raw_line)
+                lines_seen += 1
+                if lines_seen % 4096 == 0:
+                    progress_cb(
+                        {
+                            "step": "scan",
+                            "status": "progress",
+                            "bytes_read": bytes_read,
+                            "total_bytes": total_bytes,
+                            "lines": lines_seen,
+                        }
+                    )
             try:
                 line = raw_line.decode("utf-8").strip()
             except UnicodeDecodeError:
@@ -227,11 +276,50 @@ def verify_capture_file(
         )
 
     integrity_ok = len(issues) == 0
+    if progress_cb is not None:
+        progress_cb(
+            {
+                "step": "scan",
+                "status": "done",
+                "bytes_read": total_bytes,
+                "total_bytes": total_bytes,
+                "lines": lines_seen,
+                "observed_windows": observed_windows,
+                "completed_windows": completed_windows,
+                "invalid_lines": invalid_lines,
+                "outer_non_monotonic": outer_non_monotonic,
+                "elapsed_s": time.monotonic() - t_scan,
+            }
+        )
+        progress_cb({"step": "sha256", "status": "start", "total_bytes": total_bytes})
+    t_sha = time.monotonic()
+    digest = _sha256_file(
+        capture_path,
+        progress_cb=(
+            (
+                lambda b, t: progress_cb(
+                    {"step": "sha256", "status": "progress", "bytes_read": b, "total_bytes": t}
+                )
+            )
+            if progress_cb is not None
+            else None
+        ),
+    )
+    if progress_cb is not None:
+        progress_cb(
+            {
+                "step": "sha256",
+                "status": "done",
+                "sha256": digest,
+                "byte_size": total_bytes,
+                "elapsed_s": time.monotonic() - t_sha,
+            }
+        )
     return {
         "capture_id": capture_path.stem,
         "filename": capture_path.name,
-        "byte_size": capture_path.stat().st_size,
-        "sha256": _sha256_file(capture_path),
+        "byte_size": total_bytes,
+        "sha256": digest,
         "integrity_ok": integrity_ok,
         "feeds_replay_ok": feeds_replay_ok,
         "invalid_lines": invalid_lines,
@@ -268,6 +356,63 @@ def _reserve_unique_quarantine(quarantine_dir: Path, filename: str) -> Path:
     raise RuntimeError(f"Exhausted quarantine suffixes for {filename}")
 
 
+def make_verify_progress_handler(emitter: data_theme.StreamEmitter) -> Callable[[dict[str, Any]], None]:
+    """Build a themed progress callback for `verify_capture_file`."""
+    trackers: dict[str, data_theme.ByteProgressTracker] = {}
+
+    def _on_progress(ev: dict[str, Any]) -> None:
+        step = ev.get("step")
+        status = ev.get("status")
+        if step == "replay":
+            if status == "start":
+                emitter.event("INFO", f"Step 1/3: Replay parity check ({ev.get('capture', '')})")
+            elif status == "done":
+                ok = bool(ev.get("ok"))
+                badge = "PASS" if ok else "FAIL"
+                elapsed = data_theme.format_duration(float(ev.get("elapsed_s") or 0.0))
+                emitter.event(
+                    badge,
+                    f"Replay parity exit={ev.get('exit_code')} ({elapsed})",
+                )
+        elif step in ("scan", "sha256"):
+            total = int(ev.get("total_bytes") or 0)
+            label = "Step 2/3" if step == "scan" else "Step 3/3"
+            desc = "JSONL scan" if step == "scan" else "SHA-256"
+            if status == "start":
+                trackers[step] = data_theme.ByteProgressTracker(total)
+                emitter.event("INFO", f"{label}: {desc} ({data_theme.format_bytes(total)})")
+            elif status == "progress":
+                tracker = trackers.setdefault(step, data_theme.ByteProgressTracker(total))
+                bytes_read = int(ev.get("bytes_read") or 0)
+                if tracker.should_emit(bytes_read):
+                    detail = f"{data_theme.format_bytes(bytes_read)} / {data_theme.format_bytes(total)}"
+                    if step == "scan":
+                        detail += f" ({int(ev.get('lines') or 0):,} lines)"
+                    emitter.progress_line(
+                        desc,
+                        bytes_read,
+                        total,
+                        detail=detail,
+                        elapsed_s=tracker.elapsed(),
+                    )
+            elif status == "done":
+                elapsed = data_theme.format_duration(float(ev.get("elapsed_s") or 0.0))
+                if step == "scan":
+                    emitter.event(
+                        "PASS",
+                        f"Scan complete: {int(ev.get('lines') or 0):,} lines, "
+                        f"windows={ev.get('observed_windows')} "
+                        f"(complete={ev.get('completed_windows')}), "
+                        f"invalid={ev.get('invalid_lines')}, "
+                        f"non_mono={ev.get('outer_non_monotonic')} ({elapsed})",
+                    )
+                else:
+                    digest = str(ev.get("sha256") or "")[:12]
+                    emitter.event("PASS", f"SHA-256 {digest}... ({elapsed})")
+
+    return _on_progress
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Verify raw captures in data/raw/.")
     group = ap.add_mutually_exclusive_group()
@@ -275,6 +420,12 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--raw-dir", type=Path, default=Path("data/raw"), help="Directory of raw captures.")
     ap.add_argument("--binary", type=Path, default=None, help="Path to poly-as binary.")
     ap.add_argument("--quarantine-dir", type=Path, default=Path("data/quarantine"))
+    ap.add_argument(
+        "--color",
+        choices=("auto", "always", "never"),
+        default="auto",
+        help="Color and Unicode output mode.",
+    )
     args = ap.parse_args(argv)
     if args.input is not None:
         args.input = args.input.resolve()
@@ -300,15 +451,22 @@ def main(argv: list[str] | None = None) -> int:
             if not p.name.endswith(".inprogress.jsonl")
         )
 
+    theme = data_theme.Theme.from_choice(args.color)
+    emitter = data_theme.StreamEmitter(theme)
+    emitter.line(emitter.theme.banner("POLY-AS RAW VERIFY", f"Target: {args.input or args.raw_dir}"))
+
     failures = 0
-    for cap_path in targets:
+    progress_cb = make_verify_progress_handler(emitter)
+    for idx, cap_path in enumerate(targets, 1):
         guard.assert_not_holdout(cap_path)
-        meta = verify_capture_file(cap_path, binary=binary)
+        emitter.line(emitter.theme.section(f"CAPTURE {idx}/{len(targets)} :: {cap_path.name}"))
+        meta = verify_capture_file(cap_path, binary=binary, progress_cb=progress_cb)
         if meta["integrity_ok"]:
             write_sidecar_atomic(cap_path.with_suffix(".metadata.json"), meta)
-            print(
+            emitter.event(
+                "PASS",
                 f"[verify-raw] OK {cap_path.name} "
-                f"(windows={meta['observed_windows']}, complete={meta['completed_windows']})"
+                f"(windows={meta['observed_windows']}, complete={meta['completed_windows']})",
             )
         else:
             failures += 1
@@ -316,7 +474,7 @@ def main(argv: list[str] | None = None) -> int:
             q_file = _reserve_unique_quarantine(args.quarantine_dir, cap_path.name)
             os.replace(cap_path, q_file)
             write_sidecar_atomic(q_file.with_suffix(".metadata.json"), meta)
-            print(f"[verify-raw] QUARANTINED {cap_path.name}: {meta['issues']}")
+            emitter.event("FAIL", f"[verify-raw] QUARANTINED {cap_path.name}: {meta['issues']}")
 
     return 1 if failures > 0 else 0
 
