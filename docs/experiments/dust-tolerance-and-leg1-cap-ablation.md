@@ -1,8 +1,9 @@
 # Experiment Spec: Dust Tolerance (`|q| < 1sh`) + `$8` Leg-1 Notional Cap Ablation
 
-**Status:** Pre-registered experiment specification (Replay-only; `DEFAULTS.json` unchanged).  
+**Status:** Completed — Stage 1 `NO_GO` (`0/3` arms passed all 5 gates; Stage 2 OOS & Holdout untouched; `DEFAULTS.json` unchanged).  
 **Baseline:** `cand_b_admit_cancel` (`--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel`).  
-**Visual Explainer:** [dust-tolerance-and-leg1-cap-experiment.html](../explanations/dust-tolerance-and-leg1-cap-experiment.html)
+**Visual Explainer:** [dust-tolerance-and-leg1-cap-experiment.html](../explanations/dust-tolerance-and-leg1-cap-experiment.html)  
+**Visual Results Report:** [dust-tolerance-and-leg1-cap-results.html](../explanations/dust-tolerance-and-leg1-cap-results.html)
 
 ---
 
@@ -73,3 +74,22 @@ rtk python scripts/run_dust_and_cap_ablation.py --stage stage1-all
 # Stage 2 single-shot OOS (ONLY if a Stage-1 arm passes all 5 gates)
 rtk python scripts/run_dust_and_cap_ablation.py --stage stage2-dec01-02 --arm <winning_arm> --confirm-single-shot
 ```
+
+---
+
+## 6. Stage 1 Results (`Nov 28–30` 276w + `Dev-21` 241w)
+
+**Run ID:** `20261203_175958Z_stage1-all` (`target/release/poly-as.exe`, 8 workers, `DEFAULTS.json` unchanged).  
+**Accounting Audit Note:** Pristine 1-window captures slice ~100 ms before `expiry_ts_ms`, so `256/276` Nov windows emitted `complete=false`. `scripts/run_dust_and_cap_ablation.py` was fixed to compute exact conservation-of-cash terminal settlement (`total_pairs_merged_micro + winning_payout + sell_proceeds - buy_cost - fees`) for incomplete windows, restoring `267/276` (`96.7%`) parity with `docs/forward-verdict-512w/windows_paired.csv` within `$0.005` (`worst_window = -$12.3938` exact).
+
+| Arm | Nov Net | `dNet` Nov | `t-stat` | Merge Gain | Stranded Loss (`>=5sh`) | Worst Win | `dNet` Dev-21 | Stage 1 Decision |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| `arm0_control` | `+$15.06` | `$0.00` | `0.64` | `$59.01` (`100.0%`) | `-$30.61` (`6w`) | `-$12.39` | `$0.00` | — |
+| `arm_a_dust_1sh` | `-$0.46` | `-$15.52` | `-0.02` | `$44.77` (`75.9%`) | `-$30.61` (`6w`) | `-$12.39` | `+$3.74` | `NO_GO` |
+| `arm_b_cap_8usd` | `+$18.65` | `+$3.59` | `0.93` | `$53.82` (`91.2%`) | `-$24.21` (`6w`) | `-$7.43` | `-$8.65` | `NO_GO` |
+| `arm_ab_combined` | `+$5.73` | `-$9.33` | `0.29` | `$44.00` (`74.6%`) | `-$24.21` (`6w`) | `-$7.43` | `-$5.36` | `NO_GO` |
+
+### Key Conclusions & Firewall Status
+- **Dust Tolerance (`< 1sh`) failed decisively:** Rescued `0/6` stranded windows (fatal fills occurred at narrow spreads `<= 2c`) while cutting Nov Merge Gain to `75.9%` (`-$15.52` dNet, `Trim-2 = -$16.05`).
+- **`$8.00` Leg-1 Cap cut tail risk cleanly on `Nov 28–30`, but failed Gate 1 & `Dev-21`:** Reduced worst window by `40%` (`-$12.39 -> -$7.43`), cut stranded loss by `+$6.40` (`-$30.61 -> -$24.21`), and kept `91.2%` Merge Gain, but missed Gate 1 (`+$3.59 < +$5.00` on Nov; `-$8.65` on `Dev-21` where `> $0.40` entries were profitable) and Gate 2 (`Trim-2 = -$3.04`).
+- **Stage 2 & Holdout Preserved:** Because `0/3` arms passed all 5 Stage-1 gates, Stage 2 (`Dec 01–02`, `225w`) was **not** executed; `Dec 01–02`, `Dec 03+`, and `data/holdout-sealed/` remain untouched.
