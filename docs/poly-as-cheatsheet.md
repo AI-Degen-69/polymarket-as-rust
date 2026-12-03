@@ -26,6 +26,7 @@ Non-secret engine and simulation defaults come from root [`DEFAULTS.json`](../DE
 |---|---|
 | Sanity-check the environment | `poly-as doctor` |
 | Capture live feed data (record) | `poly-as feeds --discover --windows 2` |
+| Record, verify, clean & export pristine | `python -u scripts/data_record_raw.py --export-pristine` |
 | Replay recorded data | `poly-as feeds --replay data/pristine/<file>.jsonl` |
 | Watch math-engine ticks | `poly-as trace --source replay --input <file>.jsonl` |
 | Compare configs / performance sweep | `pwsh -File scripts/sweep-params.ps1` (see below) |
@@ -234,6 +235,39 @@ Defaults shown match [`DEFAULTS.json`](../DEFAULTS.json), [`.env.example`](../.e
 | `--tier1-hedge-trigger-price <p\|off\|none>` | `off` | Opposing-ask trigger in `(0.0, 1.0)` unlocking Tier-1/Tier-2 passive 1:1 deficit override (requires `--cap-tier1-hedge true`) |
 | `--entry-open-delay-secs <u64>` | `15` | Seconds after epoch open during which fresh Leg-1 entries are skipped (`0` disables) |
 | `--entry-cutoff-secs <u64\|off\|none>` | `120` | Elapsed seconds after epoch open at which fresh Leg-1 entries stop (`1..=300` or `off`) |
+
+---
+
+## Data pipeline (`raw` → `pristine`)
+
+Run all commands below from the repository root (`C:\Users\Tiger\projects\ai-trading\polymarket-as-rust`).
+
+```powershell
+# 1 session (12 windows = 1h): live capture -> raw verify -> clean gate -> pristine export
+python -u scripts/data_record_raw.py --export-pristine
+
+# Multi-session (e.g. 2 sessions = 24w, or 6 sessions = 72w) with 15s gap
+python -u scripts/data_record_raw.py --windows 12 --sessions 2 --gap-secs 15 --export-pristine --source-origin live-workload-20261203
+
+# Manual stage & maintenance commands
+python -u scripts/data_verify_raw.py
+python -u scripts/data_clean_gate.py --input data/raw/<capture>.jsonl --verbose
+python -u scripts/data_export_pristine.py --capture data/raw/<capture>.jsonl [--dry-run]
+python scripts/data_guard.py --verify-pristine
+python scripts/data_inventory.py
+```
+
+**4-stage flow:** `1. Live Capture` (`data/raw/*.inprogress.jsonl`) → `2. Raw Verify` (`poly-as feeds --replay`, line/monotonicity scan, SHA-256 sidecar) → `3. Clean Gate` (300s edge/gap/health checks, explicit exclusion reasons) → `4. Pristine Export` (1-window `<YYYY-MM-DD>_<slug>_1w.jsonl` files + atomic `data/pristine/manifest.json`). `data/holdout-sealed/` is hard-blocked by `data_guard.py`.
+
+| Flag (`data_record_raw.py`) | Default | Notes |
+|---|---|---|
+| `--windows N` | `12` | 5-minute windows per session |
+| `--sessions N` | `1` | Sequential sessions per run |
+| `--gap-secs N` | `0` | Cooldown seconds between sessions |
+| `--export-pristine` | `false` | Enables Stages 3–4 (Clean Gate + Pristine Export) |
+| `--source-origin STR` | `live-record-raw` | Origin tag recorded in `data/pristine/manifest.json` |
+| `--binary PATH` | auto | Auto-resolves `target/release/poly-as.exe` first |
+| `--color auto\|always\|never` | `auto` | Themed ANSI + Unicode output (respects `NO_COLOR`; use `always` when piping) |
 
 ---
 
