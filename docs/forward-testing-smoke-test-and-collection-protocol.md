@@ -28,7 +28,7 @@ All commands were verified directly against `target/debug/poly-as.exe --help`, `
 
 ```powershell
 .\target\debug\poly-as.exe feeds --replay <raw_capture.jsonl> --replay-out <feeds_replay.jsonl>
-$env:PYTHONDONTWRITEBYTECODE="1"; python -B scripts/forward_test_pipeline.py verify-capture --experiment-id <experiment_id> --input <raw_capture.jsonl>
+$env:PYTHONDONTWRITEBYTECODE="1"; python -B scripts/data_verify_raw.py --input <raw_capture.jsonl>
 ```
 
 4. **Running Lifecycle in Replay mode (`--source replay`):**
@@ -59,7 +59,7 @@ $env:PYTHONDONTWRITEBYTECODE="1"; python -B scripts/forward_test_pipeline.py ver
 7. **Comparing paired run manifests & deterministic repeat:**
 
 ```powershell
-$env:PYTHONDONTWRITEBYTECODE="1"; python -B scripts/forward_test_pipeline.py paired-replay --experiment-id <experiment_id> --capture <raw_capture.jsonl> --repeat-baseline
+$env:PYTHONDONTWRITEBYTECODE="1"; python -B scripts/exp_paired_replay.py paired-replay --experiment-id <experiment_id> --capture <raw_capture.jsonl> --repeat-baseline
 ```
 
 8. **Verifying finalization and accounting integrity:**
