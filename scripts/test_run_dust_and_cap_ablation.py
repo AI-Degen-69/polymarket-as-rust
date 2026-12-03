@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Unit tests for scripts/run_dust_and_cap_ablation.py."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import run_dust_and_cap_ablation as mod
+
+
+def _win(
+    slug: str,
+    net: int,
+    merge: int = 200_000,
+    stranded: int = 0,
+    dust: int = 100_000,
+    fees: int = 0,
+    mo1s: float = -1.0,
+) -> mod.WindowRecord:
+    return mod.WindowRecord(
+        market_slug=slug,
+        net_pnl_micro=net,
+        realized_pnl_micro=net,
+        settled_net_pnl_micro=net,
+        merge_gain_micro=merge,
+        fees_paid_micro=fees,
+        residual_dust_shares_micro=dust,
+        residual_stranded_shares_micro=stranded,
+        expiry_drag_micro=max(0, merge - net),
+        markout_1s_bps=mo1s,
+        markout_1s_samples=10,
+        complete=True,
+    )
+
+
+def test_build_replay_command_arm_flags(tmp_path: Path) -> None:
+    cmd = mod.build_replay_command(
+        Path("poly-as.exe"),
+        Path("cap.jsonl"),
+        tmp_path / "out.jsonl",
+        "arm_ab_combined",
+    )
+    assert "--exp-entry-toxic-flat-tol-micro" in cmd
+    assert "1000000" in cmd
+    assert "--exp-leg1-max-notional-micro" in cmd
+    assert "8000000" in cmd
+
+
+def test_firewall_rejects_sealed_and_holdout_and_boundary_leak(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="holdout"):
+        mod.assert_path_allowed(Path("data/holdout-sealed/cap.jsonl"))
+    with pytest.raises(ValueError, match="2026-12-03"):
+        mod.assert_path_allowed(Path("data/pristine/a.jsonl"), "2026-12-03")
+
+    manifest_path = tmp_path / "manifest.json"
+    def _entry(slug: str, utc_date: str) -> dict[str, object]:
+        return {
+            "slug": slug,
+            "filename": f"{utc_date}_{slug}_1w.jsonl",
+            "utc_date": utc_date,
+            "start_ts_ms": 1_796_000_000_000,
+            "expiry_ts_ms": 1_796_000_300_000,
+            "byte_size": 1024,
+            "sha256": "a" * 64,
+            "source_capture_id": "28-11_04-22-10Z_1h17m51s_15w",
+            "source_window_index": 1,
+            "source_origin": "forward-campaign-fwd-20261128-cand_b_v1",
+            "exported_utc": "2026-12-03T00:00:00Z",
+            "gate": {
+                "span_ms": 300_000,
+                "head_ms": 200,
+                "tail_ms": 100,
+                "max_line_gap_ms": 400,
+                "max_book_silence_ms": 2000,
+                "out_of_order": 0,
+                "partial_lines": 0,
+                "warn": [],
+            },
+        }
+
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "updated_utc": "2026-12-03T00:00:00Z",
+                "window_count": 3,
+                "windows_by_slug": {
+                    "btc-updown-5m-1796000000": _entry("btc-updown-5m-1796000000", "2026-11-30"),
+                    "btc-updown-5m-1796000300": _entry("btc-updown-5m-1796000300", "2026-12-01"),
+                    "btc-updown-5m-1796000600": _entry("btc-updown-5m-1796000600", "2026-12-03"),
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    csv_path = tmp_path / "windows_paired.csv"
+    csv_path.write_text(
+        "market_slug,utc_date,used_in_verdict\n"
+        "btc-updown-5m-1796000000,2026-11-30,true\n"
+        "btc-updown-5m-1796000300,2026-11-30,true\n",
+        encoding="utf-8",
+    )
+    targets = mod.load_pristine_targets(mod.NOV_DATES, manifest_path, csv_path)
+    assert [t.slug for t in targets] == ["btc-updown-5m-1796000000"]
+
+    with pytest.raises(SystemExit):
+        mod.main(["--stage", "stage2-dec01-02", "--arm", "arm_b_cap_8usd"])
+
+
+def test_evaluate_stage1_arm_gates() -> None:
+    nov_ctrl = [
+        _win("w1", -12_000_000, stranded=20_000_000),
+        _win("w2", -5_000_000, stranded=15_000_000),
+        _win("w3", 3_000_000),
+        _win("w4", 3_000_000),
+    ]
+    nov_good = [
+        _win("w1", -7_000_000, stranded=12_000_000),
+        _win("w2", -2_000_000, stranded=0),
+        _win("w3", 3_500_000),
+        _win("w4", 3_500_000),
+    ]
+    dev_ctrl = [_win("d1", 1_000_000), _win("d2", 1_000_000)]
+    dev_good = [_win("d1", 1_200_000), _win("d2", 1_000_000)]
+
+    res_pass = mod.evaluate_stage1_arm(nov_ctrl, nov_good, dev_ctrl, dev_good)
+    assert res_pass["decision"] == "ADVANCE_TO_OOS"
+    assert all(res_pass["gates"].values())
+
+    # Merge drop below 90% must fail gate 3.
+    nov_low_merge = [
+        _win("w1", -7_000_000, merge=100_000, stranded=12_000_000),
+        _win("w2", -2_000_000, merge=100_000, stranded=0),
+        _win("w3", 3_500_000, merge=100_000),
+        _win("w4", 3_500_000, merge=100_000),
+    ]
+    res_fail_merge = mod.evaluate_stage1_arm(nov_ctrl, nov_low_merge, dev_ctrl, dev_good)
+    assert res_fail_merge["decision"] == "NO_GO"
+    assert not res_fail_merge["gates"]["gate3_merge_retention_ge_90pct"]
+
+    # Dev regression must fail gate 1.
+    res_fail_dev = mod.evaluate_stage1_arm(
+        nov_ctrl, nov_good, dev_ctrl, [_win("d1", 500_000), _win("d2", 500_000)]
+    )
+    assert res_fail_dev["decision"] == "NO_GO"
+    assert not res_fail_dev["gates"]["gate1_net_improvement"]
+
+
+def test_evaluate_stage2_verdict() -> None:
+    ctrl = [_win("o1", -6_000_000), _win("o2", 4_000_000), _win("o3", 3_000_000)]
+    go_arm = [_win("o1", -3_000_000), _win("o2", 4_500_000), _win("o3", 3_500_000)]
+    nogo_arm = [_win("o1", -8_000_000), _win("o2", 4_000_000), _win("o3", 3_000_000)]
+
+    assert mod.evaluate_stage2_verdict(ctrl, go_arm)["verdict"] == "GO"
+    assert mod.evaluate_stage2_verdict(ctrl, nogo_arm)["verdict"] == "NO_GO"
