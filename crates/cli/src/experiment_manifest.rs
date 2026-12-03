@@ -131,10 +131,16 @@ pub(crate) struct CandidateSettingsManifest {
     pub(crate) mode: Option<String>,
     pub(crate) spread_threshold_micro: Option<u64>,
     pub(crate) flow_window_ms: u64,
+    #[serde(default)]
+    pub(crate) flat_tol_micro: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) leg1_max_notional_micro: Option<u64>,
 }
 
 impl CandidateSettingsManifest {
     pub(crate) fn from_args(args: &LifecycleArgs) -> Self {
+        let flat_tol_micro = args.exp_entry_toxic_flat_tol_micro;
+        let leg1_max_notional_micro = args.exp_leg1_max_notional_micro;
         match args.exp_entry_toxic_spread_micro {
             Some(threshold) => Self {
                 enabled: true,
@@ -147,12 +153,16 @@ impl CandidateSettingsManifest {
                 ),
                 spread_threshold_micro: Some(threshold),
                 flow_window_ms: args.exp_entry_toxic_flow_window_ms,
+                flat_tol_micro,
+                leg1_max_notional_micro,
             },
             None => Self {
-                enabled: false,
+                enabled: leg1_max_notional_micro.is_some(),
                 mode: None,
                 spread_threshold_micro: None,
                 flow_window_ms: args.exp_entry_toxic_flow_window_ms,
+                flat_tol_micro,
+                leg1_max_notional_micro,
             },
         }
     }
@@ -365,13 +375,19 @@ pub(crate) fn build_run_manifest(
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "session".to_string());
     let candidate = CandidateSettingsManifest::from_args(ctx.args);
-    let label = if candidate.enabled {
-        candidate.mode.as_deref().unwrap_or("cand")
+    let mut label = if candidate.enabled {
+        candidate.mode.as_deref().unwrap_or("cand").to_string()
     } else {
-        "baseline"
+        "baseline".to_string()
     };
+    if candidate.flat_tol_micro > 0 {
+        label.push_str(&format!("-tol{}", candidate.flat_tol_micro));
+    }
+    if let Some(cap) = candidate.leg1_max_notional_micro {
+        label.push_str(&format!("-cap{cap}"));
+    }
     let short_strat: String = strategy_config_sha256.chars().take(12).collect();
-    let experiment_id = format!("{}-{}-{stem}-{short_strat}", ctx.runtime_mode, label);
+    let experiment_id = format!("{}-{label}-{stem}-{short_strat}", ctx.runtime_mode);
 
     Ok(ExperimentRunManifest {
         schema_version: MANIFEST_SCHEMA_VERSION,
@@ -696,6 +712,42 @@ mod tests {
             Some("cand_b_admit_cancel")
         );
         assert!(manifest.experiment_id.contains("admit-cancel"));
+    }
+
+    #[test]
+    fn manifest_records_ablation_controls_and_distinguishes_experiment_ids() {
+        let jsonl_path = temp_path("ablation_ctrl", "jsonl");
+        let cfg = EngineConfig::from_lookup(|_| Ok(None)).unwrap();
+
+        let base_args = sample_args(jsonl_path.clone(), Some(30_000));
+        let mut ab_args = sample_args(jsonl_path, Some(30_000));
+        ab_args.exp_entry_toxic_flat_tol_micro = 1_000_000;
+        ab_args.exp_leg1_max_notional_micro = Some(8_000_000);
+
+        let build_for = |args: &LifecycleArgs| {
+            build_run_manifest(&ManifestBuildContext {
+                runtime_mode: "replay",
+                dataset_or_session_id: "cap_01",
+                input_capture_path: None,
+                feed_health_policy: "organic",
+                fee_schedule: FeeSchedule::btc_5m_default(),
+                taker_delay_ms: 50,
+                cfg: &cfg,
+                args,
+            })
+            .unwrap()
+        };
+        let m_base = build_for(&base_args);
+        let m_ab = build_for(&ab_args);
+
+        assert_eq!(m_ab.candidate_settings.flat_tol_micro, 1_000_000);
+        assert_eq!(
+            m_ab.candidate_settings.leg1_max_notional_micro,
+            Some(8_000_000)
+        );
+        assert_ne!(m_base.experiment_id, m_ab.experiment_id);
+        assert!(m_ab.experiment_id.contains("tol1000000"));
+        assert!(m_ab.experiment_id.contains("cap8000000"));
     }
 
     #[test]

@@ -27,7 +27,7 @@ All arms run via `poly-as lifecycle --source replay` with `POLY_*` and engine ov
 | Arm | Extra CLI Flags (on top of `--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel`) | Hypothesis Tested |
 | :--- | :--- | :--- |
 | `arm0_control` | *(none)* | Frozen `cand_b_admit_cancel` baseline |
-| `arm_a_dust_1sh` | `--exp-entry-toxic-flat-tol-micro 1000000` | Treating `|q_up - q_dn| < 1.0sh` as flat keeps `cand_b` active after `0.01sh` dust |
+| `arm_a_dust_1sh` | `--exp-entry-toxic-flat-tol-micro 1000000` | Treating `\|q_up - q_dn\| < 1.0sh` as flat keeps `cand_b` active after `0.01sh` dust |
 | `arm_b_cap_8usd` | `--exp-leg1-max-notional-micro 8000000` | Capping fresh Leg-1 entries (and non-hedge `< 1sh` opposite entries) at `$8.00` cuts tail blowups while keeping `20sh` at `<= $0.40` and leaving real Leg-2 hedges (`>= 1sh`) uncapped |
 | `arm_ab_combined` | `--exp-entry-toxic-flat-tol-micro 1000000 --exp-leg1-max-notional-micro 8000000` | Tests additivity vs interaction between both fixes |
 

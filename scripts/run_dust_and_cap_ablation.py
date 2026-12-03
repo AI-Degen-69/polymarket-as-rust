@@ -177,7 +177,9 @@ def load_pristine_targets(
     windows_by_slug = manifest.get("windows_by_slug", {})
     allowed_csv_slugs: set[str] | None = None
     verified_winners: dict[str, str] = {}
-    if verdict_csv_path is not None and verdict_csv_path.is_file():
+    if verdict_csv_path is not None:
+        if not verdict_csv_path.is_file():
+            raise FileNotFoundError(f"Verdict CSV not found: {verdict_csv_path}")
         allowed_csv_slugs = set()
         with verdict_csv_path.open("r", encoding="utf-8", newline="") as fh:
             for row in csv.DictReader(fh):
@@ -298,11 +300,17 @@ def infer_terminal_winner_from_capture(capture_path: Path) -> str | None:
                 elif out == "Down":
                     last_dn = mid
     if last_up is not None and last_dn is not None:
-        return "Up" if last_up >= last_dn else "Down"
+        if last_up == last_dn:
+            return None
+        return "Up" if last_up > last_dn else "Down"
     if last_up is not None:
-        return "Up" if last_up >= 500_000 else "Down"
+        if last_up == 500_000:
+            return None
+        return "Up" if last_up > 500_000 else "Down"
     if last_dn is not None:
-        return "Down" if last_dn >= 500_000 else "Up"
+        if last_dn == 500_000:
+            return None
+        return "Down" if last_dn > 500_000 else "Up"
     return None
 
 
@@ -508,7 +516,7 @@ def evaluate_stage2_verdict(
     elif dnet >= 0 and sd_reduction >= 0.10:
         verdict = "HOLD"
     else:
-        verdict = "HOLD"
+        verdict = "NO_GO"
 
     return {
         "verdict": verdict,
@@ -535,10 +543,11 @@ def _run_one_target(
         raise RuntimeError(
             f"Replay failed ({arm} on {target.slug}): rc={res.returncode}\n{res.stderr[-800:]}"
         )
-    winner = (
-        target.verified_winner
-        or (infer_terminal_winner_from_capture(target.path) if infer_winner else None)
-    )
+    winner = target.verified_winner
+    if winner is None and infer_winner:
+        winner = infer_terminal_winner_from_capture(target.path)
+        if winner is None:
+            raise ValueError(f"Could not infer unambiguous terminal winner for {target.slug}")
     return target.slug, parse_replay_windows(jsonl_out, terminal_winner=winner)
 
 

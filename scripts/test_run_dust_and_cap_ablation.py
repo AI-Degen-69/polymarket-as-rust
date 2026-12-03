@@ -161,6 +161,31 @@ def test_evaluate_stage2_verdict() -> None:
 
     assert mod.evaluate_stage2_verdict(ctrl, go_arm)["verdict"] == "GO"
     assert mod.evaluate_stage2_verdict(ctrl, nogo_arm)["verdict"] == "NO_GO"
+    # Small positive dNet without t-stat improvement or >=10% SD reduction -> NO_GO.
+    flat_arm = [_win("o1", -6_000_000), _win("o2", 4_000_000), _win("o3", 3_000_000)]
+    assert mod.evaluate_stage2_verdict(ctrl, flat_arm)["verdict"] == "NO_GO"
+    # dNet >= 0 with >=10% SD reduction and lower t-stat -> HOLD.
+    hold_ctrl = [_win("o1", -10_000_000), _win("o2", 10_000_000), _win("o3", 3_000_000)]
+    hold_arm = [_win("o1", -4_000_000), _win("o2", 4_000_000), _win("o3", 3_000_000)]
+    assert mod.evaluate_stage2_verdict(hold_ctrl, hold_arm)["verdict"] == "HOLD"
+
+
+def test_missing_verdict_csv_and_tie_winner_fail_closed(tmp_path: Path) -> None:
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps({"schema_version": 1, "updated_utc": "2026-12-03T00:00:00Z", "window_count": 0, "windows_by_slug": {}}),
+        encoding="utf-8",
+    )
+    with pytest.raises(FileNotFoundError, match="Verdict CSV not found"):
+        mod.load_pristine_targets(mod.NOV_DATES, manifest, tmp_path / "missing.csv")
+
+    tie_cap = tmp_path / "tie.jsonl"
+    tie_cap.write_text(
+        json.dumps({"event": "poly_bba", "payload": {"outcome": "Up", "best_bid": 490_000, "best_ask": 510_000}}) + "\n"
+        + json.dumps({"event": "poly_bba", "payload": {"outcome": "Down", "best_bid": 490_000, "best_ask": 510_000}}) + "\n",
+        encoding="utf-8",
+    )
+    assert mod.infer_terminal_winner_from_capture(tie_cap) is None
 
 
 def test_parse_replay_windows_incomplete_deducts_cost_basis(tmp_path: Path) -> None:

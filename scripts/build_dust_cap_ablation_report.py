@@ -549,7 +549,7 @@ def render_results_html(
         ("gate2_trim2_positive", "Gate 2: Trim-2 dNet > $0.00"),
         ("gate3_merge_retention_ge_90pct", "Gate 3: Merge Gain >= 90%"),
         ("gate4_tail_and_stranded", "Gate 4: Worst, Stranded & Drag <= Ctrl"),
-        ("gate5_execution_hygiene", "Gate 5: Fees=0, MO1s>=-5bps, Dust<=+10%"),
+        ("gate5_execution_hygiene", "Gate 5: Fees=0, dMO1s>=-5bps vs ctrl, Dust<=+10%"),
     ]
     gate_rows_html = ""
     for gk, glabel in gate_names:
@@ -644,12 +644,20 @@ def render_results_html(
           </div>
           {s2_chart}
         </section>"""
-    else:
+    elif not passing_arms:
         stage2_html = """
         <section class="card">
           <h2><span>8. Stage 2 Single-Shot OOS (Dec 01–02)</span><span class="pill p-lock">Firewall Intact</span></h2>
           <div class="banner-nogo">
             <strong>Stage 2 Not Executed:</strong> Zero Stage-1 arms passed all 5 pre-registered gates. Per the data firewall protocol, <code>Dec 01–02</code> (225w), <code>Dec 03+</code>, and <code>data/holdout-sealed/</code> remain untouched.
+          </div>
+        </section>"""
+    else:
+        stage2_html = """
+        <section class="card">
+          <h2><span>8. Stage 2 Single-Shot OOS (Dec 01–02)</span><span class="pill p-warn">Results Not Supplied</span></h2>
+          <div class="banner-hold">
+            <strong>Stage 2 Results Not Supplied:</strong> <code>--stage2-dir</code> was omitted when generating this report.
           </div>
         </section>"""
 
@@ -787,8 +795,8 @@ def render_results_html(
       </div>
       <div class="sub">
         <h3>Key Experimental Conclusions</h3>
-        <p><strong>1. Dust Tolerance (&lt;1sh) fails decisively:</strong> It rescued 0 of 6 stranded windows (fatal fills happened at spread &le; 2c) while cutting Nov Merge Gain to 75.9% (-$15.52 dNet).</p>
-        <p><strong>2. $8 Leg-1 Cap cuts tail risk cleanly on Nov 28–30:</strong> Worst window improved 40% (-$12.39 &rarr; -$7.43), stranded loss dropped $6.40 (-$30.61 &rarr; -$24.21), Merge Gain stayed 91.2%, and t-stat rose (2.91 &rarr; 3.29), but dNet (+$3.59) missed Gate 1 (+$5.00) and Dev-21 fell -$8.65 because &gt;$0.40 entries were profitable there.</p>
+        <p><strong>1. Dust Tolerance (&lt;1sh) fails decisively:</strong> It rescued 0 of {nov_sum['arm0_control']['stranded_count']} stranded windows (fatal fills happened at spread &le; 2c) while cutting Nov Merge Gain to {s1_summary['arm_a_dust_1sh']['merge_ratio']*100:.1f}% ({d_a_nov:+.2f} dNet).</p>
+        <p><strong>2. $8 Leg-1 Cap cuts tail risk cleanly on Nov 28–30:</strong> Worst window improved from {fmt_usd(nov_sum['arm0_control']['worst_window_micro'])} to {fmt_usd(nov_sum['arm_b_cap_8usd']['worst_window_micro'])}, stranded loss improved from {fmt_usd(nov_sum['arm0_control']['stranded_loss_micro'])} to {fmt_usd(nov_sum['arm_b_cap_8usd']['stranded_loss_micro'])}, Merge Gain stayed {s1_summary['arm_b_cap_8usd']['merge_ratio']*100:.1f}%, and t-stat moved {nov_sum['arm0_control']['t_stat']:.2f} &rarr; {nov_sum['arm_b_cap_8usd']['t_stat']:.2f}, but dNet ({d_b_nov:+.2f}) missed Gate 1 (+$5.00) and Dev-21 moved {d_b_dev:+.2f} because &gt;$0.40 entries were profitable there.</p>
       </div>
     </div>
     <div class="sub">

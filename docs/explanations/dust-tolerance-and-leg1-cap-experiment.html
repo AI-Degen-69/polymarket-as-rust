@@ -637,19 +637,19 @@
     <div class="controls-grid">
       <div class="control-box">
         <div class="control-label">
-          <span>תקרת נושיונל לרגל 1</span>
+          <span id="capSliderLabel">תקרת נושיונל לרגל 1</span>
           <span class="mono c-em" id="capValLabel">$8.00</span>
         </div>
-        <input id="capSlider" type="range" min="5" max="13" step="1" value="8" />
+        <input id="capSlider" type="range" min="5" max="13" step="1" value="8" aria-labelledby="capSliderLabel" />
         <div class="readout-n"><span class="mono">$13</span> = ללא תקרה מעשית (<span class="mono">20sh</span> קבוע)</div>
       </div>
 
       <div class="control-box">
         <div class="control-label">
-          <span>מחיר כניסה נבדק</span>
+          <span id="priceSliderLabel">מחיר כניסה נבדק</span>
           <span class="mono c-bl" id="priceValLabel">$0.62</span>
         </div>
-        <input id="priceSlider" type="range" min="20" max="65" step="1" value="62" />
+        <input id="priceSlider" type="range" min="20" max="65" step="1" value="62" aria-labelledby="priceSliderLabel" />
         <div class="readout-n">טווח בדיקה: <span class="mono">$0.20</span> עד <span class="mono">$0.65</span></div>
       </div>
 
@@ -793,7 +793,7 @@
       </div>
       <div class="chk-item">
         <strong>4. חיתוך זנב ותקועים:</strong>
-        <span class="mono">worst_window &ge; -$12.39</span>, הפסד התקועים יורד, ו-<span class="mono">ExpiryDrag</span> יורד.
+        <span class="mono">worst_window &ge; -$12.39</span>, הפסד התקועים לא מחמיר, ו-<span class="mono">ExpiryDrag</span> לא מחמיר.
       </div>
       <div class="chk-item" style="grid-column: 1 / -1;">
         <strong>5. היגיינת ביצוע:</strong>

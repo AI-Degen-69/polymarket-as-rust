@@ -73,7 +73,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; ba
     <div class="audit-box" style="margin-top:12px;">
       <strong>Data Integrity &amp; Accounting Audit:</strong> Pristine 1-window captures slice ~100ms before <code>expiry_ts_ms</code>, so 256/276 Nov windows emitted <code>complete=false</code>. We caught and fixed a cost-basis omission in <code>parse_replay_windows</code> so terminal settlement uses exact conservation-of-cash (<code>merged_pairs + winning_payout + sell_proceeds - buy_cost - fees</code>). Under exact settlement, 267/276 (96.7%) control windows match <code>windows_paired.csv</code> within $0.005, and <code>worst_window = -$12.3938</code> matches exactly.
     </div>
-    <p class="c-mu" style="margin:10px 0 0;font-size:0.84rem;">Generated 2026-12-03 18:54 UTC | Stage 1 dir: <code>20261203_175958Z_stage1-all</code></p>
+    <p class="c-mu" style="margin:10px 0 0;font-size:0.84rem;">Generated 2026-12-03 21:27 UTC | Stage 1 dir: <code>20261203_175958Z_stage1-all</code></p>
   </header>
 
   <section class="kpi-grid">
@@ -100,7 +100,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; ba
     <h2><span>2. Pre-Registered 5-Gate Scorecard</span><span class="pill p-lock">Decision Matrix</span></h2>
     <table>
       <thead><tr><th>Gate Criterion</th><th>Arm A (Dust)</th><th>Arm B ($8 Cap)</th><th>Arm AB (Both)</th></tr></thead>
-      <tbody><tr><td>Gate 1: dNet &gt;= +$5.00 Nov &amp; &gt;= $0.00 Dev</td><td class='gate-fail'>FAIL</td><td class='gate-fail'>FAIL</td><td class='gate-fail'>FAIL</td></tr><tr><td>Gate 2: Trim-2 dNet &gt; $0.00</td><td class='gate-fail'>FAIL</td><td class='gate-fail'>FAIL</td><td class='gate-fail'>FAIL</td></tr><tr><td>Gate 3: Merge Gain &gt;= 90%</td><td class='gate-fail'>FAIL</td><td class='gate-pass'>PASS</td><td class='gate-fail'>FAIL</td></tr><tr><td>Gate 4: Worst, Stranded &amp; Drag &lt;= Ctrl</td><td class='gate-fail'>FAIL</td><td class='gate-pass'>PASS</td><td class='gate-pass'>PASS</td></tr><tr><td>Gate 5: Fees=0, MO1s&gt;=-5bps, Dust&lt;=+10%</td><td class='gate-pass'>PASS</td><td class='gate-pass'>PASS</td><td class='gate-pass'>PASS</td></tr><tr><td><strong>Stage 1 Decision</strong></td><td class='gate-fail'><strong>NO_GO</strong></td><td class='gate-fail'><strong>NO_GO</strong></td><td class='gate-fail'><strong>NO_GO</strong></td></tr></tbody>
+      <tbody><tr><td>Gate 1: dNet &gt;= +$5.00 Nov &amp; &gt;= $0.00 Dev</td><td class='gate-fail'>FAIL</td><td class='gate-fail'>FAIL</td><td class='gate-fail'>FAIL</td></tr><tr><td>Gate 2: Trim-2 dNet &gt; $0.00</td><td class='gate-fail'>FAIL</td><td class='gate-fail'>FAIL</td><td class='gate-fail'>FAIL</td></tr><tr><td>Gate 3: Merge Gain &gt;= 90%</td><td class='gate-fail'>FAIL</td><td class='gate-pass'>PASS</td><td class='gate-fail'>FAIL</td></tr><tr><td>Gate 4: Worst, Stranded &amp; Drag &lt;= Ctrl</td><td class='gate-fail'>FAIL</td><td class='gate-pass'>PASS</td><td class='gate-pass'>PASS</td></tr><tr><td>Gate 5: Fees=0, dMO1s&gt;=-5bps vs ctrl, Dust&lt;=+10%</td><td class='gate-pass'>PASS</td><td class='gate-pass'>PASS</td><td class='gate-pass'>PASS</td></tr><tr><td><strong>Stage 1 Decision</strong></td><td class='gate-fail'><strong>NO_GO</strong></td><td class='gate-fail'><strong>NO_GO</strong></td><td class='gate-fail'><strong>NO_GO</strong></td></tr></tbody>
     </table>
   </section>
 
@@ -168,8 +168,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; ba
       </div>
       <div class="sub">
         <h3>Key Experimental Conclusions</h3>
-        <p><strong>1. Dust Tolerance (&lt;1sh) fails decisively:</strong> It rescued 0 of 6 stranded windows (fatal fills happened at spread &le; 2c) while cutting Nov Merge Gain to 75.9% (-$15.52 dNet).</p>
-        <p><strong>2. $8 Leg-1 Cap cuts tail risk cleanly on Nov 28–30:</strong> Worst window improved 40% (-$12.39 &rarr; -$7.43), stranded loss dropped $6.40 (-$30.61 &rarr; -$24.21), Merge Gain stayed 91.2%, and t-stat rose (2.91 &rarr; 3.29), but dNet (+$3.59) missed Gate 1 (+$5.00) and Dev-21 fell -$8.65 because &gt;$0.40 entries were profitable there.</p>
+        <p><strong>1. Dust Tolerance (&lt;1sh) fails decisively:</strong> It rescued 0 of 6 stranded windows (fatal fills happened at spread &le; 2c) while cutting Nov Merge Gain to 75.9% (-15.52 dNet).</p>
+        <p><strong>2. $8 Leg-1 Cap cuts tail risk cleanly on Nov 28–30:</strong> Worst window improved from -$12.39 to -$7.43, stranded loss improved from -$30.61 to -$24.21, Merge Gain stayed 91.2%, and t-stat moved 0.64 &rarr; 0.93, but dNet (+3.59) missed Gate 1 (+$5.00) and Dev-21 moved -8.65 because &gt;$0.40 entries were profitable there.</p>
       </div>
     </div>
     <div class="sub">
