@@ -60,6 +60,12 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - **#130–#132:** Gated replay input per 300 s window, aligned the gate output, and showed live gate progress.
   - **#135:** Built the `data/raw -> verified -> clean -> approved -> pristine` pipeline, fail-closed `data_guard.py`, `data_inventory.py`, `data_record_raw.py`, `data_verify_raw.py`, `data_export_pristine.py`, and migrated default replay/sweep consumers to `data/pristine/`.
   - **#136:** Added `scripts/data_theme.py` and themed 4-stage / in-stage streaming progress with `--color auto|always|never` and explicit exclusion reporting across the Python data pipeline.
+  - **#137:** Documented the permanent raw-to-pristine collection commands.
+  - **#138:** Added merge provenance, per-window merge and markout splits, and complete-only sweep gating.
+  - **#139:** Added replay-only dust flat tolerance and leg-1 notional cap flags, the dust and leg-1 cap ablation runner, and its Stage 1 `NO_GO` report.
+  - **#140:** Pre-registered the constant-notional leg-1 sizing experiment.
+  - **#141:** Wired the `stage1-notional-cap` arms into the ablation runner.
+  - **#142:** Closed out the leg-1 cap ablation pipeline residue and excluded local scratch paths.
 - **[Verified Fact]** Core phases 0–5, historical data tooling, and the NEX Amoy sandbox are implemented. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and [docs/README.md](docs/README.md).
 
 ### Current operational worktrees
