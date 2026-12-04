@@ -54,6 +54,51 @@ def test_build_replay_command_arm_flags(tmp_path: Path) -> None:
     assert "8000000" in cmd
 
 
+def test_notional_cap_arms_and_stage_lists_are_isolated() -> None:
+    for arm, cap_micro in (
+        ("arm_a_cap_10usd", "10000000"),
+        ("arm_b_cap_12usd", "12000000"),
+    ):
+        assert mod.ARMS[arm][: len(mod.CONTROL_FLAGS)] == mod.CONTROL_FLAGS
+        assert mod.ARMS[arm][-1] == cap_micro
+        assert arm in mod.STAGE1_NOTIONAL_CAP_ARMS
+        # stage1-all must not pick up the new arms.
+        assert arm not in mod.STAGE1_ALL_ARMS
+
+    assert mod.STAGE1_NOTIONAL_CAP_ARMS[0] == "arm0_control"
+    assert mod.STAGE1_ALL_ARMS == (
+        "arm0_control",
+        "arm_a_dust_1sh",
+        "arm_b_cap_8usd",
+        "arm_ab_combined",
+    )
+
+
+def test_stage1_notional_cap_dry_run_is_offline(tmp_path: Path, monkeypatch, capsys) -> None:
+    seen: dict[str, object] = {}
+
+    def fake_nov(allowed_dates):
+        seen["nov_dates"] = allowed_dates
+        return [
+            mod.ReplayTarget("n1", "2026-11-30", Path("n1.jsonl")),
+            mod.ReplayTarget("n2", "2026-11-29", Path("n2.jsonl")),
+        ]
+
+    def fake_dev():
+        return [mod.ReplayTarget("d1", "dev21", Path("d1.jsonl"))]
+
+    monkeypatch.setattr(mod, "load_pristine_targets", fake_nov)
+    monkeypatch.setattr(mod, "load_dev21_targets", fake_dev)
+
+    rc = mod.main(["--stage", "stage1-notional-cap", "--dry-run", "--out-root", str(tmp_path)])
+    assert rc == 0
+    assert seen["nov_dates"] == mod.NOV_DATES
+    out = capsys.readouterr().out
+    assert "stage1-notional-cap nov28-30=2w dev21=1 captures" in out
+    assert "dec01_02_loaded=0" in out
+    assert not (tmp_path / "stage1_summary.json").exists()
+
+
 def test_firewall_rejects_sealed_and_holdout_and_boundary_leak(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="holdout"):
         mod.assert_path_allowed(Path("data/holdout-sealed/cap.jsonl"))
