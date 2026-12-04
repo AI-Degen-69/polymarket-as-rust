@@ -1,6 +1,6 @@
 # Pre-Registration: Constant-Notional Leg-1 Sizing (`$10` vs `$12` Cap)
 
-**Status:** Pre-registered, not executed. No arm has run. `DEFAULTS.json` is unchanged.
+**Status:** Completed — Stage 1 `NO_GO` (`0/2` arms passed all 5 gates; closed via verified local sweep `20261203_192735Z_leg1-cap-sweep`). Stage 2 (`Dec 01–02`) was **not** executed. `DEFAULTS.json` is unchanged.
 **Lineage:** Successor family to [dust-tolerance-and-leg1-cap-ablation.md](dust-tolerance-and-leg1-cap-ablation.md) (PR #139, merge commit `65c47f3`).
 **Flag under test:** `--exp-leg1-max-notional-micro` (replay-only, added by PR #139).
 **Baseline:** `cand_b_admit_cancel` (`--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel`).
@@ -158,15 +158,28 @@ Output: `stage1_summary.json` and `stage2_verdict.json` under `logs/experiments/
 
 ## 9. Result Record
 
-Empty until the run executes. Fill these fields in one pass after Stage 1.
+**[Verified Fact] Provenance disclosure:** The formal `--stage stage1-notional-cap` runner was not re-executed because the local sweep `20261203_192735Z_leg1-cap-sweep` (`logs/experiments/leg1-cap-sweep/20261203_192735Z_leg1-cap-sweep/sweep_summary.json`, `start_utc: 2026-12-03T19:27:36Z`) already evaluated the exact same `$10` (`cap_10usd`) and `$12` (`cap_12usd`) flags on the exact same `Nov 28–30` (`276w`) + `Dev-21` (`241w`) datasets, and zero simulator, pricing, or lifecycle code changed between `1ae1a16` and `1934efd` (`git diff --stat 1ae1a16..1934efd -- crates/` touches only `crates/cli/src/experiment_manifest.rs` from PR #139 commit `b7d6052`).
 
 | Field | Value |
 | :--- | :--- |
-| Run ID | — |
-| Git commit | — |
-| `git_dirty` | — |
-| `arm_a_cap_10usd` gates | — |
-| `arm_b_cap_12usd` gates | — |
-| Selected arm | — |
-| Stage-2 verdict | — |
-| Family decision | — |
+| Run ID | `20261203_192735Z_leg1-cap-sweep` (prior local sweep; formal `--stage stage1-notional-cap` not re-run) |
+| Git commit | `1ae1a16` (`1ae1a16711109f13619127139d5ee40dc24a7f5c`; zero engine diff to `main` `1934efd`) |
+| `git_dirty` | `true` (recorded in per-window `manifest.json` due to pre-existing untracked docs/scratch files at sweep time) |
+| `arm_a_cap_10usd` gates | `3/5` (`NO_GO` — PASS G3 `109.1%`, G4, G5; FAIL G1 Dev-21 `-$3.74 < $0.00`, FAIL G2 Trim-2 `-$1.32 <= $0.00`) |
+| `arm_b_cap_12usd` gates | `3/5` (`NO_GO` — PASS G3 `100.2%`, G4, G5; FAIL G1 Nov `+$0.32 < +$5.00` & Dev-21 `-$2.55 < $0.00`, FAIL G2 Trim-2 `-$1.57 <= $0.00`) |
+| Selected arm | None (`0/2` passed all five Stage-1 gates) |
+| Stage-2 verdict | Not executed (`Dec 01–02`, `Dec 03+`, and `data/holdout-sealed/` remain untouched) |
+| Family decision | **`NO_GO` — family closed** (Falsifier #3 in §6.4 triggered) |
+
+### Stage-1 Results (`Nov 28–30` 276w + `Dev-21` 241w)
+
+| Arm | Nov Net | `dNet` Nov | `Trim-2` | `t-stat` | Merge Gain | Stranded Loss (`>=5sh`) | Worst Win | Dev-21 Net | `dNet` Dev-21 | Decision |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| `arm0_control` | `+$15.06` | `$0.00` | — | `0.64` | `$59.01` (`100.0%`) | `-$30.61` | `-$12.39` | `+$53.58` | `$0.00` | Baseline |
+| `cap_10usd` (`arm_a_cap_10usd`) | `+$22.67` | `+$7.61` | `-$1.32` | `0.98` | `$64.39` (`109.1%`) | `-$28.13` | `-$9.91` | `+$49.84` | `-$3.74` | `NO_GO` |
+| `cap_12usd` (`arm_b_cap_12usd`) | `+$15.38` | `+$0.32` | `-$1.57` | `0.66` | `$59.12` (`100.2%`) | `-$29.99` | `-$11.77` | `+$51.03` | `-$2.55` | `NO_GO` |
+
+### Key Findings
+- **Both caps fail Gate 1 and Gate 2:** Both `$10` and `$12` lose money on `Dev-21` (`-$3.74` and `-$2.55`) and turn negative on `Nov 28–30` after removing the top 2 winning windows (`Trim-2 = -$1.32` with `W/L/T = 10/11/255` for `$10`; `Trim-2 = -$1.57` with `W/L/T = 6/5/265` for `$12`).
+- **Falsifier #3 (§6.4) confirmed:** `control_leg1_buckets` shows `$0.41–$0.65` Leg-1 entries lost `-$12.06` across `44` Nov windows (`3` stranded), but earned `+$23.51` across `33` `Dev-21` windows (`0` stranded: `+$3.14` in `$0.41–$0.50`, `+$13.95` in `$0.51–$0.60`, `+$6.42` in `$0.61–$0.65`).
+- **Firewall preserved:** Stage 2 (`Dec 01–02`), `Dec 03+`, and `data/holdout-sealed/` were not touched.
