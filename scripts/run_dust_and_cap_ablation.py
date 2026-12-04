@@ -7,6 +7,10 @@ Enforces a strict data firewall:
 - stage1-dev21: 21 validated Dev captures (241 windows via data_guard.py).
 - stage2-dec01-02: single-shot OOS verification requiring --arm and --confirm-single-shot.
 - Dec 03+ and data/holdout-sealed/ are unconditionally rejected.
+
+Arms are split into two stage lists so each experiment runs only its own arms.
+stage1-all keeps the original four arms. stage1-notional-cap runs the control and
+the $10 / $12 Leg-1 notional-cap arms from leg1-constant-notional-sizing-prereg.md.
 """
 
 from __future__ import annotations
@@ -121,7 +125,26 @@ ARMS: dict[str, tuple[str, ...]] = {
         "--exp-leg1-max-notional-micro",
         "8000000",
     ),
+    # Constant-notional leg-1 sizing family (docs/experiments/
+    # leg1-constant-notional-sizing-prereg.md, arms arm_a_cap_10usd / arm_b_cap_12usd).
+    "arm_a_cap_10usd": CONTROL_FLAGS + ("--exp-leg1-max-notional-micro", "10000000"),
+    "arm_b_cap_12usd": CONTROL_FLAGS + ("--exp-leg1-max-notional-micro", "12000000"),
 }
+
+# Parent dust/cap experiment. Frozen: do not add new arms to this list.
+STAGE1_ALL_ARMS: tuple[str, ...] = (
+    "arm0_control",
+    "arm_a_dust_1sh",
+    "arm_b_cap_8usd",
+    "arm_ab_combined",
+)
+
+# Pre-registered constant-notional family. Control plus the $10 / $12 ceilings.
+STAGE1_NOTIONAL_CAP_ARMS: tuple[str, ...] = (
+    "arm0_control",
+    "arm_a_cap_10usd",
+    "arm_b_cap_12usd",
+)
 
 
 @dataclass(frozen=True)
@@ -580,7 +603,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
         "--stage",
-        choices=("stage1-nov28-30", "stage1-dev21", "stage1-all", "stage2-dec01-02"),
+        choices=(
+            "stage1-nov28-30",
+            "stage1-dev21",
+            "stage1-all",
+            "stage1-notional-cap",
+            "stage2-dec01-02",
+        ),
         required=True,
     )
     p.add_argument("--arm", choices=tuple(ARMS.keys()), default=None)
@@ -611,7 +640,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[DRY-RUN={args.dry_run}] stage1-nov28-30 targets={len(nov_targets)}")
         if args.dry_run:
             return 0
-        arms_to_run = [args.arm] if args.arm else list(ARMS.keys())
+        arms_to_run = [args.arm] if args.arm else list(STAGE1_ALL_ARMS)
         for arm in arms_to_run:
             wins = run_arm_on_targets(
                 args.binary, nov_targets, arm, "nov28-30", run_dir / "nov28_30" / arm, args.workers, True
@@ -624,7 +653,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[DRY-RUN={args.dry_run}] stage1-dev21 captures={len(dev_targets)}")
         if args.dry_run:
             return 0
-        arms_to_run = [args.arm] if args.arm else list(ARMS.keys())
+        arms_to_run = [args.arm] if args.arm else list(STAGE1_ALL_ARMS)
         for arm in arms_to_run:
             wins = run_arm_on_targets(
                 args.binary, dev_targets, arm, "dev21", run_dir / "dev21" / arm, args.workers, False
@@ -642,7 +671,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         nov_res: dict[str, list[WindowRecord]] = {}
         dev_res: dict[str, list[WindowRecord]] = {}
-        for arm in ARMS:
+        for arm in STAGE1_ALL_ARMS:
             nov_res[arm] = run_arm_on_targets(
                 args.binary, nov_targets, arm, "nov28-30", run_dir / "nov28_30" / arm, args.workers, True
             )
@@ -653,7 +682,44 @@ def main(argv: list[str] | None = None) -> int:
             arm: evaluate_stage1_arm(
                 nov_res["arm0_control"], nov_res[arm], dev_res["arm0_control"], dev_res[arm]
             )
-            for arm in ARMS
+            for arm in STAGE1_ALL_ARMS
+            if arm != "arm0_control"
+        }
+        run_dir.mkdir(parents=True, exist_ok=True)
+        (run_dir / "stage1_summary.json").write_text(
+            json.dumps(summary, indent=2), encoding="utf-8"
+        )
+        print(json.dumps(summary, indent=2))
+        return 0
+
+    if args.stage == "stage1-notional-cap":
+        nov_targets = load_pristine_targets(NOV_DATES)
+        dev_targets = load_dev21_targets()
+        nov_dates = sorted({t.utc_date for t in nov_targets})
+        print(
+            f"[DRY-RUN={args.dry_run}] stage1-notional-cap nov28-30={len(nov_targets)}w "
+            f"dev21={len(dev_targets)} captures arms={list(STAGE1_NOTIONAL_CAP_ARMS)}"
+        )
+        print(
+            f"  firewall: nov_utc_dates={nov_dates} dec01_02_loaded=0 "
+            f"sealed_utc_date_guard=2026-12-03"
+        )
+        if args.dry_run:
+            return 0
+        nov_res: dict[str, list[WindowRecord]] = {}
+        dev_res: dict[str, list[WindowRecord]] = {}
+        for arm in STAGE1_NOTIONAL_CAP_ARMS:
+            nov_res[arm] = run_arm_on_targets(
+                args.binary, nov_targets, arm, "nov28-30", run_dir / "nov28_30" / arm, args.workers, True
+            )
+            dev_res[arm] = run_arm_on_targets(
+                args.binary, dev_targets, arm, "dev21", run_dir / "dev21" / arm, args.workers, False
+            )
+        summary = {
+            arm: evaluate_stage1_arm(
+                nov_res["arm0_control"], nov_res[arm], dev_res["arm0_control"], dev_res[arm]
+            )
+            for arm in STAGE1_NOTIONAL_CAP_ARMS
             if arm != "arm0_control"
         }
         run_dir.mkdir(parents=True, exist_ok=True)

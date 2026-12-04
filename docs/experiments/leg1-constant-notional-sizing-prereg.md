@@ -129,6 +129,7 @@ Unchanged from the parent protocol. `evaluate_stage2_verdict` supplies the class
 ## 7. Pre-Run Checklist
 
 1. **Add the two arms to the runner.** `scripts/run_dust_and_cap_ablation.py` maps arms in `ARMS`. Append `arm_a_cap_10usd` and `arm_b_cap_12usd` **and** add a dedicated stage, because `stage1-all` iterates every key in `ARMS` and would re-run the parent arms.
+   **Done.** `--stage stage1-notional-cap` runs `arm0_control`, `arm_a_cap_10usd`, `arm_b_cap_12usd`. `STAGE1_ALL_ARMS` keeps the four parent arms, so `stage1-all` behavior is unchanged. Not replayed yet.
 2. **Confirm the working tree state.** `experiment_manifest` records `git_dirty=true` while untracked files exist. Record that flag in the result, or commit/move the files first.
 3. **Build the release binary.** Use `target/release/poly-as.exe`, the same profile as the parent run.
 4. **Dry-run the stage.** Confirm `276` Nov targets, `21` Dev captures, and no `Dec 01+` leak.
@@ -138,7 +139,7 @@ Unchanged from the parent protocol. `evaluate_stage2_verdict` supplies the class
 
 ## 8. Commands
 
-These commands fail until checklist item 1 lands. The dry-run proves the arm wiring without a replay.
+The `stage1-notional-cap` stage is wired. The dry-run proves the arm wiring without a replay.
 
 ```powershell
 # 1. Dry-run: verifies binary, 276 Nov windows, 21 Dev captures, 0 firewall leaks
