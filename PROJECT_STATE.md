@@ -1,9 +1,9 @@
 # Project State
 
-- **Last verified repository state:** `2026-12-03T11:30Z`. The repository facts below were checked against `origin/main` at `9c6b43b`, the merge commit of PR #136.
+- **Last verified repository state:** `2026-12-04T03:07Z`. The repository facts below were checked against `origin/main` at `e948d86`, the merge commit of PR #143.
 - **Operational audit snapshot:** `2026-12-02T14:55Z` (from `windows_paired.json` modification time) for campaign counters. No active `poly-as.exe` or replay process was running.
 - **Status volatility:** Repository facts are checked at the stated commit. Process and campaign counts are point-in-time observations and can change.
-- **Scope of these facts:** Repository facts below were checked on `main` after the merge of PR #136. Later documentation-only merges advance `main` without changing them.
+- **Scope of these facts:** Repository facts below were checked on `main` after the merge of PR #143. Later documentation-only merges advance `main` without changing them.
 
 > **Epistemic labels:** **[Verified Fact]** checked against repository state; **[Audit Snapshot]** point-in-time operational observation; **[Hypothesis]** candidate claim under test; **[Recommendation]** prioritized next action.
 
@@ -24,7 +24,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 ### Current main
 
-- **[Verified Fact] HEAD:** `main` matches `origin/main` at `9c6b43b`, the merge commit of PR #136. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. Untracked files in the primary checkout: none. The 2026-12-04 closeout committed the Nov forensic audit explainer and the paper-fill preview captures, and excluded the local `temp/` scratch directory and the `topology-snapshot.*` diagnostics.
+- **[Verified Fact] HEAD:** `main` matches `origin/main` at `e948d86`, the merge commit of PR #143. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. Untracked files in the primary checkout: none. The 2026-12-04 closeout committed the Nov forensic audit explainer and the paper-fill preview captures, and excluded the local `temp/` scratch directory and the `topology-snapshot.*` diagnostics.
 - **[Verified Fact] PRs merged after #82:**
   - **#83:** Added this project-state entry point, separating verified repository facts from dated operations.
   - **#84:** Set live terminal output as the default for lengthy replays and tests.
