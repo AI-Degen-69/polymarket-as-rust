@@ -611,17 +611,33 @@ fn risk_actor_loop(
     }
 }
 
-pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
-    let mut check_cfg = EngineConfig::from_env()?;
-    args.math.apply_to(&mut check_cfg)?;
-
+pub(crate) fn validate_lifecycle_args(args: &LifecycleArgs) -> Result<(), Box<dyn Error>> {
     if args.input.is_some() && args.source != LifecycleSourceMode::Replay {
         return Err("`--input` is only valid with `--source replay`".into());
     }
-    if let Some(spread_micro) = args.exp_entry_toxic_spread_micro {
+    if args.exp_entry_toxic_flat_tol_micro > 0 {
         if args.source != LifecycleSourceMode::Replay {
             return Err(
-                "`--exp-entry-toxic-spread-micro` is replay-only (`--source replay`)".into(),
+                "`--exp-entry-toxic-flat-tol-micro` is replay-only (`--source replay`)".into(),
+            );
+        }
+        if args.exp_entry_toxic_spread_micro.is_none()
+            && args.exp_entry_toxic_usd_flow_micro.is_none()
+        {
+            return Err(
+                "`--exp-entry-toxic-flat-tol-micro` requires `--exp-entry-toxic-spread-micro` or `--exp-entry-toxic-usd-flow-micro`"
+                    .into(),
+            );
+        }
+    }
+    if let Some(spread_micro) = args.exp_entry_toxic_spread_micro {
+        if !matches!(
+            args.source,
+            LifecycleSourceMode::Live | LifecycleSourceMode::Replay
+        ) {
+            return Err(
+                "`--exp-entry-toxic-spread-micro` is paper-only (`--source live` or `--source replay`)"
+                    .into(),
             );
         }
         if spread_micro == 0 {
@@ -642,21 +658,6 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
         }
         if args.exp_entry_toxic_flow_window_ms == 0 {
             return Err("`--exp-entry-toxic-flow-window-ms` must be > 0".into());
-        }
-    }
-    if args.exp_entry_toxic_flat_tol_micro > 0 {
-        if args.source != LifecycleSourceMode::Replay {
-            return Err(
-                "`--exp-entry-toxic-flat-tol-micro` is replay-only (`--source replay`)".into(),
-            );
-        }
-        if args.exp_entry_toxic_spread_micro.is_none()
-            && args.exp_entry_toxic_usd_flow_micro.is_none()
-        {
-            return Err(
-                "`--exp-entry-toxic-flat-tol-micro` requires `--exp-entry-toxic-spread-micro` or `--exp-entry-toxic-usd-flow-micro`"
-                    .into(),
-            );
         }
     }
     if let Some(max_notional_micro) = args.exp_leg1_max_notional_micro {
@@ -733,6 +734,14 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
                 .into(),
         );
     }
+    Ok(())
+}
+
+pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
+    let mut check_cfg = EngineConfig::from_env()?;
+    args.math.apply_to(&mut check_cfg)?;
+
+    validate_lifecycle_args(&args)?;
     let replay_input = if args.source == LifecycleSourceMode::Replay {
         if args.fault != CliFaultMode::None {
             return Err("`--inject-fault` is not supported with `--source replay`".into());
@@ -4887,6 +4896,20 @@ fn resolve_monotonic_event_time(
     }
 }
 
+/// Discards queued CLOB events from pre-rollover epochs while leaving
+/// `min_epoch` (and newer) events intact in the ring buffer.
+fn discard_stale_poly_events_before_epoch(
+    poly_cons: &mut rtrb::Consumer<PolyMarketEvent>,
+    min_epoch: u64,
+) {
+    while let Ok(epoch) = poly_cons.peek().map(PolyMarketEvent::epoch) {
+        if epoch >= min_epoch {
+            break;
+        }
+        let _ = poly_cons.pop();
+    }
+}
+
 async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(), Box<dyn Error>> {
     let mut cfg = EngineConfig::from_env()?;
     args.math.apply_to(&mut cfg)?;
@@ -5005,6 +5028,7 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
     let mut next_step_ns = base_mono_ns.saturating_add(100_000_000);
     let mut last_processed_mono_ns = base_mono_ns;
     let mut source_seq = 0_u64;
+    let mut current_poly_epoch = 0_u64;
     let mut batch: Vec<TimedLiveEvent> = Vec::with_capacity(256);
     let mut last_rollover_probe: Option<tokio::time::Instant> = None;
     let mut loop_error: Option<String> = None;
@@ -5039,6 +5063,9 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
                     });
                 }
                 while let Ok(ev) = poly_cons.pop() {
+                    if ev.epoch() < current_poly_epoch {
+                        continue;
+                    }
                     let rx_mono_ns = ev.rx_mono_ns();
                     source_seq = source_seq.saturating_add(1);
                     batch.push(TimedLiveEvent {
@@ -5179,15 +5206,24 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
                         .await
                         {
                             Ok(next_desc) => {
-                                if let Err(err) = handles
+                                match handles
                                     .send_clob_rollover(
                                         next_desc.asset_id_up.clone(),
                                         next_desc.asset_id_dn.clone(),
                                     )
                                     .await
                                 {
-                                    loop_error = Some(err.to_string());
-                                    break;
+                                    Ok(new_epoch) => {
+                                        current_poly_epoch = new_epoch;
+                                        discard_stale_poly_events_before_epoch(
+                                            &mut poly_cons,
+                                            current_poly_epoch,
+                                        );
+                                    }
+                                    Err(err) => {
+                                        loop_error = Some(err.to_string());
+                                        break;
+                                    }
                                 }
                                 if let Err(err) = sess.sim.rollover_to_market(next_desc, now_ms, step_mono_ns, &mut jsonl) {
                                     loop_error = Some(err.to_string());
@@ -7821,38 +7857,71 @@ mod tests {
         // At t=17_000 (> 11_000 + 5_000), all trades have expired -> flow = 0 -> not toxic.
         assert!(!tracker.is_toxic(Outcome::Up, 17_000, &wide_book));
 
-        // Hard replay-only CLI validation guard rejects Live and SimEpoch.
-        for src in [LifecycleSourceMode::Live, LifecycleSourceMode::SimEpoch] {
-            let err = run(LifecycleArgs {
-                source: src,
-                display: LifecycleDisplayMode::Stream,
-                verbose_latency: false,
-                input: None,
-                duration: "10s".to_string(),
-                allow_mid_window: false,
-                fast_forward: true,
-                fault: CliFaultMode::None,
-                v_max: 50,
-                base_size: 20,
-                latency_ms: 40,
-                queue_decay: paper_sim::QueueDecayPolicy::Conservative,
-                math: crate::MathOverrides::default(),
-                pinning: CorePinning::default(),
-                exp_entry_toxic_spread_micro: Some(30_000),
-                exp_entry_toxic_usd_flow_micro: None,
-                exp_entry_toxic_flow_window_ms: 5_000,
-                exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
-                exp_entry_toxic_flat_tol_micro: 0,
-                exp_leg1_max_notional_micro: None,
-                exp_leg2_profit_cross_min_edge_micro: None,
-                exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
-                exp_leg2_profit_cross_max_tau_secs: None,
-                candidate_id: None,
-                jsonl: temp_jsonl_path("toxic_reject_non_replay"),
-            })
-            .unwrap_err();
-            assert!(err.to_string().contains("replay-only"), "err={err}");
-        }
+        // Spread-based entry toxicity gate is paper-only (`Live` | `Replay`), never `SimEpoch`.
+        let make_spread_args = |src| LifecycleArgs {
+            source: src,
+            display: LifecycleDisplayMode::Stream,
+            verbose_latency: false,
+            input: None,
+            duration: "10s".to_string(),
+            allow_mid_window: false,
+            fast_forward: true,
+            fault: CliFaultMode::None,
+            v_max: 50,
+            base_size: 20,
+            latency_ms: 40,
+            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
+            math: crate::MathOverrides::default(),
+            pinning: CorePinning::default(),
+            exp_entry_toxic_spread_micro: Some(30_000),
+            exp_entry_toxic_usd_flow_micro: None,
+            exp_entry_toxic_flow_window_ms: 5_000,
+            exp_entry_toxic_mode: ExpEntryToxicMode::AdmitCancel,
+            exp_entry_toxic_flat_tol_micro: 0,
+            exp_leg1_max_notional_micro: None,
+            exp_leg2_profit_cross_min_edge_micro: None,
+            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            exp_leg2_profit_cross_max_tau_secs: None,
+            candidate_id: Some("cand_b_060".to_string()),
+            jsonl: temp_jsonl_path("toxic_paper_only"),
+        };
+        let err = run(make_spread_args(LifecycleSourceMode::SimEpoch)).unwrap_err();
+        assert!(err.to_string().contains("paper-only"), "err={err}");
+        validate_lifecycle_args(&make_spread_args(LifecycleSourceMode::Live))
+            .expect("live paper mode accepts cand_b_admit_cancel spread gate");
+        validate_lifecycle_args(&make_spread_args(LifecycleSourceMode::Replay))
+            .expect("replay mode accepts cand_b_admit_cancel spread gate");
+    }
+
+    #[test]
+    fn rollover_discards_stale_poly_events_and_keeps_new_epoch() {
+        let (mut prod, mut cons) = RingBuffer::new(8);
+        let old_trade = PolyMarketEvent::LastTrade {
+            outcome: Outcome::Up,
+            side: OrderSide::Sell,
+            price: MicroUsdc(450_000),
+            size: SharesMicro::from_raw(100_000_000),
+            epoch: 0,
+            exch_ts_ms: 1_000,
+            rx_mono_ns: 1_000_000,
+        };
+        let new_trade = PolyMarketEvent::LastTrade {
+            outcome: Outcome::Down,
+            side: OrderSide::Buy,
+            price: MicroUsdc(550_000),
+            size: SharesMicro::from_raw(25_000_000),
+            epoch: 1,
+            exch_ts_ms: 2_000,
+            rx_mono_ns: 2_000_000,
+        };
+        assert!(prod.push(old_trade).is_ok());
+        assert!(prod.push(new_trade).is_ok());
+
+        discard_stale_poly_events_before_epoch(&mut cons, 1);
+
+        let kept = cons.pop().expect("new-epoch event must remain queued");
+        assert_eq!(kept.epoch(), 1);
+        assert!(cons.pop().is_err(), "stale event must be discarded");
     }
 
     #[test]
