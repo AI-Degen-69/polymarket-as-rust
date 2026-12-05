@@ -76,15 +76,22 @@ def resolve_poly_as_binary(explicit: Path | None = None) -> Path | None:
     return Path(found) if found else None
 
 
-def load_or_init_manifest(manifest_path: Path) -> dict[str, Any]:
+def load_or_init_manifest(
+    manifest_path: Path,
+    *,
+    window_ms: int = guard.WINDOW_SPAN_MS,
+) -> dict[str, Any]:
     if manifest_path.is_file():
-        return guard.load_pristine_manifest(manifest_path)
-    return {
+        return guard.load_pristine_manifest(manifest_path, expected_span_ms=window_ms)
+    manifest: dict[str, Any] = {
         "schema_version": guard.PRISTINE_SCHEMA_VERSION,
         "updated_utc": _utc_now_iso(),
         "window_count": 0,
         "windows_by_slug": {},
     }
+    if window_ms != guard.WINDOW_SPAN_MS:
+        manifest["window_span_ms"] = window_ms
+    return manifest
 
 
 @contextmanager
@@ -118,7 +125,11 @@ def write_manifest_atomic(manifest_path: Path, manifest: dict[str, Any]) -> None
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     with _manifest_lock(manifest_path):
         if manifest_path.is_file():
-            disk = guard.load_pristine_manifest(manifest_path)
+            expected_span_ms = manifest.get("window_span_ms", guard.WINDOW_SPAN_MS)
+            disk = guard.load_pristine_manifest(
+                manifest_path,
+                expected_span_ms=expected_span_ms,
+            )
             merged = dict(disk["windows_by_slug"])
             merged.update(manifest["windows_by_slug"])
             manifest["windows_by_slug"] = merged
@@ -277,10 +288,12 @@ def _verify_exported_file(
     tmp_path: Path,
     window_meta: dict[str, Any],
     binary: Path | None,
+    *,
+    window_ms: int = guard.WINDOW_SPAN_MS,
 ) -> tuple[bool, list[str], dict[str, Any] | None]:
     w_copy = dict(window_meta)
     w_copy["window_index"] = 1
-    rows = gate.scan(tmp_path, [w_copy])
+    rows = gate.scan(tmp_path, [w_copy], window_ms=window_ms)
     if not rows or not rows[0]["pass"]:
         reasons = rows[0]["reasons"] if rows else ["gate_scan_empty"]
         return False, reasons, rows[0] if rows else None
@@ -310,6 +323,7 @@ def export_capture(
     quarantine_dir: Path,
     manifest: dict[str, Any],
     binary: Path | None,
+    window_ms: int = guard.WINDOW_SPAN_MS,
     dry_run: bool = False,
     progress_cb: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
@@ -329,6 +343,7 @@ def export_capture(
     scan_rows = gate.scan(
         capture_path,
         windows,
+        window_ms=window_ms,
         progress_cb=(
             (
                 lambda b, t, n: progress_cb(
@@ -680,7 +695,7 @@ def export_capture(
                 )
             continue
 
-        ok, reasons, gate_row = _verify_exported_file(tmp_path, w, binary)
+        ok, reasons, gate_row = _verify_exported_file(tmp_path, w, binary, window_ms=window_ms)
         if not ok:
             quarantine_dir.mkdir(parents=True, exist_ok=True)
             q_path = quarantine_dir / f"{final_path.stem}.failed.jsonl"
@@ -875,8 +890,14 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--source-dir", type=Path, help="Raw capture dir or campaign dir.")
     group.add_argument("--capture", type=Path, help="Single multi-window capture .jsonl.")
     ap.add_argument("--source-origin", default="manual-export", help="Origin label recorded in manifest.")
-    ap.add_argument("--pristine-dir", type=Path, default=Path("data/pristine"))
-    ap.add_argument("--quarantine-dir", type=Path, default=Path("data/quarantine"))
+    ap.add_argument(
+        "--interval",
+        choices=tuple(guard.SUPPORTED_WINDOW_SPANS_MS),
+        default="5m",
+        help="Market interval (`5m` or `15m`) for clean gate and default output dirs.",
+    )
+    ap.add_argument("--pristine-dir", type=Path, default=None)
+    ap.add_argument("--quarantine-dir", type=Path, default=None)
     ap.add_argument("--binary", type=Path, default=None, help="Path to poly-as binary.")
     ap.add_argument("--workers", type=int, default=1, help="Reserved worker count.")
     ap.add_argument("--dry-run", action="store_true", help="Scan without writing files.")
@@ -887,6 +908,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Color and Unicode output mode.",
     )
     args = ap.parse_args(argv)
+    window_ms = guard.interval_window_ms(args.interval)
+    _, default_quarantine, default_pristine = guard.default_pool_dirs(args.interval)
+    if args.pristine_dir is None:
+        args.pristine_dir = default_pristine
+    if args.quarantine_dir is None:
+        args.quarantine_dir = default_quarantine
 
     theme = data_theme.Theme.from_choice(args.color)
     emitter = data_theme.StreamEmitter(theme)
@@ -904,7 +931,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.dry_run:
         args.pristine_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = args.pristine_dir / "manifest.json"
-    manifest = load_or_init_manifest(manifest_path)
+    manifest = load_or_init_manifest(manifest_path, window_ms=window_ms)
 
     if args.capture:
         guard.assert_not_holdout(args.capture)
@@ -936,6 +963,7 @@ def main(argv: list[str] | None = None) -> int:
             quarantine_dir=args.quarantine_dir,
             manifest=manifest,
             binary=binary,
+            window_ms=window_ms,
             dry_run=args.dry_run,
             progress_cb=progress_cb,
         )

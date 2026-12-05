@@ -50,3 +50,28 @@ def test_inventory_summarizes_pools_and_skips_holdout(tmp_path: Path) -> None:
 def test_inventory_rejects_holdout_directory_target(tmp_path: Path) -> None:
     with pytest.raises(guard.DatasetGuardError, match="Holdout"):
         inventory._summarize_dir(tmp_path / "holdout-sealed")
+
+
+def test_inventory_15m_summarizes_15m_pools(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    raw_15m = data_dir / "raw-15m"
+    quar_15m = data_dir / "quarantine-15m"
+    raw_15m.mkdir(parents=True)
+    quar_15m.mkdir(parents=True)
+    (raw_15m / "cap15.jsonl").write_text("{}\n", encoding="utf-8")
+
+    p_tmp = tmp_path / "p_tmp"
+    p_tmp.mkdir()
+    pristine_src, _ = _build_synthetic_pristine_pool(p_tmp, count=1, interval="15m")
+    pristine_src.rename(data_dir / "pristine-15m")
+
+    out_json = tmp_path / "inv15.json"
+    rc = inventory.main(
+        ["--data-dir", str(data_dir), "--interval", "15m", "--json", str(out_json)]
+    )
+    assert rc == 0
+    rep = json.loads(out_json.read_text(encoding="utf-8"))
+    assert rep["interval"] == "15m"
+    assert rep["raw"]["file_count"] == 1
+    assert rep["pristine"]["window_count"] == 1
+    assert rep["quarantine"]["file_count"] == 0

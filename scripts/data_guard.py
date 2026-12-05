@@ -38,9 +38,27 @@ HOLDOUT_FORBIDDEN_MARKERS = (
 )
 PRISTINE_SCHEMA_VERSION = 1
 WINDOW_SPAN_MS = 300_000
+SUPPORTED_WINDOW_SPANS_MS: dict[str, int] = {"5m": 300_000, "15m": 900_000}
+VALID_SPAN_MS_VALUES = frozenset(SUPPORTED_WINDOW_SPANS_MS.values())
 MAX_EDGE_MS = 2250
 MAX_LINE_GAP_MS = 2250
 _UTC_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def interval_window_ms(interval: str) -> int:
+    """Return expected window span in ms for a supported interval (`5m` or `15m`)."""
+    if interval not in SUPPORTED_WINDOW_SPANS_MS:
+        supported = ", ".join(sorted(SUPPORTED_WINDOW_SPANS_MS))
+        raise DatasetGuardError(f"Unsupported market interval {interval!r} (expected: {supported})")
+    return SUPPORTED_WINDOW_SPANS_MS[interval]
+
+
+def default_pool_dirs(interval: str) -> tuple[Path, Path, Path]:
+    """Return `(raw_dir, quarantine_dir, pristine_dir)` relative to repo root for `interval`."""
+    interval_window_ms(interval)
+    if interval == "15m":
+        return Path("data/raw-15m"), Path("data/quarantine-15m"), Path("data/pristine-15m")
+    return Path("data/raw"), Path("data/quarantine"), Path("data/pristine")
 
 
 class DatasetGuardError(ValueError):
@@ -149,8 +167,16 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def load_pristine_manifest(manifest_path: Path | None = None) -> dict[str, Any]:
-    """Load and validate `data/pristine/manifest.json`."""
+def load_pristine_manifest(
+    manifest_path: Path | None = None,
+    *,
+    expected_span_ms: int | None = None,
+) -> dict[str, Any]:
+    """Load and validate a pristine `manifest.json`."""
+    if expected_span_ms is not None and (
+        isinstance(expected_span_ms, bool) or expected_span_ms not in VALID_SPAN_MS_VALUES
+    ):
+        raise DatasetGuardError(f"Unsupported expected_span_ms: {expected_span_ms!r}")
     if manifest_path is None:
         manifest_path = resolve_data_path("data/pristine") / "manifest.json"
     assert_not_holdout(manifest_path)
@@ -169,6 +195,26 @@ def load_pristine_manifest(manifest_path: Path | None = None) -> dict[str, Any]:
         )
     if not isinstance(data.get("updated_utc"), str) or not data["updated_utc"]:
         raise DatasetGuardError("Pristine manifest missing updated_utc")
+
+    manifest_span_ms = data.get("window_span_ms")
+    if manifest_span_ms is not None and (
+        isinstance(manifest_span_ms, bool)
+        or not isinstance(manifest_span_ms, int)
+        or manifest_span_ms not in VALID_SPAN_MS_VALUES
+    ):
+        raise DatasetGuardError(
+            f"Unsupported pristine manifest window_span_ms: {manifest_span_ms!r}"
+        )
+    if expected_span_ms is not None:
+        if manifest_span_ms is not None and manifest_span_ms != expected_span_ms:
+            raise DatasetGuardError(
+                f"Pristine manifest window_span_ms {manifest_span_ms} != expected {expected_span_ms}"
+            )
+        target_span_ms = expected_span_ms
+    elif manifest_span_ms is not None:
+        target_span_ms = manifest_span_ms
+    else:
+        target_span_ms = WINDOW_SPAN_MS
 
     windows_by_slug = data.get("windows_by_slug")
     if not isinstance(windows_by_slug, dict):
@@ -207,7 +253,7 @@ def load_pristine_manifest(manifest_path: Path | None = None) -> dict[str, Any]:
         if (
             not isinstance(start_ts, int)
             or not isinstance(expiry_ts, int)
-            or expiry_ts - start_ts != WINDOW_SPAN_MS
+            or expiry_ts - start_ts != target_span_ms
         ):
             raise DatasetGuardError(
                 f"Invalid window span timestamps for {slug}: {start_ts!r}..{expiry_ts!r}"
@@ -238,7 +284,7 @@ def load_pristine_manifest(manifest_path: Path | None = None) -> dict[str, Any]:
         gate = entry.get("gate")
         if not isinstance(gate, dict):
             raise DatasetGuardError(f"Missing gate summary for {slug}")
-        if gate.get("span_ms") != WINDOW_SPAN_MS:
+        if gate.get("span_ms") != target_span_ms:
             raise DatasetGuardError(f"Invalid gate span_ms for {slug}: {gate.get('span_ms')!r}")
         if gate.get("out_of_order") != 0 or gate.get("partial_lines") != 0:
             raise DatasetGuardError(
@@ -266,8 +312,9 @@ def validate_pristine_pool(
     pristine_dir: Path | str | None = None,
     *,
     verify_hashes: bool = True,
+    expected_span_ms: int | None = None,
 ) -> dict[str, Path]:
-    """Validate every file in `data/pristine/` against `manifest.json`."""
+    """Validate every file in a pristine pool against `manifest.json`."""
     root = (
         Path(pristine_dir)
         if pristine_dir is not None
@@ -278,7 +325,10 @@ def validate_pristine_pool(
         raise DatasetGuardError(f"Pristine directory does not exist: {root}")
     resolved_root = root.resolve(strict=True)
 
-    manifest = load_pristine_manifest(resolved_root / "manifest.json")
+    manifest = load_pristine_manifest(
+        resolved_root / "manifest.json",
+        expected_span_ms=expected_span_ms,
+    )
     windows_by_slug: dict[str, dict[str, Any]] = manifest["windows_by_slug"]
     expected_filenames = {entry["filename"]: slug for slug, entry in windows_by_slug.items()}
 
@@ -562,8 +612,14 @@ def validate_raw_captures(
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Validate pristine and dev dataset boundaries.")
-    ap.add_argument("--verify-pristine", action="store_true", help="Verify data/pristine/ against manifest.json.")
-    ap.add_argument("--pristine-dir", type=Path, default=None, help="Override data/pristine directory.")
+    ap.add_argument("--verify-pristine", action="store_true", help="Verify pristine pool against manifest.json.")
+    ap.add_argument("--pristine-dir", type=Path, default=None, help="Override pristine directory.")
+    ap.add_argument(
+        "--interval",
+        choices=tuple(SUPPORTED_WINDOW_SPANS_MS),
+        default=None,
+        help="Expected market interval (`5m` or `15m`) when verifying a pristine pool.",
+    )
     ap.add_argument("--no-verify-hashes", action="store_true", help="Skip SHA-256 verification.")
     ap.add_argument("--check-path", type=str, default=None, help="Verify a path is not sealed Holdout or .inprogress.")
     args = ap.parse_args(argv)
@@ -578,8 +634,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise DatasetGuardError(f"In-progress path rejected: {args.check_path}")
             print(f"[guard] OK: {args.check_path}")
         if args.verify_pristine:
+            expected_span_ms = (
+                interval_window_ms(args.interval) if args.interval is not None else None
+            )
+            pristine_dir = args.pristine_dir
+            if pristine_dir is None and args.interval is not None:
+                _, _, default_pristine = default_pool_dirs(args.interval)
+                pristine_dir = resolve_data_path(default_pristine.as_posix())
             validated = validate_pristine_pool(
-                args.pristine_dir, verify_hashes=not args.no_verify_hashes
+                pristine_dir,
+                verify_hashes=not args.no_verify_hashes,
+                expected_span_ms=expected_span_ms,
             )
             print(f"[guard] pristine pool OK: {len(validated)} windows verified")
     except DatasetGuardError as exc:

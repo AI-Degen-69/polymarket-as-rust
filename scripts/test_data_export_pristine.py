@@ -18,7 +18,15 @@ def _dumps(obj: dict) -> bytes:
     return json.dumps(obj, separators=(",", ":")).encode("utf-8") + b"\n"
 
 
-def _make_multi_window_capture(path: Path, *, num_windows: int = 2) -> tuple[int, list[str]]:
+def _make_multi_window_capture(
+    path: Path,
+    *,
+    num_windows: int = 2,
+    interval: str = "5m",
+) -> tuple[int, list[str]]:
+    span_ms = guard.interval_window_ms(interval)
+    span_secs = span_ms // 1000
+    step_secs = 2 if span_secs > 300 else 1
     base_ts = 1796087100000
     mono = 1_000_000_000
     lines: list[bytes] = []
@@ -26,9 +34,9 @@ def _make_multi_window_capture(path: Path, *, num_windows: int = 2) -> tuple[int
     windows_meta: list[dict] = []
 
     for wi in range(1, num_windows + 1):
-        start_ts = base_ts + (wi - 1) * 300_000
-        expiry_ts = start_ts + 300_000
-        slug = f"btc-updown-5m-{start_ts // 1000}"
+        start_ts = base_ts + (wi - 1) * span_ms
+        expiry_ts = start_ts + span_ms
+        slug = f"btc-updown-{interval}-{start_ts // 1000}"
         slugs.append(slug)
         lines.append(
             _dumps(
@@ -109,8 +117,8 @@ def _make_multi_window_capture(path: Path, *, num_windows: int = 2) -> tuple[int
                 )
             )
 
-        # Populate Binance + Poly books every 1s across the 300s window.
-        for sec in range(1, 300):
+        # Populate Binance + Poly books across the window within max_line_gap_ms.
+        for sec in range(1, span_secs, step_secs):
             ts = start_ts + sec * 1000
             mono += 1_000_000_000
             lines.append(
@@ -212,7 +220,7 @@ def _make_multi_window_capture(path: Path, *, num_windows: int = 2) -> tuple[int
                 "expiry_ts_ms": expiry_ts,
                 "complete": True,
                 "reached_expiry": True,
-                "events_count": 300 * 3,
+                "events_count": len(range(1, span_secs, step_secs)) * 3,
             }
         )
         mono += 1_000_000_000
@@ -220,7 +228,7 @@ def _make_multi_window_capture(path: Path, *, num_windows: int = 2) -> tuple[int
     lines.append(
         _dumps(
             {
-                "ts_unix_ms": base_ts + num_windows * 300_000 + 100,
+                "ts_unix_ms": base_ts + num_windows * span_ms + 100,
                 "mono_ns": mono + 100,
                 "event": "feeds_summary",
                 "payload": {
@@ -578,3 +586,57 @@ def test_export_rejects_source_missing_ready_or_clock_drift(tmp_path: Path) -> N
             r.startswith(expected_prefix) for q in res["quarantined"] for r in q["reasons"]
         )
         assert not list(pristine_dir.glob("*.jsonl"))
+
+
+def test_export_15m_real_poly_as_replay_parity_and_pool_isolation(tmp_path: Path) -> None:
+    binary = exporter.resolve_poly_as_binary()
+    assert binary is not None, "poly-as binary must be built before running replay parity test"
+
+    cap_15m = tmp_path / "05-12_03-45-00Z_15m_1w.jsonl"
+    _, slugs_15m = _make_multi_window_capture(cap_15m, num_windows=1, interval="15m")
+
+    pristine_15m = tmp_path / "pristine-15m"
+    quarantine_15m = tmp_path / "quarantine-15m"
+    rc = exporter.main(
+        [
+            "--capture",
+            str(cap_15m),
+            "--interval",
+            "15m",
+            "--pristine-dir",
+            str(pristine_15m),
+            "--quarantine-dir",
+            str(quarantine_15m),
+            "--source-origin",
+            "unit-test-15m",
+        ]
+    )
+    assert rc == 0
+    manifest = guard.load_pristine_manifest(pristine_15m / "manifest.json", expected_span_ms=900_000)
+    assert manifest["window_span_ms"] == 900_000
+    assert manifest["window_count"] == 1
+    assert slugs_15m[0] in manifest["windows_by_slug"]
+    validated = guard.validate_pristine_pool(
+        pristine_15m, verify_hashes=True, expected_span_ms=900_000
+    )
+    assert len(validated) == 1
+
+    # Exporting a 5m capture into the 15m pristine pool must fail closed.
+    cap_5m = tmp_path / "05-12_04-00-00Z_5m_1w.jsonl"
+    _make_multi_window_capture(cap_5m, num_windows=1, interval="5m")
+    try:
+        exporter.main(
+            [
+                "--capture",
+                str(cap_5m),
+                "--interval",
+                "5m",
+                "--pristine-dir",
+                str(pristine_15m),
+                "--quarantine-dir",
+                str(quarantine_15m),
+            ]
+        )
+        raise AssertionError("expected DatasetGuardError when mixing 5m into 15m pool")
+    except guard.DatasetGuardError:
+        pass

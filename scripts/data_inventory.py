@@ -38,11 +38,13 @@ def _summarize_dir(directory: Path) -> dict[str, Any]:
     }
 
 
-def build_inventory(data_dir: Path) -> dict[str, Any]:
+def build_inventory(data_dir: Path, *, interval: str = "5m") -> dict[str, Any]:
     """Summarize raw, pristine, and quarantine pools while skipping holdout-sealed."""
-    raw_dir = data_dir / "raw"
-    pristine_dir = data_dir / "pristine"
-    quarantine_dir = data_dir / "quarantine"
+    expected_span_ms = guard.interval_window_ms(interval)
+    raw_rel, quarantine_rel, pristine_rel = guard.default_pool_dirs(interval)
+    raw_dir = data_dir / raw_rel.name
+    pristine_dir = data_dir / pristine_rel.name
+    quarantine_dir = data_dir / quarantine_rel.name
 
     raw_summary = _summarize_dir(raw_dir)
     quarantine_summary = _summarize_dir(quarantine_dir)
@@ -53,7 +55,10 @@ def build_inventory(data_dir: Path) -> dict[str, Any]:
     pristine_dates: list[str] = []
     pristine_bytes = 0
     if pristine_manifest_path.is_file():
-        manifest = guard.load_pristine_manifest(pristine_manifest_path)
+        manifest = guard.load_pristine_manifest(
+            pristine_manifest_path,
+            expected_span_ms=expected_span_ms,
+        )
         entries = list(manifest["windows_by_slug"].values())
         pristine_windows = len(entries)
         pristine_dates = sorted({e["utc_date"] for e in entries})
@@ -65,6 +70,7 @@ def build_inventory(data_dir: Path) -> dict[str, Any]:
 
     return {
         "data_dir": str(data_dir),
+        "interval": interval,
         "raw": raw_summary,
         "pristine": {
             "exists": pristine_dir.is_dir(),
@@ -78,14 +84,20 @@ def build_inventory(data_dir: Path) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Inventory data/raw, data/pristine, data/quarantine.")
+    ap = argparse.ArgumentParser(description="Inventory raw, pristine, and quarantine pools.")
     ap.add_argument("--data-dir", type=Path, default=Path("data"))
+    ap.add_argument(
+        "--interval",
+        choices=tuple(guard.SUPPORTED_WINDOW_SPANS_MS),
+        default="5m",
+        help="Market interval (`5m` or `15m`) to inventory.",
+    )
     ap.add_argument("--json", type=Path, default=None, help="Optional JSON output path.")
     args = ap.parse_args(argv)
 
-    inv = build_inventory(args.data_dir)
+    inv = build_inventory(args.data_dir, interval=args.interval)
     print(
-        f"[inventory] raw={inv['raw']['file_count']} files ({inv['raw']['total_bytes']} B) | "
+        f"[inventory:{args.interval}] raw={inv['raw']['file_count']} files ({inv['raw']['total_bytes']} B) | "
         f"pristine={inv['pristine']['window_count']} windows ({len(inv['pristine']['utc_dates'])} UTC dates, {inv['pristine']['total_bytes']} B) | "
         f"quarantine={inv['quarantine']['file_count']} files | holdout=skipped"
     )
