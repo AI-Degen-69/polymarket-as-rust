@@ -3598,6 +3598,7 @@ impl LivePaperSimulator {
                         activated: eval.activated,
                         spread_micro: eval.spread_micro,
                         trailing_signed_flow_micro: eval.trailing_signed_flow_micro,
+                        trailing_signed_usd_flow_micro: eval.trailing_signed_usd_flow_micro,
                         entry_suppressed,
                         resting_quote_canceled,
                         canceled_price: resting_quote_canceled.then_some(active_bid).flatten(),
@@ -3606,6 +3607,7 @@ impl LivePaperSimulator {
                 EntryGateStepSnapshot {
                     mode: gate_cfg.mode_str(),
                     spread_threshold_micro: gate_cfg.spread_threshold_micro.unwrap_or(0),
+                    usd_flow_threshold_micro: gate_cfg.usd_flow_threshold_micro,
                     flow_window_ms: gate_cfg.flow_window_ms,
                     is_flat: is_flat_at_eval,
                     up: make_leg(

@@ -617,6 +617,17 @@ pub(crate) fn fmt_usd_full(micro: u64) -> String {
     format!("${dollars}.{frac}")
 }
 
+fn fmt_signed_usd_full(micro: i64) -> String {
+    let sign = if micro > 0 {
+        "+"
+    } else if micro < 0 {
+        "-"
+    } else {
+        ""
+    };
+    format!("{sign}{}", fmt_usd_full(micro.unsigned_abs()))
+}
+
 /// Candidate entry-toxicity gate parameters shown in the run header when enabled.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct CandidateGateHeaderConfig {
@@ -954,6 +965,7 @@ pub(crate) struct EntryGateLegSnapshot {
     pub(crate) activated: bool,
     pub(crate) spread_micro: Option<u64>,
     pub(crate) trailing_signed_flow_micro: i64,
+    pub(crate) trailing_signed_usd_flow_micro: i64,
     pub(crate) entry_suppressed: bool,
     pub(crate) resting_quote_canceled: bool,
     pub(crate) canceled_price: Option<MicroUsdc>,
@@ -964,6 +976,7 @@ pub(crate) struct EntryGateLegSnapshot {
 pub(crate) struct EntryGateStepSnapshot {
     pub(crate) mode: &'static str,
     pub(crate) spread_threshold_micro: u64,
+    pub(crate) usd_flow_threshold_micro: Option<u64>,
     pub(crate) flow_window_ms: u64,
     pub(crate) is_flat: bool,
     pub(crate) up: EntryGateLegSnapshot,
@@ -1690,15 +1703,47 @@ fn format_candidate_gate_transition(
     const GATE_FLOW_WIDTH: usize = 15;
     let bar = t.bar();
     let dot = t.dot();
+    let usd_only = gate.spread_threshold_micro == 0 && gate.usd_flow_threshold_micro.is_some();
+    let usd_triggered = gate
+        .usd_flow_threshold_micro
+        .is_some_and(|thr| i128::from(leg.trailing_signed_usd_flow_micro) > i128::from(thr));
+    let spread_triggered = gate.spread_threshold_micro > 0
+        && leg
+            .spread_micro
+            .is_some_and(|s| s >= gate.spread_threshold_micro)
+        && leg.trailing_signed_flow_micro > 0;
+    let show_usd = usd_only || (usd_triggered && !spread_triggered);
+
     let thr_usd = fmt_usd_full(gate.spread_threshold_micro);
-    let spread_text = match leg.spread_micro {
-        Some(spread) if leg.activated => format!("spread {} (>={thr_usd})", fmt_usd_full(spread)),
-        Some(spread) => format!("spread {} (thr {thr_usd})", fmt_usd_full(spread)),
-        None => format!("spread n/a (thr {thr_usd})"),
+    let spread_text = if show_usd {
+        match leg.spread_micro {
+            Some(spread) if gate.spread_threshold_micro > 0 => {
+                format!("spread {} (thr {thr_usd})", fmt_usd_full(spread))
+            }
+            Some(spread) => format!("spread {}", fmt_usd_full(spread)),
+            None => "spread n/a".to_string(),
+        }
+    } else {
+        match leg.spread_micro {
+            Some(spread) if leg.activated => {
+                format!("spread {} (>={thr_usd})", fmt_usd_full(spread))
+            }
+            Some(spread) => format!("spread {} (thr {thr_usd})", fmt_usd_full(spread)),
+            None => format!("spread n/a (thr {thr_usd})"),
+        }
     };
-    let flow_sh = fmt_signed_shares_2dp(i128::from(leg.trailing_signed_flow_micro));
     let win = fmt_window_duration(gate.flow_window_ms);
-    let flow_text = format!("S-B {flow_sh}sh/{win}");
+    let flow_text = match gate.usd_flow_threshold_micro {
+        Some(usd_thr) if show_usd => {
+            let usd_flow = fmt_signed_usd_full(leg.trailing_signed_usd_flow_micro);
+            let cmp = if usd_triggered { ">" } else { "thr " };
+            format!("USD {usd_flow}/{win} ({cmp}{})", fmt_usd_full(usd_thr))
+        }
+        _ => {
+            let flow_sh = fmt_signed_shares_2dp(i128::from(leg.trailing_signed_flow_micro));
+            format!("S-B {flow_sh}sh/{win}")
+        }
+    };
     let context = format!(
         "{} {dot} {}",
         theme::pad_visible_right(&spread_text, GATE_SPREAD_WIDTH),
@@ -4510,6 +4555,7 @@ mod tests {
         init_row.entry_gate = Some(EntryGateStepSnapshot {
             mode: "admit-cancel",
             spread_threshold_micro: 30_000,
+            usd_flow_threshold_micro: None,
             flow_window_ms: 5_000,
             is_flat: true,
             up: EntryGateLegSnapshot::default(),
@@ -4525,12 +4571,14 @@ mod tests {
         act_row.entry_gate = Some(EntryGateStepSnapshot {
             mode: "admit-cancel",
             spread_threshold_micro: 30_000,
+            usd_flow_threshold_micro: None,
             flow_window_ms: 5_000,
             is_flat: true,
             up: EntryGateLegSnapshot {
                 activated: true,
                 spread_micro: Some(30_000),
                 trailing_signed_flow_micro: 18_000_000,
+                trailing_signed_usd_flow_micro: 0,
                 entry_suppressed: true,
                 resting_quote_canceled: false,
                 canceled_price: None,
@@ -4561,12 +4609,14 @@ mod tests {
         cancel_row.entry_gate = Some(EntryGateStepSnapshot {
             mode: "admit-cancel",
             spread_threshold_micro: 30_000,
+            usd_flow_threshold_micro: None,
             flow_window_ms: 5_000,
             is_flat: true,
             up: EntryGateLegSnapshot {
                 activated: true,
                 spread_micro: Some(30_000),
                 trailing_signed_flow_micro: 18_000_000,
+                trailing_signed_usd_flow_micro: 0,
                 entry_suppressed: true,
                 resting_quote_canceled: false,
                 canceled_price: None,
@@ -4575,6 +4625,7 @@ mod tests {
                 activated: true,
                 spread_micro: Some(40_000),
                 trailing_signed_flow_micro: 25_000_000,
+                trailing_signed_usd_flow_micro: 0,
                 entry_suppressed: false,
                 resting_quote_canceled: true,
                 canceled_price: Some(MicroUsdc(490_000)),
@@ -4594,12 +4645,14 @@ mod tests {
         off_row.entry_gate = Some(EntryGateStepSnapshot {
             mode: "admit-cancel",
             spread_threshold_micro: 30_000,
+            usd_flow_threshold_micro: None,
             flow_window_ms: 5_000,
             is_flat: true,
             up: EntryGateLegSnapshot {
                 activated: false,
                 spread_micro: Some(20_000),
                 trailing_signed_flow_micro: -6_000_000,
+                trailing_signed_usd_flow_micro: 0,
                 entry_suppressed: false,
                 resting_quote_canceled: false,
                 canceled_price: None,
@@ -4608,6 +4661,7 @@ mod tests {
                 activated: false,
                 spread_micro: Some(20_000),
                 trailing_signed_flow_micro: -2_000_000,
+                trailing_signed_usd_flow_micro: 0,
                 entry_suppressed: false,
                 resting_quote_canceled: false,
                 canceled_price: None,
@@ -4624,6 +4678,56 @@ mod tests {
         rep.reset_epoch();
         let l5 = rep.format_step(&act_row);
         assert!(l5.iter().any(|l| l.contains("UP Gate ON -> entry suppr")));
+
+        // Narrow-spread USD activation displays USD flow condition without false >=$0.03 spread.
+        let mut usd_rep =
+            LifecycleStreamReporter::new(LifecycleDisplayMode::Stream, Theme::plain());
+        let mut usd_row = sample_row(base_ms + 500, 296, &hold, &hold);
+        usd_row.entry_gate = Some(EntryGateStepSnapshot {
+            mode: "admit-cancel",
+            spread_threshold_micro: 30_000,
+            usd_flow_threshold_micro: Some(100_000_000),
+            flow_window_ms: 5_000,
+            is_flat: true,
+            up: EntryGateLegSnapshot {
+                activated: true,
+                spread_micro: Some(10_000),
+                trailing_signed_flow_micro: -15_000_000,
+                trailing_signed_usd_flow_micro: 158_000_000,
+                entry_suppressed: true,
+                ..Default::default()
+            },
+            dn: EntryGateLegSnapshot::default(),
+        });
+        let lu = row_with(usd_rep.format_step(&usd_row), "[GATE]");
+        assert!(lu.contains("spread $0.01 (thr $0.03)"), "{lu}");
+        assert!(!lu.contains(">=$0.03"), "{lu}");
+        assert!(lu.contains("USD +$158.00/5s (>$100.00)"), "{lu}");
+
+        // USD-only gate avoids printing bogus $0.00 spread threshold.
+        let mut usd_only_rep =
+            LifecycleStreamReporter::new(LifecycleDisplayMode::Stream, Theme::plain());
+        let mut usd_only_row = sample_row(base_ms + 600, 295, &hold, &hold);
+        usd_only_row.entry_gate = Some(EntryGateStepSnapshot {
+            mode: "admit-cancel",
+            spread_threshold_micro: 0,
+            usd_flow_threshold_micro: Some(100_000_000),
+            flow_window_ms: 5_000,
+            is_flat: true,
+            up: EntryGateLegSnapshot {
+                activated: true,
+                spread_micro: Some(10_000),
+                trailing_signed_flow_micro: -15_000_000,
+                trailing_signed_usd_flow_micro: 158_000_000,
+                entry_suppressed: true,
+                ..Default::default()
+            },
+            dn: EntryGateLegSnapshot::default(),
+        });
+        let lu_only = row_with(usd_only_rep.format_step(&usd_only_row), "[GATE]");
+        assert!(lu_only.contains("spread $0.01"), "{lu_only}");
+        assert!(!lu_only.contains("$0.00"), "{lu_only}");
+        assert!(lu_only.contains("USD +$158.00/5s (>$100.00)"), "{lu_only}");
     }
 
     #[test]
@@ -4639,12 +4743,14 @@ mod tests {
             row.entry_gate = Some(EntryGateStepSnapshot {
                 mode: "admit-cancel",
                 spread_threshold_micro: 30_000,
+                usd_flow_threshold_micro: None,
                 flow_window_ms: 5_000,
                 is_flat: true,
                 up: EntryGateLegSnapshot {
                     activated: true,
                     spread_micro: Some(30_000),
                     trailing_signed_flow_micro: 15_000_000,
+                    trailing_signed_usd_flow_micro: 0,
                     entry_suppressed: true,
                     resting_quote_canceled: false,
                     canceled_price: None,
