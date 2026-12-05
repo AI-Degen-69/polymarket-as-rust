@@ -719,17 +719,17 @@ enum Commands {
         /// Pin the live Risk actor OS thread to a zero-based logical CPU core.
         #[arg(long)]
         pin_risk_core: Option<usize>,
-        /// Replay-only experimental flat entry toxicity gate: minimum book spread in micro-USDC (e.g. 30000 = $0.03).
+        /// Paper-only (`--source live` or `--source replay`) flat entry toxicity gate: minimum book spread in micro-USDC (e.g. 30000 = $0.03).
         #[arg(long)]
         exp_entry_toxic_spread_micro: Option<u64>,
         /// Replay-only experimental flat entry toxicity gate: trailing USD adverse flow threshold
         /// in micro-USDC without a spread gate (e.g. `100000000` = `$100`).
         #[arg(long)]
         exp_entry_toxic_usd_flow_micro: Option<u64>,
-        /// Replay-only trailing trade-flow lookback window in ms for entry toxicity gate (default 5000ms).
+        /// Paper-only trailing trade-flow lookback window in ms for entry toxicity gate (default 5000ms).
         #[arg(long, default_value_t = 5_000)]
         exp_entry_toxic_flow_window_ms: u64,
-        /// Replay-only entry toxicity gate mode (`admit` or `admit-cancel`).
+        /// Paper-only entry toxicity gate mode (`admit` or `admit-cancel`).
         #[arg(long, value_enum, default_value_t = CliExpEntryToxicMode::Admit)]
         exp_entry_toxic_mode: CliExpEntryToxicMode,
         /// Replay-only dust tolerance in micro-shares for treating near-flat inventory as flat
