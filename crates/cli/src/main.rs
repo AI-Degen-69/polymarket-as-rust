@@ -81,6 +81,24 @@ use feeds_cmd::FeedsArgs;
 use lifecycle_cmd::{CliFaultMode, ExpEntryToxicMode, LifecycleArgs, LifecycleSourceMode};
 use trace_cmd::{TraceArgs, TraceSourceMode};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+enum CliMarketInterval {
+    #[default]
+    #[value(name = "5m")]
+    FiveMin,
+    #[value(name = "15m")]
+    FifteenMin,
+}
+
+impl From<CliMarketInterval> for feeds::MarketInterval {
+    fn from(interval: CliMarketInterval) -> Self {
+        match interval {
+            CliMarketInterval::FiveMin => Self::FiveMin,
+            CliMarketInterval::FifteenMin => Self::FifteenMin,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum CliTraceSource {
     Live,
@@ -583,16 +601,19 @@ enum Commands {
     },
     /// Phase 1 feed verifier: live Gamma/CLOB discovery, Binance Spot & Polymarket WS streams, or offline replay.
     Feeds {
-        /// Discover active 5-minute BTC market and stream live feeds.
+        /// Discover active BTC market and stream live feeds.
         #[arg(long)]
         discover: bool,
+        /// Market epoch interval (`5m` or `15m`) for `--discover`.
+        #[arg(long, value_enum, default_value_t = CliMarketInterval::FiveMin)]
+        interval: CliMarketInterval,
         /// Live capture duration (`20s`, `500ms`, `1m`; defaults to `20s` when `--windows` is omitted).
         #[arg(long, conflicts_with = "windows")]
         duration: Option<String>,
-        /// Capture `N` full 5-minute windows (`N >= 1`) and stop cleanly at the end of window `N`.
+        /// Capture `N` full windows (`N >= 1`) and stop cleanly at the end of window `N`.
         #[arg(long, conflicts_with = "duration")]
         windows: Option<u32>,
-        /// Allow starting mid-window instead of waiting idle for the next fresh 5-minute boundary.
+        /// Allow starting mid-window instead of waiting idle for the next fresh interval boundary.
         #[arg(long, default_value_t = false)]
         allow_mid_window: bool,
         /// Replay recorded JSONL feed log offline.
@@ -754,6 +775,7 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         }
         Commands::Feeds {
             discover,
+            interval,
             duration,
             windows,
             allow_mid_window,
@@ -762,6 +784,7 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             jsonl,
         } => feeds_cmd::run(FeedsArgs {
             discover,
+            interval: interval.into(),
             duration,
             windows,
             allow_mid_window,
@@ -998,6 +1021,7 @@ mod tests {
         match live.command {
             Commands::Feeds {
                 discover,
+                interval,
                 duration,
                 windows,
                 allow_mid_window,
@@ -1006,12 +1030,37 @@ mod tests {
                 jsonl,
             } => {
                 assert!(discover);
+                assert_eq!(interval, CliMarketInterval::FiveMin);
                 assert_eq!(duration.as_deref(), Some("20s"));
                 assert!(windows.is_none());
                 assert!(!allow_mid_window);
                 assert!(replay.is_none());
                 assert!(replay_out.is_none());
                 assert_eq!(jsonl, Some(PathBuf::from("logs/phase1-feeds.jsonl")));
+            }
+            _ => panic!("expected Feeds"),
+        }
+
+        let fifteen_min = Cli::try_parse_from([
+            "poly-as",
+            "feeds",
+            "--discover",
+            "--interval",
+            "15m",
+            "--windows",
+            "4",
+        ])
+        .unwrap();
+        match fifteen_min.command {
+            Commands::Feeds {
+                discover,
+                interval,
+                windows,
+                ..
+            } => {
+                assert!(discover);
+                assert_eq!(interval, CliMarketInterval::FifteenMin);
+                assert_eq!(windows, Some(4));
             }
             _ => panic!("expected Feeds"),
         }

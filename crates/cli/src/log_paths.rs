@@ -10,10 +10,20 @@ use chrono::{DateTime, Utc};
 
 use crate::feeds_report::canonical_target_path;
 
-/// Default directory for untouched live feed captures (`feeds --discover`).
+/// Default directory for untouched 5m live feed captures (`feeds --discover --interval 5m`).
 pub(crate) const RAW_DATA_DIR: &str = "data/raw";
+/// Default directory for untouched 15m live feed captures (`feeds --discover --interval 15m`).
+pub(crate) const RAW_DATA_DIR_15M: &str = "data/raw-15m";
 /// Default directory for gate-verified standalone 300s replay windows.
 pub(crate) const PRISTINE_DATA_DIR: &str = "data/pristine";
+
+/// Return the default raw capture directory for `interval`.
+pub(crate) const fn raw_data_dir_for_interval(interval: feeds::MarketInterval) -> &'static str {
+    match interval {
+        feeds::MarketInterval::FiveMin => RAW_DATA_DIR,
+        feeds::MarketInterval::FifteenMin => RAW_DATA_DIR_15M,
+    }
+}
 
 /// Format a `SystemTime` as UTC `DD-MM_HH-MM-SSZ` (e.g., `22-11_11-00-00Z`).
 pub(crate) fn format_utc_stamp(now: SystemTime) -> String {

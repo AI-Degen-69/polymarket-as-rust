@@ -22,15 +22,21 @@ def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _build_synthetic_pristine_pool(tmp_path: Path, count: int = 2) -> tuple[Path, dict]:
-    pristine_dir = tmp_path / "pristine"
-    pristine_dir.mkdir()
+def _build_synthetic_pristine_pool(
+    tmp_path: Path,
+    count: int = 2,
+    *,
+    interval: str = "5m",
+) -> tuple[Path, dict]:
+    span_ms = guard.interval_window_ms(interval)
+    pristine_dir = tmp_path / ("pristine-15m" if interval == "15m" else "pristine")
+    pristine_dir.mkdir(exist_ok=True)
     windows_by_slug: dict[str, dict] = {}
     base_ts = 1796087100000
     for i in range(count):
-        start_ts = base_ts + i * 300_000
-        expiry_ts = start_ts + 300_000
-        slug = f"btc-updown-5m-{start_ts // 1000}"
+        start_ts = base_ts + i * span_ms
+        expiry_ts = start_ts + span_ms
+        slug = f"btc-updown-{interval}-{start_ts // 1000}"
         utc_date = "2026-12-01"
         filename = f"{utc_date}_{slug}_1w.jsonl"
         payload = (json.dumps({"ts_unix_ms": start_ts, "event": "market_discovered"}) + "\n").encode(
@@ -49,7 +55,7 @@ def _build_synthetic_pristine_pool(tmp_path: Path, count: int = 2) -> tuple[Path
             "source_window_index": i + 1,
             "source_origin": "synthetic-test",
             "gate": {
-                "span_ms": 300_000,
+                "span_ms": span_ms,
                 "head_ms": 100,
                 "tail_ms": 100,
                 "max_book_silence_ms": 500,
@@ -60,12 +66,14 @@ def _build_synthetic_pristine_pool(tmp_path: Path, count: int = 2) -> tuple[Path
             },
             "exported_utc": "2026-12-03T00:00:00Z",
         }
-    manifest = {
+    manifest: dict = {
         "schema_version": 1,
         "updated_utc": "2026-12-03T00:00:00Z",
         "window_count": len(windows_by_slug),
         "windows_by_slug": windows_by_slug,
     }
+    if span_ms != guard.WINDOW_SPAN_MS:
+        manifest["window_span_ms"] = span_ms
     (pristine_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     return pristine_dir, manifest
 
@@ -185,3 +193,26 @@ def test_legacy_dev_manifest_validation_synthetic(tmp_path: Path) -> None:
         captures_dir, stems, manifest_path=manifest_path, verify_hashes=True
     )
     assert len(raw_paths) == 21
+
+
+def test_pristine_pool_15m_validates_and_rejects_mixed_or_mismatched_interval(
+    tmp_path: Path,
+) -> None:
+    p15, manifest_15 = _build_synthetic_pristine_pool(tmp_path, count=2, interval="15m")
+    validated = guard.validate_pristine_pool(p15, verify_hashes=True, expected_span_ms=900_000)
+    assert len(validated) == 2
+    assert (
+        guard.main(["--verify-pristine", "--interval", "15m", "--pristine-dir", str(p15)]) == 0
+    )
+    assert (
+        guard.main(["--verify-pristine", "--interval", "5m", "--pristine-dir", str(p15)]) == 1
+    )
+
+    # Corrupting one entry to 300s span inside a 15m manifest must fail closed.
+    slug = next(iter(manifest_15["windows_by_slug"]))
+    manifest_15["windows_by_slug"][slug]["expiry_ts_ms"] = (
+        manifest_15["windows_by_slug"][slug]["start_ts_ms"] + 300_000
+    )
+    (p15 / "manifest.json").write_text(json.dumps(manifest_15), encoding="utf-8")
+    with pytest.raises(guard.DatasetGuardError, match="Invalid window span"):
+        guard.validate_pristine_pool(p15, verify_hashes=True, expected_span_ms=900_000)

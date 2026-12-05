@@ -10,8 +10,8 @@ use core_types::{
 use feeds::{
     BinanceSpotEvent, BinanceSpotWsActor, BinanceWsCommand, BinanceWsConfig, BookMaintainer,
     ClobMarketWsActor, ClobWsCommand, ClobWsConfig, DEFAULT_RING_CAPACITY, FeedHealthEvent, FeedId,
-    FeedStats, GammaDiscoveryClient, OracleTwapEvent, PolyBoltTwapWsActor, PolyBoltWsCommand,
-    PolyBoltWsConfig, PolyMarketEvent,
+    FeedStats, GammaDiscoveryClient, MarketInterval, OracleTwapEvent, PolyBoltTwapWsActor,
+    PolyBoltWsCommand, PolyBoltWsConfig, PolyMarketEvent,
 };
 use rtrb::RingBuffer;
 use tokio::sync::mpsc;
@@ -28,6 +28,7 @@ use crate::window_gate::{self, FreshWindowDiscovery, GateOutcome, format_local_h
 
 pub(crate) struct FeedsArgs {
     pub(crate) discover: bool,
+    pub(crate) interval: MarketInterval,
     pub(crate) duration: Option<String>,
     pub(crate) windows: Option<u32>,
     pub(crate) allow_mid_window: bool,
@@ -110,12 +111,13 @@ pub(crate) fn run(args: FeedsArgs) -> Result<(), Box<dyn Error>> {
             "specify `--discover` for live feeds or `--replay <file>` for offline replay".into(),
         );
     }
-    let duration = resolve_capture_duration(args.duration.as_deref(), args.windows)?;
+    let duration = resolve_capture_duration(args.duration.as_deref(), args.windows, args.interval)?;
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
     rt.block_on(run_discover(
         duration,
+        args.interval,
         args.windows,
         args.allow_mid_window,
         args.jsonl.as_deref(),
@@ -124,6 +126,7 @@ pub(crate) fn run(args: FeedsArgs) -> Result<(), Box<dyn Error>> {
 
 async fn run_discover(
     duration: Duration,
+    interval: MarketInterval,
     target_windows: Option<u32>,
     allow_mid_window: bool,
     jsonl_arg: Option<&Path>,
@@ -133,13 +136,14 @@ async fn run_discover(
     let cfg = EngineConfig::from_env()?;
     feeds::install_tls_provider();
 
-    // Wait for a fresh 5-minute boundary BEFORE reserving `.inprogress.jsonl` or starting timers.
-    let fresh = match window_gate::wait_and_discover_fresh_5m_market(&cfg, allow_mid_window, 10_000)
-        .await?
-    {
-        GateOutcome::Ready(fresh) => fresh,
-        GateOutcome::Cancelled => return Ok(()),
-    };
+    // Wait for a fresh interval boundary BEFORE reserving `.inprogress.jsonl` or starting timers.
+    let fresh =
+        match window_gate::wait_and_discover_fresh_market(&cfg, interval, allow_mid_window, 10_000)
+            .await?
+        {
+            GateOutcome::Ready(fresh) => fresh,
+            GateOutcome::Cancelled => return Ok(()),
+        };
     let FreshWindowDiscovery {
         discovery,
         offset_est,
@@ -152,7 +156,7 @@ async fn run_discover(
         None => {
             let start_stamp = log_paths::format_utc_stamp(SystemTime::now());
             let inprogress_path = log_paths::reserve_capture_inprogress_path(
-                Path::new(log_paths::RAW_DATA_DIR),
+                Path::new(log_paths::raw_data_dir_for_interval(interval)),
                 &start_stamp,
                 duration,
             )?;
@@ -198,6 +202,7 @@ async fn run_discover(
         target_windows.map(|n| usize::try_from(n.saturating_sub(1)).unwrap_or(usize::MAX));
     let mut rollover_ctx = CaptureRolloverCtx {
         discovery: &discovery,
+        interval,
         offset_est: &offset_est,
         handles: &handles,
         current_desc: &mut desc,
@@ -207,7 +212,13 @@ async fn run_discover(
         last_rollover_attempt: None,
     };
     let effective_duration = match target_windows {
-        Some(n) => window_capture_duration(rollover_ctx.current_desc.start_ts_ms, adj_now_ms, n),
+        Some(n) => window_capture_duration(
+            rollover_ctx.current_desc.start_ts_ms,
+            rollover_ctx.current_desc.expiry_ts_ms,
+            adj_now_ms,
+            n,
+            interval,
+        ),
         None => duration,
     };
     let capture_start = Instant::now();
@@ -364,6 +375,7 @@ pub(crate) fn spawn_actors(
 
 struct CaptureRolloverCtx<'a> {
     discovery: &'a GammaDiscoveryClient,
+    interval: MarketInterval,
     offset_est: &'a ClockOffsetEstimator,
     handles: &'a ActorHandles,
     current_desc: &'a mut MarketDescriptor,
@@ -663,7 +675,7 @@ async fn maybe_rollover_capture(
 
     let next_desc = match rollover
         .discovery
-        .discover_active_5m_btc(adjusted_now_ms, 10_000)
+        .discover_active_btc(rollover.interval, adjusted_now_ms, 10_000)
         .await
     {
         Ok(desc) => desc,
@@ -1017,10 +1029,11 @@ fn record_binance_event(
     Ok(())
 }
 
-/// Resolves either `--windows <N>` (`N * 300s`, `N >= 1`) or `--duration` (default `20s`).
+/// Resolves either `--windows <N>` (`N * interval.secs()`, `N >= 1`) or `--duration` (default `20s`).
 pub(crate) fn resolve_capture_duration(
     duration: Option<&str>,
     windows: Option<u32>,
+    interval: MarketInterval,
 ) -> Result<Duration, Box<dyn Error>> {
     if duration.is_some() && windows.is_some() {
         return Err("cannot pass both --duration and --windows together".into());
@@ -1030,7 +1043,7 @@ pub(crate) fn resolve_capture_duration(
             return Err("`--windows` must be >= 1".into());
         }
         let secs = u64::from(count)
-            .checked_mul(300)
+            .checked_mul(interval.secs())
             .ok_or("`--windows` duration overflow")?;
         return Ok(Duration::from_secs(secs));
     }
@@ -1040,12 +1053,15 @@ pub(crate) fn resolve_capture_duration(
 /// Computes remaining capture duration to align stop time past the final window's expiry boundary.
 pub(crate) fn window_capture_duration(
     desc_start_ts_ms: u64,
+    desc_expiry_ts_ms: u64,
     adj_now_ms: u64,
     target_windows: u32,
+    interval: MarketInterval,
 ) -> Duration {
-    let total_ms = u64::from(target_windows).saturating_mul(window_gate::WINDOW_MS);
-    let target_end_ms = desc_start_ts_ms
-        .saturating_add(total_ms)
+    let first_end_ms = desc_expiry_ts_ms.max(desc_start_ts_ms.saturating_add(interval.ms()));
+    let trailing_ms = u64::from(target_windows.saturating_sub(1)).saturating_mul(interval.ms());
+    let target_end_ms = first_end_ms
+        .saturating_add(trailing_ms)
         .saturating_add(TRAILING_WINDOW_EXPIRY_GRACE_MS);
     Duration::from_millis(target_end_ms.saturating_sub(adj_now_ms))
 }
@@ -1092,36 +1108,78 @@ mod tests {
     #[test]
     fn resolve_capture_duration_handles_windows_and_conflicts() {
         assert_eq!(
-            resolve_capture_duration(None, None).unwrap(),
+            resolve_capture_duration(None, None, MarketInterval::FiveMin).unwrap(),
             Duration::from_secs(20)
         );
         assert_eq!(
-            resolve_capture_duration(Some("45s"), None).unwrap(),
+            resolve_capture_duration(Some("45s"), None, MarketInterval::FiveMin).unwrap(),
             Duration::from_secs(45)
         );
         assert_eq!(
-            resolve_capture_duration(None, Some(1)).unwrap(),
+            resolve_capture_duration(None, Some(1), MarketInterval::FiveMin).unwrap(),
             Duration::from_secs(300)
         );
         assert_eq!(
-            resolve_capture_duration(None, Some(3)).unwrap(),
+            resolve_capture_duration(None, Some(3), MarketInterval::FiveMin).unwrap(),
             Duration::from_secs(900)
         );
-        assert!(resolve_capture_duration(None, Some(0)).is_err());
-        assert!(resolve_capture_duration(Some("20s"), Some(1)).is_err());
-        assert!(resolve_capture_duration(None, Some(u32::MAX)).is_ok());
+        assert_eq!(
+            resolve_capture_duration(None, Some(1), MarketInterval::FifteenMin).unwrap(),
+            Duration::from_secs(900)
+        );
+        assert_eq!(
+            resolve_capture_duration(None, Some(4), MarketInterval::FifteenMin).unwrap(),
+            Duration::from_secs(3600)
+        );
+        assert!(resolve_capture_duration(None, Some(0), MarketInterval::FiveMin).is_err());
+        assert!(resolve_capture_duration(Some("20s"), Some(1), MarketInterval::FiveMin).is_err());
+        assert!(resolve_capture_duration(None, Some(u32::MAX), MarketInterval::FiveMin).is_ok());
+        assert!(resolve_capture_duration(None, Some(u32::MAX), MarketInterval::FifteenMin).is_ok());
     }
 
     #[test]
     fn window_capture_duration_aligns_stop_to_window_end() {
         let start_ms = 1_795_345_200_000_u64;
         assert_eq!(
-            window_capture_duration(start_ms, start_ms + 500, 1),
+            window_capture_duration(
+                start_ms,
+                start_ms + 300_000,
+                start_ms + 500,
+                1,
+                MarketInterval::FiveMin
+            ),
             Duration::from_millis(299_500 + TRAILING_WINDOW_EXPIRY_GRACE_MS)
         );
         assert_eq!(
-            window_capture_duration(start_ms, start_ms + 1_200, 2),
+            window_capture_duration(
+                start_ms,
+                start_ms + 300_000,
+                start_ms + 1_200,
+                2,
+                MarketInterval::FiveMin
+            ),
             Duration::from_millis(598_800 + TRAILING_WINDOW_EXPIRY_GRACE_MS)
+        );
+        assert_eq!(
+            window_capture_duration(
+                start_ms,
+                start_ms + 900_000,
+                start_ms + 1_500,
+                2,
+                MarketInterval::FifteenMin
+            ),
+            Duration::from_millis(1_798_500 + TRAILING_WINDOW_EXPIRY_GRACE_MS)
+        );
+        // If a 15m descriptor has a 960_000ms span, deadline must not stop before actual expiry.
+        assert_eq!(
+            window_capture_duration(
+                start_ms,
+                start_ms + 960_000,
+                start_ms + 1_000,
+                1,
+                MarketInterval::FifteenMin
+            ),
+            Duration::from_millis(959_000 + TRAILING_WINDOW_EXPIRY_GRACE_MS)
         );
     }
 

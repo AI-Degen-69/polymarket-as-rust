@@ -427,7 +427,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--strict-pristine", action="store_true", help="Exit non-zero on any failure.")
     ap.add_argument("--max-silence-ms", type=int, default=3000)
-    ap.add_argument("--window-ms", type=int, default=300000)
+    ap.add_argument(
+        "--interval",
+        choices=tuple(guard.SUPPORTED_WINDOW_SPANS_MS),
+        default=None,
+        help="Market interval (`5m` or `15m`) used to resolve default --window-ms.",
+    )
+    ap.add_argument("--window-ms", type=int, default=None)
     ap.add_argument("--max-edge-ms", type=int, default=2250)
     ap.add_argument("--max-line-gap-ms", type=int, default=2250)
     ap.add_argument("--verbose", action="store_true")
@@ -437,6 +443,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--exclusions")
     ap.add_argument("--filtered-out")
     args = ap.parse_args(argv)
+
+    if args.interval is not None:
+        interval_ms = guard.interval_window_ms(args.interval)
+        if args.window_ms is not None and args.window_ms != interval_ms:
+            ap.error(
+                f"--interval {args.interval} ({interval_ms}ms) conflicts with --window-ms {args.window_ms}"
+            )
+        args.window_ms = interval_ms
+    elif args.window_ms is None:
+        args.window_ms = guard.WINDOW_SPAN_MS
 
     if args.filter_windows:
         if not args.filtered_out:

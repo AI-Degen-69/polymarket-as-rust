@@ -6,12 +6,13 @@ use std::time::Duration;
 
 use chrono::{DateTime, Local, Utc};
 use core_types::{ClockOffsetEstimator, EngineConfig, MarketDescriptor, MonotonicClock};
-use feeds::{ClockSyncReport, GammaDiscoveryClient};
+use feeds::{ClockSyncReport, GammaDiscoveryClient, MarketInterval};
 
 use crate::theme::{self, Badge, Theme};
 
 /// Duration of one Polymarket 5-minute BTC epoch in milliseconds.
-pub(crate) const WINDOW_MS: u64 = 300_000;
+#[cfg(test)]
+pub(crate) const WINDOW_MS: u64 = MarketInterval::FiveMin.ms();
 
 /// Grace period after a 5-minute UTC boundary where a session is still considered fresh (`<= 1s`).
 pub(crate) const FRESH_WINDOW_GRACE_MS: u64 = 1_000;
@@ -47,25 +48,36 @@ pub(crate) struct FreshWindowDiscovery {
     pub(crate) desc: MarketDescriptor,
 }
 
-/// Computes whether the caller should start immediately or wait until the next 300s UTC boundary.
-pub(crate) fn plan_fresh_window_gate(
+/// Computes whether the caller should start immediately or wait until the next interval UTC boundary.
+pub(crate) fn plan_fresh_window_gate_for(
     adjusted_now_ms: u64,
     allow_mid_window: bool,
+    interval: MarketInterval,
 ) -> WindowGatePlan {
-    let current_window_start_ms = (adjusted_now_ms / WINDOW_MS).saturating_mul(WINDOW_MS);
-    let elapsed_in_window_ms = adjusted_now_ms % WINDOW_MS;
+    let window_ms = interval.ms();
+    let current_window_start_ms = (adjusted_now_ms / window_ms).saturating_mul(window_ms);
+    let elapsed_in_window_ms = adjusted_now_ms % window_ms;
     if allow_mid_window || elapsed_in_window_ms <= FRESH_WINDOW_GRACE_MS {
         return WindowGatePlan::ProceedImmediately {
             current_window_start_ms,
         };
     }
-    let next_window_start_ms = ((adjusted_now_ms / WINDOW_MS) + 1).saturating_mul(WINDOW_MS);
+    let next_window_start_ms = ((adjusted_now_ms / window_ms) + 1).saturating_mul(window_ms);
     let wait_ms = next_window_start_ms.saturating_sub(adjusted_now_ms);
     WindowGatePlan::WaitUntil {
         elapsed_in_window_ms,
         wait_ms,
         next_window_start_ms,
     }
+}
+
+/// Computes whether the caller should start immediately or wait until the next 300s UTC boundary.
+#[cfg(test)]
+pub(crate) fn plan_fresh_window_gate(
+    adjusted_now_ms: u64,
+    allow_mid_window: bool,
+) -> WindowGatePlan {
+    plan_fresh_window_gate_for(adjusted_now_ms, allow_mid_window, MarketInterval::FiveMin)
 }
 
 /// Returns `true` when `desc` belongs to the target window (`start_ts_ms >= min_window_start_ms`).
@@ -130,32 +142,35 @@ pub(crate) fn format_countdown_line(
     )
 }
 
-/// Synchronizes exchange clock offset, waits idle until the next fresh 5-minute boundary when
-/// mid-window (unless `allow_mid_window`), and discovers the matching active 5-minute BTC market.
-pub(crate) async fn wait_and_discover_fresh_5m_market(
+/// Synchronizes exchange clock offset, waits idle until the next fresh interval boundary when
+/// mid-window (unless `allow_mid_window`), and discovers the matching active BTC market.
+pub(crate) async fn wait_and_discover_fresh_market(
     cfg: &EngineConfig,
+    interval: MarketInterval,
     allow_mid_window: bool,
     min_remaining_ms: u64,
 ) -> Result<GateOutcome<FreshWindowDiscovery>, Box<dyn Error>> {
     let t = theme::current();
+    let tag = interval.slug_tag();
+    let window_ms = interval.ms();
     let discovery = GammaDiscoveryClient::new()?;
     let offset_est = ClockOffsetEstimator::new(cfg.clock_drift_max_ms);
     let mut sync_report = discovery.sync_clock(&offset_est).await?;
     let adjusted_now_ms = offset_est.adjusted_unix_ms(MonotonicClock::unix_now_ms()?)?;
 
-    match plan_fresh_window_gate(adjusted_now_ms, allow_mid_window) {
+    match plan_fresh_window_gate_for(adjusted_now_ms, allow_mid_window, interval) {
         WindowGatePlan::ProceedImmediately {
             current_window_start_ms,
         } => {
             if !allow_mid_window {
                 println!(
-                    "  {} Fresh 5m window active ({} UTC); proceeding immediately...",
+                    "  {} Fresh {tag} window active ({} UTC); proceeding immediately...",
                     t.badge(Badge::Ready),
                     t.cyan(&format_utc_hms(current_window_start_ms))
                 );
             }
             let desc = discovery
-                .discover_active_5m_btc(adjusted_now_ms, min_remaining_ms)
+                .discover_active_btc(interval, adjusted_now_ms, min_remaining_ms)
                 .await?;
             Ok(GateOutcome::Ready(FreshWindowDiscovery {
                 discovery,
@@ -191,7 +206,7 @@ pub(crate) async fn wait_and_discover_fresh_5m_market(
                 }
                 let remaining_ms = next_window_start_ms.saturating_sub(current_adj);
                 if is_tty {
-                    let current_elapsed_s = (current_adj % WINDOW_MS) as f64 / 1_000.0;
+                    let current_elapsed_s = (current_adj % window_ms) as f64 / 1_000.0;
                     let remaining_s = remaining_ms as f64 / 1_000.0;
                     print!(
                         "\r{}   ",
@@ -223,7 +238,7 @@ pub(crate) async fn wait_and_discover_fresh_5m_market(
                 println!();
             }
             println!(
-                "  {} Fresh 5m window boundary reached ({} UTC); discovering market...",
+                "  {} Fresh {tag} window boundary reached ({} UTC); discovering market...",
                 t.badge(Badge::Ready),
                 t.cyan(&target_utc)
             );
@@ -232,7 +247,7 @@ pub(crate) async fn wait_and_discover_fresh_5m_market(
                 sync_report = refreshed;
             }
 
-            let mut last_reason = String::from("no active 5m BTC market returned");
+            let mut last_reason = format!("no active {tag} BTC market returned");
             let mut printed_stale_notice = false;
 
             for attempt in 0..GAMMA_BOUNDARY_RETRY_ATTEMPTS {
@@ -245,7 +260,7 @@ pub(crate) async fn wait_and_discover_fresh_5m_market(
                         );
                         return Ok(GateOutcome::Cancelled);
                     }
-                    res = discovery.discover_active_5m_btc(now_ms, min_remaining_ms) => res,
+                    res = discovery.discover_active_btc(interval, now_ms, min_remaining_ms) => res,
                 };
 
                 match discover_res {
@@ -293,11 +308,27 @@ pub(crate) async fn wait_and_discover_fresh_5m_market(
             }
 
             Err(format!(
-                "timed out waiting for fresh 5m BTC market at {target_utc} UTC: {last_reason}"
+                "timed out waiting for fresh {tag} BTC market at {target_utc} UTC: {last_reason}"
             )
             .into())
         }
     }
+}
+
+/// Synchronizes exchange clock offset, waits idle until the next fresh 5-minute boundary when
+/// mid-window (unless `allow_mid_window`), and discovers the matching active 5-minute BTC market.
+pub(crate) async fn wait_and_discover_fresh_5m_market(
+    cfg: &EngineConfig,
+    allow_mid_window: bool,
+    min_remaining_ms: u64,
+) -> Result<GateOutcome<FreshWindowDiscovery>, Box<dyn Error>> {
+    wait_and_discover_fresh_market(
+        cfg,
+        MarketInterval::FiveMin,
+        allow_mid_window,
+        min_remaining_ms,
+    )
+    .await
 }
 
 #[cfg(test)]
@@ -460,5 +491,32 @@ mod tests {
             visible + 3 < 80,
             "styled visible countdown ({visible} + 3 padding) exceeded 79 cols: {styled:?}"
         );
+    }
+
+    #[test]
+    fn fifteen_min_window_gate_boundary_and_countdown_width() {
+        // Aligned 2026-11-22T11:00:00Z = 1_795_345_200_000 ms (divisible by 900_000).
+        let boundary = 1_795_345_200_000_u64;
+        let span = MarketInterval::FifteenMin.ms();
+        assert_eq!(span, 900_000);
+        assert_eq!(boundary % span, 0);
+
+        assert_eq!(
+            plan_fresh_window_gate_for(boundary + 500, false, MarketInterval::FifteenMin),
+            WindowGatePlan::ProceedImmediately {
+                current_window_start_ms: boundary,
+            }
+        );
+        assert_eq!(
+            plan_fresh_window_gate_for(boundary + 2_000, false, MarketInterval::FifteenMin),
+            WindowGatePlan::WaitUntil {
+                elapsed_in_window_ms: 2_000,
+                wait_ms: 898_000,
+                next_window_start_ms: boundary + span,
+            }
+        );
+
+        let plain_15m = format_countdown_line(Theme::plain(), 899.9, 899.9, "23:45:00Z");
+        assert!(plain_15m.chars().count() + 3 < 80);
     }
 }

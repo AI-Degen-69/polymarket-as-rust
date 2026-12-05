@@ -51,13 +51,19 @@ def _reserve_unique(directory: Path, stem: str, suffix: str) -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Record live captures into data/raw/.")
-    ap.add_argument("--windows", type=int, default=12)
+    ap = argparse.ArgumentParser(description="Record live captures into data/raw/ or data/raw-15m/.")
+    ap.add_argument(
+        "--interval",
+        choices=tuple(guard.SUPPORTED_WINDOW_SPANS_MS),
+        default="5m",
+        help="Market epoch interval (`5m` or `15m`).",
+    )
+    ap.add_argument("--windows", type=int, default=None)
     ap.add_argument("--sessions", type=int, default=1)
     ap.add_argument("--gap-secs", type=int, default=0)
-    ap.add_argument("--out-dir", type=Path, default=Path("data/raw"))
-    ap.add_argument("--quarantine-dir", type=Path, default=Path("data/quarantine"))
-    ap.add_argument("--pristine-dir", type=Path, default=Path("data/pristine"))
+    ap.add_argument("--out-dir", type=Path, default=None)
+    ap.add_argument("--quarantine-dir", type=Path, default=None)
+    ap.add_argument("--pristine-dir", type=Path, default=None)
     ap.add_argument("--binary", type=Path, default=None)
     ap.add_argument("--export-pristine", action="store_true")
     ap.add_argument("--source-origin", default="live-record-raw")
@@ -68,6 +74,16 @@ def main(argv: list[str] | None = None) -> int:
         help="Color and Unicode output mode.",
     )
     args = ap.parse_args(argv)
+    window_ms = guard.interval_window_ms(args.interval)
+    default_raw, default_quarantine, default_pristine = guard.default_pool_dirs(args.interval)
+    if args.windows is None:
+        args.windows = 4 if args.interval == "15m" else 12
+    if args.out_dir is None:
+        args.out_dir = default_raw
+    if args.quarantine_dir is None:
+        args.quarantine_dir = default_quarantine
+    if args.pristine_dir is None:
+        args.pristine_dir = default_pristine
     args.out_dir = args.out_dir.resolve()
     args.quarantine_dir = args.quarantine_dir.resolve()
     args.pristine_dir = args.pristine_dir.resolve()
@@ -92,6 +108,22 @@ def main(argv: list[str] | None = None) -> int:
         print("[record-raw] ERROR: poly-as binary not found", file=sys.stderr)
         return 1
 
+    total_stages = 4 if args.export_pristine else 2
+    manifest_path = args.pristine_dir / "manifest.json"
+    try:
+        starting_pristine = (
+            len(
+                exporter.load_or_init_manifest(manifest_path, window_ms=window_ms)[
+                    "windows_by_slug"
+                ]
+            )
+            if args.export_pristine and manifest_path.is_file()
+            else 0
+        )
+    except guard.DatasetGuardError as exc:
+        print(f"[record-raw] ERROR: {exc}", file=sys.stderr)
+        return 1
+
     args.out_dir.mkdir(parents=True, exist_ok=True)
     lock_path = args.out_dir / ".record.lock"
     try:
@@ -100,14 +132,6 @@ def main(argv: list[str] | None = None) -> int:
     except FileExistsError:
         print(f"[record-raw] ERROR: lock file exists: {lock_path}", file=sys.stderr)
         return 1
-
-    total_stages = 4 if args.export_pristine else 2
-    manifest_path = args.pristine_dir / "manifest.json"
-    starting_pristine = (
-        len(exporter.load_or_init_manifest(manifest_path)["windows_by_slug"])
-        if args.export_pristine and manifest_path.is_file()
-        else 0
-    )
     stages_desc = (
         "1. Live Capture -> 2. Raw Verify -> 3. Clean Gate -> 4. Pristine Export"
         if args.export_pristine
@@ -116,9 +140,10 @@ def main(argv: list[str] | None = None) -> int:
     emitter.line(
         theme.banner(
             "POLY-AS DATA PIPELINE :: LIVE RECORD & EXPORT",
-            f"Sessions: {args.sessions} x {args.windows}w | Origin: {args.source_origin}",
+            f"Interval: {args.interval} | Sessions: {args.sessions} x {args.windows}w | Origin: {args.source_origin}",
         )
     )
+    emitter.line(theme.kv("Interval", f"{args.interval} ({window_ms // 1000}s)"))
     emitter.line(theme.kv("Sessions", f"{args.sessions} x {args.windows} windows ({args.sessions * args.windows} total)"))
     emitter.line(theme.kv("Gap Between Sessions", f"{args.gap_secs}s"))
     emitter.line(theme.kv("Source Origin", args.source_origin))
@@ -168,11 +193,13 @@ def main(argv: list[str] | None = None) -> int:
             stamp = _utc_stamp()
             inprogress = _reserve_unique(args.out_dir, f"{stamp}_{args.windows}w", ".inprogress.jsonl")
             color_args = ["--color", args.color] if args.color != "auto" else []
+            interval_args = ["--interval", args.interval] if args.interval != "5m" else []
             cmd = [
                 str(binary),
                 *color_args,
                 "feeds",
                 "--discover",
+                *interval_args,
                 "--windows",
                 str(args.windows),
                 "--jsonl",
@@ -238,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 if args.export_pristine:
                     args.pristine_dir.mkdir(parents=True, exist_ok=True)
-                    manifest = exporter.load_or_init_manifest(manifest_path)
+                    manifest = exporter.load_or_init_manifest(manifest_path, window_ms=window_ms)
                     res = exporter.export_capture(
                         final_path.stem,
                         final_path,
@@ -248,6 +275,7 @@ def main(argv: list[str] | None = None) -> int:
                         quarantine_dir=args.quarantine_dir,
                         manifest=manifest,
                         binary=binary,
+                        window_ms=window_ms,
                         progress_cb=exporter.make_export_progress_handler(
                             emitter,
                             stage_prefix_gate=f"STAGE 3/{total_stages} :: CLEAN GATE",

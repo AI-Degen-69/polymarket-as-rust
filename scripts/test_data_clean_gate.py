@@ -22,11 +22,12 @@ def _write_1w_jsonl(
     path: Path,
     *,
     start_ts: int = 1796087100000,
+    span_ms: int = 300_000,
     out_of_order: bool = False,
     partial_line: bool = False,
     silence_ms: int = 1000,
 ) -> None:
-    expiry_ts = start_ts + 300_000
+    expiry_ts = start_ts + span_ms
     lines: list[bytes] = []
     lines.append(
         _dumps(
@@ -201,3 +202,13 @@ def test_empty_capture_does_not_corrupt_clean_count_and_strict_flags_integrity(
         encoding="utf-8",
     )
     assert gate.main(["--campaign-dir", str(campaign), "--all", "--strict-pristine"]) == 1
+
+
+def test_clean_gate_15m_interval_pass_and_conflict(tmp_path: Path) -> None:
+    p15 = tmp_path / "win_15m_1w.jsonl"
+    _write_1w_jsonl(p15, span_ms=900_000, silence_ms=1500)
+
+    assert gate.main(["--input", str(p15), "--interval", "15m", "--strict-pristine"]) == 0
+    assert gate.main(["--input", str(p15), "--strict-pristine"]) == 1
+    with pytest.raises(SystemExit):
+        gate.main(["--input", str(p15), "--interval", "15m", "--window-ms", "300000"])

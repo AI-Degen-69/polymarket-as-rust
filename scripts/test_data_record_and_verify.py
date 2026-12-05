@@ -235,3 +235,84 @@ def test_record_raw_chains_export_pristine_with_mock_subprocess(tmp_path: Path) 
     assert (pristine_dir / "manifest.json").is_file()
     manifest = json.loads((pristine_dir / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["window_count"] == 1
+
+
+def test_record_raw_15m_defaults_and_forwards_interval(
+    tmp_path: Path, monkeypatch: object
+) -> None:
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_text("", encoding="utf-8")
+    seen_cmds: list[list[str]] = []
+
+    def _fake_run(cmd: list[str], **_kwargs: object) -> mock.MagicMock:
+        seen_cmds.append(cmd)
+        if "feeds" in cmd and "--discover" in cmd:
+            target = Path(cmd[cmd.index("--jsonl") + 1])
+            _make_multi_window_capture(target, num_windows=1, interval="15m")
+        res = mock.MagicMock()
+        res.returncode = 0
+        return res
+
+    monkeypatch.chdir(tmp_path)  # type: ignore[attr-defined]
+    with mock.patch("subprocess.run", side_effect=_fake_run):
+        rc = recorder.main(
+            [
+                "--interval",
+                "15m",
+                "--sessions",
+                "1",
+                "--binary",
+                str(fake_bin),
+                "--export-pristine",
+                "--color",
+                "never",
+            ]
+        )
+    assert rc == 0
+    discover_cmd = next(c for c in seen_cmds if "feeds" in c and "--discover" in c)
+    assert "--interval" in discover_cmd
+    assert discover_cmd[discover_cmd.index("--interval") + 1] == "15m"
+    assert discover_cmd[discover_cmd.index("--windows") + 1] == "4"
+    assert (tmp_path / "data" / "raw-15m").is_dir()
+    assert (tmp_path / "data" / "pristine-15m" / "manifest.json").is_file()
+    manifest = json.loads(
+        (tmp_path / "data" / "pristine-15m" / "manifest.json").read_text(encoding="utf-8")
+    )
+    assert manifest["window_span_ms"] == 900_000
+    assert manifest["window_count"] == 1
+
+
+def test_record_raw_releases_or_skips_lock_on_interval_mismatch(tmp_path: Path) -> None:
+    out_dir = tmp_path / "raw-15m"
+    pristine_5m = tmp_path / "pristine-5m"
+    pristine_5m.mkdir(parents=True)
+    (pristine_5m / "manifest.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "updated_utc": "2026-12-03T00:00:00Z",
+                "window_count": 0,
+                "windows_by_slug": {},
+                "window_span_ms": 300_000,
+            }
+        ),
+        encoding="utf-8",
+    )
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_text("", encoding="utf-8")
+
+    rc = recorder.main(
+        [
+            "--interval",
+            "15m",
+            "--out-dir",
+            str(out_dir),
+            "--pristine-dir",
+            str(pristine_5m),
+            "--binary",
+            str(fake_bin),
+            "--export-pristine",
+        ]
+    )
+    assert rc == 1
+    assert not (out_dir / ".record.lock").exists()
