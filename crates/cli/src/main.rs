@@ -722,6 +722,10 @@ enum Commands {
         /// Replay-only experimental flat entry toxicity gate: minimum book spread in micro-USDC (e.g. 30000 = $0.03).
         #[arg(long)]
         exp_entry_toxic_spread_micro: Option<u64>,
+        /// Replay-only experimental flat entry toxicity gate: trailing USD adverse flow threshold
+        /// in micro-USDC without a spread gate (e.g. `100000000` = `$100`).
+        #[arg(long)]
+        exp_entry_toxic_usd_flow_micro: Option<u64>,
         /// Replay-only trailing trade-flow lookback window in ms for entry toxicity gate (default 5000ms).
         #[arg(long, default_value_t = 5_000)]
         exp_entry_toxic_flow_window_ms: u64,
@@ -870,6 +874,7 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             pin_pricing_core,
             pin_risk_core,
             exp_entry_toxic_spread_micro,
+            exp_entry_toxic_usd_flow_micro,
             exp_entry_toxic_flow_window_ms,
             exp_entry_toxic_mode,
             exp_entry_toxic_flat_tol_micro,
@@ -911,6 +916,7 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 risk_core: pin_risk_core,
             },
             exp_entry_toxic_spread_micro,
+            exp_entry_toxic_usd_flow_micro,
             exp_entry_toxic_flow_window_ms,
             exp_entry_toxic_mode: exp_entry_toxic_mode.into(),
             exp_entry_toxic_flat_tol_micro,

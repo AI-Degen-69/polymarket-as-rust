@@ -374,6 +374,10 @@ pub(crate) struct EntryGateEvent<'a> {
     pub(crate) resting_quote_canceled: bool,
     pub(crate) mode: &'a str,
     pub(crate) threshold_spread_micro: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) trailing_signed_usd_flow_micro: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) threshold_usd_flow_micro: Option<u64>,
     pub(crate) flow_window_ms: u64,
 }
 
@@ -618,6 +622,7 @@ pub(crate) fn fmt_usd_full(micro: u64) -> String {
 pub(crate) struct CandidateGateHeaderConfig {
     pub(crate) mode: &'static str,
     pub(crate) spread_threshold_micro: u64,
+    pub(crate) usd_flow_threshold_micro: Option<u64>,
     pub(crate) flow_window_ms: u64,
 }
 
@@ -702,12 +707,28 @@ pub(crate) fn format_lifecycle_header(t: Theme, info: &LifecycleHeaderInfo<'_>) 
     // and risk-lifecycle/src/runtime.rs (`is_flat = unhedged_up == unhedged_dn`, merged to 0/0).
     let dot = t.dot();
     let gate_summary = match info.candidate_gate {
-        Some(g) => t.bold_magenta(&format!(
-            "enabled {dot} spread >= {} {dot} Poly S-B flow > 0 sh over {} {dot} flat only (UP = DN = 0) {dot} mode {}",
-            fmt_usd_full(g.spread_threshold_micro),
-            fmt_window_duration(g.flow_window_ms),
-            g.mode,
-        )),
+        Some(g) => {
+            let mut clauses = Vec::new();
+            if g.spread_threshold_micro > 0 {
+                clauses.push(format!(
+                    "spread >= {} {dot} Poly S-B flow > 0 sh over {}",
+                    fmt_usd_full(g.spread_threshold_micro),
+                    fmt_window_duration(g.flow_window_ms),
+                ));
+            }
+            if let Some(usd_thr) = g.usd_flow_threshold_micro {
+                clauses.push(format!(
+                    "USD adv flow > {} over {}",
+                    fmt_usd_full(usd_thr),
+                    fmt_window_duration(g.flow_window_ms),
+                ));
+            }
+            let cond = clauses.join(" OR ");
+            t.bold_magenta(&format!(
+                "enabled {dot} {cond} {dot} flat only (UP = DN = 0) {dot} mode {}",
+                g.mode,
+            ))
+        }
         None => t.muted("disabled"),
     };
     let mut sizing = format!("V_max ${}.00 | Base {} sh", info.v_max_usd, info.base_size);
@@ -4718,6 +4739,7 @@ mod tests {
                 candidate_gate: Some(CandidateGateHeaderConfig {
                     mode: "admit-cancel",
                     spread_threshold_micro: 30_000,
+                    usd_flow_threshold_micro: None,
                     flow_window_ms: 5_000,
                 }),
                 candidate_id: None,
@@ -4755,6 +4777,7 @@ mod tests {
                 candidate_gate: Some(CandidateGateHeaderConfig {
                     mode: "admit-cancel",
                     spread_threshold_micro: 30_000,
+                    usd_flow_threshold_micro: None,
                     flow_window_ms: 5_000,
                 }),
                 candidate_id: Some("cand_b_admit_cancel"),
