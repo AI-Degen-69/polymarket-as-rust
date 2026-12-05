@@ -237,6 +237,8 @@ pub(crate) struct LifecycleArgs {
     pub(crate) exp_entry_toxic_mode: ExpEntryToxicMode,
     pub(crate) exp_entry_toxic_flat_tol_micro: u64,
     pub(crate) exp_leg1_max_notional_micro: Option<u64>,
+    pub(crate) exp_leg2_profit_cross_min_edge_micro: Option<u64>,
+    pub(crate) exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode,
     pub(crate) candidate_id: Option<String>,
     pub(crate) jsonl: PathBuf,
 }
@@ -316,6 +318,9 @@ enum RiskFeedback {
         mono_ns: u64,
     },
     ClearFlattenInFlight,
+    ProfitCrossUnfilled {
+        now_ms: u64,
+    },
     TickSizeChange(MicroUsdc),
     AckTickSizeSync,
     ResetEpoch {
@@ -434,6 +439,13 @@ fn pricing_actor_loop(
                     entry_toxic_dn: job.entry_toxic_dn,
                     entry_toxic_cancel_resting: job.entry_toxic_cancel_resting,
                     entry_toxic_flat_tol_micro: job.entry_toxic_flat_tol_micro,
+                    fee_rate_e6: job.fee_schedule.fee_rate_e6,
+                    post_only_crossed_ask_up: trace
+                        .pricer
+                        .is_some_and(|p| p.post_only_crossed_ask_up),
+                    post_only_crossed_ask_dn: trace
+                        .pricer
+                        .is_some_and(|p| p.post_only_crossed_ask_dn),
                     total_compute_ns: trace.timings.total_compute_ns,
                 });
                 let suppression_ctx = trace.pricer.map(|p| SuppressionContext {
@@ -533,6 +545,9 @@ fn risk_actor_loop(
                     }
                 },
                 RiskFeedback::ClearFlattenInFlight => actor.clear_flatten_in_flight(),
+                RiskFeedback::ProfitCrossUnfilled { now_ms } => {
+                    actor.on_profit_cross_unfilled(now_ms);
+                }
                 RiskFeedback::TickSizeChange(new_tick) => actor.on_tick_size_change(new_tick),
                 RiskFeedback::AckTickSizeSync => actor.acknowledge_tick_size_sync(),
                 RiskFeedback::ResetEpoch {
@@ -606,6 +621,25 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
         if max_notional_micro == 0 {
             return Err("`--exp-leg1-max-notional-micro` must be > 0".into());
         }
+    }
+    if let Some(min_edge_micro) = args.exp_leg2_profit_cross_min_edge_micro {
+        if args.source != LifecycleSourceMode::Replay {
+            return Err(
+                "`--exp-leg2-profit-cross-min-edge-micro` is replay-only (`--source replay`)"
+                    .into(),
+            );
+        }
+        if min_edge_micro == 0 || min_edge_micro >= core_types::ONE_DOLLAR_MICRO {
+            return Err(
+                "`--exp-leg2-profit-cross-min-edge-micro` must be in (0, 1_000_000)".into(),
+            );
+        }
+    } else if args.exp_leg2_profit_cross_mode != risk_lifecycle::ProfitableCrossMode::OnCrossesBook
+    {
+        return Err(
+            "`--exp-leg2-profit-cross-mode` requires `--exp-leg2-profit-cross-min-edge-micro`"
+                .into(),
+        );
     }
     if args.source == LifecycleSourceMode::SimEpoch && args.math.is_any_set() {
         return Err(
@@ -864,6 +898,9 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
             entry_toxic_dn: false,
             entry_toxic_cancel_resting: false,
             entry_toxic_flat_tol_micro: 0,
+            fee_rate_e6: core_types::FeeSchedule::btc_5m_default().fee_rate_e6,
+            post_only_crossed_ask_up: false,
+            post_only_crossed_ask_dn: false,
             total_compute_ns: 12_500,
         };
         harness.publish_quote(proposal);
@@ -1336,9 +1373,20 @@ fn terminal_implied_price(book: &FixedBook<10>) -> Option<MicroUsdc> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PendingFlattenKind {
+    Emergency,
+    ProfitableCross,
+}
+
+fn is_profitable_cross_reason(reason: &str) -> bool {
+    reason.starts_with("ProfitableCrossHedge")
+}
+
 /// Queued aggressive taker flatten waiting for simulated wire + taker delay to elapse.
 #[derive(Debug, Clone)]
 struct PendingFlattenFak {
+    kind: PendingFlattenKind,
     outcome: Outcome,
     side: OrderSide,
     limit_price: MicroUsdc,
@@ -1493,6 +1541,10 @@ struct LivePaperSimulator {
     window_start_flattens_executed: usize,
     window_start_flatten_shares_micro: u64,
     window_start_flatten_unavailable_ticks: usize,
+    window_start_profit_cross_attempts: usize,
+    window_start_profit_cross_filled: usize,
+    window_start_profit_cross_unfilled: usize,
+    window_start_profit_cross_shares_micro: u64,
     window_start_residual_dust_ticks: usize,
     window_start_merge_gain_micro: i64,
     window_start_positive_merge_gain_micro: u64,
@@ -1602,6 +1654,10 @@ impl LivePaperSimulator {
             window_start_flattens_executed: 0,
             window_start_flatten_shares_micro: 0,
             window_start_flatten_unavailable_ticks: 0,
+            window_start_profit_cross_attempts: 0,
+            window_start_profit_cross_filled: 0,
+            window_start_profit_cross_unfilled: 0,
+            window_start_profit_cross_shares_micro: 0,
             window_start_residual_dust_ticks: 0,
             window_start_merge_gain_micro: 0,
             window_start_positive_merge_gain_micro: 0,
@@ -2456,13 +2512,31 @@ impl LivePaperSimulator {
             return Ok(());
         };
 
-        self.stats.flatten_attempts = self.stats.flatten_attempts.saturating_add(1);
+        match due.kind {
+            PendingFlattenKind::Emergency => {
+                self.stats.flatten_attempts = self.stats.flatten_attempts.saturating_add(1);
+            }
+            PendingFlattenKind::ProfitableCross => {
+                self.stats.profit_cross_attempts =
+                    self.stats.profit_cross_attempts.saturating_add(1);
+            }
+        }
         let book_is_crossed = match due.outcome {
             Outcome::Up => self.book_up.is_crossed(),
             Outcome::Down => self.book_dn.is_crossed(),
         };
         if book_is_crossed {
-            self.stats.flatten_failures = self.stats.flatten_failures.saturating_add(1);
+            match due.kind {
+                PendingFlattenKind::Emergency => {
+                    self.stats.flatten_failures = self.stats.flatten_failures.saturating_add(1);
+                }
+                PendingFlattenKind::ProfitableCross => {
+                    self.stats.profit_cross_unfilled =
+                        self.stats.profit_cross_unfilled.saturating_add(1);
+                    self.pending_feedback
+                        .push(RiskFeedback::ProfitCrossUnfilled { now_ms });
+                }
+            }
             record_lifecycle_flatten_unfilled_jsonl(
                 jsonl,
                 now_ms,
@@ -2487,7 +2561,10 @@ impl LivePaperSimulator {
             Outcome::Up => (self.ledger.filled_up, self.ledger.filled_dn),
             Outcome::Down => (self.ledger.filled_dn, self.ledger.filled_up),
         };
-        let remaining_delta = target_shares.0.abs_diff(opposite_shares.0);
+        let remaining_delta = match due.side {
+            OrderSide::Buy => opposite_shares.0.saturating_sub(target_shares.0),
+            OrderSide::Sell => target_shares.0.saturating_sub(opposite_shares.0),
+        };
         let exec_requested = due.requested_shares.min(remaining_delta);
 
         if exec_requested == 0 {
@@ -2517,13 +2594,11 @@ impl LivePaperSimulator {
                 SharesMicro(fill_shares),
             )?;
             if let Some(merge) = merge_opt {
-                self.record_merge_event(
-                    &merge,
-                    MergeProvenance::taker_flatten(fee.0),
-                    now_ms,
-                    now_ns,
-                    jsonl,
-                )?;
+                let provenance = match due.kind {
+                    PendingFlattenKind::Emergency => MergeProvenance::taker_flatten(fee.0),
+                    PendingFlattenKind::ProfitableCross => MergeProvenance::profit_cross(fee.0),
+                };
+                self.record_merge_event(&merge, provenance, now_ms, now_ns, jsonl)?;
             }
             total_filled_micro = total_filled_micro.saturating_add(fill_shares);
             total_fee_micro = total_fee_micro.saturating_add(fee.0);
@@ -2533,11 +2608,23 @@ impl LivePaperSimulator {
 
         if total_filled_micro > 0 {
             self.consume_book_liquidity(due.outcome, due.side, &fills, now_ms, now_ns)?;
-            self.stats.flattens_executed = self.stats.flattens_executed.saturating_add(1);
-            self.stats.flatten_shares_filled_micro = self
-                .stats
-                .flatten_shares_filled_micro
-                .saturating_add(total_filled_micro);
+            match due.kind {
+                PendingFlattenKind::Emergency => {
+                    self.stats.flattens_executed = self.stats.flattens_executed.saturating_add(1);
+                    self.stats.flatten_shares_filled_micro = self
+                        .stats
+                        .flatten_shares_filled_micro
+                        .saturating_add(total_filled_micro);
+                }
+                PendingFlattenKind::ProfitableCross => {
+                    self.stats.profit_cross_filled =
+                        self.stats.profit_cross_filled.saturating_add(1);
+                    self.stats.profit_cross_shares_filled_micro = self
+                        .stats
+                        .profit_cross_shares_filled_micro
+                        .saturating_add(total_filled_micro);
+                }
+            }
             self.update_window_max_unpaired();
             let vwap_price =
                 MicroUsdc((total_notional_u128 / u128::from(total_filled_micro)) as u64);
@@ -2576,7 +2663,17 @@ impl LivePaperSimulator {
                 &due.reason,
             )?;
         } else {
-            self.stats.flatten_failures = self.stats.flatten_failures.saturating_add(1);
+            match due.kind {
+                PendingFlattenKind::Emergency => {
+                    self.stats.flatten_failures = self.stats.flatten_failures.saturating_add(1);
+                }
+                PendingFlattenKind::ProfitableCross => {
+                    self.stats.profit_cross_unfilled =
+                        self.stats.profit_cross_unfilled.saturating_add(1);
+                    self.pending_feedback
+                        .push(RiskFeedback::ProfitCrossUnfilled { now_ms });
+                }
+            }
             record_lifecycle_flatten_unfilled_jsonl(
                 jsonl,
                 now_ms,
@@ -2607,7 +2704,17 @@ impl LivePaperSimulator {
         jsonl: &mut JsonlWriter,
     ) -> Result<(), Box<dyn Error>> {
         if let Some(pf) = self.pending_flatten.take() {
-            self.stats.flatten_failures = self.stats.flatten_failures.saturating_add(1);
+            match pf.kind {
+                PendingFlattenKind::Emergency => {
+                    self.stats.flatten_failures = self.stats.flatten_failures.saturating_add(1);
+                }
+                PendingFlattenKind::ProfitableCross => {
+                    self.stats.profit_cross_unfilled =
+                        self.stats.profit_cross_unfilled.saturating_add(1);
+                    self.pending_feedback
+                        .push(RiskFeedback::ProfitCrossUnfilled { now_ms });
+                }
+            }
             record_lifecycle_flatten_unfilled_jsonl(
                 jsonl,
                 now_ms,
@@ -2859,12 +2966,21 @@ impl LivePaperSimulator {
                     size,
                     reason,
                 } => {
+                    let kind = if is_profitable_cross_reason(&reason) {
+                        PendingFlattenKind::ProfitableCross
+                    } else {
+                        PendingFlattenKind::Emergency
+                    };
+                    let cancel_reason = match kind {
+                        PendingFlattenKind::Emergency => CancelReason::LifecycleLockout,
+                        PendingFlattenKind::ProfitableCross => CancelReason::CrossesBook,
+                    };
                     let _ = self.cancel_all_and_record(
                         CancelAllParams {
                             now_ms,
                             now_ns,
                             tau_secs,
-                            cancel_reason: CancelReason::LifecycleLockout,
+                            cancel_reason,
                             reason_str: &reason,
                             r_trace,
                         },
@@ -2893,6 +3009,7 @@ impl LivePaperSimulator {
                         if self.pending_flatten.is_none() {
                             let execute_at_ms = now_ms.saturating_add(self.flatten_latency_ms());
                             self.pending_flatten = Some(PendingFlattenFak {
+                                kind,
                                 outcome,
                                 side,
                                 limit_price: price,
@@ -3690,6 +3807,22 @@ impl LivePaperSimulator {
             .stats
             .flatten_unavailable_ticks
             .saturating_sub(self.window_start_flatten_unavailable_ticks);
+        let window_profit_cross_attempts = self
+            .stats
+            .profit_cross_attempts
+            .saturating_sub(self.window_start_profit_cross_attempts);
+        let window_profit_cross_filled = self
+            .stats
+            .profit_cross_filled
+            .saturating_sub(self.window_start_profit_cross_filled);
+        let window_profit_cross_unfilled = self
+            .stats
+            .profit_cross_unfilled
+            .saturating_sub(self.window_start_profit_cross_unfilled);
+        let window_profit_cross_shares_filled_micro = self
+            .stats
+            .profit_cross_shares_filled_micro
+            .saturating_sub(self.window_start_profit_cross_shares_micro);
         let window_residual_dust_ticks = self
             .stats
             .residual_dust_ticks
@@ -3784,6 +3917,10 @@ impl LivePaperSimulator {
                 flattens_executed: window_flattens_executed,
                 flatten_shares_filled_micro: window_flatten_shares_filled_micro,
                 flatten_unavailable_ticks: window_flatten_unavailable_ticks,
+                profit_cross_attempts: window_profit_cross_attempts,
+                profit_cross_filled: window_profit_cross_filled,
+                profit_cross_unfilled: window_profit_cross_unfilled,
+                profit_cross_shares_filled_micro: window_profit_cross_shares_filled_micro,
                 residual_dust_ticks: window_residual_dust_ticks,
                 residual_q_up_micro,
                 residual_q_dn_micro,
@@ -3814,6 +3951,10 @@ impl LivePaperSimulator {
         self.window_start_flattens_executed = self.stats.flattens_executed;
         self.window_start_flatten_shares_micro = self.stats.flatten_shares_filled_micro;
         self.window_start_flatten_unavailable_ticks = self.stats.flatten_unavailable_ticks;
+        self.window_start_profit_cross_attempts = self.stats.profit_cross_attempts;
+        self.window_start_profit_cross_filled = self.stats.profit_cross_filled;
+        self.window_start_profit_cross_unfilled = self.stats.profit_cross_unfilled;
+        self.window_start_profit_cross_shares_micro = self.stats.profit_cross_shares_filled_micro;
         self.window_start_residual_dust_ticks = self.stats.residual_dust_ticks;
         self.window_start_entry_gate_evals = self.stats.entry_gate_evals;
         self.window_start_entry_gate_activations = self.stats.entry_gate_activations;
@@ -4032,6 +4173,22 @@ impl LivePaperSimulator {
                 .stats
                 .flatten_unavailable_ticks
                 .saturating_sub(self.window_start_flatten_unavailable_ticks);
+            let window_profit_cross_attempts = self
+                .stats
+                .profit_cross_attempts
+                .saturating_sub(self.window_start_profit_cross_attempts);
+            let window_profit_cross_filled = self
+                .stats
+                .profit_cross_filled
+                .saturating_sub(self.window_start_profit_cross_filled);
+            let window_profit_cross_unfilled = self
+                .stats
+                .profit_cross_unfilled
+                .saturating_sub(self.window_start_profit_cross_unfilled);
+            let window_profit_cross_shares_filled_micro = self
+                .stats
+                .profit_cross_shares_filled_micro
+                .saturating_sub(self.window_start_profit_cross_shares_micro);
             let window_residual_dust_ticks = self
                 .stats
                 .residual_dust_ticks
@@ -4127,6 +4284,10 @@ impl LivePaperSimulator {
                     flattens_executed: window_flattens_executed,
                     flatten_shares_filled_micro: window_flatten_shares_filled_micro,
                     flatten_unavailable_ticks: window_flatten_unavailable_ticks,
+                    profit_cross_attempts: window_profit_cross_attempts,
+                    profit_cross_filled: window_profit_cross_filled,
+                    profit_cross_unfilled: window_profit_cross_unfilled,
+                    profit_cross_shares_filled_micro: window_profit_cross_shares_filled_micro,
                     residual_dust_ticks: window_residual_dust_ticks,
                     residual_q_up_micro: self.ledger.filled_up.0,
                     residual_q_dn_micro: self.ledger.filled_dn.0,
@@ -4209,6 +4370,7 @@ fn build_risk_actor(
     fault: FaultInjection,
     feed_health_mode: FeedHealthMode,
     binance_required: bool,
+    profitable_cross_cfg: Option<risk_lifecycle::ProfitableCrossConfig>,
 ) -> Result<RiskActor, Box<dyn Error>> {
     let min_order_size_shares = risk_config.min_order_size_shares;
     let risk_engine = DollarNotionalRiskEngine::new(risk_config)?;
@@ -4235,7 +4397,8 @@ fn build_risk_actor(
     );
     Ok(
         RiskActor::new(harness, risk_engine, hysteresis, lifecycle, breakers, fault)
-            .with_feed_health_mode(feed_health_mode),
+            .with_feed_health_mode(feed_health_mode)
+            .with_profitable_cross_config(profitable_cross_cfg)?,
     )
 }
 
@@ -4270,6 +4433,14 @@ fn spawn_managed_session(
     let v_max_micro = MicroUsdc(args.v_max.saturating_mul(1_000_000));
     let min_order_shares = (desc.min_order_size_micro.as_u64() / ONE_SHARE_MICRO).max(1);
 
+    let profitable_cross_cfg = args.exp_leg2_profit_cross_min_edge_micro.map(|min_edge| {
+        risk_lifecycle::ProfitableCrossConfig {
+            mode: args.exp_leg2_profit_cross_mode,
+            min_net_edge_micro: min_edge,
+            cooldown_ms: risk_lifecycle::DEFAULT_PROFIT_CROSS_COOLDOWN_MS,
+        }
+    });
+
     let risk_actor = build_risk_actor(
         harness.clone(),
         RiskConfig {
@@ -4286,6 +4457,7 @@ fn spawn_managed_session(
         args.fault.into(),
         feed_health_mode,
         binance_required,
+        profitable_cross_cfg,
     )?;
 
     let mut pipe_cfg = MathPipelineConfig::from_engine_config(cfg)?;
@@ -5592,6 +5764,7 @@ mod tests {
             FaultInjection::None,
             FeedHealthMode::SyntheticFallback,
             true,
+            None,
         )
         .unwrap();
 
@@ -6507,6 +6680,8 @@ mod tests {
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
             exp_leg1_max_notional_micro: None,
+            exp_leg2_profit_cross_min_edge_micro: None,
+            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
             candidate_id: None,
             jsonl: temp_jsonl_path("sim_epoch_rejects_math"),
         })
@@ -6539,6 +6714,8 @@ mod tests {
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
             exp_leg1_max_notional_micro: None,
+            exp_leg2_profit_cross_min_edge_micro: None,
+            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
             candidate_id: None,
             jsonl: temp_jsonl_path("sim_epoch_rejects_latency"),
         })
@@ -6759,6 +6936,8 @@ mod tests {
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
             exp_leg1_max_notional_micro: None,
+            exp_leg2_profit_cross_min_edge_micro: None,
+            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
             candidate_id: None,
             jsonl: out.clone(),
         })
@@ -6786,6 +6965,8 @@ mod tests {
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
             exp_leg1_max_notional_micro: None,
+            exp_leg2_profit_cross_min_edge_micro: None,
+            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
             candidate_id: None,
             jsonl: fixture.clone(),
         })
@@ -6824,6 +7005,8 @@ mod tests {
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
             exp_leg1_max_notional_micro: None,
+            exp_leg2_profit_cross_min_edge_micro: None,
+            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
             candidate_id: None,
             jsonl: out.clone(),
         });
@@ -6870,6 +7053,8 @@ mod tests {
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
             exp_leg1_max_notional_micro: None,
+            exp_leg2_profit_cross_min_edge_micro: None,
+            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
             candidate_id: None,
             jsonl,
         };
@@ -6936,6 +7121,8 @@ mod tests {
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
             exp_leg1_max_notional_micro: None,
+            exp_leg2_profit_cross_min_edge_micro: None,
+            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
             candidate_id: Some("cand_test_label".to_string()),
             jsonl: out.clone(),
         })
@@ -7526,6 +7713,8 @@ mod tests {
                 exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
                 exp_entry_toxic_flat_tol_micro: 0,
                 exp_leg1_max_notional_micro: None,
+                exp_leg2_profit_cross_min_edge_micro: None,
+                exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
                 candidate_id: None,
                 jsonl: temp_jsonl_path("toxic_reject_non_replay"),
             })
@@ -7672,6 +7861,8 @@ mod tests {
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
             exp_leg1_max_notional_micro: None,
+            exp_leg2_profit_cross_min_edge_micro: None,
+            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
             candidate_id: None,
             jsonl: out_path.clone(),
         })
@@ -9027,6 +9218,8 @@ mod tests {
             exp_entry_toxic_mode: ExpEntryToxicMode::AdmitCancel,
             exp_entry_toxic_flat_tol_micro: 1_000_000,
             exp_leg1_max_notional_micro: None,
+            exp_leg2_profit_cross_min_edge_micro: None,
+            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
             candidate_id: None,
             jsonl: temp_jsonl_path("exp_flags_guard"),
         };
@@ -9059,5 +9252,310 @@ mod tests {
         zero_cap.exp_leg1_max_notional_micro = Some(0);
         let err4 = run(zero_cap).unwrap_err();
         assert!(err4.to_string().contains("must be > 0"), "err4={err4}");
+    }
+
+    #[test]
+    fn execute_due_flatten_clamps_directionally_when_inventory_flips_mid_flight() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "px_flip_clamp",
+            test_market("btc-5m-px-flip", start_ms, expiry_ms),
+            50,
+            20,
+            40,
+        );
+
+        let book_dn = FixedBook::<10>::try_from_slices(
+            Outcome::Down,
+            &[BookLevel {
+                price: MicroUsdc(550_000),
+                size: SharesMicro(50 * ONE_SHARE_MICRO),
+            }],
+            &[BookLevel {
+                price: MicroUsdc(560_000),
+                size: SharesMicro(50 * ONE_SHARE_MICRO),
+            }],
+            start_ms * 1_000_000,
+            start_ms,
+        )
+        .unwrap();
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Down,
+                    book: book_dn,
+                    rx_mono_ns: start_ms * 1_000_000,
+                    exch_ts_ms: start_ms,
+                    epoch: 0,
+                },
+                start_ms,
+                start_ms * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        // Initially UP=20, DN=0 -> dispatch Buy Down 20sh.
+        ctx.sim
+            .process_fill(
+                &SimFill {
+                    sim_id: 1,
+                    outcome: Outcome::Up,
+                    side: OrderSide::Buy,
+                    price: MicroUsdc(350_000),
+                    filled_shares: SharesMicro(20 * ONE_SHARE_MICRO),
+                    fill_ts_ms: start_ms + 1_000,
+                    is_maker: true,
+                },
+                start_ms + 1_000,
+                (start_ms + 1_000) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        ctx.sim
+            .harness
+            .priority_tx
+            .try_send(ExecutionCommand::ExecuteFlattenFak {
+                outcome: Outcome::Down,
+                price: MicroUsdc(560_000),
+                size: SharesMicro(20 * ONE_SHARE_MICRO),
+                reason: "ProfitableCrossHedge(mode=on-crosses-book,edge=77700,avg1=350000,ask=560000,fee=12300)".to_string(),
+            })
+            .unwrap();
+
+        // Execute commands at t=start_ms+1_010 (queues PendingFlattenFak for t=1_010+90=1_100).
+        ctx.sim
+            .execute_commands(
+                start_ms + 1_010,
+                (start_ms + 1_010) * 1_000_000,
+                10,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert!(ctx.sim.pending_flatten.is_some());
+
+        // Mid-flight resting fill on DN flips inventory to UP=20, DN=25 (20 merged, net DN=5).
+        ctx.sim
+            .process_fill(
+                &SimFill {
+                    sim_id: 2,
+                    outcome: Outcome::Down,
+                    side: OrderSide::Buy,
+                    price: MicroUsdc(550_000),
+                    filled_shares: SharesMicro(25 * ONE_SHARE_MICRO),
+                    fill_ts_ms: start_ms + 1_020,
+                    is_maker: true,
+                },
+                start_ms + 1_020,
+                (start_ms + 1_020) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        // Arrival at t=start_ms+1_100 (90ms later) must clamp Buy Down to 0 (not buy 5 more DN!).
+        ctx.sim
+            .execute_commands(
+                start_ms + 1_100,
+                (start_ms + 1_100) * 1_000_000,
+                11,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        assert_eq!(ctx.sim.ledger.filled_up, SharesMicro::ZERO);
+        assert_eq!(ctx.sim.ledger.filled_dn, SharesMicro(5 * ONE_SHARE_MICRO));
+        assert_eq!(ctx.sim.stats.profit_cross_filled, 0);
+        assert_eq!(ctx.sim.stats.profit_cross_unfilled, 0);
+        assert!(ctx.sim.pending_flatten.is_none());
+    }
+
+    #[test]
+    fn profitable_cross_fak_fill_uses_separate_telemetry_and_profit_cross_provenance() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "px_fill",
+            test_market("btc-5m-px-fill", start_ms, expiry_ms),
+            50,
+            20,
+            0,
+        );
+
+        let book_dn = FixedBook::<10>::try_from_slices(
+            Outcome::Down,
+            &[BookLevel {
+                price: MicroUsdc(550_000),
+                size: SharesMicro(50 * ONE_SHARE_MICRO),
+            }],
+            &[BookLevel {
+                price: MicroUsdc(560_000),
+                size: SharesMicro(50 * ONE_SHARE_MICRO),
+            }],
+            start_ms * 1_000_000,
+            start_ms,
+        )
+        .unwrap();
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Down,
+                    book: book_dn,
+                    rx_mono_ns: start_ms * 1_000_000,
+                    exch_ts_ms: start_ms,
+                    epoch: 0,
+                },
+                start_ms,
+                start_ms * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        ctx.sim
+            .process_fill(
+                &SimFill {
+                    sim_id: 1,
+                    outcome: Outcome::Up,
+                    side: OrderSide::Buy,
+                    price: MicroUsdc(350_000),
+                    filled_shares: SharesMicro(20 * ONE_SHARE_MICRO),
+                    fill_ts_ms: start_ms + 1_000,
+                    is_maker: true,
+                },
+                start_ms + 1_000,
+                (start_ms + 1_000) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        ctx.sim
+            .harness
+            .priority_tx
+            .try_send(ExecutionCommand::ExecuteFlattenFak {
+                outcome: Outcome::Down,
+                price: MicroUsdc(560_000),
+                size: SharesMicro(20 * ONE_SHARE_MICRO),
+                reason: "ProfitableCrossHedge(mode=on-crosses-book,edge=77700,avg1=350000,ask=560000,fee=12300)".to_string(),
+            })
+            .unwrap();
+
+        ctx.sim
+            .execute_commands(
+                start_ms + 1_100,
+                (start_ms + 1_100) * 1_000_000,
+                10,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        assert_eq!(ctx.sim.stats.profit_cross_attempts, 1);
+        assert_eq!(ctx.sim.stats.profit_cross_filled, 1);
+        assert_eq!(ctx.sim.stats.profit_cross_unfilled, 0);
+        assert_eq!(
+            ctx.sim.stats.profit_cross_shares_filled_micro,
+            20 * ONE_SHARE_MICRO
+        );
+        // Emergency flatten counters must remain completely isolated.
+        assert_eq!(ctx.sim.stats.flatten_attempts, 0);
+        assert_eq!(ctx.sim.stats.flattens_executed, 0);
+        assert_eq!(ctx.sim.stats.flatten_failures, 0);
+        assert!(ctx.sim.ledger.fees_paid_micro > 0);
+
+        let log_contents = ctx.shutdown_and_read_jsonl(start_ms + 2_000);
+        assert!(log_contents.contains("\"source\":\"profit_cross\""));
+    }
+
+    #[test]
+    fn profitable_cross_fak_unfilled_arms_cooldown_without_incrementing_emergency_failures() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "px_unfilled",
+            test_market("btc-5m-px-unfilled", start_ms, expiry_ms),
+            50,
+            20,
+            0,
+        );
+
+        // Book has ask at $0.70, while FAK limit is $0.56 -> unfilled!
+        let book_dn = FixedBook::<10>::try_from_slices(
+            Outcome::Down,
+            &[BookLevel {
+                price: MicroUsdc(690_000),
+                size: SharesMicro(50 * ONE_SHARE_MICRO),
+            }],
+            &[BookLevel {
+                price: MicroUsdc(700_000),
+                size: SharesMicro(50 * ONE_SHARE_MICRO),
+            }],
+            start_ms * 1_000_000,
+            start_ms,
+        )
+        .unwrap();
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Down,
+                    book: book_dn,
+                    rx_mono_ns: start_ms * 1_000_000,
+                    exch_ts_ms: start_ms,
+                    epoch: 0,
+                },
+                start_ms,
+                start_ms * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        ctx.sim
+            .process_fill(
+                &SimFill {
+                    sim_id: 1,
+                    outcome: Outcome::Up,
+                    side: OrderSide::Buy,
+                    price: MicroUsdc(350_000),
+                    filled_shares: SharesMicro(20 * ONE_SHARE_MICRO),
+                    fill_ts_ms: start_ms + 1_000,
+                    is_maker: true,
+                },
+                start_ms + 1_000,
+                (start_ms + 1_000) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        ctx.sim
+            .harness
+            .priority_tx
+            .try_send(ExecutionCommand::ExecuteFlattenFak {
+                outcome: Outcome::Down,
+                price: MicroUsdc(560_000),
+                size: SharesMicro(20 * ONE_SHARE_MICRO),
+                reason: "ProfitableCrossHedge(mode=on-crosses-book,edge=77700,avg1=350000,ask=560000,fee=12300)".to_string(),
+            })
+            .unwrap();
+
+        ctx.sim
+            .execute_commands(
+                start_ms + 1_100,
+                (start_ms + 1_100) * 1_000_000,
+                10,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        assert_eq!(ctx.sim.stats.profit_cross_attempts, 1);
+        assert_eq!(ctx.sim.stats.profit_cross_filled, 0);
+        assert_eq!(ctx.sim.stats.profit_cross_unfilled, 1);
+        assert_eq!(ctx.sim.stats.flatten_attempts, 0);
+        assert_eq!(ctx.sim.stats.flatten_failures, 0);
+        assert!(ctx.sim.pending_feedback.iter().any(|f| matches!(
+            f,
+            RiskFeedback::ProfitCrossUnfilled { now_ms } if *now_ms == start_ms + 1_100
+        )));
     }
 }

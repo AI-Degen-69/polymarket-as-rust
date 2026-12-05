@@ -634,6 +634,8 @@ mod tests {
             exp_entry_toxic_mode: ExpEntryToxicMode::AdmitCancel,
             exp_entry_toxic_flat_tol_micro: 0,
             exp_leg1_max_notional_micro: None,
+            exp_leg2_profit_cross_min_edge_micro: None,
+            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
             candidate_id: None,
             jsonl,
         }

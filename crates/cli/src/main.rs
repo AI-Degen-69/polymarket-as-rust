@@ -884,6 +884,8 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             exp_entry_toxic_mode: exp_entry_toxic_mode.into(),
             exp_entry_toxic_flat_tol_micro,
             exp_leg1_max_notional_micro,
+            exp_leg2_profit_cross_min_edge_micro: None,
+            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
             candidate_id,
             jsonl: jsonl.unwrap_or_else(|| log_paths::default_feature_log_path("lifecycle")),
         }),
