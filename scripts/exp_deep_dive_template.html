@@ -9,7 +9,7 @@
   :root{
     --ink:#F4F3EF; --g1:#E2E1DB; --g2:#C8C7C0; --g3:#A8A79F; --g4:#8E8D85;
     --g5:#5A5952; --g6:#504F48; --g7:#26251F; --paper:#1A1A17; --deep:#0E0E0C;
-    --better:#6EE7A8; --r:24px;
+    --better:#6EE7A8; --bad:#F87171; --warn:#E8C468; --r:24px;
     color-scheme:dark;
   }
   *{box-sizing:border-box}
@@ -53,6 +53,10 @@
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;padding-right:0}
   tbody tr:last-child td{border-bottom:0}
   td.better{font-weight:800;color:var(--better)}
+  td.good,td.bad,td.warn{font-weight:800}
+  td.good{color:var(--better)}
+  td.bad{color:var(--bad)}
+  td.warn{color:var(--warn)}
   .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 24px;margin:4px 0 6px}
   .kv div{border-top:2px solid var(--ink);padding-top:8px}
@@ -74,7 +78,7 @@
     :root{
       --ink:#1C1C1A; --g1:#2E2E2B; --g2:#454541; --g3:#5C5C57; --g4:#7A7A74;
       --g5:#9C9C95; --g6:#C2C2BA; --g7:#DCDBD4; --paper:#F0EFEB; --deep:#E5E4DE;
-      --better:#0B6B3A; color-scheme:light;
+      --better:#0B6B3A; --bad:#B3261E; --warn:#6B4E00; color-scheme:light;
     }
     body{background:#fff}
     .card,.verdict{break-inside:avoid}
@@ -183,6 +187,7 @@
     <p class="sub">Financial ratios on the per-window series. None of these is annualized. The sample spans a few UTC dates, so an annualized figure would be invented.</p>
     <div class="card">
       <table id="ratios-table"></table>
+        <div class="note">Green clears the break-even rule, red fails it, and amber marks a ratio near 1.0 or a mean whose 95% interval still spans zero.</div>
       <div class="src">windows_paired.json · derived</div>
     </div>
   </section>
@@ -560,20 +565,32 @@
       .map(([k,x])=>`<tr><td>${k}</td><td class="num">${num(x.windows)}</td><td class="num">${usd(x.per_window_usd,4)}</td><td class="num">${pct(x.return_pct,3)}</td></tr>`).join('')
   }<tr><td><b>Gini of |delta|</b></td><td class="num">—</td><td class="num">—</td><td class="num"><b>${nf(c.gini_abs,3)}</b></td></tr></tbody>`;
 
+  // Traffic light for one value. A signed mean is only good or bad when its 95% interval
+  // clears zero, so a positive number the sample cannot separate from zero stays amber.
+  const ci = e.window_ci95_pct;
+  const lit = {
+    signed: () => !ci || !Number.isFinite(ci[0]) || !Number.isFinite(ci[1]) ? '' : ci[0] > 0 ? 'good' : ci[1] < 0 ? 'bad' : 'warn',
+    ratio: v => v == null ? '' : v >= 1.05 ? 'good' : v < 1 ? 'bad' : 'warn',
+    rate: v => v == null ? '' : v >= 55 ? 'good' : v < 45 ? 'bad' : 'warn',
+    loss: v => v == null ? '' : v === 0 ? 'good' : v < 0 ? 'bad' : ''
+  };
+  const srTone = {good:'good', bad:'bad', warn:'neutral'};
+  const toneCell = (v, t) => `<td class="num${t?' '+t:''}">${v}${t?`<span class="sr-only"> ${srTone[t]}</span>`:''}</td>`;
+
   $('ratios-table').innerHTML = `<thead><tr><th>ratio</th><th class="num">value</th><th>what it says</th></tr></thead><tbody>${
     [
-      ['profit factor', nf(r.profit_factor,3), `${usd(r.gross_gain_usd,2)} gained against ${usd(r.gross_loss_usd,2)} lost`],
-      ['hit rate, all windows', pct(r.hit_rate_all_pct,1), 'exact ties count as misses'],
-      ['hit rate, informative', pct(r.hit_rate_informative_pct,1), 'ties excluded'],
-      ['payoff ratio', nf(r.payoff_ratio,3), `${usd(r.avg_win_usd,3)} average win against ${usd(r.avg_loss_usd,3)} average loss`],
-      ['expectancy per window', usd(r.expectancy_usd,4), 'same as the mean delta'],
-      ['information ratio per window', nf(r.per_window_information_ratio,3), 'mean over SD, not annualized'],
-      ['downside SD', usd(r.downside_sd_usd,4), 'root mean square of losses only'],
-      ['Sortino per window', nf(r.sortino_per_window,3), 'mean over downside SD, not annualized'],
-      ['max drawdown', usd(r.max_drawdown_usd,4), `peak to trough across ${num(r.max_drawdown_to_window-r.max_drawdown_from_window)} windows`],
-      ['return on notional', pct(r.return_on_notional_pct,3), 'total delta over total baseline notional'],
-      ['total delta', usd(e.delta_usd_total,4), `over ${num(s.windows_used)} windows`]
-    ].map(([a,b,cc])=>`<tr><td>${a}</td><td class="num">${b}</td><td>${cc}</td></tr>`).join('')
+      ['Profit factor', nf(r.profit_factor,3), `${usd(r.gross_gain_usd,2)} gained against ${usd(r.gross_loss_usd,2)} lost`, lit.ratio(r.profit_factor)],
+      ['Hit rate, all windows', pct(r.hit_rate_all_pct,1), 'exact ties count as misses', ''],
+      ['Hit rate, informative', pct(r.hit_rate_informative_pct,1), 'ties excluded', lit.rate(r.hit_rate_informative_pct)],
+      ['Payoff ratio', nf(r.payoff_ratio,3), `${usd(r.avg_win_usd,3)} average win against ${usd(r.avg_loss_usd,3)} average loss`, lit.ratio(r.payoff_ratio)],
+      ['Expectancy per window', usd(r.expectancy_usd,4), 'same as the mean delta', lit.signed()],
+      ['Information ratio per window', nf(r.per_window_information_ratio,3), 'mean over SD, not annualized', lit.signed()],
+      ['Downside SD', usd(r.downside_sd_usd,4), 'root mean square of losses only', ''],
+      ['Sortino per window', nf(r.sortino_per_window,3), 'mean over downside SD, not annualized', lit.signed()],
+      ['Max drawdown', usd(r.max_drawdown_usd,4), `peak to trough across ${num(r.max_drawdown_to_window-r.max_drawdown_from_window)} windows`, lit.loss(r.max_drawdown_usd)],
+      ['Return on notional', pct(r.return_on_notional_pct,3), 'total delta over total baseline notional', lit.signed()],
+      ['Total delta', usd(e.delta_usd_total,4), `over ${num(s.windows_used)} windows`, lit.signed()]
+    ].map(([a,b,cc,t])=>`<tr><td>${a}</td>${toneCell(b,t)}<td>${cc}</td></tr>`).join('')
   }</tbody>`;
 
   // dir: 1 = higher is better, -1 = lower is better, 0 = no better arm
