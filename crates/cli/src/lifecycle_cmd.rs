@@ -4896,6 +4896,20 @@ fn resolve_monotonic_event_time(
     }
 }
 
+/// Discards queued CLOB events from pre-rollover epochs while leaving
+/// `min_epoch` (and newer) events intact in the ring buffer.
+fn discard_stale_poly_events_before_epoch(
+    poly_cons: &mut rtrb::Consumer<PolyMarketEvent>,
+    min_epoch: u64,
+) {
+    while let Ok(epoch) = poly_cons.peek().map(PolyMarketEvent::epoch) {
+        if epoch >= min_epoch {
+            break;
+        }
+        let _ = poly_cons.pop();
+    }
+}
+
 async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(), Box<dyn Error>> {
     let mut cfg = EngineConfig::from_env()?;
     args.math.apply_to(&mut cfg)?;
@@ -5014,6 +5028,7 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
     let mut next_step_ns = base_mono_ns.saturating_add(100_000_000);
     let mut last_processed_mono_ns = base_mono_ns;
     let mut source_seq = 0_u64;
+    let mut current_poly_epoch = 0_u64;
     let mut batch: Vec<TimedLiveEvent> = Vec::with_capacity(256);
     let mut last_rollover_probe: Option<tokio::time::Instant> = None;
     let mut loop_error: Option<String> = None;
@@ -5048,6 +5063,9 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
                     });
                 }
                 while let Ok(ev) = poly_cons.pop() {
+                    if ev.epoch() < current_poly_epoch {
+                        continue;
+                    }
                     let rx_mono_ns = ev.rx_mono_ns();
                     source_seq = source_seq.saturating_add(1);
                     batch.push(TimedLiveEvent {
@@ -5188,15 +5206,24 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
                         .await
                         {
                             Ok(next_desc) => {
-                                if let Err(err) = handles
+                                match handles
                                     .send_clob_rollover(
                                         next_desc.asset_id_up.clone(),
                                         next_desc.asset_id_dn.clone(),
                                     )
                                     .await
                                 {
-                                    loop_error = Some(err.to_string());
-                                    break;
+                                    Ok(new_epoch) => {
+                                        current_poly_epoch = new_epoch;
+                                        discard_stale_poly_events_before_epoch(
+                                            &mut poly_cons,
+                                            current_poly_epoch,
+                                        );
+                                    }
+                                    Err(err) => {
+                                        loop_error = Some(err.to_string());
+                                        break;
+                                    }
                                 }
                                 if let Err(err) = sess.sim.rollover_to_market(next_desc, now_ms, step_mono_ns, &mut jsonl) {
                                     loop_error = Some(err.to_string());
@@ -7864,6 +7891,37 @@ mod tests {
             .expect("live paper mode accepts cand_b_admit_cancel spread gate");
         validate_lifecycle_args(&make_spread_args(LifecycleSourceMode::Replay))
             .expect("replay mode accepts cand_b_admit_cancel spread gate");
+    }
+
+    #[test]
+    fn rollover_discards_stale_poly_events_and_keeps_new_epoch() {
+        let (mut prod, mut cons) = RingBuffer::new(8);
+        let old_trade = PolyMarketEvent::LastTrade {
+            outcome: Outcome::Up,
+            side: OrderSide::Sell,
+            price: MicroUsdc(450_000),
+            size: SharesMicro::from_raw(100_000_000),
+            epoch: 0,
+            exch_ts_ms: 1_000,
+            rx_mono_ns: 1_000_000,
+        };
+        let new_trade = PolyMarketEvent::LastTrade {
+            outcome: Outcome::Down,
+            side: OrderSide::Buy,
+            price: MicroUsdc(550_000),
+            size: SharesMicro::from_raw(25_000_000),
+            epoch: 1,
+            exch_ts_ms: 2_000,
+            rx_mono_ns: 2_000_000,
+        };
+        assert!(prod.push(old_trade).is_ok());
+        assert!(prod.push(new_trade).is_ok());
+
+        discard_stale_poly_events_before_epoch(&mut cons, 1);
+
+        let kept = cons.pop().expect("new-epoch event must remain queued");
+        assert_eq!(kept.epoch(), 1);
+        assert!(cons.pop().is_err(), "stale event must be discarded");
     }
 
     #[test]
