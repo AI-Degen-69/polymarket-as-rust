@@ -89,6 +89,7 @@
     svg [fill="#8E8D85"]{fill:#7A7A74}
     svg [stroke="#504F48"]{stroke:#C2C2BA}
     svg [fill="#504F48"]{fill:#C2C2BA}
+    svg [fill="#F87171"]{fill:#B3261E}
   }
 </style>
 </head>
@@ -289,7 +290,7 @@
   "use strict";
   const S = JSON.parse(document.getElementById('stats').textContent);
   const NS = 'http://www.w3.org/2000/svg';
-  const C = {ink:'#F4F3EF', g2:'#C8C7C0', g3:'#A8A79F', g4:'#8E8D85', g5:'#5A5952', g6:'#504F48', g7:'#26251F', paper:'#1A1A17'};
+  const C = {ink:'#F4F3EF', g2:'#C8C7C0', g3:'#A8A79F', g4:'#8E8D85', g5:'#5A5952', g6:'#504F48', g7:'#26251F', paper:'#1A1A17', worse:'#F87171'};
   const $ = id => document.getElementById(id);
 
   const nf = (v,d=2) => v==null||!isFinite(v) ? '—' : v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -412,12 +413,22 @@
     const zero=box.x+(0-lo)/span*box.w;
     add(svg,'line',{x1:zero,y1:box.y,x2:zero,y2:box.y+box.h,stroke:C.ink,'stroke-width':1.2});
     const step=box.h/items.length, bh=Math.min(20,step*0.62);
+    // opts.peak marks the largest and smallest bar, so a ranked chart reads at a glance.
+    let iBest=-1, iWorst=-1;
+    if(opts.peak && items.length>1){
+      items.forEach((it,i)=>{
+        if(iBest<0 || it.value>items[iBest].value) iBest=i;
+        if(iWorst<0 || it.value<items[iWorst].value) iWorst=i;
+      });
+      if(iBest===iWorst){ iBest=-1; iWorst=-1; }
+    }
     items.forEach((it,i)=>{
       const cy=box.y+step*(i+0.5);
+      const hot=i===iBest, cold=i===iWorst;
       const x=box.x+(it.value-lo)/span*box.w;
-      add(svg,'rect',{x:Math.min(x,zero),y:cy-bh/2,width:Math.max(1,Math.abs(x-zero)),height:bh,rx:Math.min(4,bh/2),fill:it.value<0?C.g4:C.ink});
-      add(svg,'text',{x:6,y:cy+3.4,'text-anchor':'start','font-size':9.5,fill:C.g3,'font-weight':600},it.label);
-      add(svg,'text',{x:(it.value<0?x-7:x+7),y:cy+3.4,'text-anchor':it.value<0?'end':'start','font-size':9.5,fill:C.g3,'font-weight':700},opts.fmt(it.value));
+      add(svg,'rect',{x:Math.min(x,zero),y:cy-bh/2,width:Math.max(1,Math.abs(x-zero)),height:bh,rx:Math.min(4,bh/2),fill:cold?C.worse:it.value<0?C.g4:C.ink});
+      add(svg,'text',{x:6,y:cy+3.4,'text-anchor':'start','font-size':9.5,fill:cold?C.worse:hot?C.ink:C.g3,'font-weight':(hot||cold)?800:600},it.label);
+      add(svg,'text',{x:(it.value<0?x-7:x+7),y:cy+3.4,'text-anchor':it.value<0?'end':'start','font-size':9.5,fill:cold?C.worse:hot?C.ink:C.g3,'font-weight':(hot||cold)?800:700},opts.fmt(it.value));
     });
     return svg;
   }
@@ -446,7 +457,7 @@
     });
   }
 
-  function histChart(host, h){
+  function histChart(host, h, meanUsd){
     const W=560,H=280,box={x:52,y:22,w:W-76,h:H-72};
     const svg=svgIn(host,W,H);
     if(!h.bins.length){ noData(host,'No non-zero windows'); return; }
@@ -454,6 +465,13 @@
     axisY(svg,box,0,Math.ceil(maxC*1.1),4,v=>num(v));
     const zero=box.x+(0-h.bins[0].lo)/(h.bins[h.bins.length-1].hi-h.bins[0].lo)*box.w;
     add(svg,'line',{x1:zero,y1:box.y,x2:zero,y2:box.y+box.h,stroke:C.ink,'stroke-width':1.2});
+    if(Number.isFinite(meanUsd)){
+      // Dashed mean marker. The label sits above the plot area, clear of the bars.
+      const xm=box.x+(meanUsd-h.bins[0].lo)/(h.bins[h.bins.length-1].hi-h.bins[0].lo)*box.w;
+      const near=xm<box.x+42, far=xm>box.x+box.w-42;
+      add(svg,'line',{x1:xm,y1:box.y,x2:xm,y2:box.y+box.h,stroke:C.g3,'stroke-width':1.4,'stroke-dasharray':'6 4'});
+      add(svg,'text',{x:near?box.x:far?box.x+box.w:xm,y:box.y-9,'text-anchor':near?'start':far?'end':'middle','font-size':9.5,fill:C.g3,'font-weight':700},`mean ${usd(meanUsd,3)}`);
+    }
     const bw=box.w/h.bins.length;
     h.bins.forEach((b,i)=>{
       const x=box.x+i*bw;
@@ -505,8 +523,9 @@
     {k:'zero-fill windows', v:num(s.zero_fill_windows), m:'no fill in either arm'}
   ]);
 
+  const topDateCount = Math.max(...s.dates.map(d=>s.windows_per_date[d]));
   $('dates-table').innerHTML = `<thead><tr><th>UTC date</th><th class="num">windows</th><th class="num">share</th></tr></thead><tbody>${
-    s.dates.map(d=>`<tr><td>${esc(d)}</td><td class="num">${num(s.windows_per_date[d])}</td><td class="num">${pct(100*s.windows_per_date[d]/s.windows_used,1)}</td></tr>`).join('')
+    s.dates.map(d=>`<tr><td>${esc(d)}</td><td class="num">${num(s.windows_per_date[d])}</td><td class="num${s.windows_per_date[d]===topDateCount?' better':''}">${pct(100*s.windows_per_date[d]/s.windows_used,1)}${s.windows_per_date[d]===topDateCount?'<span class="sr-only"> largest share</span>':''}</td></tr>`).join('')
   }</tbody>`;
 
   const reasons = Object.entries(s.windows_excluded_by_reason||{});
@@ -524,11 +543,11 @@
   ]);
 
   $('hist-sub').textContent = `${num(s.ties)} windows (${pct(s.tie_share_pct,1)}) are exact ties and are left out of the bins. The remaining ${num(s.informative)} windows spread across ${usd(rb.top_abs_delta_usd,2)} at the extreme.`;
-  histChart($('chart-hist'), S.figures.histogram);
+  histChart($('chart-hist'), S.figures.histogram, e.delta_usd_mean);
   intervalChart($('chart-date'), S.figures.by_date);
   lineChart($('chart-cum'), S.figures.cumulative);
 
-  hBars($('chart-conc'), S.figures.concentration.map(x=>({label:x.label,value:x.delta_usd})), {fmt:v=>usd(v,2)});
+  hBars($('chart-conc'), S.figures.concentration.map(x=>({label:x.label,value:x.delta_usd})), {fmt:v=>usd(v,2), peak:true});
 
   $('top-table').innerHTML = `<thead><tr><th>window</th><th class="num">delta</th><th class="num">share of |delta|</th></tr></thead><tbody>${
     S.concentration.top.map(t=>`<tr><td>${esc(t.market_slug.replace('btc-updown-5m-',''))} · ${esc(t.date)}</td><td class="num">${usd(t.delta_usd,4)}</td><td class="num">${t.share_of_abs_pct==null?'—':pct(t.share_of_abs_pct,1)}</td></tr>`).join('')
