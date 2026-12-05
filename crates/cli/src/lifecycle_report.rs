@@ -81,6 +81,10 @@ pub(crate) struct LifecycleReportStats {
     pub(crate) flatten_failures: usize,
     pub(crate) flatten_shares_filled_micro: u64,
     pub(crate) flatten_unavailable_ticks: usize,
+    pub(crate) profit_cross_attempts: usize,
+    pub(crate) profit_cross_filled: usize,
+    pub(crate) profit_cross_unfilled: usize,
+    pub(crate) profit_cross_shares_filled_micro: u64,
     pub(crate) residual_dust_ticks: usize,
     pub(crate) phase_transitions: usize,
     pub(crate) breaker_trips: usize,
@@ -165,6 +169,10 @@ impl Default for LifecycleReportStats {
             flatten_failures: 0,
             flatten_shares_filled_micro: 0,
             flatten_unavailable_ticks: 0,
+            profit_cross_attempts: 0,
+            profit_cross_filled: 0,
+            profit_cross_unfilled: 0,
+            profit_cross_shares_filled_micro: 0,
             residual_dust_ticks: 0,
             phase_transitions: 0,
             breaker_trips: 0,
@@ -410,6 +418,14 @@ impl MergeProvenance {
             flatten_fee_micro,
         }
     }
+
+    pub(crate) const fn profit_cross(flatten_fee_micro: u64) -> Self {
+        Self {
+            source: "profit_cross",
+            is_maker: false,
+            flatten_fee_micro,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -486,6 +502,10 @@ pub(crate) struct WindowEndEvent<'a> {
     pub(crate) flattens_executed: usize,
     pub(crate) flatten_shares_filled_micro: u64,
     pub(crate) flatten_unavailable_ticks: usize,
+    pub(crate) profit_cross_attempts: usize,
+    pub(crate) profit_cross_filled: usize,
+    pub(crate) profit_cross_unfilled: usize,
+    pub(crate) profit_cross_shares_filled_micro: u64,
     pub(crate) residual_dust_ticks: usize,
     pub(crate) residual_q_up_micro: u64,
     pub(crate) residual_q_dn_micro: u64,
@@ -522,6 +542,10 @@ struct LifecycleSummaryEvent<'a> {
     flatten_failures: usize,
     flatten_shares_filled_micro: u64,
     flatten_unavailable_ticks: usize,
+    profit_cross_attempts: usize,
+    profit_cross_filled: usize,
+    profit_cross_unfilled: usize,
+    profit_cross_shares_filled_micro: u64,
     residual_dust_ticks: usize,
     breaker_trips: usize,
     fills_count: u64,
@@ -3416,6 +3440,10 @@ pub(crate) fn record_lifecycle_summary_jsonl(
             flatten_failures: stats.flatten_failures,
             flatten_shares_filled_micro: stats.flatten_shares_filled_micro,
             flatten_unavailable_ticks: stats.flatten_unavailable_ticks,
+            profit_cross_attempts: stats.profit_cross_attempts,
+            profit_cross_filled: stats.profit_cross_filled,
+            profit_cross_unfilled: stats.profit_cross_unfilled,
+            profit_cross_shares_filled_micro: stats.profit_cross_shares_filled_micro,
             residual_dust_ticks: stats.residual_dust_ticks,
             breaker_trips: stats.breaker_trips,
             fills_count: stats.fills_count,
@@ -5289,6 +5317,10 @@ mod summary_tests {
                 flattens_executed: 1,
                 flatten_shares_filled_micro: 5_000_000,
                 flatten_unavailable_ticks: 0,
+                profit_cross_attempts: 0,
+                profit_cross_filled: 0,
+                profit_cross_unfilled: 0,
+                profit_cross_shares_filled_micro: 0,
                 residual_dust_ticks: 0,
                 residual_q_up_micro: 0,
                 residual_q_dn_micro: 0,

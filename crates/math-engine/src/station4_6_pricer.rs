@@ -222,6 +222,10 @@ pub struct PricerTrace {
     pub post_only_clamped_up: bool,
     /// `true` when DOWN Post-Only ceiling lowered `bid_dn`.
     pub post_only_clamped_dn: bool,
+    /// `true` when the pre-Post-Only target bid for UP was `>= best_ask_up`.
+    pub post_only_crossed_ask_up: bool,
+    /// `true` when the pre-Post-Only target bid for DOWN was `>= best_ask_dn`.
+    pub post_only_crossed_ask_dn: bool,
     /// `true` when UP bid was suppressed by missing ask or `ceiling < tick`.
     pub post_only_suppressed_up: bool,
     /// `true` when DOWN bid was suppressed by missing ask or `ceiling < tick`.
@@ -397,6 +401,8 @@ fn compute_station6(
         entry_guard_suppressed_dn: flags.entry_guard_suppressed_dn,
         post_only_clamped_up: flags.clamped_up,
         post_only_clamped_dn: flags.clamped_dn,
+        post_only_crossed_ask_up: flags.crossed_ask_up,
+        post_only_crossed_ask_dn: flags.crossed_ask_dn,
         post_only_suppressed_up: flags.suppressed_up,
         post_only_suppressed_dn: flags.suppressed_dn,
         quote,
@@ -415,6 +421,8 @@ struct Station6Flags {
     entry_guard_suppressed_dn: bool,
     clamped_up: bool,
     clamped_dn: bool,
+    crossed_ask_up: bool,
+    crossed_ask_dn: bool,
     suppressed_up: bool,
     suppressed_dn: bool,
 }
@@ -483,24 +491,27 @@ fn apply_pair_and_post_only(
     }
 
     let b = input.bounds;
-    let (mut bid_up, clamped_up, sup_up) = apply_post_only_leg(
+    let up_po = apply_post_only_leg(
         up_paired,
         b.best_ask_up,
         b.best_bid_dn,
         b.active_bid_dn,
         tick,
     );
-    let (mut bid_dn, clamped_dn, sup_dn) = apply_post_only_leg(
+    let dn_po = apply_post_only_leg(
         dn_paired,
         b.best_ask_dn,
         b.best_bid_up,
         b.active_bid_up,
         tick,
     );
-    flags.clamped_up = clamped_up;
-    flags.clamped_dn = clamped_dn;
-    flags.suppressed_up = sup_up;
-    flags.suppressed_dn = sup_dn;
+    let (mut bid_up, mut bid_dn) = (up_po.bid, dn_po.bid);
+    flags.clamped_up = up_po.clamped;
+    flags.clamped_dn = dn_po.clamped;
+    flags.crossed_ask_up = up_po.crossed_ask;
+    flags.crossed_ask_dn = dn_po.crossed_ask;
+    flags.suppressed_up = up_po.suppressed;
+    flags.suppressed_dn = dn_po.suppressed;
 
     if cfg.max_entry_prob.is_some() || cfg.max_entry_price.is_some() {
         apply_entry_prob_guard(
@@ -652,19 +663,37 @@ pub(crate) fn enforce_pair_cost(
     (Some(up), Some(dn), still_bad)
 }
 
+struct PostOnlyLegOutcome {
+    bid: Option<MicroUsdc>,
+    clamped: bool,
+    suppressed: bool,
+    crossed_ask: bool,
+}
+
 fn apply_post_only_leg(
     target: Option<MicroUsdc>,
     best_ask_leg: Option<MicroUsdc>,
     best_bid_opp: Option<MicroUsdc>,
     active_bid_opp: Option<MicroUsdc>,
     tick: MicroUsdc,
-) -> (Option<MicroUsdc>, bool, bool) {
+) -> PostOnlyLegOutcome {
     let Some(tgt) = target else {
-        return (None, false, false);
+        return PostOnlyLegOutcome {
+            bid: None,
+            clamped: false,
+            suppressed: false,
+            crossed_ask: false,
+        };
     };
     let Some(ask) = best_ask_leg else {
-        return (None, false, true);
+        return PostOnlyLegOutcome {
+            bid: None,
+            clamped: false,
+            suppressed: true,
+            crossed_ask: false,
+        };
     };
+    let crossed_ask = tgt >= ask;
     let mut tightest_ask = ask.0;
     if let Some(b_opp) = best_bid_opp {
         tightest_ask = tightest_ask.min(ONE_DOLLAR_MICRO.saturating_sub(b_opp.0));
@@ -675,12 +704,27 @@ fn apply_post_only_leg(
     let max_bid_raw = tightest_ask.saturating_sub(tick.0);
     let ceiling = MicroUsdc((max_bid_raw / tick.0) * tick.0);
     if ceiling < tick {
-        return (None, false, true);
+        return PostOnlyLegOutcome {
+            bid: None,
+            clamped: false,
+            suppressed: true,
+            crossed_ask,
+        };
     }
     if tgt > ceiling {
-        (Some(ceiling), true, false)
+        PostOnlyLegOutcome {
+            bid: Some(ceiling),
+            clamped: true,
+            suppressed: false,
+            crossed_ask,
+        }
     } else {
-        (Some(tgt), false, false)
+        PostOnlyLegOutcome {
+            bid: Some(tgt),
+            clamped: false,
+            suppressed: false,
+            crossed_ask,
+        }
     }
 }
 
@@ -1415,5 +1459,50 @@ mod tests {
         } else {
             panic!("expected active quote");
         }
+    }
+
+    #[test]
+    fn post_only_crossed_ask_distinguishes_direct_ask_cross_from_opposing_bid_clamp() {
+        let clock = MonotonicClock::start();
+        let cfg = PricerConfig::try_default().unwrap();
+        let pricer = DualBidPricer::new(cfg).unwrap();
+
+        // 1. Direct ask cross on UP: s_i = 0.50 -> target UP bid = 0.49; best_ask_up = 0.48
+        let bounds_cross = PostOnlyBounds {
+            best_bid_up: Some(MicroUsdc(460_000)),
+            best_ask_up: Some(MicroUsdc(480_000)),
+            best_bid_dn: Some(MicroUsdc(460_000)),
+            best_ask_dn: Some(MicroUsdc(540_000)),
+            active_bid_up: None,
+            active_bid_dn: None,
+        };
+        let mut inp = make_input(0, 10_000, bounds_cross);
+        inp.v_rem = 0.0;
+        let tr_cross = pricer.price(&inp, &clock).unwrap();
+        assert!(tr_cross.post_only_clamped_up);
+        assert!(tr_cross.post_only_crossed_ask_up);
+        assert!(!tr_cross.post_only_clamped_dn);
+        assert!(!tr_cross.post_only_crossed_ask_dn);
+
+        // 2. Opposing-bid-only clamp on UP: target UP bid = 0.49 < best_ask_up (0.55),
+        //    but 1 - best_bid_dn = 1 - 0.53 = 0.47 clamps UP to 0.46 without crossing UP ask.
+        let bounds_opp_clamp = PostOnlyBounds {
+            best_bid_up: Some(MicroUsdc(440_000)),
+            best_ask_up: Some(MicroUsdc(550_000)),
+            best_bid_dn: Some(MicroUsdc(530_000)),
+            best_ask_dn: Some(MicroUsdc(550_000)),
+            active_bid_up: None,
+            active_bid_dn: None,
+        };
+        inp.bounds = bounds_opp_clamp;
+        let tr_opp = pricer.price(&inp, &clock).unwrap();
+        assert!(tr_opp.post_only_clamped_up);
+        assert!(!tr_opp.post_only_crossed_ask_up);
+
+        // 3. Unclamped: target UP bid = 0.49 < ceiling (0.54) -> both false.
+        inp.bounds = base_bounds();
+        let tr_clear = pricer.price(&inp, &clock).unwrap();
+        assert!(!tr_clear.post_only_clamped_up);
+        assert!(!tr_clear.post_only_crossed_ask_up);
     }
 }

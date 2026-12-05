@@ -34,8 +34,9 @@ pub use lifecycle::{
     EpochLifecycleController, EpochPhase, LifecycleAction, LifecycleConfig, LifecycleInput,
 };
 pub use runtime::{
-    ActorPipelineHarness, ActorSupervisor, CorePinning, ExecutionCommand, FaultInjection,
-    FeedHealthMode, QuoteProposal, RiskActor, RiskActorTrace, pin_thread_to_core,
+    ActorPipelineHarness, ActorSupervisor, CorePinning, DEFAULT_PROFIT_CROSS_COOLDOWN_MS,
+    ExecutionCommand, FaultInjection, FeedHealthMode, ProfitableCrossConfig, ProfitableCrossMode,
+    QuoteProposal, RiskActor, RiskActorTrace, pin_thread_to_core,
 };
 pub use station7_risk::{
     DeficitHedgeOverrideLatch, DollarNotionalRiskEngine, FlattenAction, OrderRegistrySnapshot,

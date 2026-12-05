@@ -97,6 +97,26 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 **[Verified Fact] Profitability status:** No forward-testing profitability conclusion has been established.
 
+### Replay Experiment Closeout: Profitable-Cross Leg-2 Hedge (Issue #148 — `NO_GO`)
+
+**[Verified Fact — 2026-12-05]** Evaluated `--exp-leg2-profit-cross-min-edge-micro` in both modes (`on-crosses-book` and `always`, `2c` and `4c`), plus `on-crosses-book` `2c` time-gated via `--exp-leg2-profit-cross-max-tau-secs` at `60s`, `90s`, `120s`, across all `654 / 654` complete pristine windows (`data/pristine/`, settled via `REPLAY_EOF_SETTLE_TOLERANCE_MS = 2_250`, default `40 ms` wire + `50 ms` taker delay, zero Holdout usage, `DEFAULTS.json` unchanged). `mep045` base flags: `--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel --max-entry-price 0.45`. `ctrl` arms run Config #6 without those flags. The pristine pool includes forward-campaign windows, so these results are in-sample diagnostics, not forward evidence.
+
+| Arm | Net PnL | Delta vs Base | `t-stat` | Max DD | PF | Fees | `px` Fill/Att | Stranded (`sh`) | Outcome vs Base |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| `mep045_base` (off) | **`+$91.33`** | — | **`3.08`** | **`$20.33`** | **`2.19`** | `$0.00` | `0 / 0` | `132.98` | Baseline |
+| `mep045_cb2_tau60` (`<= 60s`) | `+$90.04` | `-$1.28` | `3.05` | `$20.33` | `2.17` | `$0.19` | `1 / 1` | `132.98` | `1` maker win degraded, `0` losses improved |
+| `mep045_cb2_tau90` (`<= 90s`) | `+$86.98` | `-$4.35` | `2.97` | `$20.33` | `2.13` | `$0.37` | `3 / 3` | `132.98` | `2` maker wins degraded, `0` losses improved |
+| `mep045_cb2_tau120` (`<= 120s`) | `+$76.29` | `-$15.03` | `2.74` | `$21.89` | `2.00` | `$1.44` | `13 / 14` | `132.98` | `6` maker wins degraded (`-$16.94`), `1` loss improved (`+$0.19`) |
+| Ungated `mep045_cb_2c` | `+$15.94` | `-$75.39` | `1.03` | `$19.87` | `1.29` | `$16.03` | `122 / 133` | `88.86` | `53` maker wins degraded (`-$119.90`) |
+| Ungated `mep045_cb_4c` | `+$29.02` | `-$62.31` | `1.64` | `$16.69` | `1.47` | `$13.10` | `102 / 110` | `104.46` | `44` maker wins degraded |
+| Ungated `mep045_all_2c` | `+$15.94` | `-$75.39` | `1.03` | `$19.87` | `1.29` | `$16.03` | `122 / 133` | `88.86` | `53` maker wins degraded (identical to `cb_2c`) |
+| Ungated `mep045_all_4c` | `+$29.02` | `-$62.31` | `1.64` | `$16.69` | `1.47` | `$13.10` | `102 / 110` | `104.46` | `44` maker wins degraded (identical to `cb_4c`) |
+| `ctrl_base` (off) | `+$80.70` | — | `2.11` | `$27.03` | `1.55` | `$0.00` | `0 / 0` | `203.22` | Control baseline |
+| Ungated `ctrl_cb_2c` | `+$12.24` | `-$68.46` vs ctrl | `0.48` | `$32.52` | `1.11` | `$28.13` | `199 / 221` | `153.63` | `85` maker wins degraded |
+| Ungated `ctrl_all_2c` | `+$10.06` | `-$70.64` vs ctrl | `0.39` | `$33.94` | `1.09` | `$28.14` | `200 / 221` | `153.63` | `85` maker wins degraded |
+
+**[Decision — 2026-12-05]:** Closed as **`NO_GO`** for default promotion. Every tested arm (both modes, both edge floors, both bases, and every `tau` gate) degrades net PnL versus its own baseline. Profitable-cross interrupts mean-reverting passive `0%`-fee maker merges, while `6` of `7` stranded losses (`-$21.80`) enter immediately underwater (`0` ticks `<= $1.00` after Leg-1 fill). Replay-only `--exp-leg2-profit-cross-*` flags and the permanent `2,250 ms` EOF replay settlement fix remain available (PR #150); `DEFAULTS.json` is untouched.
+
 ## 4. Forward-Testing Campaign Audit
 
 **[Audit Snapshot — 2026-12-02T14:55Z]** The current campaign is `fwd-20261128-cand_b_v1`, in the separate worktree `forward-campaign/fwd-20261128-cand-b-v1` on branch `forward-campaign/fwd-20261128-cand-b-v1` (`d8fb14b`). The campaign identity records engine commit `7059363ae2a93f64cda376ee3a1dbbafd736e68a`, clean at capture, and frozen candidate settings.
@@ -158,4 +178,4 @@ PR #85 merged forward-testing telemetry and manifests into `main`. That telemetr
 
 1. **Honor the `400`-window `UNDETERMINED` decision rule:** Per [forward-testing-400-window-decision-rule.md](docs/forward-testing-400-window-decision-rule.md), do not promote and do not retire `cand_b_admit_cancel` on `512` windows (`+0.5842%` mean, `13.5791%` sd, day CI95 `[-0.4763%, +1.1482%]`, `n = 708` for `+/-1%`). The sample is above the `400`-to-`500` band and below the `7`-date target. The owner must decide the window-count question. Do not recommend more forward collection as a default.
 2. **Keep parameters frozen and Holdout sealed:** Do not tune parameters on forward data or unlock Holdout `#22` and `#24–#26` without a formal unlock manifest and inspection ledger.
-3. **Decide next research / engineering step:** Either investigate why the gate delta is near zero across sessions (on Development data / diagnostic analysis) or complete the remaining telemetry/scoring fixes in §7 before designing a new candidate.
+3. **Owner decision — next research on pre-fill entry toxicity:** The `6` immediately underwater Leg-1 entries (`1796191500`, `1796106900`, `1796167500`, `1796010900`, `1796177100`, `1796005800`, `-$21.80`) are forward-campaign windows (30 Nov – 2 Dec), not Development windows. Do not design an entry gate from them. The owner must choose one path: (a) an exploratory entry-toxicity study on Development captures `#1–#21` only, or (b) a new pre-registered experiment ID validated on fresh forward data. Post-fill profitable-cross hedging is closed (`NO_GO`, Issue #148).
