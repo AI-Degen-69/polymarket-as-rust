@@ -711,12 +711,15 @@
     ['Dust Ticks', l.baseline_dust_ticks, l.candidate_dust_ticks, -1, v=>num(v)],
     ['Flatten Attempts', l.baseline_flatten_attempts, l.candidate_flatten_attempts, -1, v=>num(v)]
   ];
+  // Only metrics where both arms carry a value and differ are graded. The lead is judged
+  // against that count, not the whole table, so ties cannot swing the sentence.
+  const lvGraded = lv.filter(([,b,cc])=>Number.isFinite(b)&&Number.isFinite(cc)&&b!==cc).length;
   const lvWon = lv.filter(([,b,cc,d])=>Number.isFinite(b)&&Number.isFinite(cc)&&b!==cc&&(d>0?cc>b:cc<b)).length;
   $('levels-table').innerHTML = `<thead><tr><th>metric</th><th class="num">baseline</th><th class="num">candidate</th></tr></thead><tbody>${
     lv.map(([a,b,cc,d,f])=>cmp(a,b,cc,d,f)).join('')
   }<tr><td>Fees Paid</td><td class="num" colspan="2">${usd(l.fees_usd_total,4)}</td></tr><tr><td>Settlement Difference</td><td class="num" colspan="2">${usd(l.settlement_diff_usd_total,4)}</td></tr></tbody>`;
-  const lvLead = lvWon*2 === lv.length ? 'which splits the table evenly' : lvWon*2 > lv.length ? 'so the candidate is the stronger arm overall' : 'so the baseline is the stronger arm overall';
-  $('levels-note').innerHTML = `Bold green marks the better arm for that metric. The candidate is better on <b>${lvWon} of ${lv.length}</b> graded metrics, ${lvLead}.`;
+  const lvLead = lvGraded === 0 ? 'so the table grades nothing' : lvWon*2 === lvGraded ? 'which splits the graded metrics evenly' : lvWon*2 > lvGraded ? 'so the candidate is the stronger arm overall' : 'so the baseline is the stronger arm overall';
+  $('levels-note').innerHTML = `Bold green marks the better arm for that metric. The candidate is better on <b>${lvWon} of ${lvGraded}</b> graded metrics, ${lvLead}.`;
 
   vBars($('chart-buckets'), S.figures.fill_buckets.map(b=>({label:b.bucket+' fills',value:b.delta_usd_mean})), {fmt:v=>usd(v,3)});
 
@@ -747,8 +750,8 @@
       ['Sign Test p, Two-Sided', rb.sign_test.p_two_sided==null?'—':nf(rb.sign_test.p_two_sided,4), pTone],
       ['Capture-Clustered CI95', capCI?`${pct(capCI[0],2)} … ${pct(capCI[1],2)}`:'—', capTone],
       ['Capture Clusters', num(rb.capture_clusters), ''],
-      ['Mean, Ties Excluded', pct(rb.nonzero_mean_return_pct,3), capTone],
-      ['Mean, Top and Bottom 0.5% Trimmed', pct(rb.trimmed_top_bottom_0_5pct_mean_return_pct,3), capTone],
+      ['Mean, Ties Excluded', pct(rb.nonzero_mean_return_pct,3), ''],
+      ['Mean, Top and Bottom 0.5% Trimmed', pct(rb.trimmed_top_bottom_0_5pct_mean_return_pct,3), ''],
       ['Windows for 80% of |delta|', num(c.windows_for_80pct_of_abs), ''],
       ['Largest Single |delta|', usd(c.largest_abs_delta_usd,4), ''],
       ['Largest Gain Share of Total', c.largest_gain_share_of_total_pct==null?'—':pct(c.largest_gain_share_of_total_pct,1), shareTone]
