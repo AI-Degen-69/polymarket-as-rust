@@ -19,10 +19,80 @@ pub const DEFAULT_CLOB_URL: &str = "https://clob.polymarket.com";
 /// Default Binance Spot REST API base URL for ms-precision clock sync.
 pub const DEFAULT_BINANCE_REST_URL: &str = "https://api.binance.com";
 
-const FIVE_MIN_SEC: u64 = 300;
-const FIVE_MIN_MS: u64 = 300_000;
-const DISCOVERY_HORIZON_MS: u64 = 360_000;
 const DEFAULT_TAKER_DELAY_MS: u64 = 50;
+
+/// Supported Polymarket BTC Up/Down market epoch intervals.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MarketInterval {
+    #[default]
+    FiveMin,
+    FifteenMin,
+}
+
+impl MarketInterval {
+    /// Epoch duration in seconds (`300` for 5m, `900` for 15m).
+    #[must_use]
+    pub const fn secs(self) -> u64 {
+        match self {
+            Self::FiveMin => 300,
+            Self::FifteenMin => 900,
+        }
+    }
+
+    /// Epoch duration in milliseconds (`300_000` for 5m, `900_000` for 15m).
+    #[must_use]
+    pub const fn ms(self) -> u64 {
+        match self {
+            Self::FiveMin => 300_000,
+            Self::FifteenMin => 900_000,
+        }
+    }
+
+    /// Short Gamma tag and CLI label (`"5m"` or `"15m"`).
+    #[must_use]
+    pub const fn slug_tag(self) -> &'static str {
+        match self {
+            Self::FiveMin => "5m",
+            Self::FifteenMin => "15m",
+        }
+    }
+
+    /// Deterministic Gamma event slug prefix (`"btc-updown-5m-"` or `"btc-updown-15m-"`).
+    #[must_use]
+    pub const fn slug_prefix(self) -> &'static str {
+        match self {
+            Self::FiveMin => "btc-updown-5m-",
+            Self::FifteenMin => "btc-updown-15m-",
+        }
+    }
+
+    /// Maximum lookahead window when filtering active Gamma events (`360_000` or `960_000` ms).
+    #[must_use]
+    pub const fn discovery_horizon_ms(self) -> u64 {
+        match self {
+            Self::FiveMin => 360_000,
+            Self::FifteenMin => 960_000,
+        }
+    }
+
+    /// Minimum tolerated market span (`240_000` or `840_000` ms).
+    #[must_use]
+    pub const fn min_span_ms(self) -> u64 {
+        match self {
+            Self::FiveMin => 240_000,
+            Self::FifteenMin => 840_000,
+        }
+    }
+
+    /// Maximum tolerated market span (`360_000` or `960_000` ms).
+    #[must_use]
+    pub const fn max_span_ms(self) -> u64 {
+        match self {
+            Self::FiveMin => 360_000,
+            Self::FifteenMin => 960_000,
+        }
+    }
+}
 
 /// Diagnostic report produced by initial or periodic clock offset synchronization.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -140,28 +210,43 @@ impl GammaDiscoveryClient {
         })
     }
 
+    /// Discovers the active BTC Up/Down market for `interval` expiring in
+    /// `(now_ms + min_remaining_ms, now_ms + interval.discovery_horizon_ms()]`.
+    pub async fn discover_active_btc(
+        &self,
+        interval: MarketInterval,
+        now_ms: u64,
+        min_remaining_ms: u64,
+    ) -> Result<MarketDescriptor, FeedError> {
+        let (slug_hit, slug_err) = self
+            .probe_computed_slugs(interval, now_ms, min_remaining_ms)
+            .await;
+        if let Some(market) = slug_hit {
+            return self.hydrate_descriptor(market, interval).await;
+        }
+        if let Some(market) = self
+            .search_paginated_events(interval, now_ms, min_remaining_ms)
+            .await?
+        {
+            return self.hydrate_descriptor(market, interval).await;
+        }
+        let err_note = slug_err.map_or_else(String::new, |e| format!(" (slug_probe_err={e})"));
+        let tag = interval.slug_tag();
+        Err(FeedError::DiscoveryEmpty {
+            detail: format!(
+                "checked deterministic {tag} BTC slugs and paginated Gamma /events around {now_ms}ms{err_note}"
+            ),
+        })
+    }
+
     /// Discovers the active 5-minute BTC Up/Down market expiring in `(now_ms + min_remaining_ms, now_ms + 360s]`.
     pub async fn discover_active_5m_btc(
         &self,
         now_ms: u64,
         min_remaining_ms: u64,
     ) -> Result<MarketDescriptor, FeedError> {
-        let (slug_hit, slug_err) = self.probe_computed_slugs(now_ms, min_remaining_ms).await;
-        if let Some(market) = slug_hit {
-            return self.hydrate_descriptor(market).await;
-        }
-        if let Some(market) = self
-            .search_paginated_events(now_ms, min_remaining_ms)
-            .await?
-        {
-            return self.hydrate_descriptor(market).await;
-        }
-        let err_note = slug_err.map_or_else(String::new, |e| format!(" (slug_probe_err={e})"));
-        Err(FeedError::DiscoveryEmpty {
-            detail: format!(
-                "checked deterministic 5m BTC slugs and paginated Gamma /events around {now_ms}ms{err_note}"
-            ),
-        })
+        self.discover_active_btc(MarketInterval::FiveMin, now_ms, min_remaining_ms)
+            .await
     }
 
     /// Fetches and normalizes a fresh REST L2 orderbook snapshot (`GET /book?token_id=...`).
@@ -176,22 +261,27 @@ impl GammaDiscoveryClient {
 
     async fn probe_computed_slugs(
         &self,
+        interval: MarketInterval,
         now_ms: u64,
         min_remaining_ms: u64,
     ) -> (Option<GammaMarketDto>, Option<String>) {
+        let interval_sec = interval.secs();
+        let slug_prefix = interval.slug_prefix();
         let now_sec = now_ms / 1_000;
-        let current_slot = (now_sec / FIVE_MIN_SEC) * FIVE_MIN_SEC;
-        let candidate_slots = [current_slot, current_slot.saturating_add(FIVE_MIN_SEC)];
+        let current_slot = (now_sec / interval_sec) * interval_sec;
+        let candidate_slots = [current_slot, current_slot.saturating_add(interval_sec)];
         let mut last_err = None;
 
         for slot in candidate_slots {
-            let url = format!("{}/events?slug=btc-updown-5m-{slot}", self.gamma_base_url);
+            let url = format!("{}/events?slug={slug_prefix}{slot}", self.gamma_base_url);
             match self
                 .get_json::<Vec<GammaEventDto>>(&url, "gamma_events_by_slug")
                 .await
             {
                 Ok(events) => {
-                    if let Some(m) = select_matching_market(&events, now_ms, min_remaining_ms) {
+                    if let Some(m) =
+                        select_matching_market(&events, interval, now_ms, min_remaining_ms)
+                    {
                         return (Some(m), last_err);
                     }
                 }
@@ -205,22 +295,24 @@ impl GammaDiscoveryClient {
 
     async fn search_paginated_events(
         &self,
+        interval: MarketInterval,
         now_ms: u64,
         min_remaining_ms: u64,
     ) -> Result<Option<GammaMarketDto>, FeedError> {
         const PAGE_SIZE: usize = 50;
+        let tag_slug = interval.slug_tag();
         let mut best: Option<(u64, GammaMarketDto)> = None;
         for page in 0..5_usize {
             let offset = page * PAGE_SIZE;
             let url = format!(
-                "{}/events?active=true&closed=false&tag_slug=5m&order=endDate&ascending=true&limit={PAGE_SIZE}&offset={offset}",
+                "{}/events?active=true&closed=false&tag_slug={tag_slug}&order=endDate&ascending=true&limit={PAGE_SIZE}&offset={offset}",
                 self.gamma_base_url
             );
             let events: Vec<GammaEventDto> = self.get_json(&url, "gamma_events_paginated").await?;
             if events.is_empty() {
                 break;
             }
-            if let Some(m) = select_matching_market(&events, now_ms, min_remaining_ms) {
+            if let Some(m) = select_matching_market(&events, interval, now_ms, min_remaining_ms) {
                 let exp = m
                     .end_date
                     .as_deref()
@@ -237,7 +329,11 @@ impl GammaDiscoveryClient {
         Ok(best.map(|(_, m)| m))
     }
 
-    async fn hydrate_descriptor(&self, m: GammaMarketDto) -> Result<MarketDescriptor, FeedError> {
+    async fn hydrate_descriptor(
+        &self,
+        m: GammaMarketDto,
+        interval: MarketInterval,
+    ) -> Result<MarketDescriptor, FeedError> {
         let cm_url = format!("{}/clob-markets/{}", self.clob_base_url, m.condition_id);
         let cm: ClobMarketInfoResponse = self.get_json(&cm_url, "clob_market_info").await?;
         let pre_version = resolve_consistent_version(m.version.as_deref(), cm.v.as_deref(), None)?;
@@ -253,7 +349,7 @@ impl GammaDiscoveryClient {
             cm.v.as_deref(),
             book.version.as_deref(),
         )?;
-        assemble_descriptor(&m, &book, &cm, version, up_id, dn_id)
+        assemble_descriptor(&m, &book, &cm, version, up_id, dn_id, interval)
     }
 
     async fn measure_binance_time(&self) -> Result<(u64, u64), FeedError> {
@@ -408,16 +504,17 @@ fn parse_clob_time_value(val: &serde_json::Value) -> Result<u64, FeedError> {
 
 fn select_matching_market(
     events: &[GammaEventDto],
+    interval: MarketInterval,
     now_ms: u64,
     min_remaining_ms: u64,
 ) -> Option<GammaMarketDto> {
     let mut best: Option<(u64, GammaMarketDto)> = None;
     let min_expiry = now_ms.saturating_add(min_remaining_ms);
-    let max_expiry = now_ms.saturating_add(DISCOVERY_HORIZON_MS);
+    let max_expiry = now_ms.saturating_add(interval.discovery_horizon_ms());
 
     for ev in events {
         for m in &ev.markets {
-            if !is_active_5m_btc_market(m) {
+            if !is_active_btc_market(m, interval) {
                 continue;
             }
             let Some(end_raw) = m.end_date.as_deref() else {
@@ -440,20 +537,23 @@ fn select_matching_market(
     best.map(|(_, m)| m)
 }
 
-fn is_active_5m_btc_market(m: &GammaMarketDto) -> bool {
+pub(crate) fn is_active_btc_market(m: &GammaMarketDto, interval: MarketInterval) -> bool {
     if m.closed == Some(true) || m.active == Some(false) || m.enable_order_book == Some(false) {
         return false;
     }
     let slug_lower = m.slug.to_ascii_lowercase();
-    if slug_lower.starts_with("btc-updown-5m-") {
+    if slug_lower.starts_with(interval.slug_prefix()) {
         return true;
     }
     let q_lower = m.question.to_ascii_lowercase();
-    (slug_lower.contains("btc") || q_lower.contains("bitcoin"))
-        && (slug_lower.contains("5m") || has_five_min_span(m))
+    let has_btc = slug_lower.contains("btc") || q_lower.contains("bitcoin");
+    let has_exact_tag = slug_lower
+        .split(['-', '_'])
+        .any(|part| part == interval.slug_tag());
+    has_btc && (has_exact_tag || has_interval_span(m, interval))
 }
 
-fn has_five_min_span(m: &GammaMarketDto) -> bool {
+fn has_interval_span(m: &GammaMarketDto, interval: MarketInterval) -> bool {
     let (Some(start_raw), Some(end_raw)) = (m.event_start_time.as_deref(), m.end_date.as_deref())
     else {
         return false;
@@ -463,7 +563,7 @@ fn has_five_min_span(m: &GammaMarketDto) -> bool {
         return false;
     };
     let span_ms = end_ms.saturating_sub(start_ms);
-    (240_000..=360_000).contains(&span_ms)
+    (interval.min_span_ms()..=interval.max_span_ms()).contains(&span_ms)
 }
 
 fn extract_up_dn_tokens(
@@ -478,7 +578,10 @@ fn extract_up_dn_tokens(
     )
 }
 
-fn resolve_epoch_window_ms(m: &GammaMarketDto) -> Result<(u64, u64), FeedError> {
+fn resolve_epoch_window_ms(
+    m: &GammaMarketDto,
+    interval: MarketInterval,
+) -> Result<(u64, u64), FeedError> {
     let end_raw = m
         .end_date
         .as_deref()
@@ -488,7 +591,7 @@ fn resolve_epoch_window_ms(m: &GammaMarketDto) -> Result<(u64, u64), FeedError> 
     let expiry_ts_ms = parse_rfc3339_ms(end_raw)?;
     let start_ts_ms = match m.event_start_time.as_deref() {
         Some(raw) => parse_rfc3339_ms(raw)?,
-        None => expiry_ts_ms.saturating_sub(FIVE_MIN_MS),
+        None => expiry_ts_ms.saturating_sub(interval.ms()),
     };
     Ok((start_ts_ms, expiry_ts_ms))
 }
@@ -500,8 +603,9 @@ fn assemble_descriptor(
     version: ProtocolVersion,
     up_id: String,
     dn_id: String,
+    interval: MarketInterval,
 ) -> Result<MarketDescriptor, FeedError> {
-    let (start_ts_ms, expiry_ts_ms) = resolve_epoch_window_ms(m)?;
+    let (start_ts_ms, expiry_ts_ms) = resolve_epoch_window_ms(m, interval)?;
     let (tick_size_micro, min_order_size_micro) = parse_tick_and_min_size(m, book, cm)?;
     let fee_schedule = resolve_fee_schedule(m, cm)?;
     let neg_risk = book

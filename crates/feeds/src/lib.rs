@@ -44,7 +44,7 @@ pub use clob_ws::{
 };
 pub use discovery::{
     ClockSyncReport, DEFAULT_BINANCE_REST_URL, DEFAULT_CLOB_URL, DEFAULT_GAMMA_URL,
-    GammaDiscoveryClient, parse_gamma_market_tokens,
+    GammaDiscoveryClient, MarketInterval, parse_gamma_market_tokens,
 };
 pub use error::FeedError;
 pub use events::{
@@ -469,6 +469,107 @@ mod tests {
         assert_eq!(desc.asset_id_dn, "v2_dn");
         assert_eq!(desc.fee_schedule.fee_rate_e6, 50_000);
         srv.abort();
+    }
+
+    #[tokio::test]
+    async fn discovery_15m_btc_supports_slug_and_paginated_fallback() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let now_ms = 1_795_053_500_100_u64;
+
+        let srv = tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else {
+                    break;
+                };
+                tokio::spawn(async move {
+                    let mut buf = [0_u8; 4096];
+                    let n = sock.read(&mut buf).await.unwrap_or(0);
+                    let req = String::from_utf8_lossy(&buf[..n]);
+                    let path = req
+                        .lines()
+                        .next()
+                        .unwrap_or("")
+                        .split_whitespace()
+                        .nth(1)
+                        .unwrap_or("/");
+                    let body = if path.contains("offset=0") && path.contains("tag_slug=15m") {
+                        r#"[{"markets":[{"slug":"btc-updown-15m-1795052700","question":"Bitcoin Up or Down","conditionId":"0xcond15m","version":"v2","negRisk":false,"positionIds":["v2_15m_up","v2_15m_dn"],"outcomes":["Up","Down"],"endDate":"2026-11-19T02:00:00Z","eventStartTime":"2026-11-19T01:45:00Z","active":true,"closed":false,"enableOrderBook":true}]}]"#.to_string()
+                    } else if path.starts_with("/events") {
+                        "[]".to_string()
+                    } else if path.starts_with("/book") {
+                        r#"{"timestamp":"1795053500100","tick_size":"0.01","min_order_size":"5","neg_risk":false,"version":"v2","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]}"#.to_string()
+                    } else if path.starts_with("/clob-markets/") {
+                        r#"{"mos":5,"mts":0.01,"itode":true,"fd":{"r":0.05,"e":1,"to":true},"v":"v2"}"#.to_string()
+                    } else {
+                        "[]".to_string()
+                    };
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    let _ = sock.write_all(resp.as_bytes()).await;
+                });
+            }
+        });
+
+        let base = format!("http://{addr}");
+        let client = GammaDiscoveryClient::with_base_urls(&base, &base, &base).unwrap();
+
+        let desc = client
+            .discover_active_btc(MarketInterval::FifteenMin, now_ms, 30_000)
+            .await
+            .unwrap();
+        assert_eq!(desc.slug, "btc-updown-15m-1795052700");
+        assert_eq!(desc.asset_id_up, "v2_15m_up");
+        assert_eq!(desc.asset_id_dn, "v2_15m_dn");
+        assert_eq!(desc.expiry_ts_ms - desc.start_ts_ms, 900_000);
+        srv.abort();
+    }
+
+    #[test]
+    fn interval_market_filter_rejects_cross_interval_slugs() {
+        let m5 = discovery::GammaMarketDto {
+            slug: "btc-updown-5m-1795053300".to_string(),
+            question: "Bitcoin Up or Down".to_string(),
+            condition_id: "0x5".to_string(),
+            version: None,
+            neg_risk: None,
+            clob_token_ids: vec![],
+            position_ids: vec![],
+            outcomes: vec![],
+            end_date: Some("2026-11-19T02:00:00Z".to_string()),
+            event_start_time: Some("2026-11-19T01:55:00Z".to_string()),
+            order_price_min_tick_size: None,
+            order_min_size: None,
+            fee_schedule: None,
+            active: Some(true),
+            closed: Some(false),
+            enable_order_book: Some(true),
+        };
+        let m15 = discovery::GammaMarketDto {
+            slug: "btc-updown-15m-1795052700".to_string(),
+            event_start_time: Some("2026-11-19T01:45:00Z".to_string()),
+            ..m5.clone()
+        };
+
+        assert!(discovery::is_active_btc_market(
+            &m5,
+            MarketInterval::FiveMin
+        ));
+        assert!(!discovery::is_active_btc_market(
+            &m5,
+            MarketInterval::FifteenMin
+        ));
+        assert!(discovery::is_active_btc_market(
+            &m15,
+            MarketInterval::FifteenMin
+        ));
+        assert!(!discovery::is_active_btc_market(
+            &m15,
+            MarketInterval::FiveMin
+        ));
     }
 
     #[tokio::test]
