@@ -52,6 +52,8 @@
   th{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--g3);font-weight:700;border-bottom-color:var(--g4)}
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;padding-right:0}
   tbody tr:last-child td{border-bottom:0}
+  td.better{font-weight:800;color:var(--better)}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 24px;margin:4px 0 6px}
   .kv div{border-top:2px solid var(--ink);padding-top:8px}
   .kv .k{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--g3);font-weight:700}
@@ -198,6 +200,7 @@
       <div class="card">
         <h3 style="margin-top:0">Arms side by side</h3>
         <table id="mech-table"></table>
+        <div class="note">Bold marks the better arm for that metric. Ties and metrics without a clear direction stay plain.</div>
         <div class="src">windows_paired.json, fills.json · observed</div>
       </div>
     </div>
@@ -217,6 +220,7 @@
       <div class="card">
         <h3 style="margin-top:0">Levels and guardrail inputs</h3>
         <table id="levels-table"></table>
+        <div class="note">Bold marks the better arm for that metric. Ties and metrics without a clear direction stay plain.</div>
         <div class="src">windows_paired.json · observed</div>
       </div>
     </div>
@@ -553,6 +557,16 @@
     ].map(([a,b,cc])=>`<tr><td>${a}</td><td class="num">${b}</td><td>${cc}</td></tr>`).join('')
   }</tbody>`;
 
+  // dir: 1 = higher is better, -1 = lower is better, 0 = no better arm
+  const cmp = (label, base, cand, dir, fmt) => {
+    let bc = '', cc = '';
+    if (dir !== 0 && Number.isFinite(base) && Number.isFinite(cand) && base !== cand){
+      if (dir > 0 ? base > cand : base < cand) bc = ' better'; else cc = ' better';
+    }
+    const sr = cls => cls ? '<span class="sr-only"> better</span>' : '';
+    return `<tr><td>${label}</td><td class="num${bc}">${fmt(base)}${sr(bc)}</td><td class="num${cc}">${fmt(cand)}${sr(cc)}</td></tr>`;
+  };
+
   if (!m.gate || !m.gate.evaluations) {
     $('entry-gate-section').style.display = 'none';
   } else {
@@ -567,18 +581,19 @@
   groupedBars($('chart-gate'), S.figures.gate_by_date.map(d=>({label:d.date, act:d.activations_per_window, can:d.cancels_per_window})),
     [{key:'act',color:C.ink},{key:'can',color:C.g4}], {fmt:v=>nf(v,1)});
 
+  // Fill quality and merge counts depend on fill opportunity and side, so the number alone does not rank the arms.
   $('mech-table').innerHTML = `<thead><tr><th>metric</th><th class="num">baseline</th><th class="num">candidate</th></tr></thead><tbody>${
     [
-      ['fills, total', num(m.fills.baseline_total), num(m.fills.candidate_total)],
-      ['fills per window', nf(m.fills.baseline_per_window,2), nf(m.fills.candidate_per_window,2)],
-      ['partial fill share', pct(m.fills.partial_share_baseline_pct,1), pct(m.fills.partial_share_candidate_pct,1)],
-      ['mean fill price', nf(m.fills.mean_price_baseline,4), nf(m.fills.mean_price_candidate,4)],
-      ['merges, total', num(m.merges.baseline_total), num(m.merges.candidate_total)],
-      ['pairs merged', nf(m.merges.pairs_baseline,2), nf(m.merges.pairs_candidate,2)],
-      ['windows with more fills', '—', num(m.fills.windows_diff_positive)],
-      ['windows with fewer fills', '—', num(m.fills.windows_diff_negative)],
-      ['windows with equal fills', '—', num(m.fills.windows_diff_zero)]
-    ].map(([a,b,cc])=>`<tr><td>${a}</td><td class="num">${b}</td><td class="num">${cc}</td></tr>`).join('')
+      ['fills, total', m.fills.baseline_total, m.fills.candidate_total, 0, v=>num(v)],
+      ['fills per window', m.fills.baseline_per_window, m.fills.candidate_per_window, 0, v=>nf(v,2)],
+      ['partial fill share', m.fills.partial_share_baseline_pct, m.fills.partial_share_candidate_pct, 0, v=>pct(v,1)],
+      ['mean fill price', m.fills.mean_price_baseline, m.fills.mean_price_candidate, 0, v=>nf(v,4)],
+      ['merges, total', m.merges.baseline_total, m.merges.candidate_total, 0, v=>num(v)],
+      ['pairs merged', m.merges.pairs_baseline, m.merges.pairs_candidate, 0, v=>nf(v,2)],
+      ['windows with more fills', null, m.fills.windows_diff_positive, 0, v=>num(v)],
+      ['windows with fewer fills', null, m.fills.windows_diff_negative, 0, v=>num(v)],
+      ['windows with equal fills', null, m.fills.windows_diff_zero, 0, v=>num(v)]
+    ].map(([a,b,cc,d,f])=>cmp(a,b,cc,d,f)).join('')
   }</tbody>`;
   }
 
@@ -587,16 +602,16 @@
 
   $('levels-table').innerHTML = `<thead><tr><th>metric</th><th class="num">baseline</th><th class="num">candidate</th></tr></thead><tbody>${
     [
-      ['realized PnL total', usd(l.baseline_realized_usd_total,4), usd(l.candidate_realized_usd_total,4)],
-      ['realized PnL per window', usd(l.baseline_realized_usd_mean,4), usd(l.candidate_realized_usd_mean,4)],
-      ['win rate', pct(l.baseline_win_rate_pct,1), pct(l.candidate_win_rate_pct,1)],
-      ['best window', usd(l.baseline_best_window_usd,4), usd(l.candidate_best_window_usd,4)],
-      ['worst window', usd(l.baseline_worst_window_usd,4), usd(l.candidate_worst_window_usd,4)],
-      ['estimated rebate', usd(l.baseline_rebate_usd_total,4), usd(l.candidate_rebate_usd_total,4)],
-      ['stranded shares', nf(l.baseline_stranded_shares,2), nf(l.candidate_stranded_shares,2)],
-      ['dust ticks', num(l.baseline_dust_ticks), num(l.candidate_dust_ticks)],
-      ['flatten attempts', num(l.baseline_flatten_attempts), num(l.candidate_flatten_attempts)]
-    ].map(([a,b,cc])=>`<tr><td>${a}</td><td class="num">${b}</td><td class="num">${cc}</td></tr>`).join('')
+      ['realized PnL total', l.baseline_realized_usd_total, l.candidate_realized_usd_total, 1, v=>usd(v,4)],
+      ['realized PnL per window', l.baseline_realized_usd_mean, l.candidate_realized_usd_mean, 1, v=>usd(v,4)],
+      ['win rate', l.baseline_win_rate_pct, l.candidate_win_rate_pct, 1, v=>pct(v,1)],
+      ['best window', l.baseline_best_window_usd, l.candidate_best_window_usd, 1, v=>usd(v,4)],
+      ['worst window', l.baseline_worst_window_usd, l.candidate_worst_window_usd, 1, v=>usd(v,4)],
+      ['estimated rebate', l.baseline_rebate_usd_total, l.candidate_rebate_usd_total, 1, v=>usd(v,4)],
+      ['stranded shares', l.baseline_stranded_shares, l.candidate_stranded_shares, -1, v=>nf(v,2)],
+      ['dust ticks', l.baseline_dust_ticks, l.candidate_dust_ticks, -1, v=>num(v)],
+      ['flatten attempts', l.baseline_flatten_attempts, l.candidate_flatten_attempts, -1, v=>num(v)]
+    ].map(([a,b,cc,d,f])=>cmp(a,b,cc,d,f)).join('')
   }<tr><td>fees paid</td><td class="num" colspan="2">${usd(l.fees_usd_total,4)}</td></tr><tr><td>settlement difference</td><td class="num" colspan="2">${usd(l.settlement_diff_usd_total,4)}</td></tr></tbody>`;
 
   vBars($('chart-buckets'), S.figures.fill_buckets.map(b=>({label:b.bucket+' fills',value:b.delta_usd_mean})), {fmt:v=>usd(v,3)});
