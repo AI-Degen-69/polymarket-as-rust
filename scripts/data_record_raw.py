@@ -108,6 +108,22 @@ def main(argv: list[str] | None = None) -> int:
         print("[record-raw] ERROR: poly-as binary not found", file=sys.stderr)
         return 1
 
+    total_stages = 4 if args.export_pristine else 2
+    manifest_path = args.pristine_dir / "manifest.json"
+    try:
+        starting_pristine = (
+            len(
+                exporter.load_or_init_manifest(manifest_path, window_ms=window_ms)[
+                    "windows_by_slug"
+                ]
+            )
+            if args.export_pristine and manifest_path.is_file()
+            else 0
+        )
+    except guard.DatasetGuardError as exc:
+        print(f"[record-raw] ERROR: {exc}", file=sys.stderr)
+        return 1
+
     args.out_dir.mkdir(parents=True, exist_ok=True)
     lock_path = args.out_dir / ".record.lock"
     try:
@@ -116,14 +132,6 @@ def main(argv: list[str] | None = None) -> int:
     except FileExistsError:
         print(f"[record-raw] ERROR: lock file exists: {lock_path}", file=sys.stderr)
         return 1
-
-    total_stages = 4 if args.export_pristine else 2
-    manifest_path = args.pristine_dir / "manifest.json"
-    starting_pristine = (
-        len(exporter.load_or_init_manifest(manifest_path, window_ms=window_ms)["windows_by_slug"])
-        if args.export_pristine and manifest_path.is_file()
-        else 0
-    )
     stages_desc = (
         "1. Live Capture -> 2. Raw Verify -> 3. Clean Gate -> 4. Pristine Export"
         if args.export_pristine

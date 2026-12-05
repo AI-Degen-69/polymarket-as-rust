@@ -82,7 +82,14 @@ def load_or_init_manifest(
     window_ms: int = guard.WINDOW_SPAN_MS,
 ) -> dict[str, Any]:
     if manifest_path.is_file():
-        return guard.load_pristine_manifest(manifest_path, expected_span_ms=window_ms)
+        manifest = guard.load_pristine_manifest(manifest_path, expected_span_ms=window_ms)
+        if (
+            window_ms != guard.WINDOW_SPAN_MS
+            and manifest.get("window_count", 0) == 0
+            and "window_span_ms" not in manifest
+        ):
+            manifest["window_span_ms"] = window_ms
+        return manifest
     manifest: dict[str, Any] = {
         "schema_version": guard.PRISTINE_SCHEMA_VERSION,
         "updated_utc": _utc_now_iso(),

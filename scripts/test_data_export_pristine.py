@@ -640,3 +640,22 @@ def test_export_15m_real_poly_as_replay_parity_and_pool_isolation(tmp_path: Path
         raise AssertionError("expected DatasetGuardError when mixing 5m into 15m pool")
     except guard.DatasetGuardError:
         pass
+
+
+def test_load_or_init_manifest_preserves_15m_span_on_empty_legacy_manifest(
+    tmp_path: Path,
+) -> None:
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "updated_utc": "2026-12-03T00:00:00Z",
+                "window_count": 0,
+                "windows_by_slug": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+    loaded = exporter.load_or_init_manifest(manifest_path, window_ms=900_000)
+    assert loaded["window_span_ms"] == 900_000

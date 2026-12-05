@@ -280,3 +280,39 @@ def test_record_raw_15m_defaults_and_forwards_interval(
     )
     assert manifest["window_span_ms"] == 900_000
     assert manifest["window_count"] == 1
+
+
+def test_record_raw_releases_or_skips_lock_on_interval_mismatch(tmp_path: Path) -> None:
+    out_dir = tmp_path / "raw-15m"
+    pristine_5m = tmp_path / "pristine-5m"
+    pristine_5m.mkdir(parents=True)
+    (pristine_5m / "manifest.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "updated_utc": "2026-12-03T00:00:00Z",
+                "window_count": 0,
+                "windows_by_slug": {},
+                "window_span_ms": 300_000,
+            }
+        ),
+        encoding="utf-8",
+    )
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_text("", encoding="utf-8")
+
+    rc = recorder.main(
+        [
+            "--interval",
+            "15m",
+            "--out-dir",
+            str(out_dir),
+            "--pristine-dir",
+            str(pristine_5m),
+            "--binary",
+            str(fake_bin),
+            "--export-pristine",
+        ]
+    )
+    assert rc == 1
+    assert not (out_dir / ".record.lock").exists()

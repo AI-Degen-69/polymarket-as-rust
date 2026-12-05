@@ -214,6 +214,7 @@ async fn run_discover(
     let effective_duration = match target_windows {
         Some(n) => window_capture_duration(
             rollover_ctx.current_desc.start_ts_ms,
+            rollover_ctx.current_desc.expiry_ts_ms,
             adj_now_ms,
             n,
             interval,
@@ -1052,13 +1053,15 @@ pub(crate) fn resolve_capture_duration(
 /// Computes remaining capture duration to align stop time past the final window's expiry boundary.
 pub(crate) fn window_capture_duration(
     desc_start_ts_ms: u64,
+    desc_expiry_ts_ms: u64,
     adj_now_ms: u64,
     target_windows: u32,
     interval: MarketInterval,
 ) -> Duration {
-    let total_ms = u64::from(target_windows).saturating_mul(interval.ms());
-    let target_end_ms = desc_start_ts_ms
-        .saturating_add(total_ms)
+    let first_end_ms = desc_expiry_ts_ms.max(desc_start_ts_ms.saturating_add(interval.ms()));
+    let trailing_ms = u64::from(target_windows.saturating_sub(1)).saturating_mul(interval.ms());
+    let target_end_ms = first_end_ms
+        .saturating_add(trailing_ms)
         .saturating_add(TRAILING_WINDOW_EXPIRY_GRACE_MS);
     Duration::from_millis(target_end_ms.saturating_sub(adj_now_ms))
 }
@@ -1138,16 +1141,45 @@ mod tests {
     fn window_capture_duration_aligns_stop_to_window_end() {
         let start_ms = 1_795_345_200_000_u64;
         assert_eq!(
-            window_capture_duration(start_ms, start_ms + 500, 1, MarketInterval::FiveMin),
+            window_capture_duration(
+                start_ms,
+                start_ms + 300_000,
+                start_ms + 500,
+                1,
+                MarketInterval::FiveMin
+            ),
             Duration::from_millis(299_500 + TRAILING_WINDOW_EXPIRY_GRACE_MS)
         );
         assert_eq!(
-            window_capture_duration(start_ms, start_ms + 1_200, 2, MarketInterval::FiveMin),
+            window_capture_duration(
+                start_ms,
+                start_ms + 300_000,
+                start_ms + 1_200,
+                2,
+                MarketInterval::FiveMin
+            ),
             Duration::from_millis(598_800 + TRAILING_WINDOW_EXPIRY_GRACE_MS)
         );
         assert_eq!(
-            window_capture_duration(start_ms, start_ms + 1_500, 2, MarketInterval::FifteenMin),
+            window_capture_duration(
+                start_ms,
+                start_ms + 900_000,
+                start_ms + 1_500,
+                2,
+                MarketInterval::FifteenMin
+            ),
             Duration::from_millis(1_798_500 + TRAILING_WINDOW_EXPIRY_GRACE_MS)
+        );
+        // If a 15m descriptor has a 960_000ms span, deadline must not stop before actual expiry.
+        assert_eq!(
+            window_capture_duration(
+                start_ms,
+                start_ms + 960_000,
+                start_ms + 1_000,
+                1,
+                MarketInterval::FifteenMin
+            ),
+            Duration::from_millis(959_000 + TRAILING_WINDOW_EXPIRY_GRACE_MS)
         );
     }
 

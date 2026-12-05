@@ -49,8 +49,8 @@ pub enum FeedError {
         /// Parse failure reason.
         detail: String,
     },
-    /// Discovery could not locate any valid 5m BTC market within the remaining window.
-    #[error("no active 5-minute BTC market found: {detail}")]
+    /// Discovery could not locate any valid BTC market within the remaining window.
+    #[error("no active BTC market found: {detail}")]
     DiscoveryEmpty {
         /// Contextual search summary.
         detail: String,
