@@ -5416,9 +5416,10 @@ async fn run_replay_epoch(
         }
     }
 
+    const REPLAY_EOF_SETTLE_TOLERANCE_MS: u64 = 2_250;
     let mut sess = session.ok_or("replay file contains no `market_discovered` event")?;
+    let (anchor_ts_ms, _) = time_anchor.unwrap_or((last_sim_ms, 0));
     {
-        let (anchor_ts_ms, _) = time_anchor.unwrap_or((last_sim_ms, 0));
         let mut latencies = LiveLatencies {
             pricing: &mut pricing_lat,
             risk: &mut risk_lat,
@@ -5434,16 +5435,28 @@ async fn run_replay_epoch(
         )
         .await?;
     }
-    if last_sim_ms >= sess.sim.desc.expiry_ts_ms {
+    let mut final_ms = last_sim_ms;
+    let mut final_ns = last_sim_ns;
+    let within_eof_tail_tol =
+        sess.sim.desc.expiry_ts_ms.saturating_sub(last_sim_ms) <= REPLAY_EOF_SETTLE_TOLERANCE_MS;
+    if last_sim_ms >= sess.sim.desc.expiry_ts_ms || within_eof_tail_tol {
+        let settle_ms = last_sim_ms.max(sess.sim.desc.expiry_ts_ms);
+        let settle_ns = last_sim_ns.max(
+            settle_ms
+                .saturating_sub(anchor_ts_ms)
+                .saturating_mul(1_000_000),
+        );
         sess.sim
-            .settle_expired_epoch_if_needed(last_sim_ms, last_sim_ns, &mut jsonl)?;
+            .settle_expired_epoch_if_needed(settle_ms, settle_ns, &mut jsonl)?;
+        final_ms = settle_ms;
+        final_ns = settle_ns;
     }
 
     let mut sim = sess.shutdown_returning_sim()?;
     finalize_and_report_session(
         &mut sim,
-        last_sim_ms,
-        last_sim_ns,
+        final_ms,
+        final_ns,
         "replay",
         (&mut pricing_lat, &mut risk_lat, &mut total_lat),
         jsonl,
@@ -9590,5 +9603,191 @@ mod tests {
             f,
             RiskFeedback::ProfitCrossUnfilled { now_ms } if *now_ms == start_ms + 1_100
         )));
+    }
+
+    fn write_single_window_tail_fixture(path: &Path, tail_gap_ms: u64) {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let end_ms = expiry_ms - tail_gap_ms;
+        let base_mono = 10_000_000_000_u64;
+        let desc = test_market("btc-5m-eof-tail", start_ms, expiry_ms);
+        let mut writer = JsonlWriter::create(path).unwrap();
+        writer
+            .write_event(start_ms, base_mono, "market_discovered", &desc)
+            .unwrap();
+        writer
+            .write_event(
+                start_ms + 5,
+                base_mono + 5_000_000,
+                "binance_tick",
+                &BinanceSpotEvent::BookTicker {
+                    bid_e8: 9_000_000_000_000,
+                    ask_e8: 9_000_100_000_000,
+                    bid_qty_e8: 100_000_000,
+                    ask_qty_e8: 100_000_000,
+                    update_id: 1,
+                    rx_mono_ns: base_mono + 5_000_000,
+                },
+            )
+            .unwrap();
+        // Terminal one-sided book: UP 99c bid / empty ask; DN empty bid / empty ask (`--`).
+        let up_book = FixedBook::<10>::try_from_slices(
+            Outcome::Up,
+            &[BookLevel {
+                price: MicroUsdc(990_000),
+                size: SharesMicro(100 * ONE_SHARE_MICRO),
+            }],
+            &[],
+            base_mono + (end_ms - start_ms) * 1_000_000,
+            end_ms,
+        )
+        .unwrap();
+        let dn_book = FixedBook::<10>::empty(Outcome::Down);
+        writer
+            .write_event(
+                end_ms,
+                base_mono + (end_ms - start_ms) * 1_000_000,
+                "poly_book",
+                &PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Up,
+                    book: up_book,
+                    rx_mono_ns: base_mono + (end_ms - start_ms) * 1_000_000,
+                    exch_ts_ms: end_ms,
+                    epoch: 0,
+                },
+            )
+            .unwrap();
+        writer
+            .write_event(
+                end_ms,
+                base_mono + (end_ms - start_ms) * 1_000_000,
+                "poly_book",
+                &PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Down,
+                    book: dn_book,
+                    rx_mono_ns: base_mono + (end_ms - start_ms) * 1_000_000,
+                    exch_ts_ms: end_ms,
+                    epoch: 0,
+                },
+            )
+            .unwrap();
+        writer.close().unwrap();
+    }
+
+    #[test]
+    fn replay_eof_settles_near_expiry_window_with_one_sided_terminal_book() {
+        let fixture = temp_jsonl_path("eof_settle_near_expiry_in");
+        let out = temp_jsonl_path("eof_settle_near_expiry_out");
+        write_single_window_tail_fixture(&fixture, 100);
+
+        run(LifecycleArgs {
+            source: LifecycleSourceMode::Replay,
+            display: LifecycleDisplayMode::Raw,
+            verbose_latency: false,
+            input: Some(fixture.clone()),
+            duration: "10s".to_string(),
+            allow_mid_window: false,
+            fast_forward: true,
+            fault: CliFaultMode::None,
+            v_max: 50,
+            base_size: 20,
+            latency_ms: 40,
+            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
+            math: crate::MathOverrides::default(),
+            pinning: CorePinning::default(),
+            exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_flow_window_ms: 5_000,
+            exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            exp_entry_toxic_flat_tol_micro: 0,
+            exp_leg1_max_notional_micro: None,
+            exp_leg2_profit_cross_min_edge_micro: None,
+            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            candidate_id: None,
+            jsonl: out.clone(),
+        })
+        .unwrap();
+
+        let contents = std::fs::read_to_string(&out).unwrap();
+        let events: Vec<serde_json::Value> = contents
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .collect();
+        let w_end = events
+            .iter()
+            .find(|v| v["event"] == "window_end")
+            .expect("missing window_end");
+        assert_eq!(w_end["payload"]["complete"], true);
+        assert_eq!(w_end["payload"]["winning_outcome"], "Up");
+
+        let sum = events
+            .iter()
+            .find(|v| v["event"] == "summary")
+            .expect("missing summary");
+        assert_eq!(sum["payload"]["windows_complete"], 1);
+        assert_eq!(sum["payload"]["windows_incomplete"], 0);
+        assert!(sum["mono_ns"].as_u64().unwrap() >= w_end["mono_ns"].as_u64().unwrap());
+
+        let _ = std::fs::remove_file(&fixture);
+        let _ = std::fs::remove_file(&out);
+        let _ = std::fs::remove_file(manifest_path_for_jsonl(&out));
+        let _ = std::fs::remove_file(finalization_path_for_jsonl(&out));
+    }
+
+    #[test]
+    fn replay_eof_keeps_early_truncated_window_incomplete() {
+        let fixture = temp_jsonl_path("eof_early_trunc_in");
+        let out = temp_jsonl_path("eof_early_trunc_out");
+        write_single_window_tail_fixture(&fixture, 10_000);
+
+        run(LifecycleArgs {
+            source: LifecycleSourceMode::Replay,
+            display: LifecycleDisplayMode::Raw,
+            verbose_latency: false,
+            input: Some(fixture.clone()),
+            duration: "10s".to_string(),
+            allow_mid_window: false,
+            fast_forward: true,
+            fault: CliFaultMode::None,
+            v_max: 50,
+            base_size: 20,
+            latency_ms: 40,
+            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
+            math: crate::MathOverrides::default(),
+            pinning: CorePinning::default(),
+            exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_flow_window_ms: 5_000,
+            exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+            exp_entry_toxic_flat_tol_micro: 0,
+            exp_leg1_max_notional_micro: None,
+            exp_leg2_profit_cross_min_edge_micro: None,
+            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            candidate_id: None,
+            jsonl: out.clone(),
+        })
+        .unwrap();
+
+        let contents = std::fs::read_to_string(&out).unwrap();
+        let events: Vec<serde_json::Value> = contents
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .collect();
+        let w_end = events
+            .iter()
+            .find(|v| v["event"] == "window_end")
+            .expect("missing window_end");
+        assert_eq!(w_end["payload"]["complete"], false);
+        assert!(w_end["payload"]["winning_outcome"].is_null());
+
+        let sum = events
+            .iter()
+            .find(|v| v["event"] == "summary")
+            .expect("missing summary");
+        assert_eq!(sum["payload"]["windows_complete"], 0);
+        assert_eq!(sum["payload"]["windows_incomplete"], 1);
+
+        let _ = std::fs::remove_file(&fixture);
+        let _ = std::fs::remove_file(&out);
+        let _ = std::fs::remove_file(manifest_path_for_jsonl(&out));
+        let _ = std::fs::remove_file(finalization_path_for_jsonl(&out));
     }
 }
