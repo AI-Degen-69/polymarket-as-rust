@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0E0E0C">
 <title>Forward deep dive</title>
 <style>
   :root{
-    --ink:#1C1C1A; --g1:#2E2E2B; --g2:#454541; --g3:#5C5C57; --g4:#7A7A74;
-    --g5:#9C9C95; --g6:#C2C2BA; --g7:#DCDBD4; --paper:#F0EFEB; --deep:#E5E4DE;
-    --r:24px;
+    --ink:#F4F3EF; --g1:#E2E1DB; --g2:#C8C7C0; --g3:#A8A79F; --g4:#8E8D85;
+    --g5:#5A5952; --g6:#504F48; --g7:#26251F; --paper:#1A1A17; --deep:#0E0E0C;
+    --better:#6EE7A8; --r:24px;
+    color-scheme:dark;
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0}
@@ -66,7 +68,26 @@
     .reveal{opacity:0;transform:translateY(12px);transition:opacity .5s ease,transform .5s ease}
     .reveal.in{opacity:1;transform:none}
   }
-  @media print{body{background:#fff}.card,.verdict{break-inside:avoid}}
+  @media print{
+    :root{
+      --ink:#1C1C1A; --g1:#2E2E2B; --g2:#454541; --g3:#5C5C57; --g4:#7A7A74;
+      --g5:#9C9C95; --g6:#C2C2BA; --g7:#DCDBD4; --paper:#F0EFEB; --deep:#E5E4DE;
+      --better:#0B6B3A; color-scheme:light;
+    }
+    body{background:#fff}
+    .card,.verdict{break-inside:avoid}
+    /* Sections start hidden until revealed on scroll, so force them visible on paper. */
+    .reveal{opacity:1;transform:none}
+    /* Charts are drawn with the screen palette, so remap their strokes and fills for paper. */
+    svg [stroke="#F4F3EF"]{stroke:#1C1C1A}
+    svg [fill="#F4F3EF"]{fill:#1C1C1A}
+    svg [stroke="#A8A79F"]{stroke:#5C5C57}
+    svg [fill="#A8A79F"]{fill:#5C5C57}
+    svg [stroke="#8E8D85"]{stroke:#7A7A74}
+    svg [fill="#8E8D85"]{fill:#7A7A74}
+    svg [stroke="#504F48"]{stroke:#C2C2BA}
+    svg [fill="#504F48"]{fill:#C2C2BA}
+  }
 </style>
 </head>
 <body>
@@ -264,7 +285,7 @@
   "use strict";
   const S = JSON.parse(document.getElementById('stats').textContent);
   const NS = 'http://www.w3.org/2000/svg';
-  const C = {ink:'#1C1C1A', g2:'#454541', g3:'#5C5C57', g4:'#7A7A74', g5:'#9C9C95', g6:'#C2C2BA', g7:'#DCDBD4', paper:'#F0EFEB'};
+  const C = {ink:'#F4F3EF', g2:'#C8C7C0', g3:'#A8A79F', g4:'#8E8D85', g5:'#5A5952', g6:'#504F48', g7:'#26251F', paper:'#1A1A17'};
   const $ = id => document.getElementById(id);
 
   const nf = (v,d=2) => v==null||!isFinite(v) ? '—' : v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
