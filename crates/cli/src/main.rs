@@ -176,6 +176,23 @@ impl From<CliExpEntryToxicMode> for ExpEntryToxicMode {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum CliExpLeg2ProfitCrossMode {
+    #[value(name = "on-crosses-book")]
+    OnCrossesBook,
+    #[value(name = "always")]
+    Always,
+}
+
+impl From<CliExpLeg2ProfitCrossMode> for risk_lifecycle::ProfitableCrossMode {
+    fn from(mode: CliExpLeg2ProfitCrossMode) -> Self {
+        match mode {
+            CliExpLeg2ProfitCrossMode::OnCrossesBook => Self::OnCrossesBook,
+            CliExpLeg2ProfitCrossMode::Always => Self::Always,
+        }
+    }
+}
+
 impl From<CliQueueDecay> for paper_sim::QueueDecayPolicy {
     fn from(policy: CliQueueDecay) -> Self {
         match policy {
@@ -719,6 +736,13 @@ enum Commands {
         /// (e.g. `8000000` = `$8.00`; real reducing hedges `>= 1sh` are exempt).
         #[arg(long)]
         exp_leg1_max_notional_micro: Option<u64>,
+        /// Replay-only fee-aware profitable-cross Leg-2 hedge: minimum guaranteed net edge per share
+        /// in micro-USDC after Leg-1 VWAP, opposing ask, and Polymarket taker fee (e.g. `20000` = `$0.02`).
+        #[arg(long)]
+        exp_leg2_profit_cross_min_edge_micro: Option<u64>,
+        /// Replay-only profitable-cross Leg-2 hedge trigger mode (`on-crosses-book` or `always`).
+        #[arg(long, value_enum, default_value_t = CliExpLeg2ProfitCrossMode::OnCrossesBook)]
+        exp_leg2_profit_cross_mode: CliExpLeg2ProfitCrossMode,
         /// Optional explicit candidate identifier shown in the run header (display only, e.g. `cand_b_admit_cancel`).
         #[arg(long, value_parser = parse_candidate_id)]
         candidate_id: Option<String>,
@@ -846,6 +870,8 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             exp_entry_toxic_mode,
             exp_entry_toxic_flat_tol_micro,
             exp_leg1_max_notional_micro,
+            exp_leg2_profit_cross_min_edge_micro,
+            exp_leg2_profit_cross_mode,
             candidate_id,
             jsonl,
         } => lifecycle_cmd::run(LifecycleArgs {
@@ -884,8 +910,8 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             exp_entry_toxic_mode: exp_entry_toxic_mode.into(),
             exp_entry_toxic_flat_tol_micro,
             exp_leg1_max_notional_micro,
-            exp_leg2_profit_cross_min_edge_micro: None,
-            exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            exp_leg2_profit_cross_min_edge_micro,
+            exp_leg2_profit_cross_mode: exp_leg2_profit_cross_mode.into(),
             candidate_id,
             jsonl: jsonl.unwrap_or_else(|| log_paths::default_feature_log_path("lifecycle")),
         }),
@@ -1905,6 +1931,59 @@ mod tests {
                 Cli::try_parse_from(["poly-as", "lifecycle", "--candidate-id", bad]).is_err(),
                 "expected error for candidate-id {bad:?}"
             );
+        }
+    }
+
+    #[test]
+    fn cli_lifecycle_leg2_profit_cross_flags_parse_with_default_and_explicit_mode() {
+        let default_mode = Cli::try_parse_from([
+            "poly-as",
+            "lifecycle",
+            "--source",
+            "replay",
+            "--exp-leg2-profit-cross-min-edge-micro",
+            "20000",
+        ])
+        .unwrap();
+        match default_mode.command {
+            Commands::Lifecycle {
+                exp_leg2_profit_cross_min_edge_micro,
+                exp_leg2_profit_cross_mode,
+                ..
+            } => {
+                assert_eq!(exp_leg2_profit_cross_min_edge_micro, Some(20_000));
+                assert_eq!(
+                    exp_leg2_profit_cross_mode,
+                    CliExpLeg2ProfitCrossMode::OnCrossesBook
+                );
+            }
+            _ => panic!("expected Lifecycle"),
+        }
+
+        let always_mode = Cli::try_parse_from([
+            "poly-as",
+            "lifecycle",
+            "--source",
+            "replay",
+            "--exp-leg2-profit-cross-min-edge-micro",
+            "40000",
+            "--exp-leg2-profit-cross-mode",
+            "always",
+        ])
+        .unwrap();
+        match always_mode.command {
+            Commands::Lifecycle {
+                exp_leg2_profit_cross_min_edge_micro,
+                exp_leg2_profit_cross_mode,
+                ..
+            } => {
+                assert_eq!(exp_leg2_profit_cross_min_edge_micro, Some(40_000));
+                assert_eq!(
+                    exp_leg2_profit_cross_mode,
+                    CliExpLeg2ProfitCrossMode::Always
+                );
+            }
+            _ => panic!("expected Lifecycle"),
         }
     }
 }

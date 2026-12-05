@@ -135,12 +135,19 @@ pub(crate) struct CandidateSettingsManifest {
     pub(crate) flat_tol_micro: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) leg1_max_notional_micro: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) leg2_profit_cross_min_edge_micro: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) leg2_profit_cross_mode: Option<String>,
 }
 
 impl CandidateSettingsManifest {
     pub(crate) fn from_args(args: &LifecycleArgs) -> Self {
         let flat_tol_micro = args.exp_entry_toxic_flat_tol_micro;
         let leg1_max_notional_micro = args.exp_leg1_max_notional_micro;
+        let leg2_profit_cross_min_edge_micro = args.exp_leg2_profit_cross_min_edge_micro;
+        let leg2_profit_cross_mode = leg2_profit_cross_min_edge_micro
+            .map(|_| args.exp_leg2_profit_cross_mode.as_str().to_string());
         match args.exp_entry_toxic_spread_micro {
             Some(threshold) => Self {
                 enabled: true,
@@ -155,14 +162,19 @@ impl CandidateSettingsManifest {
                 flow_window_ms: args.exp_entry_toxic_flow_window_ms,
                 flat_tol_micro,
                 leg1_max_notional_micro,
+                leg2_profit_cross_min_edge_micro,
+                leg2_profit_cross_mode,
             },
             None => Self {
-                enabled: leg1_max_notional_micro.is_some(),
+                enabled: leg1_max_notional_micro.is_some()
+                    || leg2_profit_cross_min_edge_micro.is_some(),
                 mode: None,
                 spread_threshold_micro: None,
                 flow_window_ms: args.exp_entry_toxic_flow_window_ms,
                 flat_tol_micro,
                 leg1_max_notional_micro,
+                leg2_profit_cross_min_edge_micro,
+                leg2_profit_cross_mode,
             },
         }
     }
@@ -385,6 +397,13 @@ pub(crate) fn build_run_manifest(
     }
     if let Some(cap) = candidate.leg1_max_notional_micro {
         label.push_str(&format!("-cap{cap}"));
+    }
+    if let Some(edge) = candidate.leg2_profit_cross_min_edge_micro {
+        let mode_short = match candidate.leg2_profit_cross_mode.as_deref() {
+            Some("always") => "all",
+            _ => "cb",
+        };
+        label.push_str(&format!("-px{edge}-{mode_short}"));
     }
     let short_strat: String = strategy_config_sha256.chars().take(12).collect();
     let experiment_id = format!("{}-{label}-{stem}-{short_strat}", ctx.runtime_mode);
@@ -750,6 +769,63 @@ mod tests {
         assert_ne!(m_base.experiment_id, m_ab.experiment_id);
         assert!(m_ab.experiment_id.contains("tol1000000"));
         assert!(m_ab.experiment_id.contains("cap8000000"));
+    }
+
+    #[test]
+    fn manifest_records_profitable_cross_flags_and_omits_when_disabled() {
+        let jsonl_path = temp_path("px_manifest", "jsonl");
+        let cfg = EngineConfig::from_lookup(|_| Ok(None)).unwrap();
+
+        let base_args = sample_args(jsonl_path.clone(), Some(30_000));
+        let mut cb_args = sample_args(jsonl_path.clone(), Some(30_000));
+        cb_args.exp_leg2_profit_cross_min_edge_micro = Some(20_000);
+        cb_args.exp_leg2_profit_cross_mode = risk_lifecycle::ProfitableCrossMode::OnCrossesBook;
+
+        let mut all_args = sample_args(jsonl_path, Some(30_000));
+        all_args.exp_leg2_profit_cross_min_edge_micro = Some(40_000);
+        all_args.exp_leg2_profit_cross_mode = risk_lifecycle::ProfitableCrossMode::Always;
+
+        let build_for = |args: &LifecycleArgs| {
+            build_run_manifest(&ManifestBuildContext {
+                runtime_mode: "replay",
+                dataset_or_session_id: "cap_01",
+                input_capture_path: None,
+                feed_health_policy: "organic",
+                fee_schedule: FeeSchedule::btc_5m_default(),
+                taker_delay_ms: 50,
+                cfg: &cfg,
+                args,
+            })
+            .unwrap()
+        };
+        let m_base = build_for(&base_args);
+        let m_cb = build_for(&cb_args);
+        let m_all = build_for(&all_args);
+
+        let base_json = serde_json::to_string(&m_base.candidate_settings).unwrap();
+        assert!(!base_json.contains("leg2_profit_cross"));
+
+        assert_eq!(
+            m_cb.candidate_settings.leg2_profit_cross_min_edge_micro,
+            Some(20_000)
+        );
+        assert_eq!(
+            m_cb.candidate_settings.leg2_profit_cross_mode.as_deref(),
+            Some("on-crosses-book")
+        );
+        assert!(m_cb.experiment_id.contains("-px20000-cb"));
+
+        assert_eq!(
+            m_all.candidate_settings.leg2_profit_cross_min_edge_micro,
+            Some(40_000)
+        );
+        assert_eq!(
+            m_all.candidate_settings.leg2_profit_cross_mode.as_deref(),
+            Some("always")
+        );
+        assert!(m_all.experiment_id.contains("-px40000-all"));
+        assert_ne!(m_cb.experiment_id, m_all.experiment_id);
+        assert_ne!(m_base.experiment_id, m_cb.experiment_id);
     }
 
     #[test]

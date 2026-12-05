@@ -9252,6 +9252,39 @@ mod tests {
         zero_cap.exp_leg1_max_notional_micro = Some(0);
         let err4 = run(zero_cap).unwrap_err();
         assert!(err4.to_string().contains("must be > 0"), "err4={err4}");
+
+        // leg2_profit_cross flags must reject non-replay modes, out-of-range edges, and mode without edge.
+        for src in [LifecycleSourceMode::Live, LifecycleSourceMode::SimEpoch] {
+            let mut px_non_replay = base_args(src);
+            px_non_replay.exp_entry_toxic_spread_micro = None;
+            px_non_replay.exp_entry_toxic_flat_tol_micro = 0;
+            px_non_replay.exp_leg2_profit_cross_min_edge_micro = Some(20_000);
+            let err5 = run(px_non_replay).unwrap_err();
+            assert!(err5.to_string().contains("replay-only"), "err5={err5}");
+        }
+
+        for bad_edge in [0_u64, 1_000_000_u64] {
+            let mut px_bad_edge = base_args(LifecycleSourceMode::Replay);
+            px_bad_edge.exp_entry_toxic_spread_micro = None;
+            px_bad_edge.exp_entry_toxic_flat_tol_micro = 0;
+            px_bad_edge.exp_leg2_profit_cross_min_edge_micro = Some(bad_edge);
+            let err6 = run(px_bad_edge).unwrap_err();
+            assert!(
+                err6.to_string().contains("must be in (0, 1_000_000)"),
+                "err6={err6}"
+            );
+        }
+
+        let mut px_mode_only = base_args(LifecycleSourceMode::Replay);
+        px_mode_only.exp_entry_toxic_spread_micro = None;
+        px_mode_only.exp_entry_toxic_flat_tol_micro = 0;
+        px_mode_only.exp_leg2_profit_cross_mode = risk_lifecycle::ProfitableCrossMode::Always;
+        let err7 = run(px_mode_only).unwrap_err();
+        assert!(
+            err7.to_string()
+                .contains("requires `--exp-leg2-profit-cross-min-edge-micro`"),
+            "err7={err7}"
+        );
     }
 
     #[test]
