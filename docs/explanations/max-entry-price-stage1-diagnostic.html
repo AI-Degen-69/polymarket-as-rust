@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>אבחון Stage 1: תקרת מחיר כניסה (--max-entry-price)</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #12161f;
+    --panel2: #171c28;
+    --line: #232a3a;
+    --txt: #e8ecf4;
+    --mut: #9aa4b8;
+    --green: #34d399;
+    --green-bg: rgba(52, 211, 153, 0.12);
+    --red: #f87171;
+    --red-bg: rgba(248, 113, 113, 0.12);
+    --amber: #fbbf24;
+    --amber-bg: rgba(251, 191, 36, 0.12);
+    --blue: #60a5fa;
+    --blue-bg: rgba(96, 165, 250, 0.12);
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--txt);
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    line-height: 1.6;
+  }
+  code, .num, .math {
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline-block;
+    font-family: Consolas, "Cascadia Code", monospace;
+  }
+  code {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 1px 6px;
+    font-size: 0.88em;
+    color: var(--blue);
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 18px 64px; }
+  header {
+    background: linear-gradient(135deg, #12161f 0%, #171d2c 100%);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 24px 26px;
+    margin-bottom: 22px;
+  }
+  .eyebrow {
+    font-size: 0.82rem; color: var(--blue); font-weight: 600;
+    letter-spacing: 0.03em; margin-bottom: 6px;
+  }
+  h1 { margin: 0 0 10px; font-size: 1.72rem; line-height: 1.3; }
+  .oneliner {
+    font-size: 1.05rem; color: var(--txt); margin: 0 0 18px;
+    padding: 10px 14px; border-right: 3px solid var(--green);
+    background: var(--panel2); border-radius: 6px;
+  }
+  .stat-strip {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 12px;
+  }
+  .stat {
+    background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px 14px;
+  }
+  .stat b { display: block; font-size: 1.45rem; margin-bottom: 2px; }
+  .stat span { font-size: 0.83rem; color: var(--mut); display: block; }
+  .up { color: var(--green); }
+  .dn { color: var(--red); }
+  .warn { color: var(--amber); }
+  .info { color: var(--blue); }
+
+  section {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 22px 24px; margin-bottom: 20px;
+  }
+  h2 {
+    margin: 0 0 14px; font-size: 1.25rem;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .n {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--blue-bg); color: var(--blue);
+    border: 1px solid rgba(96,165,250,0.4);
+    font-size: 0.9rem; font-weight: 700; flex-shrink: 0;
+  }
+  p { margin: 0 0 12px; color: var(--txt); }
+  .mut { color: var(--mut); font-size: 0.92rem; }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 15px 16px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 1.02rem; }
+  .card.ok { border-color: rgba(52, 211, 153, 0.35); }
+  .card.bad { border-color: rgba(248, 113, 113, 0.35); }
+  .card.warn { border-color: rgba(251, 191, 36, 0.35); }
+
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 0.78rem; font-weight: 700;
+  }
+  .b-ok { background: var(--green-bg); color: var(--green); }
+  .b-bad { background: var(--red-bg); color: var(--red); }
+  .b-warn { background: var(--amber-bg); color: var(--amber); }
+  .b-info { background: var(--blue-bg); color: var(--blue); }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
+  th, td {
+    padding: 9px 10px; border-bottom: 1px solid var(--line);
+    text-align: right; white-space: nowrap;
+  }
+  th { color: var(--mut); font-weight: 600; font-size: 0.82rem; background: var(--panel2); }
+  tr.hl { background: rgba(52, 211, 153, 0.08); }
+  .table-wrap { overflow-x: auto; }
+
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px;
+  }
+  .btn {
+    background: var(--panel2); color: var(--txt);
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 7px 13px; cursor: pointer; font-size: 0.88rem; font-weight: 600;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .btn:hover { border-color: var(--blue); }
+  .btn.active { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); }
+  .chk {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 11px; cursor: pointer; font-size: 0.85rem;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  .chart-box {
+    background: #0d1119; border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px; position: relative;
+  }
+  svg { width: 100%; height: auto; display: block; }
+  .chart-readout {
+    margin-top: 8px; font-size: 0.88rem; color: var(--mut);
+    display: flex; flex-wrap: wrap; gap: 14px; min-height: 24px;
+  }
+
+  .bar-row { display: grid; grid-template-columns: 95px 1fr 75px; gap: 10px; align-items: center; margin-bottom: 8px; font-size: 0.88rem; }
+  .bar-track { height: 14px; background: #0d1119; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; position: relative; }
+  .bar-fill { height: 100%; border-radius: 6px; }
+
+  .slider-row { margin-bottom: 12px; }
+  .slider-row label { display: flex; justify-content: space-between; font-size: 0.92rem; margin-bottom: 4px; }
+  input[type="range"] { width: 100%; accent-color: var(--blue); cursor: pointer; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">אבחון <span class="num">Stage 1</span> | <span class="num">517</span> חלונות (<span class="num">20261204_130251Z_mep-diag</span>)</div>
+    <h1>תקרת מחיר כניסה (<code dir="ltr">--max-entry-price</code>): מה קורה כשמפסיקים לקנות רגל ראשונה מעל <span class="num">$0.45</span>?</h1>
+    <div class="oneliner">
+      <strong>הרעיון במשפט אחד:</strong> חסימת כניסות <span class="num">Leg-1</span> מעל <span class="num">$0.45</span> קוצצת <span class="num">75%</span> מהפסד הקיצון ומקפיצה את מובהקות התיק (<span class="num">t = 2.34 → 4.35</span>), במחיר ויתור על רוח גבית כיוונית ב-<span class="num">Dev-21</span>.
+    </div>
+    <div class="stat-strip">
+      <div class="stat"><b class="up num">+$87.56</b><span>רווח כולל ב-<span class="num">517w</span> (ב-<span class="num">0.45</span>) מול <span class="num">+$68.64</span> בבקרה</span></div>
+      <div class="stat"><b class="up num">t = 4.35</b><span>מובהקות סטטיסטית משולבת (קפיצה מ-<span class="num">2.34</span>)</span></div>
+      <div class="stat"><b class="up num">-$3.15</b><span>החלון הגרוע ביותר (קיצוץ <span class="num">75%</span> מ-<span class="num">-$12.39</span>)</span></div>
+      <div class="stat"><b class="up num">+40.0 bps</b><span><span class="num">MO1s</span> משולב — היפוך מ-<span class="num">-2.2 bps</span> בבקרה</span></div>
+      <div class="stat"><b class="dn num">-$15.82</b><span>הפסד יחסי ב-<span class="num">Dev-21</span> (ויתור על רוח גבית <span class="num">71.1%</span>)</span></div>
+    </div>
+  </header>
+
+  <section>
+    <h2><span class="n">1</span>איך <code>--max-entry-price</code> עובד בקוד (<span class="num">lifecycle_cmd.rs</span>)</h2>
+    <p>המנגנון מגביל רק פתיחת חשיפה חדשה ב-<span class="num">Leg-1</span>, ומשאיר גידור <span class="num">Leg-2</span> חופשי לגמרי בכל מחיר.</p>
+    <div class="grid-3">
+      <div class="card bad">
+        <h3><span class="badge b-bad">חסום</span> כניסת <span class="num">Leg-1</span> מעל התקרה</h3>
+        <p class="mut">אם תיק שטוח ומחיר הציטוט מעל <code>max_entry_price</code> (למשל <span class="num">$0.62 &gt; $0.45</span>), <code>hedge_only_cap</code> מחזיר <span class="num">0sh</span>. ההזמנה לא נשלחת.</p>
+      </div>
+      <div class="card ok">
+        <h3><span class="badge b-ok">מאושר</span> כניסת <span class="num">Leg-1</span> עד התקרה</h3>
+        <p class="mut">במחיר <span class="num">&lt;= $0.45</span> (למשל <span class="num">$0.25</span> או <span class="num">$0.38</span>), המנוע מצטט <span class="num">20sh</span> כרגיל. ההפסד המקסימלי ליחידה נעול מתחת ל-<span class="num">$0.45</span>.</p>
+      </div>
+      <div class="card warn">
+        <h3><span class="badge b-info">פטור מגבלה</span> גידור <span class="num">Leg-2</span> בכל מחיר</h3>
+        <p class="mut">כשמחזיקים מלאי בצד השני, <code>unhedged_opp - unhedged_leg</code> חיובי. המנוע ממשיך לגדר גם ב-<span class="num">$0.65</span> או <span class="num">$0.72</span> כדי לנעול זוג.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>עקומות הון אמיתיות: <span class="num">Nov 28–30 (276w)</span> מול <span class="num">Dev-21 (241w)</span></h2>
+    <p>בחר סט נתונים והדלק או כבה זרועות כדי לראות איפה הכסף נוצר ואיפה הבקרה נחתכה.</p>
+    <div class="controls">
+      <button class="btn active" id="btnNov" onclick="setDataset('nov')">Nov 28–30 (<span class="num">276w</span>)</button>
+      <button class="btn" id="btnDev" onclick="setDataset('dev')">Dev-21 (<span class="num">241w</span>)</button>
+      <label class="chk"><input type="checkbox" checked onchange="toggleArm('arm0_control', this.checked)"><span class="dot" style="background:#9aa4b8"></span>בקרה <span class="num">0.65</span></label>
+      <label class="chk"><input type="checkbox" checked onchange="toggleArm('mep_050', this.checked)"><span class="dot" style="background:#fbbf24"></span><span class="num">0.50</span></label>
+      <label class="chk"><input type="checkbox" checked onchange="toggleArm('mep_045', this.checked)"><span class="dot" style="background:#34d399"></span><span class="num">0.45</span></label>
+      <label class="chk"><input type="checkbox" checked onchange="toggleArm('mep_040', this.checked)"><span class="dot" style="background:#60a5fa"></span><span class="num">0.40</span></label>
+    </div>
+    <div class="chart-box">
+      <svg id="eqSvg" viewBox="0 0 880 310" aria-label="עקומות הון מצטברות"></svg>
+      <div class="chart-readout" id="eqReadout">העבר עכבר על הגרף כדי לקרוא ערך מצטבר בכל נקודה.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">3</span>השוואת מדדים מלאה ופירוק יומי ב-<span class="num">Nov</span></h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>זרוע</th>
+            <th><span class="num">Nov Net</span></th>
+            <th><span class="num">dNet Nov</span></th>
+            <th><span class="num">Trim-2</span></th>
+            <th><span class="num">Nov t</span></th>
+            <th><span class="num">Worst Win</span></th>
+            <th>תקועים <span class="num">Nov</span></th>
+            <th>שימור <span class="num">Merge</span></th>
+            <th><span class="num">Dev-21 Net</span></th>
+            <th><span class="num">dNet Dev</span></th>
+            <th><span class="num">All 517w</span></th>
+            <th><span class="num">t 517w</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>arm0_control</code> (<span class="num">0.65</span>)</td>
+            <td class="num">+$15.06</td><td class="num">$0.00</td><td class="num">—</td><td class="num">0.64</td>
+            <td class="dn num">-$12.39</td><td class="dn num">6w (-$30.61)</td><td class="num">100.0%</td>
+            <td class="up num">+$53.58</td><td class="num">$0.00</td><td class="num">+$68.64</td><td class="num">2.34</td>
+          </tr>
+          <tr>
+            <td><code>mep_050</code> (<span class="num">0.50</span>)</td>
+            <td class="num">+$26.46</td><td class="up num">+$11.40</td><td class="dn num">-$5.86</td><td class="num">1.46</td>
+            <td class="warn num">-$7.36</td><td class="num">3w (-$11.90)</td><td class="dn num">87.4%</td>
+            <td class="num">+$46.05</td><td class="dn num">-$7.52</td><td class="num">+$72.51</td><td class="num">3.19</td>
+          </tr>
+          <tr class="hl">
+            <td><strong><code>mep_045</code> (<span class="num">0.45</span>)</strong></td>
+            <td class="up num"><strong>+$49.81</strong></td><td class="up num"><strong>+$34.74</strong></td><td class="up num"><strong>+$12.75</strong></td><td class="up num"><strong>3.10</strong></td>
+            <td class="up num"><strong>-$3.15</strong></td><td class="up num"><strong>2w (-$4.55)</strong></td><td class="up num"><strong>92.3%</strong></td>
+            <td class="num">+$37.75</td><td class="dn num">-$15.82</td><td class="up num"><strong>+$87.56</strong></td><td class="up num"><strong>4.35</strong></td>
+          </tr>
+          <tr>
+            <td><code>mep_040</code> (<span class="num">0.40</span>)</td>
+            <td class="up num">+$42.85</td><td class="up num">+$27.79</td><td class="up num">+$5.79</td><td class="num">2.97</td>
+            <td class="up num">-$3.15</td><td class="up num">2w (-$4.55)</td><td class="dn num">80.1%</td>
+            <td class="num">+$30.61</td><td class="dn num">-$22.96</td><td class="num">+$73.46</td><td class="num">4.02</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid-2" style="margin-top:16px;">
+      <div class="card">
+        <h3>ביצועי <span class="num">mep_045</span> לפי יום ב-<span class="num">Nov</span> (רווח בכל יום)</h3>
+        <div class="bar-row"><span class="num">Nov 28</span><div class="bar-track"><div class="bar-fill" style="width:63%;background:#34d399;"></div></div><span class="up num">+$16.73 <small>(+$6.01)</small></span></div>
+        <div class="bar-row"><span class="num">Nov 29</span><div class="bar-track"><div class="bar-fill" style="width:100%;background:#34d399;"></div></div><span class="up num">+$26.49 <small>(+$6.00)</small></span></div>
+        <div class="bar-row"><span class="num">Nov 30</span><div class="bar-track"><div class="bar-fill" style="width:25%;background:#34d399;"></div></div><span class="up num">+$6.59 <small>(+$22.73)</small></span></div>
+        <p class="mut" style="margin-top:8px;">בבקרה יום <span class="num">Nov 30</span> נגמר ב-<span class="dn num">-$16.14</span>. תקרת <span class="num">$0.45</span> הפכה גם אותו לחיובי.</p>
+      </div>
+      <div class="card">
+        <h3>בדיקת עמידות לקיצוניים (<span class="num">Nov Trim-k</span> ב-<span class="num">0.45</span>)</h3>
+        <p class="mut">הסרת החלונות המרוויחים ביותר ב-<span class="num">dNet</span> עדיין משאירה יתרון חיובי:</p>
+        <div class="bar-row"><span class="num">T0 (הכל)</span><div class="bar-track"><div class="bar-fill" style="width:100%;background:#60a5fa;"></div></div><span class="up num">+$34.74</span></div>
+        <div class="bar-row"><span class="num">T2 (-2)</span><div class="bar-track"><div class="bar-fill" style="width:37%;background:#60a5fa;"></div></div><span class="up num">+$12.75</span></div>
+        <div class="bar-row"><span class="num">T3 (-3)</span><div class="bar-track"><div class="bar-fill" style="width:25%;background:#60a5fa;"></div></div><span class="up num">+$8.61</span></div>
+        <div class="bar-row"><span class="num">T5 (-5)</span><div class="bar-track"><div class="bar-fill" style="width:5%;background:#60a5fa;"></div></div><span class="up num">+$1.35</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">4</span>אנטומיה של <span class="num">6</span> החלונות התקועים ב-<span class="num">Nov</span></h2>
+    <p>תקרת <span class="num">$0.45</span> ניקתה <span class="num">4</span> מתוך <span class="num">6</span> חלונות תקועים, ולא יצרה אף חלון תקוע חדש (<span class="num">0</span>).</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>חלון</th><th>תאריך</th><th>בקרה (<span class="num">0.65</span>)</th><th><span class="num">mep_050</span></th><th><span class="num">mep_045</span></th><th><span class="num">mep_040</span></th><th>מה קרה ב-<span class="num">0.45</span></th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>1795847100</code></td><td class="num">Nov 28</td><td class="dn num">-$2.65 (5.0sh)</td><td class="up num">$0.00</td><td class="up num">$0.00</td><td class="up num">$0.00</td><td>כניסה ב-<span class="num">$0.53</span> נחסמה</td></tr>
+          <tr class="hl"><td><code>1796060700</code></td><td class="num">Nov 30</td><td class="dn num">-$12.39 (20.0sh)</td><td class="up num">+$0.72</td><td class="up num"><strong>+$0.72</strong></td><td class="up num">+$0.72</td><td>הפסד ענק ב-<span class="num">$0.62</span> הפך לרווח קטן</td></tr>
+          <tr><td><code>1796077200</code></td><td class="num">Nov 30</td><td class="dn num">-$4.14 (10.1sh)</td><td class="up num">$0.00</td><td class="up num">$0.00</td><td class="up num">$0.00</td><td>כניסה מעל התקרה נחסמה</td></tr>
+          <tr class="hl"><td><code>1796080200</code></td><td class="num">Nov 30</td><td class="dn num">-$6.88 (14.1sh)</td><td class="dn num">-$7.36 (15.1sh)</td><td class="up num"><strong>+$2.00</strong></td><td class="up num">+$2.00</td><td><span class="num">0.50</span> נכשל; <span class="num">0.45</span> חסם <span class="num">$0.48</span> והרוויח</td></tr>
+          <tr><td><code>1796010900</code></td><td class="num">Nov 30</td><td class="dn num">-$3.15 (14.8sh)</td><td class="dn num">-$3.15</td><td class="dn num">-$3.15</td><td class="dn num">-$3.15</td><td>כניסה זולה (<span class="num">$0.21</span>) — מותר לפי התקרה</td></tr>
+          <tr><td><code>1796005800</code></td><td class="num">Nov 30</td><td class="dn num">-$1.40 (5.0sh)</td><td class="dn num">-$1.40</td><td class="dn num">-$1.40</td><td class="dn num">-$1.40</td><td>כניסה זולה (<span class="num">$0.28</span>) — מותר לפי התקרה</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">5</span>למה הסקריפט סימן <span class="badge b-bad">NO_GO</span>? (האמת המלאה)</h2>
+    <div class="grid-3">
+      <div class="card bad">
+        <h3><span class="num">1.</span> מחיר הוויתור ב-<span class="num">Dev-21</span></h3>
+        <p class="mut"><span class="num">Gate 1</span> דרש <span class="num">dNet Dev-21 &gt;= $0</span>. בפועל <span class="num">mep_045</span> הרוויח <span class="num">+$37.75</span> (<span class="num">t = 3.12</span>), לעומת <span class="num">+$53.58</span> בבקרה — כי ב-<span class="num">Dev-21</span> מילויי <span class="num">$0.41–$0.65</span> נהנו מרוח גבית חריגה (<span class="num">71.1%</span> הצלחה, <span class="num">z = +2.24</span>).</p>
+      </div>
+      <div class="card warn">
+        <h3><span class="num">2.</span> ירידה בנפח הפעילות</h3>
+        <p class="mut">חלונות פעילים ירדו מ-<span class="num">114 → 80</span> ב-<span class="num">Nov</span> ומ-<span class="num">70 → 40</span> ב-<span class="num">Dev-21</span>. ב-<span class="num">mep_045</span> נשמר <span class="num">92.3%</span> מרווח ה-<span class="num">Merge</span> ב-<span class="num">Nov</span>, אך איסוף <span class="num">400</span> חלונות פעילים ייקח יותר זמן.</p>
+      </div>
+      <div class="card warn">
+        <h3><span class="num">3.</span> חשד להטיית בחירה (<span class="num">Overfit</span>)</h3>
+        <p class="mut">הערך <span class="num">0.45</span> נצפה כטוב ביותר על <span class="num">Stage 1</span> (<span class="num">Nov + Dev-21</span>). בלי בדיקת יציבות סביב <span class="num">0.42–0.48</span> או חוזה נעול מראש, אסור להתבלבל בין ממצא בדיעבד ליתרון מוכח.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">6</span>סימולטור אינטראקטיבי: תקרת כניסה מול פרופיל סיכון</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>בחר זרוע מהניסוי</h3>
+        <div class="controls">
+          <button class="btn" id="armBtn0" onclick="pickArm('0.65')">בקרה <span class="num">0.65</span></button>
+          <button class="btn" id="armBtn1" onclick="pickArm('0.50')"><span class="num">0.50</span></button>
+          <button class="btn active" id="armBtn2" onclick="pickArm('0.45')"><span class="num">0.45</span></button>
+          <button class="btn" id="armBtn3" onclick="pickArm('0.40')"><span class="num">0.40</span></button>
+        </div>
+        <div id="armStats" class="mut"></div>
+      </div>
+      <div class="card">
+        <h3>בדוק כניסת <span class="num">Leg-1</span> בזמן אמת</h3>
+        <div class="slider-row">
+          <label><span>מחיר <span class="num">Leg-1</span> מוצע</span><strong class="num" id="pLbl">$0.48</strong></label>
+          <input type="range" id="pRange" min="0.20" max="0.65" step="0.01" value="0.48" oninput="updateSim()" />
+        </div>
+        <div class="slider-row">
+          <label><span>תקרת <code>--max-entry-price</code></span><strong class="num" id="cLbl">$0.45</strong></label>
+          <input type="range" id="cRange" min="0.35" max="0.65" step="0.01" value="0.45" oninput="updateSim()" />
+        </div>
+        <div id="simOut"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">7</span>חומת הנתונים והצעד הבא</h2>
+    <div class="grid-3">
+      <div class="card warn">
+        <h3><span class="badge b-warn">נוצל</span> <span class="num">Stage 1: 517w</span></h3>
+        <p class="mut"><span class="num">Nov 28–30 (276w)</span> + <span class="num">Dev-21 (241w)</span>. משמש לבחירה ולאבחון בלבד.</p>
+      </div>
+      <div class="card ok">
+        <h3><span class="badge b-ok">בתולי</span> <span class="num">Stage 2: Dec 01–02 (225w)</span></h3>
+        <p class="mut">לא נפתח ולא הורץ מעולם. שמור לירייה אחת (<span class="num">single-shot</span>) אחרי רישום מראש.</p>
+      </div>
+      <div class="card">
+        <h3><span class="badge b-bad">נעול</span> <span class="num">Lockbox: Dec 03+ &amp; Holdout</span></h3>
+        <p class="mut">קבצי <code>data/holdout-sealed/</code> ו-<span class="num">Dec 03+</span> סגורים לחלוטין.</p>
+      </div>
+    </div>
+    <p style="margin-top:14px;"><strong>הצעד המומלץ:</strong> בדוק קודם מישור יציבות על <span class="num">0.42–0.48</span> ב-<span class="num">Stage 1</span> או רשום מראש ירייה אחת של <code>mep_045</code> על <span class="num">Dec 01–02</span> עם כלל החלטה שמודד <span class="num">t-stat</span>, סטיית תקן, וזנב.</p>
+  </section>
+</div>
+
+<script>
+const CURVES = {
+  nov: {
+    title: "Nov 28–30 (276 חלונות)",
+    totalW: 276,
+    dividers: [{w: 117, label: "סוף Nov 28"}, {w: 186, label: "סוף Nov 29"}],
+    series: {
+      arm0_control: [0.0, 0.0, 6.63, 5.86, 5.86, 6.11, 3.01, 3.01, 2.96, 2.76, 3.46, 3.06, 3.34, 3.34, 3.14, 4.14, 4.14, 4.6, 4.49, 5.33, 11.48, 11.48, 11.65, 12.85, 10.04, 9.41, 9.41, 9.73, 10.72, 10.72, 10.07, 20.54, 20.54, 20.69, 22.01, 21.97, 23.34, 24.52, 27.52, 29.82, 33.47, 33.72, 33.72, 33.3, 30.7, 32.79, 30.94, 31.2, 31.7, 37.64, 37.03, 36.93, 39.5, 40.34, 40.77, 39.69, 36.05, 28.76, 26.36, 26.91, 19.24, 18.61, 19.78, 18.69, 25.87, 27.6, 23.46, 23.46, 16.67, 15.06],
+      mep_050: [0.0, 0.0, 5.53, 4.01, 4.01, 4.26, 3.81, 3.81, 3.76, 3.76, 3.76, 3.36, 2.77, 2.77, 1.57, 2.57, 2.57, 2.09, 1.98, 1.98, 10.61, 10.61, 11.31, 12.51, 9.7, 12.38, 12.38, 12.61, 13.6, 13.6, 13.81, 24.28, 24.28, 24.43, 27.9, 30.0, 33.64, 34.81, 36.16, 38.47, 41.8, 40.8, 40.8, 41.59, 39.01, 37.98, 37.19, 36.25, 35.6, 38.12, 38.12, 38.02, 38.85, 40.15, 38.75, 35.41, 35.84, 32.7, 30.3, 30.65, 31.37, 29.22, 31.97, 31.96, 32.06, 35.28, 35.28, 35.28, 28.02, 26.46],
+      mep_045: [0.0, 0.0, 5.59, 7.03, 7.03, 7.28, 8.03, 8.03, 7.98, 7.98, 7.98, 7.58, 6.99, 6.99, 6.99, 7.99, 7.99, 7.99, 7.88, 7.88, 15.97, 15.97, 16.67, 17.87, 15.05, 14.73, 14.73, 15.74, 16.73, 16.73, 16.73, 27.2, 27.2, 27.35, 30.82, 33.92, 37.56, 38.73, 40.08, 42.39, 44.14, 43.14, 43.14, 43.94, 44.55, 43.76, 42.96, 42.03, 41.38, 43.68, 43.68, 43.58, 46.62, 50.38, 48.99, 46.35, 46.78, 43.63, 43.63, 43.23, 43.95, 43.21, 45.95, 45.94, 46.05, 49.27, 49.27, 49.27, 51.36, 49.81],
+      mep_040: [0.0, 0.0, 1.2, 1.1, 1.1, 1.35, 2.1, 2.1, 2.05, 2.05, 2.05, 1.65, 1.06, 1.06, 1.06, 2.06, 2.06, 2.06, 1.95, 1.95, 10.03, 10.03, 10.73, 11.93, 9.12, 8.79, 8.79, 10.41, 11.4, 11.4, 11.4, 21.87, 21.87, 22.02, 25.21, 25.41, 27.8, 28.69, 30.04, 32.35, 34.1, 33.1, 33.1, 33.9, 34.58, 33.65, 33.65, 33.91, 33.26, 35.82, 35.82, 35.82, 38.87, 39.68, 38.28, 36.65, 37.08, 33.93, 33.93, 33.53, 34.25, 34.7, 37.44, 37.44, 37.54, 40.75, 40.75, 40.75, 42.85, 42.85]
+    }
+  },
+  dev: {
+    title: "Dev-21 (241 חלונות)",
+    totalW: 241,
+    dividers: [],
+    series: {
+      arm0_control: [0.0, -1.49, -1.49, -0.54, -0.54, -0.55, 1.92, 1.98, 12.08, 13.46, 11.86, 11.06, 22.6, 22.0, 22.0, 21.4, 21.6, 21.6, 21.6, 21.6, 21.6, 25.7, 26.26, 26.15, 30.8, 30.57, 32.72, 32.87, 33.07, 32.63, 33.03, 27.81, 29.66, 29.66, 29.66, 29.86, 29.91, 30.03, 34.66, 39.09, 39.29, 39.12, 39.12, 39.12, 40.22, 42.4, 42.0, 42.0, 42.0, 42.0, 41.52, 46.07, 45.86, 52.1, 52.3, 51.95, 56.2, 54.17, 54.17, 52.69, 53.58, 53.58],
+      mep_050: [0.0, -0.54, -0.54, -0.54, -0.54, -0.54, -0.12, 0.48, 5.23, 6.7, 6.52, 5.41, 10.94, 10.94, 10.94, 10.94, 10.94, 10.94, 10.94, 10.94, 10.94, 10.94, 11.49, 11.93, 16.58, 16.58, 16.58, 16.73, 16.73, 15.53, 15.93, 19.19, 21.03, 21.03, 21.03, 21.23, 21.28, 21.28, 25.91, 31.89, 32.09, 31.93, 31.93, 31.93, 31.93, 34.1, 33.7, 33.7, 33.7, 33.7, 33.02, 37.42, 37.42, 43.97, 43.97, 43.17, 47.51, 47.13, 47.13, 46.05, 46.05, 46.05],
+      mep_045: [0.0, -0.0, -0.0, -0.0, -0.0, -0.01, 0.41, 1.01, 5.77, 7.24, 7.45, 6.85, 12.37, 12.37, 12.37, 12.37, 12.37, 12.37, 12.37, 12.37, 12.37, 12.37, 12.47, 12.91, 17.56, 17.56, 17.56, 17.71, 17.71, 16.51, 16.91, 16.91, 18.76, 18.76, 18.76, 18.96, 19.01, 19.01, 19.01, 24.99, 25.19, 25.03, 25.03, 25.03, 25.03, 27.2, 26.8, 26.8, 26.8, 26.8, 25.92, 29.77, 29.77, 35.67, 35.67, 34.87, 39.21, 38.82, 38.82, 37.75, 37.75, 37.75],
+      mep_040: [0.0, -0.0, -0.0, -0.0, -0.0, -0.0, -0.0, 0.6, 5.35, 6.82, 6.82, 6.82, 9.03, 9.03, 9.03, 9.03, 9.03, 9.03, 9.03, 9.03, 9.03, 9.03, 9.13, 7.97, 12.62, 12.62, 12.62, 12.77, 12.77, 12.77, 13.17, 13.17, 15.02, 15.02, 15.02, 15.22, 15.27, 15.27, 15.27, 18.69, 18.89, 19.72, 19.72, 19.72, 19.72, 21.9, 21.9, 21.9, 21.9, 21.9, 21.02, 23.42, 23.42, 29.31, 29.31, 27.69, 32.03, 30.81, 30.81, 30.61, 30.61, 30.61]
+    }
+  }
+};
+const COLORS = { arm0_control: "#9aa4b8", mep_050: "#fbbf24", mep_045: "#34d399", mep_040: "#60a5fa" };
+const LABELS = { arm0_control: "בקרה 0.65", mep_050: "0.50", mep_045: "0.45", mep_040: "0.40" };
+let activeDs = "nov";
+let visible = { arm0_control: true, mep_050: true, mep_045: true, mep_040: true };
+
+function setDataset(ds) {
+  activeDs = ds;
+  document.getElementById("btnNov").classList.toggle("active", ds === "nov");
+  document.getElementById("btnDev").classList.toggle("active", ds === "dev");
+  renderChart();
+}
+function toggleArm(arm, on) { visible[arm] = on; renderChart(); }
+
+function renderChart() {
+  const svg = document.getElementById("eqSvg");
+  const ds = CURVES[activeDs];
+  const W = 880, H = 310, padL = 56, padR = 20, padT = 22, padB = 34;
+  const pw = W - padL - padR, ph = H - padT - padB;
+  const keys = Object.keys(ds.series).filter(k => visible[k]);
+  let mn = 0, mx = 10;
+  keys.forEach(k => ds.series[k].forEach(v => { if (v < mn) mn = v; if (v > mx) mx = v; }));
+  mn = Math.floor(mn / 5) * 5 - 2;
+  mx = Math.ceil(mx / 10) * 10 + 4;
+  const nPts = ds.series.arm0_control.length;
+  const xOf = i => padL + (i / (nPts - 1)) * pw;
+  const yOf = v => padT + ((mx - v) / (mx - mn)) * ph;
+
+  let out = "";
+  for (let yv = Math.ceil(mn / 10) * 10; yv <= mx; yv += 10) {
+    const y = yOf(yv);
+    const isZero = yv === 0;
+    out += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${isZero ? "#475569" : "#1e2636"}" stroke-width="${isZero ? 1.4 : 1}" />`;
+    out += `<text x="${padL - 8}" y="${y + 4}" fill="#9aa4b8" font-size="11" text-anchor="end" style="direction:ltr">$${yv}</text>`;
+  }
+  ds.dividers.forEach(d => {
+    const idx = Math.round((d.w / ds.totalW) * (nPts - 1));
+    const x = xOf(idx);
+    out += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${H - padB}" stroke="#334155" stroke-dasharray="4 4" />`;
+    out += `<text x="${x + 4}" y="${padT + 12}" fill="#9aa4b8" font-size="11">${d.label}</text>`;
+  });
+  keys.forEach(k => {
+    const arr = ds.series[k];
+    const pts = arr.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+    const sw = k === "mep_045" ? 3 : 2;
+    out += `<polyline fill="none" stroke="${COLORS[k]}" stroke-width="${sw}" points="${pts}" />`;
+    const last = arr[arr.length - 1];
+    out += `<circle cx="${xOf(arr.length - 1)}" cy="${yOf(last)}" r="4" fill="${COLORS[k]}" />`;
+  });
+  out += `<line id="hoverLine" x1="-10" y1="${padT}" x2="-10" y2="${H - padB}" stroke="#60a5fa" stroke-width="1" stroke-dasharray="3 3" opacity="0" />`;
+  out += `<rect x="${padL}" y="${padT}" width="${pw}" height="${ph}" fill="transparent" id="hitRect" />`;
+  svg.innerHTML = out;
+
+  const hit = document.getElementById("hitRect");
+  const hl = document.getElementById("hoverLine");
+  const ro = document.getElementById("eqReadout");
+  hit.onmousemove = e => {
+    const rect = svg.getBoundingClientRect();
+    const sx = ((e.clientX - rect.left) / rect.width) * W;
+    const frac = Math.max(0, Math.min(1, (sx - padL) / pw));
+    const idx = Math.round(frac * (nPts - 1));
+    const wNum = Math.round((idx / (nPts - 1)) * ds.totalW);
+    hl.setAttribute("x1", xOf(idx)); hl.setAttribute("x2", xOf(idx)); hl.setAttribute("opacity", "1");
+    const items = keys.map(k => `<span style="color:${COLORS[k]}">${LABELS[k]}: <b class="num">$${ds.series[k][idx].toFixed(2)}</b></span>`).join(" ");
+    ro.innerHTML = `<span class="num">חלון ~${wNum}/${ds.totalW}</span> ${items}`;
+  };
+  hit.onmouseleave = () => {
+    hl.setAttribute("opacity", "0");
+    ro.textContent = "העבר עכבר על הגרף כדי לקרוא ערך מצטבר בכל נקודה.";
+  };
+}
+
+const ARM_INFO = {
+  "0.65": { nov: "+$15.06", dev: "+$53.58", comb: "+$68.64", t: "2.34", worst: "-$12.39", act: "114 / 70", str: "6 / 2" },
+  "0.50": { nov: "+$26.46", dev: "+$46.05", comb: "+$72.51", t: "3.19", worst: "-$7.36", act: "94 / 46", str: "3 / 1" },
+  "0.45": { nov: "+$49.81", dev: "+$37.75", comb: "+$87.56", t: "4.35", worst: "-$3.15", act: "80 / 40", str: "2 / 1" },
+  "0.40": { nov: "+$42.85", dev: "+$30.61", comb: "+$73.46", t: "4.02", worst: "-$3.15", act: "70 / 29", str: "2 / 1" }
+};
+function pickArm(val) {
+  ["0.65","0.50","0.45","0.40"].forEach((v, i) => {
+    document.getElementById("armBtn" + i).classList.toggle("active", v === val);
+  });
+  const d = ARM_INFO[val];
+  document.getElementById("armStats").innerHTML =
+    `<p><span class="num">All 517w:</span> <strong class="up num">${d.comb}</strong> (<span class="num">t=${d.t}</span>)</p>` +
+    `<p><span class="num">Nov: ${d.nov}</span> | <span class="num">Dev-21: ${d.dev}</span> | קיצון: <span class="num">${d.worst}</span></p>` +
+    `<p>חלונות פעילים (<span class="num">Nov/Dev</span>): <span class="num">${d.act}</span> | תקועים: <span class="num">${d.str}</span></p>`;
+  document.getElementById("cRange").value = val;
+  updateSim();
+}
+function updateSim() {
+  const p = parseFloat(document.getElementById("pRange").value);
+  const c = parseFloat(document.getElementById("cRange").value);
+  document.getElementById("pLbl").textContent = "$" + p.toFixed(2);
+  document.getElementById("cLbl").textContent = "$" + c.toFixed(2);
+  const ok = p <= c + 1e-9;
+  const maxLoss = (p * 20).toFixed(2);
+  const maxL2 = (0.96 - p).toFixed(2);
+  const el = document.getElementById("simOut");
+  if (ok) {
+    el.innerHTML = `<span class="badge b-ok">מאושר (Leg-1 = 20sh)</span> <span class="mut">חשיפת מקסימום תקועה: <strong class="num">-$${maxLoss}</strong> | מחיר <span class="num">Leg-2</span> מרבי ל-<span class="num">4¢</span> רווח: <strong class="num">$${maxL2}</strong></span>`;
+  } else {
+    el.innerHTML = `<span class="badge b-bad">חסום (0sh ב-Leg-1)</span> <span class="mut">המחיר <span class="num">$${p.toFixed(2)}</span> עובר את התקרה <span class="num">$${c.toFixed(2)}</span>. מנענו סיכון תקוע של <strong class="num">-$${maxLoss}</strong>.</span>`;
+  }
+}
+
+renderChart();
+pickArm("0.45");
+</script>
+</body>
+</html>
