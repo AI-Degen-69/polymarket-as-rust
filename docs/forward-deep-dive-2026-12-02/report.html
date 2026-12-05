@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0E0E0C">
 <title>Forward deep dive</title>
 <style>
   :root{
-    --ink:#1C1C1A; --g1:#2E2E2B; --g2:#454541; --g3:#5C5C57; --g4:#7A7A74;
-    --g5:#9C9C95; --g6:#C2C2BA; --g7:#DCDBD4; --paper:#F0EFEB; --deep:#E5E4DE;
-    --r:24px;
+    --ink:#F4F3EF; --g1:#E2E1DB; --g2:#C8C7C0; --g3:#A8A79F; --g4:#8E8D85;
+    --g5:#5A5952; --g6:#504F48; --g7:#26251F; --paper:#1A1A17; --deep:#0E0E0C;
+    --better:#6EE7A8; --bad:#F87171; --warn:#E8C468; --r:24px;
+    color-scheme:dark;
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0}
@@ -50,6 +52,12 @@
   th{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--g3);font-weight:700;border-bottom-color:var(--g4)}
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;padding-right:0}
   tbody tr:last-child td{border-bottom:0}
+  td.better{font-weight:800;color:var(--better)}
+  td.good,td.bad,td.warn{font-weight:800}
+  td.good{color:var(--better)}
+  td.bad{color:var(--bad)}
+  td.warn{color:var(--warn)}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 24px;margin:4px 0 6px}
   .kv div{border-top:2px solid var(--ink);padding-top:8px}
   .kv .k{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--g3);font-weight:700}
@@ -66,7 +74,27 @@
     .reveal{opacity:0;transform:translateY(12px);transition:opacity .5s ease,transform .5s ease}
     .reveal.in{opacity:1;transform:none}
   }
-  @media print{body{background:#fff}.card,.verdict{break-inside:avoid}}
+  @media print{
+    :root{
+      --ink:#1C1C1A; --g1:#2E2E2B; --g2:#454541; --g3:#5C5C57; --g4:#7A7A74;
+      --g5:#9C9C95; --g6:#C2C2BA; --g7:#DCDBD4; --paper:#F0EFEB; --deep:#E5E4DE;
+      --better:#0B6B3A; --bad:#B3261E; --warn:#6B4E00; color-scheme:light;
+    }
+    body{background:#fff}
+    .card,.verdict{break-inside:avoid}
+    /* Sections start hidden until revealed on scroll, so force them visible on paper. */
+    .reveal{opacity:1;transform:none}
+    /* Charts are drawn with the screen palette, so remap their strokes and fills for paper. */
+    svg [stroke="#F4F3EF"]{stroke:#1C1C1A}
+    svg [fill="#F4F3EF"]{fill:#1C1C1A}
+    svg [stroke="#A8A79F"]{stroke:#5C5C57}
+    svg [fill="#A8A79F"]{fill:#5C5C57}
+    svg [stroke="#8E8D85"]{stroke:#7A7A74}
+    svg [fill="#8E8D85"]{fill:#7A7A74}
+    svg [stroke="#504F48"]{stroke:#C2C2BA}
+    svg [fill="#504F48"]{fill:#C2C2BA}
+    svg [fill="#F87171"]{fill:#B3261E}
+  }
 </style>
 </head>
 <body>
@@ -87,7 +115,7 @@
   </div>
 
   <section class="reveal">
-    <h2>The sample is large in windows and small in information</h2>
+    <h2>Sample Scope &amp; Effective Size</h2>
     <p class="sub">One window is one 5-minute <code>btc-updown-5m</code> market on a recorded tape, replayed twice. Counted directly in the tables.</p>
     <div class="kv" id="sample-kv"></div>
     <div class="grid2" style="margin-top:22px">
@@ -106,7 +134,7 @@
   </section>
 
   <section class="reveal">
-    <h2>The average window is a coin that lands on its edge</h2>
+    <h2>Per-Window Delta Distribution</h2>
     <p class="sub">Paired realized PnL difference per window, in USD, and as a return on baseline fill notional. The return scale is the mean baseline notional over the usable windows, the same scale the verdict runner uses.</p>
     <div class="kv" id="effect-kv"></div>
     <div class="grid2" style="margin-top:22px">
@@ -133,7 +161,7 @@
   </section>
 
   <section class="reveal">
-    <h2>A handful of windows carry the whole difference</h2>
+    <h2>Top-Window Concentration</h2>
     <p class="sub">Removal tests. Each row recomputes the campaign after deleting the largest absolute differences.</p>
     <div class="card">
       <div id="chart-conc"></div>
@@ -155,16 +183,17 @@
   </section>
 
   <section class="reveal">
-    <h2>The ratios describe a thin edge with a fat tail</h2>
+    <h2>Risk &amp; Return Ratios</h2>
     <p class="sub">Financial ratios on the per-window series. None of these is annualized. The sample spans a few UTC dates, so an annualized figure would be invented.</p>
     <div class="card">
       <table id="ratios-table"></table>
+        <div class="note">Green clears the break-even rule, red fails it, and amber marks a ratio near 1.0 or a mean whose 95% interval still spans zero.</div>
       <div class="src">windows_paired.json · derived</div>
     </div>
   </section>
 
-  <section class="reveal">
-    <h2>The gate suppresses a lot and cancels a little</h2>
+  <section class="reveal" id="entry-gate-section">
+    <h2>Entry Gate Activity</h2>
     <p class="sub">Candidate gate activity per window, plus fill and merge counts for both arms. Gate counts come from the paired window rows, not the raw event log.</p>
     <div class="kv" id="mech-kv"></div>
     <div class="grid2" style="margin-top:22px">
@@ -177,13 +206,14 @@
       <div class="card">
         <h3 style="margin-top:0">Arms side by side</h3>
         <table id="mech-table"></table>
+        <div class="note">Bold marks the better arm for that metric. Ties and metrics without a clear direction stay plain.</div>
         <div class="src">windows_paired.json, fills.json · observed</div>
       </div>
     </div>
   </section>
 
   <section class="reveal">
-    <h2>Both arms end positive, the candidate slightly higher</h2>
+    <h2>Arm PnL Comparison</h2>
     <p class="sub">Absolute level, not the difference. The paired design removes tape differences, so this section describes the two arms on identical windows.</p>
     <div class="grid2">
       <div class="card">
@@ -196,13 +226,14 @@
       <div class="card">
         <h3 style="margin-top:0">Levels and guardrail inputs</h3>
         <table id="levels-table"></table>
+        <div class="note">Bold marks the better arm for that metric. Ties and metrics without a clear direction stay plain.</div>
         <div class="src">windows_paired.json · observed</div>
       </div>
     </div>
   </section>
 
   <section class="reveal">
-    <h2>The gate only moves windows that trade</h2>
+    <h2>Active vs. Idle Windows</h2>
     <p class="sub">Segments of the same windows. Each bucket shows the mean paired difference per window inside it.</p>
     <div class="grid2">
       <div class="card">
@@ -220,7 +251,7 @@
   </section>
 
   <section class="reveal">
-    <h2>No single date makes the direction, and no date proves it</h2>
+    <h2>Per-Date Breakdown</h2>
     <p class="sub">Robustness checks. Leave-one-date-out removes every window on one date, then recomputes the total.</p>
     <div class="card">
       <div id="chart-loo"></div>
@@ -242,7 +273,7 @@
   </section>
 
   <section class="reveal">
-    <h2>What this report does not show</h2>
+    <h2>Limitations &amp; Scope</h2>
     <div class="card">
       <ul id="limits"></ul>
       <div class="src">scope statement</div>
@@ -264,7 +295,7 @@
   "use strict";
   const S = JSON.parse(document.getElementById('stats').textContent);
   const NS = 'http://www.w3.org/2000/svg';
-  const C = {ink:'#1C1C1A', g2:'#454541', g3:'#5C5C57', g4:'#7A7A74', g5:'#9C9C95', g6:'#C2C2BA', g7:'#DCDBD4', paper:'#F0EFEB'};
+  const C = {ink:'#F4F3EF', g2:'#C8C7C0', g3:'#A8A79F', g4:'#8E8D85', g5:'#5A5952', g6:'#504F48', g7:'#26251F', paper:'#1A1A17', worse:'#F87171'};
   const $ = id => document.getElementById(id);
 
   const nf = (v,d=2) => v==null||!isFinite(v) ? '—' : v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -387,12 +418,22 @@
     const zero=box.x+(0-lo)/span*box.w;
     add(svg,'line',{x1:zero,y1:box.y,x2:zero,y2:box.y+box.h,stroke:C.ink,'stroke-width':1.2});
     const step=box.h/items.length, bh=Math.min(20,step*0.62);
+    // opts.peak marks the largest and smallest bar, so a ranked chart reads at a glance.
+    let iBest=-1, iWorst=-1;
+    if(opts.peak && items.length>1){
+      items.forEach((it,i)=>{
+        if(iBest<0 || it.value>items[iBest].value) iBest=i;
+        if(iWorst<0 || it.value<items[iWorst].value) iWorst=i;
+      });
+      if(iBest===iWorst){ iBest=-1; iWorst=-1; }
+    }
     items.forEach((it,i)=>{
       const cy=box.y+step*(i+0.5);
+      const hot=i===iBest, cold=i===iWorst;
       const x=box.x+(it.value-lo)/span*box.w;
-      add(svg,'rect',{x:Math.min(x,zero),y:cy-bh/2,width:Math.max(1,Math.abs(x-zero)),height:bh,rx:Math.min(4,bh/2),fill:it.value<0?C.g4:C.ink});
-      add(svg,'text',{x:6,y:cy+3.4,'text-anchor':'start','font-size':9.5,fill:C.g3,'font-weight':600},it.label);
-      add(svg,'text',{x:(it.value<0?x-7:x+7),y:cy+3.4,'text-anchor':it.value<0?'end':'start','font-size':9.5,fill:C.g3,'font-weight':700},opts.fmt(it.value));
+      add(svg,'rect',{x:Math.min(x,zero),y:cy-bh/2,width:Math.max(1,Math.abs(x-zero)),height:bh,rx:Math.min(4,bh/2),fill:cold?C.worse:it.value<0?C.g4:C.ink});
+      add(svg,'text',{x:6,y:cy+3.4,'text-anchor':'start','font-size':9.5,fill:cold?C.worse:hot?C.ink:C.g3,'font-weight':(hot||cold)?800:600},it.label);
+      add(svg,'text',{x:(it.value<0?x-7:x+7),y:cy+3.4,'text-anchor':it.value<0?'end':'start','font-size':9.5,fill:cold?C.worse:hot?C.ink:C.g3,'font-weight':(hot||cold)?800:700},opts.fmt(it.value));
     });
     return svg;
   }
@@ -421,7 +462,7 @@
     });
   }
 
-  function histChart(host, h){
+  function histChart(host, h, meanUsd){
     const W=560,H=280,box={x:52,y:22,w:W-76,h:H-72};
     const svg=svgIn(host,W,H);
     if(!h.bins.length){ noData(host,'No non-zero windows'); return; }
@@ -429,6 +470,13 @@
     axisY(svg,box,0,Math.ceil(maxC*1.1),4,v=>num(v));
     const zero=box.x+(0-h.bins[0].lo)/(h.bins[h.bins.length-1].hi-h.bins[0].lo)*box.w;
     add(svg,'line',{x1:zero,y1:box.y,x2:zero,y2:box.y+box.h,stroke:C.ink,'stroke-width':1.2});
+    if(Number.isFinite(meanUsd)){
+      // Dashed mean marker. The label sits above the plot area, clear of the bars.
+      const xm=box.x+(meanUsd-h.bins[0].lo)/(h.bins[h.bins.length-1].hi-h.bins[0].lo)*box.w;
+      const near=xm<box.x+42, far=xm>box.x+box.w-42;
+      add(svg,'line',{x1:xm,y1:box.y,x2:xm,y2:box.y+box.h,stroke:C.g3,'stroke-width':1.4,'stroke-dasharray':'6 4'});
+      add(svg,'text',{x:near?box.x:far?box.x+box.w:xm,y:box.y-9,'text-anchor':near?'start':far?'end':'middle','font-size':9.5,fill:C.g3,'font-weight':700},`mean ${usd(meanUsd,3)}`);
+    }
     const bw=box.w/h.bins.length;
     h.bins.forEach((b,i)=>{
       const x=box.x+i*bw;
@@ -480,8 +528,9 @@
     {k:'zero-fill windows', v:num(s.zero_fill_windows), m:'no fill in either arm'}
   ]);
 
+  const topDateCount = Math.max(...s.dates.map(d=>s.windows_per_date[d]));
   $('dates-table').innerHTML = `<thead><tr><th>UTC date</th><th class="num">windows</th><th class="num">share</th></tr></thead><tbody>${
-    s.dates.map(d=>`<tr><td>${esc(d)}</td><td class="num">${num(s.windows_per_date[d])}</td><td class="num">${pct(100*s.windows_per_date[d]/s.windows_used,1)}</td></tr>`).join('')
+    s.dates.map(d=>`<tr><td>${esc(d)}</td><td class="num">${num(s.windows_per_date[d])}</td><td class="num${s.windows_per_date[d]===topDateCount?' better':''}">${pct(100*s.windows_per_date[d]/s.windows_used,1)}${s.windows_per_date[d]===topDateCount?'<span class="sr-only"> largest share</span>':''}</td></tr>`).join('')
   }</tbody>`;
 
   const reasons = Object.entries(s.windows_excluded_by_reason||{});
@@ -499,11 +548,11 @@
   ]);
 
   $('hist-sub').textContent = `${num(s.ties)} windows (${pct(s.tie_share_pct,1)}) are exact ties and are left out of the bins. The remaining ${num(s.informative)} windows spread across ${usd(rb.top_abs_delta_usd,2)} at the extreme.`;
-  histChart($('chart-hist'), S.figures.histogram);
+  histChart($('chart-hist'), S.figures.histogram, e.delta_usd_mean);
   intervalChart($('chart-date'), S.figures.by_date);
   lineChart($('chart-cum'), S.figures.cumulative);
 
-  hBars($('chart-conc'), S.figures.concentration.map(x=>({label:x.label,value:x.delta_usd})), {fmt:v=>usd(v,2)});
+  hBars($('chart-conc'), S.figures.concentration.map(x=>({label:x.label,value:x.delta_usd})), {fmt:v=>usd(v,2), peak:true});
 
   $('top-table').innerHTML = `<thead><tr><th>window</th><th class="num">delta</th><th class="num">share of |delta|</th></tr></thead><tbody>${
     S.concentration.top.map(t=>`<tr><td>${esc(t.market_slug.replace('btc-updown-5m-',''))} · ${esc(t.date)}</td><td class="num">${usd(t.delta_usd,4)}</td><td class="num">${t.share_of_abs_pct==null?'—':pct(t.share_of_abs_pct,1)}</td></tr>`).join('')
@@ -516,22 +565,47 @@
       .map(([k,x])=>`<tr><td>${k}</td><td class="num">${num(x.windows)}</td><td class="num">${usd(x.per_window_usd,4)}</td><td class="num">${pct(x.return_pct,3)}</td></tr>`).join('')
   }<tr><td><b>Gini of |delta|</b></td><td class="num">—</td><td class="num">—</td><td class="num"><b>${nf(c.gini_abs,3)}</b></td></tr></tbody>`;
 
+  // Traffic light for one value. A signed mean is only good or bad when its 95% interval
+  // clears zero, so a positive number the sample cannot separate from zero stays amber.
+  const ci = e.window_ci95_pct;
+  const lit = {
+    signed: () => !ci || !Number.isFinite(ci[0]) || !Number.isFinite(ci[1]) ? '' : ci[0] > 0 ? 'good' : ci[1] < 0 ? 'bad' : 'warn',
+    ratio: v => v == null ? '' : v >= 1.05 ? 'good' : v < 1 ? 'bad' : 'warn',
+    rate: v => v == null ? '' : v >= 55 ? 'good' : v < 45 ? 'bad' : 'warn',
+    loss: v => v == null ? '' : v === 0 ? 'good' : v < 0 ? 'bad' : ''
+  };
+  const srTone = {good:'good', bad:'bad', warn:'neutral'};
+  const toneCell = (v, t) => `<td class="num${t?' '+t:''}">${v}${t?`<span class="sr-only"> ${srTone[t]}</span>`:''}</td>`;
+
   $('ratios-table').innerHTML = `<thead><tr><th>ratio</th><th class="num">value</th><th>what it says</th></tr></thead><tbody>${
     [
-      ['profit factor', nf(r.profit_factor,3), `${usd(r.gross_gain_usd,2)} gained against ${usd(r.gross_loss_usd,2)} lost`],
-      ['hit rate, all windows', pct(r.hit_rate_all_pct,1), 'exact ties count as misses'],
-      ['hit rate, informative', pct(r.hit_rate_informative_pct,1), 'ties excluded'],
-      ['payoff ratio', nf(r.payoff_ratio,3), `${usd(r.avg_win_usd,3)} average win against ${usd(r.avg_loss_usd,3)} average loss`],
-      ['expectancy per window', usd(r.expectancy_usd,4), 'same as the mean delta'],
-      ['information ratio per window', nf(r.per_window_information_ratio,3), 'mean over SD, not annualized'],
-      ['downside SD', usd(r.downside_sd_usd,4), 'root mean square of losses only'],
-      ['Sortino per window', nf(r.sortino_per_window,3), 'mean over downside SD, not annualized'],
-      ['max drawdown', usd(r.max_drawdown_usd,4), `peak to trough across ${num(r.max_drawdown_to_window-r.max_drawdown_from_window)} windows`],
-      ['return on notional', pct(r.return_on_notional_pct,3), 'total delta over total baseline notional'],
-      ['total delta', usd(e.delta_usd_total,4), `over ${num(s.windows_used)} windows`]
-    ].map(([a,b,cc])=>`<tr><td>${a}</td><td class="num">${b}</td><td>${cc}</td></tr>`).join('')
+      ['Profit factor', nf(r.profit_factor,3), `${usd(r.gross_gain_usd,2)} gained against ${usd(r.gross_loss_usd,2)} lost`, lit.ratio(r.profit_factor)],
+      ['Hit rate, all windows', pct(r.hit_rate_all_pct,1), 'exact ties count as misses', ''],
+      ['Hit rate, informative', pct(r.hit_rate_informative_pct,1), 'ties excluded', lit.rate(r.hit_rate_informative_pct)],
+      ['Payoff ratio', nf(r.payoff_ratio,3), `${usd(r.avg_win_usd,3)} average win against ${usd(r.avg_loss_usd,3)} average loss`, lit.ratio(r.payoff_ratio)],
+      ['Expectancy per window', usd(r.expectancy_usd,4), 'same as the mean delta', lit.signed()],
+      ['Information ratio per window', nf(r.per_window_information_ratio,3), 'mean over SD, not annualized', lit.signed()],
+      ['Downside SD', usd(r.downside_sd_usd,4), 'root mean square of losses only', ''],
+      ['Sortino per window', nf(r.sortino_per_window,3), 'mean over downside SD, not annualized', lit.signed()],
+      ['Max drawdown', usd(r.max_drawdown_usd,4), `peak to trough across ${num(r.max_drawdown_to_window-r.max_drawdown_from_window)} windows`, lit.loss(r.max_drawdown_usd)],
+      ['Return on notional', pct(r.return_on_notional_pct,3), 'total delta over total baseline notional', lit.signed()],
+      ['Total delta', usd(e.delta_usd_total,4), `over ${num(s.windows_used)} windows`, lit.signed()]
+    ].map(([a,b,cc,t])=>`<tr><td>${a}</td>${toneCell(b,t)}<td>${cc}</td></tr>`).join('')
   }</tbody>`;
 
+  // dir: 1 = higher is better, -1 = lower is better, 0 = no better arm
+  const cmp = (label, base, cand, dir, fmt) => {
+    let bc = '', cc = '';
+    if (dir !== 0 && Number.isFinite(base) && Number.isFinite(cand) && base !== cand){
+      if (dir > 0 ? base > cand : base < cand) bc = ' better'; else cc = ' better';
+    }
+    const sr = cls => cls ? '<span class="sr-only"> better</span>' : '';
+    return `<tr><td>${label}</td><td class="num${bc}">${fmt(base)}${sr(bc)}</td><td class="num${cc}">${fmt(cand)}${sr(cc)}</td></tr>`;
+  };
+
+  if (!m.gate || !m.gate.evaluations) {
+    $('entry-gate-section').style.display = 'none';
+  } else {
   $('mech-kv').innerHTML = kv([
     {k:'gate evaluations', v:num(m.gate.evaluations), m:'candidate arm'},
     {k:'activations', v:num(m.gate.activations), m:`${pct(m.gate.activation_rate_pct,2)} of evaluations`},
@@ -543,35 +617,37 @@
   groupedBars($('chart-gate'), S.figures.gate_by_date.map(d=>({label:d.date, act:d.activations_per_window, can:d.cancels_per_window})),
     [{key:'act',color:C.ink},{key:'can',color:C.g4}], {fmt:v=>nf(v,1)});
 
+  // Fill quality and merge counts depend on fill opportunity and side, so the number alone does not rank the arms.
   $('mech-table').innerHTML = `<thead><tr><th>metric</th><th class="num">baseline</th><th class="num">candidate</th></tr></thead><tbody>${
     [
-      ['fills, total', num(m.fills.baseline_total), num(m.fills.candidate_total)],
-      ['fills per window', nf(m.fills.baseline_per_window,2), nf(m.fills.candidate_per_window,2)],
-      ['partial fill share', pct(m.fills.partial_share_baseline_pct,1), pct(m.fills.partial_share_candidate_pct,1)],
-      ['mean fill price', nf(m.fills.mean_price_baseline,4), nf(m.fills.mean_price_candidate,4)],
-      ['merges, total', num(m.merges.baseline_total), num(m.merges.candidate_total)],
-      ['pairs merged', nf(m.merges.pairs_baseline,2), nf(m.merges.pairs_candidate,2)],
-      ['windows with more fills', '—', num(m.fills.windows_diff_positive)],
-      ['windows with fewer fills', '—', num(m.fills.windows_diff_negative)],
-      ['windows with equal fills', '—', num(m.fills.windows_diff_zero)]
-    ].map(([a,b,cc])=>`<tr><td>${a}</td><td class="num">${b}</td><td class="num">${cc}</td></tr>`).join('')
+      ['fills, total', m.fills.baseline_total, m.fills.candidate_total, 0, v=>num(v)],
+      ['fills per window', m.fills.baseline_per_window, m.fills.candidate_per_window, 0, v=>nf(v,2)],
+      ['partial fill share', m.fills.partial_share_baseline_pct, m.fills.partial_share_candidate_pct, 0, v=>pct(v,1)],
+      ['mean fill price', m.fills.mean_price_baseline, m.fills.mean_price_candidate, 0, v=>nf(v,4)],
+      ['merges, total', m.merges.baseline_total, m.merges.candidate_total, 0, v=>num(v)],
+      ['pairs merged', m.merges.pairs_baseline, m.merges.pairs_candidate, 0, v=>nf(v,2)],
+      ['windows with more fills', null, m.fills.windows_diff_positive, 0, v=>num(v)],
+      ['windows with fewer fills', null, m.fills.windows_diff_negative, 0, v=>num(v)],
+      ['windows with equal fills', null, m.fills.windows_diff_zero, 0, v=>num(v)]
+    ].map(([a,b,cc,d,f])=>cmp(a,b,cc,d,f)).join('')
   }</tbody>`;
+  }
 
   groupedBars($('chart-levels'), S.figures.levels_by_date.map(d=>({label:d.date, base:d.base_mean_usd, cand:d.cand_mean_usd})),
     [{key:'base',color:C.g4},{key:'cand',color:C.ink}], {fmt:v=>usd(v,3)});
 
   $('levels-table').innerHTML = `<thead><tr><th>metric</th><th class="num">baseline</th><th class="num">candidate</th></tr></thead><tbody>${
     [
-      ['realized PnL total', usd(l.baseline_realized_usd_total,4), usd(l.candidate_realized_usd_total,4)],
-      ['realized PnL per window', usd(l.baseline_realized_usd_mean,4), usd(l.candidate_realized_usd_mean,4)],
-      ['win rate', pct(l.baseline_win_rate_pct,1), pct(l.candidate_win_rate_pct,1)],
-      ['best window', usd(l.baseline_best_window_usd,4), usd(l.candidate_best_window_usd,4)],
-      ['worst window', usd(l.baseline_worst_window_usd,4), usd(l.candidate_worst_window_usd,4)],
-      ['estimated rebate', usd(l.baseline_rebate_usd_total,4), usd(l.candidate_rebate_usd_total,4)],
-      ['stranded shares', nf(l.baseline_stranded_shares,2), nf(l.candidate_stranded_shares,2)],
-      ['dust ticks', num(l.baseline_dust_ticks), num(l.candidate_dust_ticks)],
-      ['flatten attempts', num(l.baseline_flatten_attempts), num(l.candidate_flatten_attempts)]
-    ].map(([a,b,cc])=>`<tr><td>${a}</td><td class="num">${b}</td><td class="num">${cc}</td></tr>`).join('')
+      ['realized PnL total', l.baseline_realized_usd_total, l.candidate_realized_usd_total, 1, v=>usd(v,4)],
+      ['realized PnL per window', l.baseline_realized_usd_mean, l.candidate_realized_usd_mean, 1, v=>usd(v,4)],
+      ['win rate', l.baseline_win_rate_pct, l.candidate_win_rate_pct, 1, v=>pct(v,1)],
+      ['best window', l.baseline_best_window_usd, l.candidate_best_window_usd, 1, v=>usd(v,4)],
+      ['worst window', l.baseline_worst_window_usd, l.candidate_worst_window_usd, 1, v=>usd(v,4)],
+      ['estimated rebate', l.baseline_rebate_usd_total, l.candidate_rebate_usd_total, 1, v=>usd(v,4)],
+      ['stranded shares', l.baseline_stranded_shares, l.candidate_stranded_shares, -1, v=>nf(v,2)],
+      ['dust ticks', l.baseline_dust_ticks, l.candidate_dust_ticks, -1, v=>num(v)],
+      ['flatten attempts', l.baseline_flatten_attempts, l.candidate_flatten_attempts, -1, v=>num(v)]
+    ].map(([a,b,cc,d,f])=>cmp(a,b,cc,d,f)).join('')
   }<tr><td>fees paid</td><td class="num" colspan="2">${usd(l.fees_usd_total,4)}</td></tr><tr><td>settlement difference</td><td class="num" colspan="2">${usd(l.settlement_diff_usd_total,4)}</td></tr></tbody>`;
 
   vBars($('chart-buckets'), S.figures.fill_buckets.map(b=>({label:b.bucket+' fills',value:b.delta_usd_mean})), {fmt:v=>usd(v,3)});
