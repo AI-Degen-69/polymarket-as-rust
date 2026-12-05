@@ -117,6 +117,30 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 **[Decision — 2026-12-05]:** Closed as **`NO_GO`** for default promotion. Every tested arm (both modes, both edge floors, both bases, and every `tau` gate) degrades net PnL versus its own baseline. Profitable-cross interrupts mean-reverting passive `0%`-fee maker merges, while `6` of `7` stranded losses (`-$21.80`) enter immediately underwater (`0` ticks `<= $1.00` after Leg-1 fill). Replay-only `--exp-leg2-profit-cross-*` flags and the permanent `2,250 ms` EOF replay settlement fix remain available (PR #150); `DEFAULTS.json` is untouched.
 
+### Replay Experiment Closeout: Pre-Fill USD Adverse Flow Entry Gate (`NO_GO`)
+
+**[Verified Fact — 2026-12-05]** Evaluated `--exp-entry-toxic-usd-flow-micro` at `100_000_000` (`$100`) and `150_000_000` (`$150`) layered atop `mep045_base` (`--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel --max-entry-price 0.45`, default `40 ms` wire delay, conservative queue decay, zero Holdout usage, `DEFAULTS.json` unchanged) across `Dev-21` (`241` total / `239` complete windows) and `data/pristine/` (`654 / 654` complete windows split by UTC date cohort).
+
+| Cohort (`Windows`) | Arm | Net PnL | Delta vs Base | `t-stat` | Max DD | Maker Merge Gain | Merge Retention | `STR >= 5sh` Losses | Gate Activations |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Dev-21` (`241w`) | `mep045_base` | `+$31.06` | — | `2.36` | `$5.61` | `$38.07` | Baseline | `1` (`-$5.21`) | `36,874` |
+| `Dev-21` (`241w`) | `mep045_usd100` | `+$24.45` | `-$6.61` | `1.94` | `$5.61` | `$30.32` | `79.6%` | `1` (`-$5.21`) | `300,628` |
+| `Dev-21` (`241w`) | `mep045_usd150` | `+$28.63` | `-$2.43` | `2.18` | `$5.61` | `$34.77` | `91.3%` | `1` (`-$5.21`) | `236,651` |
+| `Nov 28–30` (`277w`) | `mep045_base` | `+$49.81` | — | `3.10` | `$7.58` | `$54.44` | Baseline | `2` (`-$4.55`) | — |
+| `Nov 28–30` (`277w`) | `mep045_usd100` | `+$47.10` | `-$2.70` | `3.05` | `$6.20` | `$46.74` | `85.9%` | `1` (`-$3.15`) | — |
+| `Nov 28–30` (`277w`) | `mep045_usd150` | `+$48.35` | `-$1.45` | `3.11` | `$5.76` | `$48.00` | `88.2%` | `1` (`-$3.15`) | — |
+| `Dec 01–02` (`236w`) | `mep045_base` | `+$5.59` | — | `0.26` | `$20.33` | `$41.68` | Baseline | `8` (`-$34.18`) | — |
+| `Dec 01–02` (`236w`) | `mep045_usd100` | `+$18.68` | `+$13.09` | `0.97` | `$13.25` | `$39.03` | `93.6%` | `5` (`-$21.42`) | — |
+| `Dec 01–02` (`236w`) | `mep045_usd150` | `+$17.41` | `+$11.82` | `0.88` | `$15.26` | `$39.57` | `94.9%` | `5` (`-$21.42`) | — |
+| `Dec 03–05` (`141w`) | `mep045_base` | `+$35.94` | — | `2.74` | `$1.89` | `$35.53` | Baseline | `0` (`$0.00`) | — |
+| `Dec 03–05` (`141w`) | `mep045_usd100` | `+$36.27` | `+$0.33` | `2.90` | `$0.82` | `$34.63` | `97.5%` | `0` (`$0.00`) | — |
+| `Dec 03–05` (`141w`) | `mep045_usd150` | `+$39.67` | `+$3.73` | `3.02` | `$1.30` | `$38.03` | `107.0%` | `0` (`$0.00`) | — |
+| `All Pristine` (`654w`) | `mep045_base` | `+$91.33` | — | `3.08` | `$20.33` | `$131.65` | Baseline | `10` (`-$38.72`) | `162,309` |
+| `All Pristine` (`654w`) | `mep045_usd100` | `+$102.05` | `+$10.72` | `3.68` | `$13.25` | `$120.40` | `91.5%` | `6` (`-$24.57`) | `912,069` |
+| `All Pristine` (`654w`) | `mep045_usd150` | `+$105.43` | `+$14.10` | `3.71` | `$15.26` | `$125.60` | `95.4%` | `6` (`-$24.57`) | `734,734` |
+
+**[Decision — 2026-12-05]:** Closed as **`NO_GO`** for default promotion. Both arms failed the pre-committed `Dev-21` Maker Pair-Merge Gain retention bar (`79.6%` and `91.3%` < `95%`, net `-$6.61` and `-$2.43`) and also degraded `Nov 28–30` (`-$2.70` / `85.9%` and `-$1.45` / `88.2%`). Headline `654w` gains (`+$10.72` / `+$14.10`) concentrated in `Dec 01–02` (`+$13.09` / `+$11.82`) and only bypassed `2 / 6` underwater `UW6` entries (`1796106900`, `1796005800`). Replay-only `--exp-entry-toxic-usd-flow-micro` remains available for reproducibility; `DEFAULTS.json` is untouched.
+
 ## 4. Forward-Testing Campaign Audit
 
 **[Audit Snapshot — 2026-12-02T14:55Z]** The current campaign is `fwd-20261128-cand_b_v1`, in the separate worktree `forward-campaign/fwd-20261128-cand-b-v1` on branch `forward-campaign/fwd-20261128-cand-b-v1` (`d8fb14b`). The campaign identity records engine commit `7059363ae2a93f64cda376ee3a1dbbafd736e68a`, clean at capture, and frozen candidate settings.
@@ -178,4 +202,4 @@ PR #85 merged forward-testing telemetry and manifests into `main`. That telemetr
 
 1. **Honor the `400`-window `UNDETERMINED` decision rule:** Per [forward-testing-400-window-decision-rule.md](docs/forward-testing-400-window-decision-rule.md), do not promote and do not retire `cand_b_admit_cancel` on `512` windows (`+0.5842%` mean, `13.5791%` sd, day CI95 `[-0.4763%, +1.1482%]`, `n = 708` for `+/-1%`). The sample is above the `400`-to-`500` band and below the `7`-date target. The owner must decide the window-count question. Do not recommend more forward collection as a default.
 2. **Keep parameters frozen and Holdout sealed:** Do not tune parameters on forward data or unlock Holdout `#22` and `#24–#26` without a formal unlock manifest and inspection ledger.
-3. **Owner decision — next research on pre-fill entry toxicity:** The `6` immediately underwater Leg-1 entries (`1796191500`, `1796106900`, `1796167500`, `1796010900`, `1796177100`, `1796005800`, `-$21.80`) are forward-campaign windows (30 Nov – 2 Dec), not Development windows. Do not design an entry gate from them. The owner must choose one path: (a) an exploratory entry-toxicity study on Development captures `#1–#21` only, or (b) a new pre-registered experiment ID validated on fresh forward data. Post-fill profitable-cross hedging is closed (`NO_GO`, Issue #148).
+3. **Owner decision — next research on pre-fill entry toxicity:** The `6` immediately underwater Leg-1 entries (`1796191500`, `1796106900`, `1796167500`, `1796010900`, `1796177100`, `1796005800`, `-$21.80`) are forward-campaign windows (30 Nov – 2 Dec), not Development windows. Post-fill profitable-cross hedging (`NO_GO`, Issue #148) and pre-fill USD adverse flow (`NO_GO`, `--exp-entry-toxic-usd-flow-micro`) are both closed, leaving `mep045_base` / `cand_b_admit_cancel` unchanged. Do not design an entry gate from `Dec 01–02` forward windows; any future candidate must pass `Dev-21` first or be pre-registered for fresh forward data.

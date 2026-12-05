@@ -93,7 +93,8 @@ pub(crate) enum ExpEntryToxicMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct EntryToxicityConfig {
-    spread_threshold_micro: u64,
+    spread_threshold_micro: Option<u64>,
+    usd_flow_threshold_micro: Option<u64>,
     flow_window_ms: u64,
     cancel_resting: bool,
     flat_tol_micro: u64,
@@ -115,6 +116,7 @@ struct EntryToxicityEval {
     activated: bool,
     spread_micro: Option<u64>,
     trailing_signed_flow_micro: i64,
+    trailing_signed_usd_flow_micro: i64,
     eval_ts_ms: u64,
 }
 
@@ -122,7 +124,7 @@ struct EntryToxicityEval {
 #[derive(Debug, Clone)]
 struct EntryToxicityTracker {
     config: EntryToxicityConfig,
-    trades: VecDeque<(u64, Outcome, OrderSide, u64)>,
+    trades: VecDeque<(u64, Outcome, OrderSide, u64, u64)>,
 }
 
 impl EntryToxicityTracker {
@@ -137,16 +139,24 @@ impl EntryToxicityTracker {
         self.trades.clear();
     }
 
-    fn record_trade(&mut self, ts_ms: u64, outcome: Outcome, side: OrderSide, size_micro: u64) {
+    fn record_trade(
+        &mut self,
+        ts_ms: u64,
+        outcome: Outcome,
+        side: OrderSide,
+        price_micro: u64,
+        size_micro: u64,
+    ) {
         if size_micro > 0 {
-            self.trades.push_back((ts_ms, outcome, side, size_micro));
+            self.trades
+                .push_back((ts_ms, outcome, side, price_micro, size_micro));
         }
         self.prune(ts_ms);
     }
 
     fn prune(&mut self, now_ms: u64) {
         let cutoff = now_ms.saturating_sub(self.config.flow_window_ms);
-        while let Some(&(ts, _, _, _)) = self.trades.front() {
+        while let Some(&(ts, _, _, _, _)) = self.trades.front() {
             if ts < cutoff {
                 self.trades.pop_front();
             } else {
@@ -155,22 +165,31 @@ impl EntryToxicityTracker {
         }
     }
 
-    fn adverse_flow_micro(&self, outcome: Outcome, now_ms: u64) -> i128 {
+    fn flow_metrics_micro(&self, outcome: Outcome, now_ms: u64) -> (i128, i128) {
         let cutoff = now_ms.saturating_sub(self.config.flow_window_ms);
-        let mut net: i128 = 0;
-        for &(ts, tr_out, tr_side, size_micro) in &self.trades {
+        let mut share_net: i128 = 0;
+        let mut usd_pico_net: i128 = 0;
+        for &(ts, tr_out, tr_side, price_micro, size_micro) in &self.trades {
             if ts < cutoff || ts > now_ms {
                 continue;
             }
             let is_adverse = (tr_out == outcome && tr_side == OrderSide::Sell)
                 || (tr_out != outcome && tr_side == OrderSide::Buy);
-            if is_adverse {
-                net += i128::from(size_micro);
-            } else {
-                net -= i128::from(size_micro);
-            }
+            let sign: i128 = if is_adverse { 1 } else { -1 };
+            share_net += sign * i128::from(size_micro);
+            usd_pico_net += sign * i128::from(price_micro) * i128::from(size_micro);
         }
-        net
+        (share_net, usd_pico_net / i128::from(ONE_SHARE_MICRO))
+    }
+
+    #[cfg(test)]
+    fn adverse_flow_micro(&self, outcome: Outcome, now_ms: u64) -> i128 {
+        self.flow_metrics_micro(outcome, now_ms).0
+    }
+
+    #[cfg(test)]
+    fn usd_adverse_flow_micro(&self, outcome: Outcome, now_ms: u64) -> i128 {
+        self.flow_metrics_micro(outcome, now_ms).1
     }
 
     fn evaluate(
@@ -180,15 +199,16 @@ impl EntryToxicityTracker {
         book: &FixedBook<10>,
     ) -> EntryToxicityEval {
         self.prune(now_ms);
-        let flow = self
-            .adverse_flow_micro(outcome, now_ms)
-            .clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64;
+        let (raw_share_flow, raw_usd_flow) = self.flow_metrics_micro(outcome, now_ms);
+        let flow = raw_share_flow.clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64;
+        let usd_flow = raw_usd_flow.clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64;
         let (Some(bid), Some(ask)) = (book.best_bid(), book.best_ask()) else {
             return EntryToxicityEval {
                 evaluated: false,
                 activated: false,
                 spread_micro: None,
                 trailing_signed_flow_micro: flow,
+                trailing_signed_usd_flow_micro: usd_flow,
                 eval_ts_ms: now_ms,
             };
         };
@@ -198,15 +218,25 @@ impl EntryToxicityTracker {
                 activated: false,
                 spread_micro: None,
                 trailing_signed_flow_micro: flow,
+                trailing_signed_usd_flow_micro: usd_flow,
                 eval_ts_ms: now_ms,
             };
         }
         let spread = ask.price.0.saturating_sub(bid.price.0);
+        let spread_toxic = self
+            .config
+            .spread_threshold_micro
+            .is_some_and(|thr| spread >= thr && raw_share_flow > 0);
+        let usd_toxic = self
+            .config
+            .usd_flow_threshold_micro
+            .is_some_and(|thr| raw_usd_flow > i128::from(thr));
         EntryToxicityEval {
             evaluated: true,
-            activated: spread >= self.config.spread_threshold_micro && flow > 0,
+            activated: spread_toxic || usd_toxic,
             spread_micro: Some(spread),
             trailing_signed_flow_micro: flow,
+            trailing_signed_usd_flow_micro: usd_flow,
             eval_ts_ms: now_ms,
         }
     }
@@ -233,6 +263,7 @@ pub(crate) struct LifecycleArgs {
     pub(crate) math: crate::MathOverrides,
     pub(crate) pinning: CorePinning,
     pub(crate) exp_entry_toxic_spread_micro: Option<u64>,
+    pub(crate) exp_entry_toxic_usd_flow_micro: Option<u64>,
     pub(crate) exp_entry_toxic_flow_window_ms: u64,
     pub(crate) exp_entry_toxic_mode: ExpEntryToxicMode,
     pub(crate) exp_entry_toxic_flat_tol_micro: u64,
@@ -600,15 +631,30 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
             return Err("`--exp-entry-toxic-flow-window-ms` must be > 0".into());
         }
     }
+    if let Some(usd_flow_micro) = args.exp_entry_toxic_usd_flow_micro {
+        if args.source != LifecycleSourceMode::Replay {
+            return Err(
+                "`--exp-entry-toxic-usd-flow-micro` is replay-only (`--source replay`)".into(),
+            );
+        }
+        if usd_flow_micro == 0 {
+            return Err("`--exp-entry-toxic-usd-flow-micro` must be > 0".into());
+        }
+        if args.exp_entry_toxic_flow_window_ms == 0 {
+            return Err("`--exp-entry-toxic-flow-window-ms` must be > 0".into());
+        }
+    }
     if args.exp_entry_toxic_flat_tol_micro > 0 {
         if args.source != LifecycleSourceMode::Replay {
             return Err(
                 "`--exp-entry-toxic-flat-tol-micro` is replay-only (`--source replay`)".into(),
             );
         }
-        if args.exp_entry_toxic_spread_micro.is_none() {
+        if args.exp_entry_toxic_spread_micro.is_none()
+            && args.exp_entry_toxic_usd_flow_micro.is_none()
+        {
             return Err(
-                "`--exp-entry-toxic-flat-tol-micro` requires `--exp-entry-toxic-spread-micro`"
+                "`--exp-entry-toxic-flat-tol-micro` requires `--exp-entry-toxic-spread-micro` or `--exp-entry-toxic-usd-flow-micro`"
                     .into(),
             );
         }
@@ -720,16 +766,17 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
         CliFaultMode::TickChange => "Tick Size Change (0.01 -> 0.001)",
         CliFaultMode::Disconnect => "Polymarket WS Disconnect",
     };
-    let candidate_gate =
-        args.exp_entry_toxic_spread_micro
-            .map(|spread| CandidateGateHeaderConfig {
-                mode: match args.exp_entry_toxic_mode {
-                    ExpEntryToxicMode::Admit => "admit",
-                    ExpEntryToxicMode::AdmitCancel => "admit-cancel",
-                },
-                spread_threshold_micro: spread,
-                flow_window_ms: args.exp_entry_toxic_flow_window_ms,
-            });
+    let candidate_gate = (args.exp_entry_toxic_spread_micro.is_some()
+        || args.exp_entry_toxic_usd_flow_micro.is_some())
+    .then_some(CandidateGateHeaderConfig {
+        mode: match args.exp_entry_toxic_mode {
+            ExpEntryToxicMode::Admit => "admit",
+            ExpEntryToxicMode::AdmitCancel => "admit-cancel",
+        },
+        spread_threshold_micro: args.exp_entry_toxic_spread_micro.unwrap_or(0),
+        usd_flow_threshold_micro: args.exp_entry_toxic_usd_flow_micro,
+        flow_window_ms: args.exp_entry_toxic_flow_window_ms,
+    });
     let baseline_config_label = if args.source == LifecycleSourceMode::SimEpoch {
         "synthetic (sim-epoch)"
     } else if args.math.is_any_set() {
@@ -2019,7 +2066,7 @@ impl LivePaperSimulator {
                     self.pending_up_trades.push(size);
                 }
                 if let Some(tracker) = self.entry_toxicity.as_mut() {
-                    tracker.record_trade(now_ms, outcome, side, size.0);
+                    tracker.record_trade(now_ms, outcome, side, price.0, size.0);
                 }
                 let (fills, acks) = self
                     .broker
@@ -3551,6 +3598,7 @@ impl LivePaperSimulator {
                         activated: eval.activated,
                         spread_micro: eval.spread_micro,
                         trailing_signed_flow_micro: eval.trailing_signed_flow_micro,
+                        trailing_signed_usd_flow_micro: eval.trailing_signed_usd_flow_micro,
                         entry_suppressed,
                         resting_quote_canceled,
                         canceled_price: resting_quote_canceled.then_some(active_bid).flatten(),
@@ -3558,7 +3606,8 @@ impl LivePaperSimulator {
                 };
                 EntryGateStepSnapshot {
                     mode: gate_cfg.mode_str(),
-                    spread_threshold_micro: gate_cfg.spread_threshold_micro,
+                    spread_threshold_micro: gate_cfg.spread_threshold_micro.unwrap_or(0),
+                    usd_flow_threshold_micro: gate_cfg.usd_flow_threshold_micro,
                     flow_window_ms: gate_cfg.flow_window_ms,
                     is_flat: is_flat_at_eval,
                     up: make_leg(
@@ -3683,7 +3732,13 @@ impl LivePaperSimulator {
                                 entry_suppressed: leg_step.entry_suppressed,
                                 resting_quote_canceled: leg_step.resting_quote_canceled,
                                 mode: gate_cfg.mode_str(),
-                                threshold_spread_micro: gate_cfg.spread_threshold_micro,
+                                threshold_spread_micro: gate_cfg
+                                    .spread_threshold_micro
+                                    .unwrap_or(0),
+                                trailing_signed_usd_flow_micro: gate_cfg
+                                    .usd_flow_threshold_micro
+                                    .map(|_| eval.trailing_signed_usd_flow_micro),
+                                threshold_usd_flow_micro: gate_cfg.usd_flow_threshold_micro,
                                 flow_window_ms: gate_cfg.flow_window_ms,
                             },
                         )?;
@@ -4504,14 +4559,15 @@ fn spawn_managed_session(
         cancel_latency_ms: args.latency_ms,
         queue_decay_policy: args.queue_decay,
     };
-    let entry_toxicity_cfg = args
-        .exp_entry_toxic_spread_micro
-        .map(|spread_threshold_micro| EntryToxicityConfig {
-            spread_threshold_micro,
-            flow_window_ms: args.exp_entry_toxic_flow_window_ms,
-            cancel_resting: args.exp_entry_toxic_mode == ExpEntryToxicMode::AdmitCancel,
-            flat_tol_micro: args.exp_entry_toxic_flat_tol_micro,
-        });
+    let entry_toxicity_cfg = (args.exp_entry_toxic_spread_micro.is_some()
+        || args.exp_entry_toxic_usd_flow_micro.is_some())
+    .then_some(EntryToxicityConfig {
+        spread_threshold_micro: args.exp_entry_toxic_spread_micro,
+        usd_flow_threshold_micro: args.exp_entry_toxic_usd_flow_micro,
+        flow_window_ms: args.exp_entry_toxic_flow_window_ms,
+        cancel_resting: args.exp_entry_toxic_mode == ExpEntryToxicMode::AdmitCancel,
+        flat_tol_micro: args.exp_entry_toxic_flat_tol_micro,
+    });
     let sim = LivePaperSimulator::new(
         desc,
         args.candidate_id.clone(),
@@ -6723,6 +6779,7 @@ mod tests {
             },
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_usd_flow_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
@@ -6758,6 +6815,7 @@ mod tests {
             math: crate::MathOverrides::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_usd_flow_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
@@ -6981,6 +7039,7 @@ mod tests {
             math: crate::MathOverrides::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_usd_flow_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
@@ -7011,6 +7070,7 @@ mod tests {
             math: crate::MathOverrides::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_usd_flow_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
@@ -7052,6 +7112,7 @@ mod tests {
             },
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_usd_flow_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
@@ -7101,6 +7162,7 @@ mod tests {
             },
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_usd_flow_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
@@ -7170,6 +7232,7 @@ mod tests {
             math: crate::MathOverrides::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_usd_flow_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
@@ -7717,7 +7780,8 @@ mod tests {
     #[test]
     fn entry_toxicity_tracker_and_replay_only_cli_guard() {
         let mut tracker = EntryToxicityTracker::new(EntryToxicityConfig {
-            spread_threshold_micro: 30_000,
+            spread_threshold_micro: Some(30_000),
+            usd_flow_threshold_micro: None,
             flow_window_ms: 5_000,
             cancel_resting: false,
             flat_tol_micro: 0,
@@ -7727,7 +7791,13 @@ mod tests {
         let wide_book = test_book(Outcome::Up, 480_000, 510_000, 10, 10_000);
 
         // Adverse sell on Up +30sh at t=9_000 -> adverse flow +30sh for Up, -30sh for Down.
-        tracker.record_trade(9_000, Outcome::Up, OrderSide::Sell, 30 * ONE_SHARE_MICRO);
+        tracker.record_trade(
+            9_000,
+            Outcome::Up,
+            OrderSide::Sell,
+            500_000,
+            30 * ONE_SHARE_MICRO,
+        );
         assert_eq!(
             tracker.adverse_flow_micro(Outcome::Up, 10_000),
             i128::from(30 * ONE_SHARE_MICRO)
@@ -7740,7 +7810,13 @@ mod tests {
         assert!(tracker.is_toxic(Outcome::Up, 10_000, &wide_book));
 
         // Adverse buy on Down +20sh at t=11_000 adds to Up's adverse flow; t=9_000 expires by t=15_000.
-        tracker.record_trade(11_000, Outcome::Down, OrderSide::Buy, 20 * ONE_SHARE_MICRO);
+        tracker.record_trade(
+            11_000,
+            Outcome::Down,
+            OrderSide::Buy,
+            500_000,
+            20 * ONE_SHARE_MICRO,
+        );
         assert!(tracker.is_toxic(Outcome::Up, 15_000, &wide_book));
         // At t=17_000 (> 11_000 + 5_000), all trades have expired -> flow = 0 -> not toxic.
         assert!(!tracker.is_toxic(Outcome::Up, 17_000, &wide_book));
@@ -7763,6 +7839,7 @@ mod tests {
                 math: crate::MathOverrides::default(),
                 pinning: CorePinning::default(),
                 exp_entry_toxic_spread_micro: Some(30_000),
+                exp_entry_toxic_usd_flow_micro: None,
                 exp_entry_toxic_flow_window_ms: 5_000,
                 exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
                 exp_entry_toxic_flat_tol_micro: 0,
@@ -7776,6 +7853,173 @@ mod tests {
             .unwrap_err();
             assert!(err.to_string().contains("replay-only"), "err={err}");
         }
+    }
+
+    #[test]
+    fn entry_toxicity_usd_flow_catches_narrow_spread_sweeps_and_respects_threshold() {
+        let mut tracker = EntryToxicityTracker::new(EntryToxicityConfig {
+            spread_threshold_micro: Some(30_000),
+            usd_flow_threshold_micro: Some(100_000_000),
+            flow_window_ms: 5_000,
+            cancel_resting: true,
+            flat_tol_micro: 0,
+        });
+        // $0.01 spread book (below cand_b's $0.03 spread threshold).
+        let narrow_book = test_book(Outcome::Up, 200_000, 210_000, 50, 10_000);
+        // Wide $0.03 spread book for verifying cand_b remains active alongside USD gate.
+        let wide_book = test_book(Outcome::Up, 190_000, 220_000, 50, 10_000);
+
+        // Scenario mirroring 1796010900:
+        // 400sh cheap Up buys at $0.21 (-$84.00 USD flow, -400sh share flow)
+        // vs 380sh expensive Down buys at $0.79 (+$300.20 USD flow, +380sh share flow).
+        // Net share flow is -20sh (negative!), while net USD flow is +$216.20 (> $100).
+        tracker.record_trade(
+            9_000,
+            Outcome::Up,
+            OrderSide::Buy,
+            210_000,
+            400 * ONE_SHARE_MICRO,
+        );
+        tracker.record_trade(
+            9_500,
+            Outcome::Down,
+            OrderSide::Buy,
+            790_000,
+            380 * ONE_SHARE_MICRO,
+        );
+        assert_eq!(
+            tracker.adverse_flow_micro(Outcome::Up, 10_000),
+            -i128::from(20 * ONE_SHARE_MICRO)
+        );
+        assert_eq!(
+            tracker.usd_adverse_flow_micro(Outcome::Up, 10_000),
+            216_200_000
+        );
+        // Triggers on narrow $0.01 spread because USD flow ($216.20) > $100.
+        let eval_up = tracker.evaluate(Outcome::Up, 10_000, &narrow_book);
+        assert!(eval_up.evaluated);
+        assert!(eval_up.activated);
+        assert_eq!(eval_up.trailing_signed_usd_flow_micro, 216_200_000);
+
+        // Opposite side (Down) has -$216.20 USD flow and +20sh share flow:
+        // inactive on narrow spread, active on wide $0.03 spread (existing cand_b preserved).
+        assert!(!tracker.is_toxic(Outcome::Down, 10_000, &narrow_book));
+        assert!(tracker.is_toxic(Outcome::Down, 10_000, &wide_book));
+
+        // Strict `>` threshold boundary: exact $100.000000 does not trigger; $100.000001 does.
+        let mut boundary_tracker = EntryToxicityTracker::new(EntryToxicityConfig {
+            spread_threshold_micro: None,
+            usd_flow_threshold_micro: Some(100_000_000),
+            flow_window_ms: 5_000,
+            cancel_resting: true,
+            flat_tol_micro: 0,
+        });
+        boundary_tracker.record_trade(
+            9_000,
+            Outcome::Up,
+            OrderSide::Sell,
+            500_000,
+            200 * ONE_SHARE_MICRO,
+        );
+        assert_eq!(
+            boundary_tracker.usd_adverse_flow_micro(Outcome::Up, 10_000),
+            100_000_000
+        );
+        assert!(!boundary_tracker.is_toxic(Outcome::Up, 10_000, &narrow_book));
+        boundary_tracker.record_trade(9_100, Outcome::Up, OrderSide::Sell, 1, ONE_SHARE_MICRO);
+        assert!(boundary_tracker.is_toxic(Outcome::Up, 10_000, &narrow_book));
+
+        // Window expiry clears USD flow gate.
+        assert!(!boundary_tracker.is_toxic(Outcome::Up, 15_000, &narrow_book));
+    }
+
+    #[tokio::test]
+    async fn telemetry_usd_flow_gate_triggers_on_narrow_spread_and_logs_usd_fields() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "telemetry_usd_flow_gate",
+            test_market("btc-5m-usd-flow-gate", start_ms, expiry_ms),
+            50,
+            20,
+            0,
+        );
+        ctx.sim.entry_toxicity = Some(EntryToxicityTracker::new(EntryToxicityConfig {
+            spread_threshold_micro: Some(30_000),
+            usd_flow_threshold_micro: Some(100_000_000),
+            flow_window_ms: 5_000,
+            cancel_resting: true,
+            flat_tol_micro: 0,
+        }));
+
+        // Narrow $0.01 spread on Up (below $0.03 cand_b spread gate).
+        let narrow_up = test_book(Outcome::Up, 200_000, 210_000, 50, start_ms);
+        let narrow_dn = test_book(Outcome::Down, 780_000, 790_000, 50, start_ms);
+        for (outcome, book) in [(Outcome::Up, narrow_up), (Outcome::Down, narrow_dn)] {
+            ctx.sim
+                .on_poly_event(
+                    PolyMarketEvent::BookSnapshot {
+                        outcome,
+                        book,
+                        rx_mono_ns: start_ms * 1_000_000,
+                        exch_ts_ms: start_ms,
+                        epoch: 0,
+                    },
+                    start_ms,
+                    start_ms * 1_000_000,
+                    &mut ctx.jsonl,
+                )
+                .unwrap();
+        }
+        ctx.sim.on_binance_event(
+            BinanceSpotEvent::BookTicker {
+                bid_e8: 9_500_000_000_000,
+                ask_e8: 9_500_100_000_000,
+                bid_qty_e8: 100_000_000,
+                ask_qty_e8: 100_000_000,
+                update_id: 1,
+                rx_mono_ns: start_ms * 1_000_000,
+            },
+            start_ms,
+            start_ms * 1_000_000,
+        );
+        // 200sh Down Buy at $0.79 = +$158.00 adverse USD flow for Up (> $100).
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::LastTrade {
+                    outcome: Outcome::Down,
+                    side: OrderSide::Buy,
+                    price: MicroUsdc(790_000),
+                    size: SharesMicro(200 * ONE_SHARE_MICRO),
+                    rx_mono_ns: (start_ms + 50) * 1_000_000,
+                    exch_ts_ms: start_ms + 50,
+                    epoch: 0,
+                },
+                start_ms + 50,
+                (start_ms + 50) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        for i in 0..4_u64 {
+            ctx.step(start_ms + 100 + i * 100).await;
+        }
+        assert!(ctx.sim.stats.entry_gate_activations > 0);
+
+        let raw = ctx.shutdown_and_read_jsonl(start_ms + 500);
+        let active_up = raw
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .find(|v| {
+                v.get("event").and_then(|e| e.as_str()) == Some("entry_gate")
+                    && v["payload"]["outcome"] == "Up"
+                    && v["payload"]["activated"] == true
+            })
+            .expect("expected active Up entry_gate event from USD flow threshold");
+        let p = &active_up["payload"];
+        assert_eq!(p["spread_micro"], 10_000);
+        assert_eq!(p["trailing_signed_usd_flow_micro"], 158_000_000);
+        assert_eq!(p["threshold_usd_flow_micro"], 100_000_000);
     }
 
     #[test]
@@ -7912,6 +8156,7 @@ mod tests {
             math: crate::MathOverrides::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_usd_flow_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
@@ -8566,7 +8811,8 @@ mod tests {
             0,
         );
         ctx.sim.entry_toxicity = Some(EntryToxicityTracker::new(EntryToxicityConfig {
-            spread_threshold_micro: 30_000,
+            spread_threshold_micro: Some(30_000),
+            usd_flow_threshold_micro: None,
             flow_window_ms: 5_000,
             cancel_resting: true,
             flat_tol_micro: 0,
@@ -8676,7 +8922,8 @@ mod tests {
             0,
         );
         ctx.sim.entry_toxicity = Some(EntryToxicityTracker::new(EntryToxicityConfig {
-            spread_threshold_micro: 30_000,
+            spread_threshold_micro: Some(30_000),
+            usd_flow_threshold_micro: None,
             flow_window_ms: 5_000,
             cancel_resting: true,
             flat_tol_micro: 0,
@@ -9270,6 +9517,7 @@ mod tests {
             math: crate::MathOverrides::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: Some(30_000),
+            exp_entry_toxic_usd_flow_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::AdmitCancel,
             exp_entry_toxic_flat_tol_micro: 1_000_000,
@@ -9301,6 +9549,25 @@ mod tests {
             err3.to_string()
                 .contains("requires `--exp-entry-toxic-spread-micro`"),
             "err3={err3}"
+        );
+
+        // Hard replay-only guard + zero threshold guard for `--exp-entry-toxic-usd-flow-micro`.
+        for src in [LifecycleSourceMode::Live, LifecycleSourceMode::SimEpoch] {
+            let mut usd_non_replay = base_args(src);
+            usd_non_replay.exp_entry_toxic_spread_micro = None;
+            usd_non_replay.exp_entry_toxic_flat_tol_micro = 0;
+            usd_non_replay.exp_entry_toxic_usd_flow_micro = Some(100_000_000);
+            let err_usd = run(usd_non_replay).unwrap_err();
+            assert!(err_usd.to_string().contains("replay-only"), "err={err_usd}");
+        }
+        let mut zero_usd = base_args(LifecycleSourceMode::Replay);
+        zero_usd.exp_entry_toxic_spread_micro = None;
+        zero_usd.exp_entry_toxic_flat_tol_micro = 0;
+        zero_usd.exp_entry_toxic_usd_flow_micro = Some(0);
+        let err_zero_usd = run(zero_usd).unwrap_err();
+        assert!(
+            err_zero_usd.to_string().contains("must be > 0"),
+            "err={err_zero_usd}"
         );
 
         // leg1_max_notional_micro == 0 must fail closed even on Replay.
@@ -9847,6 +10114,7 @@ mod tests {
             math: crate::MathOverrides::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_usd_flow_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,
@@ -9907,6 +10175,7 @@ mod tests {
             math: crate::MathOverrides::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
+            exp_entry_toxic_usd_flow_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
             exp_entry_toxic_flat_tol_micro: 0,

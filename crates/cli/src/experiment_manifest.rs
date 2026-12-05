@@ -130,6 +130,8 @@ pub(crate) struct CandidateSettingsManifest {
     pub(crate) enabled: bool,
     pub(crate) mode: Option<String>,
     pub(crate) spread_threshold_micro: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) usd_flow_threshold_micro: Option<u64>,
     pub(crate) flow_window_ms: u64,
     #[serde(default)]
     pub(crate) flat_tol_micro: u64,
@@ -152,36 +154,28 @@ impl CandidateSettingsManifest {
             .map(|_| args.exp_leg2_profit_cross_mode.as_str().to_string());
         let leg2_profit_cross_max_tau_secs =
             leg2_profit_cross_min_edge_micro.and(args.exp_leg2_profit_cross_max_tau_secs);
-        match args.exp_entry_toxic_spread_micro {
-            Some(threshold) => Self {
-                enabled: true,
-                mode: Some(
-                    match args.exp_entry_toxic_mode {
-                        ExpEntryToxicMode::Admit => "admit",
-                        ExpEntryToxicMode::AdmitCancel => "admit-cancel",
-                    }
-                    .to_string(),
-                ),
-                spread_threshold_micro: Some(threshold),
-                flow_window_ms: args.exp_entry_toxic_flow_window_ms,
-                flat_tol_micro,
-                leg1_max_notional_micro,
-                leg2_profit_cross_min_edge_micro,
-                leg2_profit_cross_mode,
-                leg2_profit_cross_max_tau_secs,
-            },
-            None => Self {
-                enabled: leg1_max_notional_micro.is_some()
-                    || leg2_profit_cross_min_edge_micro.is_some(),
-                mode: None,
-                spread_threshold_micro: None,
-                flow_window_ms: args.exp_entry_toxic_flow_window_ms,
-                flat_tol_micro,
-                leg1_max_notional_micro,
-                leg2_profit_cross_min_edge_micro,
-                leg2_profit_cross_mode,
-                leg2_profit_cross_max_tau_secs,
-            },
+        let gate_active = args.exp_entry_toxic_spread_micro.is_some()
+            || args.exp_entry_toxic_usd_flow_micro.is_some();
+        let mode = gate_active.then_some(
+            match args.exp_entry_toxic_mode {
+                ExpEntryToxicMode::Admit => "admit",
+                ExpEntryToxicMode::AdmitCancel => "admit-cancel",
+            }
+            .to_string(),
+        );
+        Self {
+            enabled: gate_active
+                || leg1_max_notional_micro.is_some()
+                || leg2_profit_cross_min_edge_micro.is_some(),
+            mode,
+            spread_threshold_micro: args.exp_entry_toxic_spread_micro,
+            usd_flow_threshold_micro: args.exp_entry_toxic_usd_flow_micro,
+            flow_window_ms: args.exp_entry_toxic_flow_window_ms,
+            flat_tol_micro,
+            leg1_max_notional_micro,
+            leg2_profit_cross_min_edge_micro,
+            leg2_profit_cross_mode,
+            leg2_profit_cross_max_tau_secs,
         }
     }
 }
@@ -398,6 +392,9 @@ pub(crate) fn build_run_manifest(
     } else {
         "baseline".to_string()
     };
+    if let Some(usd_thr) = candidate.usd_flow_threshold_micro {
+        label.push_str(&format!("-usdflow{usd_thr}"));
+    }
     if candidate.flat_tol_micro > 0 {
         label.push_str(&format!("-tol{}", candidate.flat_tol_micro));
     }
@@ -658,6 +655,7 @@ mod tests {
             math: crate::MathOverrides::default(),
             pinning: risk_lifecycle::CorePinning::default(),
             exp_entry_toxic_spread_micro: exp_spread,
+            exp_entry_toxic_usd_flow_micro: None,
             exp_entry_toxic_flow_window_ms: 5_000,
             exp_entry_toxic_mode: ExpEntryToxicMode::AdmitCancel,
             exp_entry_toxic_flat_tol_micro: 0,
@@ -778,6 +776,16 @@ mod tests {
         );
         assert_ne!(m_base.experiment_id, m_ab.experiment_id);
         assert!(m_ab.experiment_id.contains("tol1000000"));
+
+        let mut usd_args = sample_args(temp_path("usd_flow_ctrl", "jsonl"), Some(30_000));
+        usd_args.exp_entry_toxic_usd_flow_micro = Some(100_000_000);
+        let m_usd = build_for(&usd_args);
+        assert_eq!(
+            m_usd.candidate_settings.usd_flow_threshold_micro,
+            Some(100_000_000)
+        );
+        assert_ne!(m_base.experiment_id, m_usd.experiment_id);
+        assert!(m_usd.experiment_id.contains("usdflow100000000"));
         assert!(m_ab.experiment_id.contains("cap8000000"));
     }
 
