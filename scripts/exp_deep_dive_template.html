@@ -115,6 +115,24 @@
     <div class="nums" id="verdict-nums"></div>
   </div>
 
+  <section class="reveal" id="key-section">
+    <h2>How to Read the Marks</h2>
+    <p class="sub">Colour states a result. Bold states a ranking. Each section note names the threshold or interval behind its mark.</p>
+    <div class="card">
+      <div class="legend" style="flex-wrap:wrap;gap:10px 22px;margin-top:0">
+        <span><i style="background:var(--better)"></i>Green: better, best, or above the threshold</span>
+        <span><i style="background:var(--bad)"></i>Red: worse, worst, or below the threshold</span>
+        <span><i style="background:var(--warn)"></i>Amber: the sample cannot resolve it</span>
+        <span><i style="background:var(--ink)"></i>Bold ink: the higher number, no verdict implied</span>
+      </div>
+      <ul style="margin:14px 0 0">
+        <li>A marked cell wins a comparison inside its column. Only the winning value is marked.</li>
+        <li>A marked row shares one attribute, such as the date with the most windows. Date, count and share are marked together.</li>
+        <li>Marks compare values inside one column. They never compare one column with another.</li>
+      </ul>
+    </div>
+  </section>
+
   <section class="reveal">
     <h2>Sample Scope &amp; Effective Size</h2>
     <p class="sub">One window is one 5-minute <code>btc-updown-5m</code> market on a recorded tape, replayed twice. Counted directly in the tables.</p>
@@ -155,6 +173,7 @@
         <h2 style="font-size:17px">Every date points the same way, none resolves it</h2>
         <div class="sub" style="margin-bottom:12px">Mean return per window on each date. Bar is the 95% bootstrap interval inside that date.</div>
         <div id="chart-date"></div>
+        <div class="legend"><span><i style="background:var(--ink);border-radius:50%"></i>Mean return</span><span><i style="background:var(--g4)"></i>95% bootstrap interval</span></div>
         <div class="src">windows_paired.json · derived</div>
       </div>
     </div>
@@ -166,12 +185,14 @@
     <p class="sub">Removal tests. Each row recomputes the campaign after deleting the largest absolute differences.</p>
     <div class="card">
       <div id="chart-conc"></div>
+      <div class="legend"><span><i style="background:var(--ink)"></i>Largest removal effect, bold label</span><span><i style="background:var(--bad)"></i>Smallest removal effect</span></div>
       <div class="src">windows_paired.json · derived</div>
     </div>
     <div class="grid2" style="margin-top:20px">
       <div class="card">
         <h3 style="margin-top:0">Largest five windows</h3>
         <table id="top-table"></table>
+        <div class="note">Window start time. <code>Z</code> is UTC, <code>local</code> is this browser's zone in 24-hour time. Rows rank by absolute delta.</div>
         <div class="src">windows_paired.json · observed</div>
       </div>
       <div class="card">
@@ -202,6 +223,7 @@
         <h2 style="font-size:17px">Cancels are rare against activations</h2>
         <div class="sub" style="margin-bottom:12px">Events per window on each date. Activation means the gate flagged the quote. A cancel is the executed removal.</div>
         <div id="chart-gate"></div>
+        <div class="legend"><span><i style="background:var(--ink)"></i>Activations per window</span><span><i style="background:var(--g4)"></i>Cancels per window</span></div>
         <div class="src">windows_paired.json · derived</div>
       </div>
       <div class="card">
@@ -219,9 +241,9 @@
     <div class="grid2">
       <div class="card">
         <h2 style="font-size:17px">Mean realized PnL per window, by date</h2>
-        <div class="sub" style="margin-bottom:12px">Baseline in mid grey, candidate in ink.</div>
+        <div class="sub" style="margin-bottom:12px">Grey bars are Baseline. Ink bars are Candidate.</div>
         <div id="chart-levels"></div>
-        <div class="legend"><span><i style="background:var(--g4)"></i>baseline</span><span><i style="background:var(--ink)"></i>candidate</span></div>
+        <div class="legend"><span><i style="background:var(--g4)"></i>Baseline</span><span><i style="background:var(--ink)"></i>Candidate</span></div>
         <div class="src">windows_paired.json · derived</div>
       </div>
       <div class="card">
@@ -257,6 +279,7 @@
     <p class="sub">Robustness checks. Leave-one-date-out removes every window on one date, then recomputes the total.</p>
     <div class="card">
       <div id="chart-loo"></div>
+      <div class="legend"><span><i style="background:var(--ink)"></i>Largest removal effect, bold label</span><span><i style="background:var(--bad)"></i>Smallest removal effect</span></div>
       <div class="src">windows_paired.json · derived</div>
     </div>
     <div class="grid2" style="margin-top:20px">
@@ -533,7 +556,11 @@
 
   const topDateCount = Math.max(...s.dates.map(d=>s.windows_per_date[d]));
   $('dates-table').innerHTML = `<thead><tr><th>UTC date</th><th class="num">windows</th><th class="num">share</th></tr></thead><tbody>${
-    s.dates.map(d=>`<tr><td>${esc(d)}</td><td class="num">${num(s.windows_per_date[d])}</td><td class="num${s.windows_per_date[d]===topDateCount?' better':''}">${pct(100*s.windows_per_date[d]/s.windows_used,1)}${s.windows_per_date[d]===topDateCount?'<span class="sr-only"> largest share</span>':''}</td></tr>`).join('')
+    s.dates.map(d=>{
+      // The window count belongs to the whole row, so date, count and derived share are marked together.
+      const n = s.windows_per_date[d], top = n === topDateCount;
+      return `<tr><td${top?' class="better"':''}>${esc(d)}${top?'<span class="sr-only"> most windows</span>':''}</td><td class="num${top?' better':''}">${num(n)}</td><td class="num${top?' better':''}">${pct(100*n/s.windows_used,1)}</td></tr>`;
+    }).join('')
   }</tbody>`;
 
   const reasons = Object.entries(s.windows_excluded_by_reason||{});
@@ -557,14 +584,20 @@
 
   hBars($('chart-conc'), S.figures.concentration.map(x=>({label:x.label,value:x.delta_usd})), {fmt:v=>usd(v,2), peak:true});
 
+  // Window start on both clocks, HH:mm on a 24-hour dial. Z is UTC, the other is this browser's zone.
+  const clock = (e, tz) => new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:tz}).format(new Date(e*1000));
+  const when = slug => {
+    const e = Number(String(slug).split('-').pop());
+    return Number.isFinite(e) ? `${clock(e,'UTC')}Z · ${clock(e)} local` : esc(slug);
+  };
   $('top-table').innerHTML = `<thead><tr><th>window</th><th class="num">delta</th><th class="num">share of |delta|</th></tr></thead><tbody>${
-    S.concentration.top.map(t=>`<tr><td>${esc(t.market_slug.replace('btc-updown-5m-',''))} · ${esc(t.date)}</td><td class="num">${usd(t.delta_usd,4)}</td><td class="num">${t.share_of_abs_pct==null?'—':pct(t.share_of_abs_pct,1)}</td></tr>`).join('')
+    S.concentration.top.map(t=>`<tr><td>${esc(t.date)} · ${when(t.market_slug)}</td><td class="num">${usd(t.delta_usd,4)}</td><td class="num">${t.share_of_abs_pct==null?'—':pct(t.share_of_abs_pct,1)}</td></tr>`).join('')
   }</tbody>`;
 
   const c = S.concentration;
   $('removal-table').innerHTML = `<thead><tr><th>sample</th><th class="num">windows</th><th class="num">per window</th><th class="num">return</th></tr></thead><tbody>${
-    [['full sample',{windows:s.windows_used,per_window_usd:e.delta_usd_mean,return_pct:e.return_pct_mean}],
-     ['without largest',c.without_largest],['without top two',c.without_top_two],['without top five',c.without_top_five]]
+    [['Full Sample',{windows:s.windows_used,per_window_usd:e.delta_usd_mean,return_pct:e.return_pct_mean}],
+     ['Without Largest',c.without_largest],['Without Top Two',c.without_top_two],['Without Top Five',c.without_top_five]]
       .map(([k,x])=>`<tr><td>${k}</td><td class="num">${num(x.windows)}</td><td class="num">${usd(x.per_window_usd,4)}</td><td class="num">${pct(x.return_pct,3)}</td></tr>`).join('')
   }<tr><td><b>Gini of |delta|</b></td><td class="num">—</td><td class="num">—</td><td class="num"><b>${nf(c.gini_abs,3)}</b></td></tr></tbody>`;
 
