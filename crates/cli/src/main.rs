@@ -743,6 +743,10 @@ enum Commands {
         /// Replay-only profitable-cross Leg-2 hedge trigger mode (`on-crosses-book` or `always`).
         #[arg(long, value_enum, default_value_t = CliExpLeg2ProfitCrossMode::OnCrossesBook)]
         exp_leg2_profit_cross_mode: CliExpLeg2ProfitCrossMode,
+        /// Replay-only maximum time-to-expiry (`tau` in seconds, `1..=300`) when profitable-cross
+        /// Leg-2 hedging is allowed to fire (e.g. `60`, `90`, `120`; omit for full-window).
+        #[arg(long)]
+        exp_leg2_profit_cross_max_tau_secs: Option<u64>,
         /// Optional explicit candidate identifier shown in the run header (display only, e.g. `cand_b_admit_cancel`).
         #[arg(long, value_parser = parse_candidate_id)]
         candidate_id: Option<String>,
@@ -872,6 +876,7 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             exp_leg1_max_notional_micro,
             exp_leg2_profit_cross_min_edge_micro,
             exp_leg2_profit_cross_mode,
+            exp_leg2_profit_cross_max_tau_secs,
             candidate_id,
             jsonl,
         } => lifecycle_cmd::run(LifecycleArgs {
@@ -912,6 +917,7 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             exp_leg1_max_notional_micro,
             exp_leg2_profit_cross_min_edge_micro,
             exp_leg2_profit_cross_mode: exp_leg2_profit_cross_mode.into(),
+            exp_leg2_profit_cross_max_tau_secs,
             candidate_id,
             jsonl: jsonl.unwrap_or_else(|| log_paths::default_feature_log_path("lifecycle")),
         }),
@@ -1949,6 +1955,7 @@ mod tests {
             Commands::Lifecycle {
                 exp_leg2_profit_cross_min_edge_micro,
                 exp_leg2_profit_cross_mode,
+                exp_leg2_profit_cross_max_tau_secs,
                 ..
             } => {
                 assert_eq!(exp_leg2_profit_cross_min_edge_micro, Some(20_000));
@@ -1956,6 +1963,7 @@ mod tests {
                     exp_leg2_profit_cross_mode,
                     CliExpLeg2ProfitCrossMode::OnCrossesBook
                 );
+                assert_eq!(exp_leg2_profit_cross_max_tau_secs, None);
             }
             _ => panic!("expected Lifecycle"),
         }
@@ -1969,12 +1977,15 @@ mod tests {
             "40000",
             "--exp-leg2-profit-cross-mode",
             "always",
+            "--exp-leg2-profit-cross-max-tau-secs",
+            "90",
         ])
         .unwrap();
         match always_mode.command {
             Commands::Lifecycle {
                 exp_leg2_profit_cross_min_edge_micro,
                 exp_leg2_profit_cross_mode,
+                exp_leg2_profit_cross_max_tau_secs,
                 ..
             } => {
                 assert_eq!(exp_leg2_profit_cross_min_edge_micro, Some(40_000));
@@ -1982,6 +1993,7 @@ mod tests {
                     exp_leg2_profit_cross_mode,
                     CliExpLeg2ProfitCrossMode::Always
                 );
+                assert_eq!(exp_leg2_profit_cross_max_tau_secs, Some(90));
             }
             _ => panic!("expected Lifecycle"),
         }

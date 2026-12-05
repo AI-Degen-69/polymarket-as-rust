@@ -139,6 +139,8 @@ pub(crate) struct CandidateSettingsManifest {
     pub(crate) leg2_profit_cross_min_edge_micro: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) leg2_profit_cross_mode: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) leg2_profit_cross_max_tau_secs: Option<u64>,
 }
 
 impl CandidateSettingsManifest {
@@ -148,6 +150,8 @@ impl CandidateSettingsManifest {
         let leg2_profit_cross_min_edge_micro = args.exp_leg2_profit_cross_min_edge_micro;
         let leg2_profit_cross_mode = leg2_profit_cross_min_edge_micro
             .map(|_| args.exp_leg2_profit_cross_mode.as_str().to_string());
+        let leg2_profit_cross_max_tau_secs =
+            leg2_profit_cross_min_edge_micro.and(args.exp_leg2_profit_cross_max_tau_secs);
         match args.exp_entry_toxic_spread_micro {
             Some(threshold) => Self {
                 enabled: true,
@@ -164,6 +168,7 @@ impl CandidateSettingsManifest {
                 leg1_max_notional_micro,
                 leg2_profit_cross_min_edge_micro,
                 leg2_profit_cross_mode,
+                leg2_profit_cross_max_tau_secs,
             },
             None => Self {
                 enabled: leg1_max_notional_micro.is_some()
@@ -175,6 +180,7 @@ impl CandidateSettingsManifest {
                 leg1_max_notional_micro,
                 leg2_profit_cross_min_edge_micro,
                 leg2_profit_cross_mode,
+                leg2_profit_cross_max_tau_secs,
             },
         }
     }
@@ -404,6 +410,9 @@ pub(crate) fn build_run_manifest(
             _ => "cb",
         };
         label.push_str(&format!("-px{edge}-{mode_short}"));
+        if let Some(max_tau) = candidate.leg2_profit_cross_max_tau_secs {
+            label.push_str(&format!("-tau{max_tau}"));
+        }
     }
     let short_strat: String = strategy_config_sha256.chars().take(12).collect();
     let experiment_id = format!("{}-{label}-{stem}-{short_strat}", ctx.runtime_mode);
@@ -655,6 +664,7 @@ mod tests {
             exp_leg1_max_notional_micro: None,
             exp_leg2_profit_cross_min_edge_micro: None,
             exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            exp_leg2_profit_cross_max_tau_secs: None,
             candidate_id: None,
             jsonl,
         }
@@ -781,6 +791,11 @@ mod tests {
         cb_args.exp_leg2_profit_cross_min_edge_micro = Some(20_000);
         cb_args.exp_leg2_profit_cross_mode = risk_lifecycle::ProfitableCrossMode::OnCrossesBook;
 
+        let mut cb_tau_args = sample_args(jsonl_path.clone(), Some(30_000));
+        cb_tau_args.exp_leg2_profit_cross_min_edge_micro = Some(20_000);
+        cb_tau_args.exp_leg2_profit_cross_mode = risk_lifecycle::ProfitableCrossMode::OnCrossesBook;
+        cb_tau_args.exp_leg2_profit_cross_max_tau_secs = Some(90);
+
         let mut all_args = sample_args(jsonl_path, Some(30_000));
         all_args.exp_leg2_profit_cross_min_edge_micro = Some(40_000);
         all_args.exp_leg2_profit_cross_mode = risk_lifecycle::ProfitableCrossMode::Always;
@@ -800,10 +815,13 @@ mod tests {
         };
         let m_base = build_for(&base_args);
         let m_cb = build_for(&cb_args);
+        let m_cb_tau = build_for(&cb_tau_args);
         let m_all = build_for(&all_args);
 
         let base_json = serde_json::to_string(&m_base.candidate_settings).unwrap();
         assert!(!base_json.contains("leg2_profit_cross"));
+        let cb_json = serde_json::to_string(&m_cb.candidate_settings).unwrap();
+        assert!(!cb_json.contains("leg2_profit_cross_max_tau_secs"));
 
         assert_eq!(
             m_cb.candidate_settings.leg2_profit_cross_min_edge_micro,
@@ -814,6 +832,14 @@ mod tests {
             Some("on-crosses-book")
         );
         assert!(m_cb.experiment_id.contains("-px20000-cb"));
+        assert!(!m_cb.experiment_id.contains("-tau"));
+
+        assert_eq!(
+            m_cb_tau.candidate_settings.leg2_profit_cross_max_tau_secs,
+            Some(90)
+        );
+        assert!(m_cb_tau.experiment_id.contains("-px20000-cb-tau90"));
+        assert_ne!(m_cb.experiment_id, m_cb_tau.experiment_id);
 
         assert_eq!(
             m_all.candidate_settings.leg2_profit_cross_min_edge_micro,

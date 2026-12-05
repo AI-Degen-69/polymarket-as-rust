@@ -237,6 +237,9 @@ pub struct ProfitableCrossConfig {
     pub min_net_edge_micro: u64,
     /// Cooldown in milliseconds after an unfilled profitable-cross FAK before retrying.
     pub cooldown_ms: u64,
+    /// Optional maximum time-to-expiry (`tau_secs` in `1..=300`) when profitable-cross may fire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_tau_secs: Option<u64>,
 }
 
 impl ProfitableCrossConfig {
@@ -245,6 +248,13 @@ impl ProfitableCrossConfig {
         if self.min_net_edge_micro == 0 || self.min_net_edge_micro >= ONE_DOLLAR_MICRO {
             return Err(RiskLifecycleError::InvalidConfig(
                 "min_net_edge_micro must be in (0, 1_000_000)".to_string(),
+            ));
+        }
+        if let Some(max_tau) = self.max_tau_secs
+            && (max_tau == 0 || max_tau > 300)
+        {
+            return Err(RiskLifecycleError::InvalidConfig(
+                "max_tau_secs must be in 1..=300".to_string(),
             ));
         }
         Ok(())
@@ -265,6 +275,7 @@ struct ProfitableCrossCandidate {
 fn evaluate_profitable_cross(
     cfg: ProfitableCrossConfig,
     phase: EpochPhase,
+    tau_secs: u64,
     snapshot: &OrderRegistrySnapshot,
     min_order_micro: u64,
     fee_rate_e6: u64,
@@ -279,6 +290,9 @@ fn evaluate_profitable_cross(
         phase,
         EpochPhase::ActiveQuoting | EpochPhase::PreExpiryLockout
     ) {
+        return None;
+    }
+    if cfg.max_tau_secs.is_some_and(|max_tau| tau_secs > max_tau) {
         return None;
     }
 
@@ -1047,6 +1061,7 @@ impl RiskActor {
                     if let Some(cand) = evaluate_profitable_cross(
                         px_cfg,
                         phase,
+                        tau_secs,
                         &snapshot,
                         min_order_micro,
                         proposal.fee_rate_e6,
@@ -1058,12 +1073,13 @@ impl RiskActor {
                         proposal.post_only_crossed_ask_dn,
                     ) {
                         let reason = format!(
-                            "ProfitableCrossHedge(mode={},edge={},avg1={},ask={},fee={})",
+                            "ProfitableCrossHedge(mode={},edge={},avg1={},ask={},fee={},tau={})",
                             px_cfg.mode.as_str(),
                             cand.net_edge_micro,
                             cand.avg_leg1_micro,
                             cand.price.0,
                             cand.fee_1sh_micro,
+                            tau_secs,
                         );
                         match self.harness.priority_tx.try_send(
                             ExecutionCommand::ExecuteFlattenFak {
@@ -3417,6 +3433,7 @@ mod tests {
             mode: ProfitableCrossMode::OnCrossesBook,
             min_net_edge_micro: 20_000,
             cooldown_ms: DEFAULT_PROFIT_CROSS_COOLDOWN_MS,
+            max_tau_secs: None,
         };
         let (harness, mut priority_rx, mut routine_rx, mut actor) = make_px_actor(Some(cfg));
 
@@ -3536,15 +3553,18 @@ mod tests {
             mode: ProfitableCrossMode::Always,
             min_net_edge_micro: 20_000,
             cooldown_ms: 500,
+            max_tau_secs: None,
         };
         let cfg_4c = ProfitableCrossConfig {
             mode: ProfitableCrossMode::Always,
             min_net_edge_micro: 40_000,
             cooldown_ms: 500,
+            max_tau_secs: None,
         };
         let cand_2c = evaluate_profitable_cross(
             cfg_2c,
             EpochPhase::ActiveQuoting,
+            200,
             &snap,
             5_000_000,
             50_000,
@@ -3564,6 +3584,7 @@ mod tests {
             evaluate_profitable_cross(
                 cfg_4c,
                 EpochPhase::ActiveQuoting,
+                200,
                 &snap,
                 5_000_000,
                 50_000,
@@ -3587,6 +3608,7 @@ mod tests {
             evaluate_profitable_cross(
                 cfg_2c,
                 EpochPhase::ActiveQuoting,
+                200,
                 &dust_snap,
                 5_000_000,
                 50_000,
@@ -3607,6 +3629,7 @@ mod tests {
             mode: ProfitableCrossMode::Always,
             min_net_edge_micro: 20_000,
             cooldown_ms: 500,
+            max_tau_secs: None,
         };
         let (harness, mut priority_rx, _routine_rx, mut actor) = make_px_actor(Some(cfg));
         harness.publish_registry_snapshot(OrderRegistrySnapshot {
@@ -3678,5 +3701,157 @@ mod tests {
             priority_rx.try_recv().unwrap(),
             ExecutionCommand::ExecuteFlattenFak { ref reason, .. } if !reason.starts_with("ProfitableCrossHedge")
         ));
+    }
+
+    #[test]
+    fn profitable_cross_max_tau_secs_gates_early_ticks_and_allows_late_ticks() {
+        for bad_tau in [0_u64, 301_u64] {
+            let bad = ProfitableCrossConfig {
+                mode: ProfitableCrossMode::OnCrossesBook,
+                min_net_edge_micro: 20_000,
+                cooldown_ms: 500,
+                max_tau_secs: Some(bad_tau),
+            };
+            assert!(bad.validate().is_err(), "expected error for tau={bad_tau}");
+        }
+        for good_tau in [1_u64, 60_u64, 300_u64] {
+            let good = ProfitableCrossConfig {
+                mode: ProfitableCrossMode::OnCrossesBook,
+                min_net_edge_micro: 20_000,
+                cooldown_ms: 500,
+                max_tau_secs: Some(good_tau),
+            };
+            assert!(good.validate().is_ok(), "expected ok for tau={good_tau}");
+        }
+
+        let snap = OrderRegistrySnapshot {
+            unhedged_up: SharesMicro(20_000_000),
+            unhedged_cost_up_micro: MicroUsdc(7_000_000), // $0.35 avg
+            available_usdc_micro: MicroUsdc(50_000_000),
+            ..Default::default()
+        };
+        let cfg_90 = ProfitableCrossConfig {
+            mode: ProfitableCrossMode::Always,
+            min_net_edge_micro: 20_000,
+            cooldown_ms: 500,
+            max_tau_secs: Some(90),
+        };
+        assert!(
+            evaluate_profitable_cross(
+                cfg_90,
+                EpochPhase::ActiveQuoting,
+                91,
+                &snap,
+                5_000_000,
+                50_000,
+                Some(MicroUsdc(450_000)),
+                Some(MicroUsdc(560_000)),
+                None,
+                None,
+                false,
+                false,
+            )
+            .is_none()
+        );
+        assert!(
+            evaluate_profitable_cross(
+                cfg_90,
+                EpochPhase::ActiveQuoting,
+                90,
+                &snap,
+                5_000_000,
+                50_000,
+                Some(MicroUsdc(450_000)),
+                Some(MicroUsdc(560_000)),
+                None,
+                None,
+                false,
+                false,
+            )
+            .is_some()
+        );
+        assert!(
+            evaluate_profitable_cross(
+                cfg_90,
+                EpochPhase::ActiveQuoting,
+                45,
+                &snap,
+                5_000_000,
+                50_000,
+                Some(MicroUsdc(450_000)),
+                Some(MicroUsdc(560_000)),
+                None,
+                None,
+                false,
+                false,
+            )
+            .is_some()
+        );
+
+        let cfg_60 = ProfitableCrossConfig {
+            mode: ProfitableCrossMode::OnCrossesBook,
+            min_net_edge_micro: 20_000,
+            cooldown_ms: 500,
+            max_tau_secs: Some(60),
+        };
+        let (harness, mut priority_rx, mut routine_rx, mut actor) = make_px_actor(Some(cfg_60));
+        harness.publish_registry_snapshot(snap);
+
+        // tau = 70s (> 60s) -> gated out, does not fire.
+        harness.publish_quote(QuoteProposal {
+            seq: 1,
+            now_ms: 230_000,
+            expiry_ms: 300_000,
+            quote: QuoteOutput::Active {
+                bid_up: Some(MicroUsdc(430_000)),
+                bid_dn: Some(MicroUsdc(550_000)),
+                pair_cost_micro: Some(MicroUsdc(980_000)),
+                gross_margin_bps: Some(200),
+            },
+            best_bid_up: Some(MicroUsdc(430_000)),
+            best_ask_up: Some(MicroUsdc(450_000)),
+            best_bid_dn: Some(MicroUsdc(540_000)),
+            best_ask_dn: Some(MicroUsdc(560_000)),
+            post_only_crossed_ask_dn: true,
+            ..Default::default()
+        });
+        let tr_early = actor.step(1_000_000_000, 0).unwrap().unwrap();
+        assert_eq!(tr_early.flatten_action, FlattenAction::None);
+        assert!(priority_rx.try_recv().is_err());
+        while routine_rx.try_recv().is_ok() {}
+
+        // tau = 60s (<= 60s) -> fires with tau=60 in reason!
+        harness.publish_quote(QuoteProposal {
+            seq: 2,
+            now_ms: 240_000,
+            expiry_ms: 300_000,
+            quote: QuoteOutput::Active {
+                bid_up: Some(MicroUsdc(430_000)),
+                bid_dn: Some(MicroUsdc(550_000)),
+                pair_cost_micro: Some(MicroUsdc(980_000)),
+                gross_margin_bps: Some(200),
+            },
+            best_bid_up: Some(MicroUsdc(430_000)),
+            best_ask_up: Some(MicroUsdc(450_000)),
+            best_bid_dn: Some(MicroUsdc(540_000)),
+            best_ask_dn: Some(MicroUsdc(560_000)),
+            post_only_crossed_ask_dn: true,
+            ..Default::default()
+        });
+        let tr_late = actor.step(1_100_000_000, 0).unwrap().unwrap();
+        assert!(matches!(
+            tr_late.flatten_action,
+            FlattenAction::FlattenFak {
+                outcome: Outcome::Down,
+                price: MicroUsdc(560_000),
+                size: SharesMicro(20_000_000),
+            }
+        ));
+        assert!(matches!(
+            priority_rx.try_recv().unwrap(),
+            ExecutionCommand::ExecuteFlattenFak { ref reason, .. }
+                if reason.starts_with("ProfitableCrossHedge(") && reason.contains("tau=60)")
+        ));
+        assert!(routine_rx.try_recv().is_err());
     }
 }

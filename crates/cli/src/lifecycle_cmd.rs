@@ -239,6 +239,7 @@ pub(crate) struct LifecycleArgs {
     pub(crate) exp_leg1_max_notional_micro: Option<u64>,
     pub(crate) exp_leg2_profit_cross_min_edge_micro: Option<u64>,
     pub(crate) exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode,
+    pub(crate) exp_leg2_profit_cross_max_tau_secs: Option<u64>,
     pub(crate) candidate_id: Option<String>,
     pub(crate) jsonl: PathBuf,
 }
@@ -634,10 +635,20 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
                 "`--exp-leg2-profit-cross-min-edge-micro` must be in (0, 1_000_000)".into(),
             );
         }
+        if let Some(max_tau) = args.exp_leg2_profit_cross_max_tau_secs
+            && (max_tau == 0 || max_tau > 300)
+        {
+            return Err("`--exp-leg2-profit-cross-max-tau-secs` must be in 1..=300".into());
+        }
     } else if args.exp_leg2_profit_cross_mode != risk_lifecycle::ProfitableCrossMode::OnCrossesBook
     {
         return Err(
             "`--exp-leg2-profit-cross-mode` requires `--exp-leg2-profit-cross-min-edge-micro`"
+                .into(),
+        );
+    } else if args.exp_leg2_profit_cross_max_tau_secs.is_some() {
+        return Err(
+            "`--exp-leg2-profit-cross-max-tau-secs` requires `--exp-leg2-profit-cross-min-edge-micro`"
                 .into(),
         );
     }
@@ -4438,6 +4449,7 @@ fn spawn_managed_session(
             mode: args.exp_leg2_profit_cross_mode,
             min_net_edge_micro: min_edge,
             cooldown_ms: risk_lifecycle::DEFAULT_PROFIT_CROSS_COOLDOWN_MS,
+            max_tau_secs: args.exp_leg2_profit_cross_max_tau_secs,
         }
     });
 
@@ -6695,6 +6707,7 @@ mod tests {
             exp_leg1_max_notional_micro: None,
             exp_leg2_profit_cross_min_edge_micro: None,
             exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            exp_leg2_profit_cross_max_tau_secs: None,
             candidate_id: None,
             jsonl: temp_jsonl_path("sim_epoch_rejects_math"),
         })
@@ -6729,6 +6742,7 @@ mod tests {
             exp_leg1_max_notional_micro: None,
             exp_leg2_profit_cross_min_edge_micro: None,
             exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            exp_leg2_profit_cross_max_tau_secs: None,
             candidate_id: None,
             jsonl: temp_jsonl_path("sim_epoch_rejects_latency"),
         })
@@ -6951,6 +6965,7 @@ mod tests {
             exp_leg1_max_notional_micro: None,
             exp_leg2_profit_cross_min_edge_micro: None,
             exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            exp_leg2_profit_cross_max_tau_secs: None,
             candidate_id: None,
             jsonl: out.clone(),
         })
@@ -6980,6 +6995,7 @@ mod tests {
             exp_leg1_max_notional_micro: None,
             exp_leg2_profit_cross_min_edge_micro: None,
             exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            exp_leg2_profit_cross_max_tau_secs: None,
             candidate_id: None,
             jsonl: fixture.clone(),
         })
@@ -7020,6 +7036,7 @@ mod tests {
             exp_leg1_max_notional_micro: None,
             exp_leg2_profit_cross_min_edge_micro: None,
             exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            exp_leg2_profit_cross_max_tau_secs: None,
             candidate_id: None,
             jsonl: out.clone(),
         });
@@ -7068,6 +7085,7 @@ mod tests {
             exp_leg1_max_notional_micro: None,
             exp_leg2_profit_cross_min_edge_micro: None,
             exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            exp_leg2_profit_cross_max_tau_secs: None,
             candidate_id: None,
             jsonl,
         };
@@ -7136,6 +7154,7 @@ mod tests {
             exp_leg1_max_notional_micro: None,
             exp_leg2_profit_cross_min_edge_micro: None,
             exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            exp_leg2_profit_cross_max_tau_secs: None,
             candidate_id: Some("cand_test_label".to_string()),
             jsonl: out.clone(),
         })
@@ -7728,6 +7747,7 @@ mod tests {
                 exp_leg1_max_notional_micro: None,
                 exp_leg2_profit_cross_min_edge_micro: None,
                 exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+                exp_leg2_profit_cross_max_tau_secs: None,
                 candidate_id: None,
                 jsonl: temp_jsonl_path("toxic_reject_non_replay"),
             })
@@ -7876,6 +7896,7 @@ mod tests {
             exp_leg1_max_notional_micro: None,
             exp_leg2_profit_cross_min_edge_micro: None,
             exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            exp_leg2_profit_cross_max_tau_secs: None,
             candidate_id: None,
             jsonl: out_path.clone(),
         })
@@ -9233,6 +9254,7 @@ mod tests {
             exp_leg1_max_notional_micro: None,
             exp_leg2_profit_cross_min_edge_micro: None,
             exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            exp_leg2_profit_cross_max_tau_secs: None,
             candidate_id: None,
             jsonl: temp_jsonl_path("exp_flags_guard"),
         };
@@ -9298,6 +9320,30 @@ mod tests {
                 .contains("requires `--exp-leg2-profit-cross-min-edge-micro`"),
             "err7={err7}"
         );
+
+        let mut px_tau_only = base_args(LifecycleSourceMode::Replay);
+        px_tau_only.exp_entry_toxic_spread_micro = None;
+        px_tau_only.exp_entry_toxic_flat_tol_micro = 0;
+        px_tau_only.exp_leg2_profit_cross_max_tau_secs = Some(90);
+        let err8 = run(px_tau_only).unwrap_err();
+        assert!(
+            err8.to_string()
+                .contains("requires `--exp-leg2-profit-cross-min-edge-micro`"),
+            "err8={err8}"
+        );
+
+        for bad_tau in [0_u64, 301_u64] {
+            let mut px_bad_tau = base_args(LifecycleSourceMode::Replay);
+            px_bad_tau.exp_entry_toxic_spread_micro = None;
+            px_bad_tau.exp_entry_toxic_flat_tol_micro = 0;
+            px_bad_tau.exp_leg2_profit_cross_min_edge_micro = Some(20_000);
+            px_bad_tau.exp_leg2_profit_cross_max_tau_secs = Some(bad_tau);
+            let err9 = run(px_bad_tau).unwrap_err();
+            assert!(
+                err9.to_string().contains("must be in 1..=300"),
+                "err9={err9}"
+            );
+        }
     }
 
     #[test]
@@ -9702,6 +9748,7 @@ mod tests {
             exp_leg1_max_notional_micro: None,
             exp_leg2_profit_cross_min_edge_micro: None,
             exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            exp_leg2_profit_cross_max_tau_secs: None,
             candidate_id: None,
             jsonl: out.clone(),
         })
@@ -9761,6 +9808,7 @@ mod tests {
             exp_leg1_max_notional_micro: None,
             exp_leg2_profit_cross_min_edge_micro: None,
             exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+            exp_leg2_profit_cross_max_tau_secs: None,
             candidate_id: None,
             jsonl: out.clone(),
         })
