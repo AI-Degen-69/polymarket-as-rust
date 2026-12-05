@@ -640,6 +640,18 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
         {
             return Err("`--exp-leg2-profit-cross-max-tau-secs` must be in 1..=300".into());
         }
+        // The risk actor auto-clears its single-flight guard after 2,000 ms
+        // (`DEFAULT_FLATTEN_IN_FLIGHT_TIMEOUT_NS`). A hedge FAK that stays pending past
+        // that guard could overlap maker quotes or block an emergency flatten. Keep the
+        // wire latency (plus the market taker delay, 50 ms on BTC 5m) well below it.
+        const PROFIT_CROSS_MAX_LATENCY_MS: u64 = 1_000;
+        if args.latency_ms >= PROFIT_CROSS_MAX_LATENCY_MS {
+            return Err(
+                "`--exp-leg2-profit-cross-min-edge-micro` requires `--latency-ms` < 1000 \
+                 (hedge FAK must resolve before the 2000 ms flatten in-flight guard)"
+                    .into(),
+            );
+        }
     } else if args.exp_leg2_profit_cross_mode != risk_lifecycle::ProfitableCrossMode::OnCrossesBook
     {
         return Err(
@@ -2579,6 +2591,12 @@ impl LivePaperSimulator {
         let exec_requested = due.requested_shares.min(remaining_delta);
 
         if exec_requested == 0 {
+            if due.kind == PendingFlattenKind::ProfitableCross {
+                // Inventory already balanced mid-flight: record a terminal disposition so
+                // attempts == filled + unfilled, but do not arm the unfilled cooldown.
+                self.stats.profit_cross_unfilled =
+                    self.stats.profit_cross_unfilled.saturating_add(1);
+            }
             self.pending_feedback
                 .push(RiskFeedback::ClearFlattenInFlight);
             let _ = self.publish_registry_snapshot();
@@ -2720,6 +2738,10 @@ impl LivePaperSimulator {
                     self.stats.flatten_failures = self.stats.flatten_failures.saturating_add(1);
                 }
                 PendingFlattenKind::ProfitableCross => {
+                    // Canceled before its due time (e.g. EOF settlement): count the attempt
+                    // so every submitted hedge has exactly one recorded disposition.
+                    self.stats.profit_cross_attempts =
+                        self.stats.profit_cross_attempts.saturating_add(1);
                     self.stats.profit_cross_unfilled =
                         self.stats.profit_cross_unfilled.saturating_add(1);
                     self.pending_feedback
@@ -9344,6 +9366,82 @@ mod tests {
                 "err9={err9}"
             );
         }
+
+        let mut px_slow = base_args(LifecycleSourceMode::Replay);
+        px_slow.exp_entry_toxic_spread_micro = None;
+        px_slow.exp_entry_toxic_flat_tol_micro = 0;
+        px_slow.exp_leg2_profit_cross_min_edge_micro = Some(20_000);
+        px_slow.latency_ms = 1_000;
+        let err10 = run(px_slow).unwrap_err();
+        assert!(
+            err10.to_string().contains("requires `--latency-ms` < 1000"),
+            "err10={err10}"
+        );
+    }
+
+    #[test]
+    fn profitable_cross_canceled_before_due_records_attempt_and_unfilled() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "px_eof_cancel",
+            test_market("btc-5m-px-eof-cancel", start_ms, expiry_ms),
+            50,
+            20,
+            40,
+        );
+        ctx.sim
+            .process_fill(
+                &SimFill {
+                    sim_id: 1,
+                    outcome: Outcome::Up,
+                    side: OrderSide::Buy,
+                    price: MicroUsdc(350_000),
+                    filled_shares: SharesMicro(20 * ONE_SHARE_MICRO),
+                    fill_ts_ms: start_ms + 1_000,
+                    is_maker: true,
+                },
+                start_ms + 1_000,
+                (start_ms + 1_000) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        ctx.sim
+            .harness
+            .priority_tx
+            .try_send(ExecutionCommand::ExecuteFlattenFak {
+                outcome: Outcome::Down,
+                price: MicroUsdc(560_000),
+                size: SharesMicro(20 * ONE_SHARE_MICRO),
+                reason: "ProfitableCrossHedge(mode=on-crosses-book,edge=77700,avg1=350000,ask=560000,fee=12300)".to_string(),
+            })
+            .unwrap();
+        ctx.sim
+            .execute_commands(
+                start_ms + 1_010,
+                (start_ms + 1_010) * 1_000_000,
+                10,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert!(ctx.sim.pending_flatten.is_some());
+
+        ctx.sim
+            .cancel_pending_flatten_unfilled(
+                start_ms + 1_020,
+                (start_ms + 1_020) * 1_000_000,
+                "Epoch expired with pending FAK flatten in flight",
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        assert!(ctx.sim.pending_flatten.is_none());
+        assert_eq!(ctx.sim.stats.profit_cross_attempts, 1);
+        assert_eq!(ctx.sim.stats.profit_cross_filled, 0);
+        assert_eq!(ctx.sim.stats.profit_cross_unfilled, 1);
+        assert_eq!(ctx.sim.stats.flatten_attempts, 0);
+        assert_eq!(ctx.sim.stats.flatten_failures, 0);
     }
 
     #[test]
@@ -9459,8 +9557,15 @@ mod tests {
 
         assert_eq!(ctx.sim.ledger.filled_up, SharesMicro::ZERO);
         assert_eq!(ctx.sim.ledger.filled_dn, SharesMicro(5 * ONE_SHARE_MICRO));
+        assert_eq!(ctx.sim.stats.profit_cross_attempts, 1);
         assert_eq!(ctx.sim.stats.profit_cross_filled, 0);
-        assert_eq!(ctx.sim.stats.profit_cross_unfilled, 0);
+        assert_eq!(ctx.sim.stats.profit_cross_unfilled, 1);
+        assert!(
+            !ctx.sim
+                .pending_feedback
+                .iter()
+                .any(|f| matches!(f, RiskFeedback::ProfitCrossUnfilled { .. }))
+        );
         assert!(ctx.sim.pending_flatten.is_none());
     }
 
