@@ -70,9 +70,10 @@ Log default: `logs/doctor/<DD-MM_HH-MM-SSZ>.jsonl`.
 Live Gamma/CLOB discovery, Binance Spot & Polymarket WS streams, or offline replay.
 
 ```powershell
-# Live capture (one 5-min window, or N windows)
+# Live capture (one 5-min window, N windows, or 15-min windows)
 poly-as feeds --discover
 poly-as feeds --discover --windows 2
+poly-as feeds --discover --interval 15m --windows 4
 poly-as feeds --discover --duration 60s
 poly-as feeds --discover --allow-mid-window
 
@@ -85,9 +86,10 @@ Flags:
 
 | Flag | Meaning |
 |---|---|
-| `--discover` | Discover active 5-min BTC market and stream live feeds |
+| `--discover` | Discover active BTC market and stream live feeds |
+| `--interval <5m\|15m>` | Market epoch interval for `--discover` (default `5m`) |
 | `--duration <20s\|500ms\|1m>` | Live capture duration (default `20s`; conflicts with `--windows`) |
-| `--windows N` | Capture `N` full 5-min windows, stop cleanly at window end (conflicts with `--duration`) |
+| `--windows N` | Capture `N` full windows, stop cleanly at window end (conflicts with `--duration`) |
 | `--allow-mid-window` | Start mid-window instead of waiting for a fresh boundary |
 | `--replay PATH` | Replay a recorded JSONL feed log offline |
 | `--replay-out PATH` | Separate report path for `--replay` (never overwrites input) |
@@ -246,6 +248,9 @@ Run all commands below from the repository root (`C:\Users\Tiger\projects\ai-tra
 # 1 session (12 windows = 1h): live capture -> raw verify -> clean gate -> pristine export
 python -u scripts/data_record_raw.py --export-pristine
 
+# 15m recording (4 windows = 1h) into isolated data/raw-15m/ and data/pristine-15m/
+python -u scripts/data_record_raw.py --interval 15m --windows 4 --sessions 2 --export-pristine
+
 # Multi-session (e.g. 2 sessions = 24w, or 6 sessions = 72w) with 15s gap
 python -u scripts/data_record_raw.py --windows 12 --sessions 2 --gap-secs 15 --export-pristine --source-origin live-workload-20261203
 
@@ -261,7 +266,8 @@ python scripts/data_inventory.py
 
 | Flag (`data_record_raw.py`) | Default | Notes |
 |---|---|---|
-| `--windows N` | `12` | 5-minute windows per session |
+| `--interval <5m\|15m>` | `5m` | Epoch interval; `15m` isolates into `data/raw-15m/`, `data/quarantine-15m/`, `data/pristine-15m/` |
+| `--windows N` | `12` (`5m`) / `4` (`15m`) | Windows per session |
 | `--sessions N` | `1` | Sequential sessions per run |
 | `--gap-secs N` | `0` | Cooldown seconds between sessions |
 | `--export-pristine` | `false` | Enables Stages 3–4 (Clean Gate + Pristine Export) |
