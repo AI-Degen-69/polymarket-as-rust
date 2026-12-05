@@ -22,7 +22,7 @@
   .wrap{max-width:1180px;margin:0 auto;padding:48px 24px 96px}
   h1{font-size:clamp(32px,4.2vw,54px);line-height:1.06;letter-spacing:-.025em;margin:0 0 16px;font-weight:700}
   h2{font-size:22px;line-height:1.25;letter-spacing:-.01em;margin:0 0 6px;font-weight:700}
-  h3{font-size:13px;letter-spacing:.09em;text-transform:uppercase;color:var(--g3);margin:34px 0 10px;font-weight:700}
+  h3{font-size:13px;letter-spacing:.01em;color:var(--g3);margin:34px 0 10px;font-weight:700}
   p{margin:0 0 14px;max-width:74ch}
   .lede{font-size:19px;color:var(--g2);max-width:66ch;margin-bottom:22px}
   .kicker{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--g3);margin-bottom:14px;font-weight:700}
@@ -65,6 +65,11 @@
   .kv .v{font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
   .kv .v.sm{font-size:19px;letter-spacing:0}
   .kv .m{font-size:11.5px;color:var(--g3)}
+  .kv.kv3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kv .v.good{color:var(--better)}
+  .kv .v.bad{color:var(--bad)}
+  .kv .v.warn{color:var(--warn)}
+  @media (max-width:760px){.kv.kv3{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .legend{display:flex;gap:16px;font-size:11.5px;color:var(--g3);margin-top:10px}
   .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
   ul{margin:0 0 14px;padding-left:18px;max-width:78ch}
@@ -139,7 +144,7 @@
     <div class="kv" id="sample-kv"></div>
     <div class="grid2" style="margin-top:22px">
       <div class="card">
-        <h3 style="margin-top:0">Windows per UTC date</h3>
+        <h3 style="margin-top:0">Windows per UTC Date</h3>
         <table id="dates-table"></table>
         <div class="src">windows_paired.json · observed</div>
       </div>
@@ -155,22 +160,22 @@
   <section class="reveal">
     <h2>Per-Window Delta Distribution</h2>
     <p class="sub">Paired realized PnL difference per window, in USD, and as a return on baseline fill notional. The return scale is the mean baseline notional over the usable windows, the same scale the verdict runner uses.</p>
-    <div class="kv" id="effect-kv"></div>
+    <div class="kv kv3" id="effect-kv"></div>
     <div class="grid2" style="margin-top:22px">
       <div class="card" style="grid-column:1/-1">
-        <h2 style="font-size:17px">Cumulative delta, in recorded order</h2>
-        <div class="sub" style="margin-bottom:12px">Running sum of the paired difference. Bands mark UTC dates. The endpoint is the total delta.</div>
+        <h2 style="font-size:17px">Cumulative Delta, in Recorded Order</h2>
+        <div class="sub" style="margin-bottom:12px">Running sum of the paired difference. Labels and alternating bands mark UTC dates. The endpoint is the total delta.</div>
         <div id="chart-cum"></div>
         <div class="src">windows_paired.json · derived</div>
       </div>
       <div class="card">
-        <h2 style="font-size:17px">Most of the mass sits exactly on zero</h2>
+        <h2 style="font-size:17px">Most of the Mass Sits Exactly on Zero</h2>
         <div class="sub" style="margin-bottom:12px" id="hist-sub"></div>
         <div id="chart-hist"></div>
         <div class="src">windows_paired.json · observed</div>
       </div>
       <div class="card">
-        <h2 style="font-size:17px">Every date points the same way, none resolves it</h2>
+        <h2 style="font-size:17px">Every Date Points the Same Way, None Resolves It</h2>
         <div class="sub" style="margin-bottom:12px">Mean return per window on each date. Bar is the 95% bootstrap interval inside that date.</div>
         <div id="chart-date"></div>
         <div class="legend"><span><i style="background:var(--ink);border-radius:50%"></i>Mean return</span><span><i style="background:var(--g4)"></i>95% bootstrap interval</span></div>
@@ -190,13 +195,13 @@
     </div>
     <div class="grid2" style="margin-top:20px">
       <div class="card">
-        <h3 style="margin-top:0">Largest five windows</h3>
+        <h3 style="margin-top:0">Largest Five Windows</h3>
         <table id="top-table"></table>
         <div class="note">Window start time. <code>Z</code> is UTC, <code>local</code> is this browser's zone in 24-hour time. Rows rank by absolute delta.</div>
         <div class="src">windows_paired.json · observed</div>
       </div>
       <div class="card">
-        <h3 style="margin-top:0">Removal sensitivity</h3>
+        <h3 style="margin-top:0">Removal Sensitivity</h3>
         <table id="removal-table"></table>
         <div class="note">Gini is computed on absolute window delta. A Gini near 1 means the difference lives in very few windows.</div>
         <div class="src">windows_paired.json · derived</div>
@@ -220,7 +225,7 @@
     <div class="kv" id="mech-kv"></div>
     <div class="grid2" style="margin-top:22px">
       <div class="card">
-        <h2 style="font-size:17px">Cancels are rare against activations</h2>
+        <h2 style="font-size:17px">Cancels Are Rare Against Activations</h2>
         <div class="sub" style="margin-bottom:12px">Events per window on each date. Activation means the gate flagged the quote. A cancel is the executed removal.</div>
         <div id="chart-gate"></div>
         <div class="legend"><span><i style="background:var(--ink)"></i>Activations per window</span><span><i style="background:var(--g4)"></i>Cancels per window</span></div>
@@ -240,7 +245,7 @@
     <p class="sub">Absolute level, not the difference. The paired design removes tape differences, so this section describes the two arms on identical windows.</p>
     <div class="grid2">
       <div class="card">
-        <h2 style="font-size:17px">Mean realized PnL per window, by date</h2>
+        <h2 style="font-size:17px">Mean Realized PnL per Window, by Date</h2>
         <div class="sub" style="margin-bottom:12px">Grey bars are Baseline. Ink bars are Candidate.</div>
         <div id="chart-levels"></div>
         <div class="legend"><span><i style="background:var(--g4)"></i>Baseline</span><span><i style="background:var(--ink)"></i>Candidate</span></div>
@@ -260,7 +265,7 @@
     <p class="sub">Segments of the same windows. Each bucket shows the mean paired difference per window inside it.</p>
     <div class="grid2">
       <div class="card">
-        <h2 style="font-size:17px">Baseline fill count decides the size</h2>
+        <h2 style="font-size:17px">Baseline Fill Count Decides the Size</h2>
         <div class="sub" style="margin-bottom:12px">Windows grouped by baseline fill count. Zero-fill windows cannot show a difference unless the gate adds a fill.</div>
         <div id="chart-buckets"></div>
         <div class="src">windows_paired.json · derived</div>
@@ -377,15 +382,17 @@
     axisY(svg,box,y0,y1,4,v=>'$'+nf(v,2));
     add(svg,'line',{x1:box.x,y1:box.y+box.h-(0-y0)/(y1-y0)*box.h,x2:box.x+box.w,y2:box.y+box.h-(0-y0)/(y1-y0)*box.h,stroke:C.ink,'stroke-width':1.4});
     if(n<=1){ return; }
-    let idx=0;
+    let idx=0, lastX=-1e9;
     series.forEach((s,si)=>{
       const pts=s.points.map(p=>{
         const x=box.x+(idx++/(n-1))*box.w;
         return [x, box.y+box.h-(p.y-y0)/(y1-y0)*box.h];
       });
-      if(si%2===0) add(svg,'rect',{x:pts[0][0],y:box.y,width:Math.max(1,pts[pts.length-1][0]-pts[0][0]),height:box.h,fill:C.paper,'fill-opacity':0.0});
+      if(si%2===0) add(svg,'rect',{x:pts[0][0],y:box.y,width:Math.max(1,pts[pts.length-1][0]-pts[0][0]),height:box.h,fill:C.g6,'fill-opacity':0.35});
       add(svg,'polyline',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:si%2?C.g3:C.ink,'stroke-width':1.6,'stroke-linejoin':'round'});
-      add(svg,'text',{x:pts[0][0]+2,y:box.y+10,'font-size':9.5,fill:C.g4,'font-weight':700},s.date);
+      // Date labels sit on the time axis, under the band they open, clear of each other.
+      const lx=pts[0][0]+2;
+      if(lx-lastX>46){ add(svg,'text',{x:lx,y:box.y+box.h+16,'font-size':9.5,fill:C.g4,'font-weight':700},s.date); lastX=lx; }
     });
     add(svg,'text',{x:box.x+box.w,y:H-6,'text-anchor':'end','font-size':9,fill:C.g4,'font-weight':600},'window sequence');
   }
@@ -522,7 +529,7 @@
 
   document.title = `Forward deep dive — ${num(s.windows_used)} windows`;
   $('doc-title').textContent = `What the admit-cancel gate changes inside ${num(s.windows_used)} windows`;
-  $('rows-went').textContent = `Where the ${num(s.rows_read)} rows went`;
+  $('rows-went').textContent = `Where the ${num(s.rows_read)} Rows Went`;
 
   $('lede').innerHTML = `${num(s.windows_used)} paired windows, ${num(s.informative)} of them informative. The report describes what the candidate changes and how thin the evidence is. It does not decide the campaign.`;
 
@@ -546,7 +553,7 @@
     ].join('');
   }
 
-  const kv = (items) => items.map(i=>`<div><div class="k">${i.k}</div><div class="v${i.sm?' sm':''}">${i.v}</div><div class="m">${i.m||''}</div></div>`).join('');
+  const kv = (items) => items.map(i=>`<div><div class="k">${i.k}</div><div class="v${i.sm?' sm':''}${i.t?' '+i.t:''}">${i.v}${i.t?'<span class="sr-only"> '+i.t+'</span>':''}</div><div class="m">${i.m||''}</div></div>`).join('');
   $('sample-kv').innerHTML = kv([
     {k:'windows used', v:num(s.windows_used), m:`${num(s.windows_excluded)} excluded, incomplete`},
     {k:'exact ties', v:pct(s.tie_share_pct,1), m:`${num(s.ties)} windows, zero difference`},
@@ -568,14 +575,7 @@
     (reasons.length?reasons:[['none',0]]).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${num(v)}</td></tr>`).join('')
   }<tr><td><b>rows read</b></td><td class="num"><b>${num(s.rows_read)}</b></td></tr></tbody>`;
 
-  $('effect-kv').innerHTML = kv([
-    {k:'delta per window', v:usd(e.delta_usd_mean,4), m:`${usd(e.delta_usd_total,4)} total`},
-    {k:'return per window', v:pct(e.return_pct_mean,3), m:`on ${usd(e.notional_per_window_usd,4)} notional`},
-    {k:'window CI95', v:`${pct(e.window_ci95_pct[0],2)} … ${pct(e.window_ci95_pct[1],2)}`, m:'bootstrap over windows', sm:1},
-    {k:'day CI95', v:e.day_ci95_pct?`${pct(e.day_ci95_pct[0],2)} … ${pct(e.day_ci95_pct[1],2)}`:'—', m:'bootstrap over dates', sm:1},
-    {k:'P(delta > 0)', v:pct(e.prob_positive_pct,1), m:'share of bootstrap means'},
-    {k:'n for ±1%', v:num(Math.round(e.n_for_one_pct)), m:'normal approximation'}
-  ]);
+
 
   $('hist-sub').textContent = `${num(s.ties)} windows (${pct(s.tie_share_pct,1)}) are exact ties and are left out of the bins. The remaining ${num(s.informative)} windows spread across ${usd(rb.top_abs_delta_usd,2)} at the extreme.`;
   histChart($('chart-hist'), S.figures.histogram, e.delta_usd_mean);
@@ -604,13 +604,26 @@
   // Traffic light for one value. A signed mean is only good or bad when its 95% interval
   // clears zero, so a positive number the sample cannot separate from zero stays amber.
   const ci = e.window_ci95_pct;
+  // Interval tone: green above zero, red below zero, amber when the interval spans zero.
+  const signedTone = a => !a || !Number.isFinite(a[0]) || !Number.isFinite(a[1]) ? '' : a[0] > 0 ? 'good' : a[1] < 0 ? 'bad' : 'warn';
+  const probTone = p => p == null ? '' : p >= 97.5 ? 'good' : p < 50 ? 'bad' : 'warn';
   const lit = {
-    signed: () => !ci || !Number.isFinite(ci[0]) || !Number.isFinite(ci[1]) ? '' : ci[0] > 0 ? 'good' : ci[1] < 0 ? 'bad' : 'warn',
+    signed: () => signedTone(ci),
     ratio: v => v == null ? '' : v >= 1.05 ? 'good' : v < 1 ? 'bad' : 'warn',
     rate: v => v == null ? '' : v >= 55 ? 'good' : v < 45 ? 'bad' : 'warn',
     loss: v => v == null ? '' : v === 0 ? 'good' : v < 0 ? 'bad' : ''
   };
   const srTone = {good:'good', bad:'bad', warn:'neutral'};
+
+  // Three by two KPI row. Every value carries its interval and its traffic light.
+  $('effect-kv').innerHTML = kv([
+    {k:'delta per window', v:usd(e.delta_usd_mean,4), t:lit.signed(), m:`${usd(e.delta_usd_total,4)} total`},
+    {k:'return per window', v:pct(e.return_pct_mean,3), t:lit.signed(), m:`95% CI ${pct(ci[0],2)} … ${pct(ci[1],2)}`},
+    {k:'window CI95', v:`${pct(ci[0],2)} … ${pct(ci[1],2)}`, t:signedTone(ci), m:'bootstrap over windows', sm:1},
+    {k:'day CI95', v:e.day_ci95_pct?`${pct(e.day_ci95_pct[0],2)} … ${pct(e.day_ci95_pct[1],2)}`:'—', t:signedTone(e.day_ci95_pct), m:'bootstrap over dates', sm:1},
+    {k:'P(delta > 0)', v:pct(e.prob_positive_pct,1), t:probTone(e.prob_positive_pct), m:'share of bootstrap means'},
+    {k:'windows for ±1%', v:num(Math.round(e.n_for_one_pct)), m:'normal approximation'}
+  ]);
   const toneCell = (v, t) => `<td class="num${t?' '+t:''}">${v}${t?`<span class="sr-only"> ${srTone[t]}</span>`:''}</td>`;
 
   $('ratios-table').innerHTML = `<thead><tr><th>ratio</th><th class="num">value</th><th>what it says</th></tr></thead><tbody>${
