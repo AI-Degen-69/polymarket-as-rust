@@ -22,7 +22,7 @@ Six ordinal ladders run through this project. Each has its own name. Never write
 | Term | Meaning | Where it appears | Not to be confused with |
 | :--- | :--- | :--- | :--- |
 | **Research track** | A pre-registered campaign line with its own candidate and dataset. | `docs/experiments/`, `PROJECT_STATE.md` | A protocol stage. A track spans many stages. |
-| **Research track 1** | The current research line: `arm0_control` at `$0.65`, awaiting `Dec 07+` OOS. | `docs/experiments/track1-*.md`, [spec §5](docs/strategy-verification-spec.md) | Earlier candidate lines, all closed. |
+| **Research track 1** | The entry-gate line tested out of sample at three Leg-1 caps (`$0.45`, `$0.60`, `$0.65`). Closes on the `Dec 07+` promotion contract. | `docs/experiments/track1-*.md`, [spec §5](docs/strategy-verification-spec.md) | Earlier candidate lines, all closed. Only `max_entry_price` varies inside a track. |
 | **Protocol stage** | Phase of an experiment protocol. Stage 1 explores and selects, stage 2 runs one shot on untouched data. | `docs/experiments/*.md` §3 | A verification stage. A protocol stage belongs to one pre-registration. |
 | **Protocol gate** | One binding promotion rule in a pre-registration. The current contracts carry five. | `docs/experiments/*.md` §2, §6.1 | A survival gate. A protocol gate promotes, a survival gate measures. |
 | **Verification stage** | One of five steps in the testing sequence of the verification spec. | [strategy-verification-spec.md](docs/strategy-verification-spec.md) | A protocol stage. The spec's stage 1 is a code check, not arm selection. |
@@ -50,6 +50,8 @@ An experiment compares configurations. Four words name them.
 | **Frozen** | Recorded and no longer editable. Changing it needs a new experiment id or a numbered amendment. | `docs/experiments/`, `DEFAULTS.json` notes | Locked. Frozen means recorded, not safe. |
 | **Strategy baseline** | `Config #6/9` from the boundary sweep: `$0.65` entry, `120s` cutoff. | `DEFAULTS.json`, sweep report | The control arm of one experiment. |
 | **Retired baseline engine** | The removed naive engine that produced `Baseline PnL` and `AlphaEdge`. | [project-glossary.html](docs/explanations/project-glossary.html) | The strategy baseline. That engine no longer runs. |
+| **Twin 1** | The removed `NaiveBaselineEngine` that quoted `mid − 1 tick`. Nothing runs it now. | [spec §3.1](docs/strategy-verification-spec.md) | Twin 2. Twin 1 measured `AlphaEdge`. |
+| **Twin 2** | The same strategy replayed at a fixed `--latency-ms` wire delay. | [spec §3.2](docs/strategy-verification-spec.md), `docs/experiments/` | Live latency. Twin 2 is a replay stress, not a connectivity test. |
 
 > `Baseline` alone is ambiguous in prose. Write `control arm`, `strategy baseline`, or `retired baseline engine`. The pre-registration header keeps the literal marker `**Baseline:**`. `scripts/prereg_contract.py` reads that marker as a lookup key, never as a meaning.
 
@@ -81,6 +83,7 @@ Terms that say how much a result is worth.
 | **Holdout** | Sealed captures `#22` and `#24–#26`. Never opened. | `data/holdout-sealed/` | Forward data. Holdout needs a formal unlock manifest. |
 | **Pristine** | Gate-verified 300s window, registered in `manifest.json`. | `data/pristine/` | Raw. Pristine has passed the clean gate. |
 | **`Dev-21`** | The 21 development captures, 241 windows, burned for selection. | `docs/experiments/` | Pristine pool. `Dev-21` is a subset of it. |
+| **`H5`** | Hypothesis 5 of seven in the flatten investigation: risk and lifecycle gates suppress passive hedges. | [mandatory-flatten-root-cause-investigation.md](docs/mandatory-flatten-root-cause-investigation.md) §A | `H5:CrossTickCap` is the runner's narrower label for the same gate. |
 
 ### Verdicts
 
@@ -128,19 +131,7 @@ What a flag or label prefix means.
 | `exp_id`, `exp_root` | One experiment instance and its output directory. | `replay-baseline-...-bbbbbbbbbbbb` | Same token, third meaning. |
 | `cand` | Candidate variant. | `cand_b_admit_cancel` | `cand_b` is candidate B from the entry-selection investigation, not "B" as a grade. |
 | `mep` | Max entry price. | `mep_045` = `$0.45` | Written both `mep_045` and `mep045_*`. |
+| `cb` | `on-crosses-book` trigger mode for the Leg-2 profitable-cross hedge. `2` is the `2c` edge floor. | `mep045_cb2_tau60` | `cand_b`. `cb` names a hedge trigger, not the entry gate. `tau60` is `--exp-leg2-profit-cross-max-tau-secs 60`. |
 | `arm_` | One arm of one comparison. | `arm_a_dust_1sh` | The letter is local to that experiment only. |
 | `t1trig` | Risk tier 1 hedge trigger price. | `t1trig_065` = `$0.65` | Not a tier index. |
 | `micro` | Scale suffix, divide by `1e6`. | `30000` = `$0.03` | Applies to USDC and to shares. Read the flag name. |
-
----
-
-## 6. Open questions for the owner
-
-Four terms still have no definition in the repo. Do not invent one.
-
-| Term | Problem | Suggested resolution |
-| :--- | :--- | :--- |
-| **Research track 1** | Used in eight places. The label is now qualified, but the campaign scope and its closing condition are undefined. | One sentence in [docs/README.md](docs/README.md), or drop the label. |
-| `cb` in `mep045_cb2_tau60` | Reads as `on-crosses-book` and as `cand_b`. | Owner confirms, then define. |
-| `Twin 1`, `Twin 2` | `Twin 1` is a comparison baseline, `Twin 2` is a latency-stress check. | Define both, or rename to `latency stress`. |
-| `H5` in the flatten investigation | A hypothesis label with no register. | Add a hypothesis table to that document. |
