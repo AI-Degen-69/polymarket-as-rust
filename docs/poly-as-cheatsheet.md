@@ -16,7 +16,7 @@ poly-as <command> --help
 
 Non-secret engine and simulation defaults come from root [`DEFAULTS.json`](../DEFAULTS.json) (embedded at compile time). All subcommands read `.env` (if present) and validated process env; see [`.env.example`](../.env.example) for env keys. CLI flags override env values, which override `DEFAULTS.json`.
 
-**Host-clock preflight:** Live commands (`feeds --discover`, `trace --source live`, `lifecycle --source live`, and `exec --mode canary-live`) automatically verify local clock drift against exchange time (`CLOCK_DRIFT_MAX_MS`, default `1000ms`) and check the Windows `w32time` service before starting; offline replay, `doctor`, and `sandbox` skip this check.
+**Host-clock preflight:** Live commands (`feeds --discover`, `trace --source live`, `lifecycle --source live`, and `exec --mode canary-live`) automatically verify local clock drift against exchange time (`CLOCK_DRIFT_MAX_MS`, default `1000ms`) and check the Windows `w32time` service before starting; offline replay and `doctor` skip this check.
 
 ---
 
@@ -32,7 +32,6 @@ Non-secret engine and simulation defaults come from root [`DEFAULTS.json`](../DE
 | Compare configs / performance sweep | `pwsh -File scripts/sweep-params.ps1` (see below) |
 | Full risk/lifecycle epoch | `poly-as lifecycle --source sim-epoch` |
 | Verify signing + settlement preview | `poly-as exec` |
-| NEX sandbox checks | `poly-as sandbox health` / `markets` / `book` / `validate` / `feeds` |
 
 ### Checking config performance
 The canonical way to measure a config's performance is the offline sweep wrapper, which drives `lifecycle --source replay` over recorded captures and ranks by **NetPnL**:
@@ -189,31 +188,6 @@ Log default: `logs/exec/<DD-MM_HH-MM-SSZ>.jsonl`.
 
 ---
 
-## NEX Sandbox (Amoy 80002)
-
-### `sandbox <action>`
-Health gate, market discovery, validation order, and feeds against the NEX preprod sandbox.
-
-```powershell
-poly-as sandbox health [--require-allowlisted-egress] [--jsonl PATH]
-poly-as sandbox markets [--limit 20] [--jsonl PATH]
-poly-as sandbox book --asset-id <ID> [--jsonl PATH]
-poly-as sandbox validate --asset-id <ID> --confirm-sandbox-trade [--jsonl PATH]
-poly-as sandbox feeds --up-asset-id <ID> --dn-asset-id <ID> [--duration 20s] [--ws-version original|subs-v2] [--reconnect-after-secs N] [--jsonl PATH]
-```
-
-| Action | Purpose |
-|---|---|
-| `health` | Prove allowlisted public route: egress IP, pinned ingress, TCP 443, TLS SNI/Host, `GET /health` |
-| `markets` | List sandbox markets via Gamma preprod edge (NEX CLOB fallback) |
-| `book` | Read `GET /book?token_id=...` for one outcome |
-| `validate` | Place → read back → cancel a minimum-size post-only limit buy at one tick (requires `--confirm-sandbox-trade`) |
-| `feeds` | Stream NEX market + authenticated user feeds with heartbeats/snapshot rebuilds |
-
-Log default: `logs/sandbox/<DD-MM_HH-MM-SSZ>_<action>.jsonl`.
-
----
-
 ## Shared math overrides (trace / lifecycle)
 
 Defaults shown match [`DEFAULTS.json`](../DEFAULTS.json), [`.env.example`](../.env.example), and `EngineConfig::default()`.
@@ -285,7 +259,6 @@ python scripts/data_inventory.py
 | feeds (capture) | `data/raw/<stamp>_<dur>.inprogress.jsonl` |
 | trace | `logs/trace/<stamp>.jsonl` |
 | lifecycle | `logs/lifecycle/<stamp>.jsonl` |
-| sandbox | `logs/sandbox/<stamp>_<action>.jsonl` |
 | exec | `logs/exec/<stamp>.jsonl` |
 | sweeps | `logs/sweeps/<stamp>_<N>runs_<capture>` (per-run `summary.txt`) |
 
@@ -297,5 +270,4 @@ python scripts/data_inventory.py
 
 - **`exec`** is dry-run only using synthetic books and ephemeral keys. `canary-live` is hard-gated off in this build (refused even with all latches passed).
 - **`lifecycle --source sim-epoch`** and **`--source replay`** never touch real capital.
-- **`sandbox validate`** places a real test-pUSD order on Amoy — it requires `--confirm-sandbox-trade`.
 - Secrets (private keys, API keys) live only in `.env`; never commit them. `.env.example` documents every key with no secrets.

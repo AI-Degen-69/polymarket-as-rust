@@ -70,7 +70,7 @@ $env:PYTHONDONTWRITEBYTECODE="1"; python -B scripts/exp_paired_replay.py paired-
 `EngineConfig::from_env()` loads `.env` via `dotenvy::dotenv()` if present ([config.rs](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/crates/core-types/src/config.rs#L596-L611)). Therefore:
 
 - `.env` **must not exist** in the working directory during recording or replay (`forward_test_pipeline.py` fails closed if `.env` exists).
-- **Stripped environment prefixes:** `POLY_*`, `POLYMARKET_*`, `SIGNER_*`, `CLOB_*`, `RELAYER_*`, `CHAINLINK_*`, `NEX_*`, `GAMMA_*`, `AMOY_*`, `PMDATA_*`, plus all 29 engine override variables (`ENGINE_GAMMA`, `MAX_ENTRY_PRICE`, `EXECUTION_MODE`, `DRY_RUN`, etc.).
+- **Stripped environment prefixes:** `POLY_*`, `POLYMARKET_*`, `SIGNER_*`, `CLOB_*`, `RELAYER_*`, `CHAINLINK_*`, `GAMMA_*`, `PMDATA_*`, plus all 29 engine override variables (`ENGINE_GAMMA`, `MAX_ENTRY_PRICE`, `EXECUTION_MODE`, `DRY_RUN`, etc.).
 - **Explicit safe environment values set by the runner:**
   - `EXECUTION_MODE=paper`
   - `DRY_RUN=true`
@@ -406,8 +406,8 @@ Direct inspection of `cmd_record` (`lines 1603-1704`) and `verify_capture_file` 
 - `cmd_record` **only** spawns:
   1. `poly-as.exe feeds --discover --windows <N> --jsonl <inprogress_path>`
   2. `poly-as.exe feeds --replay <path> [--replay-out <feeds_replay.jsonl>]`
-- It **never** invokes `lifecycle`, `exec`, `sandbox`, `trace`, or any strategy/execution subcommand. Baseline and Candidate replay run only when `paired-replay` is explicitly invoked.
-- `assert_no_dotenv` blocks `.env` presence; `build_safe_env` strips all `POLY_*`, `POLYMARKET_*`, `SIGNER_*`, `CLOB_*`, `RELAYER_*`, `CHAINLINK_*`, `NEX_*`, `GAMMA_*`, `AMOY_*`, `PMDATA_*`, and all 29 engine override env vars, forcing `EXECUTION_MODE=paper`, `DRY_RUN=true`, `POLYBOLT_ENABLED=false`.
+- It **never** invokes `lifecycle`, `exec`, `trace`, or any strategy/execution subcommand. Baseline and Candidate replay run only when `paired-replay` is explicitly invoked.
+- `assert_no_dotenv` blocks `.env` presence; `build_safe_env` strips all `POLY_*`, `POLYMARKET_*`, `SIGNER_*`, `CLOB_*`, `RELAYER_*`, `CHAINLINK_*`, `GAMMA_*`, `PMDATA_*`, and all 29 engine override env vars, forcing `EXECUTION_MODE=paper`, `DRY_RUN=true`, `POLYBOLT_ENABLED=false`.
 - `assert_not_holdout_or_dev_path` blocks `logs/captures/`, Holdout `#22`, and Holdout `#24`–`#26`.
 
 ### 15.9 Remaining Operational Risks

@@ -66,7 +66,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - **#140:** Pre-registered the constant-notional leg-1 sizing experiment.
   - **#141:** Wired the `stage1-notional-cap` arms into the ablation runner.
   - **#142:** Closed out the leg-1 cap ablation pipeline residue and excluded local scratch paths.
-- **[Verified Fact]** Core phases 0–5, historical data tooling, and the NEX Amoy sandbox are implemented. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and [docs/README.md](docs/README.md).
+- **[Verified Fact]** Core phases 0–5 and historical data tooling are implemented. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and [docs/README.md](docs/README.md).
 
 ### Current operational worktrees
 
@@ -180,11 +180,7 @@ The campaign report and paired verification manifests remain in the forward work
 
 **[Audit Snapshot]** No sealed Holdout files were opened, hashed, or replayed for this update. Formal Holdout manifest and inspection-ledger artifacts remain a prerequisite to any unlock. Sealed Holdout captures (`#22`, `#24–#26`) are isolated in `data/holdout-sealed/`. All `559` gate-verified 300s windows (`513` prior forward windows + `46` `live-workload-20261203` windows) live flat in `data/pristine/` (`manifest.json`), verified by `scripts/data_guard.py --verify-pristine`.
 
-## 6. NEX Sandbox (`Amoy 80002`)
-
-**[Verified Fact]** Public/read-only connectivity has been exercised. Authenticated trading, funding, user-feed reconciliation, and end-to-end order placement remain unconfigured and unverified. NEX is an execution-plumbing testbed, not a calibration venue. See [nex-sandbox-runbook.md](docs/nex-sandbox-runbook.md).
-
-## 7. Outstanding Engineering Work
+## 6. Outstanding Engineering Work
 
 **[Verified Fact on current `main`]** These follow-ups remain after PR #85–#90:
 
@@ -196,7 +192,7 @@ The campaign report and paired verification manifests remain in the forward work
 
 PR #85 merged forward-testing telemetry and manifests into `main`. That telemetry now supports the campaign's paired-replay verification.
 
-## 8. Recommended Next Actions
+## 7. Recommended Next Actions
 
 **[Recommendation]**
 

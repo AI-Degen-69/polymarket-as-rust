@@ -220,7 +220,7 @@ Prioritize failure modes already exposed by the `226w` replay:
 ### D. Live Execution Readiness Checklist (Mandatory Before Canary Capital)
 
 Paper/replay gate approval is **not** sufficient for live trading. Before any `canary-live` capital:
-- [ ] **NEX Sandbox end-to-end soak:** Run `poly-as sandbox health|markets|book|validate|feeds` under sustained sessions (`EIP-712` DepositWallet1271 sig type 3, L2 HMAC auth, heartbeat timer, cancel/replace FSM).
+- [ ] **Live paper & dry-run execution soak:** Run `poly-as lifecycle --source live` and `poly-as exec --mode dry-run` under sustained sessions (`EIP-712` DepositWallet1271 sig type 3, L2 HMAC auth, heartbeat timer, cancel/replace FSM).
 - [ ] **Live queue vs FIFO paper calibration:** Compare real maker fill rates and `MO1s`/`MO5s` markouts on `$10–$25` micro-orders against conservative FIFO replay predictions.
 - [ ] **Partial-fill & exchange inventory reconciliation:** Verify real-time CLOB balance/position polling reconciles partial fills and prevents double-merging or over-hedging after missed WS acks.
 - [ ] **Latency SLA & cancel reliability:** Measure real REST cancel p95/p99 (`<= 150ms`) under Binance lead-lag triggers.
