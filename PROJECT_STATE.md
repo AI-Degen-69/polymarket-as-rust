@@ -1,9 +1,9 @@
 # Project State
 
-- **Last verified repository state:** `2026-12-06T23:22Z`. The repository facts below were checked against `origin/main` at `0183423`, the merge commit of PR #184.
+- **Last verified repository state:** `2026-12-06T23:46Z`. The repository facts below were checked against `origin/main` at `af85564`, the merge commit of PR #186.
 - **Operational audit snapshot:** `2026-12-02T14:55Z` (from `windows_paired.json` modification time) for campaign counters. No active `poly-as.exe` or replay process was running.
 - **Status volatility:** Repository facts are checked at the stated commit. Process and campaign counts are point-in-time observations and can change.
-- **Scope of these facts:** Repository facts below were checked on `main` after the merge of PR #184. Later documentation-only merges advance `main` without changing them.
+- **Scope of these facts:** Repository facts below were checked on `main` after the merge of PR #186. Later documentation-only merges advance `main` without changing them.
 
 > **Epistemic labels:** **[Verified Fact]** checked against repository state; **[Audit Snapshot]** point-in-time operational observation; **[Hypothesis]** candidate claim under test; **[Recommendation]** prioritized next action.
 
@@ -24,7 +24,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 ### Current main
 
-- **[Verified Fact] HEAD:** `origin/main` is `0183423`, the merge commit of PR #184. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. The primary checkout matches it at `0183423`, with no untracked files. The 2026-12-04 closeout committed the Nov forensic audit explainer and the paper-fill preview captures, and excluded the local `temp/` scratch directory and the `topology-snapshot.*` diagnostics.
+- **[Verified Fact] HEAD:** `origin/main` is `af85564`, the merge commit of PR #186. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. The primary checkout matches it at `af85564`, with no untracked files. The 2026-12-04 closeout committed the Nov forensic audit explainer and the paper-fill preview captures, and excluded the local `temp/` scratch directory and the `topology-snapshot.*` diagnostics.
 - **[Verified Fact] Merges after PR #160 touch documentation and replay tooling only.** No engine behaviour changed:
   - **#168:** Counted pristine windows and dropped markout from the filter ladder.
   - **#169:** Defined research track 1 in [GLOSSARY.md](GLOSSARY.md).
@@ -32,6 +32,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - **#174:** Added [scripts/score_sweep.py](scripts/score_sweep.py).
   - **#175:** Fixed `-IncludeForwardCampaign` in [scripts/sweep-params.ps1](scripts/sweep-params.ps1).
   - **#176:** Added [docs/arm-lineage.md](docs/arm-lineage.md).
+  - **#186:** Made [scripts/score_sweep.py](scripts/score_sweep.py) tie sub-metrics whose spread is noise, and recorded the corrected `769`-window table.
 - **[Verified Fact] PRs merged after #82:**
   - **#83:** Added this project-state entry point, separating verified repository facts from dated operations.
   - **#84:** Set live terminal output as the default for lengthy replays and tests.
