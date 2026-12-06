@@ -1791,10 +1791,12 @@ try {
         if (-not (Test-Path -LiteralPath $pristineDir)) {
             throw "Pristine directory not found: $pristineDir (pass -InputPath or run scripts/data_export_pristine.py)"
         }
-        $frozenForwardFiles = if ($IncludeForwardCampaign) {
-            [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        # Assign directly. An `if`-expression that yields an empty collection
+        # unrolls to $null in PowerShell, which broke -IncludeForwardCampaign.
+        if ($IncludeForwardCampaign) {
+            $frozenForwardFiles = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         } else {
-            Get-FrozenForwardPristineFilenames -PristineDir $pristineDir
+            $frozenForwardFiles = Get-FrozenForwardPristineFilenames -PristineDir $pristineDir
         }
         if ($Quick -or $AllCaptures) {
             $allFinalized = @(Get-ChildItem -LiteralPath $pristineDir -Filter "*.jsonl" -File |
