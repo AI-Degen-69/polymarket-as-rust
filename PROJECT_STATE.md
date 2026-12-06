@@ -165,7 +165,17 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 **[Decision — 2026-12-06] Markout is a diagnostic, not a reject.** The `MO1s > 0` rule does not predict net PnL. `arm0_control` read `-6.2 bps` and earned `+$86.38`. `mep_045` read `+8.0 bps` and lost `-$9.73` on `115w`. Inside one candidate the sign flips from `-78.6 bps` (`11w`) to `+55.4 bps` (`104w`). PR #160 removed the rule and added pre-registration Amendment 1. PR #168 dropped the markout slot from the filter ladder, so [strategy-verification-spec.md](docs/strategy-verification-spec.md) §5.1 reports markout as a diagnostic outside the five filters. No PnL, CI, tail, drawdown, latency, or sign-off requirement was removed.
 
-**[Verified Fact] Next gate:** the [Dec 07+ pre-registration](docs/experiments/track1-dec07-oos-prereg.md) requires `>= 300` untouched windows across `>= 3` UTC dates. Five gates bind: expectancy and CI, `100 ms` latency retention, tail and hygiene, Tier 2 readiness, and operator sign-off. Markout is reported only.
+**[Verified Fact] What the `769w` pool establishes:** `arm0_control` at `40 ms` earned `+$86.38` across `769` pristine windows on `9` UTC dates. The run used real recorded books, so the measurement is verified. The result supports a positive-expectancy claim for the `Nov 28 - Dec 06` regime (`2026-11-28..2026-12-06`). It supports no claim about a regime that has not traded yet.
+
+**[Observation] The selection correction is small:** one choice was fitted on this pool. `max_entry_price` was compared at `$0.65`, `$0.60`, and `$0.45` on the same `654w`. `$0.65` beat `$0.60` by `$7.06` at `40 ms`, and the arms track each other on most windows. The correction therefore sits near the top-two gap.
+
+**[Observation] Corrected mean:** estimated cost is `8-18%` of the mean, leaving about `+$0.09-$0.10` per window. This is an estimate, not a recorded measurement. The day-clustered lower bound stays above zero after it.
+
+**[Verified Fact] Tail-gate margin is `$0.11`:** the pre-registered tail gate is worst single window `>= -$12.50`. `arm0_control` at `40 ms` reads `-$12.39` on `769w`, so it clears by `$0.11`. A single window below `-$12.50` fails the gate. Recorded as risk, with no threshold change.
+
+**[Verified Fact] Why `Dec 07+` gates promotion:** two conditions bind. The pool holds `9` day-clusters, and the UTC day is the independent unit. The `100 ms` day `95%` CI is `[-$0.0078, +$0.2052]`, which contains zero. More windows inside the same `9` days fix neither condition. New UTC dates do.
+
+**[Verified Fact] Next gate:** the [Dec 07+ pre-registration](docs/experiments/track1-dec07-oos-prereg.md) requires `>= 300` windows across `>= 3` new UTC dates. Five gates bind: expectancy and CI, `100 ms` latency retention, tail and hygiene, Tier 2 readiness, and operator sign-off. Markout is reported only.
 
 ## 4. Forward-Testing Campaign Audit
 
