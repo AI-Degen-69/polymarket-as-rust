@@ -10,6 +10,8 @@ Weights are fixed in [../scripts/score_sweep.py](../scripts/score_sweep.py): A p
 2. Scores are normalised across the configs **inside** the run. Compare rank order and gaps, not absolute values, against the baseline.
 3. The `769`-window pool and the `226`-window baseline sample are disjoint. The overlap is `0` windows, checked in §4. If a later export backfills those captures, the rerun becomes a superset and stops being independent evidence.
 
+Full knob surface, with bounds and defaults: [sweep-param-reference.md](sweep-param-reference.md).
+
 ## 1. Confirm the sweep is done
 
 ```powershell
