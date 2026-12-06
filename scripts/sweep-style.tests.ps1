@@ -388,6 +388,13 @@ try {
         }
     }
 
+    # --- -IncludeForwardCampaign must assign the frozen set directly ---
+    # An if-expression that yields an empty collection unrolls to $null in PowerShell,
+    # so .Contains() threw before any replay started (fixed 2026-12-06).
+    Assert-True (-not ($scriptText -match '\$frozenForwardFiles\s*=\s*if\s*\(')) '$frozenForwardFiles is never assigned from an if-expression'
+    Assert-True ($scriptText -match 'if \(\$IncludeForwardCampaign\)\s*\{?
+\s*\$frozenForwardFiles\s*=') '$IncludeForwardCampaign assigns the frozen set directly'
+
     # --- Syntax check of sweep-params.ps1 --------------------------------
     $parseErrs = $null
     $parseTokens = $null
