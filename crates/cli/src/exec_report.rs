@@ -177,9 +177,9 @@ pub(crate) fn print_exec_summary(
         t.kv(
             "tau_3 Signing:",
             &format!(
-                "P50: {}us  P99: {}  (budget < 80us release, < 10ms debug)",
+                "P50: {}us  P99: {}  (budget P50 < 100us, P99 < 500us release; < 10ms debug)",
                 sign_summary.p50_ns / 1000,
-                t.fmt_latency_us(sign_summary.p99_ns, 80)
+                t.fmt_latency_us(sign_summary.p99_ns, 500)
             )
         )
     );

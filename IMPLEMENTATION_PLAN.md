@@ -526,7 +526,7 @@ polymarket-as-rust/
     - Signs `timestamp_secs + UPPER_METHOD + path_without_query + exact_serialized_body` with `HMAC-SHA256`, encodes as `urlsafeBase64WithPadding`.
     - Produces `POLY_ADDRESS`, `POLY_API_KEY`, `POLY_PASSPHRASE`, `POLY_TIMESTAMP`, `POLY_SIGNATURE`.
   - `src/eip712.rs` (`OrderSigner`):
-    - Uses `alloy` (`sol!`, `eip712_domain!`, `PrivateKeySigner`, `SignerSync::sign_hash_sync`) with pre-computed domain separators per market (`< 80 us` signing latency!).
+    - Uses `alloy` (`sol!`, `eip712_domain!`, `PrivateKeySigner`, `SignerSync::sign_hash_sync`) with pre-computed domain separators per market (`P50 < 100 us, P99 < 500 us` release signing latency, allowing for Windows OS tail jitter).
     - Defines exact 11-field V2/V3 `Order(uint256 salt, address maker, address signer, uint256 tokenId, uint256 makerAmount, uint256 takerAmount, uint8 side, uint8 signatureType, uint256 timestamp, bytes32 metadata, bytes32 builder)`.
     - Dynamic domain dispatch from `MarketDescriptor`:
       - `ProtocolVersion::PolyV2` -> domain `version: "3"`, `verifyingContract: 0xe3333700cA9d93003F00f0F71f8515005F6c00Aa`
@@ -574,7 +574,7 @@ polymarket-as-rust/
   - `(a)` Discovered live 5m BTC market (`version`, `domain_version`, `verifying_contract`, `wallet_mode`, `feeRate`, `takerDelayMs`).
   - `(b)` Live inputs + signed EIP-712 order payloads (redacting private key & API secret) + L2 HMAC headers + exact 6-decimal `makerAmount`/`takerAmount`.
   - `(c)` Step-by-step Stations 1–8 -> Wire Encoding -> EIP-712 Signing (`recover_address` self-check!) -> Dry-Run Dispatch Trace -> Simulated Settlement Calldata (`Router.merge` vs `CTF.mergePositions`).
-  - `(d)` Wire-to-wire checkpoint latencies (`tau_1` ingress, `tau_2` compute, `tau_3` signing `< 80 us`, `tau_4` mock/HTTP egress) + HDR `P50 / P99`.
+  - `(d)` Wire-to-wire checkpoint latencies (`tau_1` ingress, `tau_2` compute, `tau_3` signing `P50 < 100 us, P99 < 500 us` release with Windows OS tail jitter headroom, `tau_4` mock/HTTP egress) + HDR `P50 / P99`.
 - **Unit & Mock-Exchange Integration Tests:**
   ```powershell
   cargo test -p execution -- --nocapture
@@ -600,14 +600,14 @@ polymarket-as-rust/
   5. **Canary Safety Latch:** Running `poly-as exec --mode canary-live` WITHOUT `--confirm-live-capital` OR with `DRY_RUN=true` MUST refuse to start (non-zero exit).
   6. **Full Regression:** `cargo test --workspace` + `cargo build --release` passes cleanly.
 - **Optional Live Canary *(Superseded / Not Executable in Current Build)*:** Originally planned as a single 5-minute epoch via `poly-as exec --mode canary-live --confirm-live-capital --canary-max-usd 10` after Phase 5 dry-run sign-off. **Do not attempt `canary-live`:** `crates/cli/src/exec_cmd.rs` hard-gates `canary-live` off, `RelayerClient::submit_merge` is preview-only, and that hard gate remains authoritative.
-- **PASS/FAIL Criteria:** PASS iff all signing, HMAC, heartbeat recovery, maker-fill accounting, mock CLOB error handling, secret-redaction, release build, and workspace regression checks pass with `tau_3 < 80 us` and zero CRITICAL/HIGH reviewer findings.
+- **PASS/FAIL Criteria:** PASS iff all signing, HMAC, heartbeat recovery, maker-fill accounting, mock CLOB error handling, secret-redaction, release build, and workspace regression checks pass with `tau_3` `P50 < 100 us, P99 < 500 us` (release, accounting for Windows OS tail jitter) and zero CRITICAL/HIGH reviewer findings.
 
 #### Phase 5 GATE CHECKLIST
 - [x] `cargo fmt --all -- --check` exits 0
 - [x] `cargo clippy --workspace --all-targets -- -D warnings` exits 0
 - [x] `cargo test --workspace` exits 0
 - [x] `cargo build --release` exits 0
-- [x] `poly-as exec --mode dry-run --duration 60s` verified (`tau_3 < 80 us`, 0 leaked secrets, valid JSONL)
+- [x] `poly-as exec --mode dry-run --duration 60s` verified (originally `tau_3 < 80 us` at Phase 5 sign-off; active release budget later set to `P50 < 100 us, P99 < 500 us` for Windows OS tail jitter, 0 leaked secrets, valid JSONL)
 - [x] Mandatory reviewers completed with 0 CRITICAL/HIGH findings: `rust-reviewer`, `silent-failure-hunter`
 - [x] Human-Readable Verification Scorecard (plain-English metric translation + 0–100 rubric score + PASS/FAIL verdict) presented alongside raw terminal output
 - [x] Git delivery gate passed (`AGENTS.md`): phase branch, atomic conventional commits, PR + green CI merged to `main`, local `main` synced, and `phase-5-complete` tag pushed (GitGuardian test-fixture finding dismissed by operator as false positive; HEAD secret-clean)

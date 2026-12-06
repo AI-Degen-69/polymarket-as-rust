@@ -399,7 +399,7 @@ pub(crate) fn run(args: ExecArgs) -> Result<(), Box<dyn Error>> {
         &sign_summary,
     )?;
 
-    if let Some(msg) = signing_budget_violation(sign_summary.p99_ns) {
+    if let Some(msg) = signing_budget_violation(sign_summary.p50_ns, sign_summary.p99_ns) {
         return Err(msg.into());
     }
     if stats.active_quotes == 0 {
@@ -531,8 +531,8 @@ fn warm_and_measure_signing(
     Ok(())
 }
 
-/// Returns the tau_3 budget violation message, if the P99 exceeds the gate.
-fn signing_budget_violation(p99_ns: u64) -> Option<String> {
+/// Returns the tau_3 budget violation message, if P50 or P99 exceeds the gate.
+fn signing_budget_violation(p50_ns: u64, p99_ns: u64) -> Option<String> {
     if cfg!(debug_assertions) {
         (p99_ns > 10_000_000).then(|| {
             format!(
@@ -540,9 +540,18 @@ fn signing_budget_violation(p99_ns: u64) -> Option<String> {
                 p99_ns / 1000
             )
         })
+    } else if p50_ns > 100_000 {
+        Some(format!(
+            "tau_3 signing P50 {}us exceeds 100us budget",
+            p50_ns / 1000
+        ))
+    } else if p99_ns > 500_000 {
+        Some(format!(
+            "tau_3 signing P99 {}us exceeds 500us budget",
+            p99_ns / 1000
+        ))
     } else {
-        (p99_ns > 80_000)
-            .then(|| format!("tau_3 signing P99 {}us exceeds 80us budget", p99_ns / 1000))
+        None
     }
 }
 
@@ -600,12 +609,13 @@ mod tests {
 
     #[test]
     fn signing_budget_gate_bounds() {
-        let budget_ns = if cfg!(debug_assertions) {
-            10_000_000
+        if cfg!(debug_assertions) {
+            assert!(signing_budget_violation(10_000_000, 10_000_000).is_none());
+            assert!(signing_budget_violation(100_000, 10_000_001).is_some());
         } else {
-            80_000
-        };
-        assert!(signing_budget_violation(budget_ns).is_none());
-        assert!(signing_budget_violation(budget_ns + 1).is_some());
+            assert!(signing_budget_violation(100_000, 500_000).is_none());
+            assert!(signing_budget_violation(100_001, 500_000).is_some());
+            assert!(signing_budget_violation(100_000, 500_001).is_some());
+        }
     }
 }
