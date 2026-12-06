@@ -361,12 +361,21 @@
     }
   }
   function niceAxis(minV, maxV, targetTicks){
-    const span = Math.max(1e-9, maxV - minV);
+    if (maxV <= minV) {
+      const step = minV === 0 ? 0.5 : Math.pow(10, Math.floor(Math.log10(Math.abs(minV)))) || 1;
+      const y0 = minV === 0 ? -1 : Math.floor((minV - step) / step) * step;
+      const y1 = minV === 0 ? 1 : Math.ceil((maxV + step) / step) * step;
+      return { y0, y1, step };
+    }
+    const span = maxV - minV;
     const raw = span / (targetTicks || 4);
     const pow = Math.pow(10, Math.floor(Math.log10(raw)));
     const mults = [1, 2, 2.5, 5, 10];
     const step = (mults.find(m => m * pow >= raw) || 10) * pow;
-    return { y0: Math.floor(minV / step) * step, y1: Math.ceil(maxV / step) * step, step };
+    let y0 = Math.floor(minV / step) * step;
+    let y1 = Math.ceil(maxV / step) * step;
+    if (y1 <= y0) { y0 -= step; y1 += step; }
+    return { y0, y1, step };
   }
   function axisYNice(svg, box, b, fmt){
     const steps = Math.round((b.y1 - b.y0) / b.step);

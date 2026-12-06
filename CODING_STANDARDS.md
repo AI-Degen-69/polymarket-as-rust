@@ -49,6 +49,6 @@ Do not rely on standalone library constructors (`PricerConfig::from_gamma()`, `R
 
 All generated deep-dive HTML reports (both `scripts/exp_deep_dive_template.html` and custom multi-arm plateau deep dives) must follow three visual and statistical clarity rules:
 
-1. **Best/worst table and forest-plot highlighting:** Every comparable table must highlight the best (`better` / `best`) and worst (`bad` / `worst`) values per column, row, or logical group (e.g., `All` vs `Act`, `plateau` vs `split` vs `delta`) with accessible `.sr-only` labels. Flat or tied series remain unmarked. CI forest plots must highlight the best-performing row.
+1. **Best/worst table and forest-plot highlighting:** Every comparable table must highlight the best (`better` / `best`) and worst (`bad` / `worst`) values per column, row, or logical group (e.g., `All` vs `Act`, `plateau` vs `split` vs `delta`) with accessible `.sr-only` labels. Flat (all-equal) columns, single-value columns, and tied two-arm comparisons remain unmarked; in multi-row columns with spread, every row sharing the best or worst extreme is marked so no row is singled out at random. CI forest plots must highlight the best-performing row.
 2. **Marks legend:** Include a **"How to Read the Marks"** legend explaining the best, worst, and mixed/pending tones.
 3. **Zero-aligned signed axes:** Signed charts must snap Y-axis ticks to clean zero-aligned multiples (`niceAxis` / `niceBounds`) so `0` is always an exact tick (never an off-zero tick like `$1`), and draw an explicit bold zero baseline.
