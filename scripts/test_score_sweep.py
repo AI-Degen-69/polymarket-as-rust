@@ -49,3 +49,60 @@ def test_legacy_labels_still_parse(tmp_path: Path) -> None:
     assert run.net0 == 1.92
     assert [w.net for w in run.windows] == [1.92]
     assert run.windows[0].notional == 2.64
+
+
+def _uniform_configs(retains: list[float]) -> dict[int, scorer.ConfigRun]:
+    """Nine configs whose every sub-metric sits at the same level."""
+    keys = [k for dim in scorer.SUB_WEIGHTS.values() for k in dim]
+    configs: dict[int, scorer.ConfigRun] = {}
+    for i, retain in enumerate(retains, 1):
+        cfg = scorer.ConfigRun(
+            key=f"0.{60 + i}/105",
+            label=f"#{i}/9",
+            rank=i,
+            deployed=0.0,
+            net0=0.0,
+            net3=0.0,
+            roi0_pct=0.0,
+            is0=0.0,
+            oos0=0.0,
+            retain_pct=retain,
+            max_dd_pct=0.0,
+            drag_pct=0.0,
+            tail_pct=0.0,
+            neighbor_pct=0.0,
+        )
+        cfg.metrics = {k: 50.0 for k in keys}
+        cfg.metrics["retain_capped"] = retain
+        configs[i] = cfg
+    return configs
+
+
+def test_retention_cap_saturation_is_a_tie() -> None:
+    """Eight configs pinned to the 150 cap and one at 149 must tie.
+
+    Min-max over that one-point range gave the capped eight 100 and the lone
+    149 a 0. Worth 6 total points, it demoted 0.60/105 to second place on the
+    769-window sweep despite the highest Net0.
+    """
+    configs = _uniform_configs([149.0] + [150.0] * 8)
+    scorer.normalise(configs)
+    assert {c.scores["retain_capped"] for c in configs.values()} == {100.0}
+
+
+def test_real_spread_still_normalises() -> None:
+    configs = _uniform_configs([150.0] * 9)
+    for i, cfg in enumerate(configs.values()):
+        cfg.metrics["net0"] = 10.0 * i
+    scorer.normalise(configs)
+    assert [c.scores["net0"] for c in configs.values()] == [
+        0.0,
+        12.5,
+        25.0,
+        37.5,
+        50.0,
+        62.5,
+        75.0,
+        87.5,
+        100.0,
+    ]

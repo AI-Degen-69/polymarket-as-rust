@@ -87,6 +87,12 @@ SUB_WEIGHTS = {
 
 RETAIN_CAP_PCT = 150.0
 
+# A sub-metric whose spread is tiny relative to its level carries no signal.
+# Min-max turns rounding into a full 100-point swing: the retention cap pins
+# eight configs to exactly 150 while the ninth sits at 149, and that decided
+# the top rank of the 769-window sweep. Inside this band every config ties.
+TIE_BAND_PCT = 2.0
+
 # Sub-metrics whose raw value is already "higher is better". Everything else is
 # min-max normalised in reverse (report §2.2: lower-is-better risk metrics).
 HIGHER_IS_BETTER = {
@@ -426,14 +432,22 @@ def neighbour_means(configs: dict[int, ConfigRun]) -> None:
         cfg.metrics["neighbor_mean_net0"] = statistics.fmean(near) if near else cfg.net0
 
 
+def _is_tie(lo: float, hi: float) -> bool:
+    """True when the spread is too small, relative to the level, to score."""
+    if hi - lo < 1e-12:
+        return True
+    return (hi - lo) <= max(abs(lo), abs(hi)) * TIE_BAND_PCT / 100.0
+
+
 def normalise(configs: dict[int, ConfigRun]) -> None:
     keys = [k for dim in SUB_WEIGHTS.values() for k in dim]
     for key in keys:
         values = [cfg.metrics[key] for cfg in configs.values()]
         lo, hi = min(values), max(values)
+        tied = _is_tie(lo, hi)
         for cfg in configs.values():
             v = cfg.metrics[key]
-            if hi - lo < 1e-12:
+            if tied:
                 cfg.scores[key] = 100.0
             elif key in HIGHER_IS_BETTER:
                 cfg.scores[key] = 100.0 * (v - lo) / (hi - lo)

@@ -46,7 +46,7 @@ Weights, normalization bounds, and survival eligibility were fixed **before rank
 
 ### 2.2 Sub-Metric Weights and Normalization
 
-- **Normalization:** Min-Max scaling onto `[0, 100]` across the `9` candidates: `100 * (x - min) / (max - min)` for higher-is-better metrics, and `100 * (max - x) / (max - min)` for lower-is-better risk metrics (using negative average loss magnitude as higher-is-better for `AvgLossWin`).
+- **Normalization:** Min-Max scaling onto `[0, 100]` across the `9` candidates: `100 * (x - min) / (max - min)` for higher-is-better metrics, and `100 * (max - x) / (max - min)` for lower-is-better risk metrics (using negative average loss magnitude as higher-is-better for `AvgLossWin`). A sub-metric whose spread is below `2%` of its own level ties at `100` (`TIE_BAND_PCT`), so a capped or saturated metric cannot decide a rank.
 - **Retention Cap (`150%`):** `OOS/IS` window-normalized retention is capped at `150%` before scoring so weak In-Sample configs (`#5` at `307%`, `#2` at `289%`) do not earn artificial retention inflation.
 
 | Dimension | Exact Sub-Metrics & Intra-Dimension Weights |
