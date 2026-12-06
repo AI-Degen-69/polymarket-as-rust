@@ -47,7 +47,7 @@ impl DepositWalletConstants {
         Self::for_chain(POLYGON_CHAIN_ID)
     }
 
-    /// Builds constants for an arbitrary EVM chain id (NEX sandbox uses Amoy `80002`).
+    /// Builds constants for an arbitrary EVM chain id.
     #[must_use]
     pub fn for_chain(chain_id: u64) -> Self {
         Self {
@@ -113,7 +113,7 @@ impl MarketDomain {
 
     /// Builds the domain for a market on an explicit chain and exchange contract.
     ///
-    /// NEX sandbox uses this with Amoy (`80002`) and the onboarding-provided exchange.
+    /// Builds a domain for an explicit EVM chain id and exchange address.
     #[must_use]
     pub fn for_market_on_chain(
         market: &MarketDescriptor,
@@ -286,7 +286,7 @@ impl OrderSigner {
         self.wallet_mode
     }
 
-    /// Re-targets the signer at another EVM chain (NEX sandbox: Amoy `80002`).
+    /// Re-targets the signer at another EVM chain.
     ///
     /// Only affects `DepositWallet1271` domain constants; EOA order signatures
     /// derive their chain from the supplied `MarketDomain`.
@@ -440,7 +440,6 @@ mod tests {
     use super::*;
     use alloy::primitives::Signature;
     use core_types::money::{FeeSchedule, MicroUsdc, SharesMicro};
-    use core_types::sandbox::{NEX_AMOY_EXCHANGE, NEX_CHAIN_ID};
 
     fn random_address() -> Address {
         use rand::RngCore;
@@ -594,14 +593,15 @@ mod tests {
     }
 
     #[test]
-    fn test_amoy_sandbox_domain_uses_chain_80002() -> Result<(), Box<dyn std::error::Error>> {
-        let nex_exchange: Address = NEX_AMOY_EXCHANGE.parse()?;
+    fn test_custom_chain_domain_overrides_polygon() -> Result<(), Box<dyn std::error::Error>> {
+        const CUSTOM_CHAIN_ID: u64 = 31_337;
+        let custom_exchange: Address = "0x1111111111111111111111111111111111111111".parse()?;
         let market = dummy_market(ProtocolVersion::PolyV2, false);
-        let domain = MarketDomain::for_market_on_chain(&market, NEX_CHAIN_ID, nex_exchange);
-        assert_eq!(domain.chain_id(), NEX_CHAIN_ID);
-        assert_eq!(domain.exchange_address, nex_exchange);
+        let domain = MarketDomain::for_market_on_chain(&market, CUSTOM_CHAIN_ID, custom_exchange);
+        assert_eq!(domain.chain_id(), CUSTOM_CHAIN_ID);
+        assert_eq!(domain.exchange_address, custom_exchange);
 
-        let signer = OrderSigner::new_ephemeral(WalletMode::Eoa, None)?.for_chain(NEX_CHAIN_ID);
+        let signer = OrderSigner::new_ephemeral(WalletMode::Eoa, None)?.for_chain(CUSTOM_CHAIN_ID);
         let order = signer.build_order(7, "111", 50_000, 5_000_000, true, 1_785_000_000)?;
         let sig = signer.sign_order(&order, &domain)?;
         let recovered = signer.verify_signature(&order, &sig, &domain)?;

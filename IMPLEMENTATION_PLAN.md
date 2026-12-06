@@ -4,13 +4,13 @@
 
 **Goal:** Pure-Rust, terminal-first, zero-UI, zero-allocation-hot-path Avellaneda-Stoikov dual-bid market maker for Polymarket's 5-minute Bitcoin UP/DOWN binary prediction series, progressing from typed foundations through live feeds, quantitative math stations, FIFO paper simulation, risk/lifecycle actors, and Polymarket CLOB execution/settlement building blocks.
 
-**Architecture:** Modular 7-crate Cargo workspace (`core-types`, `feeds`, `math-engine`, `paper-sim`, `risk-lifecycle`, `execution`, `cli`) running a hybrid Tokio I/O + pinned OS-thread actor pipeline. Per-feed `rtrb` SPSC ringbuffers feed a pinned Pricing thread; Pricing publishes latest-wins conflated quotes (`ArcSwap`) to a pinned Risk thread; Risk sends non-blocking intents over bounded `tokio::sync::mpsc` to the Execution/Paper Tokio actor; Execution publishes lock-free `OrderRegistrySnapshot` updates back via `ArcSwap` to eliminate cyclic deadlocks. `execution::nex` adds live NEX Amoy sandbox support. The `poly-as` CLI prints human-readable telemetry to stdout and structured JSONL logs to `logs/`.
+**Architecture:** Modular 7-crate Cargo workspace (`core-types`, `feeds`, `math-engine`, `paper-sim`, `risk-lifecycle`, `execution`, `cli`) running a hybrid Tokio I/O + pinned OS-thread actor pipeline. Per-feed `rtrb` SPSC ringbuffers feed a pinned Pricing thread; Pricing publishes latest-wins conflated quotes (`ArcSwap`) to a pinned Risk thread; Risk sends non-blocking intents over bounded `tokio::sync::mpsc` to the Execution/Paper Tokio actor; Execution publishes lock-free `OrderRegistrySnapshot` updates back via `ArcSwap` to eliminate cyclic deadlocks. The `poly-as` CLI prints human-readable telemetry to stdout and structured JSONL logs to `logs/`.
 
 **Tech Stack:** Rust MSRV `1.89+` (`edition = "2024"`, target `x86_64-pc-windows-msvc`), `tokio`, `tokio-tungstenite` (`TCP_NODELAY`), `reqwest` (rustls), `rtrb`, `arc-swap`, `alloy` (`sol!`, `eip712_domain!`, `PrivateKeySigner`), `hmac`/`sha2`/`base64` (`URL_SAFE`), `hdrhistogram` (`7.5`), `secrecy`, `thiserror`, `clap`, `serde`/`serde_json`, `windows-sys` (`timeBeginPeriod`/`CreateWaitableTimerExW`), `wiremock`.
 
 ## Global Constraints
 
-1. **Pure-Rust Trading Runtime / Terminal-First:** The trading, replay, and simulation runtime (`poly-as`) is pure Rust with zero web UI or Python runtime dependency. Offline research analysis and sandbox key-generation helpers under `scripts/` may use PowerShell or Python.
+1. **Pure-Rust Trading Runtime / Terminal-First:** The trading, replay, and simulation runtime (`poly-as`) is pure Rust with zero web UI or Python runtime dependency. Offline research analysis helpers under `scripts/` may use PowerShell or Python.
 2. **Zero Hardcoded Secrets:** Never commit or embed private keys, API keys, secrets, passphrases, or relayer keys in source code or `Default` impls. Load strictly from `.env` / environment variables wrapped in `secrecy::SecretString`, and never print secrets to stdout or JSONL.
 3. **Zero Silent Failures & Zero Hot-Path Panics:** Workspace Cargo lints enforce `deny` on `clippy::unwrap_used`, `clippy::expect_used`, `clippy::panic`, `clippy::todo`, `clippy::unimplemented`, `clippy::indexing_slicing`, and `rust::unsafe_op_in_unsafe_fn` in non-test targets (`cfg_attr(test, allow(...))`). All fallbacks emit explicit typed flags and telemetry counters.
 4. **Fixed-Point Monetary Exactness:** All wire prices, order sizes, ticks, fees, and hysteresis thresholds use integer fixed-point newtypes (`MicroUsdc(u64)`, `SharesMicro(u64)`, `PriceTicks(u32)`). Floating-point (`f64`) is confined strictly to analytical math (Stations 1–5) and explicitly finite-checked before integer quantization.
@@ -22,7 +22,7 @@
 > **Current Implementation & Live-Execution Boundary:**
 > - **Strategy defaults:** Calibrated non-secret defaults live in [`DEFAULTS.json`](DEFAULTS.json) (embedded into `EngineConfig::default()`), superseding early Phase 0–5 placeholders (such as the initial `2`-tick spread floor).
 > - **Removed baseline twin:** `NaiveBaselineEngine` (null baseline comparison originally specified in Phase 3) was later removed from `paper-sim` (see [docs/strategy-verification-spec.md](docs/strategy-verification-spec.md) §3.1).
-> - **Mainnet execution boundary:** `poly-as exec --mode canary-live` is hard-gated off in `crates/cli/src/exec_cmd.rs`. `exec` dry-run runs against synthetic books with ephemeral keys, and `RelayerClient::submit_merge` (`crates/execution/src/settlement.rs`) currently posts a `"calldataPreview"` JSON payload rather than ABI-encoded signed relayer transactions. Live exchange connectivity testing currently targets the NEX Amoy sandbox (`crates/execution/src/nex.rs`).
+> - **Mainnet execution boundary:** `poly-as exec --mode canary-live` is hard-gated off in `crates/cli/src/exec_cmd.rs`. `exec` dry-run runs against synthetic books with ephemeral keys, and `RelayerClient::submit_merge` (`crates/execution/src/settlement.rs`) currently posts a `"calldataPreview"` JSON payload rather than ABI-encoded signed relayer transactions.
 
 ---
 
@@ -112,13 +112,13 @@ polymarket-as-rust/
 ├── data/                              # Gitignored local datasets
 ├── scripts/                           # PowerShell sweep/style checks & Python research/key helpers
 └── crates/
-    ├── core-types/                    # Phase 0: Fixed-point types, config, errors, clock, HDR, JSONL, sandbox profile
+    ├── core-types/                    # Phase 0: Fixed-point types, config, errors, clock, HDR, JSONL
     ├── feeds/                         # Phase 1: Gamma v1/v2 discovery, Binance/CLOB/PolyBolt WSS, rtrb
     ├── math-engine/                   # Phase 2: Zero-alloc Stations 1-6 + lead-lag + PipelineTrace
     ├── paper-sim/                     # Phase 3: FIFO queue-aware simulator, VWAP merge, SimTelemetry
     ├── risk-lifecycle/                # Phase 4: Stations 7-8, Tiers 1-4, 300s FSM, actor wiring
-    ├── execution/                     # Phase 5 + Post-Phase-5: EIP-712 V2/V3, L2 HMAC, REST/Heartbeats, /ws/user, Merge preview, NEX sandbox
-    └── cli/                           # Unified binary `poly-as` (`doctor`, `feeds`, `trace`, `lifecycle`, `sandbox`, `exec`)
+    ├── execution/                     # Phase 5: EIP-712 V2/V3, L2 HMAC, REST/Heartbeats, /ws/user, Merge preview
+    └── cli/                           # Unified binary `poly-as` (`doctor`, `feeds`, `trace`, `lifecycle`, `exec`)
 ```
 
 ---
@@ -517,7 +517,7 @@ polymarket-as-rust/
 
 ### Phase 5: Live Polymarket CLOB Execution, Signing, Heartbeats & Settlement (`execution`, `cli exec`)
 
-> **Phase 5 Boundary Note:** Phase 5 delivered unit- and mock-tested `execution` crate modules plus `poly-as exec --mode dry-run` signing/settlement previews. Mainnet `canary-live` dispatch remains hard-gated off in `crates/cli/src/exec_cmd.rs`, `exec` dry-run uses synthetic books and ephemeral keys, and `RelayerClient::submit_merge` posts a `"calldataPreview"` JSON payload rather than ABI-encoded signed relayer transactions. Live venue integration currently runs through the NEX Amoy sandbox (`crates/execution/src/nex.rs`).
+> **Phase 5 Boundary Note:** Phase 5 delivered unit- and mock-tested `execution` crate modules plus `poly-as exec --mode dry-run` signing/settlement previews. Mainnet `canary-live` dispatch remains hard-gated off in `crates/cli/src/exec_cmd.rs`, `exec` dry-run uses synthetic books and ephemeral keys, and `RelayerClient::submit_merge` posts a `"calldataPreview"` JSON payload rather than ABI-encoded signed relayer transactions.
 
 #### [5.1 DO]
 - Add `crates/execution/` to workspace:

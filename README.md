@@ -7,18 +7,18 @@ Pure-Rust, terminal-first Avellaneda-Stoikov dual-bid market maker for Polymarke
 | Scope | Status | Notes |
 | :--- | :--- | :--- |
 | Phases 0–5 | Complete — tagged `phase-0-complete` through `phase-5-complete` | Core types, live feeds, math engine, FIFO paper simulator, risk/lifecycle actors, and execution modules. |
-| Post-Phase-5 additions | Implemented on `main` | NEX Amoy sandbox (`poly-as sandbox`) and `DEFAULTS.json` calibration source. |
+| Post-Phase-5 additions | Implemented on `main` | `DEFAULTS.json` calibration source and forward-testing pipeline. |
 | Mainnet live execution | **Gated off / preview-only** | `poly-as exec --mode canary-live` is hard-gated off in `crates/cli/src/exec_cmd.rs`. `exec` dry-run uses synthetic books and ephemeral keys, and `RelayerClient::submit_merge` currently posts a `"calldataPreview"` payload rather than ABI-encoded signed relayer transactions. |
 
 ## Workspace Crates
 
-- `crates/core-types` — Fixed-point monetary types (`MicroUsdc`, `SharesMicro`), `DEFAULTS.json` / env / secret config, Windows high-resolution clock, NEX sandbox profile, and HDR/JSONL telemetry.
+- `crates/core-types` — Fixed-point monetary types (`MicroUsdc`, `SharesMicro`), `DEFAULTS.json` / env / secret config, Windows high-resolution clock, and HDR/JSONL telemetry.
 - `crates/feeds` — Gamma market discovery, Binance Spot, Polymarket CLOB, and PolyBolt WebSocket actors with lock-free `rtrb` rings.
 - `crates/math-engine` — Zero-allocation quantitative math engine (Stations 1–6) and Binance lead-lag signal.
 - `crates/paper-sim` — Event-driven FIFO queue-aware paper simulator, VWAP pair-merge ledger, and markout telemetry.
 - `crates/risk-lifecycle` — 4-tier cost-basis risk limits, continuous hysteresis, circuit breakers, and 300s epoch lifecycle.
-- `crates/execution` — EIP-712 order signing, L2 HMAC auth, CLOB REST/WS clients, heartbeats, settlement preview, and NEX Amoy sandbox integration.
-- `crates/cli` — Unified `poly-as` CLI binary (`doctor`, `feeds`, `trace`, `lifecycle`, `sandbox`, `exec`).
+- `crates/execution` — EIP-712 order signing, L2 HMAC auth, CLOB REST/WS clients, heartbeats, and settlement preview.
+- `crates/cli` — Unified `poly-as` CLI binary (`doctor`, `feeds`, `trace`, `lifecycle`, `exec`).
 
 ## Quick Start (PowerShell)
 
@@ -50,30 +50,6 @@ See [docs/README.md](docs/README.md) for the full documentation index and [docs/
 
 - Repository root [`DEFAULTS.json`](DEFAULTS.json) is the single source of truth for non-secret engine and simulation defaults (embedded into `EngineConfig::default()` at compile time).
 - `.env` and process environment variables override `DEFAULTS.json`; CLI flags override environment variables.
-
-## NEX Sandbox (Paper Venue)
-
-Sandbox runs use Polymarket's NEX preprod exchange on Polygon Amoy (`80002`) instead of any local simulator. Production hosts and keys are rejected by `SandboxProfile`.
-
-```powershell
-# Prove egress IP, pinned ingress, TCP 443, SNI/Host, and GET /health == 200
-cargo run -p cli --bin poly-as -- sandbox health
-
-# List sandbox markets (Gamma preprod edge headers; NEX CLOB fallback)
-cargo run -p cli --bin poly-as -- sandbox markets --limit 20
-
-# Read one outcome book
-cargo run -p cli --bin poly-as -- sandbox book --asset-id <TOKEN_ID>
-
-# Minimum-size post-only limit buy at one tick, read back, then cancel
-cargo run -p cli --bin poly-as -- sandbox validate --asset-id <TOKEN_ID> --confirm-sandbox-trade
-
-# Market + authenticated user feeds (10s PING, 60s staleness, snapshot rebuild)
-cargo run -p cli --bin poly-as -- sandbox feeds `
-  --up-asset-id <UP_ID> --dn-asset-id <DN_ID> --duration 30s --reconnect-after-secs 15
-```
-
-Both NEX hostnames must resolve to `51.24.102.79` (hosts file or resolver) and the trading egress must match `NEX_ALLOWLISTED_EGRESS_IP`; the gate fails closed otherwise. Every sandbox JSONL record carries `"origin": "sandbox"` and `"network": "nex-amoy-80002"` so Amoy test fills never enter production volatility, arrival-rate, or PnL estimates. See `.env.example` and [docs/nex-sandbox-runbook.md](docs/nex-sandbox-runbook.md) for sandbox configuration and activation steps.
 
 ## Safety Notes
 

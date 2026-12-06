@@ -195,9 +195,8 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
                                    │
                                    ▼
 ┌────────────────────────────────────────────────────────────────────────┐
-│ TIER 2: NEX Sandbox Live Validation [Implemented]                      │
-│ - Run `poly-as sandbox health|markets|book|validate|feeds`             │
-│   (`crates/execution/src/nex.rs` & `crates/cli/src/sandbox_cmd.rs`)    │
+│ TIER 2: Live Paper & Dry-Run Execution Verification [Implemented]      │
+│ - Run `poly-as lifecycle --source live` & `poly-as exec --mode dry-run`│
 │ - Verify EIP-712 signing, L2 HMAC, heartbeat timers, and order FSM     │
 └──────────────────────────────────┬─────────────────────────────────────┘
                                    │
@@ -223,6 +222,5 @@ Before opening a Pull Request that alters trading math, risk filters, or executi
   * `cargo test --workspace` (including `crates/paper-sim/tests/adversarial.rs`, `vectors.rs`, and `crates/math-engine/tests/zero_alloc.rs`).
 - [ ] Offline sweep verified with `scripts/sweep-params.ps1 -QueueDecay conservative` (and 70/30 OOS split once enabled).
 - [ ] Candidate strategy outperforms Twin 1 once reinstated (`AlphaEdge > 0`; see §3.1) and passes the **Six Filtering Checks** (Zero-Edge + Conservative Queue, Drawdown/WinCap/Expiry Drag, OOS Retention, Sample Size, Plateau Stability, `MO1s > 0`). Report Filter 3 honestly as `[Planned]` and do not describe a sample under `400` accepted windows as `APPROVED`. Filter 4 counts windows, never fills.
-- [ ] For execution or lifecycle changes, validated order lifecycle against NEX Sandbox:
-  * `cargo run -p cli --bin poly-as -- sandbox health`
-  * `cargo run -p cli --bin poly-as -- sandbox validate --asset-id <id> --confirm-sandbox-trade`
+- [ ] For execution or lifecycle changes, validated order signing and dry-run execution:
+  * `cargo run -p cli --bin poly-as -- exec --mode dry-run`

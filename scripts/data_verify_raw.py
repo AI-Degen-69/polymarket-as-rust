@@ -34,9 +34,7 @@ SENSITIVE_ENV_PREFIXES = (
     "CLOB_",
     "RELAYER_",
     "CHAINLINK_",
-    "NEX_",
     "GAMMA_",
-    "AMOY_",
     "PMDATA_",
 )
 

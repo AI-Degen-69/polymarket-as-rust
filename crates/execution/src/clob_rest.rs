@@ -248,7 +248,7 @@ impl ClobRestClient {
         })
     }
 
-    /// Creates a client reusing a pre-configured `reqwest::Client` (e.g. pinned NEX ingress DNS).
+    /// Creates a client reusing a pre-configured `reqwest::Client`.
     #[must_use]
     pub fn with_http_client(
         base_url: impl Into<String>,

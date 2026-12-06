@@ -41,16 +41,6 @@ pub(crate) fn default_feature_log_path_at(feature: &str, now: SystemTime) -> Pat
     PathBuf::from(format!("logs/{feature}/{stamp}.jsonl"))
 }
 
-/// Build the default sandbox JSONL path `logs/sandbox/<DD-MM_HH-MM-SSZ>_<action>.jsonl`.
-pub(crate) fn default_sandbox_log_path(action: &str) -> PathBuf {
-    default_sandbox_log_path_at(action, SystemTime::now())
-}
-
-pub(crate) fn default_sandbox_log_path_at(action: &str, now: SystemTime) -> PathBuf {
-    let stamp = format_utc_stamp(now);
-    PathBuf::from(format!("logs/sandbox/{stamp}_{action}.jsonl"))
-}
-
 /// Format a duration cleanly for capture filenames (e.g., `20s`, `5m`, `1h`, `1m30s`, `500ms`).
 pub(crate) fn format_duration_compact(d: Duration) -> String {
     if d.as_secs() == 0 && d.subsec_millis() > 0 {
@@ -284,17 +274,6 @@ mod tests {
 
         let path = default_feature_log_path_at("lifecycle", sys);
         assert_eq!(path, PathBuf::from("logs/lifecycle/22-11_11-00-00Z.jsonl"));
-
-        let sandbox_health = default_sandbox_log_path_at("health", sys);
-        assert_eq!(
-            sandbox_health,
-            PathBuf::from("logs/sandbox/22-11_11-00-00Z_health.jsonl")
-        );
-        let sandbox_feeds = default_sandbox_log_path_at("feeds", sys);
-        assert_eq!(
-            sandbox_feeds,
-            PathBuf::from("logs/sandbox/22-11_11-00-00Z_feeds.jsonl")
-        );
     }
 
     #[test]
