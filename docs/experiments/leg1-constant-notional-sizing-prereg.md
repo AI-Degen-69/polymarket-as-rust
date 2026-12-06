@@ -3,7 +3,8 @@
 **Status:** Completed — protocol stage 1 `NO_GO` (`0/2` arms passed all 5 gates; closed via verified local sweep `20261203_192735Z_leg1-cap-sweep`). Protocol stage 2 (`Dec 01–02`) was **not** executed. `DEFAULTS.json` is unchanged.
 **Lineage:** Successor family to [dust-tolerance-and-leg1-cap-ablation.md](dust-tolerance-and-leg1-cap-ablation.md) (PR #139, merge commit `65c47f3`).
 **Flag under test:** `--exp-leg1-max-notional-micro` (replay-only, added by PR #139).
-**Baseline:** `cand_b_admit_cancel` (`--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel`) — the control arm.
+**Baseline:** `cand_b_admit_cancel` (`--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel`) — the control arm.  
+**Identity:** `cap_10usd` = `arm_a_cap_10usd` and `cap_12usd` = `arm_b_cap_12usd`. The control arm is `arm0_control` = `cand_b_admit_cancel` = `Config #6/9` @ `$0.65`.
 
 > **Labels:** **[Verified Fact]** checked against repository code or a recorded run. **[Hypothesis]** a claim this experiment tests. **[Recommendation]** a pre-registered instruction.
 

@@ -3,7 +3,8 @@
 **Status:** Completed — protocol stage 1 `NO_GO` (`0/3` arms passed all 5 gates; protocol stage 2 OOS & Holdout untouched; `DEFAULTS.json` unchanged).  
 **Baseline:** `cand_b_admit_cancel` (`--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel`) — the control arm.  
 **Visual Explainer:** [dust-tolerance-and-leg1-cap-experiment.html](../explanations/dust-tolerance-and-leg1-cap-experiment.html)  
-**Visual Results Report:** [dust-tolerance-and-leg1-cap-results.html](../explanations/dust-tolerance-and-leg1-cap-results.html)
+**Visual Results Report:** [dust-tolerance-and-leg1-cap-results.html](../explanations/dust-tolerance-and-leg1-cap-results.html)  
+**Identity:** `arm0_control` = `cand_b_admit_cancel` = `Config #6/9` @ `$0.65`, the control arm of every family in this directory. `arm_b_cap_8usd` returns as the `$8` arm of [leg1-constant-notional-sizing-prereg.md](leg1-constant-notional-sizing-prereg.md).
 
 ---
 
