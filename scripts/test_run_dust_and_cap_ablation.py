@@ -16,7 +16,16 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import run_dust_and_cap_ablation as mod
 
-TRACK1_PREREG_DOC = mod.REPO_ROOT / "docs" / "experiments" / "track1-dec07-oos-prereg.md"
+DOCS_EXPERIMENTS = mod.REPO_ROOT / "docs" / "experiments"
+TRACK1_PREREG_DOC = DOCS_EXPERIMENTS / "track1-dec07-oos-prereg.md"
+
+
+def _flag_tokens_in_line(line: str) -> tuple[str, ...]:
+    """Flatten every backticked command-line flag chunk on one document line."""
+    tokens: list[str] = []
+    for chunk in re.findall(r"`(--[^`]*)`", line):
+        tokens.extend(chunk.split())
+    return tuple(tokens)
 
 
 def _prereg_arm_and_flag_tokens() -> tuple[str, tuple[str, ...]]:
@@ -26,10 +35,7 @@ def _prereg_arm_and_flag_tokens() -> tuple[str, tuple[str, ...]]:
     assert line is not None, f"no 'Selected Survivor' line in {TRACK1_PREREG_DOC.name}"
     arm_match = re.search(r"Selected Survivor \(`([A-Za-z0-9_.-]+)`\)", line)
     assert arm_match is not None, f"no arm name in pre-registration line: {line!r}"
-    tokens: list[str] = []
-    for chunk in re.findall(r"`(--exp-[^`]*)`", line):
-        tokens.extend(chunk.split())
-    return arm_match.group(1), tuple(tokens)
+    return arm_match.group(1), _flag_tokens_in_line(line)
 
 
 def _flag_pairs(tokens: tuple[str, ...]) -> dict[str, str]:
@@ -88,6 +94,42 @@ def test_track1_prereg_flags_match_control_arm() -> None:
     )
     assert arm_tokens == mod.CONTROL_FLAGS, (
         f"ARMS[{arm!r}] no longer equals CONTROL_FLAGS"
+    )
+
+
+# Every hand-copied copy of the control flag string in a frozen pre-registration.
+# Each entry: (document, line marker, flags appended to CONTROL_FLAGS on that line).
+_CONTROL_FLAG_COPIES = (
+    ("dust-tolerance-and-leg1-cap-ablation.md", "**Baseline:**", ()),
+    ("dust-tolerance-and-leg1-cap-ablation.md", "Extra CLI Flags", ()),
+    ("leg1-constant-notional-sizing-prereg.md", "**Baseline:**", ()),
+    ("mep045-track1-oos-prereg.md", "**Control Benchmark", ()),
+    (
+        "mep045-track1-oos-prereg.md",
+        "**Frozen Candidate",
+        ("--max-entry-price", "0.45"),
+    ),
+)
+
+
+@pytest.mark.parametrize(("doc_name", "marker", "extras"), _CONTROL_FLAG_COPIES)
+def test_prereg_control_flag_copies_match_control_flags(
+    doc_name: str, marker: str, extras: tuple[str, ...]
+) -> None:
+    doc = DOCS_EXPERIMENTS / doc_name
+    line = next(
+        (ln for ln in doc.read_text(encoding="utf-8").splitlines() if marker in ln), None
+    )
+    assert line is not None, f"no {marker!r} line in docs/experiments/{doc_name}"
+    doc_tokens = _flag_tokens_in_line(line)
+    expected = mod.CONTROL_FLAGS + tuple(extras)
+    assert _flag_pairs(doc_tokens) == _flag_pairs(expected), (
+        f"docs/experiments/{doc_name} drifted from CONTROL_FLAGS: "
+        f"doc={_flag_pairs(doc_tokens)} script={_flag_pairs(expected)}"
+    )
+    assert len(doc_tokens) == len(expected), (
+        f"duplicate or missing flag tokens in docs/experiments/{doc_name}: "
+        f"doc={doc_tokens} script={expected}"
     )
 
 
