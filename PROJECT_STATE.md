@@ -1,9 +1,9 @@
 # Project State
 
-- **Last verified repository state:** `2026-12-04T03:07Z`. The repository facts below were checked against `origin/main` at `e948d86`, the merge commit of PR #143.
+- **Last verified repository state:** `2026-12-06T17:35Z`. The repository facts below were checked against `origin/main` at `1611c8b`, the merge commit of PR #160.
 - **Operational audit snapshot:** `2026-12-02T14:55Z` (from `windows_paired.json` modification time) for campaign counters. No active `poly-as.exe` or replay process was running.
 - **Status volatility:** Repository facts are checked at the stated commit. Process and campaign counts are point-in-time observations and can change.
-- **Scope of these facts:** Repository facts below were checked on `main` after the merge of PR #143. Later documentation-only merges advance `main` without changing them.
+- **Scope of these facts:** Repository facts below were checked on `main` after the merge of PR #160. Later documentation-only merges advance `main` without changing them.
 
 > **Epistemic labels:** **[Verified Fact]** checked against repository state; **[Audit Snapshot]** point-in-time operational observation; **[Hypothesis]** candidate claim under test; **[Recommendation]** prioritized next action.
 
@@ -24,7 +24,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 ### Current main
 
-- **[Verified Fact] HEAD:** `main` matches `origin/main` at `e948d86`, the merge commit of PR #143. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. Untracked files in the primary checkout: none. The 2026-12-04 closeout committed the Nov forensic audit explainer and the paper-fill preview captures, and excluded the local `temp/` scratch directory and the `topology-snapshot.*` diagnostics.
+- **[Verified Fact] HEAD:** `main` matches `origin/main` at `1611c8b`, the merge commit of PR #160. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. Untracked files in the primary checkout: none. The 2026-12-04 closeout committed the Nov forensic audit explainer and the paper-fill preview captures, and excluded the local `temp/` scratch directory and the `topology-snapshot.*` diagnostics.
 - **[Verified Fact] PRs merged after #82:**
   - **#83:** Added this project-state entry point, separating verified repository facts from dated operations.
   - **#84:** Set live terminal output as the default for lengthy replays and tests.
@@ -66,6 +66,11 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - **#140:** Pre-registered the constant-notional leg-1 sizing experiment.
   - **#141:** Wired the `stage1-notional-cap` arms into the ablation runner.
   - **#142:** Closed out the leg-1 cap ablation pipeline residue and excluded local scratch paths.
+  - **#156:** Enforced best and worst table highlights and zero-aligned axes in the forward deep-dive report.
+  - **#157:** Removed the NEX Amoy sandbox code, docs, and references. Tier 2 live paper plus `exec --mode dry-run` is now the only pre-live verification path.
+  - **#158:** Pre-registered the Track 1 frozen `mep_045` OOS run, recorded the `115w` `INTERIM_WATCH` checkpoint, then closed `mep_045` as `NO_GO` and aligned the Tier 2 gate with #157.
+  - **#159:** Recorded the `769w` latency stress and pre-registered the `Dec 07+` untouched OOS validation.
+  - **#160:** Synced the strategy verification spec with `main` and made markout a diagnostic instead of an `MO1s > 0` reject.
 - **[Verified Fact]** Core phases 0–5 and historical data tooling are implemented. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and [docs/README.md](docs/README.md).
 
 ### Current operational worktrees
@@ -141,6 +146,27 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 **[Decision — 2026-12-05]:** Closed as **`NO_GO`** for default promotion. Both arms failed the pre-committed `Dev-21` Maker Pair-Merge Gain retention bar (`79.6%` and `91.3%` < `95%`, net `-$6.61` and `-$2.43`) and also degraded `Nov 28–30` (`-$2.70` / `85.9%` and `-$1.45` / `88.2%`). Headline `654w` gains (`+$10.72` / `+$14.10`) concentrated in `Dec 01–02` (`+$13.09` / `+$11.82`) and only bypassed `2 / 6` underwater `UW6` entries (`1796106900`, `1796005800`). Replay-only `--exp-entry-toxic-usd-flow-micro` remains available for reproducibility; `DEFAULTS.json` is untouched.
 
+### Track 1 Candidate Status and Markout Decision
+
+**[Observation — 2026-12-06] The label `Track 1` now has a definition.** [GLOSSARY.md](GLOSSARY.md) records it as the `cand_b_admit_cancel` entry-gate line tested at three Leg-1 caps (`$0.45`, `$0.60`, `$0.65`), with only `max_entry_price` varied. The `Dec 07+` promotion contract is its closing condition. No Track 2 or Track 3 exists. PR #169 wrote that definition.
+
+**[Verified Fact] Surviving candidate:** `arm0_control` runs `--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel` at the `DEFAULTS.json` `max_entry_price = 0.65` with `QueueDecay = conservative`. `DEFAULTS.json` is unchanged.
+
+**[Verified Fact — 2026-12-06] `769w` latency stress** (`20261206_lat-stress-769w`, `769` pristine windows across `9` UTC dates, `0` reconciliation diffs):
+
+| Cell | Net PnL | Retention vs `40 ms` | Day 95% CI (`$/w`) | `MO1s` |
+| :--- | ---: | ---: | :--- | ---: |
+| `arm0_control` `40 ms` | `+$86.38` | `100.0%` | `[+$0.0220, +$0.1997]` | `-6.2 bps` |
+| `arm0_control` `100 ms` | `+$64.77` | `75.0%` | `[-$0.0078, +$0.2052]` | `-4.2 bps` |
+| `arm0_control` `250 ms` | `-$20.67` | `-23.9%` | `[-$0.1615, +$0.1319]` | `-24.6 bps` |
+| `mep_060` `100 ms` (challenger) | `+$43.59` | `55.0%` | `[-$0.0361, +$0.1752]` | `+1.0 bps` |
+
+**[Decision] Track 1 pivot:** `mep_045` (Leg-1 cap `$0.45`) closed `NO_GO`. It trailed `arm0_control` by `-$55.35` across `733` non-discovery windows in `3` of `3` periods (`Dev-21` `-$15.82`, `Dec 01–05` `-$24.12`, `Dec 05–06` `-$15.41`). The `$0.45` cap starved the `$0.46–$0.60` pair-merge engine while still taking stranded losses. See [mep045-track1-oos-prereg.md](docs/experiments/mep045-track1-oos-prereg.md) §5.
+
+**[Decision — 2026-12-06] Markout is a diagnostic, not a reject.** The `MO1s > 0` rule does not predict net PnL. `arm0_control` read `-6.2 bps` and earned `+$86.38`. `mep_045` read `+8.0 bps` and lost `-$9.73` on `115w`. Inside one candidate the sign flips from `-78.6 bps` (`11w`) to `+55.4 bps` (`104w`). PR #160 removed the rule and added pre-registration Amendment 1. PR #168 dropped the markout slot from the filter ladder, so [strategy-verification-spec.md](docs/strategy-verification-spec.md) §5.1 reports markout as a diagnostic outside the five filters. No PnL, CI, tail, drawdown, latency, or sign-off requirement was removed.
+
+**[Verified Fact] Next gate:** the [Dec 07+ pre-registration](docs/experiments/track1-dec07-oos-prereg.md) requires `>= 300` untouched windows across `>= 3` UTC dates. Five gates bind: expectancy and CI, `100 ms` latency retention, tail and hygiene, Tier 2 readiness, and operator sign-off. Markout is reported only.
+
 ## 4. Forward-Testing Campaign Audit
 
 **[Audit Snapshot — 2026-12-02T14:55Z]** The current campaign is `fwd-20261128-cand_b_v1`, in the separate worktree `forward-campaign/fwd-20261128-cand-b-v1` on branch `forward-campaign/fwd-20261128-cand-b-v1` (`d8fb14b`). The campaign identity records engine commit `7059363ae2a93f64cda376ee3a1dbbafd736e68a`, clean at capture, and frozen candidate settings.
@@ -199,3 +225,5 @@ PR #85 merged forward-testing telemetry and manifests into `main`. That telemetr
 1. **Honor the `400`-window `UNDETERMINED` decision rule:** Per [forward-testing-400-window-decision-rule.md](docs/forward-testing-400-window-decision-rule.md), do not promote and do not retire `cand_b_admit_cancel` on `512` windows (`+0.5842%` mean, `13.5791%` sd, day CI95 `[-0.4763%, +1.1482%]`, `n = 708` for `+/-1%`). The sample is above the `400`-to-`500` band and below the `7`-date target. The owner must decide the window-count question. Do not recommend more forward collection as a default.
 2. **Keep parameters frozen and Holdout sealed:** Do not tune parameters on forward data or unlock Holdout `#22` and `#24–#26` without a formal unlock manifest and inspection ledger.
 3. **Owner decision — next research on pre-fill entry toxicity:** The `6` immediately underwater Leg-1 entries (`1796191500`, `1796106900`, `1796167500`, `1796010900`, `1796177100`, `1796005800`, `-$21.80`) are forward-campaign windows (30 Nov – 2 Dec), not Development windows. Post-fill profitable-cross hedging (`NO_GO`, Issue #148) and pre-fill USD adverse flow (`NO_GO`, `--exp-entry-toxic-usd-flow-micro`) are both closed, leaving `mep045_base` / `cand_b_admit_cancel` unchanged. Do not design an entry gate from `Dec 01–02` forward windows; any future candidate must pass `Dev-21` first or be pre-registered for fresh forward data.
+4. **Run the pre-registered `Dec 07+` OOS before new candidate work:** The Track 1 contract needs `>= 300` untouched windows across `>= 3` UTC dates on frozen `arm0_control`. Do not tune on `Dec 07+` data. Do not lift the `canary-live` latch without the five binding gates and operator sign-off. See [track1-dec07-oos-prereg.md](docs/experiments/track1-dec07-oos-prereg.md).
+5. **Define `Track 1`, or stop using the label:** No repository document defines it, and three documents depend on it. A one-line entry in [docs/README.md](docs/README.md) removes the ambiguity.
