@@ -41,6 +41,7 @@ python scripts/score_sweep.py logs/sweeps/<run-dir> --json logs/sweeps/<run-dir>
 - Exit `0`: scored. Any other exit: read the message and stop.
 - `missing <sweep>/summary.txt` means the wrong directory.
 - `integrity failure: <config>: capture nets sum to $X, summary says $Y` means a partial or mixed run. Rescore nothing. Inspect the run.
+- `integrity failure: <config>: capture nets sum to $0.00` means the log labels moved under the scorer. Current logs print `EPOCH ROLLOVER   |` with padding and `Net P&L (no reb)`. Older logs print `Net (0% reb)` and `Notional $`. `scripts/score_sweep.py` accepts both wordings. Any other mismatch means a partial or mixed run.
 
 Read the table top to bottom. Columns are `Rk`, `Config`, `(px/cut)`, `A`, `B`, `C`, `D`, `Weighted`, `Equal`, `Net0`. Rows are sorted by `Weighted`.
 
@@ -96,7 +97,7 @@ Any row that changes the promoted baseline is a strategy decision. Report it. Do
 
 ## 7. Record the result
 
-Write the scored table and the seven readings into `PROJECT_STATE.md` §5 as an observation, with the run directory name and the `score.json` path. Link the run directory, not the whole `logs/` tree.
+Write the scored table and the seven readings into `PROJECT_STATE.md` §3 under *Provisional baseline and frozen candidate* as an observation, with the run directory name and the `score.json` path. Link the run directory, not the whole `logs/` tree.
 
 ## Limits
 

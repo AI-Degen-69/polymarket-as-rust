@@ -94,6 +94,32 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 Arm parentage and every alias are in [docs/arm-lineage.md](docs/arm-lineage.md).
 
 **[Verified Fact]** [DEFAULTS.json](DEFAULTS.json) defines Config #6 as the provisional research baseline, not a production-validated strategy. On the development corpus it showed pair-merge gains offset by directional settlement losses and remains below the 400-window survival threshold. See [sweep-results-investigation.md](docs/sweep-results-investigation.md) and [merge-edge-retention-feasibility.md](docs/merge-edge-retention-feasibility.md). To rescore a finished `9`-config sweep against this baseline, follow [boundary-sweep-rerun-runbook.md](docs/boundary-sweep-rerun-runbook.md).
+**[Observation — scored `2026-12-06`] Boundary sweep rerun on the `769`-window pool.** Run directory `logs/sweeps/06-12_21-49-46Z_9runs_769caps-769w`, scored with [scripts/score_sweep.py](scripts/score_sweep.py) into `score.json` beside it. The grid matches the published run. The pool shares `0` windows with the `226`-window baseline. Scores normalise inside the run, so read rank and gaps, not absolute values.
+
+| Config | Rk | A | B | C | D | Weighted | Net0 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `0.65/105` | 1 | 81.6 | 71.5 | 35.9 | 71.1 | 65.0 | `+$91.99` |
+| `0.60/105` | 2 | 100.0 | 6.0 | 97.4 | 63.3 | 63.8 | `+$93.70` |
+| `0.70/105` | 3 | 49.9 | 81.7 | 25.9 | 54.4 | 54.3 | `+$84.23` |
+| `0.70/120` | 4 | 33.4 | 93.1 | 11.1 | 70.7 | 53.2 | `+$83.26` |
+| `0.65/120` | 5 | 48.0 | 77.0 | 18.9 | 60.3 | 51.9 | `+$86.63` |
+| `0.65/90` | 6 | 32.6 | 74.5 | 37.0 | 39.2 | 47.6 | `+$69.98` |
+| `0.60/120` | 7 | 53.4 | 26.8 | 60.4 | 47.2 | 45.9 | `+$84.92` |
+| `0.60/90` | 8 | 22.3 | 46.7 | 78.0 | 20.5 | 43.2 | `+$63.31` |
+| `0.70/90` | 9 | 6.6 | 84.2 | 24.2 | 25.6 | 38.1 | `+$64.69` |
+
+Readings in runbook order:
+
+1. **Rank order moved.** The `105` cutoff takes the top three. The published top three were all `120`.
+2. **Winner changed.** `0.65/120` fell to `Rk 5` at `51.9`. It does not win the wider sample.
+3. **Weighted margin.** `0.65/120` minus `0.60/120` is `+5.95`. Both sit below `Rk 4`, so this margin compares two mid-table configs.
+4. **Dimension B keeps its direction.** `0.65/120` `77.0` beats `0.65/105` `71.5`, and `0.60/120` drops to `26.8`. Out-of-sample net favours the wider cutoff.
+5. **Dimension D and A favour `105`.** `0.65/105` leads `0.65/120` by `10.7` on D and `33.6` on A. It earns `+$5.36` more with `$811` less deployed capital.
+6. **Dimension A within `120`.** `0.60/120` still leads `0.65/120` on A, `53.4` against `48.0`, as in the published run.
+7. **Sample power.** `769` windows, `0` configs `UNDERPOWERED`. Fills are `1,931` at `0.65/105`, `2,217` at `0.65/120`, and `2,004` at `0.60/120`, all above the `400` bar.
+
+**[Decision — escalate, no default change]** The entry-cutoff preference inverted at every price, so this is a strategy decision, not scorer noise. [DEFAULTS.json](DEFAULTS.json) is unchanged. `0` of `9` configs pass the survival gates, and every one still fails G4 max drawdown. The owner decides the cutoff question before any promotion. Two limits bound the reading. The pool spans `9` UTC day-clusters, so it is regime evidence, not a `Dec 07+` out-of-sample test. A focused `3`-config run at cutoff `105` (`logs/sweeps/06-12_22-48-16Z_3runs_769caps-769w`) ranks `0.60/105` above `0.55/105` and `0.50/105`. It answers a different grid question and stays outside this score.
+
 
 **[Verified Fact]** The frozen candidate `cand_b_admit_cancel` adds a replay-only flat first-leg gate: spread at least `30,000` micro-USDC, trailing 5-second signed Polymarket Sell-minus-Buy flow above zero, and flat inventory. When active, it blocks new first-leg quotes and cancels resting first-leg quotes. Defaults and calibration are unchanged.
 
