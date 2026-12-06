@@ -36,3 +36,24 @@ Today's `115` untouched windows span `2` UTC dates (`11w` + `104w`), so day-clus
 - **`INTERIM_ON_TRACK`:** Net PnL `> $0`, ROI `> 0%`, `MO1s > 0 bps`, `$0` fees, `0` failed flattens, `0` reconciliation diff, worst window `>= -$8.00` → continue collecting pristine captures toward `300–400w` (`>= 3` UTC dates) and run latency-jitter + NEX Sandbox in parallel.
 - **`INTERIM_WATCH`:** Execution hygiene passes (`$0` fees, `0` failed flattens, `0` recon diff), but Net PnL `<= $0` or `MO1s <= 0 bps` on `115w` → do **not** tune parameters; continue collecting to `>= 300w` before deciding.
 - **`EARLY_ABORT`:** Hard execution/accounting failure (non-zero fees, failed flatten, or reconciliation mismatch) → halt and investigate engine bug.
+
+---
+
+## 4. Checkpoint #1 (`115w` Interim OOS Results)
+
+- **[Verified Fact] Pre-registration commit SHA:** `cb36cd8d326515da6fa5224e91f032c0879642de` (committed before running any `115w` OOS replay).
+- **[Verified Fact] Run ID & Output:** `20261206_oos-115w` (`115 / 115` complete windows, `0` overlap with `654w` seen set, `0` reconciliation diffs).
+- **[Verified Fact] Interim Classification:** **`INTERIM_WATCH`** (execution hygiene passed, but `mep_045` Net PnL `<= $0` on `115w` across `2` UTC dates).
+
+| Arm | Windows | Net PnL | Mean / w | `t-stat` | ROI | Window 95% CI (`$/w`) | `P(>0)` | `MO1s` | Worst Win | Fees |
+| :--- | ---: | ---: | ---: | ---: | ---: | :--- | ---: | ---: | ---: | ---: |
+| `mep_045` (`$0.45`) | `115` | `-$9.73` | `-$0.0846` | `-1.24` | `-9.18%` | `[-$0.2320, +$0.0290]` | `9.5%` | `+8.0 bps` | `-$5.32` | `$0.00` |
+| `arm0_control` (`$0.65`) | `115` | `+$5.68` | `+$0.0494` | `0.50` | `+2.06%` | `[-$0.1496, +$0.2445]` | `69.9%` | `+47.4 bps` | `-$6.07` | `$0.0081` (`1` flatten) |
+
+### Per-Date Breakdown
+- **`2026-12-05` tail (`11w`):** `mep_045` `$0.00` (inactive), `arm0_control` `+$1.11` (`MO1s = -78.6 bps`).
+- **`2026-12-06` (`104w`):** `mep_045` `-$9.73` (`t = -1.24`, `MO1s = +8.0 bps`), `arm0_control` `+$4.58` (`t = 0.40`, `MO1s = +55.4 bps`).
+
+### Next Track 1 Milestone
+- **Remaining OOS needed:** Collect **`>= 185–285` more untouched pristine windows** across **`>= 1` additional UTC date** (`>= 3` total) to reach the `300–400w` decision bar without tuning parameters.
+- **Parallel engineering checks:** Run `100–250 ms` latency-jitter replay stress (`Twin 2`) and Tier 2 NEX Sandbox validation (`Amoy 80002`).
