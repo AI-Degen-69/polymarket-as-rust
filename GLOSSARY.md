@@ -26,7 +26,8 @@ Six ordinal ladders run through this project. Each has its own name. Never write
 | **Protocol stage** | Phase of an experiment protocol. Stage 1 explores and selects, stage 2 runs one shot on untouched data. | `docs/experiments/*.md` §3 | A verification stage. A protocol stage belongs to one pre-registration. |
 | **Protocol gate** | One binding promotion rule in a pre-registration. The current contracts carry five. | `docs/experiments/*.md` §2, §6.1 | A survival gate. A protocol gate promotes, a survival gate measures. |
 | **Verification stage** | One of five steps in the testing sequence of the verification spec. | [strategy-verification-spec.md](docs/strategy-verification-spec.md) | A protocol stage. The spec's stage 1 is a code check, not arm selection. |
-| **Verification filter** | One of six promotion checks, 1–6, run by the sweep runner. | [strategy-verification-spec.md](docs/strategy-verification-spec.md) §5 | A survival gate. Filters gate promotion, gates measure survival. |
+| **Verification filter** | One of five promotion checks, 1–5, run by the sweep runner. | [strategy-verification-spec.md](docs/strategy-verification-spec.md) §5 | A survival gate. Filters gate promotion, gates measure survival. |
+| **Verification diagnostic** | A measurement reported beside the filters. It rejects nothing. | [strategy-verification-spec.md](docs/strategy-verification-spec.md) §5 | A verification filter. A diagnostic carries no threshold. |
 | **Survival gate** | One of six measured pass/fail rules, `G1–G6`. | spec, sweep report | A protocol gate. Different count, different purpose. |
 | **Stage-1 gate** | One of five pre-registered rules that advance an arm to stage 2 of its own experiment. | `docs/experiments/*.md` §4, §6.1 | `G1–G6`. Measured on the experiment's own arm set. |
 | **Risk tier** | One of four inventory and exposure limits, 1 Normal to 4 HardStop. | `station7_risk.rs` | Live-readiness tier. |
@@ -113,7 +114,7 @@ Five verdict words exist. Each answers a different question.
 | **`dNet`** | Treatment net PnL minus control net PnL. | `docs/experiments/` | Net PnL. `dNet` is a difference. |
 | **Worst window** | The lowest single-window net PnL in the sample. | gate tables | Max drawdown. Drawdown is cumulative. |
 | **`tau`** | Seconds remaining until market expiry, `0..300`. | `--exp-leg2-profit-cross-max-tau-secs` | A timestamp. `tau` counts down. |
-| **Markout** (`MO1s`, `MO5s`) | Mid-price change after a fill, in basis points. | telemetry, verification filter 6 | PnL. Markout is a diagnostic, never a reject. |
+| **Markout** (`MO1s`, `MO5s`) | Mid-price change after a fill, in basis points. | telemetry, verification diagnostics | PnL. Markout is a diagnostic, never a reject. |
 
 ---
 
