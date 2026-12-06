@@ -50,7 +50,7 @@ An experiment compares configurations. Four words name them.
 | **Strategy baseline** | `Config #6/9` from the boundary sweep: `$0.65` entry, `120s` cutoff. | `DEFAULTS.json`, sweep report | The control arm of one experiment. |
 | **Retired baseline engine** | The removed naive engine that produced `Baseline PnL` and `AlphaEdge`. | [project-glossary.html](docs/explanations/project-glossary.html) | The strategy baseline. That engine no longer runs. |
 
-> `Baseline` alone is ambiguous in prose. Write `control arm`, `strategy baseline`, or `retired baseline engine`. The pre-registration header keeps the literal marker `**Baseline:**` until it moves into `scripts/prereg_contract.py`.
+> `Baseline` alone is ambiguous in prose. Write `control arm`, `strategy baseline`, or `retired baseline engine`. The pre-registration header keeps the literal marker `**Baseline:**`. `scripts/prereg_contract.py` reads that marker as a lookup key, never as a meaning.
 
 ### Arm identity
 
@@ -58,9 +58,11 @@ One thing often wears several names. Record the chain once, under the document h
 
 | Identity | Also written as | Meaning |
 | :--- | :--- | :--- |
-| `arm0_control` | `cand_b_admit_cancel`, `Config #6 @ $0.65`, research track 1 survivor | The frozen flat-first-leg entry gate at the default entry price. |
+| `arm0_control` | `cand_b_admit_cancel`, `ctrl_40ms`, `Config #6/9 @ $0.65`, research track 1 survivor | The frozen flat-first-leg entry gate at the default entry price. |
 | `mep_045` | `mep045_base` | The same gate with `--max-entry-price 0.45`. Closed `NO_GO`. |
-| `mep_060` | — | The same gate with `--max-entry-price 0.60`. Diagnostic challenger. |
+| `mep_060` | `mep060_40ms` | The same gate with `--max-entry-price 0.60`. Diagnostic challenger. |
+| `arm_a_cap_10usd` | `cap_10usd` | The control gate with a `$10` Leg-1 notional cap. Closed `NO_GO`. |
+| `arm_b_cap_12usd` | `cap_12usd` | The control gate with a `$12` Leg-1 notional cap. Closed `NO_GO`. |
 
 ---
 

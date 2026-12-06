@@ -2,7 +2,8 @@
 
 **Status:** Pre-registered before any `2026-12-07+` pristine window exists or is replayed. Amended `2026-12-06` (pre-data) by [Amendment 1](#3-amendment-1-2026-12-06-pre-data).  
 **Selected Survivor (`arm0_control`):** `--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel` (`DEFAULTS.json` `$0.65` max entry price, `QueueDecay = conservative`).  
-**Predecessor:** [mep045-track1-oos-prereg.md](mep045-track1-oos-prereg.md) (`mep_045` closed `NO_GO` after `-$55.35` deficit across `733w` non-discovery windows).
+**Predecessor:** [mep045-track1-oos-prereg.md](mep045-track1-oos-prereg.md) (`mep_045` closed `NO_GO` after `-$55.35` deficit across `733w` non-discovery windows).  
+**Identity:** `arm0_control` = `cand_b_admit_cancel` = `ctrl_40ms` = `Config #6/9` @ `$0.65` = research track 1 survivor. All five names point to one engine setting, not to five variants.
 
 > **Labels:** **[Verified Fact]** checked against recorded replay output. **[Recommendation]** pre-registered rule.
 

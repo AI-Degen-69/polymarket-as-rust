@@ -2,7 +2,8 @@
 
 **Status:** Pre-registered before unblinding any untouched `2026-12-05` tail / `2026-12-06+` pristine window.  
 **Frozen Candidate (`mep_045`):** `--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel --max-entry-price 0.45` (`DEFAULTS.json` unchanged, `QueueDecay = conservative`).  
-**Control Benchmark (`arm0_control`):** `--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel` (default `max_entry_price = 0.65`).
+**Control Benchmark (`arm0_control`):** `--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel` (default `max_entry_price = 0.65`).  
+**Identity:** `mep_045` = `mep045_base` = the control gate with a `$0.45` entry cap. `arm0_control` is that same gate at `$0.65`, so this experiment varies one parameter.
 
 > **Labels:** **[Verified Fact]** checked against repository state or recorded output. **[Recommendation]** pre-registered rule.
 
