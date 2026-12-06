@@ -36,9 +36,10 @@ Before running backtests or parameter sweeps, agents must enforce baseline invar
 ### 1.3 Realistic Microstructure Friction
 Simulation runs in `crates/paper-sim` must model real-world Polymarket execution mechanics:
 * **Zero Gas on Relayer Merges `[Implemented]`:** Polymarket Relayer v2 merges are gasless (`gasless_relayer_enabled: true` in `EngineConfig`); do not add synthetic merge gas fees.
-* **Fee & Rebate Schedule `[Implemented]`:** Apply the dynamic taker fee schedule (`feeRate = 0.05` post-Nov 20, 2026) on aggressive flatten orders and `0.00%` maker fee + estimated maker rebates on passive fills.
-* **Pessimistic FIFO Queue & Wire Latency `[Implemented]`:** `FifoPaperBroker` (`crates/paper-sim/src/fifo_book.rs`) models `40ms` default order/cancel wire latency and keeps `PendingCancel` orders fillable while in flight. Promotion runs **must** use `QueueDecayPolicy::Conservative`. `scripts/sweep-params.ps1` takes its queue-decay default from `DEFAULTS.json` (`simulation.queue_decay = "conservative"`), so an unqualified invocation is already conservative; `-QueueDecay conservative` stays on promotion commands as the explicit form, and `-QueueDecay optimistic` is opt-in for fast exploratory runs (the summary flags any non-conservative run as exploratory).
-* **Latency-Jitter Stress Testing `[Planned]`:** Add seeded wire latency jitter (`40ms–250ms` / `50ms–300ms` WS/REST delay) in `fifo_book.rs` to verify edge durability under network spikes (Twin 2).
+* **Fee & Rebate Schedule `[Implemented]`:** Apply the dynamic taker fee schedule (`feeRate = 0.05` post-Nov 20, 2026) on aggressive flatten orders and a `0.00%` maker fee on passive fills. `net_pnl_micro` uses the strict `0%` maker rebate floor (`MAKER_REBATE_FLOOR_SHARE_E6 = 0` in `crates/paper-sim/src/accounting.rs`). The `3%` Tier-1 estimate (`estimated_rebate_micro`) is a memo field and stays outside every gate.
+* **Pessimistic FIFO Queue & Wire Latency `[Implemented]`:** `FifoPaperBroker` (`crates/paper-sim/src/fifo_book.rs`) models `40ms` default order/cancel wire latency and keeps `PendingCancel` orders fillable while in flight. `--latency-ms` overrides that delay for both placement and cancel on `--source replay` and `--source live`, and rejects `sim-epoch`. The `769`-window stress sets a hard operational ceiling of `100 ms` round-trip to the CLOB: at `250 ms` both tested configs fall to about `-$20.6` net PnL and `-25 bps` `MO1s` ([track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md) §1). Promotion runs **must** use `QueueDecayPolicy::Conservative`. `scripts/sweep-params.ps1` takes its queue-decay default from `DEFAULTS.json` (`simulation.queue_decay = "conservative"`), so an unqualified invocation is already conservative; `-QueueDecay conservative` stays on promotion commands as the explicit form, and `-QueueDecay optimistic` is opt-in for fast exploratory runs (the summary flags any non-conservative run as exploratory).
+* **Latency Stress Testing `[Implemented — fixed delay]`:** `--latency-ms` replays identical windows at a constant wire delay. The `2026-12-06` run held positive net PnL at `40 ms` and `100 ms` and failed at `250 ms` across `769` pristine windows ([track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md) §1).
+* **Seeded Latency Jitter `[Planned]`:** Add seeded, per-message jitter (`40ms–250ms` / `50ms–300ms` WS/REST delay) in `fifo_book.rs`. A constant delay bounds the worst case but does not model reordering or spikes.
 
 ---
 
@@ -62,13 +63,14 @@ Agents use `scripts/sweep-params.ps1` (driving `poly-as lifecycle --source repla
 | Axis | Parameters & Units | Target Module / Status |
 | :--- | :--- | :--- |
 | **Risk Aversion ($\gamma$)** | `[0.02, 0.05, 0.08, 0.12, 0.15, 0.25]` (`USD^-1`) | `crates/math-engine/src/station4_6_pricer.rs` (`-Gammas`) `[Implemented]` |
-| **Spread & Pair-Cost Bounds** | `include_variance_spread` (`false`/`true`), `min_spread_ticks` (`1`, `2`), `max_combined_bid_micro` (`980000`, `990000`) | `crates/math-engine/src/station4_6_pricer.rs` `[Implemented]` |
+| **Spread & Pair-Cost Bounds** | `include_variance_spread` (`false`/`true`) and `min_spread_ticks` (`1`, `2`) sweep as lists. `max_combined_bid_micro` (default `980000`) and `-VMax` / `-BaseSize` are single per-run values, not swept lists | `crates/math-engine/src/station4_6_pricer.rs` `[Implemented]` |
 | **Entry Guards** | `max_entry_price` (`0.65` promoted; `off` disables), `max_entry_prob` (`0.80`, `off`), `max_cross_tick_loss_micro` (`80000`) | `crates/math-engine/src/station4_6_pricer.rs` `[Implemented]` |
 | **Entry-Price Cap Boundary** | `max_entry_price` ∈ `{0.60, 0.65, 0.70}` — the promotion `3×3` grid | `crates/math-engine/src/station4_6_pricer.rs`, env `MAX_ENTRY_PRICE` `[Implemented]` |
 | **Entry-Cutoff Boundary** | `entry_cutoff_secs` ∈ `{90, 105, 120}` — the promotion `3×3` grid | `crates/risk-lifecycle/src/lifecycle.rs`, env `ENTRY_CUTOFF_SECS` `[Implemented]` |
 | **Entry Timing Window** | `entry_open_delay_secs` (`15`; `0` disables the opening skip), `entry_cutoff_secs` (`120`; `off` disables the cutoff) | `crates/risk-lifecycle/src/lifecycle.rs` (`LifecycleConfig`), wired from `EngineConfig` by `crates/cli/src/lifecycle_cmd.rs` `[Implemented]` |
 | **Binance Lead-Lag Cancel** | `lead_lag_cancel_threshold` (`0.015`), `lead_lag_window_ms` (`1000`), `lead_lag_cooldown_ms` (`1000`), `lead_lag_directional` (`true`) | `crates/math-engine/src/station2_twap.rs` `[Implemented]` |
-| **Hedge Skew & Tier-1 Cap** | `hedge_skew_mult` (`0.0..1.0`), `cap_tier1_reducing_to_delta` (`false`/`true`) | `crates/risk-lifecycle/src/station7_risk.rs` `[Implemented]` |
+| **Hedge Skew & Tier-1 Cap** | `hedge_skew_mult` (`0.0..1.0`), `cap_tier1_reducing_to_delta` (`false`/`true`) | `crates/risk-lifecycle/src/station7_risk.rs`, sweep `-HedgeSkewMults` / `-CapTier1Hedges` `[Implemented]` |
+| **Tier-1 Hedge Trigger** | `tier1_hedge_trigger_price` (`off`, or `(0.0, 1.0)` opposing-ask trigger; requires `cap_tier1_reducing_to_delta = true`) | `crates/risk-lifecycle/src/station7_risk.rs`, sweep `-Tier1HedgeTriggers` `[Implemented]` |
 | **Hysteresis Deadband** | `hysteresis_tick_buffer` in **ticks** (e.g. `[0.10, 0.25, 0.50]` ticks; `$0.01` = `100` bps) | `crates/risk-lifecycle/src/station8_hysteresis.rs` `[Planned for sweep CLI]` |
 | **Expiry Lifecycle Cutoffs** | `pre_expiry_lockout_secs` (`60s`), `mandatory_flatten_secs` (`30s`), `terminal_lockout_secs` (`15s`) | `crates/risk-lifecycle/src/lifecycle.rs` (`LifecycleConfig`) `[Planned for sweep CLI]` |
 
@@ -79,7 +81,7 @@ Agents use `scripts/sweep-params.ps1` (driving `poly-as lifecycle --source repla
 > * **No variable SG window $N$:** `station1_sg.rs` uses a fixed 5-point buffer (`[f64; 5]`) for zero-allocation hot-path determinism.
 > * **`window_gate.rs` scope:** `crates/cli/src/window_gate.rs` only aligns CLI session startup to fresh 300s UTC boundaries; intra-window expiry cutoffs live in `crates/risk-lifecycle/src/lifecycle.rs`.
 
-### 2.2 Rolling Walk-Forward Splitting `[Planned in sweep-params.ps1]`
+### 2.2 Rolling Walk-Forward Splitting `[Partial — G3 scoreboard only]`
 * **Multi-Regime Partitioning:** Collect chunked captures across multiple UTC regimes (Asia/London/US sessions; low-vol chop, trend breakouts, news spikes).
 * **70 / 30 Window Split:** Split 300-second windows sequentially:
   * First **70%** of windows: In-Sample tuning for $\gamma$, entry guards, lead-lag thresholds, and expiry cutoffs.
@@ -94,12 +96,12 @@ To prove PnL is structural spread-capture edge rather than favorable drift or bi
 ### 3.1 Twin 1: The Symmetric / Naive Quoting Twin `[Removed]`
 * **Purpose:** Isolates whether Stations 1–6 (SG denoising, $\kappa$, A-S spread/skew, lead-lag cancel) generate alpha over passive quoting.
 * **Mechanism:** The `NaiveBaselineEngine` that quoted `mid - 1 tick` passively on both legs without inventory skew or lead-lag defensive cancels has been **removed**. It duplicated broker, ledger and rollover handling inside both the `paper` and `lifecycle` loops (the standalone `paper` command has since been removed; `lifecycle` is the only replay entrypoint), and neither summary nor JSONL emits `baseline_pnl` or `AlphaEdge` any more. The `AlphaEdge` clauses in §5.1 Filter 1 and the Section 6 checklist are therefore not evaluable until Twin 1 is reinstated; they stay in the document as the target, not as a current gate.
-* **Requirement (when reinstated):** The candidate strategy's `Net+Reb` and `AlphaEdge` (`Strategy Net - Baseline Net`) must outperform Twin 1 with paired bootstrap / one-sided `p < 0.05` (`t >= 1.65`) across multi-session windows.
+* **Requirement (when reinstated):** The candidate strategy's `Net PnL` (at the `0%` rebate floor) and `AlphaEdge` (`Strategy Net - Baseline Net`) must outperform Twin 1 with paired bootstrap / one-sided `p < 0.05` (`t >= 1.65`) across multi-session windows.
 
-### 3.2 Twin 2: The Jittered-Timing Twin `[Planned]`
+### 3.2 Twin 2: The Jittered-Timing Twin `[Implemented at fixed delay; seeded jitter Planned]`
 * **Purpose:** Tests whether edge survives WebSocket jitter and REST roundtrip spikes.
-* **Mechanism:** Uses identical pricing math while injecting seeded randomized order/cancel latency between `40ms` and `250ms` (up to `300ms` stress) in `crates/paper-sim/src/fifo_book.rs`.
-* **Requirement:** Performance decay under jitter must remain bounded; total `Net+Reb` must stay positive.
+* **Mechanism:** Uses identical pricing math at the wire delay set by `--latency-ms`. The `2026-12-06` run compared `40 / 100 / 250 ms` on `769` windows across `9` UTC dates ([track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md) §1). Seeded randomized order/cancel jitter remains `[Planned]`.
+* **Requirement:** The candidate must keep net PnL positive at `<= 100 ms` wire latency and retain at least `50%` of its `40 ms` net PnL. Treat `250 ms` as an outage case, not a deployment target.
 
 ---
 
@@ -112,7 +114,7 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
                        │
                        ▼
 ┌──────────────────────────────────────────────────────────┐
-│  Filter 1: Zero-Edge & Conservative Queue                │  --> Fails if Net+Reb <= 0 (AlphaEdge deferred, see 3.1)
+│  Filter 1: Zero-Edge & Conservative Queue                │  --> Fails if Net PnL <= 0 at the 0% rebate floor (AlphaEdge deferred, see 3.1)
 └──────────────────────┬───────────────────────────────────┘
                        │ Pass
                        ▼
@@ -137,26 +139,26 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
                        │ Pass
                        ▼
 ┌──────────────────────────────────────────────────────────┐
-│  Filter 6: Adverse Selection Markout (MO1s > 0)          │  --> Fails if MO1s <= 0 or net spread negative
+│  Filter 6: Markout Diagnostic (MO1s, MO5s)               │  --> Reports MO1s; no reject on sign (Amendment 1)
 └──────────────────────┬───────────────────────────────────┘
                        │ Pass
                        ▼
        [ Promoted Candidate Strategy ]
 ```
 
-> **Status of the six filters `[Observed]`:** the runner enforces Filters 1–2 and 4 (`G1–G5` plus the `UNDERPOWERED` sample check, which counts completed windows). **Filter 3 is `[Planned]`** — a retention scoreboard exists, a locked-holdout gate does not. Filters 5 and 6 are not gated: `G6` is a neighbor-profitability proxy with no `±1` collapse test, and `MO1s` is reported but never rejected on. A sweep therefore cannot currently produce a fully qualified promotion; the strongest available verdict on an adequate sample is "`G1–G6` pass with OOS retention and `MO1s` still to be gated".
+> **Status of the six filters `[Observed]`:** the runner enforces Filters 1–2 and 4 (`G1–G5` plus the `UNDERPOWERED` sample check, which counts completed windows). **Filter 3 is `[Planned]`** — a retention scoreboard exists, a locked-holdout gate does not. Filters 5 and 6 are not gated: `G6` is a neighbor-profitability proxy with no `±1` collapse test, and `MO1s` is now a diagnostic by decision (Amendment 1), not a deferral. A sweep therefore cannot currently produce a fully qualified promotion; the strongest available verdict on an adequate sample is "`G1–G6` pass with OOS retention still to be gated".
 
 ### 5.1 Detailed Filter Criteria
 
 1. **Zero-Edge & Conservative Queue Baseline:**
-   * Under `-QueueDecay conservative`, `Net+Reb` (Net PnL + Maker Rebates) must strictly exceed `$0`. The `AlphaEdge` half of this filter is unmeasurable until Twin 1 is reinstated (§3.1).
+   * Under `-QueueDecay conservative`, `Net PnL` at the `0%` maker rebate floor must strictly exceed `$0`. The `3%` Tier-1 rebate estimate is a memo reading, so it cannot turn a negative result positive. The `AlphaEdge` half of this filter is unmeasurable until Twin 1 is reinstated (§3.1).
 2. **Binary Expiry Drag, `V_max` & Drawdown Cap:**
    * Maximum Drawdown across a session must stay below **25%** of allocated working capital.
    * Unhedged notional and final-minute risk must stay strictly within `V_max` (`max_notional_per_leg_micro`) and `LifecycleConfig` bounds enforced by `crates/risk-lifecycle/src/station7_risk.rs`, `lifecycle.rs`, and `breakers.rs`.
    * **G5a — unhedged expiry drag `<= 30%`:** net unhedged settlement losses must erase at most **30%** of gross positive pair-merge gains (`Drag = unhedged settlement loss / positive merge gains`). This is the rule the boundary sweep actually applied: Config `#1/9` is ineligible at `33.1%` and `#2/9` at `36.0%` ([boundary-sweep-selection-report.md](boundary-sweep-selection-report.md) §3.4).
    * **G5b — tail drag `<= 50%` (separate rule):** once negative merge losses are added to the settlement loss (`TailDrag`), at most **50%** of gross positive pair-merge gains may be erased. This is what disqualifies `#4/9` (`50.04%`) and `#5/9` (`51.0%`). `TailDrag` must be measured: an unknown value reports `G5 = N/A` and can never read as `PASS`.
 3. **Out-of-Sample Consistency ($\ge 50\%$ Retention) `[Planned gate]`:**
-   * The hidden 30% out-of-sample window set must retain at least **50%** of the `Net+Reb` per window achieved during the 70% in-sample run.
+   * The hidden 30% out-of-sample window set must retain at least **50%** of the per-window `Net PnL` achieved during the 70% in-sample run.
    * **Current status — planned, not enforced.** `Evaluate-SurvivalGateRow` computes `G3` from the chronological `70/30` split, but that segment is not a locked, untouched holdout, so a `G3` result is a scoreboard reading rather than a satisfied gate. The promoted `#6/9` reported `162%` on the original `20` captures, `99.88%` on the same `20` captures replayed on the corrected `5cf74b9` binary, and `11.66%` (`FAIL`) once `Cap #21` is added — a range that shows the reading is not yet a stable measurement.
 4. **Minimum Sample Size `[Implemented]` — accepted windows only:**
    * **Decision unit.** The sample bar counts **completed, accepted 300s windows**. Fill count is not a decision unit. Do not gate a verdict on fills. Fills per window move with every new capture and every new window, so a fill bar changes meaning without a code change.
@@ -167,12 +169,19 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
    * **Enforcement.** `Evaluate-SurvivalGateRow` reads `WindowsNum` and shows **`UNDERPOWERED`** below `400` completed windows, held in `$script:MinValidationWindows` in `scripts/sweep-params.ps1`. The verdict path never reads a fill count. Gate cells keep their measured state, so the sample's shape stays visible.
    * **Window source.** `WindowsNum` sums each capture's own total: payload `windows_count` or `total_windows`, else the `_Nw` suffix in the file name. `FillsNum` stays in the ranked row as a diagnostic only.
    * **Neither promoted sample clears the bar:** `226` windows on the `20`-capture boundary grid, `241` windows on the `21`-capture revalidation ([sweep-results-investigation.md](sweep-results-investigation.md) Part III).
+   * **A cleared count is not a verdict:** the forward campaign reached `512` usable windows across `5` UTC dates and still reads `UNDETERMINED`, because the day-clustered interval contains zero ([forward-verdict-512w/README.md](forward-verdict-512w/README.md)). Treat Filter 4 as a floor on power, not as an approval.
 5. **Parameter Stability (Plateau Neighborhood):**
    * Performance must not depend on isolated spikes. Immediate neighbor cells in `scripts/sweep-params.ps1` ($\pm 1$ step in $\gamma$, entry price/prob caps, or lead-lag thresholds) must remain profitable.
-6. **Adverse-Selection Markout Stress Margin:**
-   * Evaluates post-fill toxicity via `FillMarkoutProbe` (`crates/paper-sim/src/telemetry.rs`). `MO1s` must remain strictly positive (`MO1s > 0`) alongside positive net merge spread. Monitor `MO5s` as a toxicity diagnostic rather than a hard rejection filter (in binary pair-merge MM, positive `MO1s` + strong pair-merge spread remains profitable even when `MO5s` is slightly negative).
+6. **Adverse-Selection Markout Diagnostic:**
+   * `FillMarkoutProbe` (`crates/paper-sim/src/telemetry.rs`) records the signed `1s` and `5s` mid move after each fill, in basis points (`markout_1s_bps`, `markout_5s_bps`). Negative `MO1s` means the mid fell after a buy.
+   * **Decision — 2026-12-06, Amendment 1:** `MO1s > 0` is not a valid reject rule. Remove it. Report `MO1s` and `MO5s` as diagnostics `[Implemented as reporting, not gating]`.
+   * **Evidence — the sign does not predict PnL.** `arm0_control` read `-6.2 bps` of markout across `769` windows and earned `+$86.38` (`1.96%` ROI). `mep_045` read `+8.0 bps` and lost `-$9.73` on `115` windows. Inside one OOS set `arm0_control` swings from `-78.6 bps` on `11w` to `+55.4 bps` on `104w` ([mep045-track1-oos-prereg.md](experiments/mep045-track1-oos-prereg.md) §4, [track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md) §1). A zero threshold on that series rejects winners and admits losers.
+   * **What binds instead.** Pair-merge spread capture after markout, measured as `Net PnL` at the `0%` rebate floor (Filter 1), plus the drawdown and tail caps (Filter 2). A passive `0%`-fee maker absorbs roughly `6 bps` of 1-second drift and still clears the bar.
+   * **Do not reintroduce a threshold without power.** No recorded sample shows a markout level that predicts net loss. A hard boundary needs a pre-registered study, not a fitted cut.
 
 > **Promotion status of the current baseline `[Observed]`:** `DEFAULTS.json` carries `Config #6/9` (`max_entry_price = 0.65`, `entry_cutoff_secs = 120`, `tier1_hedge_trigger_price = null`, `entry_open_delay_secs = 15`, `cap_tier1_reducing_to_delta = true`, `execution_mode = Paper`, `dry_run = true`) as a **provisional research baseline**. It has **not** earned a survival pass: its selection sample is `226` windows against the `400`-window bar, its `21`-capture revalidation at `241` windows fails `G3`/`G5`, and Filter 3 remains `[Planned]`. Both segments read `UNDERPOWERED` because the sample holds fewer than `400` completed windows. No config value changed as a result of either finding, and no threshold was relaxed. Next step is more captures, not a re-promotion — see [sweep-results-investigation.md](sweep-results-investigation.md) Part III.
+
+> **Track 1 candidate status `[Verified Fact — 2026-12-06]`:** the surviving candidate is `arm0_control` — `cand_b_admit_cancel` at the default `$0.65` `max_entry_price` — after `mep_045` (Leg-1 cap `$0.45`) closed **`NO_GO`**. `mep_045` trailed `arm0_control` by `-$55.35` across `733` non-discovery windows in `3` of `3` periods, because the cap starved the `$0.46–$0.60` pair-merge engine while still taking stranded losses. `arm0_control` earned `+$86.38` across `769` pristine windows at `40 ms` and is the only cell with a strictly positive day-clustered `95%` CI. Fresh `2026-12-07+` OOS validation is pre-registered in [track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md). Sources: [mep045-track1-oos-prereg.md](experiments/mep045-track1-oos-prereg.md) §5, [track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md) §1.
 
 ---
 
@@ -209,6 +218,8 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
+> **Tier 2 contract `[Implemented]`:** `poly-as lifecycle --source live` runs live paper against real feeds with no order submission. `poly-as exec --mode dry-run` signs synthetically with ephemeral keys and synthetic books, and never connects to live CLOB order endpoints. Wire and cancel latency must measure `<= 100 ms` to the CLOB, per the `769`-window stress ceiling. PR #157 removed the NEX Amoy sandbox, so Tier 2 is now the only pre-live verification path. `canary-live` stays hard-gated in `crates/cli/src/exec_cmd.rs` until all five gates of the pre-registered promotion contract pass and the operator signs off.
+
 ---
 
 ## 7. Mandatory AI Agent Checklist
@@ -221,6 +232,6 @@ Before opening a Pull Request that alters trading math, risk filters, or executi
   * `cargo clippy --workspace --all-targets -- -D warnings`
   * `cargo test --workspace` (including `crates/paper-sim/tests/adversarial.rs`, `vectors.rs`, and `crates/math-engine/tests/zero_alloc.rs`).
 - [ ] Offline sweep verified with `scripts/sweep-params.ps1 -QueueDecay conservative` (and 70/30 OOS split once enabled).
-- [ ] Candidate strategy outperforms Twin 1 once reinstated (`AlphaEdge > 0`; see §3.1) and passes the **Six Filtering Checks** (Zero-Edge + Conservative Queue, Drawdown/WinCap/Expiry Drag, OOS Retention, Sample Size, Plateau Stability, `MO1s > 0`). Report Filter 3 honestly as `[Planned]` and do not describe a sample under `400` accepted windows as `APPROVED`. Filter 4 counts windows, never fills.
+- [ ] Candidate strategy outperforms Twin 1 once reinstated (`AlphaEdge > 0`; see §3.1) and passes the **Six Filtering Checks** (Zero-Edge + Conservative Queue, Drawdown/WinCap/Expiry Drag, OOS Retention, Sample Size, Plateau Stability, `MO1s` reported as a diagnostic). Do not reject a candidate on the sign of `MO1s` alone (Amendment 1). Report Filter 3 honestly as `[Planned]` and do not describe a sample under `400` accepted windows as `APPROVED`. Filter 4 counts windows, never fills. Offline sweeps prove nothing about live wiring: Tier 2 requires live paper plus `exec --mode dry-run` at `<= 100 ms` wire latency before any `canary-live` request.
 - [ ] For execution or lifecycle changes, validated order signing and dry-run execution:
   * `cargo run -p cli --bin poly-as -- exec --mode dry-run`
