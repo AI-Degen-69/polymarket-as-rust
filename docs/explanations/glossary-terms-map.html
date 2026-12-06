@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossary Terms Map — where the four reworked terms sit</title>
+<style>
+  :root{
+    --paper:#fbfaf7; --panel:#ffffff; --ink:#1b1a17; --muted:#5f5b52; --line:#e2ded4;
+    --accent:#1f5f8b; --accent-soft:#e8f1f7;
+    --ok:#1f7a4d; --ok-soft:#e6f4ec;
+    --warn:#9a5b00; --warn-soft:#fdf1dd;
+    --bad:#9b2c2c; --bad-soft:#fbe9e9;
+    --gone:#6b6b6b; --gone-soft:#eeeeea;
+    --doc:#5a3f8c; --doc-soft:#efe9fa;
+    --mono:ui-monospace,SFMono-Regular,"Cascadia Mono",Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --shadow:0 1px 2px rgba(27,26,23,.06),0 8px 24px rgba(27,26,23,.05);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-underline-offset:2px}
+  code,.mono{font-family:var(--mono);font-size:.86em}
+  code{background:#f2efe8;border:1px solid var(--line);border-radius:4px;padding:.08em .34em;white-space:nowrap}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+  header.hero{padding:56px 0 30px;border-bottom:1px solid var(--line);background:
+    radial-gradient(1000px 320px at 12% -20%, #eaf2f8 0%, transparent 60%),
+    radial-gradient(800px 260px at 88% -10%, #f3eee3 0%, transparent 62%)}
+  .kicker{font:600 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  h1{font-size:clamp(28px,4.4vw,46px);line-height:1.1;margin:14px 0 12px;letter-spacing:-.02em}
+  .lede{max-width:64ch;font-size:18px;color:#3e3a33;margin:0 0 22px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 11px;font-size:13px;color:#3e3a33}
+  .chip b{font-family:var(--mono);font-weight:600}
+  .chip.ok{border-color:#bcdcc8;background:var(--ok-soft)}
+  .chip.doc{border-color:#d8ccf0;background:var(--doc-soft)}
+  section{padding:46px 0;border-bottom:1px solid var(--line)}
+  h2{font-size:clamp(21px,2.6vw,28px);margin:0 0 6px;letter-spacing:-.01em}
+  .sub{color:var(--muted);margin:0 0 24px;max-width:70ch}
+  h3{font-size:17px;margin:26px 0 10px}
+  .note{font-size:14px;color:var(--muted)}
+  .callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:14px 16px;border-radius:0 8px 8px 0;margin:18px 0}
+  .callout.warn{border-color:#d9a441;background:var(--warn-soft)}
+  .callout strong{display:block;margin-bottom:4px}
+
+  /* hierarchy */
+  .hier{display:grid;grid-template-columns:1.15fr .85fr;gap:26px;align-items:start}
+  @media (max-width:880px){.hier{grid-template-columns:1fr}}
+  .nest{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--panel);box-shadow:var(--shadow)}
+  .nest .lbl{font:600 11px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+  .nest .t{font-weight:650}
+  .nest .d{font-size:13.5px;color:var(--muted);margin-top:2px}
+  .nest .body{margin-top:12px;display:grid;gap:10px}
+  .nest.level2{background:#fdfcf9}
+  .nest.level3{background:#faf8f2;border-style:dashed}
+  .nest.level4{background:#f6f3ea;border-style:dotted}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;font-size:13px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:12px;height:12px;border-radius:3px;border:1px solid var(--line);display:inline-block}
+
+  /* ladders */
+  .ladder{display:grid;gap:10px}
+  .rung{display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .rung .n{font:700 15px/1 var(--mono);color:#8b857a;text-align:center}
+  .rung .name{font-weight:600}
+  .rung .desc{font-size:13.5px;color:var(--muted)}
+  .rung.diag{background:#fcfbf6;border-style:dashed}
+  .pill{font:600 11.5px/1 var(--sans);letter-spacing:.02em;padding:5px 9px;border-radius:999px;white-space:nowrap;border:1px solid transparent}
+  .pill.ok{background:var(--ok-soft);color:var(--ok);border-color:#c5e0d1}
+  .pill.warn{background:var(--warn-soft);color:var(--warn);border-color:#efd7ae}
+  .pill.bad{background:var(--bad-soft);color:var(--bad);border-color:#eecaca}
+  .pill.gone{background:var(--gone-soft);color:#4d4d4d;border-color:#dcdcd4}
+  .pill.doc{background:var(--doc-soft);color:var(--doc);border-color:#d8ccf0}
+
+  /* term cards */
+  .tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+  .tool{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 13px;font:600 13px var(--sans);color:#3e3a33;cursor:pointer}
+  .tool[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  @media (max-width:880px){.cards{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+  .card[hidden]{display:none}
+  .card header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .card h3{margin:0;font-size:18px}
+  .card .term{font-family:var(--mono);font-size:.86em;color:var(--muted);display:block;margin-top:3px}
+  .def{font-size:15px;border-left:3px solid var(--line);padding-left:12px}
+  .kv{display:grid;grid-template-columns:96px 1fr;gap:6px 12px;font-size:13.5px}
+  .kv dt{color:var(--muted)}
+  .kv dd{margin:0}
+  .meter{margin-top:2px}
+  .meter .lab{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:5px}
+  .bar{height:9px;border-radius:99px;background:#eeeae0;overflow:hidden}
+  .bar > i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+  .bar > i.ok{background:var(--ok)}
+  .bar > i.bad{background:var(--bad)}
+  .bar > i.gone{background:#9a9a92}
+
+  /* chart */
+  .chartbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:var(--shadow)}
+  .chartbox svg{width:100%;height:auto;display:block}
+  .chart-note{display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;font-size:13px;color:var(--muted)}
+
+  /* timeline */
+  .tl{position:relative;margin:8px 0 0;padding-left:26px;border-left:2px solid var(--line)}
+  .tl .ev{position:relative;padding:0 0 20px}
+  .tl .ev:last-child{padding-bottom:0}
+  .tl .ev::before{content:"";position:absolute;left:-33px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--panel);border:2px solid var(--accent)}
+  .tl .when{font:600 12px/1 var(--mono);color:var(--muted);letter-spacing:.02em}
+  .tl .what{font-weight:600;margin:4px 0 2px}
+  .tl .why{font-size:13.5px;color:var(--muted);max-width:74ch}
+
+  /* before/after */
+  table{width:100%;border-collapse:collapse;font-size:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:11px 13px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:#f7f4ec}
+  tr:last-child td{border-bottom:none}
+  td .old{color:#8d6e6e;text-decoration:line-through;text-decoration-color:#c9a5a5}
+  td .new{color:#1d5c46}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  footer{padding:34px 0 60px;color:var(--muted);font-size:13.5px}
+  footer ul{margin:8px 0 0;padding-left:18px}
+  @media (max-width:640px){
+    .wrap{padding:0 16px}
+    .kv{grid-template-columns:1fr}
+    .kv dt{margin-top:10px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
+    code{white-space:normal;overflow-wrap:anywhere}
+    .rung{grid-template-columns:30px 1fr}
+    .rung .pill{grid-column:2;justify-self:start;margin-top:2px}
+    .card header{flex-wrap:wrap}
+    table{font-size:13px}
+    th,td{padding:9px 10px}
+  }
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto} *{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="kicker">Glossary rework · 2026-12-06</p>
+    <h1>Four terms, one ladder, and where each one actually lives</h1>
+    <p class="lede">This page maps the four terms that had no definition, their new glossary entries, the code each one touches, and how far each has moved through replay, verification and promotion.</p>
+    <div class="chips">
+      <span class="chip doc">PR <b>#169</b> glossary · merged <b>4c2a3ac</b></span>
+      <span class="chip doc">PR <b>#168</b> five filters · merged <b>6dbc369</b></span>
+      <span class="chip ok">PR <b>#161</b> project state · merged <b>a1cf117</b></span>
+      <span class="chip">Issue <b>#170</b> missing #148 artifacts</span>
+      <span class="chip">main clean at <b>a1cf117</b></span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section id="map">
+  <div class="wrap">
+    <h2>1. Where the terms sit</h2>
+    <p class="sub">Two hierarchies share the same document. The first runs outward from one engine setting to a whole research campaign. The second runs the promotion gates that any campaign must clear. A term belongs to one of them, never to both.</p>
+
+    <div class="hier">
+      <div class="nest">
+        <div class="lbl">Research hierarchy · scale</div>
+        <div class="t">Research track 1</div>
+        <div class="d">The entry-gate line. One campaign, one closing condition.</div>
+        <div class="body">
+          <div class="nest level2">
+            <div class="lbl">Experiment</div>
+            <div class="t">Frozen comparison</div>
+            <div class="d">A pre-registration with its own dataset and binding gates.</div>
+            <div class="body">
+              <div class="nest level3">
+                <div class="lbl">Arm</div>
+                <div class="t">One replay configuration</div>
+                <div class="d">Identical code, different flags. <code>arm0_control</code>, <code>mep_045</code>, <code>mep_060</code>.</div>
+                <div class="body">
+                  <div class="nest level4">
+                    <div class="lbl">Engine setting</div>
+                    <div class="t">Flags and defaults</div>
+                    <div class="d"><code>--max-entry-price</code>, <code>--exp-entry-toxic-*</code>, queue decay, wire delay.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="nest">
+          <div class="lbl">Live-readiness tier ladder · promotion path</div>
+          <div class="body">
+            <div class="nest level2">
+              <div class="lbl">Live-readiness tier 1</div>
+              <div class="t">Offline replay and sweep</div>
+              <div class="d">Where research track 1, Twin 2 and the filters all operate today.</div>
+            </div>
+            <div class="nest level3">
+              <div class="lbl">Live-readiness tier 2</div>
+              <div class="t">Live paper and dry-run</div>
+              <div class="d">Needs wire latency <code>&lt;= 100 ms</code>. Not yet run for the current candidate.</div>
+            </div>
+            <div class="nest level4">
+              <div class="lbl">Live-readiness tier 3</div>
+              <div class="t">Canary live</div>
+              <div class="d">Hard-gated off in <code>exec_cmd.rs</code>. Needs all five promotion gates plus sign-off.</div>
+            </div>
+          </div>
+        </div>
+        <div class="callout warn" style="margin-top:18px">
+          <strong>Twin 1 and Twin 2 are comparison designs, not tiers.</strong>
+          They name how a candidate is measured, not how far it has been promoted.
+        </div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span><i class="sw" style="background:#fff"></i> track</span>
+      <span><i class="sw" style="background:#fdfcf9"></i> experiment</span>
+      <span><i class="sw" style="background:#faf8f2"></i> arm or tier</span>
+      <span><i class="sw" style="background:#f6f3ea"></i> setting or gate</span>
+    </div>
+  </div>
+</section>
+
+<section id="ladder">
+  <div class="wrap">
+    <h2>2. The verification ladder after PR #168</h2>
+    <p class="sub">Markout left the ladder. It rejected nothing, so it now sits beside the filters as telemetry. Filters 1 to 5 keep their numbers, which is why every older “Filter 4” reference still resolves.</p>
+    <div class="ladder">
+      <div class="rung">
+        <div class="n">1</div>
+        <div><div class="name">Zero-edge and conservative queue</div><div class="desc">Net PnL above <code>$0</code> at the 0% rebate floor, conservative queue decay.</div></div>
+        <span class="pill ok">implemented</span>
+      </div>
+      <div class="rung">
+        <div class="n">2</div>
+        <div><div class="name">Drag, win cap and drawdown</div><div class="desc">MaxDD <code>&lt;= 25%</code>, drag <code>&lt;= 30%</code>, tail drag <code>&lt;= 50%</code>.</div></div>
+        <span class="pill ok">implemented</span>
+      </div>
+      <div class="rung">
+        <div class="n">3</div>
+        <div><div class="name">Out-of-sample retention <code>&gt;= 50%</code></div><div class="desc">A scoreboard exists. No locked, untouched holdout gate exists.</div></div>
+        <span class="pill warn">planned</span>
+      </div>
+      <div class="rung">
+        <div class="n">4</div>
+        <div><div class="name">Minimum sample size</div><div class="desc">400 pristine windows, else the verdict reads <code>UNDERPOWERED</code>. No promoted sample has cleared it.</div></div>
+        <span class="pill bad">226w / 241w</span>
+      </div>
+      <div class="rung">
+        <div class="n">5</div>
+        <div><div class="name">Parameter plateau</div><div class="desc">Only the <code>G6</code> neighbour-profitability proxy. No ±1 collapse test.</div></div>
+        <span class="pill warn">partial</span>
+      </div>
+      <div class="rung diag">
+        <div class="n">—</div>
+        <div><div class="name">Diagnostics: <code>MO1s</code>, <code>MO5s</code></div><div class="desc">Reported per arm. Rejects nothing. Carries no number.</div></div>
+        <span class="pill doc">telemetry</span>
+      </div>
+    </div>
+    <div class="callout">
+      <strong>Why markout is not a filter</strong>
+      <code>arm0_control</code> read −6.2 bps and earned +$86.38. <code>mep_045</code> read +8.0 bps and lost −$9.73 on 115w. The sign of markout never tracked net PnL, so a threshold on it would reject winners and admit losers.
+    </div>
+  </div>
+</section>
+
+<section id="terms">
+  <div class="wrap">
+    <h2>3. The four reworked terms</h2>
+    <p class="sub">Each card holds the new glossary wording, the term's place in the hierarchy, its code anchor, and how far it has actually progressed. Filter the cards by stage.</p>
+
+    <div class="tools" role="group" aria-label="Filter terms by stage">
+      <button class="tool" data-filter="all" aria-pressed="true">All four</button>
+      <button class="tool" data-filter="active" aria-pressed="false">Active now</button>
+      <button class="tool" data-filter="closed" aria-pressed="false">Closed or removed</button>
+      <button class="tool" data-filter="docs" aria-pressed="false">Definition only</button>
+    </div>
+
+    <div class="cards" id="cards">
+
+      <article class="card" data-stage="active">
+        <header>
+          <div>
+            <h3>Research track 1</h3>
+            <span class="term">was: “the current research line”</span>
+          </div>
+          <span class="pill ok">active</span>
+        </header>
+        <p class="def">The entry-gate line tested out of sample at three Leg-1 caps (<code>$0.45</code>, <code>$0.60</code>, <code>$0.65</code>). Closes on the <code>Dec 07+</code> promotion contract.</p>
+        <dl class="kv">
+          <dt>Position</dt><dd>Outermost research unit. Contains one frozen comparison.</dd>
+          <dt>Code</dt><dd>No code name. Lives in <code>docs/experiments/track1-*.md</code>.</dd>
+          <dt>Stage</dt><dd>Pre-registered, awaiting data. Live-readiness tier 1.</dd>
+        </dl>
+        <div class="meter">
+          <div class="lab"><span>Dec 07+ untouched windows</span><span>0 / 300 minimum</span></div>
+          <div class="bar"><i style="width:0%"></i></div>
+        </div>
+        <p class="note">Only <code>max_entry_price</code> varies inside the track. <code>mep_045</code> closed <code>NO_GO</code>. <code>arm0_control</code> at <code>$0.65</code> is the survivor.</p>
+      </article>
+
+      <article class="card" data-stage="closed">
+        <header>
+          <div>
+            <h3>Twin 1 <span style="font-weight:400;color:var(--muted)">and</span> Twin 2</h3>
+            <span class="term">was: “a baseline” and “a latency-stress check”</span>
+          </div>
+          <span class="pill gone">one removed</span>
+        </header>
+        <p class="def">Twin 1 is the removed <code>NaiveBaselineEngine</code> that quoted <code>mid − 1 tick</code>. Twin 2 is the same strategy replayed at a fixed <code>--latency-ms</code> wire delay.</p>
+        <dl class="kv">
+          <dt>Position</dt><dd>Comparison designs, not tiers. Both measure a candidate, neither promotes one.</dd>
+          <dt>Code</dt><dd>Twin 1: zero hits in <code>crates/</code>. Twin 2: <code>--latency-ms</code> in the replay CLI, plus <code>runtime.rs:225</code> for the trigger mode it stresses.</dd>
+          <dt>Stage</dt><dd>Twin 1 gone. Twin 2 runs at fixed delay. Seeded jitter is still <code>[Planned]</code>.</dd>
+        </dl>
+        <div class="meter">
+          <div class="lab"><span>Twin 2 latency ladder</span><span>40 / 100 / 250 ms</span></div>
+          <div class="bar"><i class="ok" style="width:100%"></i></div>
+        </div>
+        <p class="note">The 769w stress cleared 40 ms and 100 ms, then collapsed to −$20.67 at 250 ms. <code>AlphaEdge</code> cannot be computed while Twin 1 stays removed.</p>
+      </article>
+
+      <article class="card" data-stage="closed">
+        <header>
+          <div>
+            <h3><code>cb</code> in <code>mep045_cb2_tau60</code></h3>
+            <span class="term">was: “reads as on-crosses-book or cand_b”</span>
+          </div>
+          <span class="pill bad">closed NO_GO</span>
+        </header>
+        <p class="def"><code>on-crosses-book</code> trigger mode for the Leg-2 profitable-cross hedge. The <code>2</code> is the <code>2c</code> edge floor.</p>
+        <dl class="kv">
+          <dt>Position</dt><dd>Arm label inside a closed ablation. Not a track, not a gate.</dd>
+          <dt>Code</dt><dd><code>--exp-leg2-profit-cross-mode</code>, <code>--exp-leg2-profit-cross-min-edge-micro</code>, <code>--exp-leg2-profit-cross-max-tau-secs</code>. Replay-only.</dd>
+          <dt>Stage</dt><dd>Flags implemented. Every tested arm degraded net PnL, so defaults are untouched.</dd>
+        </dl>
+        <div class="meter">
+          <div class="lab"><span>Ungated <code>cb_2c</code> vs its own base</span><span>−$75.39</span></div>
+          <div class="bar"><i class="bad" style="width:100%"></i></div>
+        </div>
+        <p class="note">Label kept as <code>cb2</code>. No stored sweep log exists to confirm the <code>2c</code>, so the rename waits. See issue #170.</p>
+      </article>
+
+      <article class="card" data-stage="docs">
+        <header>
+          <div>
+            <h3><code>H5</code></h3>
+            <span class="term">was: “a hypothesis label with no register”</span>
+          </div>
+          <span class="pill doc">investigated</span>
+        </header>
+        <p class="def">Hypothesis 5 of seven in the flatten investigation: risk and lifecycle gates suppress passive hedges.</p>
+        <dl class="kv">
+          <dt>Position</dt><dd>Evidence vocabulary. One row of the <code>H1</code>–<code>H7</code> register in §A of that document.</dd>
+          <dt>Code</dt><dd><code>analyze_mandatory_flatten_root_cause.py:784</code> stamps <code>H5:CrossTickCap</code>.</dd>
+          <dt>Stage</dt><dd>Confirmed upstream as a cause. No fix implemented.</dd>
+        </dl>
+        <div class="meter">
+          <div class="lab"><span>Share of settlement loss, 3 of 4 eligible windows</span><span>53.0%</span></div>
+          <div class="bar"><i style="width:53%"></i></div>
+        </div>
+        <p class="note">The old glossary row was simply false. The register existed. Only the runner's narrower label needed a note.</p>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<section id="progress">
+  <div class="wrap">
+    <h2>4. Evidence volume, against the 400-window bar</h2>
+    <p class="sub">Every window count in the repo today, on one scale. The bar is a floor on power, not an approval. Crossing it changes a verdict from <code>UNDERPOWERED</code> to a real gate result.</p>
+    <div class="chartbox">
+      <svg viewBox="0 0 900 404" role="img" aria-labelledby="chartTitle chartDesc">
+        <title id="chartTitle">Window counts by run, against the 400-window bar</title>
+        <desc id="chartDesc">115, 226, 241, 512, 654 and 769 windows. The 400-window bar cuts between 241 and 512.</desc>
+        <g font-family="var(--sans)" font-size="12" fill="#5f5b52">
+          <line x1="70" y1="330" x2="860" y2="330" stroke="#d8d3c8"/>
+          <line x1="70" y1="26" x2="70" y2="330" stroke="#d8d3c8"/>
+          <text x="70" y="346" text-anchor="middle">0</text>
+          <text x="267.5" y="346" text-anchor="middle">200</text>
+          <text x="465" y="346" text-anchor="middle">400</text>
+          <text x="662.5" y="346" text-anchor="middle">600</text>
+          <text x="860" y="346" text-anchor="middle">800</text>
+          <text x="465" y="396" font-size="11" text-anchor="middle">windows replayed</text>
+        </g>
+        <g font-family="var(--sans)" font-size="12">
+          <g fill="#1f5f8b">
+            <rect x="161.56" y="289.75" width="44" height="40.25" rx="4"/>
+            <rect x="271.18" y="250.9" width="44" height="79.1" rx="4"/>
+            <rect x="553.6" y="150.8" width="44" height="179.2" rx="4"/>
+            <rect x="693.83" y="101.1" width="44" height="228.9" rx="4"/>
+            <rect x="807.39" y="60.85" width="44" height="269.15" rx="4"/>
+          </g>
+          <rect x="286" y="245.65" width="44" height="84.35" rx="4" fill="#7ba3bf" stroke="#fbfaf7" stroke-width="1.5"/>
+          <g fill="#1b1a17" font-weight="600">
+            <text x="183.56" y="282" text-anchor="middle">115</text>
+            <text x="264" y="243" text-anchor="end">226</text>
+            <text x="338" y="237" text-anchor="start">241</text>
+            <text x="575.6" y="143" text-anchor="middle">512</text>
+            <text x="715.83" y="93" text-anchor="middle">654</text>
+            <text x="829.39" y="53" text-anchor="middle">769</text>
+          </g>
+          <g fill="#5f5b52" text-anchor="middle" font-size="11.5">
+            <text x="183.56" y="366">OOS 115w</text>
+            <text x="293.18" y="366">grid 226w</text>
+            <text x="308" y="382">reval 241w</text>
+            <text x="575.6" y="366">verdict 512w</text>
+            <text x="715.83" y="366">pool 654w</text>
+            <text x="829.39" y="366">stress 769w</text>
+          </g>
+        </g>
+        <g>
+          <line x1="465" y1="26" x2="465" y2="330" stroke="#9b2c2c" stroke-width="2" stroke-dasharray="6 5"/>
+          <rect x="399" y="4" width="132" height="22" rx="6" fill="#fbe9e9" stroke="#eecaca"/>
+          <text x="465" y="19" font-family="var(--sans)" font-size="12" font-weight="600" fill="#9b2c2c" text-anchor="middle">400-window bar</text>
+        </g>
+      </svg>
+      <div class="chart-note">
+        <span>Left of the bar: <code>UNDERPOWERED</code></span>
+        <span>Right of the bar: gate results are decidable</span>
+        <span>Lighter bar: 241w revalidation, 15 windows above the grid</span>
+        <span>512w cleared the bar and still read <code>UNDETERMINED</code>, because the day-clustered interval held zero</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="timeline">
+  <div class="wrap">
+    <h2>5. How the terms reached this state</h2>
+    <div class="tl">
+      <div class="ev">
+        <div class="when">2026-11-29</div>
+        <div class="what">400-window decision rule pre-registered</div>
+        <div class="why">Fixes the metric, the sample and the verdict thresholds before any result exists.</div>
+      </div>
+      <div class="ev">
+        <div class="when">2026-11-30</div>
+        <div class="what">Amendment 5 lowers the date floor from 10 to 3</div>
+        <div class="why">Recorded as an exception to the document's own no-change rule, not as a clean pre-registration.</div>
+      </div>
+      <div class="ev">
+        <div class="when">2026-12-05</div>
+        <div class="what">Profitable-cross Leg-2 hedge closes <code>NO_GO</code></div>
+        <div class="why">This is the run whose artifacts are now missing. Issue <a href="https://github.com/AI-Degen-69/polymarket-as-rust/issues/170">#170</a>.</div>
+      </div>
+      <div class="ev">
+        <div class="when">2026-12-06</div>
+        <div class="what">769w latency stress and the <code>Dec 07+</code> pre-registration</div>
+        <div class="why"><code>arm0_control</code> survives at 40 and 100 ms. Twin 2 becomes the binding stress check.</div>
+      </div>
+      <div class="ev">
+        <div class="when">2026-12-06</div>
+        <div class="what">Markout drops off the filter ladder (PR #168)</div>
+        <div class="why">Five filters stay numbered. Markout becomes a diagnostic with no slot.</div>
+      </div>
+      <div class="ev">
+        <div class="when">2026-12-06</div>
+        <div class="what">Four glossary terms defined (PR #169)</div>
+        <div class="why">The open-questions section is deleted, because no question remains.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="wording">
+  <div class="wrap">
+    <h2>6. Wording changed, meaning kept</h2>
+    <p class="sub">No threshold, dataset or frozen pre-registration moved. These are the four rows as they now read.</p>
+    <table>
+      <thead>
+        <tr><th style="width:16%">Term</th><th style="width:42%">Before</th><th>After</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Research track 1</td>
+          <td><span class="old">The current research line: <code>arm0_control</code> at <code>$0.65</code>, awaiting <code>Dec 07+</code> OOS.</span></td>
+          <td><span class="new">The entry-gate line tested out of sample at three Leg-1 caps. Closes on the <code>Dec 07+</code> promotion contract.</span></td>
+        </tr>
+        <tr>
+          <td>Twin 1 / Twin 2</td>
+          <td><span class="old"><code>Twin 1</code> is a comparison baseline, <code>Twin 2</code> is a latency-stress check. Define both, or rename.</span></td>
+          <td><span class="new">Removed naive engine / fixed <code>--latency-ms</code> replay. Both stay, because frozen pre-registrations quote <code>Twin 2</code>.</span></td>
+        </tr>
+        <tr>
+          <td><code>cb</code></td>
+          <td><span class="old">Reads as <code>on-crosses-book</code> and as <code>cand_b</code>. Owner confirms, then define.</span></td>
+          <td><span class="new"><code>on-crosses-book</code> hedge mode. The <code>2</code> is the <code>2c</code> edge. Not <code>cand_b</code>.</span></td>
+        </tr>
+        <tr>
+          <td><code>H5</code></td>
+          <td><span class="old">A hypothesis label with no register. Add a hypothesis table to that document.</span></td>
+          <td><span class="new">Hypothesis 5 of seven in the existing register: risk and lifecycle gates suppress passive hedges.</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout" style="margin-top:22px">
+      <strong>One rename refused</strong>
+      <code>cb2</code> stayed. Confirming the <code>2c</code> from logs was the condition, and no #148 sweep log exists on this machine. The decode is documented instead. That refusal is why issue #170 exists.
+    </div>
+  </div>
+</section>
+
+<section id="sources" style="border-bottom:none">
+  <div class="wrap">
+    <h2>7. Sources</h2>
+    <ul style="font-size:14px;line-height:1.9;padding-left:18px">
+      <li><code>GLOSSARY.md</code> — the four new rows, lines 25, 53, 54, 86 and 134.</li>
+      <li><code>docs/strategy-verification-spec.md</code> §3.1, §3.2, §5.1 — twins, five filters, diagnostics.</li>
+      <li><code>docs/mandatory-flatten-root-cause-investigation.md</code> §A — the <code>H1</code>–<code>H7</code> register.</li>
+      <li><code>docs/experiments/track1-dec07-oos-prereg.md</code> — the 769w table and promotion contract.</li>
+      <li><code>PROJECT_STATE.md</code> — the #148 arm table, now flagged unreproducible.</li>
+      <li><code>crates/cli/src/main.rs</code>, <code>crates/risk-lifecycle/src/runtime.rs</code>, <code>crates/paper-sim/src/telemetry.rs</code>.</li>
+    </ul>
+    <p class="note">Counts are as recorded in those files. No window was replayed to build this page.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    Built from the merged docs at <span class="mono">a1cf117</span>. Product code untouched.
+  </div>
+</footer>
+
+<script>
+(function(){
+  var cards = Array.prototype.slice.call(document.querySelectorAll('#cards .card'));
+  var tools = Array.prototype.slice.call(document.querySelectorAll('.tool'));
+  function apply(kind){
+    cards.forEach(function(c){
+      var stage = c.getAttribute('data-stage');
+      var show = kind === 'all' || stage === kind;
+      c.hidden = !show;
+    });
+    tools.forEach(function(b){
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-filter') === kind));
+    });
+  }
+  tools.forEach(function(b){
+    b.addEventListener('click', function(){ apply(b.getAttribute('data-filter')); });
+  });
+})();
+</script>
+</body>
+</html>
