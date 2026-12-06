@@ -114,9 +114,12 @@ MEDAL_RANK = {"\U0001f947": 1, "\U0001f948": 2, "\U0001f949": 3}
 
 MONEY_RE = re.compile(r"([-+]?)\$([\d,]+\.\d+)")
 PCT_RE = re.compile(r"([-+]?[\d.]+)%")
-ROLLOVER_RE = re.compile(r"EPOCH ROLLOVER \|.*CumPnL:\s*([-+]?\$[\d.]+)")
-FILL_NOTIONAL_RE = re.compile(r"\[FILL\].*?Notional \$([\d.]+)")
-NET0_RE = re.compile(r"Net \(0% reb\)\s+([-+]?\$[\d.]+)")
+# Engine log wording drifts between versions. Accept both vintages:
+# `EPOCH ROLLOVER   |` (padded) and `Net P&L (no reb)` (current), alongside
+# `Net (0% reb)` and `Notional $` without a colon (pre-2026-12 runs).
+ROLLOVER_RE = re.compile(r"EPOCH ROLLOVER\s*\|.*CumPnL:\s*([-+]?\$[\d,.]+)")
+FILL_NOTIONAL_RE = re.compile(r"\[FILL\].*?Notional:?\s*\$([\d.]+)")
+NET0_RE = re.compile(r"Net (?:P&L \(no reb\)|\(0% reb\))\s+([-+]?\$[\d,.]+)")
 PRICE_FROM_STEM_RE = re.compile(r"epx-(\d)p(\d+)_ec-(\d+)")
 # Published figures came from a manual pass. The worst observed residual is
 # 1.06 points (config 0.70/120), so allow a 1.2-point band.
