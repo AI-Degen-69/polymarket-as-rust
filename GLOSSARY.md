@@ -1,0 +1,143 @@
+# GLOSSARY
+
+One term, one meaning. Where the code and a document disagree, the code wins and the document gets an amendment.
+
+## How to use this file
+
+Four rules keep it readable.
+
+1. Qualify an ordinal the first time a document uses it: write `risk tier 2`, not `Tier 2`.
+2. Use one term per concept. Do not rotate synonyms between documents.
+3. Keep a definition under 25 words. Put the detail in the linked document.
+4. Add a term here before a document needs it, not after a reader asks.
+
+Each row has four fields: **Term**, **Meaning**, **Where it appears**, **Not to be confused with**.
+
+---
+
+## 1. Research ladders
+
+Six ordinal ladders run through this project. Each has its own name. Never write a bare number.
+
+| Term | Meaning | Where it appears | Not to be confused with |
+| :--- | :--- | :--- | :--- |
+| **Research track** | A pre-registered campaign line with its own candidate and dataset. | `docs/experiments/`, `PROJECT_STATE.md` | A protocol stage. A track spans many stages. |
+| **Research track 1** | The current research line: `arm0_control` at `$0.65`, awaiting `Dec 07+` OOS. | `docs/experiments/track1-*.md`, [spec §5](docs/strategy-verification-spec.md) | Earlier candidate lines, all closed. |
+| **Protocol stage** | Phase of an experiment protocol. Stage 1 explores and selects, stage 2 runs one shot on untouched data. | `docs/experiments/*.md` §3 | A verification stage. A protocol stage belongs to one pre-registration. |
+| **Protocol gate** | One binding promotion rule in a pre-registration. The current contracts carry five. | `docs/experiments/*.md` §2, §6.1 | A survival gate. A protocol gate promotes, a survival gate measures. |
+| **Verification stage** | One of five steps in the testing sequence of the verification spec. | [strategy-verification-spec.md](docs/strategy-verification-spec.md) | A protocol stage. The spec's stage 1 is a code check, not arm selection. |
+| **Verification filter** | One of six promotion checks, 1–6, run by the sweep runner. | [strategy-verification-spec.md](docs/strategy-verification-spec.md) §5 | A survival gate. Filters gate promotion, gates measure survival. |
+| **Survival gate** | One of six measured pass/fail rules, `G1–G6`. | spec, sweep report | A protocol gate. Different count, different purpose. |
+| **Stage-1 gate** | One of five pre-registered rules that advance an arm to stage 2 of its own experiment. | `docs/experiments/*.md` §4, §6.1 | `G1–G6`. Measured on the experiment's own arm set. |
+| **Risk tier** | One of four inventory and exposure limits, 1 Normal to 4 HardStop. | `station7_risk.rs` | Live-readiness tier. |
+| **Live-readiness tier** | Tier 1 is offline replay. Tier 2 is live paper plus `exec --mode dry-run`. Tier 3 is gated canary. | spec §5.2 | Risk tier. This is the sharpest collision in the repo. |
+
+> **Rule:** `Tier 2` alone is banned in prose. Write `risk tier 2` or `live-readiness tier 2`.
+
+---
+
+## 2. Comparison vocabulary
+
+An experiment compares configurations. Four words name them.
+
+| Term | Meaning | Where it appears | Not to be confused with |
+| :--- | :--- | :--- | :--- |
+| **Arm** | One replay configuration inside one comparison. | `ARMS` in the ablation runner, `docs/experiments/` | A candidate. An arm is scoped to one experiment. |
+| **Control arm** | The arm with no treatment flags. The comparison reference. | `arm0_control`, `ctrl_base` | The strategy baseline. The control arm is an experiment role. |
+| **Treatment arm** | Any arm that adds flags on top of the control arm. | `arm_a_dust_1sh`, `arm_b_cap_8usd` | A control arm. |
+| **Candidate** | A strategy variant frozen for evaluation outside its selection data. | `cand_b_admit_cancel`, `--candidate-id` | An arm. A candidate can be the control arm of a later experiment. |
+| **Frozen** | Recorded and no longer editable. Changing it needs a new experiment id or a numbered amendment. | `docs/experiments/`, `DEFAULTS.json` notes | Locked. Frozen means recorded, not safe. |
+| **Strategy baseline** | `Config #6/9` from the boundary sweep: `$0.65` entry, `120s` cutoff. | `DEFAULTS.json`, sweep report | The control arm of one experiment. |
+| **Retired baseline engine** | The removed naive engine that produced `Baseline PnL` and `AlphaEdge`. | [project-glossary.html](docs/explanations/project-glossary.html) | The strategy baseline. That engine no longer runs. |
+
+> `Baseline` alone is ambiguous in prose. Write `control arm`, `strategy baseline`, or `retired baseline engine`. The pre-registration header keeps the literal marker `**Baseline:**` until it moves into `scripts/prereg_contract.py`.
+
+### Arm identity
+
+One thing often wears several names. Record the chain once, under the document header.
+
+| Identity | Also written as | Meaning |
+| :--- | :--- | :--- |
+| `arm0_control` | `cand_b_admit_cancel`, `Config #6 @ $0.65`, research track 1 survivor | The frozen flat-first-leg entry gate at the default entry price. |
+| `mep_045` | `mep045_base` | The same gate with `--max-entry-price 0.45`. Closed `NO_GO`. |
+| `mep_060` | — | The same gate with `--max-entry-price 0.60`. Diagnostic challenger. |
+
+---
+
+## 3. Evidence vocabulary
+
+Terms that say how much a result is worth.
+
+| Term | Meaning | Where it appears | Not to be confused with |
+| :--- | :--- | :--- | :--- |
+| **Pre-registration** (`prereg`) | A decision rule and dataset written down before the run. | `docs/experiments/` | A report. A report records what happened. |
+| **Amendment** | A numbered, disclosed change to a pre-registration. | `forward-testing-400-window-decision-rule.md` | Silent editing. Amendments are recorded, never implied. |
+| **In-sample** | Data used to select the candidate. | sweep report, `Dev-21` | Out-of-sample. Selection data cannot validate. |
+| **Out-of-sample** (`OOS`) | Data not used for selection, read once. | `docs/experiments/` | Forward data. OOS is still historical. |
+| **Forward data** | Windows captured after the candidate froze. | `fwd-20261128-cand_b_v1` | OOS. Forward data is the only untouched evidence left. |
+| **Holdout** | Sealed captures `#22` and `#24–#26`. Never opened. | `data/holdout-sealed/` | Forward data. Holdout needs a formal unlock manifest. |
+| **Pristine** | Gate-verified 300s window, registered in `manifest.json`. | `data/pristine/` | Raw. Pristine has passed the clean gate. |
+| **`Dev-21`** | The 21 development captures, 241 windows, burned for selection. | `docs/experiments/` | Pristine pool. `Dev-21` is a subset of it. |
+
+### Verdicts
+
+Five verdict words exist. Each answers a different question.
+
+| Verdict | Question it answers | Emitted by |
+| :--- | :--- | :--- |
+| **`GO`** | Does the treatment arm beat the control on untouched data? | Stage-2 protocol rule |
+| **`NO_GO`** | Did the arm fail a pre-registered gate? | Stage-1 and stage-2 protocol rules |
+| **`HOLD`** | Is the result positive but too small to act on? | Stage-2 protocol rule |
+| **`UNDETERMINED`** | Does the confidence interval contain zero? | `exp_window_verdict.py` |
+| **`UNDERPOWERED`** | Is the sample below the 400-window floor? | `sweep-params.ps1` |
+
+> `UNDETERMINED` and `UNDERPOWERED` are not failures. Neither is a pass.
+
+---
+
+## 4. Money and inventory
+
+| Term | Meaning | Where it appears | Not to be confused with |
+| :--- | :--- | :--- | :--- |
+| **micro-USDC** | One millionth of a dollar. `30000` = `$0.03`. | every `--*-micro` flag | A dollar amount. Divide by `1e6`. |
+| **`SharesMicro`** | One millionth of a share. `1000000` = `1.00sh`. | `core-types`, `--exp-entry-toxic-flat-tol-micro` | micro-USDC. Shares, not dollars. |
+| **Leg 1** | The first fill that opens a position. | `lifecycle_cmd.rs`, experiment docs | Leg 2. Leg 2 hedges or closes Leg 1. |
+| **Leg 2** | The opposing fill that hedges or completes a pair. | same | Leg 1. |
+| **Dust** | Residual inventory below one share. | `residual_dust_shares`, flat tolerance | Stranded. Dust is small, stranded is costly. |
+| **Stranded** | Residual of at least `5sh` carried into settlement. | `stranded_shares`, gate tables | Dust. |
+| **Pair merge** | Redeeming one UP and one DN share for `$1.00`. | `paper-sim`, every PnL table | Settlement. A merge locks a gain, settlement resolves a residual. |
+| **Merge gain** | Realized profit from pair merges in a window. | `WindowEndEvent.merge_gain_micro` | Net PnL. Net PnL includes fees and settlement. |
+| **Merge retention** | An arm's merge gain divided by the control arm's. | Stage-1 gate 3 | Merge gain. Retention is a ratio, not dollars. |
+| **`dNet`** | Treatment net PnL minus control net PnL. | `docs/experiments/` | Net PnL. `dNet` is a difference. |
+| **Worst window** | The lowest single-window net PnL in the sample. | gate tables | Max drawdown. Drawdown is cumulative. |
+| **`tau`** | Seconds remaining until market expiry, `0..300`. | `--exp-leg2-profit-cross-max-tau-secs` | A timestamp. `tau` counts down. |
+| **Markout** (`MO1s`, `MO5s`) | Mid-price change after a fill, in basis points. | telemetry, verification filter 6 | PnL. Markout is a diagnostic, never a reject. |
+
+---
+
+## 5. Code prefixes
+
+What a flag or label prefix means.
+
+| Prefix | Meaning | Example | Caution |
+| :--- | :--- | :--- | :--- |
+| `--exp-` | A replay-only experimental flag. Not a maturity label. | `--exp-entry-toxic-spread-micro` | Also appears in `scripts/exp_*.py`, which means *experiment script*, not *experimental*. |
+| `exp_id`, `exp_root` | One experiment instance and its output directory. | `replay-baseline-...-bbbbbbbbbbbb` | Same token, third meaning. |
+| `cand` | Candidate variant. | `cand_b_admit_cancel` | `cand_b` is candidate B from the entry-selection investigation, not "B" as a grade. |
+| `mep` | Max entry price. | `mep_045` = `$0.45` | Written both `mep_045` and `mep045_*`. |
+| `arm_` | One arm of one comparison. | `arm_a_dust_1sh` | The letter is local to that experiment only. |
+| `t1trig` | Risk tier 1 hedge trigger price. | `t1trig_065` = `$0.65` | Not a tier index. |
+| `micro` | Scale suffix, divide by `1e6`. | `30000` = `$0.03` | Applies to USDC and to shares. Read the flag name. |
+
+---
+
+## 6. Open questions for the owner
+
+Four terms still have no definition in the repo. Do not invent one.
+
+| Term | Problem | Suggested resolution |
+| :--- | :--- | :--- |
+| **Research track 1** | Used in eight places. The label is now qualified, but the campaign scope and its closing condition are undefined. | One sentence in [docs/README.md](docs/README.md), or drop the label. |
+| `cb` in `mep045_cb2_tau60` | Reads as `on-crosses-book` and as `cand_b`. | Owner confirms, then define. |
+| `Twin 1`, `Twin 2` | `Twin 1` is a comparison baseline, `Twin 2` is a latency-stress check. | Define both, or rename to `latency stress`. |
+| `H5` in the flatten investigation | A hypothesis label with no register. | Add a hypothesis table to that document. |

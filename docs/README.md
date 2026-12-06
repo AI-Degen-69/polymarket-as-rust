@@ -2,9 +2,20 @@
 
 Entry point for everything under `docs/`. Start here instead of guessing at a filename.
 
+Term definitions live in [../GLOSSARY.md](../GLOSSARY.md). Read it before you write a document that names a stage, a tier, a gate, a filter, or an arm.
+
 ## Specification & verification
 
 - [strategy-verification-spec.md](strategy-verification-spec.md) — the verification standard: sweep matrix, 70/30 in-sample / out-of-sample split, survival gates G1–G6, and the 400-window validation bar.
+
+## Pre-registrations & experiments
+
+Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a decision rule and a dataset before the run. Do not edit a frozen file to change a result. Record a numbered amendment instead.
+
+- [experiments/track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md) — research track 1, `arm0_control` @ `$0.65`, fresh `2026-12-07+` OOS. Amendment 1 drops the markout reject.
+- [experiments/mep045-track1-oos-prereg.md](experiments/mep045-track1-oos-prereg.md) — `mep_045` (`$0.45` entry cap) on untouched OOS windows. Closed `NO_GO`: the cap starved the `$0.46–$0.60` pair-merge engine.
+- [experiments/dust-tolerance-and-leg1-cap-ablation.md](experiments/dust-tolerance-and-leg1-cap-ablation.md) — four-arm ablation of `< 1sh` dust tolerance and an `$8` Leg-1 notional cap. Protocol stage 1 `NO_GO` (`0/3` arms).
+- [experiments/leg1-constant-notional-sizing-prereg.md](experiments/leg1-constant-notional-sizing-prereg.md) — `$10` vs `$12` Leg-1 notional caps. Protocol stage 1 `NO_GO` (`0/2` arms); family closed.
 
 ## Strategy research
 

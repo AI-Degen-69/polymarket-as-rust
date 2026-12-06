@@ -4,6 +4,8 @@
 > This specification adapts the 5-stage trading verification methodology presented in [Claude Tested 10,000 Trading Strategies (Only These Won)](http://www.youtube.com/watch?v=hKstXh-zT7c) for high-frequency binary market-making on Polymarket in `polymarket-as-rust`.
 >
 > **Status Tags:** Items marked `[Implemented]` reflect live capabilities in this repository. Items marked `[Planned]` denote verification gates or sweep extensions scheduled for implementation.
+>
+> **Reading the ordinals:** Five ordinal ladders are in use, and each one has a name. A `verification stage 1–5` is one step of this document's testing sequence. A `verification filter 1–6` is one promotion check. A `survival gate G1–G6` is one measured pass/fail rule. A `risk tier 1–4` is an inventory limit in `station7_risk.rs`. A `live-readiness tier 1–3` is replay, then live paper, then canary. A `protocol stage 1–2` belongs to a pre-registration: explore and select, then one shot on untouched data. Write the qualified form at first use, then the short form is safe. [GLOSSARY.md](../GLOSSARY.md) defines every term.
 
 ---
 
@@ -20,7 +22,7 @@ Any AI agent modifying or extending trading strategies, pricing math, risk filte
 
 ---
 
-## 2. Stage 1: Pre-Test Code Verification & Simulation Sanity
+## 2. Verification stage 1: Pre-Test Code Verification & Simulation Sanity
 
 Before running backtests or parameter sweeps, agents must enforce baseline invariants to prevent lookahead bias, silent `NaN` propagation, and simulation drift.
 
@@ -43,7 +45,7 @@ Simulation runs in `crates/paper-sim` must model real-world Polymarket execution
 
 ---
 
-## 3. Stage 2: Multi-Variable & Out-of-Sample Testing (300s Windows)
+## 3. Verification stage 2: Multi-Variable & Out-of-Sample Testing (300s Windows)
 
 Standard multi-year daily backtesting is replaced with 300s window-chunked, multi-regime dataset splitting across distinct UTC sessions (Asia, London, US).
 
@@ -69,8 +71,8 @@ Agents use `scripts/sweep-params.ps1` (driving `poly-as lifecycle --source repla
 | **Entry-Cutoff Boundary** | `entry_cutoff_secs` ∈ `{90, 105, 120}` — the promotion `3×3` grid | `crates/risk-lifecycle/src/lifecycle.rs`, env `ENTRY_CUTOFF_SECS` `[Implemented]` |
 | **Entry Timing Window** | `entry_open_delay_secs` (`15`; `0` disables the opening skip), `entry_cutoff_secs` (`120`; `off` disables the cutoff) | `crates/risk-lifecycle/src/lifecycle.rs` (`LifecycleConfig`), wired from `EngineConfig` by `crates/cli/src/lifecycle_cmd.rs` `[Implemented]` |
 | **Binance Lead-Lag Cancel** | `lead_lag_cancel_threshold` (`0.015`), `lead_lag_window_ms` (`1000`), `lead_lag_cooldown_ms` (`1000`), `lead_lag_directional` (`true`) | `crates/math-engine/src/station2_twap.rs` `[Implemented]` |
-| **Hedge Skew & Tier-1 Cap** | `hedge_skew_mult` (`0.0..1.0`), `cap_tier1_reducing_to_delta` (`false`/`true`) | `crates/risk-lifecycle/src/station7_risk.rs`, sweep `-HedgeSkewMults` / `-CapTier1Hedges` `[Implemented]` |
-| **Tier-1 Hedge Trigger** | `tier1_hedge_trigger_price` (`off`, or `(0.0, 1.0)` opposing-ask trigger; requires `cap_tier1_reducing_to_delta = true`) | `crates/risk-lifecycle/src/station7_risk.rs`, sweep `-Tier1HedgeTriggers` `[Implemented]` |
+| **Hedge Skew & Tier-1 Cap** (risk tier 1) | `hedge_skew_mult` (`0.0..1.0`), `cap_tier1_reducing_to_delta` (`false`/`true`) | `crates/risk-lifecycle/src/station7_risk.rs`, sweep `-HedgeSkewMults` / `-CapTier1Hedges` `[Implemented]` |
+| **Risk Tier-1 Hedge Trigger** | `tier1_hedge_trigger_price` (`off`, or `(0.0, 1.0)` opposing-ask trigger; requires `cap_tier1_reducing_to_delta = true`) | `crates/risk-lifecycle/src/station7_risk.rs`, sweep `-Tier1HedgeTriggers` `[Implemented]` |
 | **Hysteresis Deadband** | `hysteresis_tick_buffer` in **ticks** (e.g. `[0.10, 0.25, 0.50]` ticks; `$0.01` = `100` bps) | `crates/risk-lifecycle/src/station8_hysteresis.rs` `[Planned for sweep CLI]` |
 | **Expiry Lifecycle Cutoffs** | `pre_expiry_lockout_secs` (`60s`), `mandatory_flatten_secs` (`30s`), `terminal_lockout_secs` (`15s`) | `crates/risk-lifecycle/src/lifecycle.rs` (`LifecycleConfig`) `[Planned for sweep CLI]` |
 
@@ -89,7 +91,7 @@ Agents use `scripts/sweep-params.ps1` (driving `poly-as lifecycle --source repla
 
 ---
 
-## 4. Stage 3: The "Random Twin" Luck Benchmark
+## 4. Verification stage 3: The "Random Twin" Luck Benchmark
 
 To prove PnL is structural spread-capture edge rather than favorable drift or binary settlement luck, strategies must beat two benchmark twins inside `crates/paper-sim`.
 
@@ -105,9 +107,9 @@ To prove PnL is structural spread-capture edge rather than favorable drift or bi
 
 ---
 
-## 5. Stage 4: The Six Filtering Checks (Market-Making Edition)
+## 5. Verification stage 4: The Six Filtering Checks (Market-Making Edition)
 
-Candidate configurations generated from `scripts/sweep-params.ps1` must pass all six filtering checks before promotion. Not all six are enforced yet: **Filter 3 (OOS retention) is `[Planned]`** — the runner computes a retention scoreboard from the chronological 70/30 split, but there is no pre-registered, untouched holdout gate — and Filter 5's plateau test is only the `G6` neighbour-profitability proxy (no `±1` collapse test). Filter 4 is `[Implemented]` as an `UNDERPOWERED` verdict.
+Candidate configurations generated from `scripts/sweep-params.ps1` must pass all six verification filters before promotion. Not all six are enforced yet: **Filter 3 (OOS retention) is `[Planned]`** — the runner computes a retention scoreboard from the chronological 70/30 split, but there is no pre-registered, untouched holdout gate — and Filter 5's plateau test is only the `G6` neighbour-profitability proxy (no `±1` collapse test). Filter 4 is `[Implemented]` as an `UNDERPOWERED` verdict.
 
 ```text
        [ Candidate Strategy Sweep Matrix ]
@@ -181,11 +183,11 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
 
 > **Promotion status of the current baseline `[Observed]`:** `DEFAULTS.json` carries `Config #6/9` (`max_entry_price = 0.65`, `entry_cutoff_secs = 120`, `tier1_hedge_trigger_price = null`, `entry_open_delay_secs = 15`, `cap_tier1_reducing_to_delta = true`, `execution_mode = Paper`, `dry_run = true`) as a **provisional research baseline**. It has **not** earned a survival pass: its selection sample is `226` windows against the `400`-window bar, its `21`-capture revalidation at `241` windows fails `G3`/`G5`, and Filter 3 remains `[Planned]`. Both segments read `UNDERPOWERED` because the sample holds fewer than `400` completed windows. No config value changed as a result of either finding, and no threshold was relaxed. Next step is more captures, not a re-promotion — see [sweep-results-investigation.md](sweep-results-investigation.md) Part III.
 
-> **Track 1 candidate status `[Verified Fact — 2026-12-06]`:** the surviving candidate is `arm0_control` — `cand_b_admit_cancel` at the default `$0.65` `max_entry_price` — after `mep_045` (Leg-1 cap `$0.45`) closed **`NO_GO`**. `mep_045` trailed `arm0_control` by `-$55.35` across `733` non-discovery windows in `3` of `3` periods, because the cap starved the `$0.46–$0.60` pair-merge engine while still taking stranded losses. `arm0_control` earned `+$86.38` across `769` pristine windows at `40 ms` and is the only cell with a strictly positive day-clustered `95%` CI. Fresh `2026-12-07+` OOS validation is pre-registered in [track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md). Sources: [mep045-track1-oos-prereg.md](experiments/mep045-track1-oos-prereg.md) §5, [track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md) §1.
+> **Research track 1 candidate status `[Verified Fact — 2026-12-06]`:** the surviving candidate is `arm0_control` — `cand_b_admit_cancel` at the default `$0.65` `max_entry_price` — after `mep_045` (Leg-1 cap `$0.45`) closed **`NO_GO`**. `mep_045` trailed `arm0_control` by `-$55.35` across `733` non-discovery windows in `3` of `3` periods, because the cap starved the `$0.46–$0.60` pair-merge engine while still taking stranded losses. `arm0_control` earned `+$86.38` across `769` pristine windows at `40 ms` and is the only cell with a strictly positive day-clustered `95%` CI. Fresh `2026-12-07+` OOS validation is pre-registered in [track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md). Sources: [mep045-track1-oos-prereg.md](experiments/mep045-track1-oos-prereg.md) §5, [track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md) §1.
 
 ---
 
-## 6. Stage 5: Plateau Selection & Promotion Pipeline
+## 6. Verification stage 5: Plateau Selection & Promotion Pipeline
 
 ### 5.1 Parameter-Plateau Selection & Regime Discipline
 * **Plateau Center Selection (No Multi-Order Laddering):** Rather than picking an extreme outlier row from `scripts/sweep-params.ps1`, select the **centroid configuration** of a contiguous 3–5 cell profitable plateau. Do **not** ladder multiple simultaneous parameter configs per leg inside `pipeline.rs`: `crates/risk-lifecycle/src/station8_hysteresis.rs` maintains a single resting order slot per leg (`Up` / `Down`) to protect CLOB rate limits and prevent self-crossing under `$50/leg` sizing.
@@ -193,7 +195,7 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
   * *Microstructure Toxicity / Spot Jumps:* `station2_twap.rs` triggers fast-path directional defensive cancels (`lead_lag_cancel_threshold`) to pull endangered resting bids before informed takers sweep them.
   * *Expiry Convergence:* `crates/risk-lifecycle/src/lifecycle.rs` transitions through `ActiveQuoting` (`>60s`), `PreExpiryLockout` (`30–60s`), `MandatoryFlatten` (`15–30s`), and `TerminalLockout` (`<=15s`) to cap unhedged settlement exposure.
 
-### 5.2 3-Tier Production Promotion Workflow `[Tiers 1–2 Implemented; Tier 3 Gated]`
+### 5.2 Live-Readiness Tier Ladder — 3-Tier Promotion Workflow `[Tiers 1–2 Implemented; Tier 3 Gated]`
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────┐
@@ -218,7 +220,7 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
-> **Tier 2 contract `[Implemented]`:** `poly-as lifecycle --source live` runs live paper against real feeds with no order submission. `poly-as exec --mode dry-run` signs synthetically with ephemeral keys and synthetic books, and never connects to live CLOB order endpoints. Wire and cancel latency must measure `<= 100 ms` to the CLOB, per the `769`-window stress ceiling. PR #157 removed the NEX Amoy sandbox, so Tier 2 is now the only pre-live verification path. `canary-live` stays hard-gated in `crates/cli/src/exec_cmd.rs` until all five gates of the pre-registered promotion contract pass and the operator signs off.
+> **Live-readiness tier 2 contract `[Implemented]`:** `poly-as lifecycle --source live` runs live paper against real feeds with no order submission. `poly-as exec --mode dry-run` signs synthetically with ephemeral keys and synthetic books, and never connects to live CLOB order endpoints. Wire and cancel latency must measure `<= 100 ms` to the CLOB, per the `769`-window stress ceiling. PR #157 removed the NEX Amoy sandbox, so live-readiness tier 2 is now the only pre-live verification path. `canary-live` stays hard-gated in `crates/cli/src/exec_cmd.rs` until all five gates of the pre-registered promotion contract pass and the operator signs off.
 
 ---
 
@@ -232,6 +234,6 @@ Before opening a Pull Request that alters trading math, risk filters, or executi
   * `cargo clippy --workspace --all-targets -- -D warnings`
   * `cargo test --workspace` (including `crates/paper-sim/tests/adversarial.rs`, `vectors.rs`, and `crates/math-engine/tests/zero_alloc.rs`).
 - [ ] Offline sweep verified with `scripts/sweep-params.ps1 -QueueDecay conservative` (and 70/30 OOS split once enabled).
-- [ ] Candidate strategy outperforms Twin 1 once reinstated (`AlphaEdge > 0`; see §3.1) and passes the **Six Filtering Checks** (Zero-Edge + Conservative Queue, Drawdown/WinCap/Expiry Drag, OOS Retention, Sample Size, Plateau Stability, `MO1s` reported as a diagnostic). Do not reject a candidate on the sign of `MO1s` alone (Amendment 1). Report Filter 3 honestly as `[Planned]` and do not describe a sample under `400` accepted windows as `APPROVED`. Filter 4 counts windows, never fills. Offline sweeps prove nothing about live wiring: Tier 2 requires live paper plus `exec --mode dry-run` at `<= 100 ms` wire latency before any `canary-live` request.
+- [ ] Candidate strategy outperforms Twin 1 once reinstated (`AlphaEdge > 0`; see §3.1) and passes the **Six Filtering Checks** (Zero-Edge + Conservative Queue, Drawdown/WinCap/Expiry Drag, OOS Retention, Sample Size, Plateau Stability, `MO1s` reported as a diagnostic). Do not reject a candidate on the sign of `MO1s` alone (Amendment 1). Report Filter 3 honestly as `[Planned]` and do not describe a sample under `400` accepted windows as `APPROVED`. Filter 4 counts windows, never fills. Offline sweeps prove nothing about live wiring: live-readiness tier 2 requires live paper plus `exec --mode dry-run` at `<= 100 ms` wire latency before any `canary-live` request.
 - [ ] For execution or lifecycle changes, validated order signing and dry-run execution:
   * `cargo run -p cli --bin poly-as -- exec --mode dry-run`

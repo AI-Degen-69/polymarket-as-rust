@@ -72,6 +72,8 @@ Each project document has a distinct responsibility.
 
 * `docs/README.md`: Index of research, technical, operational, and explanatory documentation.
 
+* `GLOSSARY.md`: Controlled vocabulary for research, comparison, evidence, and money terms.
+
 * `PROJECT_STATE.md`: Current project status, active research, decisions, progress, and next priorities.
 
 Read the relevant documents before beginning significant work.

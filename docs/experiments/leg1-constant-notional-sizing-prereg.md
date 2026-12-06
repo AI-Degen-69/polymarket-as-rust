@@ -1,9 +1,9 @@
 # Pre-Registration: Constant-Notional Leg-1 Sizing (`$10` vs `$12` Cap)
 
-**Status:** Completed — Stage 1 `NO_GO` (`0/2` arms passed all 5 gates; closed via verified local sweep `20261203_192735Z_leg1-cap-sweep`). Stage 2 (`Dec 01–02`) was **not** executed. `DEFAULTS.json` is unchanged.
+**Status:** Completed — protocol stage 1 `NO_GO` (`0/2` arms passed all 5 gates; closed via verified local sweep `20261203_192735Z_leg1-cap-sweep`). Protocol stage 2 (`Dec 01–02`) was **not** executed. `DEFAULTS.json` is unchanged.
 **Lineage:** Successor family to [dust-tolerance-and-leg1-cap-ablation.md](dust-tolerance-and-leg1-cap-ablation.md) (PR #139, merge commit `65c47f3`).
 **Flag under test:** `--exp-leg1-max-notional-micro` (replay-only, added by PR #139).
-**Baseline:** `cand_b_admit_cancel` (`--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel`).
+**Baseline:** `cand_b_admit_cancel` (`--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel`) — the control arm.
 
 > **Labels:** **[Verified Fact]** checked against repository code or a recorded run. **[Hypothesis]** a claim this experiment tests. **[Recommendation]** a pre-registered instruction.
 
@@ -12,8 +12,8 @@
 ## 1. Assumptions (check these before the run)
 
 1. **The cap is a notional ceiling, not constant share size.** It bounds cumulative unhedged Leg-1 dollars. It never increases size. At `$0.20` the `20sh` base size still binds at `$4.00`.
-2. **`$10` and `$12` are the pre-registered arm range.** The range comes from the `$8` arm in the parent experiment, which reached `91.2%` merge retention but missed Gate 1 and Dev-21.
-3. **Two arms, one Stage-1 run, one Stage-2 run.** The arm-selection rule in §6 picks a single arm. No arm is added after results are visible.
+2. **`$10` and `$12` are the pre-registered arm range.** The range comes from the `$8` arm in the parent experiment, which reached `91.2%` merge retention but missed stage-1 gate 1 and Dev-21.
+3. **Two arms, one protocol-stage-1 run, one protocol-stage-2 run.** The arm-selection rule in §6 picks a single arm. No arm is added after results are visible.
 4. **Window counts are fixed.** `276` Nov replay windows (`277` pristine), `241` Dev-21 windows, `225` Dec 01–02 replay windows (`236` pristine).
 
 If any assumption is wrong, stop and amend this file before the run. A protocol edit after a run is not a pre-registration.
@@ -27,7 +27,7 @@ If any assumption is wrong, stop and amend this file before the run. A protocol 
 **[Verified Fact]** The `$8` arm split its result:
 
 - Tail improved. Worst window moved `-$12.39 -> -$7.43`. Stranded loss improved `-$30.61 -> -$24.21`.
-- Net missed Gate 1. `dNet = +$3.59` against the `+$5.00` floor. Trim-2 was `-$3.04`.
+- Net missed stage-1 gate 1. `dNet = +$3.59` against the `+$5.00` floor. Trim-2 was `-$3.04`.
 - Dev-21 missed. `dNet = -$8.65`. Entries above `$0.40` were profitable there.
 
 **[Verified Fact]** Fixed `20sh` Leg-1 dollar risk spans `3.25x`: `$4.00` at `$0.20`, `$13.00` at `$0.65`. `v_max = $15` never binds.
@@ -74,23 +74,23 @@ If any assumption is wrong, stop and amend this file before the run. A protocol 
 
 ## 5. Data Firewall
 
-1. **Stage 1 (`517w` total):**
+1. **Protocol stage 1 (`517w` total):**
    - `Nov 28–30` (`276` replay windows, `277` pristine, cross-checked against `docs/forward-verdict-512w/windows_paired.csv`).
    - `Dev-21` (`21` raw captures, `241` windows via `data_guard.py`).
-2. **Stage 2 — single shot (`225w`):** `Dec 01–02` in `data/pristine/`.
+2. **Protocol stage 2 — single shot (`225w`):** `Dec 01–02` in `data/pristine/`.
 3. **Sealed:** `Dec 03+` and every file in `data/holdout-sealed/`. Never open, hash, or replay these.
 
-**[Verified Fact]** `load_pristine_targets` intersects the pristine manifest with `used_in_verdict=true` rows. That drops `1` Nov window and `11` Dec 01–02 windows. Stage 2 therefore replays `225` of `236` pristine windows. The parent spec cites both numbers in different sections for this reason.
+**[Verified Fact]** `load_pristine_targets` intersects the pristine manifest with `used_in_verdict=true` rows. That drops `1` Nov window and `11` Dec 01–02 windows. Protocol stage 2 therefore replays `225` of `236` pristine windows. The parent spec cites both numbers in different sections for this reason.
 
-**[Verified Fact]** Limitation to disclose: the forward verdict read `Dec 01–02` windows in aggregate, as part of `512` usable windows. No per-arm, per-window inspection of that day informed this family. The parent protocol already assigned `Dec 01–02` to Stage 2. Deviation is not allowed without a written amendment.
+**[Verified Fact]** Limitation to disclose: the forward verdict read `Dec 01–02` windows in aggregate, as part of `512` usable windows. No per-arm, per-window inspection of that day informed this family. The parent protocol already assigned `Dec 01–02` to protocol stage 2. Deviation is not allowed without a written amendment.
 
 ---
 
 ## 6. Pre-Registered Decision Rule
 
-### 6.1 Stage-1 gates (all five required, unchanged from the parent experiment)
+### 6.1 Protocol stage 1 gates (all five required, unchanged from the parent experiment)
 
-| Gate | Threshold | Source field |
+| Stage-1 gate | Threshold | Source field |
 | :--- | :--- | :--- |
 | 1. Net improvement | `dNet >= +$5.00` on `Nov 28–30` **and** `dNet >= $0.00` on `Dev-21` | `dnet_nov_micro`, `dnet_dev_micro` |
 | 2. Outlier robustness (**primary read**) | `dNet > $0.00` on `Nov 28–30` after removing the top `2` winning windows | `trim2_dnet_nov_micro` |
@@ -98,7 +98,7 @@ If any assumption is wrong, stop and amend this file before the run. A protocol 
 | 4. Tail and stranded reduction | `worst_window >= control.worst_window` (`-$12.3938`), stranded (`>= 5sh`) loss not worse than control, expiry drag not worse | `worst_window_micro`, `stranded_loss_micro`, `expiry_drag_micro` |
 | 5. Execution hygiene | `fees_micro == 0` on both sets, `MO1s` no more than `5 bps` worse, `residual_dust` no more than `+10%` | `fees_micro`, `mo1s_bps`, `dust_ratio` |
 
-**Primary read:** Gate 2, Trim-2 on `Nov 28–30`. A cap that earns dollars only from two lucky windows fails this family.
+**Primary read:** Stage-1 gate 2, Trim-2 on `Nov 28–30`. A cap that earns dollars only from two lucky windows fails this family.
 
 ### 6.2 Arm selection (pre-registered, applied once)
 
@@ -106,9 +106,9 @@ If any assumption is wrong, stop and amend this file before the run. A protocol 
 2. Rank by `trim2_dnet_nov_micro`, highest first.
 3. If the top two are within `$0.50`, rank by `dnet_nov_micro`, highest first.
 4. If still tied, select `arm_b_cap_12usd`. It changes frozen behavior least.
-5. If no arm passes, the verdict is `NO_GO`. Stage 2 does not run. The family closes.
+5. If no arm passes, the verdict is `NO_GO`. Protocol stage 2 does not run. The family closes.
 
-### 6.3 Stage-2 verdict (`Dec 01–02`, single shot)
+### 6.3 Protocol stage 2 verdict (`Dec 01–02`, single shot)
 
 Unchanged from the parent protocol. `evaluate_stage2_verdict` supplies the class:
 
@@ -116,7 +116,7 @@ Unchanged from the parent protocol. `evaluate_stage2_verdict` supplies the class
 - **`NO_GO`:** `dNet < $0.00`, or `Merge Gain < 90%`, or `worst_window` worse, or fees above zero.
 - **`HOLD`:** `dNet >= $0.00` with `sd` reduced by `>= 10%`, `Merge Gain >= 90%`, and a small dollar delta.
 
-**One Stage-2 run total.** A `NO_GO` on the selected arm closes the family. No fallback arm and no re-run on `Dec 01–02`.
+**One protocol-stage-2 run total.** A `NO_GO` on the selected arm closes the family. No fallback arm and no re-run on `Dec 01–02`.
 
 ### 6.4 Falsifiers
 
@@ -145,10 +145,10 @@ The `stage1-notional-cap` stage is wired. The dry-run proves the arm wiring with
 # 1. Dry-run: verifies binary, 276 Nov windows, 21 Dev captures, 0 firewall leaks
 rtk python scripts/run_dust_and_cap_ablation.py --stage stage1-notional-cap --dry-run
 
-# 2. Stage 1, single run, both cap arms plus control
+# 2. Protocol stage 1, single run, both cap arms plus control
 rtk python scripts/run_dust_and_cap_ablation.py --stage stage1-notional-cap
 
-# 3. Stage 2, single shot, selected arm only (replace the arm per section 6.2)
+# 3. Protocol stage 2, single shot, selected arm only (replace the arm per section 6.2)
 rtk python scripts/run_dust_and_cap_ablation.py --stage stage2-dec01-02 --arm arm_a_cap_10usd --confirm-single-shot
 ```
 
@@ -167,19 +167,19 @@ Output: `stage1_summary.json` and `stage2_verdict.json` under `logs/experiments/
 | `git_dirty` | `true` (recorded in per-window `manifest.json` due to pre-existing untracked docs/scratch files at sweep time) |
 | `arm_a_cap_10usd` gates | `3/5` (`NO_GO` — PASS G3 `109.1%`, G4, G5; FAIL G1 Dev-21 `-$3.74 < $0.00`, FAIL G2 Trim-2 `-$1.32 <= $0.00`) |
 | `arm_b_cap_12usd` gates | `3/5` (`NO_GO` — PASS G3 `100.2%`, G4, G5; FAIL G1 Nov `+$0.32 < +$5.00` & Dev-21 `-$2.55 < $0.00`, FAIL G2 Trim-2 `-$1.57 <= $0.00`) |
-| Selected arm | None (`0/2` passed all five Stage-1 gates) |
-| Stage-2 verdict | Not executed (`Dec 01–02`, `Dec 03+`, and `data/holdout-sealed/` remain untouched) |
+| Selected arm | None (`0/2` passed all five stage-1 gates) |
+| Protocol stage 2 verdict | Not executed (`Dec 01–02`, `Dec 03+`, and `data/holdout-sealed/` remain untouched) |
 | Family decision | **`NO_GO` — family closed** (Falsifier #3 in §6.4 triggered) |
 
-### Stage-1 Results (`Nov 28–30` 276w + `Dev-21` 241w)
+### Protocol stage 1 results (`Nov 28–30` 276w + `Dev-21` 241w)
 
 | Arm | Nov Net | `dNet` Nov | `Trim-2` | `t-stat` | Merge Gain | Stranded Loss (`>=5sh`) | Worst Win | Dev-21 Net | `dNet` Dev-21 | Decision |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| `arm0_control` | `+$15.06` | `$0.00` | — | `0.64` | `$59.01` (`100.0%`) | `-$30.61` | `-$12.39` | `+$53.58` | `$0.00` | Baseline |
+| `arm0_control` | `+$15.06` | `$0.00` | — | `0.64` | `$59.01` (`100.0%`) | `-$30.61` | `-$12.39` | `+$53.58` | `$0.00` | Control arm |
 | `cap_10usd` (`arm_a_cap_10usd`) | `+$22.67` | `+$7.61` | `-$1.32` | `0.98` | `$64.39` (`109.1%`) | `-$28.13` | `-$9.91` | `+$49.84` | `-$3.74` | `NO_GO` |
 | `cap_12usd` (`arm_b_cap_12usd`) | `+$15.38` | `+$0.32` | `-$1.57` | `0.66` | `$59.12` (`100.2%`) | `-$29.99` | `-$11.77` | `+$51.03` | `-$2.55` | `NO_GO` |
 
 ### Key Findings
-- **Both caps fail Gate 1 and Gate 2:** Both `$10` and `$12` lose money on `Dev-21` (`-$3.74` and `-$2.55`) and turn negative on `Nov 28–30` after removing the top 2 winning windows (`Trim-2 = -$1.32` with `W/L/T = 10/11/255` for `$10`; `Trim-2 = -$1.57` with `W/L/T = 6/5/265` for `$12`).
+- **Both caps fail stage-1 gate 1 and stage-1 gate 2:** Both `$10` and `$12` lose money on `Dev-21` (`-$3.74` and `-$2.55`) and turn negative on `Nov 28–30` after removing the top 2 winning windows (`Trim-2 = -$1.32` with `W/L/T = 10/11/255` for `$10`; `Trim-2 = -$1.57` with `W/L/T = 6/5/265` for `$12`).
 - **Falsifier #3 (§6.4) confirmed:** `control_leg1_buckets` shows `$0.41–$0.65` Leg-1 entries lost `-$12.06` across `44` Nov windows (`3` stranded), but earned `+$23.51` across `33` `Dev-21` windows (`0` stranded: `+$3.14` in `$0.41–$0.50`, `+$13.95` in `$0.51–$0.60`, `+$6.42` in `$0.61–$0.65`).
-- **Firewall preserved:** Stage 2 (`Dec 01–02`), `Dec 03+`, and `data/holdout-sealed/` were not touched.
+- **Firewall preserved:** Protocol stage 2 (`Dec 01–02`), `Dec 03+`, and `data/holdout-sealed/` were not touched.
