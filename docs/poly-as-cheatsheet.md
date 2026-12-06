@@ -233,6 +233,7 @@ python -u scripts/data_verify_raw.py
 python -u scripts/data_clean_gate.py --input data/raw/<capture>.jsonl --verbose
 python -u scripts/data_export_pristine.py --capture data/raw/<capture>.jsonl [--dry-run]
 python scripts/data_guard.py --verify-pristine
+python scripts/data_verify_gates.py
 python scripts/data_inventory.py
 ```
 
@@ -248,6 +249,34 @@ python scripts/data_inventory.py
 | `--source-origin STR` | `live-record-raw` | Origin tag recorded in `data/pristine/manifest.json` |
 | `--binary PATH` | auto | Auto-resolves `target/release/poly-as.exe` first |
 | `--color auto\|always\|never` | `auto` | Themed ANSI + Unicode output (respects `NO_COLOR`; use `always` when piping) |
+
+### Recomputing the pristine gate values
+
+`data_guard.py --verify-pristine` hashes each file and checks that the recorded gate values sit inside the pristine bounds. It never reads a tape, so a wrong but plausible summary still passes. `scripts/data_verify_gates.py` re-runs `data_clean_gate.scan()` on every registered file and diffs the six recorded fields.
+
+```powershell
+python scripts/data_verify_gates.py
+python scripts/data_verify_gates.py --json
+python scripts/data_verify_gates.py --workers 4 --no-progress
+```
+
+| Exit | Meaning |
+|---|---|
+| `0` | Every window matches `manifest.json`. |
+| `1` | A window disagrees. Each mismatch prints the slug, field, recorded value, and recomputed value. |
+| `2` | A manifest or tape read failed. |
+
+Fields recomputed: `out_of_order`, `partial_lines`, `head_ms`, `tail_ms`, `max_line_gap_ms`, `max_book_silence_ms`.
+
+It proves three things beyond the guard:
+
+- Each value is what the tape produces, not merely inside the bound.
+- The recomputation calls the same `scan()` the exporter ran, so the definition cannot drift.
+- A manifest edited after export is caught.
+
+It does not re-run `poly-as feeds --replay`, re-hash files, or recompute `warn`.
+
+Cost: the `769`-window pool reads `67.5` GB and takes about `6` minutes with `4` workers.
 
 ---
 
