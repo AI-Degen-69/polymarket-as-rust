@@ -17,15 +17,15 @@
 
 ---
 
-## 2. Full 5-Gate Promotion Contract (Before Canary Live)
+## 2. Full Five-Gate Promotion Contract (Before Canary Live)
 
-Full promotion to Tier 3 Canary Live (`<= $25` cap) requires clearing all five gates on **`>= 300–400` untouched OOS windows across `>= 3` UTC dates**:
+Full promotion to live-readiness tier 3 (canary live, `<= $25` cap) requires clearing all five gates on **`>= 300–400` untouched OOS windows across `>= 3` UTC dates**:
 
 1. **Positive Expectancy & CI:** Standalone OOS mean PnL `> $0`, ROI on notional `> 0%`, 95% CI skewed positive (`P(>0) >= 90%`, with day-clustered 95% CI lower bound `> $0` once `>= 3` UTC dates exist).
 2. **Adverse-Selection Filter:** `MO1s > 0 bps`.
 3. **Tail & Hygiene Guardrails:** `$0.00` fees, `0` failed flattens, `0` reconciliation diff, `MaxDD < 25%` of working capital, worst single window `>= -$8.00`.
 4. **Latency-Jitter Survival (`Twin 2`):** Edge survives `100–250 ms` wire/cancel delay stress in replay.
-5. **Tier 2 Live-Readiness Validation:** Live paper (`poly-as lifecycle --source live`) and `poly-as exec --mode dry-run` (per PR #157, replacing the removed NEX Amoy sandbox).
+5. **Live-readiness tier 2 validation:** Live paper (`poly-as lifecycle --source live`) and `poly-as exec --mode dry-run` (per PR #157, replacing the removed NEX Amoy sandbox).
 
 ---
 
@@ -54,17 +54,17 @@ Today's `115` untouched windows span `2` UTC dates (`11w` + `104w`), so day-clus
 - **`2026-12-05` tail (`11w`):** `mep_045` `$0.00` (inactive), `arm0_control` `+$1.11` (`MO1s = -78.6 bps`).
 - **`2026-12-06` (`104w`):** `mep_045` `-$9.73` (`t = -1.24`, `MO1s = +8.0 bps`), `arm0_control` `+$4.58` (`t = 0.40`, `MO1s = +55.4 bps`).
 
-### Next Track 1 Milestone
+### Next research track 1 milestone
 - **Remaining OOS needed:** Collect **`>= 185–285` more untouched pristine windows** across **`>= 1` additional UTC date** (`>= 3` total) to reach the `300–400w` decision bar without tuning parameters.
-- **Parallel engineering checks:** Run `100–250 ms` latency-jitter replay stress (`Twin 2`) and Tier 2 live paper / `exec --mode dry-run` validation.
+- **Parallel engineering checks:** Run `100–250 ms` latency-jitter replay stress (`Twin 2`) and live-readiness tier 2 (live paper / `exec --mode dry-run`) validation.
 
 ---
 
-## 5. Early Closeout (`NO_GO` — Track 1 Pivot)
+## 5. Early Closeout (`NO_GO` — Research Track 1 Pivot)
 
 - **[Verified Fact] Full non-discovery deficit (`733w`):** Across every dataset outside its `Nov 28–30` (`277w`) discovery set, `mep_045` (`$0.45`) trailed `arm0_control` (`$0.65`) in `3` of `3` independent periods by **`-$55.35`** combined:
   - `Dev-21` (`241w`): `+$37.75` vs `+$53.58` (`-$15.82`)
   - `Dec 01–05` (`377w`): `+$41.52` vs `+$65.64` (`-$24.12`)
   - `Dec 05–06` untouched OOS (`115w`): `-$9.73` vs `+$5.68` (`-$15.41`, with `7.9%` Maker Merge Gain retention: `+$1.32` vs `+$16.76`)
 - **[Decision] Close `mep_045` as `NO_GO`:** Capping Leg-1 entry at `$0.45` starves the `$0.46–$0.60` pair-merge engine while still taking `$0.20–$0.45` stranded losses.
-- **[Decision] Pivot Track 1:** Promote `arm0_control` (`cand_b_admit_cancel` @ `$0.65`, `+$86.38` across `769w`, `+$71.32` across `492w` in December) back to primary Track 1 candidate, with `mep_060` (`$0.60`) as diagnostic challenger for `40 / 100 / 250 ms` latency-stress evaluation (`Twin 2`) before pre-registering fresh `Dec 07+` OOS validation.
+- **[Decision] Pivot research track 1:** Promote `arm0_control` (`cand_b_admit_cancel` @ `$0.65`, `+$86.38` across `769w`, `+$71.32` across `492w` in December) back to primary research track 1 candidate, with `mep_060` (`$0.60`) as diagnostic challenger for `40 / 100 / 250 ms` latency-stress evaluation (`Twin 2`) before pre-registering fresh `Dec 07+` OOS validation.
