@@ -647,6 +647,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 expected_span_ms=expected_span_ms,
             )
             print(f"[guard] pristine pool OK: {len(validated)} windows verified")
+            print(
+                "[guard] deeper check: python scripts/data_verify_gates.py "
+                "recomputes the six gate values from the tapes"
+            )
     except DatasetGuardError as exc:
         print(f"[guard] ERROR: {exc}", file=sys.stderr)
         return 1

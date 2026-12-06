@@ -78,11 +78,14 @@ def _build_synthetic_pristine_pool(
     return pristine_dir, manifest
 
 
-def test_pristine_pool_validates_cleanly(tmp_path: Path) -> None:
+def test_pristine_pool_validates_cleanly(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     pristine_dir, _ = _build_synthetic_pristine_pool(tmp_path, count=3)
     validated = guard.validate_pristine_pool(pristine_dir, verify_hashes=True)
     assert len(validated) == 3
     assert guard.main(["--verify-pristine", "--pristine-dir", str(pristine_dir)]) == 0
+    captured = capsys.readouterr().out
+    assert "pristine pool OK: 3 windows verified" in captured
+    assert "data_verify_gates.py" in captured
 
 
 def test_pristine_pool_rejects_unregistered_and_tampered_files(tmp_path: Path) -> None:
