@@ -107,9 +107,9 @@ To prove PnL is structural spread-capture edge rather than favorable drift or bi
 
 ---
 
-## 5. Verification stage 4: The Six Filtering Checks (Market-Making Edition)
+## 5. Verification stage 4: The Five Filtering Checks (Market-Making Edition)
 
-Candidate configurations generated from `scripts/sweep-params.ps1` must pass all six verification filters before promotion. Not all six are enforced yet: **Filter 3 (OOS retention) is `[Planned]`** — the runner computes a retention scoreboard from the chronological 70/30 split, but there is no pre-registered, untouched holdout gate — and Filter 5's plateau test is only the `G6` neighbour-profitability proxy (no `±1` collapse test). Filter 4 is `[Implemented]` as an `UNDERPOWERED` verdict.
+Candidate configurations generated from `scripts/sweep-params.ps1` must pass all five verification filters before promotion. Not all five are enforced yet: **Filter 3 (OOS retention) is `[Planned]`** — the runner computes a retention scoreboard from the chronological 70/30 split, but there is no pre-registered, untouched holdout gate — and Filter 5's plateau test is only the `G6` neighbour-profitability proxy (no `±1` collapse test). Filter 4 is `[Implemented]` as an `UNDERPOWERED` verdict. Markout `MO1s`/`MO5s` is telemetry, not a filter: it rejects nothing (see the diagnostics block below).
 
 ```text
        [ Candidate Strategy Sweep Matrix ]
@@ -131,7 +131,7 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
                        │ Pass
                        ▼
 ┌──────────────────────────────────────────────────────────┐
-│  Filter 4: Minimum Sample Size (400 Windows)             │  --> Fails if underpowered (<400 accepted windows)
+│  Filter 4: Minimum Sample Size (400 Windows)             │  --> Fails if underpowered (<400 pristine windows)
 └──────────────────────┬───────────────────────────────────┘
                        │ Pass
                        ▼
@@ -140,15 +140,10 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
 └──────────────────────┬───────────────────────────────────┘
                        │ Pass
                        ▼
-┌──────────────────────────────────────────────────────────┐
-│  Filter 6: Markout Diagnostic (MO1s, MO5s)               │  --> Reports MO1s; no reject on sign (Amendment 1)
-└──────────────────────┬───────────────────────────────────┘
-                       │ Pass
-                       ▼
        [ Promoted Candidate Strategy ]
 ```
 
-> **Status of the six filters `[Observed]`:** the runner enforces Filters 1–2 and 4 (`G1–G5` plus the `UNDERPOWERED` sample check, which counts completed windows). **Filter 3 is `[Planned]`** — a retention scoreboard exists, a locked-holdout gate does not. Filters 5 and 6 are not gated: `G6` is a neighbor-profitability proxy with no `±1` collapse test, and `MO1s` is now a diagnostic by decision (Amendment 1), not a deferral. A sweep therefore cannot currently produce a fully qualified promotion; the strongest available verdict on an adequate sample is "`G1–G6` pass with OOS retention still to be gated".
+> **Status of the five filters `[Observed]`:** the runner enforces Filters 1–2 and 4 (`G1–G5` plus the `UNDERPOWERED` sample check, which counts pristine windows). **Filter 3 is `[Planned]`** — a retention scoreboard exists, a locked-holdout gate does not. Filter 5 is not gated: `G6` is a neighbor-profitability proxy with no `±1` collapse test. Markout carries no filter number and rejects nothing (see the diagnostics block below). A sweep therefore cannot currently produce a fully qualified promotion; the strongest available verdict on an adequate sample is "`G1–G6` pass with OOS retention still to be gated".
 
 ### 5.1 Detailed Filter Criteria
 
@@ -162,28 +157,32 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
 3. **Out-of-Sample Consistency ($\ge 50\%$ Retention) `[Planned gate]`:**
    * The hidden 30% out-of-sample window set must retain at least **50%** of the per-window `Net PnL` achieved during the 70% in-sample run.
    * **Current status — planned, not enforced.** `Evaluate-SurvivalGateRow` computes `G3` from the chronological `70/30` split, but that segment is not a locked, untouched holdout, so a `G3` result is a scoreboard reading rather than a satisfied gate. The promoted `#6/9` reported `162%` on the original `20` captures, `99.88%` on the same `20` captures replayed on the corrected `5cf74b9` binary, and `11.66%` (`FAIL`) once `Cap #21` is added — a range that shows the reading is not yet a stable measurement.
-4. **Minimum Sample Size `[Implemented]` — accepted windows only:**
-   * **Decision unit.** The sample bar counts **completed, accepted 300s windows**. Fill count is not a decision unit. Do not gate a verdict on fills. Fills per window move with every new capture and every new window, so a fill bar changes meaning without a code change.
+4. **Minimum Sample Size `[Implemented]` — pristine windows only:**
+   * **Decision unit.** The sample bar counts **pristine 300s windows**: gate-verified windows registered in `data/pristine/manifest.json`. The default sweep input is that pool, so the count is pristine windows. A sweep pointed at another directory counts the windows in that directory instead. Fill count is not a decision unit. Do not gate a verdict on fills. Fills per window move with every new capture and every new window, so a fill bar changes meaning without a code change.
    * **Measured rate `[Observed]`.** The `21`-capture revalidation measures `351` fills over `241` windows, i.e. **`1.456` fills/window** ([merge-edge-retention-feasibility.md](merge-edge-retention-feasibility.md)). The earlier `~2.5` fills/window figure is withdrawn.
    * **The old derivation is void.** `160 windows × 2.5 = 400 fills` no longer holds. At the measured rate `400` fills is **`274.6` windows**. A fixed fill bar would therefore have tightened by about `72%` since it was written, with no review and no decision.
    * **The `t >= 1.65` claim does not hold at `150–200` windows.** The measured per-window statistics are `mu = 1.229%` and `sigma = 12.895%` ([forward-testing-400-window-decision-rule.md](forward-testing-400-window-decision-rule.md) §4.1). Expected `t = mu * sqrt(n) / sigma` is: `150` windows → `1.17`, `200` → `1.35`, `274.6` → `1.58`, `400` → `1.91`. Only the `400`-window target reaches `1.65`, and `300` windows is the minimum that does. Even at `400` windows the rule reports about `48%` power, because the realised mean varies around `mu` (§4.3).
-   * **Target.** Collect towards **`400` accepted windows** across multiple UTC regimes, with both `Up` and `Down` outcomes. Section 4 of the decision rule sizes that target and its shortfall.
-   * **Enforcement.** `Evaluate-SurvivalGateRow` reads `WindowsNum` and shows **`UNDERPOWERED`** below `400` completed windows, held in `$script:MinValidationWindows` in `scripts/sweep-params.ps1`. The verdict path never reads a fill count. Gate cells keep their measured state, so the sample's shape stays visible.
+   * **Target.** Collect towards **`400` pristine windows** across multiple UTC regimes, with both `Up` and `Down` outcomes. Section 4 of the decision rule sizes that target and its shortfall.
+   * **Enforcement.** `Evaluate-SurvivalGateRow` reads `WindowsNum` and shows **`UNDERPOWERED`** below `400` pristine windows, held in `$script:MinValidationWindows` in `scripts/sweep-params.ps1`. The verdict path never reads a fill count. Gate cells keep their measured state, so the sample's shape stays visible.
    * **Window source.** `WindowsNum` sums each capture's own total: payload `windows_count` or `total_windows`, else the `_Nw` suffix in the file name. `FillsNum` stays in the ranked row as a diagnostic only.
    * **Neither promoted sample clears the bar:** `226` windows on the `20`-capture boundary grid, `241` windows on the `21`-capture revalidation ([sweep-results-investigation.md](sweep-results-investigation.md) Part III).
    * **A cleared count is not a verdict:** the forward campaign reached `512` usable windows across `5` UTC dates and still reads `UNDETERMINED`, because the day-clustered interval contains zero ([forward-verdict-512w/README.md](forward-verdict-512w/README.md)). Treat Filter 4 as a floor on power, not as an approval.
 5. **Parameter Stability (Plateau Neighborhood):**
    * Performance must not depend on isolated spikes. Immediate neighbor cells in `scripts/sweep-params.ps1` ($\pm 1$ step in $\gamma$, entry price/prob caps, or lead-lag thresholds) must remain profitable.
-6. **Adverse-Selection Markout Diagnostic:**
-   * `FillMarkoutProbe` (`crates/paper-sim/src/telemetry.rs`) records the signed `1s` and `5s` mid move after each fill, in basis points (`markout_1s_bps`, `markout_5s_bps`). Negative `MO1s` means the mid fell after a buy.
-   * **Decision — 2026-12-06, Amendment 1:** `MO1s > 0` is not a valid reject rule. Remove it. Report `MO1s` and `MO5s` as diagnostics `[Implemented as reporting, not gating]`.
-   * **Evidence — the sign does not predict PnL.** `arm0_control` read `-6.2 bps` of markout across `769` windows and earned `+$86.38` (`1.96%` ROI). `mep_045` read `+8.0 bps` and lost `-$9.73` on `115` windows. Inside one OOS set `arm0_control` swings from `-78.6 bps` on `11w` to `+55.4 bps` on `104w` ([mep045-track1-oos-prereg.md](experiments/mep045-track1-oos-prereg.md) §4, [track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md) §1). A zero threshold on that series rejects winners and admits losers.
-   * **What binds instead.** Pair-merge spread capture after markout, measured as `Net PnL` at the `0%` rebate floor (Filter 1), plus the drawdown and tail caps (Filter 2). A passive `0%`-fee maker absorbs roughly `6 bps` of 1-second drift and still clears the bar.
-   * **Do not reintroduce a threshold without power.** No recorded sample shows a markout level that predicts net loss. A hard boundary needs a pre-registered study, not a fitted cut.
 
-> **Promotion status of the current baseline `[Observed]`:** `DEFAULTS.json` carries `Config #6/9` (`max_entry_price = 0.65`, `entry_cutoff_secs = 120`, `tier1_hedge_trigger_price = null`, `entry_open_delay_secs = 15`, `cap_tier1_reducing_to_delta = true`, `execution_mode = Paper`, `dry_run = true`) as a **provisional research baseline**. It has **not** earned a survival pass: its selection sample is `226` windows against the `400`-window bar, its `21`-capture revalidation at `241` windows fails `G3`/`G5`, and Filter 3 remains `[Planned]`. Both segments read `UNDERPOWERED` because the sample holds fewer than `400` completed windows. No config value changed as a result of either finding, and no threshold was relaxed. Next step is more captures, not a re-promotion — see [sweep-results-investigation.md](sweep-results-investigation.md) Part III.
+> **Promotion status of the current baseline `[Observed]`:** `DEFAULTS.json` carries `Config #6/9` (`max_entry_price = 0.65`, `entry_cutoff_secs = 120`, `tier1_hedge_trigger_price = null`, `entry_open_delay_secs = 15`, `cap_tier1_reducing_to_delta = true`, `execution_mode = Paper`, `dry_run = true`) as a **provisional research baseline**. It has **not** earned a survival pass: its selection sample is `226` windows against the `400`-window bar, its `21`-capture revalidation at `241` windows fails `G3`/`G5`, and Filter 3 remains `[Planned]`. Both segments read `UNDERPOWERED` because the sample holds fewer than `400` pristine windows. No config value changed as a result of either finding, and no threshold was relaxed. Next step is more captures, not a re-promotion — see [sweep-results-investigation.md](sweep-results-investigation.md) Part III.
 
 > **Research track 1 candidate status `[Verified Fact — 2026-12-06]`:** the surviving candidate is `arm0_control` — `cand_b_admit_cancel` at the default `$0.65` `max_entry_price` — after `mep_045` (Leg-1 cap `$0.45`) closed **`NO_GO`**. `mep_045` trailed `arm0_control` by `-$55.35` across `733` non-discovery windows in `3` of `3` periods, because the cap starved the `$0.46–$0.60` pair-merge engine while still taking stranded losses. `arm0_control` earned `+$86.38` across `769` pristine windows at `40 ms` and is the only cell with a strictly positive day-clustered `95%` CI. Fresh `2026-12-07+` OOS validation is pre-registered in [track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md). Sources: [mep045-track1-oos-prereg.md](experiments/mep045-track1-oos-prereg.md) §5, [track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md) §1.
+
+#### Diagnostics — reported, never a filter
+
+The markout telemetry does not sit on the ladder. It reports, and it rejects nothing. `scripts/sweep-params.ps1` ranks and prints `MO1s`/`MO5s` but holds no markout verdict path, so no markout value can block a promotion.
+
+* **Mechanism:** `FillMarkoutProbe` (`crates/paper-sim/src/telemetry.rs`) records the signed `1s` and `5s` mid move after each fill, in basis points (`markout_1s_bps`, `markout_5s_bps`). Negative `MO1s` means the mid fell after a buy.
+* **Decision — 2026-12-06, Amendment 1:** `MO1s > 0` is not a valid reject rule. Remove it. Report `MO1s` and `MO5s` as telemetry `[Implemented as reporting, not gating]`. The ladder keeps five filters, not six.
+* **Evidence — the sign does not predict PnL.** `arm0_control` read `-6.2 bps` of markout across `769` windows and earned `+$86.38` (`1.96%` ROI). `mep_045` read `+8.0 bps` and lost `-$9.73` on `115` windows. Inside one OOS set `arm0_control` swings from `-78.6 bps` on `11w` to `+55.4 bps` on `104w` ([mep045-track1-oos-prereg.md](experiments/mep045-track1-oos-prereg.md) §4, [track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md) §1). A zero threshold on that series rejects winners and admits losers.
+* **What binds instead.** Pair-merge spread capture after markout, measured as `Net PnL` at the `0%` rebate floor (Filter 1), plus the drawdown and tail caps (Filter 2). A passive `0%`-fee maker absorbs roughly `6 bps` of 1-second drift and still clears the bar.
+* **Do not reintroduce a threshold without power.** No recorded sample shows a markout level that predicts net loss. A hard boundary needs a pre-registered study, not a fitted cut.
 
 ---
 
@@ -201,7 +200,7 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
 ┌────────────────────────────────────────────────────────────────────────┐
 │ TIER 1: Offline Replay & Parameter Sweep [Implemented]                 │
 │ - Run `poly-as lifecycle --source replay` via `scripts/sweep-params.ps1`│
-│ - Require `-QueueDecay conservative` and Six Filtering Checks          │
+│ - Require `-QueueDecay conservative` and Five Filtering Checks         │
 └──────────────────────────────────┬─────────────────────────────────────┘
                                    │
                                    ▼
@@ -234,6 +233,6 @@ Before opening a Pull Request that alters trading math, risk filters, or executi
   * `cargo clippy --workspace --all-targets -- -D warnings`
   * `cargo test --workspace` (including `crates/paper-sim/tests/adversarial.rs`, `vectors.rs`, and `crates/math-engine/tests/zero_alloc.rs`).
 - [ ] Offline sweep verified with `scripts/sweep-params.ps1 -QueueDecay conservative` (and 70/30 OOS split once enabled).
-- [ ] Candidate strategy outperforms Twin 1 once reinstated (`AlphaEdge > 0`; see §3.1) and passes the **Six Filtering Checks** (Zero-Edge + Conservative Queue, Drawdown/WinCap/Expiry Drag, OOS Retention, Sample Size, Plateau Stability, `MO1s` reported as a diagnostic). Do not reject a candidate on the sign of `MO1s` alone (Amendment 1). Report Filter 3 honestly as `[Planned]` and do not describe a sample under `400` accepted windows as `APPROVED`. Filter 4 counts windows, never fills. Offline sweeps prove nothing about live wiring: live-readiness tier 2 requires live paper plus `exec --mode dry-run` at `<= 100 ms` wire latency before any `canary-live` request.
+- [ ] Candidate strategy outperforms Twin 1 once reinstated (`AlphaEdge > 0`; see §3.1) and passes the **Five Filtering Checks** (Zero-Edge + Conservative Queue, Drawdown/WinCap/Expiry Drag, OOS Retention, Sample Size, Plateau Stability). Report `MO1s` as a diagnostic, never a reject (Amendment 1). Report Filter 3 honestly as `[Planned]` and do not describe a sample under `400` pristine windows as `APPROVED`. Filter 4 counts windows, never fills. Offline sweeps prove nothing about live wiring: live-readiness tier 2 requires live paper plus `exec --mode dry-run` at `<= 100 ms` wire latency before any `canary-live` request.
 - [ ] For execution or lifecycle changes, validated order signing and dry-run execution:
   * `cargo run -p cli --bin poly-as -- exec --mode dry-run`

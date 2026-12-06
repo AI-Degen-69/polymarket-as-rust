@@ -14,7 +14,7 @@
 The goal is sustainable net profitability under realistic queue priority, latency, fees, adverse selection, and settlement exposure. Profitability remains unproven.
 
 - Keep Development, Candidate Selection, Holdout, Forward Testing, and Live Trading datasets separate.
-- Preserve frozen experiments and evaluation thresholds. Filter 4 requires at least 400 complete windows under conservative queue decay.
+- Preserve frozen experiments and evaluation thresholds. Filter 4 requires at least 400 pristine windows under conservative queue decay.
 - Protect active capture processes, files, and build profiles.
 - Mainnet `canary-live` remains hard-gated off in [exec_cmd.rs](crates/cli/src/exec_cmd.rs).
 
