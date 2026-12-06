@@ -360,6 +360,25 @@
       add(svg,'text',{x:box.x-8,y:y+3.2,'text-anchor':'end','font-size':9.5,fill:C.g4,'font-weight':600},fmt(v));
     }
   }
+  function niceAxis(minV, maxV, targetTicks){
+    const span = Math.max(1e-9, maxV - minV);
+    const raw = span / (targetTicks || 4);
+    const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+    const mults = [1, 2, 2.5, 5, 10];
+    const step = (mults.find(m => m * pow >= raw) || 10) * pow;
+    return { y0: Math.floor(minV / step) * step, y1: Math.ceil(maxV / step) * step, step };
+  }
+  function axisYNice(svg, box, b, fmt){
+    const steps = Math.round((b.y1 - b.y0) / b.step);
+    for (let i=0;i<=steps;i++){
+      const v = b.y0 + i * b.step;
+      const isZero = Math.abs(v) < b.step * 1e-6;
+      const val = isZero ? 0 : v;
+      const y = box.y + box.h - (val - b.y0)/(b.y1 - b.y0)*box.h;
+      add(svg,'line',{x1:box.x,y1:y,x2:box.x+box.w,y2:y,stroke:isZero?C.ink:C.g6,'stroke-width':isZero?1.2:0.6});
+      add(svg,'text',{x:box.x-8,y:y+3.2,'text-anchor':'end','font-size':9.5,fill:isZero?C.ink:C.g4,'font-weight':isZero?800:600},fmt(val));
+    }
+  }
   function axisXLabels(svg, box, labels, every){
     labels.forEach((lab,i)=>{
       if (i % (every||1) !== 0 && i !== labels.length-1) return;
@@ -402,10 +421,9 @@
     const svg=svgIn(host,W,H);
     const vals=items.map(i=>i.value);
     const lo=Math.min(0,...vals), hi=Math.max(0,...vals);
-    const pad=(hi-lo)*0.12||1, y0=lo-pad, y1=hi+pad;
-    axisY(svg,box,y0,y1,4,opts.fmt||(v=>'$'+nf(v,2)));
+    const b=niceAxis(lo, hi, 4), y0=b.y0, y1=b.y1;
+    axisYNice(svg,box,b,opts.fmt||(v=>'$'+nf(v,2)));
     const zero=box.y+box.h-(0-y0)/(y1-y0)*box.h;
-    add(svg,'line',{x1:box.x,y1:zero,x2:box.x+box.w,y2:zero,stroke:C.ink,'stroke-width':1.2});
     const step=box.w/items.length, bw=Math.min(opts.bw||34, step*0.62);
     items.forEach((it,i)=>{
       const cx=box.x+step*(i+0.5);
@@ -416,6 +434,7 @@
         add(svg,'text',{x:cx,y:(it.value<0?yv+13:yv-6),'text-anchor':'middle','font-size':9.5,fill:C.g3,'font-weight':700},opts.fmt?opts.fmt(it.value):('$'+nf(it.value,2)));
       }
     });
+    add(svg,'line',{x1:box.x,y1:zero,x2:box.x+box.w,y2:zero,stroke:C.ink,'stroke-width':1.4});
     return svg;
   }
 
@@ -424,10 +443,9 @@
     const svg=svgIn(host,W,H);
     const vals=items.flatMap(i=>keys.map(k=>i[k.key]));
     const lo=Math.min(0,...vals), hi=Math.max(0,...vals);
-    const pad=(hi-lo)*0.12||1, y0=lo-pad, y1=hi+pad;
-    axisY(svg,box,y0,y1,4,opts.fmt||(v=>'$'+nf(v,2)));
+    const b=niceAxis(lo, hi, 4), y0=b.y0, y1=b.y1;
+    axisYNice(svg,box,b,opts.fmt||(v=>'$'+nf(v,2)));
     const zero=box.y+box.h-(0-y0)/(y1-y0)*box.h;
-    add(svg,'line',{x1:box.x,y1:zero,x2:box.x+box.w,y2:zero,stroke:C.ink,'stroke-width':1.2});
     const step=box.w/items.length, bw=Math.min(22, step*0.72/keys.length);
     items.forEach((it,i)=>{
       const cx=box.x+step*(i+0.5);
@@ -439,6 +457,7 @@
       });
       add(svg,'text',{x:cx,y:box.y+box.h+16,'text-anchor':'middle','font-size':9.5,fill:C.g4,'font-weight':600},it.label);
     });
+    add(svg,'line',{x1:box.x,y1:zero,x2:box.x+box.w,y2:zero,stroke:C.ink,'stroke-width':1.4});
     return svg;
   }
 
@@ -475,11 +494,11 @@
     const W=560,H=280,box={x:56,y:22,w:W-80,h:H-70};
     const svg=svgIn(host,W,H);
     const v=items.flatMap(i=>[i.ci_low_pct,i.ci_high_pct,0]);
-    const lo=Math.min(...v), hi=Math.max(...v), pad=(hi-lo)*0.12||0.5;
-    const y0=lo-pad,y1=hi+pad;
-    axisY(svg,box,y0,y1,4,x=>nf(x,2)+'%');
+    const lo=Math.min(...v), hi=Math.max(...v);
+    const b=niceAxis(lo, hi, 4), y0=b.y0, y1=b.y1;
+    axisYNice(svg,box,b,x=>nf(x,2)+'%');
     const zero=box.y+box.h-(0-y0)/(y1-y0)*box.h;
-    add(svg,'line',{x1:box.x,y1:zero,x2:box.x+box.w,y2:zero,stroke:C.ink,'stroke-width':1.2});
+    add(svg,'line',{x1:box.x,y1:zero,x2:box.x+box.w,y2:zero,stroke:C.ink,'stroke-width':1.4});
     const step=box.w/items.length;
     items.forEach((it,i)=>{
       const cx=box.x+step*(i+0.5);
@@ -590,15 +609,32 @@
     const e = Number(String(slug).split('-').pop());
     return Number.isFinite(e) ? `${clock(e,'UTC')}Z · ${clock(e)} local` : esc(slug);
   };
+  // Best and worst of one column. A flat column, or a column with a single value, marks
+  // nothing. Ties mark every row that shares the extreme, so no row is singled out at random.
+  const extremes = vals => {
+    const f = vals.filter(v => Number.isFinite(v));
+    if (f.length < 2) return [null, null];
+    const hi = Math.max(...f), lo = Math.min(...f);
+    return hi === lo ? [null, null] : [hi, lo];
+  };
+  const marked = (v, hi, lo, fmt) => {
+    const t = !Number.isFinite(v) ? '' : v === hi ? 'better' : v === lo ? 'bad' : '';
+    return `<td class="num${t?' '+t:''}">${fmt(v)}${t?`<span class="sr-only"> ${t==='better'?'best':'worst'}</span>`:''}</td>`;
+  };
+
+  const [topHiD, topLoD] = extremes(S.concentration.top.map(t=>t.delta_usd));
+  const [topHiS, topLoS] = extremes(S.concentration.top.map(t=>t.share_of_abs_pct));
   $('top-table').innerHTML = `<thead><tr><th>window</th><th class="num">delta</th><th class="num">share of |delta|</th></tr></thead><tbody>${
-    S.concentration.top.map(t=>`<tr><td>${esc(t.date)} · ${when(t.market_slug)}</td><td class="num">${usd(t.delta_usd,4)}</td><td class="num">${t.share_of_abs_pct==null?'—':pct(t.share_of_abs_pct,1)}</td></tr>`).join('')
+    S.concentration.top.map(t=>`<tr><td>${esc(t.date)} · ${when(t.market_slug)}</td>${marked(t.delta_usd,topHiD,topLoD,v=>usd(v,4))}${marked(t.share_of_abs_pct,topHiS,topLoS,v=>v==null?'—':pct(v,1))}</tr>`).join('')
   }</tbody>`;
 
   const c = S.concentration;
+  const remRows = [['Full Sample',{windows:s.windows_used,per_window_usd:e.delta_usd_mean,return_pct:e.return_pct_mean}],
+     ['Without Largest',c.without_largest],['Without Top Two',c.without_top_two],['Without Top Five',c.without_top_five]];
+  const [remHiD, remLoD] = extremes(remRows.map(([,x])=>x.per_window_usd));
+  const [remHiR, remLoR] = extremes(remRows.map(([,x])=>x.return_pct));
   $('removal-table').innerHTML = `<thead><tr><th>sample</th><th class="num">windows</th><th class="num">per window</th><th class="num">return</th></tr></thead><tbody>${
-    [['Full Sample',{windows:s.windows_used,per_window_usd:e.delta_usd_mean,return_pct:e.return_pct_mean}],
-     ['Without Largest',c.without_largest],['Without Top Two',c.without_top_two],['Without Top Five',c.without_top_five]]
-      .map(([k,x])=>`<tr><td>${k}</td><td class="num">${num(x.windows)}</td><td class="num">${usd(x.per_window_usd,4)}</td><td class="num">${pct(x.return_pct,3)}</td></tr>`).join('')
+    remRows.map(([k,x])=>`<tr><td>${k}</td><td class="num">${num(x.windows)}</td>${marked(x.per_window_usd,remHiD,remLoD,v=>usd(v,4))}${marked(x.return_pct,remHiR,remLoR,v=>pct(v,3))}</tr>`).join('')
   }<tr><td><b>Gini of |delta|</b></td><td class="num">—</td><td class="num">—</td><td class="num"><b>${nf(c.gini_abs,3)}</b></td></tr></tbody>`;
 
   // Traffic light for one value. A signed mean is only good or bad when its 95% interval
@@ -648,23 +684,11 @@
     let bc = '', cc = '';
     if (Number.isFinite(base) && Number.isFinite(cand) && base !== cand){
       if (dir === 0) { if (base > cand) bc = ' hi'; else cc = ' hi'; }
-      else if (dir > 0 ? base > cand : base < cand) bc = ' better'; else cc = ' better';
+      else if (dir > 0 ? base > cand : base < cand) { bc = ' better'; cc = ' bad'; }
+      else { cc = ' better'; bc = ' bad'; }
     }
-    const sr = cls => cls === ' better' ? '<span class="sr-only"> better</span>' : cls === ' hi' ? '<span class="sr-only"> higher</span>' : '';
+    const sr = cls => cls === ' better' ? '<span class="sr-only"> better</span>' : cls === ' bad' ? '<span class="sr-only"> worse</span>' : cls === ' hi' ? '<span class="sr-only"> higher</span>' : '';
     return `<tr><td>${label}</td><td class="num${bc}">${fmt(base)}${sr(bc)}</td><td class="num${cc}">${fmt(cand)}${sr(cc)}</td></tr>`;
-  };
-
-  // Best and worst of one column. A flat column, or a column with a single value, marks
-  // nothing. Ties mark every row that shares the extreme, so no row is singled out at random.
-  const extremes = vals => {
-    const f = vals.filter(v => Number.isFinite(v));
-    if (f.length < 2) return [null, null];
-    const hi = Math.max(...f), lo = Math.min(...f);
-    return hi === lo ? [null, null] : [hi, lo];
-  };
-  const marked = (v, hi, lo, fmt) => {
-    const t = !Number.isFinite(v) ? '' : v === hi ? 'better' : v === lo ? 'bad' : '';
-    return `<td class="num${t?' '+t:''}">${fmt(v)}${t?`<span class="sr-only"> ${t==='better'?'best':'worst'}</span>`:''}</td>`;
   };
 
   if (!m.gate || !m.gate.evaluations) {
@@ -719,7 +743,7 @@
     lv.map(([a,b,cc,d,f])=>cmp(a,b,cc,d,f)).join('')
   }<tr><td>Fees Paid</td><td class="num" colspan="2">${usd(l.fees_usd_total,4)}</td></tr><tr><td>Settlement Difference</td><td class="num" colspan="2">${usd(l.settlement_diff_usd_total,4)}</td></tr></tbody>`;
   const lvLead = lvGraded === 0 ? 'so the table grades nothing' : lvWon*2 === lvGraded ? 'which splits the graded metrics evenly' : lvWon*2 > lvGraded ? 'so the candidate is the stronger arm overall' : 'so the baseline is the stronger arm overall';
-  $('levels-note').innerHTML = `Bold green marks the better arm for that metric. The candidate is better on <b>${lvWon} of ${lvGraded}</b> graded metrics, ${lvLead}.`;
+  $('levels-note').innerHTML = `Bold green marks the better arm and red the worse arm for that metric. The candidate is better on <b>${lvWon} of ${lvGraded}</b> graded metrics, ${lvLead}.`;
 
   vBars($('chart-buckets'), S.figures.fill_buckets.map(b=>({label:b.bucket+' fills',value:b.delta_usd_mean})), {fmt:v=>usd(v,3)});
 
