@@ -70,7 +70,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - **#157:** Removed the NEX Amoy sandbox code, docs, and references. Tier 2 live paper plus `exec --mode dry-run` is now the only pre-live verification path.
   - **#158:** Pre-registered the Track 1 frozen `mep_045` OOS run, recorded the `115w` `INTERIM_WATCH` checkpoint, then closed `mep_045` as `NO_GO` and aligned the Tier 2 gate with #157.
   - **#159:** Recorded the `769w` latency stress and pre-registered the `Dec 07+` untouched OOS validation.
-  - **#160:** Synced the strategy verification spec with `main` and made Filter 6 a markout diagnostic instead of a `MO1s > 0` reject.
+  - **#160:** Synced the strategy verification spec with `main` and made markout a diagnostic instead of an `MO1s > 0` reject.
 - **[Verified Fact]** Core phases 0–5 and historical data tooling are implemented. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and [docs/README.md](docs/README.md).
 
 ### Current operational worktrees
@@ -146,9 +146,9 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 **[Decision — 2026-12-05]:** Closed as **`NO_GO`** for default promotion. Both arms failed the pre-committed `Dev-21` Maker Pair-Merge Gain retention bar (`79.6%` and `91.3%` < `95%`, net `-$6.61` and `-$2.43`) and also degraded `Nov 28–30` (`-$2.70` / `85.9%` and `-$1.45` / `88.2%`). Headline `654w` gains (`+$10.72` / `+$14.10`) concentrated in `Dec 01–02` (`+$13.09` / `+$11.82`) and only bypassed `2 / 6` underwater `UW6` entries (`1796106900`, `1796005800`). Replay-only `--exp-entry-toxic-usd-flow-micro` remains available for reproducibility; `DEFAULTS.json` is untouched.
 
-### Track 1 Candidate Status and Filter 6 Decision
+### Track 1 Candidate Status and Markout Decision
 
-**[Observation — 2026-12-06] The label `Track 1` has no definition in the repository.** No document, script, or config defines it. No Track 2 or Track 3 exists. Used as written, it names one workstream: the frozen `cand_b_admit_cancel` entry gate revalidated out of sample with only `max_entry_price` varied. Its arms are `mep_045` (`$0.45`), `mep_060` (`$0.60`), and `arm0_control` (`$0.65`). Treat that reading as an inference, not a contract. Add a definition to [docs/README.md](docs/README.md) or drop the label.
+**[Observation — 2026-12-06] The label `Track 1` now has a definition.** [GLOSSARY.md](GLOSSARY.md) records it as the `cand_b_admit_cancel` entry-gate line tested at three Leg-1 caps (`$0.45`, `$0.60`, `$0.65`), with only `max_entry_price` varied. The `Dec 07+` promotion contract is its closing condition. No Track 2 or Track 3 exists. PR #169 wrote that definition.
 
 **[Verified Fact] Surviving candidate:** `arm0_control` runs `--exp-entry-toxic-spread-micro 30000 --exp-entry-toxic-flow-window-ms 5000 --exp-entry-toxic-mode admit-cancel` at the `DEFAULTS.json` `max_entry_price = 0.65` with `QueueDecay = conservative`. `DEFAULTS.json` is unchanged.
 
@@ -163,7 +163,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 **[Decision] Track 1 pivot:** `mep_045` (Leg-1 cap `$0.45`) closed `NO_GO`. It trailed `arm0_control` by `-$55.35` across `733` non-discovery windows in `3` of `3` periods (`Dev-21` `-$15.82`, `Dec 01–05` `-$24.12`, `Dec 05–06` `-$15.41`). The `$0.45` cap starved the `$0.46–$0.60` pair-merge engine while still taking stranded losses. See [mep045-track1-oos-prereg.md](docs/experiments/mep045-track1-oos-prereg.md) §5.
 
-**[Decision — 2026-12-06] Filter 6 is a diagnostic, not a reject.** The `MO1s > 0` rule does not predict net PnL. `arm0_control` read `-6.2 bps` and earned `+$86.38`. `mep_045` read `+8.0 bps` and lost `-$9.73` on `115w`. Inside one candidate the sign flips from `-78.6 bps` (`11w`) to `+55.4 bps` (`104w`). PR #160 updated [strategy-verification-spec.md](docs/strategy-verification-spec.md) §5.1 item 6 and added pre-registration Amendment 1. No PnL, CI, tail, drawdown, latency, or sign-off requirement was removed.
+**[Decision — 2026-12-06] Markout is a diagnostic, not a reject.** The `MO1s > 0` rule does not predict net PnL. `arm0_control` read `-6.2 bps` and earned `+$86.38`. `mep_045` read `+8.0 bps` and lost `-$9.73` on `115w`. Inside one candidate the sign flips from `-78.6 bps` (`11w`) to `+55.4 bps` (`104w`). PR #160 removed the rule and added pre-registration Amendment 1. PR #168 dropped the markout slot from the filter ladder, so [strategy-verification-spec.md](docs/strategy-verification-spec.md) §5.1 reports markout as a diagnostic outside the five filters. No PnL, CI, tail, drawdown, latency, or sign-off requirement was removed.
 
 **[Verified Fact] Next gate:** the [Dec 07+ pre-registration](docs/experiments/track1-dec07-oos-prereg.md) requires `>= 300` untouched windows across `>= 3` UTC dates. Five gates bind: expectancy and CI, `100 ms` latency retention, tail and hygiene, Tier 2 readiness, and operator sign-off. Markout is reported only.
 
