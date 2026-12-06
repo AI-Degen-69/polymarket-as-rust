@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -14,33 +13,8 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+import prereg_contract
 import run_dust_and_cap_ablation as mod
-
-DOCS_EXPERIMENTS = mod.REPO_ROOT / "docs" / "experiments"
-TRACK1_PREREG_DOC = DOCS_EXPERIMENTS / "track1-dec07-oos-prereg.md"
-
-
-def _flag_tokens_in_line(line: str) -> tuple[str, ...]:
-    """Flatten every backticked command-line flag chunk on one document line."""
-    tokens: list[str] = []
-    for chunk in re.findall(r"`(--[^`]*)`", line):
-        tokens.extend(chunk.split())
-    return tuple(tokens)
-
-
-def _prereg_arm_and_flag_tokens() -> tuple[str, tuple[str, ...]]:
-    """Read the arm name and copied flag string from the Track 1 pre-registration."""
-    text = TRACK1_PREREG_DOC.read_text(encoding="utf-8")
-    line = next((ln for ln in text.splitlines() if "Selected Survivor" in ln), None)
-    assert line is not None, f"no 'Selected Survivor' line in {TRACK1_PREREG_DOC.name}"
-    arm_match = re.search(r"Selected Survivor \(`([A-Za-z0-9_.-]+)`\)", line)
-    assert arm_match is not None, f"no arm name in pre-registration line: {line!r}"
-    return arm_match.group(1), _flag_tokens_in_line(line)
-
-
-def _flag_pairs(tokens: tuple[str, ...]) -> dict[str, str]:
-    assert len(tokens) % 2 == 0, f"unpaired flag/value tokens: {tokens}"
-    return dict(zip(tokens[0::2], tokens[1::2]))
 
 
 def _win(
@@ -81,56 +55,12 @@ def test_build_replay_command_arm_flags(tmp_path: Path) -> None:
     assert "8000000" in cmd
 
 
-def test_track1_prereg_flags_match_control_arm() -> None:
-    arm, doc_tokens = _prereg_arm_and_flag_tokens()
-    assert arm in mod.ARMS, f"pre-registration names unknown arm {arm!r}"
-    arm_tokens = mod.ARMS[arm]
-    assert _flag_pairs(doc_tokens) == _flag_pairs(arm_tokens), (
-        "docs/experiments/track1-dec07-oos-prereg.md drifted from "
-        f"ARMS[{arm!r}]: doc={_flag_pairs(doc_tokens)} script={_flag_pairs(arm_tokens)}"
-    )
-    assert len(doc_tokens) == len(arm_tokens), (
-        f"duplicate or missing flag tokens: doc={doc_tokens} script={arm_tokens}"
-    )
-    assert arm_tokens == mod.CONTROL_FLAGS, (
-        f"ARMS[{arm!r}] no longer equals CONTROL_FLAGS"
-    )
-
-
-# Every hand-copied copy of the control flag string in a frozen pre-registration.
-# Each entry: (document, line marker, flags appended to CONTROL_FLAGS on that line).
-_CONTROL_FLAG_COPIES = (
-    ("dust-tolerance-and-leg1-cap-ablation.md", "**Baseline:**", ()),
-    ("dust-tolerance-and-leg1-cap-ablation.md", "Extra CLI Flags", ()),
-    ("leg1-constant-notional-sizing-prereg.md", "**Baseline:**", ()),
-    ("mep045-track1-oos-prereg.md", "**Control Benchmark", ()),
-    (
-        "mep045-track1-oos-prereg.md",
-        "**Frozen Candidate",
-        ("--max-entry-price", "0.45"),
-    ),
+@pytest.mark.parametrize(
+    "copy", prereg_contract.COPIES, ids=lambda c: f"{c.document}: {c.marker}"
 )
-
-
-@pytest.mark.parametrize(("doc_name", "marker", "extras"), _CONTROL_FLAG_COPIES)
-def test_prereg_control_flag_copies_match_control_flags(
-    doc_name: str, marker: str, extras: tuple[str, ...]
-) -> None:
-    doc = DOCS_EXPERIMENTS / doc_name
-    line = next(
-        (ln for ln in doc.read_text(encoding="utf-8").splitlines() if marker in ln), None
-    )
-    assert line is not None, f"no {marker!r} line in docs/experiments/{doc_name}"
-    doc_tokens = _flag_tokens_in_line(line)
-    expected = mod.CONTROL_FLAGS + tuple(extras)
-    assert _flag_pairs(doc_tokens) == _flag_pairs(expected), (
-        f"docs/experiments/{doc_name} drifted from CONTROL_FLAGS: "
-        f"doc={_flag_pairs(doc_tokens)} script={_flag_pairs(expected)}"
-    )
-    assert len(doc_tokens) == len(expected), (
-        f"duplicate or missing flag tokens in docs/experiments/{doc_name}: "
-        f"doc={doc_tokens} script={expected}"
-    )
+def test_prereg_flag_copies_match_control_arm(copy: prereg_contract.PreregCopy) -> None:
+    problems = prereg_contract.audit_copy(copy, mod.ARMS, mod.CONTROL_FLAGS)
+    assert problems == [], "\n".join(problems)
 
 
 def test_notional_cap_arms_and_stage_lists_are_isolated() -> None:
