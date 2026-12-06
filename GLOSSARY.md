@@ -57,7 +57,7 @@ An experiment compares configurations. Four words name them.
 
 ### Arm identity
 
-One thing often wears several names. Record the chain once, under the document header.
+One thing often wears several names. Record the chain once, under the document header. Parentage and the full tree live in [docs/arm-lineage.md](docs/arm-lineage.md).
 
 | Identity | Also written as | Meaning |
 | :--- | :--- | :--- |

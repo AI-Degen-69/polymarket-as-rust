@@ -3,6 +3,7 @@
 Entry point for everything under `docs/`. Start here instead of guessing at a filename.
 
 Term definitions live in [../GLOSSARY.md](../GLOSSARY.md). Read it before you write a document that names a stage, a tier, a gate, a filter, or an arm.
+Parentage lives in [arm-lineage.md](arm-lineage.md). Read it before you compare two arms.
 
 ## Specification & verification
 
@@ -19,6 +20,7 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 
 ## Strategy research
 
+- [arm-lineage.md](arm-lineage.md) — parentage of every arm and candidate, one name per cell, and which setting is live. Start here when two arm names look like the same thing.
 - [boundary-sweep-selection-report.md](boundary-sweep-selection-report.md) — current baseline: the `9`-configuration boundary sweep and why Config `#6/9` (`$0.65`, `120s`) was promoted as a provisional research baseline. Authoritative for the shipped defaults.
 - [sweep-results-investigation.md](sweep-results-investigation.md) — Part I: accounting telemetry validation and runtime default-resolution audit; Part II: `21`-capture G3/G5 failure investigation (`25-11_21-55-50Z` vs. `26-11_07-55-07Z`); Part III: what that failure means for the shipped defaults (under-powered sample, values unchanged) and the `UNDERPOWERED` gate verdict.
 - [merge-edge-retention-feasibility.md](merge-edge-retention-feasibility.md) — `21`-capture (`241`-window) accounting audit and statistical power study separating repeatable maker pair-merge edge (`+$65.24`) from adverse-selection settlement drag (`-$33.56`, `85%` loss rate, `0` flattens); recommends a complementary 3-gate framework and a sealed Holdout Vault.
