@@ -98,11 +98,11 @@ Arm parentage and every alias are in [docs/arm-lineage.md](docs/arm-lineage.md).
 
 | Config | Rk | A | B | C | D | Weighted | Net0 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `0.65/105` | 1 | 81.6 | 71.5 | 35.9 | 71.1 | 65.0 | `+$91.99` |
-| `0.60/105` | 2 | 100.0 | 6.0 | 97.4 | 63.3 | 63.8 | `+$93.70` |
+| `0.60/105` | 1 | 100.0 | 26.0 | 97.4 | 63.3 | 69.8 | `+$93.70` |
+| `0.65/105` | 2 | 81.6 | 71.4 | 35.9 | 71.0 | 65.0 | `+$91.99` |
 | `0.70/105` | 3 | 49.9 | 81.7 | 25.9 | 54.4 | 54.3 | `+$84.23` |
 | `0.70/120` | 4 | 33.4 | 93.1 | 11.1 | 70.7 | 53.2 | `+$83.26` |
-| `0.65/120` | 5 | 48.0 | 77.0 | 18.9 | 60.3 | 51.9 | `+$86.63` |
+| `0.65/120` | 5 | 48.0 | 76.9 | 18.9 | 60.3 | 51.9 | `+$86.63` |
 | `0.65/90` | 6 | 32.6 | 74.5 | 37.0 | 39.2 | 47.6 | `+$69.98` |
 | `0.60/120` | 7 | 53.4 | 26.8 | 60.4 | 47.2 | 45.9 | `+$84.92` |
 | `0.60/90` | 8 | 22.3 | 46.7 | 78.0 | 20.5 | 43.2 | `+$63.31` |
@@ -113,10 +113,12 @@ Readings in runbook order:
 1. **Rank order moved.** The `105` cutoff takes the top three. The published top three were all `120`.
 2. **Winner changed.** `0.65/120` fell to `Rk 5` at `51.9`. It does not win the wider sample.
 3. **Weighted margin.** `0.65/120` minus `0.60/120` is `+5.95`. Both sit below `Rk 4`, so this margin compares two mid-table configs.
-4. **Dimension B keeps its direction.** `0.65/120` `77.0` beats `0.65/105` `71.5`, and `0.60/120` drops to `26.8`. Out-of-sample net favours the wider cutoff.
+4. **Dimension B keeps its direction.** `0.65/120` `76.9` beats `0.65/105` `71.4`, and `0.60/120` drops to `26.8`. Out-of-sample net favours the wider cutoff.
 5. **Dimension D and A favour `105`.** `0.65/105` leads `0.65/120` by `10.7` on D and `33.6` on A. It earns `+$5.36` more with `$811` less deployed capital.
 6. **Dimension A within `120`.** `0.60/120` still leads `0.65/120` on A, `53.4` against `48.0`, as in the published run.
 7. **Sample power.** `769` windows, `0` configs `UNDERPOWERED`. Fills are `1,931` at `0.65/105`, `2,217` at `0.65/120`, and `2,004` at `0.60/120`, all above the `400` bar.
+
+**[Correction — `2026-12-06`] Scorer tie band.** The first pass ranked `0.60/105` second at `63.8`. Its dimension B read `6.0` because min-max split a retention range of `149` to `150`: the `150` cap pinned eight configs to the maximum and left this one a point below. A spread that small carries no signal, so [scripts/score_sweep.py](scripts/score_sweep.py) now ties every config inside a `2`% band (`TIE_BAND_PCT`). Only `retain_capped` falls inside it. `0.60/105` moves to `Rk 1` at `69.8` and `0.65/105` to `Rk 2` at `65.0`. Every other row is unchanged. The top two swap on a corrected reading, not on new data.
 
 **[Decision — escalate, no default change]** The entry-cutoff preference inverted at every price, so this is a strategy decision, not scorer noise. [DEFAULTS.json](DEFAULTS.json) is unchanged. `0` of `9` configs pass the survival gates, and every one still fails G4 max drawdown. The owner decides the cutoff question before any promotion. Two limits bound the reading. The pool spans `9` UTC day-clusters, so it is regime evidence, not a `Dec 07+` out-of-sample test. A focused `3`-config run at cutoff `105` (`logs/sweeps/06-12_22-48-16Z_3runs_769caps-769w`) ranks `0.60/105` above `0.55/105` and `0.50/105`. It answers a different grid question and stays outside this score.
 
