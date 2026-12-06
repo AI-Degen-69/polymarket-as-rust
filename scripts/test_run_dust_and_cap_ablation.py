@@ -16,6 +16,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 import prereg_contract
 import run_dust_and_cap_ablation as mod
 
+
 def _win(
     slug: str,
     net: int,
