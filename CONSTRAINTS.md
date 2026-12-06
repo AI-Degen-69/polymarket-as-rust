@@ -22,6 +22,7 @@ The written quality bar for this repo. These are non-negotiable gates; anything 
 - **Ruff lint clean on pipeline modules.** `ruff check` must pass with zero errors on every new or modified `scripts/data_*.py` and `scripts/exp_*.py` file.
 - **Zero Holdout leakage.** Sealed Holdout captures (`#22`, `#24–#26`, stems and timestamp markers) must never be opened, hashed, replayed, or exported into `data/pristine/`.
 - **Pristine export invariant.** Every exported file in `data/pristine/` must pass `poly-as feeds --replay` (exit `0`, zero monotonicity violations, uncrossed EOF books) and `scripts/data_clean_gate.py` (`0` failures, `out_of_order == 0`, `partial_lines == 0`) before being registered in `data/pristine/manifest.json`.
+- **Pristine gate values are recomputable.** `python scripts/data_verify_gates.py` must exit `0`. It re-reads every registered tape and diffs all six gate fields against `data/pristine/manifest.json`. A recorded value that sits inside the bounds but does not match the tape fails this check. `data_guard.py --verify-pristine` cannot catch such a value, because it only hashes files and bounds-checks the recorded numbers.
 - **No new external dependencies.** Zero new Cargo crates or third-party Python packages without explicit owner approval (stdlib-only Python for `data_*` / `exp_*` runtime scripts).
 - **No strategy or calibration drift.** Pipeline work must not alter `DEFAULTS.json` or Avellaneda-Stoikov / paper-simulator behavior.
 
@@ -39,6 +40,7 @@ The written quality bar for this repo. These are non-negotiable gates; anything 
 | Zero `#[ignore]` / feature-skipped tests | Not checked | Not checked | **Manual review required** |
 | PowerShell AST syntax (`scripts/*.ps1`) | Not run | **Enforced** (unless docs-only PR) | Required when editing `scripts/*.ps1` |
 | `pwsh -NoProfile -File scripts/sweep-style.tests.ps1` | Not run | **Enforced** (unless docs-only PR) | Required when editing `scripts/*.ps1` |
+| `python scripts/data_verify_gates.py` (exit `0`) | Not run | Not run | **Required** after any `data_clean_gate.py` change, verifier change, or `data/pristine/manifest.json` write (about `6` min at `4` workers) |
 | Prohibited files (`.env`, `logs/`) | **Enforced** (regex `^(.*/)?\.env$\|^logs/`) | Not checked | **Manual diff review required** |
 | Prohibited files (`.env.*`, `data/`, `*.jsonl`, `*.log`, secret content) | Not checked by hook regex | Not checked | **Manual diff review required** |
 
