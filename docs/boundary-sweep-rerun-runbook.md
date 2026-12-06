@@ -8,7 +8,7 @@ Weights are fixed in [../scripts/score_sweep.py](../scripts/score_sweep.py): A p
 
 1. The run scored the same grid: `MaxEntryPrices 0.60,0.65,0.70` x `EntryCutoffs 90,105,120`, `Tier1HedgeTriggers off`, `QueueDecay conservative`. A different grid makes the normalised scores incomparable.
 2. Scores are normalised across the configs **inside** the run. Compare rank order and gaps, not absolute values, against the baseline.
-3. The `769`-window pool contains the `226`-window captures the baseline used. If so, the rerun is a superset, not independent evidence.
+3. The `769`-window pool and the `226`-window baseline sample are disjoint. The overlap is `0` windows, checked in §4. If a later export backfills those captures, the rerun becomes a superset and stops being independent evidence.
 
 ## 1. Confirm the sweep is done
 
@@ -61,6 +61,16 @@ Published ranking, `226` windows, `20` captures, binary before the `Cap#20` timi
 
 **Scorer-calibrated baseline.** Re-scoring the published run with `score_sweep.py` gives `79.77` for `0.65/120` and `78.04` for `0.60/120`. So the same-method margin is `1.73`, not `2.2`. Compare a new run's margin against `1.73` when the scorer produced both numbers.
 
+**Independence check (verified `2026-12-06`).** The baseline `20` captures run `22-11_10-10-00Z` to `25-11_12-50-01Z` ([../scripts/dev_captures_manifest.json](../scripts/dev_captures_manifest.json)), `226` windows. The pristine manifest holds `63` captures across `2026-11-28` to `2026-12-06`. It holds `0` windows before `2026-11-28 04:25` and no capture from `21-11` to `27-11`. That includes the `26-11_00-50-00Z` capture behind the `241`-window revalidation. So the rerun adds new UTC dates instead of resampling the selection set.
+
+Reproduce from the checkout that holds `data/pristine/`:
+
+```powershell
+python -c "import json,re; m=json.load(open('data/pristine/manifest.json'))['windows_by_slug']; print(len(m), min(w['utc_date'] for w in m.values()), sum(1 for w in m.values() if re.match(r'^2[1-7]-11_', w['source_capture_id'])))"
+```
+
+Expected output: `769 2026-11-28 0`. The last number counts windows sourced from `21`-`27` November captures. Any value above `0` means the samples overlap. Recheck after every pool export, because an export can add old captures.
+
 ## 5. Comparison steps
 
 Run these in order. Each one has an explicit reading.
@@ -90,6 +100,7 @@ Write the scored table and the seven readings into `PROJECT_STATE.md` §5 as an 
 
 ## Limits
 
+- Independence rests on the disjoint pool above. It does not hold for a pool that backfills the November captures.
 - The score normalises inside the run, so absolute values shift between runs. Rank and gaps survive, values do not.
 - The scorer reproduces the published run to `0.13` on the winner and `0.34` on the runner-up, but `1.06` on third place. The residual comes from counting active windows in `.log` files instead of pruned telemetry. Below the top two, small gaps are method noise.
 - The markout reject dropped in PR #168 is not in these scores. Do not read dimension B as a markout result.
