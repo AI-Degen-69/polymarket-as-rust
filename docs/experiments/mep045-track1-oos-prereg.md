@@ -25,7 +25,7 @@ Full promotion to Tier 3 Canary Live (`<= $25` cap) requires clearing all five g
 2. **Adverse-Selection Filter:** `MO1s > 0 bps`.
 3. **Tail & Hygiene Guardrails:** `$0.00` fees, `0` failed flattens, `0` reconciliation diff, `MaxDD < 25%` of working capital, worst single window `>= -$8.00`.
 4. **Latency-Jitter Survival (`Twin 2`):** Edge survives `100–250 ms` wire/cancel delay stress in replay.
-5. **Tier 2 NEX Sandbox Validation:** Authenticated `Amoy 80002` order-lifecycle pass (`poly-as sandbox validate --confirm-sandbox-trade`).
+5. **Tier 2 Live-Readiness Validation:** Live paper (`poly-as lifecycle --source live`) and `poly-as exec --mode dry-run` (per PR #157, replacing the removed NEX Amoy sandbox).
 
 ---
 
@@ -56,4 +56,15 @@ Today's `115` untouched windows span `2` UTC dates (`11w` + `104w`), so day-clus
 
 ### Next Track 1 Milestone
 - **Remaining OOS needed:** Collect **`>= 185–285` more untouched pristine windows** across **`>= 1` additional UTC date** (`>= 3` total) to reach the `300–400w` decision bar without tuning parameters.
-- **Parallel engineering checks:** Run `100–250 ms` latency-jitter replay stress (`Twin 2`) and Tier 2 NEX Sandbox validation (`Amoy 80002`).
+- **Parallel engineering checks:** Run `100–250 ms` latency-jitter replay stress (`Twin 2`) and Tier 2 live paper / `exec --mode dry-run` validation.
+
+---
+
+## 5. Early Closeout (`NO_GO` — Track 1 Pivot)
+
+- **[Verified Fact] Full non-discovery deficit (`733w`):** Across every dataset outside its `Nov 28–30` (`277w`) discovery set, `mep_045` (`$0.45`) trailed `arm0_control` (`$0.65`) in `3` of `3` independent periods by **`-$55.35`** combined:
+  - `Dev-21` (`241w`): `+$37.75` vs `+$53.58` (`-$15.82`)
+  - `Dec 01–05` (`377w`): `+$41.52` vs `+$65.64` (`-$24.12`)
+  - `Dec 05–06` untouched OOS (`115w`): `-$9.73` vs `+$5.68` (`-$15.41`, with `7.9%` Maker Merge Gain retention: `+$1.32` vs `+$16.76`)
+- **[Decision] Close `mep_045` as `NO_GO`:** Capping Leg-1 entry at `$0.45` starves the `$0.46–$0.60` pair-merge engine while still taking `$0.20–$0.45` stranded losses.
+- **[Decision] Pivot Track 1:** Promote `arm0_control` (`cand_b_admit_cancel` @ `$0.65`, `+$86.38` across `769w`, `+$71.32` across `492w` in December) back to primary Track 1 candidate, with `mep_060` (`$0.60`) as diagnostic challenger for `40 / 100 / 250 ms` latency-stress evaluation (`Twin 2`) before pre-registering fresh `Dec 07+` OOS validation.
