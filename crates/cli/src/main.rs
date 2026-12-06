@@ -599,6 +599,9 @@ enum Commands {
         jsonl: Option<PathBuf>,
     },
     /// Phase 4 risk & lifecycle actor pipeline: run deterministic 300s epoch, live feeds, or offline replay with 4-tier risk limits.
+    ///
+    /// The `--exp-*` flags are experimental runtime knobs for replay and paper runs. `exp` means
+    /// experimental there. It never marks script maturity.
     Lifecycle {
         /// Source mode (`live` WebSockets, `sim-epoch` simulated 300s epoch, or `replay` JSONL log).
         #[arg(long, value_enum, default_value_t = CliLifecycleSource::SimEpoch)]
