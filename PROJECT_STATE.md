@@ -1,9 +1,9 @@
 # Project State
 
-- **Last verified repository state:** `2026-12-06T17:35Z`. The repository facts below were checked against `origin/main` at `1611c8b`, the merge commit of PR #160.
+- **Last verified repository state:** `2026-12-06T22:05Z`. The repository facts below were checked against `origin/main` at `89ae436`, the merge commit of PR #176.
 - **Operational audit snapshot:** `2026-12-02T14:55Z` (from `windows_paired.json` modification time) for campaign counters. No active `poly-as.exe` or replay process was running.
 - **Status volatility:** Repository facts are checked at the stated commit. Process and campaign counts are point-in-time observations and can change.
-- **Scope of these facts:** Repository facts below were checked on `main` after the merge of PR #160. Later documentation-only merges advance `main` without changing them.
+- **Scope of these facts:** Repository facts below were checked on `main` after the merge of PR #176. Later documentation-only merges advance `main` without changing them.
 
 > **Epistemic labels:** **[Verified Fact]** checked against repository state; **[Audit Snapshot]** point-in-time operational observation; **[Hypothesis]** candidate claim under test; **[Recommendation]** prioritized next action.
 
@@ -24,7 +24,14 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 ### Current main
 
-- **[Verified Fact] HEAD:** `main` matches `origin/main` at `1611c8b`, the merge commit of PR #160. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. Untracked files in the primary checkout: none. The 2026-12-04 closeout committed the Nov forensic audit explainer and the paper-fill preview captures, and excluded the local `temp/` scratch directory and the `topology-snapshot.*` diagnostics.
+- **[Verified Fact] HEAD:** `origin/main` is `89ae436`, the merge commit of PR #176. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. The primary checkout trails it by `2` documentation commits at `5b75912`, with no untracked files. The 2026-12-04 closeout committed the Nov forensic audit explainer and the paper-fill preview captures, and excluded the local `temp/` scratch directory and the `topology-snapshot.*` diagnostics.
+- **[Verified Fact] Merges after PR #160 touch documentation and replay tooling only.** No engine behaviour changed:
+  - **#168:** Counted pristine windows and dropped markout from the filter ladder.
+  - **#169:** Defined research track 1 in [GLOSSARY.md](GLOSSARY.md).
+  - **#172:** Treated the `769w` pool as regime evidence.
+  - **#174:** Added [scripts/score_sweep.py](scripts/score_sweep.py).
+  - **#175:** Fixed `-IncludeForwardCampaign` in [scripts/sweep-params.ps1](scripts/sweep-params.ps1).
+  - **#176:** Added [docs/arm-lineage.md](docs/arm-lineage.md).
 - **[Verified Fact] PRs merged after #82:**
   - **#83:** Added this project-state entry point, separating verified repository facts from dated operations.
   - **#84:** Set live terminal output as the default for lengthy replays and tests.
@@ -77,12 +84,14 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 | Checkout | Branch | Verified commit | Snapshot |
 | :--- | :--- | :--- | :--- |
-| Primary checkout | `main` | `4d23cea` (merge of PR #132) | Snapshot `2026-12-02T16:15Z`: `main` matches `origin/main`; the working checkout is on `docs/forward-deep-dive-512w` for the open forward-testing PR |
+| Primary checkout | `main` | `5b75912` | Snapshot `2026-12-06T22:03Z`: clean, no untracked files, `2` documentation commits behind `origin/main` |
 | Forward-testing checkout | `forward-campaign/fwd-20261128-cand-b-v1` | `d8fb14b` | Campaign files audited read-only |
 
 ## 3. Strategy and Evaluation
 
 ### Provisional baseline and frozen candidate
+
+Arm parentage and every alias are in [docs/arm-lineage.md](docs/arm-lineage.md).
 
 **[Verified Fact]** [DEFAULTS.json](DEFAULTS.json) defines Config #6 as the provisional research baseline, not a production-validated strategy. On the development corpus it showed pair-merge gains offset by directional settlement losses and remains below the 400-window survival threshold. See [sweep-results-investigation.md](docs/sweep-results-investigation.md) and [merge-edge-retention-feasibility.md](docs/merge-edge-retention-feasibility.md).
 
@@ -214,7 +223,7 @@ The campaign report and paired verification manifests remain in the forward work
 | #24–#26 | Sealed Holdout candidates | None until formal unlock |
 | `fwd-20261128-cand_b_v1` | Prospective Forward Testing | Frozen paired replay only |
 
-**[Audit Snapshot]** No sealed Holdout files were opened, hashed, or replayed for this update. Formal Holdout manifest and inspection-ledger artifacts remain a prerequisite to any unlock. Sealed Holdout captures (`#22`, `#24–#26`) are isolated in `data/holdout-sealed/`. All `559` gate-verified 300s windows (`513` prior forward windows + `46` `live-workload-20261203` windows) live flat in `data/pristine/` (`manifest.json`), verified by `scripts/data_guard.py --verify-pristine`.
+**[Audit Snapshot]** No sealed Holdout files were opened, hashed, or replayed for this update. Formal Holdout manifest and inspection-ledger artifacts remain a prerequisite to any unlock. Sealed Holdout captures (`#22`, `#24–#26`) are isolated in `data/holdout-sealed/`. All `769` gate-verified 300s windows live flat in `data/pristine/` (`manifest.json`, updated `2026-12-06T11:51:30Z`), verified by `scripts/data_guard.py --verify-pristine`. They span `9` UTC dates, `2026-11-28` to `2026-12-06`. Origins: `513` `forward-campaign-fwd-20261128-cand_b_v1`, `115` `fwd-cand-b-060-20261206`, `85` `live-record-raw`, `46` `live-workload-20261203`, and `10` `salvage-inprogress-20261205`.
 
 ## 6. Outstanding Engineering Work
 
@@ -236,4 +245,3 @@ PR #85 merged forward-testing telemetry and manifests into `main`. That telemetr
 2. **Keep parameters frozen and Holdout sealed:** Do not tune parameters on forward data or unlock Holdout `#22` and `#24–#26` without a formal unlock manifest and inspection ledger.
 3. **Owner decision — next research on pre-fill entry toxicity:** The `6` immediately underwater Leg-1 entries (`1796191500`, `1796106900`, `1796167500`, `1796010900`, `1796177100`, `1796005800`, `-$21.80`) are forward-campaign windows (30 Nov – 2 Dec), not Development windows. Post-fill profitable-cross hedging (`NO_GO`, Issue #148) and pre-fill USD adverse flow (`NO_GO`, `--exp-entry-toxic-usd-flow-micro`) are both closed, leaving `mep045_base` / `cand_b_admit_cancel` unchanged. Do not design an entry gate from `Dec 01–02` forward windows; any future candidate must pass `Dev-21` first or be pre-registered for fresh forward data.
 4. **Run the pre-registered `Dec 07+` OOS before new candidate work:** The Track 1 contract needs `>= 300` untouched windows across `>= 3` UTC dates on frozen `arm0_control`. Do not tune on `Dec 07+` data. Do not lift the `canary-live` latch without the five binding gates and operator sign-off. See [track1-dec07-oos-prereg.md](docs/experiments/track1-dec07-oos-prereg.md).
-5. **Define `Track 1`, or stop using the label:** No repository document defines it, and three documents depend on it. A one-line entry in [docs/README.md](docs/README.md) removes the ambiguity.
