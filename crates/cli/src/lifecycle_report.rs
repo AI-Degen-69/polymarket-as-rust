@@ -138,6 +138,13 @@ pub(crate) struct LifecycleReportStats {
     pub(crate) residual_dust_shares_micro: u64,
     pub(crate) residual_stranded_shares_micro: u64,
     pub(crate) reconciliation_diff_micro: i64,
+    pub(crate) kelly_initial_bankroll_micro: Option<u64>,
+    pub(crate) kelly_final_bankroll_micro: Option<u64>,
+    pub(crate) kelly_peak_bankroll_micro: Option<u64>,
+    pub(crate) kelly_max_drawdown_pct: Option<f64>,
+    pub(crate) kelly_final_v_max_micro: Option<u64>,
+    pub(crate) kelly_final_f_eff: Option<f64>,
+    pub(crate) kelly_final_regime: Option<&'static str>,
 }
 
 impl LifecycleReportStats {
@@ -226,6 +233,13 @@ impl Default for LifecycleReportStats {
             residual_dust_shares_micro: 0,
             residual_stranded_shares_micro: 0,
             reconciliation_diff_micro: 0,
+            kelly_initial_bankroll_micro: None,
+            kelly_final_bankroll_micro: None,
+            kelly_peak_bankroll_micro: None,
+            kelly_max_drawdown_pct: None,
+            kelly_final_v_max_micro: None,
+            kelly_final_f_eff: None,
+            kelly_final_regime: None,
         }
     }
 }
@@ -528,6 +542,16 @@ pub(crate) struct WindowEndEvent<'a> {
     pub(crate) markout_5s_bps: f64,
     pub(crate) markout_1s_samples: u64,
     pub(crate) markout_5s_samples: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) kelly_bankroll_micro: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) kelly_v_max_micro: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) kelly_f_eff: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) kelly_drawdown_pct: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) kelly_regime: Option<&'a str>,
 }
 
 #[derive(Serialize)]
@@ -604,6 +628,20 @@ struct LifecycleSummaryEvent<'a> {
     pricing_latency: LatencySummary,
     risk_latency: LatencySummary,
     total_latency: LatencySummary,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kelly_initial_bankroll_micro: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kelly_final_bankroll_micro: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kelly_peak_bankroll_micro: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kelly_max_drawdown_pct: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kelly_final_v_max_micro: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kelly_final_f_eff: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kelly_final_regime: Option<&'a str>,
 }
 
 /// Formats a micro-USDC amount as dollars, keeping at least 2 decimals but showing
@@ -653,6 +691,7 @@ pub(crate) struct LifecycleHeaderInfo<'a> {
     pub(crate) queue_decay: Option<&'a str>,
     pub(crate) fast_forward: Option<bool>,
     pub(crate) fault: &'a str,
+    pub(crate) kelly_summary: Option<String>,
     pub(crate) jsonl_path: &'a Path,
 }
 
@@ -775,6 +814,9 @@ pub(crate) fn format_lifecycle_header(t: Theme, info: &LifecycleHeaderInfo<'_>) 
     }
     lines.push(format_kv_line(t, "Display Mode:", display_label));
     lines.push(format_kv_line(t, "Capital / Sizing:", &sizing));
+    if let Some(kelly_summary) = &info.kelly_summary {
+        lines.push(format_kv_line(t, "Kelly Sizing:", kelly_summary));
+    }
     if let Some(ff) = info.fast_forward {
         lines.push(format_kv_line(t, "Fast-Forward:", &ff.to_string()));
     }
@@ -2913,6 +2955,29 @@ fn format_lifecycle_summary(
         ],
     );
     push_summary_row(&mut out, t, &[("Markout 5s", &markout_5s)]);
+    if let (Some(init_b), Some(end_b), Some(vmax), Some(feff), Some(regime)) = (
+        stats.kelly_initial_bankroll_micro,
+        stats.kelly_final_bankroll_micro,
+        stats.kelly_final_v_max_micro,
+        stats.kelly_final_f_eff,
+        stats.kelly_final_regime,
+    ) {
+        let bankroll_str = format!("{} -> {}", fmt_usd_full(init_b), fmt_usd_full(end_b));
+        let vmax_str = format!("{} (f={feff:.2})", fmt_usd_full(vmax));
+        let dd_str = format!(
+            "{:.2}% ({regime})",
+            stats.kelly_max_drawdown_pct.unwrap_or(0.0) * 100.0
+        );
+        push_summary_row(
+            &mut out,
+            t,
+            &[
+                ("Kelly Bankroll", &bankroll_str),
+                ("Kelly V_max", &vmax_str),
+                ("Kelly MaxDD", &dd_str),
+            ],
+        );
+    }
     if stats.ledger_accounting_available {
         out.push('\n');
         out.push_str(&format!(
@@ -3564,6 +3629,13 @@ pub(crate) fn record_lifecycle_summary_jsonl(
             pricing_latency: *pricing_lat,
             risk_latency: *risk_lat,
             total_latency: *total_lat,
+            kelly_initial_bankroll_micro: stats.kelly_initial_bankroll_micro,
+            kelly_final_bankroll_micro: stats.kelly_final_bankroll_micro,
+            kelly_peak_bankroll_micro: stats.kelly_peak_bankroll_micro,
+            kelly_max_drawdown_pct: stats.kelly_max_drawdown_pct,
+            kelly_final_v_max_micro: stats.kelly_final_v_max_micro,
+            kelly_final_f_eff: stats.kelly_final_f_eff,
+            kelly_final_regime: stats.kelly_final_regime,
         },
     )?;
     jsonl.flush()?;
@@ -4813,6 +4885,7 @@ mod tests {
                 queue_decay: Some("Conservative"),
                 fast_forward: None,
                 fault: "None",
+                kelly_summary: None,
                 jsonl_path: Path::new("logs/lifecycle/out.jsonl"),
             },
         );
@@ -4857,6 +4930,7 @@ mod tests {
                 queue_decay: Some("Conservative"),
                 fast_forward: None,
                 fault: "None",
+                kelly_summary: None,
                 jsonl_path: Path::new("logs/lifecycle/out.jsonl"),
             },
         );
@@ -4895,6 +4969,7 @@ mod tests {
                 queue_decay: Some("Conservative"),
                 fast_forward: None,
                 fault: "None",
+                kelly_summary: None,
                 jsonl_path: Path::new("logs/lifecycle/out.jsonl"),
             },
         );
@@ -5468,6 +5543,11 @@ mod summary_tests {
                 markout_5s_bps: 40.0,
                 markout_1s_samples: 2,
                 markout_5s_samples: 2,
+                kelly_bankroll_micro: None,
+                kelly_v_max_micro: None,
+                kelly_f_eff: None,
+                kelly_drawdown_pct: None,
+                kelly_regime: None,
             },
         )
         .expect("write window_end");

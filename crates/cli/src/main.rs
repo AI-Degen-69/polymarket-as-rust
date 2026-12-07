@@ -32,9 +32,10 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use core_types::{
-    DefaultQueueDecay, EngineConfig, KappaMode, MICRO_SCALE, SgMode, VarianceMode,
-    default_simulation_settings,
+    DefaultQueueDecay, EngineConfig, KappaMode, MICRO_SCALE, ONE_DOLLAR_MICRO, SgMode,
+    VarianceMode, default_simulation_settings,
 };
+use risk_lifecycle::{BankrollSpec, KellyConfig};
 
 fn micro_to_whole_units(field: &str, micro: u64, fallback: u64) -> u64 {
     if micro >= MICRO_SCALE && micro.is_multiple_of(MICRO_SCALE) {
@@ -308,6 +309,79 @@ fn parse_entry_cutoff_override(raw: &str) -> Result<EntryCutoffOverride, String>
     Ok(EntryCutoffOverride::Value(val))
 }
 
+fn parse_bankroll_spec_arg(raw: &str) -> Result<BankrollSpec, String> {
+    BankrollSpec::parse(raw)
+}
+
+/// Optional Kelly Criterion dynamic sizing and bankroll tier arguments (`--bankroll` opts in).
+#[derive(Debug, Clone, Default, PartialEq, clap::Args)]
+pub(crate) struct KellyCliArgs {
+    /// Starting bankroll tier (`small`=$100, `medium`=$500, `large`=$1000) or positive integer USD.
+    /// Enables Kelly-calibrated dynamic sizing across Station 7.
+    #[arg(long, value_parser = parse_bankroll_spec_arg)]
+    pub(crate) bankroll: Option<BankrollSpec>,
+    /// Fractional Kelly multiplier `c` in `(0.0, 0.50]` (default `0.25` when `--bankroll` is set).
+    #[arg(long)]
+    pub(crate) kelly_fraction: Option<f64>,
+    /// Absolute per-leg notional hard cap in USD (`>= 5`, default `300` when `--bankroll` is set).
+    #[arg(long)]
+    pub(crate) kelly_hard_cap: Option<u64>,
+    /// Per-quote risk budget fraction `alpha_slice` in `(0.0, 1.0]` (default `0.20` when `--bankroll` is set).
+    #[arg(long)]
+    pub(crate) kelly_slice_alpha: Option<f64>,
+    /// Minimum active windows before empirical Kelly activates (default `100` when `--bankroll` is set).
+    #[arg(long)]
+    pub(crate) kelly_min_samples: Option<usize>,
+    /// Active windows between rolling empirical recalibrations (default `50` when `--bankroll` is set).
+    #[arg(long)]
+    pub(crate) kelly_recal_interval: Option<usize>,
+    /// Optional JSON state file path to persist/reload Kelly bankroll and rolling history across runs.
+    #[arg(long)]
+    pub(crate) kelly_state: Option<PathBuf>,
+}
+
+impl KellyCliArgs {
+    /// Resolves Kelly configuration when `--bankroll` is provided, or rejects orphan `--kelly-*` flags.
+    pub(crate) fn resolve(
+        &self,
+    ) -> Result<Option<(BankrollSpec, KellyConfig, Option<PathBuf>)>, String> {
+        let Some(spec) = self.bankroll else {
+            if self.kelly_fraction.is_some()
+                || self.kelly_hard_cap.is_some()
+                || self.kelly_slice_alpha.is_some()
+                || self.kelly_min_samples.is_some()
+                || self.kelly_recal_interval.is_some()
+                || self.kelly_state.is_some()
+            {
+                return Err(
+                    "`--kelly-*` flags require `--bankroll <small|medium|large|USD>`".to_string(),
+                );
+            }
+            return Ok(None);
+        };
+
+        let mut cfg = KellyConfig::for_bankroll(spec.micro_usdc());
+        if let Some(c) = self.kelly_fraction {
+            cfg.kelly_fraction_c = c;
+        }
+        if let Some(cap_usd) = self.kelly_hard_cap {
+            cfg.hard_cap_micro = core_types::MicroUsdc(cap_usd.saturating_mul(ONE_DOLLAR_MICRO));
+        }
+        if let Some(alpha) = self.kelly_slice_alpha {
+            cfg.slice_alpha = alpha;
+        }
+        if let Some(min_samples) = self.kelly_min_samples {
+            cfg.min_sample_windows = min_samples;
+            cfg.rolling_window_len = cfg.rolling_window_len.max(min_samples);
+        }
+        if let Some(recal) = self.kelly_recal_interval {
+            cfg.recalibration_interval = recal;
+        }
+        cfg.validate().map_err(|err| err.to_string())?;
+        Ok(Some((spec, cfg, self.kelly_state.clone())))
+    }
+}
+
 fn parse_candidate_id(raw: &str) -> Result<String, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed.len() > 64 {
@@ -535,6 +609,7 @@ struct Cli {
 }
 
 #[derive(Debug, Subcommand)]
+#[allow(clippy::large_enum_variant)]
 enum Commands {
     /// Phase 0 diagnostic: verify Windows clock resolution, fixed-point wire math, config redaction, and JSONL telemetry.
     Doctor {
@@ -642,6 +717,8 @@ enum Commands {
         queue_decay: CliQueueDecay,
         #[command(flatten)]
         math: MathOverrides,
+        #[command(flatten)]
+        kelly: KellyCliArgs,
         /// Pin the live Pricing actor OS thread to a zero-based logical CPU core.
         #[arg(long)]
         pin_pricing_core: Option<usize>,
@@ -794,6 +871,7 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             latency_ms,
             queue_decay,
             math,
+            kelly,
             pin_pricing_core,
             pin_risk_core,
             exp_entry_toxic_spread_micro,
@@ -834,6 +912,7 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             latency_ms,
             queue_decay: queue_decay.into(),
             math,
+            kelly,
             pinning: risk_lifecycle::CorePinning {
                 pricing_core: pin_pricing_core,
                 risk_core: pin_risk_core,
@@ -1818,6 +1897,67 @@ mod tests {
                     CliExpLeg2ProfitCrossMode::Always
                 );
                 assert_eq!(exp_leg2_profit_cross_max_tau_secs, Some(90));
+            }
+            _ => panic!("expected Lifecycle"),
+        }
+    }
+
+    #[test]
+    fn cli_lifecycle_kelly_parses_presets_custom_and_rejects_invalid() {
+        let default_cli = Cli::try_parse_from(["poly-as", "lifecycle"]).unwrap();
+        match default_cli.command {
+            Commands::Lifecycle { kelly, .. } => {
+                assert!(kelly.resolve().unwrap().is_none());
+            }
+            _ => panic!("expected Lifecycle"),
+        }
+
+        for (raw, expected_usd) in [
+            ("small", 100),
+            ("medium", 500),
+            ("large", 1_000),
+            ("750", 750),
+        ] {
+            let cli = Cli::try_parse_from([
+                "poly-as",
+                "lifecycle",
+                "--bankroll",
+                raw,
+                "--kelly-fraction",
+                "0.50",
+            ])
+            .unwrap();
+            match cli.command {
+                Commands::Lifecycle { kelly, .. } => {
+                    let (spec, cfg, _) = kelly.resolve().unwrap().unwrap();
+                    assert_eq!(spec.usd(), expected_usd);
+                    assert!((cfg.kelly_fraction_c - 0.50).abs() < 1e-12);
+                }
+                _ => panic!("expected Lifecycle"),
+            }
+        }
+
+        let bad_fraction = Cli::try_parse_from([
+            "poly-as",
+            "lifecycle",
+            "--bankroll",
+            "small",
+            "--kelly-fraction",
+            "0.75",
+        ])
+        .unwrap();
+        match bad_fraction.command {
+            Commands::Lifecycle { kelly, .. } => {
+                assert!(kelly.resolve().is_err());
+            }
+            _ => panic!("expected Lifecycle"),
+        }
+
+        let orphan_flag =
+            Cli::try_parse_from(["poly-as", "lifecycle", "--kelly-fraction", "0.25"]).unwrap();
+        match orphan_flag.command {
+            Commands::Lifecycle { kelly, .. } => {
+                assert!(kelly.resolve().is_err());
             }
             _ => panic!("expected Lifecycle"),
         }

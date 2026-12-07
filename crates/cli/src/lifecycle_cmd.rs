@@ -27,9 +27,9 @@ use risk_lifecycle::{
     ActorPipelineHarness, ActorSupervisor, BreakerConfig, BreakerReason, BreakerStatus,
     CancelReason, CircuitBreakers, CorePinning, DeficitHedgeOverrideLatch,
     DollarNotionalRiskEngine, EpochLifecycleController, EpochPhase, ExecutionCommand,
-    FaultInjection, FeedHealthMode, FlattenAction, HysteresisConfig, HysteresisGate,
+    FaultInjection, FeedHealthMode, FlattenAction, HysteresisConfig, HysteresisGate, KellySizer,
     LifecycleConfig, OrderAction, OrderRegistrySnapshot, OrderSlotState, QuoteProposal, RiskActor,
-    RiskActorTrace, RiskConfig, RiskTier, TrackedFeed,
+    RiskActorTrace, RiskConfig, RiskTier, TrackedFeed, price_adjusted_base_shares,
 };
 use rtrb::RingBuffer;
 use tokio::sync::{mpsc, oneshot};
@@ -261,6 +261,7 @@ pub(crate) struct LifecycleArgs {
     pub(crate) latency_ms: u64,
     pub(crate) queue_decay: paper_sim::QueueDecayPolicy,
     pub(crate) math: crate::MathOverrides,
+    pub(crate) kelly: crate::KellyCliArgs,
     pub(crate) pinning: CorePinning,
     pub(crate) exp_entry_toxic_spread_micro: Option<u64>,
     pub(crate) exp_entry_toxic_usd_flow_micro: Option<u64>,
@@ -359,6 +360,7 @@ enum RiskFeedback {
         new_tick_size: MicroUsdc,
         now_ns: u64,
     },
+    UpdateRiskConfig(RiskConfig),
 }
 
 /// One Risk actor tick handed to the pinned Risk OS thread.
@@ -535,6 +537,7 @@ fn risk_actor_loop(
             break;
         }
 
+        let mut feedback_error: Option<String> = None;
         for item in job.feedback {
             match item {
                 RiskFeedback::OnPlaceAck {
@@ -586,7 +589,20 @@ fn risk_actor_loop(
                     new_tick_size,
                     now_ns,
                 } => actor.reset_for_new_epoch(new_tick_size, now_ns),
+                RiskFeedback::UpdateRiskConfig(cfg) => {
+                    if let Err(err) = actor.update_risk_config(cfg) {
+                        feedback_error = Some(err.to_string());
+                        break;
+                    }
+                }
             }
+        }
+        if let Some(err) = feedback_error {
+            let _ = ack.send(RiskAck {
+                error: Some(err),
+                ..Default::default()
+            });
+            break;
         }
 
         let start = std::time::Instant::now();
@@ -612,6 +628,9 @@ fn risk_actor_loop(
 }
 
 pub(crate) fn validate_lifecycle_args(args: &LifecycleArgs) -> Result<(), Box<dyn Error>> {
+    args.kelly
+        .resolve()
+        .map_err(|err| -> Box<dyn Error> { err.into() })?;
     if args.input.is_some() && args.source != LifecycleSourceMode::Replay {
         return Err("`--input` is only valid with `--source replay`".into());
     }
@@ -807,6 +826,27 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
         paper_sim::QueueDecayPolicy::Conservative => "Conservative",
         paper_sim::QueueDecayPolicy::Optimistic => "Optimistic",
     };
+    let kelly_summary = match args.kelly.resolve()? {
+        Some((spec, k_cfg, k_state)) => {
+            let sizer = match &k_state {
+                Some(path) => KellySizer::load_or_init(path, k_cfg)?,
+                None => KellySizer::new(k_cfg)?,
+            };
+            let snap = sizer.snapshot();
+            Some(format!(
+                "enabled | bankroll {} ({}) | c={:.2} | f_eff={:.2} | V_max={} | slice={} | regime={} (N={})",
+                fmt_usd_full(snap.bankroll_micro),
+                spec.label(),
+                snap.effective_c,
+                snap.f_eff,
+                fmt_usd_full(snap.v_max_micro.0),
+                fmt_usd_full(snap.slice_notional_micro.0),
+                snap.regime.as_str(),
+                snap.cycles_observed,
+            ))
+        }
+        None => None,
+    };
     print_lifecycle_header(&LifecycleHeaderInfo {
         source_label,
         replay_input: replay_input.as_deref(),
@@ -822,6 +862,7 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
         queue_decay: (args.source != LifecycleSourceMode::SimEpoch).then_some(queue_decay_label),
         fast_forward: (args.source == LifecycleSourceMode::SimEpoch).then_some(args.fast_forward),
         fault: fault_label,
+        kelly_summary,
         jsonl_path: &args.jsonl,
     });
 
@@ -867,11 +908,32 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
 
     let (harness, mut priority_rx, mut routine_rx) = ActorPipelineHarness::new(64, 16);
 
-    let v_max_micro = MicroUsdc(args.v_max.saturating_mul(1_000_000));
+    let (v_max_micro, dynamic_slice_notional_micro, kelly_halted) = match args.kelly.resolve()? {
+        Some((_spec, k_cfg, k_state)) => {
+            let sizer = match &k_state {
+                Some(path) => KellySizer::load_or_init(path, k_cfg)?,
+                None => KellySizer::new(k_cfg)?,
+            };
+            let snap = sizer.snapshot();
+            let v_max = if snap.halted {
+                MicroUsdc(1_000_000)
+            } else {
+                snap.v_max_micro
+            };
+            (
+                v_max,
+                (!snap.halted).then_some(snap.slice_notional_micro),
+                snap.halted,
+            )
+        }
+        None => (MicroUsdc(args.v_max.saturating_mul(1_000_000)), None, false),
+    };
     let risk_config = RiskConfig {
         v_max_micro,
         base_order_size_shares: args.base_size,
         min_order_size_shares: 5,
+        dynamic_slice_notional_micro,
+        kelly_halted,
         ..Default::default()
     };
     let risk_engine = DollarNotionalRiskEngine::new(risk_config)?;
@@ -1580,6 +1642,12 @@ struct LivePaperSimulator {
     pending_feedback: Vec<RiskFeedback>,
     v_max_micro: MicroUsdc,
     base_size_shares: u64,
+    kelly: Option<KellySizer>,
+    kelly_state_path: Option<PathBuf>,
+    kelly_halted: bool,
+    dynamic_slice_notional_micro: Option<MicroUsdc>,
+    active_window_v_max_micro: MicroUsdc,
+    base_risk_config: RiskConfig,
     max_entry_prob: Option<f64>,
     max_entry_price: Option<f64>,
     tier1_hedge_trigger_micro: Option<MicroUsdc>,
@@ -1659,6 +1727,7 @@ impl LivePaperSimulator {
         let ledger = PaperLedger::new(desc.fee_schedule);
         let telemetry = SimTelemetry::new()?;
         let strike_usd = desc.strike_price_usd.map(|f| f.get());
+        let min_order_size_shares = (desc.min_order_size_micro.as_u64() / ONE_SHARE_MICRO).max(1);
         let tier1_hedge_trigger_micro = tier1_hedge_trigger_price
             .map(|p| MicroUsdc(((p * ONE_DOLLAR_MICRO as f64) + 1e-9).floor() as u64));
 
@@ -1693,6 +1762,18 @@ impl LivePaperSimulator {
             pending_feedback: Vec::with_capacity(16),
             v_max_micro,
             base_size_shares,
+            kelly: None,
+            kelly_state_path: None,
+            kelly_halted: false,
+            dynamic_slice_notional_micro: None,
+            active_window_v_max_micro: v_max_micro,
+            base_risk_config: RiskConfig {
+                v_max_micro,
+                base_order_size_shares: base_size_shares,
+                min_order_size_shares,
+                cap_tier1_reducing_to_delta,
+                ..Default::default()
+            },
             max_entry_prob,
             max_entry_price,
             tier1_hedge_trigger_micro,
@@ -1763,6 +1844,42 @@ impl LivePaperSimulator {
         self
     }
 
+    fn risk_config_for_kelly_snapshot(
+        &self,
+        snap: &risk_lifecycle::KellySizingSnapshot,
+    ) -> RiskConfig {
+        RiskConfig {
+            v_max_micro: if snap.halted {
+                MicroUsdc(1_000_000)
+            } else {
+                snap.v_max_micro
+            },
+            dynamic_slice_notional_micro: (!snap.halted).then_some(snap.slice_notional_micro),
+            kelly_halted: snap.halted,
+            ..self.base_risk_config
+        }
+    }
+
+    fn apply_kelly_snapshot(&mut self, snap: &risk_lifecycle::KellySizingSnapshot) {
+        self.v_max_micro = if snap.halted {
+            MicroUsdc(1_000_000)
+        } else {
+            snap.v_max_micro
+        };
+        self.dynamic_slice_notional_micro = (!snap.halted).then_some(snap.slice_notional_micro);
+        self.kelly_halted = snap.halted;
+        self.active_window_v_max_micro = snap.v_max_micro;
+    }
+
+    fn with_kelly(mut self, sizer: KellySizer, state_path: Option<PathBuf>) -> Self {
+        let snap = sizer.snapshot();
+        self.apply_kelly_snapshot(&snap);
+        self.kelly = Some(sizer);
+        self.kelly_state_path = state_path;
+        let _ = self.publish_registry_snapshot();
+        self
+    }
+
     fn build_registry_snapshot(&self) -> OrderRegistrySnapshot {
         let open_up_notional = self.broker.open_bid_notional(Outcome::Up);
         let open_dn_notional = self.broker.open_bid_notional(Outcome::Down);
@@ -1776,9 +1893,19 @@ impl LivePaperSimulator {
             .saturating_add(open_up_notional)
             .saturating_add(open_dn_notional);
 
-        let two_leg_budget = i128::from(self.v_max_micro.0.saturating_mul(2))
-            .saturating_add(i128::from(self.ledger.realized_pnl_micro))
-            .max(0) as u64;
+        let two_leg_budget = if let Some(ks) = &self.kelly {
+            i128::from(ks.bankroll_micro())
+                .saturating_add(i128::from(
+                    self.ledger
+                        .realized_pnl_micro
+                        .saturating_sub(self.window_start_realized_micro),
+                ))
+                .max(0) as u64
+        } else {
+            i128::from(self.v_max_micro.0.saturating_mul(2))
+                .saturating_add(i128::from(self.ledger.realized_pnl_micro))
+                .max(0) as u64
+        };
         let available_usdc_micro = MicroUsdc(two_leg_budget.saturating_sub(committed));
 
         OrderRegistrySnapshot {
@@ -2356,11 +2483,25 @@ impl LivePaperSimulator {
                 self.ledger.filled_up,
             ),
         };
+        let is_real_hedge =
+            unhedged_opp.as_u64().saturating_sub(unhedged_leg.as_u64()) >= ONE_SHARE_MICRO;
+        if self.kelly_halted && !is_real_hedge {
+            return None;
+        }
         let is_reducing = unhedged_opp > unhedged_leg;
+        let effective_base = match self.dynamic_slice_notional_micro {
+            Some(slice) if !self.kelly_halted => price_adjusted_base_shares(
+                self.v_max_micro,
+                slice,
+                price,
+                (self.desc.min_order_size_micro.as_u64() / ONE_SHARE_MICRO).max(1),
+            ),
+            _ => self.base_size_shares,
+        };
         let base_cap_shares = if is_reducing {
-            ((self.base_size_shares as f64) * 2.5).floor() as u64
+            ((effective_base as f64) * 2.5).floor() as u64
         } else {
-            self.base_size_shares
+            effective_base
         };
         let max_base = SharesMicro::from_raw(base_cap_shares.saturating_mul(ONE_SHARE_MICRO));
 
@@ -2381,8 +2522,6 @@ impl LivePaperSimulator {
                 requested
             };
 
-        let is_real_hedge =
-            unhedged_opp.as_u64().saturating_sub(unhedged_leg.as_u64()) >= ONE_SHARE_MICRO;
         let leg1_notional_cap = if let Some(max_notional_micro) = self.exp_leg1_max_notional_micro
             && !is_real_hedge
         {
@@ -3990,6 +4129,18 @@ impl LivePaperSimulator {
         self.cum_residual_stranded_shares_micro = self
             .cum_residual_stranded_shares_micro
             .saturating_add(window_stranded_shares_micro);
+        let window_kelly_v_max_micro = self.active_window_v_max_micro.0;
+        let kelly_snap = if let Some(ks) = self.kelly.as_mut() {
+            let snap =
+                ks.record_window_outcome(window_net, window_fills, self.active_window_v_max_micro);
+            let next_risk_cfg = self.risk_config_for_kelly_snapshot(&snap);
+            self.apply_kelly_snapshot(&snap);
+            self.pending_feedback
+                .push(RiskFeedback::UpdateRiskConfig(next_risk_cfg));
+            Some(snap)
+        } else {
+            None
+        };
         let expired_slug = self.desc.slug.clone();
         let window_index = self.epoch_num;
         record_window_end_jsonl(
@@ -4036,6 +4187,11 @@ impl LivePaperSimulator {
                 markout_5s_bps: window_mo5s_bps,
                 markout_1s_samples: window_mo1s_samples,
                 markout_5s_samples: window_mo5s_samples,
+                kelly_bankroll_micro: kelly_snap.map(|s| s.bankroll_micro),
+                kelly_v_max_micro: kelly_snap.map(|_| window_kelly_v_max_micro),
+                kelly_f_eff: kelly_snap.map(|s| s.f_eff),
+                kelly_drawdown_pct: kelly_snap.map(|s| s.drawdown_pct),
+                kelly_regime: kelly_snap.map(|s| s.regime.as_str()),
             },
         )?;
         self.window_start_realized_micro = self.ledger.realized_pnl_micro;
@@ -4403,6 +4559,11 @@ impl LivePaperSimulator {
                     markout_5s_bps: window_mo5s_bps,
                     markout_1s_samples: window_mo1s_samples,
                     markout_5s_samples: window_mo5s_samples,
+                    kelly_bankroll_micro: None,
+                    kelly_v_max_micro: None,
+                    kelly_f_eff: None,
+                    kelly_drawdown_pct: None,
+                    kelly_regime: None,
                 },
             )?;
         }
@@ -4442,6 +4603,16 @@ impl LivePaperSimulator {
         self.stats.markout_5s_samples = self.telemetry.markout_5s_count();
         self.stats.markout_1s_micro = self.telemetry.avg_markout_1s_micro();
         self.stats.markout_5s_micro = self.telemetry.avg_markout_5s_micro();
+        if let Some(ks) = &self.kelly {
+            let snap = ks.snapshot();
+            self.stats.kelly_initial_bankroll_micro = Some(ks.config().initial_bankroll_micro.0);
+            self.stats.kelly_final_bankroll_micro = Some(snap.bankroll_micro);
+            self.stats.kelly_peak_bankroll_micro = Some(snap.peak_bankroll_micro);
+            self.stats.kelly_max_drawdown_pct = Some(ks.max_drawdown_pct());
+            self.stats.kelly_final_v_max_micro = Some(snap.v_max_micro.0);
+            self.stats.kelly_final_f_eff = Some(snap.f_eff);
+            self.stats.kelly_final_regime = Some(snap.regime.as_str());
+        }
         Ok(())
     }
 }
@@ -4539,13 +4710,38 @@ fn spawn_managed_session(
         }
     });
 
+    let (kelly_opt, risk_v_max_micro, dynamic_slice_notional_micro, kelly_halted) =
+        match args.kelly.resolve()? {
+            Some((_spec, k_cfg, k_state)) => {
+                let sizer = match &k_state {
+                    Some(path) => KellySizer::load_or_init(path, k_cfg)?,
+                    None => KellySizer::new(k_cfg)?,
+                };
+                let snap = sizer.snapshot();
+                let v_max = if snap.halted {
+                    MicroUsdc(1_000_000)
+                } else {
+                    snap.v_max_micro
+                };
+                (
+                    Some((sizer, k_state)),
+                    v_max,
+                    (!snap.halted).then_some(snap.slice_notional_micro),
+                    snap.halted,
+                )
+            }
+            None => (None, v_max_micro, None, false),
+        };
+
     let risk_actor = build_risk_actor(
         harness.clone(),
         RiskConfig {
-            v_max_micro,
+            v_max_micro: risk_v_max_micro,
             base_order_size_shares: args.base_size,
             min_order_size_shares: min_order_shares,
             cap_tier1_reducing_to_delta: cfg.cap_tier1_reducing_to_delta,
+            dynamic_slice_notional_micro,
+            kelly_halted,
             ..Default::default()
         },
         cfg.entry_open_delay_secs,
@@ -4577,7 +4773,7 @@ fn spawn_managed_session(
         cancel_resting: args.exp_entry_toxic_mode == ExpEntryToxicMode::AdmitCancel,
         flat_tol_micro: args.exp_entry_toxic_flat_tol_micro,
     });
-    let sim = LivePaperSimulator::new(
+    let mut sim = LivePaperSimulator::new(
         desc,
         args.candidate_id.clone(),
         broker_cfg,
@@ -4595,6 +4791,9 @@ fn spawn_managed_session(
         routine_rx,
     )?
     .with_exp_leg1_max_notional_micro(args.exp_leg1_max_notional_micro);
+    if let Some((sizer, state_path)) = kelly_opt {
+        sim = sim.with_kelly(sizer, state_path);
+    }
 
     let mut supervisor = ActorSupervisor::new(harness);
     let actor_shutdown = supervisor.shutdown_flag();
@@ -4654,6 +4853,9 @@ fn finalize_and_report_session(
         &t_summary,
     )?;
     jsonl.close()?;
+    if let (Some(ks), Some(state_path)) = (&sim.kelly, &sim.kelly_state_path) {
+        ks.save_to_path(state_path)?;
+    }
     if let Some((receipt, output_jsonl_path)) = manifest_receipt {
         write_finalization_sidecar(receipt, output_jsonl_path, &sim.stats)?;
     }
@@ -6813,6 +7015,7 @@ mod tests {
                 gamma: Some(0.02),
                 ..Default::default()
             },
+            kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_usd_flow_micro: None,
@@ -6849,6 +7052,7 @@ mod tests {
             latency_ms: 250,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
+            kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_usd_flow_micro: None,
@@ -7073,6 +7277,7 @@ mod tests {
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
+            kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_usd_flow_micro: None,
@@ -7104,6 +7309,7 @@ mod tests {
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
+            kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_usd_flow_micro: None,
@@ -7146,6 +7352,7 @@ mod tests {
                 entry_open_delay_secs: Some(0),
                 ..Default::default()
             },
+            kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_usd_flow_micro: None,
@@ -7196,6 +7403,7 @@ mod tests {
                 entry_open_delay_secs: Some(0),
                 ..Default::default()
             },
+            kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_usd_flow_micro: None,
@@ -7266,6 +7474,7 @@ mod tests {
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
+            kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_usd_flow_micro: None,
@@ -7872,6 +8081,7 @@ mod tests {
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
+            kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: Some(30_000),
             exp_entry_toxic_usd_flow_micro: None,
@@ -8223,6 +8433,7 @@ mod tests {
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
+            kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_usd_flow_micro: None,
@@ -9458,6 +9669,7 @@ mod tests {
                 queue_decay: Some("Conservative"),
                 fast_forward: None,
                 fault: "None",
+                kelly_summary: None,
                 jsonl_path: Path::new("logs/lifecycle/out.jsonl"),
             },
         );
@@ -9584,6 +9796,7 @@ mod tests {
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
+            kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: Some(30_000),
             exp_entry_toxic_usd_flow_micro: None,
@@ -10181,6 +10394,7 @@ mod tests {
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
+            kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_usd_flow_micro: None,
@@ -10242,6 +10456,7 @@ mod tests {
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
+            kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
             exp_entry_toxic_spread_micro: None,
             exp_entry_toxic_usd_flow_micro: None,
@@ -10280,5 +10495,82 @@ mod tests {
         let _ = std::fs::remove_file(&out);
         let _ = std::fs::remove_file(manifest_path_for_jsonl(&out));
         let _ = std::fs::remove_file(finalization_path_for_jsonl(&out));
+    }
+
+    #[test]
+    fn kelly_cap_order_size_scales_above_static_base_and_halts_fresh_entries() {
+        let desc = MarketDescriptor {
+            condition_id: "0x01".to_string(),
+            slug: "btc-updown-5m-kelly-test".to_string(),
+            question: "Kelly test".to_string(),
+            version: core_types::ProtocolVersion::PolyV2,
+            neg_risk: false,
+            asset_id_up: "1".to_string(),
+            asset_id_dn: "2".to_string(),
+            tick_size_micro: MicroUsdc(10_000),
+            min_order_size_micro: SharesMicro::from_raw(5 * ONE_SHARE_MICRO),
+            taker_delay_ms: 50,
+            fee_schedule: FeeSchedule::btc_5m_default(),
+            start_ts_ms: 1_700_000_000_000,
+            expiry_ts_ms: 1_700_000_300_000,
+            strike_price_usd: None,
+        };
+        let (harness, priority_rx, routine_rx) = ActorPipelineHarness::new(16, 16);
+        let mut cfg =
+            risk_lifecycle::KellyConfig::for_bankroll(MicroUsdc(1_000 * ONE_DOLLAR_MICRO));
+        cfg.warmup_f_eff = 1.0; // V_max = $250, slice = $50
+        let sizer = KellySizer::new(cfg).unwrap();
+        let sim = LivePaperSimulator::new(
+            desc,
+            None,
+            FifoBrokerConfig::default(),
+            MicroUsdc(50_000_000),
+            20, // static base=20sh must not clip Kelly's 83sh @ $0.60
+            Some(0.80),
+            Some(0.65),
+            None,
+            true,
+            None,
+            LifecycleDisplayMode::Stream,
+            false,
+            harness,
+            priority_rx,
+            routine_rx,
+        )
+        .unwrap()
+        .with_kelly(sizer, None);
+
+        // At $0.60 with V_max=$250, slice=$50 -> 83 shares (above static 20sh)
+        let capped = sim
+            .cap_order_size_for_leg(
+                Outcome::Up,
+                MicroUsdc(600_000),
+                SharesMicro::from_raw(100 * ONE_SHARE_MICRO),
+            )
+            .unwrap();
+        assert_eq!(capped, SharesMicro::from_raw(83 * ONE_SHARE_MICRO));
+
+        // When halted, fresh entries are suppressed while real hedges remain allowed
+        let mut halted_sim = sim;
+        halted_sim.kelly_halted = true;
+        assert!(
+            halted_sim
+                .cap_order_size_for_leg(
+                    Outcome::Up,
+                    MicroUsdc(500_000),
+                    SharesMicro::from_raw(10 * ONE_SHARE_MICRO),
+                )
+                .is_none()
+        );
+        halted_sim.ledger.filled_up = SharesMicro::from_raw(10 * ONE_SHARE_MICRO);
+        halted_sim.ledger.cost_basis_up_micro = 5_000_000;
+        let hedge = halted_sim
+            .cap_order_size_for_leg(
+                Outcome::Down,
+                MicroUsdc(450_000),
+                SharesMicro::from_raw(10 * ONE_SHARE_MICRO),
+            )
+            .unwrap();
+        assert_eq!(hedge, SharesMicro::from_raw(10 * ONE_SHARE_MICRO));
     }
 }
