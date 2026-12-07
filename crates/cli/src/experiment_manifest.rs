@@ -231,6 +231,8 @@ pub(crate) struct ExperimentRunManifest {
     pub(crate) candidate_settings: CandidateSettingsManifest,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) kelly_settings: Option<KellySettingsManifest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) kelly_start_state_sha256: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -446,6 +448,20 @@ pub(crate) fn build_run_manifest(
     let short_strat: String = strategy_config_sha256.chars().take(12).collect();
     let experiment_id = format!("{}-{label}-{stem}-{short_strat}", ctx.runtime_mode);
 
+    let kelly_settings = KellySettingsManifest::from_args(ctx.args);
+    let kelly_start_state_sha256 = match ctx.args.kelly.resolve() {
+        Ok(Some((_spec, k_cfg, k_state))) => {
+            let sizer = match &k_state {
+                Some(path) => risk_lifecycle::KellySizer::load_or_init(path, k_cfg)?,
+                None => risk_lifecycle::KellySizer::new(k_cfg)?,
+            };
+            let canonical = sizer.canonical_state_json()?;
+            Some(sha256_bytes(canonical.as_bytes()))
+        }
+        Ok(None) => None,
+        Err(err) => return Err(err.into()),
+    };
+
     Ok(ExperimentRunManifest {
         schema_version: MANIFEST_SCHEMA_VERSION,
         experiment_id,
@@ -464,7 +480,8 @@ pub(crate) fn build_run_manifest(
         latency_model: build_latency_model_label(ctx.args, ctx.taker_delay_ms),
         fee_config: FeeConfigManifest::from(ctx.fee_schedule),
         candidate_settings: candidate,
-        kelly_settings: KellySettingsManifest::from_args(ctx.args),
+        kelly_settings,
+        kelly_start_state_sha256,
     })
 }
 
@@ -608,6 +625,9 @@ pub(crate) fn compare_paired_manifests(
     }
     if baseline.simulator_config_sha256 != candidate.simulator_config_sha256 {
         mismatches.push("simulator_config_sha256 mismatch".to_string());
+    }
+    if baseline.kelly_start_state_sha256 != candidate.kelly_start_state_sha256 {
+        mismatches.push("kelly_start_state_sha256 mismatch".to_string());
     }
     if baseline.strategy_config_sha256 != candidate.strategy_config_sha256 {
         mismatches.push("strategy_config_sha256 mismatch".to_string());
@@ -1196,6 +1216,17 @@ mod tests {
         assert_ne!(
             base_manifest.simulator_config_sha256,
             kelly_manifest.simulator_config_sha256
+        );
+        assert!(base_manifest.kelly_start_state_sha256.is_none());
+        assert!(kelly_manifest.kelly_start_state_sha256.is_some());
+
+        let mut kelly_manifest_other = kelly_manifest.clone();
+        kelly_manifest_other.kelly_start_state_sha256 = Some("different_kelly_state".to_string());
+        let paired_errs = compare_paired_manifests(&kelly_manifest, &kelly_manifest_other);
+        assert!(
+            paired_errs
+                .iter()
+                .any(|e| e.contains("kelly_start_state_sha256"))
         );
     }
 }

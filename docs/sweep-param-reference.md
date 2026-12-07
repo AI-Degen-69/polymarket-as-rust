@@ -67,7 +67,7 @@ These take one value per run and apply to every config in the sweep.
 
 | Parameter | Options or Range | Default | Effect |
 | :--- | :--- | ---: | :--- |
-| `-VMax` | uint64 USDC (`> 0`) | `50` | Per-leg notional cap, allocated working capital, and ROI/MaxDD denominator (overridden when `-Bankrolls` is active). |
+| `-VMax` | uint64 USDC (`> 0`) | `50` | Per-leg notional cap, allocated working capital, and MaxDD denominator (`-Bankrolls` overrides the per-leg cap and MaxDD denominator to bankroll, while ROI continues dividing profit by deployed volume). |
 | `-BaseSize` | uint64 shares (`> 0`) | `20` | Base order size for each quote (overridden when `-Bankrolls` is active). |
 | `-KellyHardCap` | uint64 USDC `>= 5` | `300` | Absolute per-leg notional ceiling $V_{\text{hard\_cap}}$ when `-Bankrolls` is active. |
 | `-KellySliceAlpha` | `(0.0, 1.0]` | `0.20` | Per-quote risk budget fraction $\alpha_{\text{slice}}$ of $V_{\max, t}$ when `-Bankrolls` is active. |

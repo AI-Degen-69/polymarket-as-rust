@@ -518,6 +518,20 @@ impl DollarNotionalRiskEngine {
                     "bid_dn is 0".to_string(),
                 ));
             }
+            let reserved_up_micro = match (size_up, input.bid_up) {
+                (Some(s_up), Some(p_up)) => {
+                    let raw = (u128::from(s_up.as_u64()) * u128::from(p_up.0))
+                        .div_ceil(u128::from(ONE_SHARE_MICRO));
+                    u64::try_from(raw).unwrap_or(u64::MAX)
+                }
+                _ => 0,
+            };
+            let dn_available_usdc_micro = MicroUsdc(
+                snapshot
+                    .available_usdc_micro
+                    .0
+                    .saturating_sub(reserved_up_micro),
+            );
             let q_max_whole = v_max / p_dn.0;
             let q_max = SharesMicro::from_raw(q_max_whole.saturating_mul(ONE_SHARE_MICRO));
 
@@ -533,7 +547,7 @@ impl DollarNotionalRiskEngine {
                 snapshot.open_bid_shares_dn,
                 snapshot.open_bid_shares_up,
                 net_delta_shares,
-                snapshot.available_usdc_micro,
+                dn_available_usdc_micro,
             );
             (q_max, size)
         } else {
@@ -1170,5 +1184,67 @@ mod tests {
             dec_resumed.size_up,
             Some(SharesMicro::from_raw(55 * ONE_SHARE_MICRO))
         );
+    }
+
+    #[test]
+    fn halted_kelly_with_real_exposure_v_max_allows_10_share_unwind_without_tier4_flatten() {
+        let mut engine = DollarNotionalRiskEngine::new(RiskConfig {
+            v_max_micro: MicroUsdc(12_500_000),
+            base_order_size_shares: 20,
+            min_order_size_shares: 5,
+            dynamic_slice_notional_micro: None,
+            kelly_halted: true,
+            ..Default::default()
+        })
+        .unwrap();
+
+        let long_up = OrderRegistrySnapshot {
+            unhedged_up: SharesMicro::from_raw(10 * ONE_SHARE_MICRO),
+            unhedged_cost_up_micro: MicroUsdc(4_500_000),
+            available_usdc_micro: MicroUsdc(90_000_000),
+            ..Default::default()
+        };
+        let input = RiskEvaluationInput {
+            bid_up: Some(MicroUsdc(450_000)),
+            bid_dn: Some(MicroUsdc(450_000)),
+            best_ask_dn: Some(MicroUsdc(460_000)),
+            ..Default::default()
+        };
+        let dec = engine.evaluate(&long_up, &input).unwrap();
+        assert_ne!(dec.tier, RiskTier::Tier4HardStop);
+        assert_eq!(dec.flatten, FlattenAction::None);
+        assert_eq!(dec.size_up, None);
+        assert_eq!(
+            dec.size_dn,
+            Some(SharesMicro::from_raw(10 * ONE_SHARE_MICRO))
+        );
+
+        // Dual fresh orders share one available_usdc_micro budget ($95 free, $0.49 bids, $50 cap)
+        engine
+            .update_config(RiskConfig {
+                v_max_micro: MicroUsdc(50_000_000),
+                base_order_size_shares: 200,
+                min_order_size_shares: 5,
+                dynamic_slice_notional_micro: None,
+                kelly_halted: false,
+                ..Default::default()
+            })
+            .unwrap();
+        let tight_cash = OrderRegistrySnapshot {
+            available_usdc_micro: MicroUsdc(95_000_000),
+            ..Default::default()
+        };
+        let dual_input = RiskEvaluationInput {
+            bid_up: Some(MicroUsdc(490_000)),
+            bid_dn: Some(MicroUsdc(490_000)),
+            ..Default::default()
+        };
+        let dec_dual = engine.evaluate(&tight_cash, &dual_input).unwrap();
+        let up_shares = dec_dual.size_up.map_or(0, |s| s.as_u64() / ONE_SHARE_MICRO);
+        let dn_shares = dec_dual.size_dn.map_or(0, |s| s.as_u64() / ONE_SHARE_MICRO);
+        let total_notional = (up_shares + dn_shares) * 490_000;
+        assert!(total_notional <= 95_000_000);
+        assert_eq!(up_shares, 102);
+        assert_eq!(dn_shares, 91);
     }
 }

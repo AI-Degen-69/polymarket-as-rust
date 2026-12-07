@@ -2903,6 +2903,14 @@ try {
             if ((@($priorManifest.capture_stems) -join ",") -ne (@($manifest.capture_stems) -join ",")) {
                 $inputMismatch.Add(("- captures: prior={0} now={1}" -f (@($priorManifest.capture_stems) -join ","), (@($manifest.capture_stems) -join ",")))
             }
+            if ($showKelly) {
+                if ($null -eq $priorManifest.PSObject.Properties["kelly_hard_cap"] -or [uint64]$priorManifest.kelly_hard_cap -ne [uint64]$kellyHardCapVal) {
+                    $inputMismatch.Add(("- kelly_hard_cap: prior={0} now={1}" -f $priorManifest.kelly_hard_cap, $kellyHardCapVal))
+                }
+                if ($null -eq $priorManifest.PSObject.Properties["kelly_slice_alpha"] -or [Math]::Abs([double]$priorManifest.kelly_slice_alpha - [double]$kellySliceAlphaVal) -gt 1e-9) {
+                    $inputMismatch.Add(("- kelly_slice_alpha: prior={0} now={1}" -f $priorManifest.kelly_slice_alpha, $kellySliceAlphaVal))
+                }
+            }
             foreach ($an in $axisNames) {
                 $priorProp = $priorManifest.axes.PSObject.Properties[$an]
                 $priorVals = if ($null -ne $priorProp) { @($priorProp.Value | ForEach-Object { [string]$_ }) -join "," } else { "" }

@@ -290,8 +290,10 @@ pub struct KellySizingSnapshot {
     pub effective_c: f64,
     /// Effective Kelly fraction $f_{\text{eff}}^*$ in `[0.0, 1.0]`.
     pub f_eff: f64,
-    /// Derived dynamic per-leg notional ceiling $V_{\max, t}$ in micro-USDC.
+    /// Derived dynamic per-leg notional ceiling $V_{\max, t}$ in micro-USDC (`0` when halted).
     pub v_max_micro: MicroUsdc,
+    /// Non-zero exposure ceiling preserved for Tier 4 utilization and reducing unwinds when halted.
+    pub exposure_v_max_micro: MicroUsdc,
     /// Derived per-quote risk budget $\lfloor \alpha_{\text{slice}} \cdot V_{\max, t} \rfloor$ in micro-USDC.
     pub slice_notional_micro: MicroUsdc,
     /// `true` when fresh quoting must halt (drawdown or zero-edge cutoff).
@@ -524,6 +526,19 @@ impl KellySizer {
                 )
             };
 
+        let baseline_exposure = (self.config.kelly_fraction_c
+            * self.config.warmup_f_eff
+            * (self
+                .bankroll_micro
+                .max(self.config.initial_bankroll_micro.0 / 4)) as f64)
+            .floor() as u64;
+        let exposure_floor = MIN_HARD_CAP_MICRO.min(self.config.hard_cap_micro.0);
+        let fallback_exposure_v_max = MicroUsdc(
+            baseline_exposure
+                .max(exposure_floor)
+                .min(self.config.hard_cap_micro.0),
+        );
+
         if halted {
             return KellySizingSnapshot {
                 bankroll_micro: self.bankroll_micro,
@@ -532,6 +547,7 @@ impl KellySizer {
                 effective_c,
                 f_eff,
                 v_max_micro: MicroUsdc::ZERO,
+                exposure_v_max_micro: fallback_exposure_v_max,
                 slice_notional_micro: MicroUsdc::ZERO,
                 halted: true,
                 regime,
@@ -547,6 +563,11 @@ impl KellySizer {
         let raw_v_max = (effective_c * f_eff * self.bankroll_micro as f64).floor() as u64;
         let v_max_micro = MicroUsdc(raw_v_max.min(self.config.hard_cap_micro.0));
         let effectively_halted = v_max_micro.0 == 0;
+        let exposure_v_max_micro = if effectively_halted {
+            fallback_exposure_v_max
+        } else {
+            v_max_micro
+        };
         let slice_notional_micro =
             MicroUsdc(((v_max_micro.0 as f64) * self.config.slice_alpha).floor() as u64);
 
@@ -557,6 +578,7 @@ impl KellySizer {
             effective_c,
             f_eff,
             v_max_micro,
+            exposure_v_max_micro,
             slice_notional_micro,
             halted: effectively_halted,
             regime,
@@ -762,6 +784,29 @@ impl KellySizer {
             last_g_pair: state.last_g_pair,
             last_l_unhedged: state.last_l_unhedged,
             recent_cycles: recent,
+        })
+    }
+
+    /// Returns canonical JSON of the current state (used for manifest start-state hashing).
+    pub fn canonical_state_json(&self) -> Result<String, RiskLifecycleError> {
+        let payload = KellyStateFile {
+            schema_version: KELLY_STATE_SCHEMA_VERSION,
+            config: self.config,
+            bankroll_micro: self.bankroll_micro,
+            peak_bankroll_micro: self.peak_bankroll_micro,
+            max_drawdown_pct: self.max_drawdown_pct,
+            total_observed_cycles: self.total_observed_cycles,
+            last_recal_cycle: self.last_recal_cycle,
+            empirical_active: self.empirical_active,
+            f_eff_star: self.f_eff_star,
+            last_p_pair_raw: self.last_p_pair_raw,
+            last_p_pair_lcb: self.last_p_pair_lcb,
+            last_g_pair: self.last_g_pair,
+            last_l_unhedged: self.last_l_unhedged,
+            recent_cycles: self.recent_cycles.clone(),
+        };
+        serde_json::to_string(&payload).map_err(|err| {
+            RiskLifecycleError::StateError(format!("failed to serialize Kelly state: {err}"))
         })
     }
 
@@ -1071,6 +1116,19 @@ mod tests {
         let mut huge_cfg = cfg;
         huge_cfg.rolling_window_len = MAX_ROLLING_WINDOW_LEN + 1;
         assert!(huge_cfg.validate().is_err());
+
+        // Verify serde_json float_roundtrip preserves arbitrary valid f64 fractions across save/load.
+        let tricky_path = dir.join("kelly_float_roundtrip.json");
+        let mut tricky_cfg = KellyConfig::for_bankroll(MicroUsdc(500 * ONE_DOLLAR_MICRO));
+        tricky_cfg.kelly_fraction_c = 0.09007199254740997;
+        let tricky_sizer = KellySizer::new(tricky_cfg).unwrap();
+        tricky_sizer.save_to_path(&tricky_path).unwrap();
+        let reloaded_tricky = KellySizer::load_or_init(&tricky_path, tricky_cfg).unwrap();
+        assert_eq!(
+            reloaded_tricky.config().kelly_fraction_c.to_bits(),
+            tricky_cfg.kelly_fraction_c.to_bits()
+        );
+        let _ = std::fs::remove_file(&tricky_path);
 
         let _ = std::fs::remove_file(&state_path);
         let _ = std::fs::remove_dir(&dir);

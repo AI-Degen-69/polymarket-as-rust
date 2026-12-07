@@ -1,4 +1,4 @@
-# Tests for the ANSI helpers embedded in scripts/sweep-params.ps1.
+﻿# Tests for the ANSI helpers embedded in scripts/sweep-params.ps1.
 # Run: pwsh -NoProfile -File scripts/sweep-style.tests.ps1
 [CmdletBinding()]
 param()
@@ -540,6 +540,7 @@ try {
     )
     Update-SurvivalVerdicts -Sorted $kellyRows -DeferOrderGates $true -DeferredVerdict "SCREENING"
     Assert-True ($kellyRows[0].NbrNum -eq 100.0 -and $kellyRows[0].Verdict -eq "SCREENING") "Update-SurvivalVerdicts recognizes Kelly Bankroll/KellyFrac neighbors with deferred gates"
+    Assert-True ($scriptText -match 'kelly_hard_cap.*-ne' -and $scriptText -match 'kelly_slice_alpha') "-ResumeDir validates Kelly hard cap and slice alpha against manifest"
     # --- Syntax check of sweep-params.ps1 --------------------------------
     $parseErrs = $null
     $parseTokens = $null
