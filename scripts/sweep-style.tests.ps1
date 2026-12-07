@@ -418,6 +418,22 @@ try {
     $pNames = @($p1 | ForEach-Object { $_.Name })
     $pSorted = @($pNames | Sort-Object)
     Assert-True (($pNames -join ",") -eq ($pSorted -join ",")) "sampled primary captures are re-sorted chronologically"
+
+    # Early-return shape consistency (no nested array wrapping)
+    $earlyZero = Select-SampledCaptures -Files $fakePool.ToArray() -SampleWindows 0 -Seed 42 -Mode "stratified" -Split "primary"
+    Assert-True ($earlyZero.Count -eq 30 -and ($earlyZero[0].Name -like "*.jsonl")) "Select-SampledCaptures early return yields flat capture array"
+
+    # Raw-value disambiguation in Update-SurvivalVerdicts
+    $rawRows = @(
+        [PSCustomObject]@{ ToxicSpr = '$0.02'; ToxicSprRaw = "20000"; NetPnLNum = 10.0; ISNum = 6.0; OOSNum = 4.0; RetainNum = 70.0; MaxDDNum = 5.0; DragNum = 10.0; TailDragNum = 5.0; WindowsNum = 100; G1="";G2="";G3="";G4="";G5="";G6="";Verdict="";NbrNum=[double]::NaN },
+        [PSCustomObject]@{ ToxicSpr = '$0.02'; ToxicSprRaw = "24000"; NetPnLNum = 12.0; ISNum = 7.0; OOSNum = 5.0; RetainNum = 75.0; MaxDDNum = 4.0; DragNum = 9.0;  TailDragNum = 4.0; WindowsNum = 100; G1="";G2="";G3="";G4="";G5="";G6="";Verdict="";NbrNum=[double]::NaN }
+    )
+    Update-SurvivalVerdicts -Sorted $rawRows -DeferOrderGates $false
+    Assert-True ($rawRows[0].NbrNum -eq 100.0 -and $rawRows[1].NbrNum -eq 100.0) "Update-SurvivalVerdicts uses *Raw properties when display strings collide"
+
+    # -SampleWindows requires -AllCaptures
+    Assert-True ($scriptText -match '\$SampleWindows -gt 0 -and -not \$AllCaptures') "sweep-params rejects -SampleWindows without -AllCaptures"
+    Assert-True ($scriptText -match '\$effectiveDeferOrderGates = \$DeferOrderGates\.IsPresent -or \$samplingApplied') "order-gate deferral is gated on actual sampling"
     $pDates = @($pNames | ForEach-Object { $_.Substring(0, 10) } | Select-Object -Unique)
     Assert-True ($pDates.Count -eq 3) "stratified sampling covers all 3 UTC dates proportionally"
 

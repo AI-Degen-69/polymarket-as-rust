@@ -545,13 +545,13 @@ function Select-SampledCaptures {
     $ordered = @($Files | Sort-Object -Property Name, LastWriteTimeUtc)
     $total = $ordered.Count
     if ($SampleWindows -le 0) {
-        return ,$ordered
+        return $ordered
     }
     if ($SampleWindows -ge $total) {
         if ($Split -eq "holdback") {
             throw "SampleWindows ($SampleWindows) >= total available captures ($total); holdback split would be empty."
         }
-        return ,$ordered
+        return $ordered
     }
 
     $primaryList = [System.Collections.Generic.List[object]]::new()
@@ -993,8 +993,11 @@ function Update-SurvivalVerdicts {
     )
     $axisIndexMaps = @{}
     foreach ($ax in $axes) {
+        $rawProp = "${ax}Raw"
         $uniqueVals = @($Sorted | ForEach-Object {
-            if ($null -ne $_.PSObject.Properties[$ax]) { [string]$_.$ax } else { "" }
+            if ($null -ne $_.PSObject.Properties[$rawProp]) { [string]$_.$rawProp }
+            elseif ($null -ne $_.PSObject.Properties[$ax]) { [string]$_.$ax }
+            else { "" }
         } | Select-Object -Unique)
         $ordered = @($uniqueVals | Sort-Object -Property @{ Expression = { Get-AxisSortRank $_ } }, @{ Expression = { $_ } })
         $idxMap = @{}
@@ -1012,8 +1015,9 @@ function Update-SurvivalVerdicts {
                 $manhattan = 0
                 foreach ($ax in $axes) {
                     $map = $axisIndexMaps[$ax]
-                    $oVal = if ($null -ne $other.PSObject.Properties[$ax]) { [string]$other.$ax } else { "" }
-                    $gVal = if ($null -ne $grow.PSObject.Properties[$ax]) { [string]$grow.$ax } else { "" }
+                    $rawProp = "${ax}Raw"
+                    $oVal = if ($null -ne $other.PSObject.Properties[$rawProp]) { [string]$other.$rawProp } elseif ($null -ne $other.PSObject.Properties[$ax]) { [string]$other.$ax } else { "" }
+                    $gVal = if ($null -ne $grow.PSObject.Properties[$rawProp]) { [string]$grow.$rawProp } elseif ($null -ne $grow.PSObject.Properties[$ax]) { [string]$grow.$ax } else { "" }
                     $manhattan += [Math]::Abs($map[$oVal] - $map[$gVal])
                     if ($manhattan -gt 1) { break }
                 }
@@ -1791,28 +1795,40 @@ function Complete-ConfigRunAggregation {
         VarSpr         = $Spec.VarStr
         MinT           = $Spec.MinTicks
         XTick          = $Spec.CrossLossDisplay
+        XTickRaw       = [string]$Spec.CrossLoss
         MaxP           = $Spec.EntryProb
         MaxPx          = $Spec.EntryPriceDisplay
+        MaxPxRaw       = [string]$Spec.EntryPrice
         LLTh           = $Spec.LLThreshDisplay
+        LLThRaw        = [string]$Spec.LLThresh
         LLWin          = $Spec.LLWin
         LLCd           = $Spec.LLCd
         LLDir          = $Spec.LLDir
         HSkew          = $Spec.HedgeSkewStr
         T1Cap          = $Spec.CapT1
         T1Trig         = $Spec.T1TrigDisplay
+        T1TrigRaw      = [string]$Spec.T1Trig
         EntryDelay     = $Spec.EntryDelayDisplay
+        EntryDelayRaw  = [string]$Spec.EntryDelay
         EntryCut       = $Spec.EntryCutDisplay
+        EntryCutRaw    = [string]$Spec.EntryCut
         FeeFloor       = $Spec.FeeFloor
         Hyst           = $Spec.HystStr
         ToxicSpr       = $Spec.ToxicSprDisplay
+        ToxicSprRaw    = [string]$Spec.ToxicSpr
         ToxicUsd       = $Spec.ToxicUsdDisplay
+        ToxicUsdRaw    = [string]$Spec.ToxicUsd
         ToxicWin       = $Spec.ToxicWin
         AdmitCxl       = $Spec.AdmitCxl
         ToxicTol       = $Spec.ToxicTolDisplay
+        ToxicTolRaw    = [string]$Spec.ToxicTol
         Leg1Cap        = $Spec.Leg1CapDisplay
+        Leg1CapRaw     = [string]$Spec.Leg1Cap
         Leg2Edge       = $Spec.Leg2EdgeDisplay
+        Leg2EdgeRaw    = [string]$Spec.Leg2Edge
         Leg2Mode       = $Spec.Leg2Mode
         Leg2Tau        = $Spec.Leg2TauDisplay
+        Leg2TauRaw     = [string]$Spec.Leg2Tau
         ElapsedSec     = $CfgElapsedSec
         Time           = ("{0:F2}s" -f $CfgElapsedSec)
         QuantityNum    = $sumQty
@@ -2256,6 +2272,9 @@ if ($Quick) { $inputSelectors += "-Quick" }
 if ($inputSelectors.Count -gt 1) {
     throw "Pass at most one input selector (got $($inputSelectors -join ' + '))"
 }
+if ($SampleWindows -gt 0 -and -not $AllCaptures) {
+    throw "-SampleWindows requires -AllCaptures (cannot combine with -Quick, -Latest, or -InputPath)."
+}
 
 $resolvedInputs = [System.Collections.Generic.List[string]]::new()
 $seenStems = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
@@ -2320,6 +2339,7 @@ function Get-FrozenForwardPristineFilenames {
     return ,$frozen
 }
 
+$samplingApplied = $false
 try {
     if ($resolvedInputs.Count -eq 0) {
         if (-not (Test-Path -LiteralPath $pristineDir)) {
@@ -2348,6 +2368,7 @@ try {
             } elseif ($SampleWindows -gt 0) {
                 $poolCount = $matchedFiles.Count
                 $matchedFiles = @(Select-SampledCaptures -Files $matchedFiles -SampleWindows $SampleWindows -Seed $SampleSeed -Mode $SampleMode -Split $SampleSplit)
+                $samplingApplied = $true
                 Write-Host (Format-ColorText -Text ("🎲 [SAMPLE] Mode={0} | Split={1} ({2}/{3} captures) | Seed={4} | Order gates G1-G4 DEFERRED" -f $SampleMode, $SampleSplit, $matchedFiles.Count, $poolCount, $SampleSeed) -Code $AnsiBoldCyan)
             }
             if ($matchedFiles.Count -eq 0) {
@@ -2476,8 +2497,8 @@ try {
         }
     }
 
-    $effectiveDeferOrderGates = $DeferOrderGates.IsPresent -or ($SampleWindows -gt 0)
-    $deferredVerdictLabel = if ($SampleWindows -gt 0 -and $SampleSplit -eq "holdback") { "HOLDBACK" } else { "SCREENING" }
+    $effectiveDeferOrderGates = $DeferOrderGates.IsPresent -or $samplingApplied
+    $deferredVerdictLabel = if ($samplingApplied -and $SampleSplit -eq "holdback") { "HOLDBACK" } else { "SCREENING" }
 
     # -----------------------------------------------------------------------
     # Flatten Parameter Grid Into Deterministic Config Specs

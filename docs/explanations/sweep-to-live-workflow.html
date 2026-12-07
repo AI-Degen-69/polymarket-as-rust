@@ -626,39 +626,41 @@
     <div class="sim-layout">
       <div class="sliders">
         <div class="ctrl">
-          <div class="ctrl-top"><span>חלונות בבדיקה</span><span class="val num" id="vWindows"></span></div>
-          <input id="sWindows" type="range" min="100" max="800" step="10" value="300" />
+          <label class="ctrl-top" for="sWindows"><span>חלונות בבדיקה</span><span class="val num" id="vWindows"></span></label>
+          <input id="sWindows" type="range" min="100" max="800" step="1" value="300" />
         </div>
         <div class="ctrl">
-          <div class="ctrl-top"><span>Net PnL ב-<code>40ms</code> (<span class="num">0% reb</span>)</span><span class="val num" id="vNet"></span></div>
+          <label class="ctrl-top" for="sNet"><span>Net PnL ב-<code>40ms</code> (<span class="num">0% reb</span>)</span><span class="val num" id="vNet"></span></label>
           <input id="sNet" type="range" min="-40" max="150" step="1" value="38" />
         </div>
         <div class="ctrl">
-          <div class="ctrl-top"><span>שימור רווח ב-<code>100ms</code></span><span class="val num" id="vRetain100"></span></div>
+          <label class="ctrl-top" for="sRetain100"><span>שימור רווח ב-<code>100ms</code></span><span class="val num" id="vRetain100"></span></label>
           <input id="sRetain100" type="range" min="0" max="100" step="1" value="75" />
         </div>
         <div class="ctrl">
-          <div class="ctrl-top"><span>תחתית <code>Day CI95</code> (<span class="num">$/w</span>)</span><span class="val num" id="vCiLow"></span></div>
-          <input id="sCiLow" type="range" min="-0.10" max="0.15" step="0.005" value="0.015" />
+          <label class="ctrl-top" for="sCiLow"><span>תחתית <code>Day CI95</code> (<span class="num">$/w</span>)</span><span class="val num" id="vCiLow"></span></label>
+          <input id="sCiLow" type="range" min="-0.10" max="0.15" step="0.001" value="0.015" />
         </div>
         <div class="ctrl">
-          <div class="ctrl-top"><span>משיכת שיא <code>MaxDD %</code></span><span class="val num" id="vMaxDD"></span></div>
+          <label class="ctrl-top" for="sMaxDD"><span>משיכת שיא <code>MaxDD %</code></span><span class="val num" id="vMaxDD"></span></label>
           <input id="sMaxDD" type="range" min="5" max="45" step="1" value="18" />
         </div>
         <div class="ctrl">
-          <div class="ctrl-top"><span>החלון הגרוע ביותר (<span class="num">$</span>)</span><span class="val num" id="vWorstWin"></span></div>
-          <input id="sWorstWin" type="range" min="-20" max="-2" step="0.1" value="-9.20" />
+          <label class="ctrl-top" for="sWorstWin"><span>החלון הגרוע ביותר (<span class="num">$</span>)</span><span class="val num" id="vWorstWin"></span></label>
+          <input id="sWorstWin" type="range" min="-20" max="-2" step="0.01" value="-9.20" />
         </div>
         <div class="ctrl">
-          <div class="ctrl-top"><span>לייטנסי מדיד ל-CLOB (<span class="num">ms</span>)</span><span class="val num" id="vWireMs"></span></div>
+          <label class="ctrl-top" for="sWireMs"><span>לייטנסי מדיד ל-CLOB (<span class="num">ms</span>)</span><span class="val num" id="vWireMs"></span></label>
           <input id="sWireMs" type="range" min="20" max="260" step="5" value="40" />
         </div>
         <div class="ctrl">
-          <div class="ctrl-top"><span>ימי <code>UTC</code> חדשים ב-OOS</span><span class="val num" id="vDays"></span></div>
+          <label class="ctrl-top" for="sDays"><span>ימי <code>UTC</code> חדשים ב-OOS</span><span class="val num" id="vDays"></span></label>
           <input id="sDays" type="range" min="0" max="10" step="1" value="0" />
         </div>
         <div class="toggle-row">
           <label><input id="cDefer" type="checkbox" checked /> מצב דגימה (שערי סדר <code>G1–G4</code> מושהים)</label>
+          <label><input id="cChrono769" type="checkbox" /> עבר אישור כרונולוגי (<code>&gt;= 400w</code> / <code>769w</code>)</label>
+          <label><input id="cHygiene" type="checkbox" /> <code>0</code> תקלות שטיחה ו-<code>0</code> הפרשי התאמה</label>
           <label><input id="cTier2" type="checkbox" /> עבר <code>live-readiness tier 2</code></label>
           <label><input id="cSignOff" type="checkbox" /> אישור מפעיל ל-<code>canary-live</code></label>
         </div>
@@ -789,8 +791,8 @@
       title: "טורניר Split A",
       short: "300w מרובד · שערי סדר מושהים",
       goal: "מריצים סריקות דף-חלק (1D או 2D בגודל 3x3–5x4) על 300 חלונות מרובדים ומחפשים פלטו חזק מעל רעש.",
-      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -IncludeForwardCampaign -SampleWindows 300 -SampleSeed 42 -SampleSplit primary -Workers 8",
-      dataset: "Split A: 300w מתוך data/pristine/ (מסודרים כרונולוגית לפני הרצה).",
+      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -SampleWindows 300 -SampleSeed 42 -SampleSplit primary -Workers 8 (חלונות forward קפואים מושמטים כברירת מחדל לפי PROJECT_STATE.md)",
+      dataset: "Split A: 300w מתוך data/pristine/ ללא חלונות forward קפואים (מסודרים כרונולוגית לפני הרצה).",
       gate: "G1–G4 מושהים (DEFERRED). מודדים Net0/w, ROI, G5 (Drag) ופלטו (>= +$0.03/w לשינוי ברירת מחדל).",
       history: "חוסך פי ~2.6 זמן; חושף גם את admit_cancel_orders ושאר מנגנוני הריפו."
     },
@@ -801,9 +803,9 @@
       cardCls: "is-new",
       title: "אימות Split B",
       short: "469w נפרדים (0% חפיפה)",
-      goal: "לוקחים רק את 2–4 הפיינליסטים ומריצים אותם על 469 החלונות שהטורניר לא ראה.",
-      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -IncludeForwardCampaign -SampleWindows 300 -SampleSeed 42 -SampleSplit holdback -Workers 8",
-      dataset: "Split B: 469w משלימים (0% חפיפה עם Split A).",
+      goal: "לוקחים רק את 2–4 הפיינליסטים ומריצים אותם על החלונות המשלימים שהטורניר לא ראה.",
+      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -SampleWindows 300 -SampleSeed 42 -SampleSplit holdback -Workers 8",
+      dataset: "Split B: משלים ללא חפיפה עם Split A (ללא חלונות forward קפואים כברירת מחדל).",
       gate: "Verdict = HOLDBACK (G1–G4 מושהים). הפיינליסט חייב לשמור על תוחלת חיובית ועל G5.",
       history: "מונע קידום של Winner's Curse משלב 1."
     },
@@ -814,9 +816,9 @@
       cardCls: "is-new",
       title: "אישור 769w כרונולוגי",
       short: "MaxDD + 70/30 + score_sweep",
-      goal: "מאחדים את כל 769 החלונות בסדר הכרונולוגי האמיתי כדי לבדוק שערים תלויי-סדר ודירוג מלא.",
-      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -IncludeForwardCampaign -Workers 8; python scripts/score_sweep.py",
-      dataset: "כל 769w של data/pristine/ בסדר כרונולוגי.",
+      goal: "מאחדים את כל החלונות הזמינים בסדר הכרונולוגי האמיתי כדי לבדוק שערים תלויי-סדר ודירוג מלא.",
+      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -Workers 8; python scripts/score_sweep.py <sweep_dir>",
+      dataset: "כלל החלונות המאושרים ב-data/pristine/ בסדר כרונולוגי (הוספת -IncludeForwardCampaign דורשת אישור ייעודי ב-PROJECT_STATE.md).",
       gate: "G1–G6 מלאים, MaxDD <= 25%, 70/30 Retention >= 50%, בחירת מרכז פלטו.",
       history: "כאן נקבע המועמד המאושר לעבור לשלב המחקר (לשעבר שלב 2)."
     },
@@ -841,7 +843,7 @@
       title: "הקפאה + Twin 2",
       short: "בדיקת 40ms / 100ms / 250ms",
       goal: "מקפיאים מועמד יחיד (אסור לשנות פרמטרים) ומוודאים שהיתרון שורד השהיית רשת מציאותית.",
-      commands: "poly-as lifecycle --source replay --latency-ms 100",
+      commands: "poly-as lifecycle --source replay --input <capture.jsonl> --latency-ms 100 (עם ערכי DEFAULTS.json)",
       dataset: "כל 769w הנקיים בהרצה זהה.",
       gate: "רווח חיובי ב-<= 100ms ושימור >= 50% מרווח 40ms.",
       history: "arm0_control שמר 75% (+$64.77) ב-100ms ונפל ל--$20.67 ב-250ms."
@@ -854,7 +856,7 @@
       title: "OOS חתום מראש",
       short: "Protocol stage 2 (Dec 07+)",
       goal: "הרצה חד-פעמית על דאטה חדש שלא נגעו בו מעולם, לפי חוזה שנחתם לפני ההקלטה.",
-      commands: "python scripts/exp_paired_replay.py paired-replay --stream-output; exp_window_verdict.py",
+      commands: "python scripts/exp_paired_replay.py paired-replay --experiment-id <id> --capture <path> --stream-output; python scripts/exp_window_verdict.py --windows <n> --campaign-dir <dir>",
       dataset: ">= 300w נקיים וחדשים על >= 3 ימי UTC חדשים.",
       gate: "Net > $0, Day CI95 lower > $0, שימור 100ms > 50%, WorstWin >= -$12.50, MaxDD < 25%.",
       history: "שלב צוואר הבקבוק של Track 1 כרגע (שולי זנב של $0.11 בלבד)."
@@ -891,11 +893,12 @@
   const inspector = document.getElementById("stageInspector");
   let activeStage = 1;
 
-  function renderPipeline() {
+  function renderPipeline(restoreFocusId) {
     rail.innerHTML = "";
     STAGES.forEach(s => {
       const btn = document.createElement("button");
       btn.type = "button";
+      btn.dataset.stageId = String(s.id);
       btn.className = "stage-node " + s.cardCls + (s.id === activeStage ? " active" : "");
       btn.setAttribute("role", "tab");
       btn.setAttribute("aria-selected", s.id === activeStage ? "true" : "false");
@@ -909,11 +912,15 @@
       `;
       btn.addEventListener("click", () => {
         activeStage = s.id;
-        renderPipeline();
+        renderPipeline(s.id);
         renderInspector();
       });
       rail.appendChild(btn);
     });
+    if (restoreFocusId !== undefined) {
+      const activeBtn = rail.querySelector(`button[data-stage-id="${restoreFocusId}"]`);
+      if (activeBtn) activeBtn.focus();
+    }
   }
 
   function renderInspector() {
@@ -940,15 +947,15 @@
   renderInspector();
 
   const PRESETS = {
-    splitA:     { w: 300, net: 38, r100: 75, ci: 0.015, dd: 18, worst: -9.20,  wire: 40, days: 0, defer: true,  t2: false, sign: false },
-    splitB:     { w: 469, net: 54, r100: 75, ci: 0.020, dd: 20, worst: -10.50, wire: 40, days: 0, defer: true,  t2: false, sign: false },
-    arm0_today: { w: 769, net: 86, r100: 75, ci: 0.022, dd: 27, worst: -12.39, wire: 40, days: 0, defer: false, t2: false, sign: false },
-    mep045:     { w: 733, net: -10, r100: 20, ci: -0.050, dd: 32, worst: -12.50, wire: 40, days: 3, defer: false, t2: false, sign: false },
-    crowned:    { w: 420, net: 68, r100: 72, ci: 0.035, dd: 18, worst: -8.85,  wire: 45, days: 5, defer: false, t2: true,  sign: true }
+    splitA:     { w: 300, net: 38, r100: 75, ci: 0.015, dd: 18, worst: -9.20,  wire: 40, days: 0, defer: true,  chrono769: false, hygiene: true,  t2: false, sign: false },
+    splitB:     { w: 469, net: 54, r100: 75, ci: 0.020, dd: 20, worst: -10.50, wire: 40, days: 0, defer: true,  chrono769: false, hygiene: true,  t2: false, sign: false },
+    arm0_today: { w: 769, net: 86, r100: 75, ci: 0.022, dd: 27, worst: -12.39, wire: 40, days: 0, defer: false, chrono769: true,  hygiene: true,  t2: false, sign: false },
+    mep045:     { w: 733, net: -10, r100: 20, ci: -0.050, dd: 32, worst: -12.50, wire: 40, days: 3, defer: false, chrono769: true,  hygiene: false, t2: false, sign: false },
+    crowned:    { w: 320, net: 68, r100: 72, ci: 0.035, dd: 18, worst: -8.85,  wire: 45, days: 5, defer: false, chrono769: true,  hygiene: true,  t2: true,  sign: true }
   };
 
   const el = id => document.getElementById(id);
-  const controls = ["sWindows","sNet","sRetain100","sCiLow","sMaxDD","sWorstWin","sWireMs","sDays","cDefer","cTier2","cSignOff"];
+  const controls = ["sWindows","sNet","sRetain100","sCiLow","sMaxDD","sWorstWin","sWireMs","sDays","cDefer","cChrono769","cHygiene","cTier2","cSignOff"];
 
   function updateSim() {
     const w = +el("sWindows").value;
@@ -960,6 +967,8 @@
     const wire = +el("sWireMs").value;
     const days = +el("sDays").value;
     const defer = el("cDefer").checked;
+    const chrono769 = el("cChrono769").checked;
+    const hygiene = el("cHygiene").checked;
     const t2 = el("cTier2").checked;
     const sign = el("cSignOff").checked;
 
@@ -975,9 +984,9 @@
     const gates = [
       {
         name: "שלבים 1–3 — בדיקת תור שמרני ו-Filter 4",
-        ok: (!defer && w >= 400 && net > 0),
+        ok: (!defer && (chrono769 || w >= 400) && net > 0),
         warn: defer && net > 0,
-        detail: defer ? `DEFERRED (${w}w מצב דגימה)` : (w < 400 ? "UNDERPOWERED" : "נפח >= 400w")
+        detail: defer ? `DEFERRED (${w}w מצב דגימה)` : ((!chrono769 && w < 400) ? "UNDERPOWERED (< 400w ללא אישור כרונולוגי)" : "אישור כרונולוגי מלא")
       },
       {
         name: "שלב 5 — Twin 2 (שימור 100ms > 50%)",
@@ -992,10 +1001,10 @@
         detail: days < 3 ? "חסרים >= 3 ימי UTC חדשים" : `CI95 ${ci >= 0 ? "+" : ""}${ci.toFixed(3)}`
       },
       {
-        name: "שלב 6b — שער זנב ומשיכה (MaxDD < 25%, Worst >= -$12.50)",
-        ok: defer ? (worst >= -12.5) : (dd < 25 && worst >= -12.5),
-        warn: defer,
-        detail: defer ? `MaxDD מושה (Worst $${worst.toFixed(2)})` : `DD ${dd}% | Worst $${worst.toFixed(2)}`
+        name: "שלב 6b — שער זנב, משיכה והיגיינה (MaxDD < 25%, Worst >= -$12.50, 0 diffs)",
+        ok: defer ? (worst >= -12.5 && hygiene) : (dd < 25 && worst >= -12.5 && hygiene),
+        warn: defer && worst >= -12.5 && hygiene,
+        detail: !hygiene ? "נדרש 0 failed flattens ו-0 reconciliation diffs" : (defer ? `MaxDD מושה (Worst $${worst.toFixed(2)})` : `DD ${dd}% | Worst $${worst.toFixed(2)}`)
       },
       {
         name: "שלב 7 — Live-readiness tier 2 (Wire <= 100ms)",
@@ -1012,7 +1021,7 @@
     ];
 
     const allPass = gates.every(g => g.ok) && !defer;
-    const hardFail = net <= 0 || (!defer && dd >= 25) || worst < -12.5 || r100 <= 50 || wire > 100;
+    const hardFail = net <= 0 || (!defer && dd >= 25) || worst < -12.5 || !hygiene || r100 <= 50 || wire > 100;
     let bannerCls = "hold", title = "ממתין לשלבים הבאים (SCREENING / HOLD)", sub = "המועמד לא נפסל, אך עדיין חסרים אישור כרונולוגי, OOS או Tier 2.";
     if (allPass) {
       bannerCls = "go"; title = "מוכן להכתרה: CANARY LIVE (<= $25)"; sub = "כל השערים עברו בהצלחה.";
@@ -1056,6 +1065,8 @@
       el("sWireMs").value = p.wire;
       el("sDays").value = p.days;
       el("cDefer").checked = p.defer;
+      el("cChrono769").checked = p.chrono769;
+      el("cHygiene").checked = p.hygiene;
       el("cTier2").checked = p.t2;
       el("cSignOff").checked = p.sign;
       updateSim();
