@@ -410,6 +410,8 @@ def export_capture(
             "capture": capture_id,
             "exported": 0,
             "skipped_existing": len(skipped_existing),
+            "exported_slugs": [],
+            "skipped_slugs": list(skipped_existing),
             "quarantined": quarantined,
         }
 
@@ -418,6 +420,8 @@ def export_capture(
             "capture": capture_id,
             "exported": len(target_windows),
             "skipped_existing": len(skipped_existing),
+            "exported_slugs": [],
+            "skipped_slugs": list(skipped_existing),
             "quarantined": quarantined,
         }
 
@@ -651,10 +655,13 @@ def export_capture(
             "capture": capture_id,
             "exported": 0,
             "skipped_existing": len(skipped_existing),
+            "exported_slugs": [],
+            "skipped_slugs": list(skipped_existing),
             "quarantined": quarantined,
         }
 
     exported_count = 0
+    exported_slugs: list[str] = []
     for idx, w in enumerate(ordered_windows, 1):
         slug = w["slug"]
         st = by_slug_state[slug]
@@ -761,6 +768,7 @@ def export_capture(
             "exported_utc": exported_utc,
         }
         exported_count += 1
+        exported_slugs.append(slug)
         if progress_cb is not None:
             progress_cb(
                 {
@@ -783,7 +791,104 @@ def export_capture(
         "capture": capture_id,
         "exported": exported_count,
         "skipped_existing": len(skipped_existing),
+        "exported_slugs": exported_slugs,
+        "skipped_slugs": list(skipped_existing),
         "quarantined": quarantined,
+    }
+
+
+def cleanup_exported_raw(
+    capture_path: Path,
+    *,
+    exported_slugs: list[str],
+    skipped_slugs: list[str],
+    pristine_dir: Path,
+    manifest_path: Path,
+    window_ms: int = guard.WINDOW_SPAN_MS,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Delete a raw capture and sibling `.metadata.json` after verifying pristine promotion."""
+    guard.assert_not_holdout(capture_path)
+    if dry_run:
+        return {"deleted": False, "deleted_paths": [], "freed_bytes": 0, "reason": "dry_run"}
+    if not capture_path.is_file():
+        return {"deleted": False, "deleted_paths": [], "freed_bytes": 0, "reason": "missing_source"}
+
+    capture_resolved = capture_path.resolve()
+    pristine_resolved = pristine_dir.resolve()
+    if capture_resolved.is_relative_to(pristine_resolved):
+        return {
+            "deleted": False,
+            "deleted_paths": [],
+            "freed_bytes": 0,
+            "reason": "inside_pristine_dir",
+        }
+
+    verified_slugs = list(dict.fromkeys([*exported_slugs, *skipped_slugs]))
+    if not verified_slugs:
+        return {
+            "deleted": False,
+            "deleted_paths": [],
+            "freed_bytes": 0,
+            "reason": "no_exported_windows",
+        }
+    if not manifest_path.is_file():
+        return {
+            "deleted": False,
+            "deleted_paths": [],
+            "freed_bytes": 0,
+            "reason": "missing_manifest",
+        }
+
+    disk_manifest = guard.load_pristine_manifest(manifest_path, expected_span_ms=window_ms)
+    windows_by_slug = disk_manifest.get("windows_by_slug", {})
+    for slug in verified_slugs:
+        entry = windows_by_slug.get(slug)
+        if not isinstance(entry, dict):
+            return {
+                "deleted": False,
+                "deleted_paths": [],
+                "freed_bytes": 0,
+                "reason": f"unverified_pristine_window:{slug}",
+            }
+        expected_size = int(entry.get("byte_size") or 0)
+        filename = entry.get("filename")
+        if expected_size <= 0 or not isinstance(filename, str) or not filename:
+            return {
+                "deleted": False,
+                "deleted_paths": [],
+                "freed_bytes": 0,
+                "reason": f"unverified_pristine_window:{slug}",
+            }
+        target_path = (pristine_resolved / filename).resolve()
+        if (
+            target_path == capture_resolved
+            or not target_path.is_file()
+            or target_path.stat().st_size != expected_size
+        ):
+            return {
+                "deleted": False,
+                "deleted_paths": [],
+                "freed_bytes": 0,
+                "reason": f"unverified_pristine_window:{slug}",
+            }
+
+    deleted_paths: list[str] = []
+    freed_bytes = capture_path.stat().st_size
+    capture_path.unlink()
+    deleted_paths.append(str(capture_path))
+
+    sidecar = capture_path.with_suffix(".metadata.json")
+    if sidecar.is_file() and sidecar.resolve().parent == capture_resolved.parent:
+        freed_bytes += sidecar.stat().st_size
+        sidecar.unlink()
+        deleted_paths.append(str(sidecar))
+
+    return {
+        "deleted": True,
+        "deleted_paths": deleted_paths,
+        "freed_bytes": freed_bytes,
+        "reason": "ok",
     }
 
 
@@ -909,6 +1014,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--workers", type=int, default=1, help="Reserved worker count.")
     ap.add_argument("--dry-run", action="store_true", help="Scan without writing files.")
     ap.add_argument(
+        "--delete-raw",
+        action="store_true",
+        help="Delete each raw capture and sibling .metadata.json after verified pristine export.",
+    )
+    ap.add_argument(
         "--color",
         choices=("auto", "always", "never"),
         default="auto",
@@ -957,6 +1067,8 @@ def main(argv: list[str] | None = None) -> int:
 
     total_exported = 0
     total_skipped = 0
+    total_cleaned = 0
+    total_freed_bytes = 0
     all_quarantined: list[dict[str, Any]] = []
     progress_cb = make_export_progress_handler(emitter)
 
@@ -983,6 +1095,29 @@ def main(argv: list[str] | None = None) -> int:
                 "DONE",
                 f"Manifest updated: {manifest_path} (total_pristine={len(manifest['windows_by_slug'])})",
             )
+            if args.delete_raw:
+                clean_res = cleanup_exported_raw(
+                    cap_path,
+                    exported_slugs=res["exported_slugs"],
+                    skipped_slugs=res["skipped_slugs"],
+                    pristine_dir=args.pristine_dir,
+                    manifest_path=manifest_path,
+                    window_ms=window_ms,
+                    dry_run=args.dry_run,
+                )
+                if clean_res["deleted"]:
+                    total_cleaned += 1
+                    total_freed_bytes += int(clean_res["freed_bytes"])
+                    emitter.event(
+                        "DONE",
+                        f"Deleted raw capture {cap_path.name} "
+                        f"({data_theme.format_bytes(int(clean_res['freed_bytes']))} freed)",
+                    )
+                else:
+                    emitter.event(
+                        "WARN",
+                        f"Kept raw capture {cap_path.name}: {clean_res['reason']}",
+                    )
         emitter.event(
             "INFO",
             f"[export] {cap_id}: exported={res['exported']} "
@@ -1003,6 +1138,13 @@ def main(argv: list[str] | None = None) -> int:
             f"quarantined={len(all_quarantined)} total_pristine={len(manifest['windows_by_slug'])}",
         )
     )
+    if args.delete_raw:
+        emitter.line(
+            theme.kv(
+                "Raw Cleaned",
+                f"{total_cleaned} file(s) ({data_theme.format_bytes(total_freed_bytes)} freed)",
+            )
+        )
     return 0
 
 

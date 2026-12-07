@@ -659,3 +659,157 @@ def test_load_or_init_manifest_preserves_15m_span_on_empty_legacy_manifest(
     )
     loaded = exporter.load_or_init_manifest(manifest_path, window_ms=900_000)
     assert loaded["window_span_ms"] == 900_000
+
+
+def test_export_delete_raw_removes_source_and_sidecar_after_verified_export(
+    tmp_path: Path,
+) -> None:
+    cap = tmp_path / "raw_2w.jsonl"
+    _, slugs = _make_multi_window_capture(cap, num_windows=2)
+    sidecar = cap.with_suffix(".metadata.json")
+    sidecar.write_text('{"capture_id": "raw_2w"}\n', encoding="utf-8")
+    pristine_dir = tmp_path / "pristine"
+    quarantine_dir = tmp_path / "quarantine"
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_text("", encoding="utf-8")
+
+    ok_proc = mock.MagicMock(returncode=0, stdout="", stderr="")
+    with mock.patch("subprocess.run", return_value=ok_proc):
+        rc = exporter.main(
+            [
+                "--capture",
+                str(cap),
+                "--source-origin",
+                "unit-test",
+                "--pristine-dir",
+                str(pristine_dir),
+                "--quarantine-dir",
+                str(quarantine_dir),
+                "--binary",
+                str(fake_bin),
+                "--delete-raw",
+            ]
+        )
+    assert rc == 0
+    assert not cap.exists()
+    assert not sidecar.exists()
+    validated = guard.validate_pristine_pool(pristine_dir, verify_hashes=True)
+    assert sorted(validated.keys()) == sorted(slugs)
+
+
+def test_export_delete_raw_noop_on_dry_run_and_keeps_raw_when_zero_exported(
+    tmp_path: Path,
+) -> None:
+    cap_dry = tmp_path / "dry_1w.jsonl"
+    _make_multi_window_capture(cap_dry, num_windows=1)
+    rc_dry = exporter.main(
+        [
+            "--capture",
+            str(cap_dry),
+            "--pristine-dir",
+            str(tmp_path / "pristine_dry"),
+            "--quarantine-dir",
+            str(tmp_path / "quarantine_dry"),
+            "--dry-run",
+            "--delete-raw",
+        ]
+    )
+    assert rc_dry == 0
+    assert cap_dry.is_file()
+
+    cap_bad = tmp_path / "drift_1w.jsonl"
+    _make_multi_window_capture(cap_bad, num_windows=1)
+    drift_lines = []
+    for ln in cap_bad.read_text(encoding="utf-8").splitlines():
+        rec = json.loads(ln)
+        if rec["event"] == "clock_sync":
+            rec["payload"]["drift_exceeded"] = True
+        drift_lines.append(json.dumps(rec, separators=(",", ":")))
+    cap_bad.write_text("\n".join(drift_lines) + "\n", encoding="utf-8")
+
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_text("", encoding="utf-8")
+    ok_proc = mock.MagicMock(returncode=0, stdout="", stderr="")
+    with mock.patch("subprocess.run", return_value=ok_proc):
+        rc_bad = exporter.main(
+            [
+                "--capture",
+                str(cap_bad),
+                "--pristine-dir",
+                str(tmp_path / "pristine_bad"),
+                "--quarantine-dir",
+                str(tmp_path / "quarantine_bad"),
+                "--binary",
+                str(fake_bin),
+                "--delete-raw",
+            ]
+        )
+    assert rc_bad == 0
+    assert cap_bad.is_file()
+
+
+def test_cleanup_exported_raw_refuses_missing_pristine_file_or_inside_pristine_dir(
+    tmp_path: Path,
+) -> None:
+    pristine_dir = tmp_path / "pristine"
+    pristine_dir.mkdir()
+    manifest_path = pristine_dir / "manifest.json"
+
+    inside = pristine_dir / "2026-12-01_btc-updown-5m-1796087100_1w.jsonl"
+    inside.write_text("{}", encoding="utf-8")
+    res_inside = exporter.cleanup_exported_raw(
+        inside,
+        exported_slugs=["btc-updown-5m-1796087100"],
+        skipped_slugs=[],
+        pristine_dir=pristine_dir,
+        manifest_path=manifest_path,
+    )
+    assert res_inside["deleted"] is False
+    assert res_inside["reason"] == "inside_pristine_dir"
+    assert inside.is_file()
+
+    raw_cap = tmp_path / "raw.jsonl"
+    raw_cap.write_text("{}", encoding="utf-8")
+    exporter.write_manifest_atomic(
+        manifest_path,
+        {
+            "schema_version": 1,
+            "updated_utc": "2026-12-03T00:00:00Z",
+            "window_count": 1,
+            "windows_by_slug": {
+                "btc-updown-5m-1796087100": {
+                    "slug": "btc-updown-5m-1796087100",
+                    "filename": "2026-12-01_btc-updown-5m-1796087100_1w.jsonl",
+                    "utc_date": "2026-12-01",
+                    "start_ts_ms": 1796087100000,
+                    "expiry_ts_ms": 1796087400000,
+                    "byte_size": 100,
+                    "sha256": "a" * 64,
+                    "source_capture_id": "raw",
+                    "source_window_index": 1,
+                    "source_origin": "unit-test",
+                    "gate": {
+                        "span_ms": 300_000,
+                        "head_ms": 100,
+                        "tail_ms": 100,
+                        "max_book_silence_ms": 100,
+                        "max_line_gap_ms": 100,
+                        "out_of_order": 0,
+                        "partial_lines": 0,
+                        "warn": [],
+                    },
+                    "exported_utc": "2026-12-03T00:00:00Z",
+                }
+            },
+        },
+    )
+    res_missing = exporter.cleanup_exported_raw(
+        raw_cap,
+        exported_slugs=["btc-updown-5m-1796087100"],
+        skipped_slugs=[],
+        pristine_dir=pristine_dir,
+        manifest_path=manifest_path,
+    )
+    assert res_missing["deleted"] is False
+    assert res_missing["reason"] == "unverified_pristine_window:btc-updown-5m-1796087100"
+    assert raw_cap.is_file()
