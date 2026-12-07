@@ -1848,7 +1848,7 @@ function Complete-ConfigRunAggregation {
         EntryDelay     = $Spec.EntryDelayDisplay
         EntryDelayRaw  = [string]$Spec.EntryDelay
         EntryCut       = $Spec.EntryCutDisplay
-        EntryCutRaw    = [string]$Spec.EntryCut
+        EntryCutRaw    = [string]$Spec.EntryCutoff
         FeeFloor       = $Spec.FeeFloor
         Hyst           = $Spec.HystStr
         ToxicSpr       = $Spec.ToxicSprDisplay
