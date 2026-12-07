@@ -47,5 +47,16 @@
     "queue_decay": "conservative",
     "maker_rebate_floor_e6": 0,
     "maker_rebate_tier1_e6": 30000
+  },
+  "behaviors": {
+    "toxic_entry_spread_micro": null,
+    "toxic_entry_usd_flow_micro": null,
+    "toxic_entry_flow_window_ms": 5000,
+    "admit_cancel_orders": false,
+    "toxic_entry_flat_tol_micro": 0,
+    "leg1_max_notional_micro": null,
+    "leg2_profit_cross_min_edge_micro": null,
+    "leg2_profit_cross_mode": "on-crosses-book",
+    "leg2_profit_cross_max_tau_secs": null
   }
 }

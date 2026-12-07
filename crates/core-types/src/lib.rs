@@ -26,8 +26,9 @@ pub mod telemetry;
 
 pub use clock::{ClockOffsetEstimator, HighResTimerGuard, MonotonicClock};
 pub use config::{
-    DefaultQueueDecay, DefaultsProvenance, EngineConfig, LiveCredentials, SimulationDefaults,
-    default_provenance, default_simulation_settings,
+    BehaviorDefaults, DefaultProfitCrossMode, DefaultQueueDecay, DefaultsProvenance, EngineConfig,
+    LiveCredentials, SimulationDefaults, default_behavior_settings, default_provenance,
+    default_simulation_settings,
 };
 pub use error::{ClockError, ConfigError, MathError, ParseDecimalError, TelemetryError, WireError};
 pub use market::{
