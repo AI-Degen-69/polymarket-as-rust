@@ -10,3 +10,4 @@ __pycache__/
 *.pyc
 /temp/
 /topology-snapshot.*
+docs/explanations/stage1-dashboard/data.json
