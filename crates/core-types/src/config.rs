@@ -357,6 +357,56 @@ pub enum DefaultQueueDecay {
     Optimistic,
 }
 
+/// Default profitable-cross Leg-2 hedge trigger mode stored in `DEFAULTS.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DefaultProfitCrossMode {
+    /// Fire only when the opposite book crosses or touches the min-edge bound.
+    OnCrossesBook,
+    /// Check the min-edge bound on every tick regardless of book cross.
+    Always,
+}
+
+/// Optional replay/runtime strategy behaviors acknowledged in `DEFAULTS.json` (all disabled by default).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BehaviorDefaults {
+    /// Flat-inventory toxic entry spread gate in micro-USDC (`None` = disabled).
+    pub toxic_entry_spread_micro: Option<u64>,
+    /// Flat-inventory toxic entry trailing USD adverse-flow threshold in micro-USDC (`None` = disabled).
+    pub toxic_entry_usd_flow_micro: Option<u64>,
+    /// Trailing trade-flow lookback window in ms when a toxic entry gate is active (`5000` default).
+    pub toxic_entry_flow_window_ms: u64,
+    /// When a toxic entry gate fires, cancel resting first-leg quotes in addition to blocking new entries (`false` = admit-only).
+    pub admit_cancel_orders: bool,
+    /// Near-flat inventory dust tolerance in micro-shares for the toxic entry gate (`0` = strict flat).
+    pub toxic_entry_flat_tol_micro: u64,
+    /// Maximum dollar notional in micro-USDC for fresh Leg-1 entries (`None` = disabled).
+    pub leg1_max_notional_micro: Option<u64>,
+    /// Fee-aware profitable-cross Leg-2 hedge minimum net edge in micro-USDC (`None` = disabled).
+    pub leg2_profit_cross_min_edge_micro: Option<u64>,
+    /// Profitable-cross Leg-2 hedge trigger mode (`on-crosses-book` default).
+    pub leg2_profit_cross_mode: DefaultProfitCrossMode,
+    /// Maximum time-to-expiry (`tau` in seconds, `1..=300`) when profitable-cross Leg-2 hedging may fire (`None` = full window).
+    pub leg2_profit_cross_max_tau_secs: Option<u64>,
+}
+
+impl Default for BehaviorDefaults {
+    fn default() -> Self {
+        Self {
+            toxic_entry_spread_micro: None,
+            toxic_entry_usd_flow_micro: None,
+            toxic_entry_flow_window_ms: 5_000,
+            admit_cancel_orders: false,
+            toxic_entry_flat_tol_micro: 0,
+            leg1_max_notional_micro: None,
+            leg2_profit_cross_min_edge_micro: None,
+            leg2_profit_cross_mode: DefaultProfitCrossMode::OnCrossesBook,
+            leg2_profit_cross_max_tau_secs: None,
+        }
+    }
+}
+
 /// Simulation and maker-rebate defaults loaded from root `DEFAULTS.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -436,12 +486,15 @@ struct EmbeddedDefaultsFile {
     provenance: Option<DefaultsProvenance>,
     engine: EmbeddedEngineDefaults,
     simulation: SimulationDefaults,
+    #[serde(default)]
+    behaviors: BehaviorDefaults,
 }
 
 #[derive(Clone)]
 struct DefaultBundle {
     engine: EngineConfig,
     simulation: SimulationDefaults,
+    behaviors: BehaviorDefaults,
     provenance: Option<DefaultsProvenance>,
 }
 
@@ -456,6 +509,7 @@ impl DefaultBundle {
         Self {
             engine,
             simulation,
+            behaviors: BehaviorDefaults::default(),
             provenance: None,
         }
     }
@@ -511,9 +565,11 @@ fn parse_defaults_bundle_from_str(json: &str) -> Result<DefaultBundle, ConfigErr
     validate_modes(&engine)?;
     validate_addresses(&engine)?;
     validate_math_bounds(&engine)?;
+    validate_behaviors(&parsed.behaviors)?;
     Ok(DefaultBundle {
         engine,
         simulation: parsed.simulation,
+        behaviors: parsed.behaviors,
         provenance: parsed.provenance,
     })
 }
@@ -535,6 +591,12 @@ fn default_bundle() -> &'static DefaultBundle {
 #[must_use]
 pub fn default_simulation_settings() -> SimulationDefaults {
     default_bundle().simulation
+}
+
+/// Returns optional strategy behavior defaults loaded from repository root `DEFAULTS.json`.
+#[must_use]
+pub fn default_behavior_settings() -> BehaviorDefaults {
+    default_bundle().behaviors
 }
 
 /// Returns optional provenance metadata loaded from repository root `DEFAULTS.json`.
@@ -934,6 +996,50 @@ fn validate_addresses(cfg: &EngineConfig) -> Result<(), ConfigError> {
         return Err(invariant(
             "EOA wallet mode cannot use distinct proxy_address and signer_address",
         ));
+    }
+    Ok(())
+}
+
+fn validate_behaviors(behaviors: &BehaviorDefaults) -> Result<(), ConfigError> {
+    if behaviors.toxic_entry_flow_window_ms == 0 {
+        return Err(invariant(
+            "behaviors.toxic_entry_flow_window_ms must be > 0",
+        ));
+    }
+    if let Some(spread) = behaviors.toxic_entry_spread_micro
+        && spread == 0
+    {
+        return Err(invariant(
+            "behaviors.toxic_entry_spread_micro must be > 0 when set",
+        ));
+    }
+    if let Some(usd_flow) = behaviors.toxic_entry_usd_flow_micro
+        && usd_flow == 0
+    {
+        return Err(invariant(
+            "behaviors.toxic_entry_usd_flow_micro must be > 0 when set",
+        ));
+    }
+    if let Some(leg1_cap) = behaviors.leg1_max_notional_micro
+        && leg1_cap == 0
+    {
+        return Err(invariant(
+            "behaviors.leg1_max_notional_micro must be > 0 when set",
+        ));
+    }
+    if let Some(edge) = behaviors.leg2_profit_cross_min_edge_micro
+        && (edge == 0 || edge >= ONE_DOLLAR_MICRO)
+    {
+        return Err(invariant(format!(
+            "behaviors.leg2_profit_cross_min_edge_micro must be in (0, {ONE_DOLLAR_MICRO}), got {edge}"
+        )));
+    }
+    if let Some(tau) = behaviors.leg2_profit_cross_max_tau_secs
+        && (tau == 0 || tau > EPOCH_DURATION_SECS)
+    {
+        return Err(invariant(format!(
+            "behaviors.leg2_profit_cross_max_tau_secs must be in 1..={EPOCH_DURATION_SECS}, got {tau}"
+        )));
     }
     Ok(())
 }
@@ -1462,5 +1568,36 @@ mod tests {
             bundle.engine.validate().is_err(),
             "full EngineConfig::validate() must still require PolyBolt credentials"
         );
+    }
+
+    #[test]
+    fn embedded_defaults_behaviors_are_acknowledged_and_disabled() {
+        let behaviors = default_behavior_settings();
+        assert_eq!(behaviors.toxic_entry_spread_micro, None);
+        assert_eq!(behaviors.toxic_entry_usd_flow_micro, None);
+        assert_eq!(behaviors.toxic_entry_flow_window_ms, 5_000);
+        assert!(!behaviors.admit_cancel_orders);
+        assert_eq!(behaviors.toxic_entry_flat_tol_micro, 0);
+        assert_eq!(behaviors.leg1_max_notional_micro, None);
+        assert_eq!(behaviors.leg2_profit_cross_min_edge_micro, None);
+        assert_eq!(
+            behaviors.leg2_profit_cross_mode,
+            DefaultProfitCrossMode::OnCrossesBook
+        );
+        assert_eq!(behaviors.leg2_profit_cross_max_tau_secs, None);
+
+        let bad_edge = EMBEDDED_DEFAULTS_JSON.replacen(
+            "\"leg2_profit_cross_min_edge_micro\": null",
+            "\"leg2_profit_cross_min_edge_micro\": 0",
+            1,
+        );
+        assert!(parse_defaults_bundle_from_str(&bad_edge).is_err());
+
+        let bad_tau = EMBEDDED_DEFAULTS_JSON.replacen(
+            "\"leg2_profit_cross_max_tau_secs\": null",
+            "\"leg2_profit_cross_max_tau_secs\": 301",
+            1,
+        );
+        assert!(parse_defaults_bundle_from_str(&bad_tau).is_err());
     }
 }

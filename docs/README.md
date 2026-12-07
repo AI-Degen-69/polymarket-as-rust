@@ -41,12 +41,14 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 ## Operations
 
 - [boundary-sweep-rerun-runbook.md](boundary-sweep-rerun-runbook.md) — exact scoring and comparison steps for a finished `9`-config sweep. Fixes the published margin and the dimension baselines in one table.
-- [sweep-param-reference.md](sweep-param-reference.md) — every sweep knob in one table: options or range, default, effect, and the layer that enforces the bound.
+- [sweep-param-reference.md](sweep-param-reference.md) — every sweep knob in one table (26 grid axes, behaviors, disjoint sampling, and JSON coverage ledger).
+- [../scripts/sweep_ledger.py](../scripts/sweep_ledger.py) — inspects `logs/sweeps/sweep-ledger.json` for tested vs untested parameters, exports Markdown reports, and backfills existing runs.
 - [poly-as-cheatsheet.md](poly-as-cheatsheet.md) — every `poly-as` subcommand, flag, env override, and `data/raw` → `data/pristine` pipeline command in one page.
 - [../scripts/data_verify_gates.py](../scripts/data_verify_gates.py) — recomputes the six pristine gate values from every tape and diffs them against `manifest.json`. Run it after `data_guard.py --verify-pristine` when the question is whether the recorded gate summaries are true, not only in bounds.
 
 ## Explainers
 
+- [explanations/sweep-to-live-workflow.html](explanations/sweep-to-live-workflow.html) — interactive 9-stage workflow from `sweep-params.ps1` (Split A/B tournament) through `canary-live`.
 - [explanations/project-glossary.html](explanations/project-glossary.html) — glossary of the project's domain terms.
 - [explanations/phase-2-math-engine.html](explanations/phase-2-math-engine.html) — how Stations 1–6 price a quote.
 - [explanations/phase-3-paper-sim.html](explanations/phase-3-paper-sim.html) — FIFO paper simulation and accounting.

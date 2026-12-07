@@ -338,10 +338,18 @@ def parse_capture_log(log_path: Path) -> CaptureRun:
 
 
 def collect(sweep_dir: Path, configs: dict[int, ConfigRun]) -> None:
-    by_key: dict[tuple[str, str], ConfigRun] = {
-        tuple(cfg.key.split("/")): cfg
-        for cfg in configs.values()  # type: ignore[misc]
-    }
+    by_key: dict[tuple[str, str], ConfigRun] = {}
+    for cfg in configs.values():
+        key = tuple(cfg.key.split("/"))
+        if len(key) != 2:
+            raise SystemExit(f"score_sweep.py: malformed config key {cfg.key!r}")
+        if key in by_key:
+            raise SystemExit(
+                f"score_sweep.py: duplicate entry_price/entry_cutoff key {cfg.key!r} "
+                f"({by_key[key].label} vs {cfg.label}); this scorer only supports "
+                f"2D entry_price x entry_cutoff sweeps without colliding extra axes."
+            )
+        by_key[(key[0], key[1])] = cfg
 
     for capture_dir in sorted(p for p in sweep_dir.iterdir() if p.is_dir()):
         for log_path in sorted(capture_dir.glob("*.log")):
@@ -417,7 +425,12 @@ def neighbour_means(configs: dict[int, ConfigRun]) -> None:
     grid = {}
     for cfg in configs.values():
         price, cutoff = cfg.key.split("/")
-        grid[(round(float(price) * 100), int(cutoff))] = cfg
+        coord = (round(float(price) * 100), int(cutoff))
+        if coord in grid:
+            raise SystemExit(
+                f"score_sweep.py: duplicate grid coordinate {coord} for {cfg.key!r}"
+            )
+        grid[coord] = cfg
     prices = sorted({p for p, _ in grid})
     cutoffs = sorted({c for _, c in grid})
     for (p, c), cfg in grid.items():

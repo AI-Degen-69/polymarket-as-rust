@@ -37,6 +37,18 @@ param(
 
     [int]$MinWindows = 1,
 
+    [int]$SampleWindows = 0,
+
+    [int]$SampleSeed = 42,
+
+    [ValidateSet("stratified", "uniform")]
+    [string]$SampleMode = "stratified",
+
+    [ValidateSet("primary", "holdback")]
+    [string]$SampleSplit = "primary",
+
+    [switch]$DeferOrderGates,
+
     [string[]]$Gammas = @(),
 
     [string[]]$VarianceSpreads = @(),
@@ -67,6 +79,28 @@ param(
 
     [string[]]$EntryCutoffs = @(),
 
+    [string[]]$FeeSpreadFloors = @(),
+
+    [string[]]$HysteresisTickBuffers = @(),
+
+    [string[]]$ToxicEntrySpreads = @(),
+
+    [string[]]$ToxicEntryUsdFlows = @(),
+
+    [string[]]$ToxicEntryFlowWindows = @(),
+
+    [string[]]$AdmitCancelOrders = @(),
+
+    [string[]]$ToxicEntryFlatTols = @(),
+
+    [string[]]$Leg1MaxNotionals = @(),
+
+    [string[]]$Leg2ProfitCrossEdges = @(),
+
+    [string[]]$Leg2ProfitCrossModes = @(),
+
+    [string[]]$Leg2ProfitCrossMaxTaus = @(),
+
     [Nullable[uint64]]$MaxCombinedBidMicro = $null,
 
     [ValidateSet("", "conservative", "optimistic")]
@@ -92,7 +126,11 @@ param(
 
     [switch]$SkipBuild,
 
-    [string]$BinPath = ""
+    [string]$BinPath = "",
+
+    [string]$LedgerPath = "",
+
+    [switch]$NoLedger
 )
 
 Set-StrictMode -Version Latest
@@ -462,7 +500,8 @@ function Format-DollarParam {
 }
 
 function Format-GateCell {
-    param([string]$RawText, [bool]$Pass, [bool]$IsNA, [int]$Width = 10)
+    param([string]$RawText, [bool]$Pass, [bool]$IsNA, [int]$Width = 10, [bool]$IsDeferred = $false)
+    if ($IsDeferred) { return (Format-ColorText -Text ('deferred'.PadLeft($Width)) -Code $AnsiYellow) }
     if ($IsNA) { return (Format-ColorText -Text ('n/a'.PadLeft($Width)) -Code $AnsiGray) }
     $code = if ($Pass) { $AnsiGreen } else { $AnsiBoldRed }
     return (Format-ColorText -Text $RawText.PadLeft($Width) -Code $code)
@@ -477,8 +516,331 @@ function Format-GateMoneyText {
 function Format-VerdictCell {
     param([string]$Verdict, [int]$Width = 12)
     $raw = $Verdict.PadLeft($Width)
-    $code = switch -Wildcard ($Verdict) { "APPROVED" { $AnsiBoldGreen; break } "FAIL*" { $AnsiBoldRed; break } "UNDER*" { $AnsiBoldYellow; break } "NEEDS-*" { $AnsiBoldYellow; break } default { $AnsiGray } }
+    $code = switch -Wildcard ($Verdict) { "APPROVED" { $AnsiBoldGreen; break } "SCREEN*" { $AnsiBoldCyan; break } "HOLD*" { $AnsiBoldYellow; break } "FAIL*" { $AnsiBoldRed; break } "UNDER*" { $AnsiBoldYellow; break } "NEEDS-*" { $AnsiBoldYellow; break } default { $AnsiGray } }
     return (Format-ColorText -Text $raw -Code $code)
+}
+
+function Invoke-DeterministicShuffle {
+    param(
+        [object[]]$Items,
+        [int]$Seed
+    )
+    $arr = @($Items)
+    if ($arr.Count -le 1) { return ,$arr }
+    # Pure 32-bit Xorshift32 (no 64-bit multiplication that PowerShell promotes to double).
+    [uint32]$state = ([uint32]([int64]$Seed -band 0xFFFFFFFFL)) -bxor 0x9E3779B9u
+    if ($state -eq 0u) { $state = 0x6D2B79F5u }
+    for ($i = $arr.Count - 1; $i -gt 0; $i--) {
+        $state = $state -bxor ($state -shl 13)
+        $state = $state -bxor ($state -shr 17)
+        $state = $state -bxor ($state -shl 5)
+        $j = [int]($state % [uint32]($i + 1))
+        $tmp = $arr[$i]
+        $arr[$i] = $arr[$j]
+        $arr[$j] = $tmp
+    }
+    return $arr
+}
+
+function Select-SampledCaptures {
+    param(
+        [object[]]$Files,
+        [int]$SampleWindows,
+        [int]$Seed,
+        [string]$Mode = "stratified",
+        [string]$Split = "primary"
+    )
+    $ordered = @($Files | Sort-Object -Property Name, LastWriteTimeUtc)
+    $total = $ordered.Count
+    if ($SampleWindows -le 0) {
+        return $ordered
+    }
+    if ($SampleWindows -ge $total) {
+        if ($Split -eq "holdback") {
+            throw "SampleWindows ($SampleWindows) >= total available captures ($total); holdback split would be empty."
+        }
+        return $ordered
+    }
+
+    $primaryList = [System.Collections.Generic.List[object]]::new()
+    $holdbackList = [System.Collections.Generic.List[object]]::new()
+
+    if ($Mode -eq "uniform") {
+        $shuffled = Invoke-DeterministicShuffle -Items $ordered -Seed $Seed
+        for ($i = 0; $i -lt $shuffled.Count; $i++) {
+            if ($i -lt $SampleWindows) { $primaryList.Add($shuffled[$i]) } else { $holdbackList.Add($shuffled[$i]) }
+        }
+    } else {
+        $buckets = @{}
+        foreach ($f in $ordered) {
+            $name = [string]$f.Name
+            $dKey = if ($name -match '^(\d{4}-\d{2}-\d{2})_') { $Matches[1] } else { "unknown" }
+            if (-not $buckets.ContainsKey($dKey)) {
+                $buckets[$dKey] = [System.Collections.Generic.List[object]]::new()
+            }
+            $buckets[$dKey].Add($f)
+        }
+        $dateKeys = @($buckets.Keys | Sort-Object)
+        $allocs = @{}
+        $fracs = [System.Collections.Generic.List[PSCustomObject]]::new()
+        $allocatedSum = 0
+        foreach ($dk in $dateKeys) {
+            $cnt = $buckets[$dk].Count
+            $exact = ($cnt * $SampleWindows) / [double]$total
+            $fl = [int][Math]::Floor($exact)
+            $allocs[$dk] = $fl
+            $allocatedSum += $fl
+            $fracs.Add([PSCustomObject]@{ Key = $dk; Rem = ($exact - $fl); Cap = $cnt })
+        }
+        $rem = $SampleWindows - $allocatedSum
+        if ($rem -gt 0) {
+            $rankedRem = @($fracs | Sort-Object -Property @{ Expression = { $_.Rem }; Descending = $true }, @{ Expression = { $_.Key }; Descending = $false })
+            foreach ($item in $rankedRem) {
+                if ($rem -le 0) { break }
+                if ($allocs[$item.Key] -lt $item.Cap) {
+                    $allocs[$item.Key]++
+                    $rem--
+                }
+            }
+        }
+        for ($di = 0; $di -lt $dateKeys.Count; $di++) {
+            $dk = $dateKeys[$di]
+            $k = [int]$allocs[$dk]
+            $bucketSeed = [int](([int64]$Seed + (($di + 1) * 1000003L)) -band 0x7FFFFFFFL)
+            $shuffledBucket = Invoke-DeterministicShuffle -Items $buckets[$dk].ToArray() -Seed $bucketSeed
+            for ($bi = 0; $bi -lt $shuffledBucket.Count; $bi++) {
+                if ($bi -lt $k) { $primaryList.Add($shuffledBucket[$bi]) } else { $holdbackList.Add($shuffledBucket[$bi]) }
+            }
+        }
+    }
+
+    $chosen = if ($Split -eq "holdback") { $holdbackList.ToArray() } else { $primaryList.ToArray() }
+    # Always re-sort selected captures chronologically by filename before replay.
+    $sortedChosen = @($chosen | Sort-Object -Property Name, LastWriteTimeUtc)
+    return $sortedChosen
+}
+
+function Build-SweepCliArgs {
+    param(
+        [PSCustomObject]$Spec,
+        [string]$CapturePath,
+        [string]$OutJsonl,
+        [uint64]$VMax,
+        [uint64]$BaseSize,
+        [string]$QueueDecay,
+        [uint64]$MaxCombinedBidMicro,
+        [uint64]$KellyHardCap = 300,
+        [double]$KellySliceAlpha = 0.20,
+        [string]$KellyStatePath = "",
+        [System.Globalization.CultureInfo]$Culture = [System.Globalization.CultureInfo]::InvariantCulture
+    )
+    $cliArgs = [System.Collections.Generic.List[string]]::new()
+    foreach ($tok in @(
+        "lifecycle",
+        "--source", "replay",
+        "--input", $CapturePath,
+        "--v-max", $VMax.ToString($Culture),
+        "--base-size", $BaseSize.ToString($Culture),
+        "--queue-decay", $QueueDecay,
+        "--gamma", $Spec.GammaStr,
+        "--include-variance-spread", $Spec.VarStr,
+        "--min-spread-ticks", $Spec.MinTicks.ToString($Culture),
+        "--max-combined-bid-micro", $MaxCombinedBidMicro.ToString($Culture),
+        "--lead-lag-threshold", $Spec.LLThresh,
+        "--lead-lag-window-ms", $Spec.LLWin.ToString($Culture),
+        "--lead-lag-cooldown-ms", $Spec.LLCd.ToString($Culture),
+        "--lead-lag-directional", $Spec.LLDir,
+        "--hedge-skew-mult", $Spec.HedgeSkewStr,
+        "--cap-tier1-hedge", $Spec.CapT1,
+        "--tier1-hedge-trigger-price", $Spec.T1Trig,
+        "--entry-open-delay-secs", $Spec.EntryDelay.ToString($Culture),
+        "--entry-cutoff-secs", $Spec.EntryCutoff,
+        "--jsonl", $OutJsonl,
+        "--max-cross-tick-loss-micro", $Spec.CrossLoss,
+        "--max-entry-prob", $Spec.EntryProb,
+        "--max-entry-price", $Spec.EntryPrice
+    )) {
+        $cliArgs.Add([string]$tok)
+    }
+
+    if ($null -ne $Spec.PSObject.Properties["FeeFloor"] -and -not [string]::IsNullOrWhiteSpace([string]$Spec.FeeFloor)) {
+        $cliArgs.Add("--fee-spread-floor")
+        $cliArgs.Add([string]$Spec.FeeFloor)
+    }
+    if ($null -ne $Spec.PSObject.Properties["HystStr"] -and -not [string]::IsNullOrWhiteSpace([string]$Spec.HystStr)) {
+        $cliArgs.Add("--hysteresis-tick-buffer")
+        $cliArgs.Add([string]$Spec.HystStr)
+    }
+
+    $hasToxicSpread = ($null -ne $Spec.PSObject.Properties["ToxicSpr"]) -and ([string]$Spec.ToxicSpr -ne "off") -and (-not [string]::IsNullOrWhiteSpace([string]$Spec.ToxicSpr))
+    $hasToxicUsd = ($null -ne $Spec.PSObject.Properties["ToxicUsd"]) -and ([string]$Spec.ToxicUsd -ne "off") -and (-not [string]::IsNullOrWhiteSpace([string]$Spec.ToxicUsd))
+    if ($hasToxicSpread -or $hasToxicUsd) {
+        if ($hasToxicSpread) {
+            $cliArgs.Add("--exp-entry-toxic-spread-micro")
+            $cliArgs.Add([string]$Spec.ToxicSpr)
+        }
+        if ($hasToxicUsd) {
+            $cliArgs.Add("--exp-entry-toxic-usd-flow-micro")
+            $cliArgs.Add([string]$Spec.ToxicUsd)
+        }
+        if ($null -ne $Spec.PSObject.Properties["ToxicWin"]) {
+            $cliArgs.Add("--exp-entry-toxic-flow-window-ms")
+            $cliArgs.Add([string]$Spec.ToxicWin)
+        }
+        $modeArg = if ($null -ne $Spec.PSObject.Properties["AdmitCxl"] -and [string]$Spec.AdmitCxl -eq "true") { "admit-cancel" } else { "admit" }
+        $cliArgs.Add("--exp-entry-toxic-mode")
+        $cliArgs.Add($modeArg)
+        if ($null -ne $Spec.PSObject.Properties["ToxicTol"] -and [uint64]$Spec.ToxicTol -gt 0) {
+            $cliArgs.Add("--exp-entry-toxic-flat-tol-micro")
+            $cliArgs.Add([string]$Spec.ToxicTol)
+        }
+    }
+
+    if ($null -ne $Spec.PSObject.Properties["Leg1Cap"] -and [string]$Spec.Leg1Cap -ne "off" -and -not [string]::IsNullOrWhiteSpace([string]$Spec.Leg1Cap)) {
+        $cliArgs.Add("--exp-leg1-max-notional-micro")
+        $cliArgs.Add([string]$Spec.Leg1Cap)
+    }
+
+    if ($null -ne $Spec.PSObject.Properties["Leg2Edge"] -and [string]$Spec.Leg2Edge -ne "off" -and -not [string]::IsNullOrWhiteSpace([string]$Spec.Leg2Edge)) {
+        $cliArgs.Add("--exp-leg2-profit-cross-min-edge-micro")
+        $cliArgs.Add([string]$Spec.Leg2Edge)
+        if ($null -ne $Spec.PSObject.Properties["Leg2Mode"] -and -not [string]::IsNullOrWhiteSpace([string]$Spec.Leg2Mode)) {
+            $cliArgs.Add("--exp-leg2-profit-cross-mode")
+            $cliArgs.Add([string]$Spec.Leg2Mode)
+        }
+        if ($null -ne $Spec.PSObject.Properties["Leg2Tau"] -and [string]$Spec.Leg2Tau -ne "off" -and -not [string]::IsNullOrWhiteSpace([string]$Spec.Leg2Tau)) {
+            $cliArgs.Add("--exp-leg2-profit-cross-max-tau-secs")
+            $cliArgs.Add([string]$Spec.Leg2Tau)
+        }
+    }
+
+    if ($null -ne $Spec.PSObject.Properties["Bankroll"] -and [string]$Spec.Bankroll -ne "off" -and -not [string]::IsNullOrWhiteSpace([string]$Spec.Bankroll)) {
+        $cliArgs.Add("--bankroll")
+        $cliArgs.Add([string]$Spec.Bankroll)
+        $cliArgs.Add("--kelly-fraction")
+        $cliArgs.Add([string]$Spec.KellyFracStr)
+        $cliArgs.Add("--kelly-hard-cap")
+        $cliArgs.Add($KellyHardCap.ToString($Culture))
+        $cliArgs.Add("--kelly-slice-alpha")
+        $cliArgs.Add($KellySliceAlpha.ToString("R", $Culture))
+        if (-not [string]::IsNullOrWhiteSpace($KellyStatePath)) {
+            $cliArgs.Add("--kelly-state")
+            $cliArgs.Add($KellyStatePath)
+        }
+    }
+
+    return $cliArgs.ToArray()
+}
+
+function Update-SweepLedger {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$LedgerPath,
+
+        [Parameter(Mandatory = $true)]
+        [PSCustomObject]$RunRecord,
+
+        [Parameter(Mandatory = $true)]
+        [string[]]$CatalogAxes,
+
+        [Parameter(Mandatory = $true)]
+        [hashtable]$AxisDefaults
+    )
+    $parentDir = Split-Path -Parent $LedgerPath
+    if (-not [string]::IsNullOrWhiteSpace($parentDir) -and -not (Test-Path -LiteralPath $parentDir)) {
+        New-Item -ItemType Directory -Force -Path $parentDir | Out-Null
+    }
+
+    $runsById = [ordered]@{}
+    if (Test-Path -LiteralPath $LedgerPath -PathType Leaf) {
+        $rawText = Get-Content -LiteralPath $LedgerPath -Raw
+        if (-not [string]::IsNullOrWhiteSpace($rawText)) {
+            $existing = $rawText | ConvertFrom-Json
+            if ($null -ne $existing -and $null -ne $existing.PSObject.Properties["runs"] -and $null -ne $existing.runs) {
+                foreach ($r in @($existing.runs)) {
+                    if ($null -ne $r -and -not [string]::IsNullOrWhiteSpace([string]$r.run_id)) {
+                        $runsById[[string]$r.run_id] = $r
+                    }
+                }
+            }
+        }
+    }
+    $runsById[[string]$RunRecord.run_id] = $RunRecord
+
+    $orderedRuns = @($runsById.Values | Sort-Object -Property @{ Expression = { [string]$_.completed_utc }; Descending = $false }, @{ Expression = { [string]$_.run_id }; Descending = $false })
+
+    $axesMap = [ordered]@{}
+    $testedAxes = [System.Collections.Generic.List[string]]::new()
+    $untestedAxes = [System.Collections.Generic.List[string]]::new()
+
+    foreach ($ax in $CatalogAxes) {
+        $sweptVals = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        $fixedVals = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        $runCount = 0
+        $lastRunId = $null
+
+        foreach ($r in $orderedRuns) {
+            $sweptObj = if ($null -ne $r.PSObject.Properties["swept_axes"]) { $r.swept_axes } else { $null }
+            $fixedObj = if ($null -ne $r.PSObject.Properties["fixed_axes"]) { $r.fixed_axes } else { $null }
+
+            $inSwept = $false
+            if ($null -ne $sweptObj) {
+                if ($sweptObj -is [System.Collections.IDictionary]) {
+                    if ($sweptObj.Contains($ax)) {
+                        $inSwept = $true
+                        foreach ($v in @($sweptObj[$ax])) { [void]$sweptVals.Add([string]$v) }
+                    }
+                } elseif ($null -ne $sweptObj.PSObject.Properties[$ax]) {
+                    $inSwept = $true
+                    foreach ($v in @($sweptObj.$ax)) { [void]$sweptVals.Add([string]$v) }
+                }
+            }
+
+            if ($inSwept) {
+                $runCount++
+                $lastRunId = [string]$r.run_id
+            } elseif ($null -ne $fixedObj) {
+                if ($fixedObj -is [System.Collections.IDictionary]) {
+                    if ($fixedObj.Contains($ax)) {
+                        foreach ($v in @($fixedObj[$ax])) { [void]$fixedVals.Add([string]$v) }
+                    }
+                } elseif ($null -ne $fixedObj.PSObject.Properties[$ax]) {
+                    foreach ($v in @($fixedObj.$ax)) { [void]$fixedVals.Add([string]$v) }
+                }
+            }
+        }
+
+        $status = if ($runCount -gt 0) { "tested" } else { "untested" }
+        if ($status -eq "tested") { $testedAxes.Add($ax) } else { $untestedAxes.Add($ax) }
+
+        $axesMap[$ax] = [ordered]@{
+            status            = $status
+            default           = [string]$AxisDefaults[$ax]
+            swept_values      = @($sweptVals | Sort-Object)
+            fixed_values_seen = @($fixedVals | Sort-Object)
+            run_count         = $runCount
+            last_run_id       = $lastRunId
+        }
+    }
+
+    $ledgerObj = [ordered]@{
+        schema_version = 1
+        updated_utc    = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", [System.Globalization.CultureInfo]::InvariantCulture)
+        coverage       = [ordered]@{
+            total_axes     = $CatalogAxes.Count
+            tested_count   = $testedAxes.Count
+            untested_count = $untestedAxes.Count
+            tested_axes    = @($testedAxes.ToArray())
+            untested_axes  = @($untestedAxes.ToArray())
+            axes           = $axesMap
+        }
+        runs           = @($orderedRuns)
+    }
+
+    $tmpPath = "$LedgerPath.tmp"
+    ($ledgerObj | ConvertTo-Json -Depth 10) | Set-Content -LiteralPath $tmpPath -Encoding utf8
+    Move-Item -LiteralPath $tmpPath -Destination $LedgerPath -Force
+    return $ledgerObj
 }
 
 function Get-SurvivalInputs {
@@ -595,18 +957,25 @@ function Evaluate-SurvivalGateRow {
         [double]$DragVal,
         [double]$NbrVal,
         [double]$TailDragVal = [double]::NaN,
-        [double]$TotalWindows = [double]::NaN
+        [double]$TotalWindows = [double]::NaN,
+        [bool]$DeferOrderGates = $false,
+        [string]$DeferredVerdict = "SCREENING"
     )
-    $g1 = if ([double]::IsNaN($ISVal)) { "N/A" } elseif ($ISVal -gt 0.0) { "PASS" } else { "FAIL" }
-    $g2 = if ([double]::IsNaN($OOSVal)) { "N/A" } elseif ($OOSVal -gt 0.0) { "PASS" } else { "FAIL" }
-    $g3 = if ([double]::IsNaN($RetainVal) -or [double]::IsInfinity($RetainVal)) { "N/A" } elseif ($RetainVal -ge 50.0) { "PASS" } else { "FAIL" }
-    $g4 = if ([double]::IsNaN($MaxDDVal)) { "N/A" } elseif ($MaxDDVal -le 25.0) { "PASS" } else { "FAIL" }
     $g5ExpiryOk = (-not [double]::IsNaN($DragVal)) -and ($DragVal -le 30.0)
     $g5TailOk = (-not [double]::IsNaN($TailDragVal)) -and ($TailDragVal -le 50.0)
     # Unknown tail drag (legacy/asymmetric summaries) cannot verify G5 and must not read as PASS.
     $g5 = if ([double]::IsNaN($DragVal) -or [double]::IsNaN($TailDragVal)) { "N/A" }
         elseif ($g5ExpiryOk -and $g5TailOk) { "PASS" } else { "FAIL" }
     $g6 = if ([double]::IsNaN($NbrVal)) { "N/A" } elseif ($NbrVal -ge 60.0) { "PASS" } else { "FAIL" }
+
+    if ($DeferOrderGates) {
+        return @{ G1 = "DEFERRED"; G2 = "DEFERRED"; G3 = "DEFERRED"; G4 = "DEFERRED"; G5 = $g5; G6 = $g6; Underpowered = $true; Verdict = $DeferredVerdict }
+    }
+
+    $g1 = if ([double]::IsNaN($ISVal)) { "N/A" } elseif ($ISVal -gt 0.0) { "PASS" } else { "FAIL" }
+    $g2 = if ([double]::IsNaN($OOSVal)) { "N/A" } elseif ($OOSVal -gt 0.0) { "PASS" } else { "FAIL" }
+    $g3 = if ([double]::IsNaN($RetainVal) -or [double]::IsInfinity($RetainVal)) { "N/A" } elseif ($RetainVal -ge 50.0) { "PASS" } else { "FAIL" }
+    $g4 = if ([double]::IsNaN($MaxDDVal)) { "N/A" } elseif ($MaxDDVal -le 25.0) { "PASS" } else { "FAIL" }
     $failGate = ""
     foreach ($kv in @(@("G1", $g1), @("G2", $g2), @("G3", $g3), @("G4", $g4), @("G5", $g5), @("G6", $g6))) {
         if ($kv[1] -eq "FAIL") { $failGate = $kv[0]; break }
@@ -637,11 +1006,25 @@ function Get-AxisSortRank {
 }
 
 function Update-SurvivalVerdicts {
-    param($Sorted)
-    $axes = @("Gamma", "VarSpr", "MinT", "XTick", "MaxP", "MaxPx", "LLTh", "LLWin", "LLCd", "LLDir", "HSkew", "T1Cap", "T1Trig", "EntryDelay", "EntryCut")
+    param(
+        $Sorted,
+        [bool]$DeferOrderGates = $false,
+        [string]$DeferredVerdict = "SCREENING"
+    )
+    $axes = @(
+        "Gamma", "VarSpr", "MinT", "XTick", "MaxP", "MaxPx",
+        "LLTh", "LLWin", "LLCd", "LLDir", "HSkew", "T1Cap", "T1Trig", "EntryDelay", "EntryCut",
+        "FeeFloor", "Hyst", "ToxicSpr", "ToxicUsd", "ToxicWin", "AdmitCxl", "ToxicTol",
+        "Leg1Cap", "Leg2Edge", "Leg2Mode", "Leg2Tau", "Bankroll", "KellyFrac"
+    )
     $axisIndexMaps = @{}
     foreach ($ax in $axes) {
-        $uniqueVals = @($Sorted | ForEach-Object { [string]$_.$ax } | Select-Object -Unique)
+        $rawProp = "${ax}Raw"
+        $uniqueVals = @($Sorted | ForEach-Object {
+            if ($null -ne $_.PSObject.Properties[$rawProp]) { [string]$_.$rawProp }
+            elseif ($null -ne $_.PSObject.Properties[$ax]) { [string]$_.$ax }
+            else { "" }
+        } | Select-Object -Unique)
         $ordered = @($uniqueVals | Sort-Object -Property @{ Expression = { Get-AxisSortRank $_ } }, @{ Expression = { $_ } })
         $idxMap = @{}
         for ($vi = 0; $vi -lt $ordered.Count; $vi++) {
@@ -658,12 +1041,15 @@ function Update-SurvivalVerdicts {
                 $manhattan = 0
                 foreach ($ax in $axes) {
                     $map = $axisIndexMaps[$ax]
-                    $manhattan += [Math]::Abs($map[[string]$other.$ax] - $map[[string]$grow.$ax])
+                    $rawProp = "${ax}Raw"
+                    $oVal = if ($null -ne $other.PSObject.Properties[$rawProp]) { [string]$other.$rawProp } elseif ($null -ne $other.PSObject.Properties[$ax]) { [string]$other.$ax } else { "" }
+                    $gVal = if ($null -ne $grow.PSObject.Properties[$rawProp]) { [string]$grow.$rawProp } elseif ($null -ne $grow.PSObject.Properties[$ax]) { [string]$grow.$ax } else { "" }
+                    $manhattan += [Math]::Abs($map[$oVal] - $map[$gVal])
                     if ($manhattan -gt 1) { break }
                 }
                 if ($manhattan -eq 1) {
                     $tot++
-                    $hasOos0 = ($null -ne $other.PSObject.Properties["ISNum"]) -and ($null -ne $other.PSObject.Properties["OOSNum"]) -and `
+                    $hasOos0 = (-not $DeferOrderGates) -and ($null -ne $other.PSObject.Properties["ISNum"]) -and ($null -ne $other.PSObject.Properties["OOSNum"]) -and `
                         (-not [double]::IsNaN([double]$other.ISNum)) -and (-not [double]::IsNaN([double]$other.OOSNum))
                     $pass0 = if ($hasOos0) {
                         ([double]$other.ISNum -gt 0.0) -and ([double]$other.OOSNum -gt 0.0)
@@ -673,7 +1059,7 @@ function Update-SurvivalVerdicts {
                     if ($pass0) { $prof0++ }
 
                     if ($null -ne $other.PSObject.Properties["NetPlusRebNum"]) {
-                        $hasOos3 = ($null -ne $other.PSObject.Properties["ISNum3"]) -and ($null -ne $other.PSObject.Properties["OOSNum3"]) -and `
+                        $hasOos3 = (-not $DeferOrderGates) -and ($null -ne $other.PSObject.Properties["ISNum3"]) -and ($null -ne $other.PSObject.Properties["OOSNum3"]) -and `
                             (-not [double]::IsNaN([double]$other.ISNum3)) -and (-not [double]::IsNaN([double]$other.OOSNum3))
                         $pass3 = if ($hasOos3) {
                             ([double]$other.ISNum3 -gt 0.0) -and ([double]$other.OOSNum3 -gt 0.0)
@@ -689,14 +1075,14 @@ function Update-SurvivalVerdicts {
         $tailDrag0 = if ($null -ne $grow.PSObject.Properties["TailDragNum"]) { [double]$grow.TailDragNum } else { [double]::NaN }
         $winProp = $grow.PSObject.Properties["WindowsNum"]
         $totalWindows = if ($null -ne $winProp -and $null -ne $winProp.Value) { [double]$winProp.Value } else { [double]::NaN }
-        $eval0 = Evaluate-SurvivalGateRow -ISVal $grow.ISNum -OOSVal $grow.OOSNum -RetainVal $grow.RetainNum -MaxDDVal $grow.MaxDDNum -DragVal $grow.DragNum -NbrVal $grow.NbrNum -TailDragVal $tailDrag0 -TotalWindows $totalWindows
+        $eval0 = Evaluate-SurvivalGateRow -ISVal $grow.ISNum -OOSVal $grow.OOSNum -RetainVal $grow.RetainNum -MaxDDVal $grow.MaxDDNum -DragVal $grow.DragNum -NbrVal $grow.NbrNum -TailDragVal $tailDrag0 -TotalWindows $totalWindows -DeferOrderGates $DeferOrderGates -DeferredVerdict $DeferredVerdict
         $grow.G1 = $eval0.G1; $grow.G2 = $eval0.G2; $grow.G3 = $eval0.G3
         $grow.G4 = $eval0.G4; $grow.G5 = $eval0.G5; $grow.G6 = $eval0.G6
         $grow.Verdict = $eval0.Verdict
 
         if ($null -ne $grow.PSObject.Properties["ISNum3"]) {
             $grow.NbrNum3 = if ($tot -gt 0) { ($prof3 / $tot) * 100.0 } else { [double]::NaN }
-            $eval3 = Evaluate-SurvivalGateRow -ISVal $grow.ISNum3 -OOSVal $grow.OOSNum3 -RetainVal $grow.RetainNum3 -MaxDDVal $grow.MaxDDNum3 -DragVal $grow.DragNum -NbrVal $grow.NbrNum3 -TailDragVal $tailDrag0 -TotalWindows $totalWindows
+            $eval3 = Evaluate-SurvivalGateRow -ISVal $grow.ISNum3 -OOSVal $grow.OOSNum3 -RetainVal $grow.RetainNum3 -MaxDDVal $grow.MaxDDNum3 -DragVal $grow.DragNum -NbrVal $grow.NbrNum3 -TailDragVal $tailDrag0 -TotalWindows $totalWindows -DeferOrderGates $DeferOrderGates -DeferredVerdict $DeferredVerdict
             $grow.G1_3 = $eval3.G1; $grow.G2_3 = $eval3.G2; $grow.G3_3 = $eval3.G3
             $grow.G4_3 = $eval3.G4; $grow.G5_3 = $eval3.G5; $grow.G6_3 = $eval3.G6
             $grow.Verdict3 = $eval3.Verdict
@@ -798,7 +1184,8 @@ function Format-ConfigBannerLines {
         @("Max Pair",   "Queue Decay")
     )
 
-    $sweptPairs = @(
+    $sweptPairs = [System.Collections.Generic.List[object]]::new()
+    foreach ($basePair in @(
         @("Gamma",       "Variance"),
         @("Min Ticks",   "Cross Loss"),
         @("Entry Prob",  "Entry Price"),
@@ -807,9 +1194,31 @@ function Format-ConfigBannerLines {
         @("Hedge Skew",  "Tier 1 Cap"),
         @("T1 Trigger",  "Entry Delay"),
         @("Entry Cut")
-    )
-    if ($Curr.ContainsKey("Bankroll") -and (([string]$Curr["Bankroll"] -ne "off") -or ($null -ne $Prev -and $Prev.ContainsKey("Bankroll") -and [string]$Prev["Bankroll"] -ne "off"))) {
-        $sweptPairs += ,@("Bankroll", "Kelly c")
+    )) {
+        $sweptPairs.Add($basePair)
+    }
+    $extraKeys = @("Bankroll", "Kelly c", "Fee Floor", "Hysteresis", "Toxic Spr", "Toxic USD", "Toxic Win", "Admit Cxl", "Flat Tol", "Leg1 Cap", "L2 Edge", "L2 Mode", "L2 Tau")
+    $activeExtras = @($extraKeys | Where-Object {
+        if ($_ -eq "Bankroll" -or $_ -eq "Kelly c") {
+            $Curr.ContainsKey("Bankroll") -and (([string]$Curr["Bankroll"] -ne "off") -or ($null -ne $Prev -and $Prev.ContainsKey("Bankroll") -and [string]$Prev["Bankroll"] -ne "off"))
+        } else {
+            $Curr.ContainsKey($_)
+        }
+    })
+    if ($activeExtras.Count -gt 0) {
+        if ($sweptPairs[$sweptPairs.Count - 1].Count -eq 1) {
+            $sweptPairs[$sweptPairs.Count - 1] = @($sweptPairs[$sweptPairs.Count - 1][0], $activeExtras[0])
+            $eiStart = 1
+        } else {
+            $eiStart = 0
+        }
+        for ($ei = $eiStart; $ei -lt $activeExtras.Count; $ei += 2) {
+            if (($ei + 1) -lt $activeExtras.Count) {
+                $sweptPairs.Add(@($activeExtras[$ei], $activeExtras[$ei + 1]))
+            } else {
+                $sweptPairs.Add(@($activeExtras[$ei]))
+            }
+        }
     }
 
     $lines = [System.Collections.Generic.List[string]]::new()
@@ -1423,17 +1832,40 @@ function Complete-ConfigRunAggregation {
         VarSpr         = $Spec.VarStr
         MinT           = $Spec.MinTicks
         XTick          = $Spec.CrossLossDisplay
+        XTickRaw       = [string]$Spec.CrossLoss
         MaxP           = $Spec.EntryProb
         MaxPx          = $Spec.EntryPriceDisplay
+        MaxPxRaw       = [string]$Spec.EntryPrice
         LLTh           = $Spec.LLThreshDisplay
+        LLThRaw        = [string]$Spec.LLThresh
         LLWin          = $Spec.LLWin
         LLCd           = $Spec.LLCd
         LLDir          = $Spec.LLDir
         HSkew          = $Spec.HedgeSkewStr
         T1Cap          = $Spec.CapT1
         T1Trig         = $Spec.T1TrigDisplay
+        T1TrigRaw      = [string]$Spec.T1Trig
         EntryDelay     = $Spec.EntryDelayDisplay
+        EntryDelayRaw  = [string]$Spec.EntryDelay
         EntryCut       = $Spec.EntryCutDisplay
+        EntryCutRaw    = [string]$Spec.EntryCut
+        FeeFloor       = $Spec.FeeFloor
+        Hyst           = $Spec.HystStr
+        ToxicSpr       = $Spec.ToxicSprDisplay
+        ToxicSprRaw    = [string]$Spec.ToxicSpr
+        ToxicUsd       = $Spec.ToxicUsdDisplay
+        ToxicUsdRaw    = [string]$Spec.ToxicUsd
+        ToxicWin       = $Spec.ToxicWin
+        AdmitCxl       = $Spec.AdmitCxl
+        ToxicTol       = $Spec.ToxicTolDisplay
+        ToxicTolRaw    = [string]$Spec.ToxicTol
+        Leg1Cap        = $Spec.Leg1CapDisplay
+        Leg1CapRaw     = [string]$Spec.Leg1Cap
+        Leg2Edge       = $Spec.Leg2EdgeDisplay
+        Leg2EdgeRaw    = [string]$Spec.Leg2Edge
+        Leg2Mode       = $Spec.Leg2Mode
+        Leg2Tau        = $Spec.Leg2TauDisplay
+        Leg2TauRaw     = [string]$Spec.Leg2Tau
         ElapsedSec     = $CfgElapsedSec
         Time           = ("{0:F2}s" -f $CfgElapsedSec)
         QuantityNum    = $sumQty
@@ -1493,7 +1925,9 @@ function Complete-ConfigRunAggregation {
         OOSWindows     = $oosWinCount
         SettleNum      = $sumSettlement
         Bankroll       = $(if ($null -ne $Spec.PSObject.Properties["BankrollDisplay"]) { [string]$Spec.BankrollDisplay } else { "off" })
+        BankrollRaw    = $(if ($null -ne $Spec.PSObject.Properties["Bankroll"] -and [string]$Spec.Bankroll -ne "off") { [string]$Spec.BankrollUsd } else { "off" })
         KellyFrac      = $(if ($null -ne $Spec.PSObject.Properties["KellyFracDisplay"]) { [string]$Spec.KellyFracDisplay } else { "off" })
+        KellyFracRaw   = $(if ($null -ne $Spec.PSObject.Properties["KellyFracStr"]) { [string]$Spec.KellyFracStr } else { "off" })
         EndEquityNum   = $endBankrollUsd
         EndEquity      = $(if ([double]::IsNaN($endBankrollUsd)) { "n/a" } else { ("`$" + $endBankrollUsd.ToString("F2", $Culture)) })
     }
@@ -1577,6 +2011,25 @@ $defaultEntryDelayNum = if ($null -eq $delayProp -or $null -eq $delayProp.Value)
 $defaultEntryDelayStr = $defaultEntryDelayNum.ToString($inv)
 $cutoffProp = $engDef.PSObject.Properties["entry_cutoff_secs"]
 $defaultEntryCutoffStr = if ($null -eq $cutoffProp -or $null -eq $cutoffProp.Value) { "off" } else { ([uint64]$cutoffProp.Value).ToString($inv) }
+$feeFloorProp = $engDef.PSObject.Properties["enforce_fee_floor"]
+$defaultFeeFloorStr = if ($null -eq $feeFloorProp -or $null -eq $feeFloorProp.Value) { "false" } else { ([bool]$feeFloorProp.Value).ToString().ToLowerInvariant() }
+$hystProp = $engDef.PSObject.Properties["hysteresis_tick_buffer"]
+$defaultHystNum = if ($null -eq $hystProp -or $null -eq $hystProp.Value) { 0.25 } else { [double]$hystProp.Value }
+$defaultHystStr = $defaultHystNum.ToString("R", $inv)
+
+$behProp = $rootDefaults.PSObject.Properties["behaviors"]
+$behDef = if ($null -ne $behProp) { $behProp.Value } else { $null }
+$defaultToxicSprStr = if ($null -ne $behDef -and $null -ne $behDef.toxic_entry_spread_micro) { ([uint64]$behDef.toxic_entry_spread_micro).ToString($inv) } else { "off" }
+$defaultToxicUsdStr = if ($null -ne $behDef -and $null -ne $behDef.toxic_entry_usd_flow_micro) { ([uint64]$behDef.toxic_entry_usd_flow_micro).ToString($inv) } else { "off" }
+$defaultToxicWinNum = if ($null -ne $behDef -and $null -ne $behDef.toxic_entry_flow_window_ms) { [uint64]$behDef.toxic_entry_flow_window_ms } else { [uint64]5000 }
+$defaultToxicWinStr = $defaultToxicWinNum.ToString($inv)
+$defaultAdmitCxlStr = if ($null -ne $behDef -and $null -ne $behDef.admit_cancel_orders) { ([bool]$behDef.admit_cancel_orders).ToString().ToLowerInvariant() } else { "false" }
+$defaultToxicTolNum = if ($null -ne $behDef -and $null -ne $behDef.toxic_entry_flat_tol_micro) { [uint64]$behDef.toxic_entry_flat_tol_micro } else { [uint64]0 }
+$defaultToxicTolStr = $defaultToxicTolNum.ToString($inv)
+$defaultLeg1CapStr = if ($null -ne $behDef -and $null -ne $behDef.leg1_max_notional_micro) { ([uint64]$behDef.leg1_max_notional_micro).ToString($inv) } else { "off" }
+$defaultLeg2EdgeStr = if ($null -ne $behDef -and $null -ne $behDef.leg2_profit_cross_min_edge_micro) { ([uint64]$behDef.leg2_profit_cross_min_edge_micro).ToString($inv) } else { "off" }
+$defaultLeg2ModeStr = if ($null -ne $behDef -and $null -ne $behDef.leg2_profit_cross_mode) { ([string]$behDef.leg2_profit_cross_mode).ToLowerInvariant() } else { "on-crosses-book" }
+$defaultLeg2TauStr = if ($null -ne $behDef -and $null -ne $behDef.leg2_profit_cross_max_tau_secs) { ([uint64]$behDef.leg2_profit_cross_max_tau_secs).ToString($inv) } else { "off" }
 
 if ($Gammas.Count -eq 0) { $Gammas = @($defaultGammaStr) }
 if ($VarianceSpreads.Count -eq 0) { $VarianceSpreads = @($defaultVarStr) }
@@ -1593,6 +2046,17 @@ if ($CapTier1Hedges.Count -eq 0) { $CapTier1Hedges = @($defaultCapTier1Str) }
 if ($Tier1HedgeTriggers.Count -eq 0) { $Tier1HedgeTriggers = @($defaultT1TrigStr) }
 if ($EntryOpenDelays.Count -eq 0) { $EntryOpenDelays = @($defaultEntryDelayStr) }
 if ($EntryCutoffs.Count -eq 0) { $EntryCutoffs = @($defaultEntryCutoffStr) }
+if ($FeeSpreadFloors.Count -eq 0) { $FeeSpreadFloors = @($defaultFeeFloorStr) }
+if ($HysteresisTickBuffers.Count -eq 0) { $HysteresisTickBuffers = @($defaultHystStr) }
+if ($ToxicEntrySpreads.Count -eq 0) { $ToxicEntrySpreads = @($defaultToxicSprStr) }
+if ($ToxicEntryUsdFlows.Count -eq 0) { $ToxicEntryUsdFlows = @($defaultToxicUsdStr) }
+if ($ToxicEntryFlowWindows.Count -eq 0) { $ToxicEntryFlowWindows = @($defaultToxicWinStr) }
+if ($AdmitCancelOrders.Count -eq 0) { $AdmitCancelOrders = @($defaultAdmitCxlStr) }
+if ($ToxicEntryFlatTols.Count -eq 0) { $ToxicEntryFlatTols = @($defaultToxicTolStr) }
+if ($Leg1MaxNotionals.Count -eq 0) { $Leg1MaxNotionals = @($defaultLeg1CapStr) }
+if ($Leg2ProfitCrossEdges.Count -eq 0) { $Leg2ProfitCrossEdges = @($defaultLeg2EdgeStr) }
+if ($Leg2ProfitCrossModes.Count -eq 0) { $Leg2ProfitCrossModes = @($defaultLeg2ModeStr) }
+if ($Leg2ProfitCrossMaxTaus.Count -eq 0) { $Leg2ProfitCrossMaxTaus = @($defaultLeg2TauStr) }
 if ($null -eq $MaxCombinedBidMicro) { [uint64]$MaxCombinedBidMicro = [uint64]$engDef.max_combined_bid_micro } else { [uint64]$MaxCombinedBidMicro = [uint64]$MaxCombinedBidMicro }
 if ([string]::IsNullOrWhiteSpace($QueueDecay)) { $QueueDecay = ([string]$simDef.queue_decay).ToLowerInvariant() }
 if ($QueueDecay -notin @("conservative", "optimistic")) { throw "Invalid QueueDecay '$QueueDecay' (expected conservative or optimistic)" }
@@ -1775,6 +2239,115 @@ $showT1Trigger = ($parsedT1Triggers.Count -gt 1) -or (@($parsedT1Triggers | Wher
 $showEntryDelay = ($parsedEntryDelays.Count -gt 1) -or (@($parsedEntryDelays | Where-Object { $_ -ne $defaultEntryDelayNum }).Count -gt 0)
 $showEntryCutoff = ($parsedEntryCutoffs.Count -gt 1) -or (@($parsedEntryCutoffs | Where-Object { $_ -ne $defaultEntryCutoffStr }).Count -gt 0)
 
+$parsedFeeFloors = @($FeeSpreadFloors | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ -ne '' })
+foreach ($ff in $parsedFeeFloors) {
+    if ($ff -ne "true" -and $ff -ne "false") { throw "Invalid FeeSpreadFloors entry '$ff' (expected 'true' or 'false')" }
+}
+$parsedHysts = @($HysteresisTickBuffers | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' } | ForEach-Object {
+    $h = [double]::Parse($_, $inv)
+    if ([double]::IsNaN($h) -or [double]::IsInfinity($h) -or $h -lt 0.0 -or $h -gt 10.0) {
+        throw "Invalid HysteresisTickBuffers entry '$_' (expected finite number in [0.0, 10.0])"
+    }
+    $h.ToString("R", $inv)
+})
+$parsedToxicSpreads = @($ToxicEntrySpreads | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' } | ForEach-Object {
+    if ($_.Equals("off", [System.StringComparison]::OrdinalIgnoreCase) -or $_.Equals("none", [System.StringComparison]::OrdinalIgnoreCase)) { "off" }
+    else {
+        $v = [uint64]::Parse($_, $inv)
+        if ($v -eq 0) { throw "Invalid ToxicEntrySpreads entry '$_' (expected 'off' or > 0 micro-USDC)" }
+        $v.ToString($inv)
+    }
+})
+$parsedToxicUsdFlows = @($ToxicEntryUsdFlows | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' } | ForEach-Object {
+    if ($_.Equals("off", [System.StringComparison]::OrdinalIgnoreCase) -or $_.Equals("none", [System.StringComparison]::OrdinalIgnoreCase)) { "off" }
+    else {
+        $v = [uint64]::Parse($_, $inv)
+        if ($v -eq 0) { throw "Invalid ToxicEntryUsdFlows entry '$_' (expected 'off' or > 0 micro-USDC)" }
+        $v.ToString($inv)
+    }
+})
+$parsedToxicFlowWindows = @($ToxicEntryFlowWindows | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' } | ForEach-Object {
+    $v = [uint64]::Parse($_, $inv)
+    if ($v -eq 0) { throw "Invalid ToxicEntryFlowWindows entry '$_' (expected > 0 ms)" }
+    $v.ToString($inv)
+})
+$parsedAdmitCancels = @($AdmitCancelOrders | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ -ne '' })
+foreach ($ac in $parsedAdmitCancels) {
+    if ($ac -ne "true" -and $ac -ne "false") { throw "Invalid AdmitCancelOrders entry '$ac' (expected 'true' or 'false')" }
+}
+$parsedToxicFlatTols = @($ToxicEntryFlatTols | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' } | ForEach-Object {
+    ([uint64]::Parse($_, $inv)).ToString($inv)
+})
+$parsedLeg1MaxNotionals = @($Leg1MaxNotionals | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' } | ForEach-Object {
+    if ($_.Equals("off", [System.StringComparison]::OrdinalIgnoreCase) -or $_.Equals("none", [System.StringComparison]::OrdinalIgnoreCase)) { "off" }
+    else {
+        $v = [uint64]::Parse($_, $inv)
+        if ($v -eq 0) { throw "Invalid Leg1MaxNotionals entry '$_' (expected 'off' or > 0 micro-USDC)" }
+        $v.ToString($inv)
+    }
+})
+$parsedLeg2Edges = @($Leg2ProfitCrossEdges | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' } | ForEach-Object {
+    if ($_.Equals("off", [System.StringComparison]::OrdinalIgnoreCase) -or $_.Equals("none", [System.StringComparison]::OrdinalIgnoreCase)) { "off" }
+    else {
+        $v = [uint64]::Parse($_, $inv)
+        if ($v -eq 0 -or $v -ge 1000000UL) { throw "Invalid Leg2ProfitCrossEdges entry '$_' (expected 'off' or 1..999999 micro-USDC)" }
+        $v.ToString($inv)
+    }
+})
+$parsedLeg2Modes = @($Leg2ProfitCrossModes | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ -ne '' })
+foreach ($m in $parsedLeg2Modes) {
+    if ($m -ne "on-crosses-book" -and $m -ne "always") { throw "Invalid Leg2ProfitCrossModes entry '$m' (expected 'on-crosses-book' or 'always')" }
+}
+$parsedLeg2Taus = @($Leg2ProfitCrossMaxTaus | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' } | ForEach-Object {
+    if ($_.Equals("off", [System.StringComparison]::OrdinalIgnoreCase) -or $_.Equals("none", [System.StringComparison]::OrdinalIgnoreCase)) { "off" }
+    else {
+        $v = [uint64]::Parse($_, $inv)
+        if ($v -eq 0 -or $v -gt 300) { throw "Invalid Leg2ProfitCrossMaxTaus entry '$_' (expected 'off' or 1..=300)" }
+        $v.ToString($inv)
+    }
+})
+
+$hasAnyToxicGate = (@($parsedToxicSpreads | Where-Object { $_ -ne "off" }).Count -gt 0) -or (@($parsedToxicUsdFlows | Where-Object { $_ -ne "off" }).Count -gt 0)
+if (-not $hasAnyToxicGate) {
+    if (@($parsedAdmitCancels | Where-Object { $_ -eq "true" }).Count -gt 0) {
+        throw "AdmitCancelOrders=true requires ToxicEntrySpreads or ToxicEntryUsdFlows to be non-'off'"
+    }
+    if (@($parsedToxicFlatTols | Where-Object { [uint64]$_ -gt 0 }).Count -gt 0) {
+        throw "ToxicEntryFlatTols > 0 requires ToxicEntrySpreads or ToxicEntryUsdFlows to be non-'off'"
+    }
+}
+$hasAnyLeg2Edge = (@($parsedLeg2Edges | Where-Object { $_ -ne "off" }).Count -gt 0)
+if (-not $hasAnyLeg2Edge) {
+    if (@($parsedLeg2Modes | Where-Object { $_ -ne $defaultLeg2ModeStr }).Count -gt 0) {
+        throw "Non-default Leg2ProfitCrossModes requires Leg2ProfitCrossEdges to be non-'off'"
+    }
+    if (@($parsedLeg2Taus | Where-Object { $_ -ne "off" }).Count -gt 0) {
+        throw "Non-'off' Leg2ProfitCrossMaxTaus requires Leg2ProfitCrossEdges to be non-'off'"
+    }
+}
+
+$showFeeFloor = ($parsedFeeFloors.Count -gt 1) -or (@($parsedFeeFloors | Where-Object { $_ -ne $defaultFeeFloorStr }).Count -gt 0)
+$showHyst = ($parsedHysts.Count -gt 1) -or (@($parsedHysts | Where-Object { [double]::Parse($_, $inv) -ne $defaultHystNum }).Count -gt 0)
+$showToxicSpread = ($parsedToxicSpreads.Count -gt 1) -or (@($parsedToxicSpreads | Where-Object { $_ -ne $defaultToxicSprStr }).Count -gt 0)
+$showToxicUsd = ($parsedToxicUsdFlows.Count -gt 1) -or (@($parsedToxicUsdFlows | Where-Object { $_ -ne $defaultToxicUsdStr }).Count -gt 0)
+$showToxicWin = $hasAnyToxicGate -and (($parsedToxicFlowWindows.Count -gt 1) -or (@($parsedToxicFlowWindows | Where-Object { $_ -ne $defaultToxicWinStr }).Count -gt 0))
+$showAdmitCancel = $hasAnyToxicGate -and (($parsedAdmitCancels.Count -gt 1) -or (@($parsedAdmitCancels | Where-Object { $_ -ne $defaultAdmitCxlStr }).Count -gt 0))
+$showToxicTol = $hasAnyToxicGate -and (($parsedToxicFlatTols.Count -gt 1) -or (@($parsedToxicFlatTols | Where-Object { [uint64]$_ -ne $defaultToxicTolNum }).Count -gt 0))
+$showLeg1Cap = ($parsedLeg1MaxNotionals.Count -gt 1) -or (@($parsedLeg1MaxNotionals | Where-Object { $_ -ne $defaultLeg1CapStr }).Count -gt 0)
+$showLeg2Edge = ($parsedLeg2Edges.Count -gt 1) -or (@($parsedLeg2Edges | Where-Object { $_ -ne $defaultLeg2EdgeStr }).Count -gt 0)
+$showLeg2Mode = $hasAnyLeg2Edge -and (($parsedLeg2Modes.Count -gt 1) -or (@($parsedLeg2Modes | Where-Object { $_ -ne $defaultLeg2ModeStr }).Count -gt 0))
+$showLeg2Tau = $hasAnyLeg2Edge -and (($parsedLeg2Taus.Count -gt 1) -or (@($parsedLeg2Taus | Where-Object { $_ -ne $defaultLeg2TauStr }).Count -gt 0))
+
+if ($SampleWindows -lt 0) {
+    throw "SampleWindows must be >= 0 (got $SampleWindows)"
+}
+if ($SampleWindows -gt 0 -and ($Quick -or $Latest)) {
+    throw "SampleWindows cannot be combined with -Quick or -Latest"
+}
+if ($SampleSplit -eq "holdback" -and $SampleWindows -le 0) {
+    throw "SampleSplit 'holdback' requires -SampleWindows > 0"
+}
+
 foreach ($v in $parsedVarSpreads) {
     if ($v -ne "true" -and $v -ne "false") {
         throw "Invalid VarianceSpreads entry '$v' (expected 'true' or 'false')"
@@ -1803,6 +2376,9 @@ if ($AllCaptures) { $inputSelectors += "-AllCaptures" }
 if ($Quick) { $inputSelectors += "-Quick" }
 if ($inputSelectors.Count -gt 1) {
     throw "Pass at most one input selector (got $($inputSelectors -join ' + '))"
+}
+if ($SampleWindows -gt 0 -and -not $AllCaptures) {
+    throw "-SampleWindows requires -AllCaptures (cannot combine with -Quick, -Latest, or -InputPath)."
 }
 
 $resolvedInputs = [System.Collections.Generic.List[string]]::new()
@@ -1868,6 +2444,7 @@ function Get-FrozenForwardPristineFilenames {
     return ,$frozen
 }
 
+$samplingApplied = $false
 try {
     if ($resolvedInputs.Count -eq 0) {
         if (-not (Test-Path -LiteralPath $pristineDir)) {
@@ -1893,6 +2470,11 @@ try {
             if ($Quick) {
                 $matchedFiles = @($matchedFiles | Select-Object -First 10)
                 Write-Host ("⚡ [QUICK] Captures ({0}): {1}" -f $matchedFiles.Count, (($matchedFiles | ForEach-Object { $_.Name }) -join ", "))
+            } elseif ($SampleWindows -gt 0) {
+                $poolCount = $matchedFiles.Count
+                $matchedFiles = @(Select-SampledCaptures -Files $matchedFiles -SampleWindows $SampleWindows -Seed $SampleSeed -Mode $SampleMode -Split $SampleSplit)
+                $samplingApplied = $true
+                Write-Host (Format-ColorText -Text ("🎲 [SAMPLE] Mode={0} | Split={1} ({2}/{3} captures) | Seed={4} | Order gates G1-G4 DEFERRED" -f $SampleMode, $SampleSplit, $matchedFiles.Count, $poolCount, $SampleSeed) -Code $AnsiBoldCyan)
             }
             if ($matchedFiles.Count -eq 0) {
                 if ($allFinalized.Count -gt 0 -and $frozenForwardFiles.Count -gt 0 -and -not $IncludeForwardCampaign) {
@@ -2020,6 +2602,9 @@ try {
         }
     }
 
+    $effectiveDeferOrderGates = $DeferOrderGates.IsPresent -or $samplingApplied
+    $deferredVerdictLabel = if ($samplingApplied -and $SampleSplit -eq "holdback") { "HOLDBACK" } else { "SCREENING" }
+
     # -----------------------------------------------------------------------
     # Flatten Parameter Grid Into Deterministic Config Specs
     # -----------------------------------------------------------------------
@@ -2052,6 +2637,60 @@ try {
                                                             foreach ($bk in $parsedBankrolls) {
                                                                 $kfListForBk = if ($bk.Label -eq "off") { @("off") } else { $parsedKellyFracs }
                                                                 foreach ($kfStr in $kfListForBk) {
+                                                                    foreach ($feeFloor in $parsedFeeFloors) {
+                                                                        foreach ($hystStr in $parsedHysts) {
+                                                                            $hystTag = $hystStr.Replace(".", "p")
+                                                                            foreach ($toxicSpr in $parsedToxicSpreads) {
+                                                                                foreach ($toxicUsd in $parsedToxicUsdFlows) {
+                                                                                    foreach ($toxicWin in $parsedToxicFlowWindows) {
+                                                                                        foreach ($admitCxl in $parsedAdmitCancels) {
+                                                                                            foreach ($toxicTol in $parsedToxicFlatTols) {
+                                                                                                foreach ($leg1Cap in $parsedLeg1MaxNotionals) {
+                                                                                                    foreach ($leg2Edge in $parsedLeg2Edges) {
+                                                                                                        foreach ($leg2Mode in $parsedLeg2Modes) {
+                                                                                                            foreach ($leg2Tau in $parsedLeg2Taus) {
+                                                $toxicActive = ($toxicSpr -ne "off") -or ($toxicUsd -ne "off")
+                                                $effToxicWin = if ($toxicActive) { $toxicWin } else { $defaultToxicWinStr }
+                                                $effAdmitCxl = if ($toxicActive) { $admitCxl } else { "false" }
+                                                $effToxicTol = if ($toxicActive) { $toxicTol } else { "0" }
+                                                $leg2Active = ($leg2Edge -ne "off")
+                                                $effLeg2Mode = if ($leg2Active) { $leg2Mode } else { $defaultLeg2ModeStr }
+                                                $effLeg2Tau  = if ($leg2Active) { $leg2Tau } else { "off" }
+
+                                                $stem = "g${gammaTag}_var-${varStr}_t${minTicks}_b${MaxCombinedBidMicro}_${QueueDecay}"
+                                                if ($showCrossLoss)  { $stem += "_xt-${crossLoss}" }
+                                                if ($showEntryProb)  { $stem += "_ep-$($entryProb.Replace('.', 'p'))" }
+                                                if ($showEntryPrice) { $stem += "_epx-$($entryPrice.Replace('.', 'p'))" }
+                                                if ($showLLThresh)   { $stem += "_llt-$($llThresh.Replace('.', 'p'))" }
+                                                if ($showLLWin)      { $stem += "_llw-${llWin}" }
+                                                if ($showLLCd)       { $stem += "_llc-${llCd}" }
+                                                if ($showLLDir)      { $stem += "_lld-${llDir}" }
+                                                if ($showHedgeSkew)  { $stem += "_hs-${hsTag}" }
+                                                if ($showCapTier1)   { $stem += "_t1c-${capT1}" }
+                                                if ($showT1Trigger)  { $stem += "_t1t-$($t1Trig.Replace('.', 'p'))" }
+                                                if ($showEntryDelay) { $stem += "_ed-${entryDelay}" }
+                                                if ($showEntryCutoff){ $stem += "_ec-${entryCutoff}" }
+                                                if ($showKelly) {
+                                                    $stem += "_bk-$($bk.Label)"
+                                                    if ($kfStr -ne "off") { $stem += "_kf-$($kfStr.Replace('.', 'p'))" }
+                                                }
+                                                if ($showFeeFloor)   { $stem += "_ff-${feeFloor}" }
+                                                if ($showHyst)       { $stem += "_hy-${hystTag}" }
+                                                if ($showToxicSpread){ $stem += "_ts-${toxicSpr}" }
+                                                if ($showToxicUsd)   { $stem += "_tu-${toxicUsd}" }
+                                                if ($showToxicWin)   { $stem += "_tw-${effToxicWin}" }
+                                                if ($showAdmitCancel){ $stem += "_ac-${effAdmitCxl}" }
+                                                if ($showToxicTol)   { $stem += "_ft-${effToxicTol}" }
+                                                if ($showLeg1Cap)    { $stem += "_l1c-${leg1Cap}" }
+                                                if ($showLeg2Edge)   { $stem += "_l2e-${leg2Edge}" }
+                                                if ($showLeg2Mode)   { $stem += "_l2m-${effLeg2Mode}" }
+                                                if ($showLeg2Tau)    { $stem += "_l2t-${effLeg2Tau}" }
+
+                                                # Deduplicate collapsed 'off' sub-combinations when sweeping off + active values.
+                                                if (-not $seenConfigStems.Add($stem)) {
+                                                    continue
+                                                }
+
                                                 $runIdx++
                                                 $crossLossDisplay  = Format-DollarParam -RawVal $crossLoss -Scale 1e6 -MinDecimals 2 -Culture $inv
                                                 $entryPriceDisplay = Format-DollarParam -RawVal $entryPrice -Scale 1.0 -MinDecimals 2 -Culture $inv
@@ -2061,6 +2700,12 @@ try {
                                                 $entryCutDisplay   = if ($entryCutoff -eq "off") { "off" } else { ("{0}s" -f $entryCutoff) }
                                                 $bankrollDisplay   = Format-BankrollDisplay -Spec $bk
                                                 $kellyFracDisplay  = if ($bk.Label -eq "off") { "off" } else { $kfStr }
+                                                $toxicSprDisplay   = Format-DollarParam -RawVal $toxicSpr -Scale 1e6 -MinDecimals 2 -Culture $inv
+                                                $toxicUsdDisplay   = Format-DollarParam -RawVal $toxicUsd -Scale 1e6 -MinDecimals 0 -Culture $inv
+                                                $toxicTolDisplay   = if ($effToxicTol -eq "0") { "0sh" } else { ("{0:0.##}sh" -f ([double]$effToxicTol / 1e6)) }
+                                                $leg1CapDisplay    = Format-DollarParam -RawVal $leg1Cap -Scale 1e6 -MinDecimals 0 -Culture $inv
+                                                $leg2EdgeDisplay   = Format-DollarParam -RawVal $leg2Edge -Scale 1e6 -MinDecimals 2 -Culture $inv
+                                                $leg2TauDisplay    = if ($effLeg2Tau -eq "off") { "off" } else { ("{0}s" -f $effLeg2Tau) }
 
                                                 $currParamMap = @{
                                                     "V Max"       = $(if ($bk.Label -ne "off") { "kelly" } else { "`$$VMax" })
@@ -2085,28 +2730,17 @@ try {
                                                     "Bankroll"    = $bankrollDisplay
                                                     "Kelly c"     = $kellyFracDisplay
                                                 }
-
-                                                $stem = "g${gammaTag}_var-${varStr}_t${minTicks}_b${MaxCombinedBidMicro}_${QueueDecay}"
-                                                if ($showCrossLoss)  { $stem += "_xt-${crossLoss}" }
-                                                if ($showEntryProb)  { $stem += "_ep-$($entryProb.Replace('.', 'p'))" }
-                                                if ($showEntryPrice) { $stem += "_epx-$($entryPrice.Replace('.', 'p'))" }
-                                                if ($showLLThresh)   { $stem += "_llt-$($llThresh.Replace('.', 'p'))" }
-                                                if ($showLLWin)      { $stem += "_llw-${llWin}" }
-                                                if ($showLLCd)       { $stem += "_llc-${llCd}" }
-                                                if ($showLLDir)      { $stem += "_lld-${llDir}" }
-                                                if ($showHedgeSkew)  { $stem += "_hs-${hsTag}" }
-                                                if ($showCapTier1)   { $stem += "_t1c-${capT1}" }
-                                                if ($showT1Trigger)  { $stem += "_t1t-$($t1Trig.Replace('.', 'p'))" }
-                                                if ($showEntryDelay) { $stem += "_ed-${entryDelay}" }
-                                                if ($showEntryCutoff){ $stem += "_ec-${entryCutoff}" }
-                                                if ($showKelly) {
-                                                    $stem += "_bk-$($bk.Label)"
-                                                    if ($kfStr -ne "off") { $stem += "_kf-$($kfStr.Replace('.', 'p'))" }
-                                                }
-
-                                                if (-not $seenConfigStems.Add($stem)) {
-                                                    throw "Duplicate config stem generated: $stem"
-                                                }
+                                                if ($showFeeFloor)    { $currParamMap["Fee Floor"]  = $feeFloor }
+                                                if ($showHyst)        { $currParamMap["Hysteresis"] = $hystStr }
+                                                if ($showToxicSpread) { $currParamMap["Toxic Spr"]  = $toxicSprDisplay }
+                                                if ($showToxicUsd)    { $currParamMap["Toxic USD"]  = $toxicUsdDisplay }
+                                                if ($showToxicWin)    { $currParamMap["Toxic Win"]  = $effToxicWin }
+                                                if ($showAdmitCancel) { $currParamMap["Admit Cxl"]  = $effAdmitCxl }
+                                                if ($showToxicTol)    { $currParamMap["Flat Tol"]   = $toxicTolDisplay }
+                                                if ($showLeg1Cap)     { $currParamMap["Leg1 Cap"]   = $leg1CapDisplay }
+                                                if ($showLeg2Edge)    { $currParamMap["L2 Edge"]    = $leg2EdgeDisplay }
+                                                if ($showLeg2Mode)    { $currParamMap["L2 Mode"]    = $effLeg2Mode }
+                                                if ($showLeg2Tau)     { $currParamMap["L2 Tau"]     = $leg2TauDisplay }
 
                                                 $envOverrides = @{
                                                     "MAX_CROSS_TICK_LOSS_MICRO"   = $crossLoss
@@ -2121,6 +2755,8 @@ try {
                                                     "TIER1_HEDGE_TRIGGER_PRICE"   = $t1Trig
                                                     "ENTRY_OPEN_DELAY_SECS"       = $entryDelay.ToString($inv)
                                                     "ENTRY_CUTOFF_SECS"           = $entryCutoff
+                                                    "ENFORCE_FEE_FLOOR"           = $feeFloor
+                                                    "HYSTERESIS_TICK_BUFFER"      = $hystStr
                                                 }
 
                                                 $configSpecs.Add([PSCustomObject]@{
@@ -2153,11 +2789,39 @@ try {
                                                     BankrollDisplay   = $bankrollDisplay
                                                     KellyFracStr      = $kfStr
                                                     KellyFracDisplay  = $kellyFracDisplay
+                                                    FeeFloor          = $feeFloor
+                                                    HystStr           = $hystStr
+                                                    ToxicSpr          = $toxicSpr
+                                                    ToxicSprDisplay   = $toxicSprDisplay
+                                                    ToxicUsd          = $toxicUsd
+                                                    ToxicUsdDisplay   = $toxicUsdDisplay
+                                                    ToxicWin          = $effToxicWin
+                                                    AdmitCxl          = $effAdmitCxl
+                                                    ToxicTol          = $effToxicTol
+                                                    ToxicTolDisplay   = $toxicTolDisplay
+                                                    Leg1Cap           = $leg1Cap
+                                                    Leg1CapDisplay    = $leg1CapDisplay
+                                                    Leg2Edge          = $leg2Edge
+                                                    Leg2EdgeDisplay   = $leg2EdgeDisplay
+                                                    Leg2Mode          = $effLeg2Mode
+                                                    Leg2Tau           = $effLeg2Tau
+                                                    Leg2TauDisplay    = $leg2TauDisplay
                                                     CurrParamMap      = $currParamMap
                                                     PrevParamMap      = $prevParamMap
                                                     EnvOverrides      = $envOverrides
                                                 })
                                                 $prevParamMap = $currParamMap
+                                                                                                            }
+                                                                                                        }
+                                                                                                    }
+                                                                                                }
+                                                                                            }
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
                                                                 }
                                                             }
                                                         }
@@ -2184,29 +2848,41 @@ try {
     $axisNames = @(
         "gamma", "var_spreads", "min_ticks", "cross_losses", "max_entry_probs", "max_entry_prices",
         "ll_thresholds", "ll_windows", "ll_cooldowns", "ll_directionals", "hedge_skews",
-        "cap_tier1", "t1_triggers", "entry_delays", "entry_cutoffs"
+        "cap_tier1", "t1_triggers", "entry_delays", "entry_cutoffs",
+        "fee_spread_floors", "hysteresis_tick_buffers",
+        "toxic_entry_spreads", "toxic_entry_usd_flows", "toxic_entry_flow_windows",
+        "admit_cancel_orders", "toxic_entry_flat_tols",
+        "leg1_max_notionals", "leg2_profit_cross_edges", "leg2_profit_cross_modes", "leg2_profit_cross_max_taus",
+        "bankrolls", "kelly_fractions"
     )
+    $kellyAxisBankrolls = @($parsedBankrolls | ForEach-Object { $_.Label })
+    $kellyAxisFracs = if ($showKelly) { $parsedKellyFracs } else { @("off") }
     $axisValues = @(
         $parsedGammas, $parsedVarSpreads, $parsedMinTicks, $parsedCrossLosses, $parsedMaxEntryProbs,
         $parsedMaxEntryPrices, $parsedLLThresholds, $parsedLLWindows, $parsedLLCooldowns,
         $parsedLLDirectionals, $parsedHedgeSkews, $parsedCapTier1, $parsedT1Triggers,
-        $parsedEntryDelays, $parsedEntryCutoffs
+        $parsedEntryDelays, $parsedEntryCutoffs,
+        $parsedFeeFloors, $parsedHysts,
+        $parsedToxicSpreads, $parsedToxicUsdFlows, $parsedToxicFlowWindows,
+        $parsedAdmitCancels, $parsedToxicFlatTols,
+        $parsedLeg1MaxNotionals, $parsedLeg2Edges, $parsedLeg2Modes, $parsedLeg2Taus,
+        $kellyAxisBankrolls, $kellyAxisFracs
     )
-    if ($showKelly) {
-        $axisNames += @("bankrolls", "kelly_fractions")
-        $axisValues += ,@($parsedBankrolls | ForEach-Object { $_.Label })
-        $axisValues += ,$parsedKellyFracs
-    }
     $axisMap = [ordered]@{}
     for ($ai = 0; $ai -lt $axisNames.Count; $ai++) {
         $axisMap[$axisNames[$ai]] = @($axisValues[$ai] | ForEach-Object { [string]$_ })
     }
     $manifest = [ordered]@{
-        base_size     = [int]$BaseSize
-        v_max         = [double]$VMax
-        queue_decay   = [string]$QueueDecay
-        capture_stems = @($captures | ForEach-Object { [string]$_.Stem })
-        axes          = $axisMap
+        base_size         = [int]$BaseSize
+        v_max             = [double]$VMax
+        queue_decay       = [string]$QueueDecay
+        sample_windows    = [int]$SampleWindows
+        sample_seed       = [int]$SampleSeed
+        sample_mode       = [string]$SampleMode
+        sample_split      = [string]$SampleSplit
+        defer_order_gates = [bool]$effectiveDeferOrderGates
+        capture_stems     = @($captures | ForEach-Object { [string]$_.Stem })
+        axes              = $axisMap
     }
     if ($showKelly) {
         $manifest["kelly_hard_cap"] = [uint64]$kellyHardCapVal
@@ -2220,6 +2896,10 @@ try {
             if ([int]$priorManifest.base_size -ne [int]$BaseSize) { $inputMismatch.Add(("- base_size: prior={0} now={1}" -f $priorManifest.base_size, $BaseSize)) }
             if ([Math]::Abs([double]$priorManifest.v_max - [double]$VMax) -gt 1e-9) { $inputMismatch.Add(("- v_max: prior={0} now={1}" -f $priorManifest.v_max, $VMax)) }
             if ([string]$priorManifest.queue_decay -ne [string]$QueueDecay) { $inputMismatch.Add(("- queue_decay: prior={0} now={1}" -f $priorManifest.queue_decay, $QueueDecay)) }
+            if ($null -ne $priorManifest.PSObject.Properties["sample_windows"] -and [int]$priorManifest.sample_windows -ne [int]$SampleWindows) { $inputMismatch.Add(("- sample_windows: prior={0} now={1}" -f $priorManifest.sample_windows, $SampleWindows)) }
+            if ($null -ne $priorManifest.PSObject.Properties["sample_seed"] -and [int]$priorManifest.sample_seed -ne [int]$SampleSeed) { $inputMismatch.Add(("- sample_seed: prior={0} now={1}" -f $priorManifest.sample_seed, $SampleSeed)) }
+            if ($null -ne $priorManifest.PSObject.Properties["sample_mode"] -and [string]$priorManifest.sample_mode -ne [string]$SampleMode) { $inputMismatch.Add(("- sample_mode: prior={0} now={1}" -f $priorManifest.sample_mode, $SampleMode)) }
+            if ($null -ne $priorManifest.PSObject.Properties["sample_split"] -and [string]$priorManifest.sample_split -ne [string]$SampleSplit) { $inputMismatch.Add(("- sample_split: prior={0} now={1}" -f $priorManifest.sample_split, $SampleSplit)) }
             if ((@($priorManifest.capture_stems) -join ",") -ne (@($manifest.capture_stems) -join ",")) {
                 $inputMismatch.Add(("- captures: prior={0} now={1}" -f (@($priorManifest.capture_stems) -join ","), (@($manifest.capture_stems) -join ",")))
             }
@@ -2382,40 +3062,7 @@ try {
                         $outLog = Join-Path $sweepDir "$($spec.Stem).log"
                     }
 
-                    $cliArgs = @(
-                        "lifecycle",
-                        "--source", "replay",
-                        "--input", $cap.Path,
-                        "--v-max", ([uint64]$VMax).ToString($inv),
-                        "--base-size", ([uint64]$BaseSize).ToString($inv),
-                        "--queue-decay", $QueueDecay,
-                        "--gamma", $spec.GammaStr,
-                        "--include-variance-spread", $spec.VarStr,
-                        "--min-spread-ticks", $spec.MinTicks.ToString($inv),
-                        "--max-combined-bid-micro", ([uint64]$MaxCombinedBidMicro).ToString($inv),
-                        "--lead-lag-threshold", $spec.LLThresh,
-                        "--lead-lag-window-ms", $spec.LLWin.ToString($inv),
-                        "--lead-lag-cooldown-ms", $spec.LLCd.ToString($inv),
-                        "--lead-lag-directional", $spec.LLDir,
-                        "--hedge-skew-mult", $spec.HedgeSkewStr,
-                        "--cap-tier1-hedge", $spec.CapT1,
-                        "--tier1-hedge-trigger-price", $spec.T1Trig,
-                        "--entry-open-delay-secs", $spec.EntryDelay.ToString($inv),
-                        "--entry-cutoff-secs", $spec.EntryCutoff,
-                        "--jsonl", $outJsonl,
-                        "--max-cross-tick-loss-micro", $spec.CrossLoss,
-                        "--max-entry-prob", $spec.EntryProb,
-                        "--max-entry-price", $spec.EntryPrice
-                    )
-                    if ($spec.Bankroll -ne "off") {
-                        $cliArgs += @(
-                            "--bankroll", $spec.Bankroll,
-                            "--kelly-fraction", $spec.KellyFracStr,
-                            "--kelly-hard-cap", $kellyHardCapVal.ToString($inv),
-                            "--kelly-slice-alpha", $kellySliceAlphaVal.ToString("R", $inv),
-                            "--kelly-state", $kellyStatePath
-                        )
-                    }
+                    $cliArgs = Build-SweepCliArgs -Spec $spec -CapturePath $cap.Path -OutJsonl $outJsonl -VMax $VMax -BaseSize $BaseSize -QueueDecay $QueueDecay -MaxCombinedBidMicro $MaxCombinedBidMicro -KellyHardCap $kellyHardCapVal -KellySliceAlpha $kellySliceAlphaVal -KellyStatePath $kellyStatePath -Culture $inv
 
                     Invoke-CaptureReplayProcess -BinPath $binPath -CliArgs $cliArgs -EnvOverrides $spec.EnvOverrides -OutLog $outLog -WorkingDirectory $repoRoot -Label ("{0}/{1}" -f $cap.Stem, $spec.Stem)
                     $parsedCap = Read-CaptureJsonlMetrics -OutJsonl $outJsonl -Cap $cap -CapIdx $capIdx -BaseSize $BaseSize -MaxCombinedBidMicro $MaxCombinedBidMicro -WinColW $winColW -TblSep $tblSep -Culture $inv
@@ -2517,40 +3164,7 @@ try {
                         $outLog = Join-Path $wSweepDir "$($spec.Stem).log"
                     }
 
-                    $cliArgs = @(
-                        "lifecycle",
-                        "--source", "replay",
-                        "--input", $cap.Path,
-                        "--v-max", $wVMax.ToString($wInv),
-                        "--base-size", $wBaseSize.ToString($wInv),
-                        "--queue-decay", $wQueueDecay,
-                        "--gamma", $spec.GammaStr,
-                        "--include-variance-spread", $spec.VarStr,
-                        "--min-spread-ticks", $spec.MinTicks.ToString($wInv),
-                        "--max-combined-bid-micro", $wMaxBidMicro.ToString($wInv),
-                        "--lead-lag-threshold", $spec.LLThresh,
-                        "--lead-lag-window-ms", $spec.LLWin.ToString($wInv),
-                        "--lead-lag-cooldown-ms", $spec.LLCd.ToString($wInv),
-                        "--lead-lag-directional", $spec.LLDir,
-                        "--hedge-skew-mult", $spec.HedgeSkewStr,
-                        "--cap-tier1-hedge", $spec.CapT1,
-                        "--tier1-hedge-trigger-price", $spec.T1Trig,
-                        "--entry-open-delay-secs", $spec.EntryDelay.ToString($wInv),
-                        "--entry-cutoff-secs", $spec.EntryCutoff,
-                        "--jsonl", $outJsonl,
-                        "--max-cross-tick-loss-micro", $spec.CrossLoss,
-                        "--max-entry-prob", $spec.EntryProb,
-                        "--max-entry-price", $spec.EntryPrice
-                    )
-                    if ($spec.Bankroll -ne "off") {
-                        $cliArgs += @(
-                            "--bankroll", $spec.Bankroll,
-                            "--kelly-fraction", $spec.KellyFracStr,
-                            "--kelly-hard-cap", $wKellyHardCap.ToString($wInv),
-                            "--kelly-slice-alpha", $wKellySliceAlpha.ToString("R", $wInv),
-                            "--kelly-state", $kellyStatePath
-                        )
-                    }
+                    $cliArgs = Build-SweepCliArgs -Spec $spec -CapturePath $cap.Path -OutJsonl $outJsonl -VMax $wVMax -BaseSize $wBaseSize -QueueDecay $wQueueDecay -MaxCombinedBidMicro $wMaxBidMicro -KellyHardCap $wKellyHardCap -KellySliceAlpha $wKellySliceAlpha -KellyStatePath $kellyStatePath -Culture $wInv
 
                     Invoke-CaptureReplayProcess -BinPath $wBinPath -CliArgs $cliArgs -EnvOverrides $spec.EnvOverrides -OutLog $outLog -WorkingDirectory $wRepoRoot -Label ("{0}/{1}" -f $cap.Stem, $spec.Stem)
                     $parsedCap = Read-CaptureJsonlMetrics -OutJsonl $outJsonl -Cap $cap -CapIdx $capIdx -BaseSize $wBaseSize -MaxCombinedBidMicro $wMaxBidMicro -WinColW $wWinColW -TblSep $tblSepLocal -Culture $wInv
@@ -2622,7 +3236,7 @@ try {
     # -----------------------------------------------------------------------
     # Phase 3b: G1-G6 survival-gate evaluation (dual 0% floor & 3% Tier-1 paths)
     # -----------------------------------------------------------------------
-    Update-SurvivalVerdicts -Sorted $sorted
+    Update-SurvivalVerdicts -Sorted $sorted -DeferOrderGates $effectiveDeferOrderGates -DeferredVerdict $deferredVerdictLabel
 
     $cfgIdWidth = [Math]::Max(6, ("#{0}/{1}" -f $totalRuns, $totalRuns).Length)
 
@@ -2649,6 +3263,17 @@ try {
         $paramCols.Add(@{ Name = "Bankroll"; Width = -14; Prop = "Bankroll";  Kind = "param" })
         $paramCols.Add(@{ Name = "Kelly c";  Width = 7;   Prop = "KellyFrac"; Kind = "param" })
     }
+    if ($showFeeFloor)    { $paramCols.Add(@{ Name = "Fee Floor";  Width = 9;  Prop = "FeeFloor"; Kind = "param" }) }
+    if ($showHyst)        { $paramCols.Add(@{ Name = "Hysteresis"; Width = 10; Prop = "Hyst";     Kind = "param" }) }
+    if ($showToxicSpread) { $paramCols.Add(@{ Name = "Toxic Spr";  Width = 9;  Prop = "ToxicSpr"; Kind = "param" }) }
+    if ($showToxicUsd)    { $paramCols.Add(@{ Name = "Toxic USD";  Width = 9;  Prop = "ToxicUsd"; Kind = "param" }) }
+    if ($showToxicWin)    { $paramCols.Add(@{ Name = "Toxic Win";  Width = 9;  Prop = "ToxicWin"; Kind = "param" }) }
+    if ($showAdmitCancel) { $paramCols.Add(@{ Name = "Admit Cxl";  Width = 9;  Prop = "AdmitCxl"; Kind = "param" }) }
+    if ($showToxicTol)    { $paramCols.Add(@{ Name = "Flat Tol";   Width = 8;  Prop = "ToxicTol"; Kind = "param" }) }
+    if ($showLeg1Cap)     { $paramCols.Add(@{ Name = "Leg1 Cap";   Width = 8;  Prop = "Leg1Cap";  Kind = "param" }) }
+    if ($showLeg2Edge)    { $paramCols.Add(@{ Name = "L2 Edge";    Width = 8;  Prop = "Leg2Edge"; Kind = "param" }) }
+    if ($showLeg2Mode)    { $paramCols.Add(@{ Name = "L2 Mode";    Width = 15; Prop = "Leg2Mode"; Kind = "param" }) }
+    if ($showLeg2Tau)     { $paramCols.Add(@{ Name = "L2 Tau";     Width = 7;  Prop = "Leg2Tau";  Kind = "param" }) }
 
     # --- Table B: Config Leaderboard (Logical Flow: Deployed -> Pairs -> Returned -> Win -> Gross ROI / P&L -> Fees -> Net @ 0% Rebate -> Rebate @ 3% -> Net @ 3% Rebate) ---
     $metricCols = [System.Collections.Generic.List[hashtable]]::new()
@@ -2808,6 +3433,11 @@ try {
     } else {
         $plainSummary.Add(("Input: {0}" -f $captures[0].Path))
     }
+    if ($SampleWindows -gt 0) {
+        $plainSummary.Add(("Sample   : Mode={0} | Split={1} ({2}w) | Seed={3} | Order gates G1-G4 DEFERRED" -f $SampleMode, $SampleSplit, $totalWindows, $SampleSeed))
+    } elseif ($effectiveDeferOrderGates) {
+        $plainSummary.Add("Sample   : Full set with order gates G1-G4 DEFERRED")
+    }
     $plainSummary.Add(("Output Dir: {0}" -f $sweepDir))
     $plainSummary.Add("=" * 100)
     $plainSummary.Add("")
@@ -2845,13 +3475,13 @@ try {
         $r = $sorted[$ri]
         $dragPlainText = if ([double]::IsNaN([double]$r.TailDragNum)) { "{0:F0}%" -f [double]$r.DragNum } else { "{0:F0}%/{1:F0}%" -f [double]$r.DragNum, [double]$r.TailDragNum }
         foreach ($tierSpec in @(
-            @{ Tag = "0%"; IS = $r.ISNum;  OOS = $r.OOSNum;  Ret = $r.RetainNum;  DD = $r.MaxDDNum;  Nbr = $r.NbrNum;  Ver = $r.Verdict  },
-            @{ Tag = "3%"; IS = $r.ISNum3; OOS = $r.OOSNum3; Ret = $r.RetainNum3; DD = $r.MaxDDNum3; Nbr = $r.NbrNum3; Ver = $r.Verdict3 }
+            @{ Tag = "0%"; IS = $r.ISNum;  OOS = $r.OOSNum;  Ret = $r.RetainNum;  DD = $r.MaxDDNum;  Nbr = $r.NbrNum;  G1 = $r.G1;   G2 = $r.G2;   G3 = $r.G3;   G4 = $r.G4;   Ver = $r.Verdict  },
+            @{ Tag = "3%"; IS = $r.ISNum3; OOS = $r.OOSNum3; Ret = $r.RetainNum3; DD = $r.MaxDDNum3; Nbr = $r.NbrNum3; G1 = $r.G1_3; G2 = $r.G2_3; G3 = $r.G3_3; G4 = $r.G4_3; Ver = $r.Verdict3 }
         )) {
-            $isS = if ([double]::IsNaN($tierSpec.IS)) { 'n/a'.PadLeft(10) } else { (Format-GateMoneyText -Value ([double]$tierSpec.IS) -Culture $inv).PadLeft(10) }
-            $oosS = if ([double]::IsNaN($tierSpec.OOS)) { 'n/a'.PadLeft(10) } else { (Format-GateMoneyText -Value ([double]$tierSpec.OOS) -Culture $inv).PadLeft(10) }
-            $retS = if ([double]::IsNaN($tierSpec.Ret) -or [double]::IsInfinity($tierSpec.Ret)) { 'n/a'.PadLeft(9) } else { (("{0:F0}%" -f $tierSpec.Ret).PadLeft(9)) }
-            $ddS = if ([double]::IsNaN($tierSpec.DD)) { 'n/a'.PadLeft(12) } else { (("{0:F0}%" -f $tierSpec.DD).PadLeft(12)) }
+            $isS = if ($tierSpec.G1 -eq "DEFERRED") { 'deferred'.PadLeft(10) } elseif ([double]::IsNaN($tierSpec.IS)) { 'n/a'.PadLeft(10) } else { (Format-GateMoneyText -Value ([double]$tierSpec.IS) -Culture $inv).PadLeft(10) }
+            $oosS = if ($tierSpec.G2 -eq "DEFERRED") { 'deferred'.PadLeft(10) } elseif ([double]::IsNaN($tierSpec.OOS)) { 'n/a'.PadLeft(10) } else { (Format-GateMoneyText -Value ([double]$tierSpec.OOS) -Culture $inv).PadLeft(10) }
+            $retS = if ($tierSpec.G3 -eq "DEFERRED") { 'deferred'.PadLeft(9) } elseif ([double]::IsNaN($tierSpec.Ret) -or [double]::IsInfinity($tierSpec.Ret)) { 'n/a'.PadLeft(9) } else { (("{0:F0}%" -f $tierSpec.Ret).PadLeft(9)) }
+            $ddS = if ($tierSpec.G4 -eq "DEFERRED") { 'deferred'.PadLeft(12) } elseif ([double]::IsNaN($tierSpec.DD)) { 'n/a'.PadLeft(12) } else { (("{0:F0}%" -f $tierSpec.DD).PadLeft(12)) }
             $dragS = $dragPlainText.PadLeft(11)
             $nbrS = if ([double]::IsNaN($tierSpec.Nbr)) { 'n/a'.PadLeft(9) } else { (("{0:F0}%" -f $tierSpec.Nbr).PadLeft(9)) }
             $plainSummary.Add(("  " + ($vFmt -f @(($ri + 1).ToString($inv).PadLeft(4), $tierSpec.Tag.PadLeft(5), $isS, $oosS, $retS, $ddS, $dragS, $nbrS, ([string]$tierSpec.Ver).PadLeft(10)))))
@@ -2864,6 +3494,105 @@ try {
     $plainSummary.Add(("  Verdicts: @0% {0}/{3} APPROVED | @3% {1}/{3} APPROVED | {2} UNDERPOWERED (<{4} windows) | FAIL(Gx) = first failed gate | NEEDS-OOS = re-run multi-capture | N/A = inputs incomplete" -f $approved0Count, $approved3Count, $underpoweredCount, $sorted.Count, $script:MinValidationWindows))
     # Write the leaderboard before printing, so an interrupted console dump still leaves the ranked artifact.
     $plainSummary | Set-Content -LiteralPath $summaryPath -Encoding utf8
+
+    # Write per-run JSON record and update the cumulative sweep coverage ledger.
+    $axisDefaultsMap = @{
+        "gamma"                      = $defaultGammaStr
+        "var_spreads"                = $defaultVarStr
+        "min_ticks"                  = $defaultMinTicksStr
+        "cross_losses"               = $defaultCrossLossStr
+        "max_entry_probs"            = $defaultEntryProbStr
+        "max_entry_prices"           = $defaultEntryPriceStr
+        "ll_thresholds"              = $defaultLLThreshStr
+        "ll_windows"                 = $defaultLLWinStr
+        "ll_cooldowns"               = $defaultLLCdStr
+        "ll_directionals"            = $defaultLLDirStr
+        "hedge_skews"                = $defaultHedgeSkewStr
+        "cap_tier1"                  = $defaultCapTier1Str
+        "t1_triggers"                = $defaultT1TrigStr
+        "entry_delays"               = $defaultEntryDelayStr
+        "entry_cutoffs"              = $defaultEntryCutoffStr
+        "fee_spread_floors"          = $defaultFeeFloorStr
+        "hysteresis_tick_buffers"    = $defaultHystStr
+        "toxic_entry_spreads"        = $defaultToxicSprStr
+        "toxic_entry_usd_flows"      = $defaultToxicUsdStr
+        "toxic_entry_flow_windows"   = $defaultToxicWinStr
+        "admit_cancel_orders"        = $defaultAdmitCxlStr
+        "toxic_entry_flat_tols"      = $defaultToxicTolStr
+        "leg1_max_notionals"         = $defaultLeg1CapStr
+        "leg2_profit_cross_edges"    = $defaultLeg2EdgeStr
+        "leg2_profit_cross_modes"    = $defaultLeg2ModeStr
+        "leg2_profit_cross_max_taus" = $defaultLeg2TauStr
+        "bankrolls"                  = "off"
+        "kelly_fractions"            = "off"
+    }
+    $sweptAxesRecord = [ordered]@{}
+    $fixedAxesRecord = [ordered]@{}
+    foreach ($an in $axisNames) {
+        $vals = @($axisMap[$an] | ForEach-Object { [string]$_ })
+        $defVal = [string]$axisDefaultsMap[$an]
+        if ($vals.Count -gt 1 -or ($vals.Count -eq 1 -and $vals[0] -ne $defVal)) {
+            $sweptAxesRecord[$an] = $vals
+        } else {
+            $fixedAxesRecord[$an] = $vals
+        }
+    }
+    $stageHint = if ($SampleWindows -gt 0 -and $SampleSplit -eq "holdback") { "stage2-holdback" }
+        elseif ($SampleWindows -gt 0) { "stage1-primary" }
+        elseif ($Quick) { "quick" }
+        elseif ($isMultiCapture) { "stage3-full-chrono" }
+        else { "single-capture" }
+    $topRow = if ($sorted.Count -gt 0) { $sorted[0] } else { $null }
+    $topResultObj = if ($null -ne $topRow) {
+        [ordered]@{
+            config_id     = [string]$topRow.ConfigId
+            net0_usd      = [Math]::Round([double]$topRow.NetPnLNum, 4)
+            roi0_pct      = if ([double]::IsNaN([double]$topRow.Net0PctNum)) { $null } else { [Math]::Round([double]$topRow.Net0PctNum * 100.0, 2) }
+            verdict       = [string]$topRow.Verdict
+            drag_pct      = if ([double]::IsNaN([double]$topRow.DragNum)) { $null } else { [Math]::Round([double]$topRow.DragNum, 2) }
+            tail_drag_pct = if ([double]::IsNaN([double]$topRow.TailDragNum)) { $null } else { [Math]::Round([double]$topRow.TailDragNum, 2) }
+        }
+    } else { $null }
+    $runRecordObj = [PSCustomObject]@{
+        schema_version = 1
+        run_id         = [System.IO.Path]::GetFileName($sweepDir)
+        completed_utc  = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", $inv)
+        sweep_dir      = $sweepDir
+        stage_hint     = $stageHint
+        windows        = [int]$totalWindows
+        captures       = [int]$captures.Count
+        configs_run    = [int]$sorted.Count
+        sample         = [ordered]@{
+            windows           = [int]$SampleWindows
+            seed              = [int]$SampleSeed
+            mode              = [string]$SampleMode
+            split             = [string]$SampleSplit
+            defer_order_gates = [bool]$effectiveDeferOrderGates
+        }
+        session        = [ordered]@{
+            v_max                   = [int]$VMax
+            base_size               = [int]$BaseSize
+            max_combined_bid_micro  = [uint64]$MaxCombinedBidMicro
+            queue_decay             = [string]$QueueDecay
+        }
+        swept_axes     = $sweptAxesRecord
+        fixed_axes     = $fixedAxesRecord
+        top_result     = $topResultObj
+    }
+    $runRecordPath = Join-Path $sweepDir "sweep-run-record.json"
+    ($runRecordObj | ConvertTo-Json -Depth 10) | Set-Content -LiteralPath $runRecordPath -Encoding utf8
+    $ledgerUpdatedMsg = $null
+    if (-not $NoLedger) {
+        $resolvedLedgerPath = if ([string]::IsNullOrWhiteSpace($LedgerPath)) {
+            Join-Path (Join-Path $logsRoot "sweeps") "sweep-ledger.json"
+        } elseif ([System.IO.Path]::IsPathRooted($LedgerPath)) {
+            $LedgerPath
+        } else {
+            Join-Path $origPwd $LedgerPath
+        }
+        $updatedLedger = Update-SweepLedger -LedgerPath $resolvedLedgerPath -RunRecord $runRecordObj -CatalogAxes $axisNames -AxisDefaults $axisDefaultsMap
+        $ledgerUpdatedMsg = "📒 Ledger updated: {0}/{1} axes tested -> {2}" -f $updatedLedger.coverage.tested_count, $updatedLedger.coverage.total_axes, $resolvedLedgerPath
+    }
 
     # Print Completion Banner to Console
     Write-Host ""
@@ -2915,10 +3644,10 @@ try {
         )) {
             $rkRaw = (($ri + 1).ToString($inv)).PadLeft(4)
             $tierCell = $tierSpec.Tag.PadLeft(5)
-            $isCell = Format-GateCell -RawText (Format-GateMoneyText -Value ([double]$tierSpec.IS) -Culture $inv) -Pass ($tierSpec.G1 -eq "PASS") -IsNA ($tierSpec.G1 -eq "N/A") -Width 10
-            $oosCell = Format-GateCell -RawText (Format-GateMoneyText -Value ([double]$tierSpec.OOS) -Culture $inv) -Pass ($tierSpec.G2 -eq "PASS") -IsNA ($tierSpec.G2 -eq "N/A") -Width 10
-            $retCell = Format-GateCell -RawText ("{0:F0}%" -f ([double]$tierSpec.Ret)) -Pass ($tierSpec.G3 -eq "PASS") -IsNA (($tierSpec.G3 -eq "N/A")) -Width 9
-            $ddCell = Format-GateCell -RawText ("{0:F0}%" -f ([double]$tierSpec.DD)) -Pass ($tierSpec.G4 -eq "PASS") -IsNA ($tierSpec.G4 -eq "N/A") -Width 12
+            $isCell = Format-GateCell -RawText (Format-GateMoneyText -Value ([double]$tierSpec.IS) -Culture $inv) -Pass ($tierSpec.G1 -eq "PASS") -IsNA ($tierSpec.G1 -eq "N/A") -Width 10 -IsDeferred ($tierSpec.G1 -eq "DEFERRED")
+            $oosCell = Format-GateCell -RawText (Format-GateMoneyText -Value ([double]$tierSpec.OOS) -Culture $inv) -Pass ($tierSpec.G2 -eq "PASS") -IsNA ($tierSpec.G2 -eq "N/A") -Width 10 -IsDeferred ($tierSpec.G2 -eq "DEFERRED")
+            $retCell = Format-GateCell -RawText ("{0:F0}%" -f ([double]$tierSpec.Ret)) -Pass ($tierSpec.G3 -eq "PASS") -IsNA (($tierSpec.G3 -eq "N/A")) -Width 9 -IsDeferred ($tierSpec.G3 -eq "DEFERRED")
+            $ddCell = Format-GateCell -RawText ("{0:F0}%" -f ([double]$tierSpec.DD)) -Pass ($tierSpec.G4 -eq "PASS") -IsNA ($tierSpec.G4 -eq "N/A") -Width 12 -IsDeferred ($tierSpec.G4 -eq "DEFERRED")
             $dragCell = Format-GateCell -RawText $dragConsoleText -Pass ($tierSpec.G5 -eq "PASS") -IsNA $false -Width 11
             $nbrCell = Format-GateCell -RawText ("{0:F0}%" -f ([double]$tierSpec.Nbr)) -Pass ($tierSpec.G6 -eq "PASS") -IsNA ($tierSpec.G6 -eq "N/A") -Width 9
             $verCell = Format-VerdictCell -Verdict ([string]$tierSpec.Ver) -Width 12
@@ -2927,6 +3656,9 @@ try {
     }
     Write-Host (Format-ColorText -Text ("  " + ($vFmt -f $vDashes)) -Code $AnsiGray)
     Write-Host ("  Verdicts: @0% {0}/{3} APPROVED  |  @3% {1}/{3} APPROVED  |  {2} UNDERPOWERED  |  FAIL(Gx) = first failed gate  |  NEEDS-OOS = re-run multi-capture" -f $approved0Count, $approved3Count, $underpoweredCount, $sorted.Count)
+    if (-not [string]::IsNullOrWhiteSpace($ledgerUpdatedMsg)) {
+        Write-Host (Format-ColorText -Text ("  " + $ledgerUpdatedMsg) -Code $AnsiCyan)
+    }
 
     Write-Host ""
 }

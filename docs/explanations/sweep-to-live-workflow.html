@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>מסלול הקידום המלא (9 שלבים): מ-sweep-params.ps1 עד Canary Live</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #12161f;
+    --panel2: #171c28;
+    --line: #232a3a;
+    --txt: #e8ecf4;
+    --mut: #9aa4b8;
+    --green: #34d399;
+    --red: #f87171;
+    --amber: #fbbf24;
+    --blue: #60a5fa;
+    --purple: #c084fc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--txt);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.65;
+    padding: 20px 16px 48px;
+  }
+  .wrap { max-width: 1220px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+  code, .num, .math, .mono {
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline-block;
+    font-family: Consolas, "Cascadia Code", monospace;
+    font-size: 0.9em;
+  }
+  code {
+    background: #1b2232;
+    border: 1px solid var(--line);
+    padding: 1px 6px;
+    border-radius: 5px;
+    color: var(--blue);
+  }
+  .up { color: var(--green); }
+  .dn { color: var(--red); }
+  .warn { color: var(--amber); }
+  .info { color: var(--blue); }
+  .purp { color: var(--purple); }
+  .mut { color: var(--mut); }
+
+  /* Header & Hero */
+  .hero {
+    background: linear-gradient(135deg, #12161f 0%, #151b29 100%);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 22px;
+  }
+  .hero-kicker {
+    font-size: 12px;
+    color: var(--blue);
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    margin-bottom: 6px;
+  }
+  .hero h1 {
+    font-size: clamp(20px, 3vw, 28px);
+    line-height: 1.3;
+    margin-bottom: 10px;
+  }
+  .one-liner {
+    background: var(--panel2);
+    border-right: 3px solid var(--green);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 15px;
+    margin-bottom: 16px;
+  }
+  .one-liner strong { color: var(--green); }
+  .stat-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .stat-chip {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .stat-chip .lbl { font-size: 12px; color: var(--mut); margin-bottom: 2px; }
+  .stat-chip b { font-size: 18px; display: block; }
+  .stat-chip .sub { font-size: 12px; color: var(--mut); margin-top: 2px; }
+
+  /* Section Card */
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+  }
+  .sec-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .sec-head .n {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgba(96, 165, 250, 0.16);
+    border: 1px solid rgba(96, 165, 250, 0.45);
+    color: var(--blue);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .sec-head h2 { font-size: 18px; font-weight: 700; }
+  .sec-sub { color: var(--mut); font-size: 13px; margin-bottom: 14px; }
+
+  /* Section 1: 9-Stage Pipeline */
+  .pipeline-rail {
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 7px;
+    margin-bottom: 14px;
+  }
+  .stage-node {
+    position: relative;
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 8px;
+    cursor: pointer;
+    text-align: right;
+    color: var(--txt);
+    transition: border-color 0.15s, transform 0.15s, background 0.15s;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .stage-node:hover { border-color: var(--blue); transform: translateY(-2px); }
+  .stage-node.active {
+    border-color: var(--blue);
+    background: #1b2334;
+    box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.35);
+  }
+  .stage-node.is-current { border-color: var(--amber); }
+  .stage-node.is-done { border-top: 3px solid var(--green); }
+  .stage-node.is-new { border-top: 3px solid var(--purple); }
+  .stage-node.is-locked { border-top: 3px solid var(--red); }
+  .stage-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .stage-idx {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--mut);
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .stage-pill {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 2px 5px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .pill-done { background: rgba(52, 211, 153, 0.14); color: var(--green); }
+  .pill-new  { background: rgba(192, 132, 252, 0.16); color: var(--purple); }
+  .pill-now  { background: rgba(251, 191, 36, 0.18); color: var(--amber); animation: pulse 2s infinite; }
+  .pill-wait { background: rgba(154, 164, 184, 0.14); color: var(--mut); }
+  .pill-lock { background: rgba(248, 113, 113, 0.16); color: var(--red); }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pill-now { animation: none; }
+    .stage-node { transition: none; }
+  }
+  .stage-title { font-size: 12.5px; font-weight: 700; line-height: 1.25; }
+  .stage-short { font-size: 11px; color: var(--mut); line-height: 1.3; }
+
+  .fail-routes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    background: rgba(248, 113, 113, 0.06);
+    border: 1px dashed rgba(248, 113, 113, 0.35);
+    border-radius: 10px;
+    font-size: 12.5px;
+    align-items: center;
+  }
+  .fail-badge {
+    background: rgba(248, 113, 113, 0.15);
+    color: var(--red);
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 11.5px;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .amber-badge {
+    background: rgba(251, 191, 36, 0.14);
+    color: var(--amber);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 11.5px;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .purp-badge {
+    background: rgba(192, 132, 252, 0.14);
+    color: var(--purple);
+    border: 1px solid rgba(192, 132, 252, 0.35);
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 11.5px;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  /* Stage Inspector */
+  .inspector {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .insp-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+  .insp-head h3 { font-size: 16px; color: var(--blue); }
+  .insp-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .insp-box {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 10px 12px;
+  }
+  .insp-box .k { font-size: 11.5px; color: var(--mut); font-weight: 700; margin-bottom: 4px; }
+  .insp-box .v { font-size: 13.5px; }
+
+  /* Section 2: Tournament Funnel & Grid Sizing */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 14px;
+  }
+  .funnel-steps { display: flex; flex-direction: column; gap: 8px; }
+  .funnel-step {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-right: 3px solid var(--blue);
+    border-radius: 9px;
+    padding: 10px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .funnel-step .f-title { font-weight: 700; font-size: 13.5px; }
+  .funnel-step .f-sub { font-size: 12px; color: var(--mut); }
+  .funnel-tag {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(96, 165, 250, 0.14);
+    color: var(--blue);
+    white-space: nowrap;
+  }
+  .limits-stack { display: flex; flex-direction: column; gap: 10px; }
+  .limit-box {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .limit-box.can { border-right: 3px solid var(--green); }
+  .limit-box.cant { border-right: 3px solid var(--purple); }
+  .limit-box h4 { font-size: 14px; margin-bottom: 6px; }
+
+  .sweet-table, .trace-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  .sweet-table th, .sweet-table td,
+  .trace-table th, .trace-table td {
+    border-bottom: 1px solid var(--line);
+    padding: 7px 8px;
+    text-align: right;
+    vertical-align: top;
+  }
+  .sweet-table th, .trace-table th { color: var(--mut); font-weight: 700; font-size: 11.5px; }
+  .beh-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .beh-chip {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .beh-chip .b-name { font-weight: 700; color: var(--blue); margin-bottom: 2px; }
+  .beh-chip .b-def { color: var(--mut); font-size: 11.5px; }
+
+  /* Section 3: Interactive Gate Simulator */
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .preset-btn {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    color: var(--txt);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .preset-btn:hover, .preset-btn.active {
+    border-color: var(--blue);
+    background: #1b2436;
+    color: var(--blue);
+  }
+  .sim-layout {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  .sliders {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .ctrl {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 9px 11px;
+  }
+  .ctrl-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 6px;
+    gap: 6px;
+  }
+  .ctrl-top .val { font-weight: 700; color: var(--blue); }
+  .ctrl input[type="range"] { width: 100%; accent-color: var(--blue); cursor: pointer; }
+  .toggle-row {
+    grid-column: span 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  .toggle-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .toggle-row input { accent-color: var(--green); width: 16px; height: 16px; cursor: pointer; }
+
+  .verdict-panel {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .verdict-banner {
+    padding: 12px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .verdict-banner.go { background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.45); }
+  .verdict-banner.nogo { background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.45); }
+  .verdict-banner.hold { background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.45); }
+  .gate-list { display: flex; flex-direction: column; gap: 6px; }
+  .gate-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    gap: 8px;
+  }
+  .g-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 5px;
+    direction: ltr;
+    unicode-bidi: isolate;
+    white-space: nowrap;
+  }
+  .g-pass { background: rgba(52, 211, 153, 0.16); color: var(--green); }
+  .g-fail { background: rgba(248, 113, 113, 0.16); color: var(--red); }
+  .g-warn { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+
+  /* Section 4: Data Firewall */
+  .firewall-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .zone {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .zone.z-burn { border-top: 3px solid var(--mut); }
+  .zone.z-pool { border-top: 3px solid var(--blue); }
+  .zone.z-oos { border-top: 3px solid var(--amber); }
+  .zone.z-seal { border-top: 3px solid var(--red); }
+  .zone h4 { font-size: 14px; }
+  .zone .z-meta { font-size: 12px; color: var(--mut); }
+  .zone .z-rule { font-size: 12.5px; }
+
+  @media (max-width: 1080px) {
+    .pipeline-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .two-col, .sim-layout, .firewall-grid { grid-template-columns: 1fr; }
+    .beh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    .pipeline-rail, .insp-grid, .sliders, .stat-strip, .beh-grid { grid-template-columns: 1fr; }
+    .toggle-row { grid-column: span 1; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HERO -->
+  <header class="hero">
+    <div class="hero-kicker">POLYMARKET-AS-RUST · מסלול קידום 9 שלבים (דף חלק)</div>
+    <h1>מ-<code>sweep-params.ps1</code> (Split A/B מרובד) עד <code>canary-live</code></h1>
+    <div class="one-liner">
+      <strong>הרעיון במשפט אחד:</strong>
+      טורניר הפרמטרים מסנן מהר על <span class="num">300w</span> מרובדים עם שערים תלויי-סדר מושהים (שלב 1), מאמת על <span class="num">469w</span> נפרדים לגמרי (שלב 2), ונועל כרונולוגיה מלאה על <span class="num">769w</span> (שלב 3) לפני שלבי המחקר, הלייטנסי וה-OOS.
+    </div>
+    <div class="stat-strip">
+      <div class="stat-chip">
+        <div class="lbl">אורך המסלול המעודכן</div>
+        <b class="info num">0 -> 8 (9 שלבים)</b>
+        <div class="sub">שלבים 1–3 מפרידים סינון מאישור</div>
+      </div>
+      <div class="stat-chip">
+        <div class="lbl">חלוקת טורניר ללא חפיפה</div>
+        <b class="purp num">300w Split A / 469w Split B</b>
+        <div class="sub"><span class="num">0%</span> חפיפה בין סבבי הכוונון לאימות</div>
+      </div>
+      <div class="stat-chip">
+        <div class="lbl">המועמד הקפוא של Track 1</div>
+        <b class="up"><code>arm0_control</code></b>
+        <div class="sub"><span class="num">+$86.38</span> ב-<span class="num">40ms</span></div>
+      </div>
+      <div class="stat-chip">
+        <div class="lbl">איפה Track 1 נמצא היום</div>
+        <b class="warn">שלב 6: <code>Dec 07+</code> OOS</b>
+        <div class="sub">נדרשים <span class="num">&gt;= 300w</span> ב-<span class="num">&gt;= 3</span> ימים חדשים</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION 1: 9-STAGE PIPELINE -->
+  <section class="card">
+    <div class="sec-head">
+      <span class="n">1</span>
+      <h2>מפת 9 השלבים המלאה (לחצו על שלב לפרטים)</h2>
+    </div>
+    <p class="sec-sub">
+      השלבים החדשים (1–3) מפרידים בין גילוי פרמטרים על תת-מדגם מוגרל לבין בדיקת <code>MaxDD</code> ו-<code>70/30</code> הכרונולוגית. שלב המחקר הישן זז לשלב 4.
+    </p>
+
+    <div class="pipeline-rail" id="pipelineRail" role="tablist" aria-label="שלבי הקידום"></div>
+
+    <div class="fail-routes">
+      <span class="mut">נתיבי עצירה וסטטוס:</span>
+      <span class="purp-badge">SCREENING / HOLDBACK</span>
+      <span>שערי סדר (<code>G1–G4</code>) מושהים (<code>DEFERRED</code>) בשלבים 1–2; מודדים תוחלת נטו, <code>Drag</code> ופלטו.</span>
+      <span class="fail-badge">NO_GO</span>
+      <span>נכשל בניסוי או בשער — נסגר סופית.</span>
+      <span class="amber-badge">UNDETERMINED</span>
+      <span>רווח סמך <span class="num">CI95</span> חוצה <span class="num">0</span> — חסרים ימי <span class="num">UTC</span> חדשים.</span>
+    </div>
+
+    <div class="inspector" id="stageInspector" aria-live="polite"></div>
+  </section>
+
+  <!-- SECTION 2: TOURNAMENT FUNNEL + GRID SWEET SPOT + BEHAVIORS -->
+  <section class="card">
+    <div class="sec-head">
+      <span class="n">2</span>
+      <h2>טורניר הפרמטרים (שלבים 1–3) ונקודת האיזון לגודל רשת</h2>
+    </div>
+    <p class="sec-sub">
+      כל מנגנון שנבנה בריפו חשוף עכשיו כפרמטר דף-חלק ב-<code>sweep-params.ps1</code> (ומאוזכר ב-<code>DEFAULTS.json</code> ככבוי עד שיוכח).
+    </p>
+    <div class="two-col">
+      <div class="funnel-steps">
+        <div class="funnel-step">
+          <div>
+            <div class="f-title">שלב 1 — סינון מהיר על Split A (<span class="num">300w</span> מרובד)</div>
+            <div class="f-sub">דגימה מרובדת לפי יום עם <code>-SampleWindows 300 -SampleSeed 42 -SampleSplit primary</code>, מסודרת כרונולוגית. <code>G1–G4</code> מושהים; מקדמים רק אם יש פלטו יציב ויתרון ברור מעל רעש (<span class="num">&gt;= +$0.03/w</span>).</div>
+          </div>
+          <span class="funnel-tag">SCREENING</span>
+        </div>
+        <div class="funnel-step">
+          <div>
+            <div class="f-title">שלב 2 — אימות מנותק על Split B (<span class="num">469w</span>, <span class="num">0%</span> חפיפה)</div>
+            <div class="f-sub">מריצים רק את <span class="num">2–4</span> הפיינליסטים עם אותו Seed ו-<code>-SampleSplit holdback</code>. בודקים ש-Net0, ROI ו-<code>G5</code> מחזיקים על חלונות שהטורניר לא ראה.</div>
+          </div>
+          <span class="funnel-tag">HOLDBACK</span>
+        </div>
+        <div class="funnel-step">
+          <div>
+            <div class="f-title">שלב 3 — אישור כרונולוגי מלא (<span class="num">769w</span> ברצף)</div>
+            <div class="f-sub">מריצים על כל <span class="num">769</span> החלונות ברצף האמיתי עם <code>score_sweep.py</code>. כאן מופעלים מחדש <code>MaxDD (G4)</code>, <code>70/30 (G1–G3)</code> ומרכז הפלטו.</div>
+          </div>
+          <span class="funnel-tag">FULL 769w</span>
+        </div>
+      </div>
+
+      <div class="limits-stack">
+        <div class="limit-box can">
+          <h4 class="up">גודל רשת מומלץ (Sweet Spot) לסבב ב-Split A (<span class="num">300w</span>)</h4>
+          <table class="sweet-table">
+            <thead>
+              <tr><th>סוג סריקה</th><th>גודל רשת</th><th>זמן (<span class="num">-Workers 8</span>)</th><th>שימוש מומלץ</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>סריקת ציר 1D</td><td class="num">4–7</td><td class="num">~1–2 min</td><td>פרמטר בודד (כמו <code>gamma</code> או <code>toxic_spread</code>)</td></tr>
+              <tr><td>רשת 2D מצומדת</td><td class="num">3x3 -> 5x4 (9–20)</td><td class="num">~2–5 min</td><td><strong>נקודת האיזון:</strong> צירים תלויים (<code>price x cutoff</code>)</td></tr>
+              <tr><td>גג מומלץ לסבב</td><td class="num">&lt;= 25–30</td><td class="num">~6–8 min</td><td>מעל 30 עולה הסיכון ל-Winner's Curse ב-300w</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="limit-box cant">
+          <h4 class="purp">כללים לשמירה על טוהר הטורניר</h4>
+          <p style="font-size:12.5px;">
+            כל הקונפיגים בסבב רצים על אותו סט חלונות (אותו <code>-SampleSeed</code>). אם פרמטר משנה רווח בפחות מ-<span class="num">$0.03/w</span> (<span class="num">~$9</span> על <span class="num">300w</span>), משאירים את ברירת המחדל כדי לא ללכוד רעש.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="beh-grid">
+      <div class="beh-chip"><div class="b-name"><code>admit_cancel_orders</code></div><div class="b-def">ברירת מחדל: <code>false</code> (כבוי). בסוויפ: <code>-AdmitCancelOrders false,true</code></div></div>
+      <div class="beh-chip"><div class="b-name"><code>toxic_entry_spread_micro</code></div><div class="b-def">ברירת מחדל: <code>null</code> (off). בסוויפ: <code>-ToxicEntrySpreads off,30000</code></div></div>
+      <div class="beh-chip"><div class="b-name"><code>toxic_entry_usd_flow_micro</code></div><div class="b-def">ברירת מחדל: <code>null</code> (off). בסוויפ: <code>-ToxicEntryUsdFlows</code></div></div>
+      <div class="beh-chip"><div class="b-name"><code>toxic_entry_flow_window_ms</code></div><div class="b-def">ברירת מחדל: <code>5000</code>. בסוויפ: <code>-ToxicEntryFlowWindows</code></div></div>
+      <div class="beh-chip"><div class="b-name"><code>toxic_entry_flat_tol_micro</code></div><div class="b-def">ברירת מחדל: <code>0</code>. בסוויפ: <code>-ToxicEntryFlatTols</code></div></div>
+      <div class="beh-chip"><div class="b-name"><code>leg1_max_notional_micro</code></div><div class="b-def">ברירת מחדל: <code>null</code> (off). בסוויפ: <code>-Leg1MaxNotionals</code></div></div>
+      <div class="beh-chip"><div class="b-name"><code>leg2_profit_cross_min_edge_micro</code></div><div class="b-def">ברירת מחדל: <code>null</code> (off). בסוויפ: <code>-Leg2ProfitCrossEdges</code></div></div>
+      <div class="beh-chip"><div class="b-name"><code>leg2_profit_cross_mode / max_tau</code></div><div class="b-def">ברירת מחדל: <code>on-crosses-book / null</code>. בסוויפ: <code>-Leg2ProfitCrossModes / MaxTaus</code></div></div>
+      <div class="beh-chip"><div class="b-name"><code>fee_spread_floor / hysteresis</code></div><div class="b-def">ברירת מחדל: <code>false / 0.25</code>. בסוויפ: <code>-FeeSpreadFloors / -HysteresisTickBuffers</code></div></div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: INTERACTIVE PROMOTION GATE SIMULATOR -->
+  <section class="card">
+    <div class="sec-head">
+      <span class="n">3</span>
+      <h2>סימולטור שערי הקידום (שלבים 1–8): מה עוצר מועמד מלהגיע ל-<code>canary-live</code></h2>
+    </div>
+    <p class="sec-sub">
+      הזיזו את המחוונים או בחרו מצב מוכן כדי לראות איזה שלב משהה שערים ואיזה שער בולם קידום לייב.
+    </p>
+
+    <div class="presets" id="presetBar">
+      <button type="button" class="preset-btn active" data-preset="splitA">שלב 1: Split A (300w סינון)</button>
+      <button type="button" class="preset-btn" data-preset="splitB">שלב 2: Split B (469w נפרד)</button>
+      <button type="button" class="preset-btn" data-preset="arm0_today">שלב 6: arm0_control (769w היום)</button>
+      <button type="button" class="preset-btn" data-preset="mep045">mep_045 (NO_GO)</button>
+      <button type="button" class="preset-btn" data-preset="crowned">שלב 8: זוכה מוכן ל-Canary Live</button>
+    </div>
+
+    <div class="sim-layout">
+      <div class="sliders">
+        <div class="ctrl">
+          <label class="ctrl-top" for="sWindows"><span>חלונות בבדיקה</span><span class="val num" id="vWindows"></span></label>
+          <input id="sWindows" type="range" min="100" max="800" step="1" value="300" />
+        </div>
+        <div class="ctrl">
+          <label class="ctrl-top" for="sNet"><span>Net PnL ב-<code>40ms</code> (<span class="num">0% reb</span>)</span><span class="val num" id="vNet"></span></label>
+          <input id="sNet" type="range" min="-40" max="150" step="1" value="38" />
+        </div>
+        <div class="ctrl">
+          <label class="ctrl-top" for="sRetain100"><span>שימור רווח ב-<code>100ms</code></span><span class="val num" id="vRetain100"></span></label>
+          <input id="sRetain100" type="range" min="0" max="100" step="1" value="75" />
+        </div>
+        <div class="ctrl">
+          <label class="ctrl-top" for="sCiLow"><span>תחתית <code>Day CI95</code> (<span class="num">$/w</span>)</span><span class="val num" id="vCiLow"></span></label>
+          <input id="sCiLow" type="range" min="-0.10" max="0.15" step="0.001" value="0.015" />
+        </div>
+        <div class="ctrl">
+          <label class="ctrl-top" for="sMaxDD"><span>משיכת שיא <code>MaxDD %</code></span><span class="val num" id="vMaxDD"></span></label>
+          <input id="sMaxDD" type="range" min="5" max="45" step="1" value="18" />
+        </div>
+        <div class="ctrl">
+          <label class="ctrl-top" for="sWorstWin"><span>החלון הגרוע ביותר (<span class="num">$</span>)</span><span class="val num" id="vWorstWin"></span></label>
+          <input id="sWorstWin" type="range" min="-20" max="-2" step="0.01" value="-9.20" />
+        </div>
+        <div class="ctrl">
+          <label class="ctrl-top" for="sWireMs"><span>לייטנסי מדיד ל-CLOB (<span class="num">ms</span>)</span><span class="val num" id="vWireMs"></span></label>
+          <input id="sWireMs" type="range" min="20" max="260" step="5" value="40" />
+        </div>
+        <div class="ctrl">
+          <label class="ctrl-top" for="sDays"><span>ימי <code>UTC</code> חדשים ב-OOS</span><span class="val num" id="vDays"></span></label>
+          <input id="sDays" type="range" min="0" max="10" step="1" value="0" />
+        </div>
+        <div class="toggle-row">
+          <label><input id="cDefer" type="checkbox" checked /> מצב דגימה (שערי סדר <code>G1–G4</code> מושהים)</label>
+          <label><input id="cChrono769" type="checkbox" /> עבר אישור כרונולוגי (<code>&gt;= 400w</code> / <code>769w</code>)</label>
+          <label><input id="cHygiene" type="checkbox" /> <code>0</code> תקלות שטיחה ו-<code>0</code> הפרשי התאמה</label>
+          <label><input id="cTier2" type="checkbox" /> עבר <code>live-readiness tier 2</code></label>
+          <label><input id="cSignOff" type="checkbox" /> אישור מפעיל ל-<code>canary-live</code></label>
+        </div>
+      </div>
+
+      <div class="verdict-panel" id="verdictPanel"></div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: DATA FIREWALL -->
+  <section class="card">
+    <div class="sec-head">
+      <span class="n">4</span>
+      <h2>חומת האש של הדאטה: איזה מאגר מותר בכל שלב</h2>
+    </div>
+    <p class="sec-sub">
+      הפרדת הדאטה מונעת התאמת-יתר. טורניר <span class="num">300w / 469w</span> פועל בתוך המאגר הנקי, בעוד הכתרה לייב מחייבת OOS חיצוני חדש.
+    </p>
+    <div class="firewall-grid">
+      <div class="zone z-burn">
+        <h4><code>Dev-21</code> (שרוף)</h4>
+        <div class="z-meta"><span class="num">21</span> הקלטות · <span class="num">241w</span></div>
+        <div class="z-rule">בדיקות רגרסיה וניסויי אבלציה ממוקדים בשלב 4.</div>
+      </div>
+      <div class="zone z-pool">
+        <h4><code>data/pristine/</code> (<span class="num">300w + 469w</span>)</h4>
+        <div class="z-meta"><span class="num">769w</span> · <span class="num">9</span> ימי UTC (<span class="num">Nov 28 – Dec 06</span>)</div>
+        <div class="z-rule">מאגר הטורניר לשלבים 1–3 ולבדיקת <code>Twin 2</code> בשלב 5. מחולק ל-<code>primary</code> (<span class="num">300w</span>) ו-<code>holdback</code> (<span class="num">469w</span>) ללא חפיפה.</div>
+      </div>
+      <div class="zone z-oos">
+        <h4><code>Dec 07+</code> OOS נקי (שלב 6)</h4>
+        <div class="z-meta">נדרש: <span class="num">&gt;= 300w</span> · <span class="num">&gt;= 3</span> ימי UTC</div>
+        <div class="z-rule">המבחן הפתוח הבא. מריצים עליו <strong>פעם אחת</strong> את המועמד הקפוא, בלי שום שינוי פרמטרים.</div>
+      </div>
+      <div class="zone z-seal">
+        <h4><code>data/holdout-sealed/</code> (חתום)</h4>
+        <div class="z-meta">הקלטות <span class="num">#22, #24–#26</span></div>
+        <div class="z-rule">נעול הרמטית. אסור לפתוח, להריץ או לחשב Hash בלי מניפסט פתיחה פורמלי.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: REAL JOURNEY TRACE -->
+  <section class="card">
+    <div class="sec-head">
+      <span class="n">5</span>
+      <h2>המסע של Track 1 והמסלול החדש מהסוויפ קדימה</h2>
+    </div>
+    <table class="trace-table">
+      <thead>
+        <tr>
+          <th>שלב</th>
+          <th>מה קורה בשלב</th>
+          <th>דוגמה מהריפו (Track 1 / חדש)</th>
+          <th>סטטוס</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. טורניר Split A (<span class="num">300w</span>)</strong></td>
+          <td>סינון מהיר ברשתות 1D / 2D עם שערים תלויי-סדר מושהים</td>
+          <td>סוויפ דף-חלק כולל <code>admit_cancel_orders</code>, <code>fee_spread_floor</code>, <code>hysteresis</code></td>
+          <td><span class="purp">שלב חדש — מוכן להרצה</span></td>
+        </tr>
+        <tr>
+          <td><strong>2. אימות Split B (<span class="num">469w</span>)</strong></td>
+          <td>בדיקת <span class="num">2–4</span> פיינליסטים על חצי משלים (<span class="num">0%</span> חפיפה)</td>
+          <td>מוודא שהיתרון אינו מזל של בחירת חלונות</td>
+          <td><span class="purp">שלב חדש — מוכן להרצה</span></td>
+        </tr>
+        <tr>
+          <td><strong>3. אישור כרונולוגי (<span class="num">769w</span>)</strong></td>
+          <td>הרצה לא-מוגרלת: <code>MaxDD</code>, <code>70/30</code>, <code>score_sweep.py</code></td>
+          <td><code>Config #6/9</code> (<span class="num">$0.65 / 120s</span>) נבחר בעבר על <span class="num">226w</span></td>
+          <td><span class="purp">שלב חדש — מחבר לשלב 4</span></td>
+        </tr>
+        <tr>
+          <td><strong>4. מחקר ואבלציה</strong></td>
+          <td>שינוי מנגנון אחד מול control arm</td>
+          <td><code>arm0_control</code> שרד; <span class="num">15+</span> זרועות נסגרו כ-<code>NO_GO</code></td>
+          <td><span class="up">הושלם עבור Track 1</span></td>
+        </tr>
+        <tr>
+          <td><strong>5. <code>Twin 2</code> Latency</strong></td>
+          <td>הקפאה ובדיקת <span class="num">40 / 100 / 250 ms</span></td>
+          <td><code>arm0_control</code> שמר <span class="num">75%</span> (<span class="num">+$64.77</span>) ב-<span class="num">100ms</span></td>
+          <td><span class="up">הושלם עבור Track 1</span></td>
+        </tr>
+        <tr>
+          <td><strong>6. OOS חתום מראש</strong></td>
+          <td>הרצה חד-פעמית על <span class="num">&gt;= 300w</span> ב-<span class="num">Dec 07+</span></td>
+          <td>רשום ב-<code>track1-dec07-oos-prereg.md</code></td>
+          <td><span class="warn">השלב הנוכחי של Track 1</span></td>
+        </tr>
+        <tr>
+          <td><strong>7–8. Live Tier 2 &amp; 3</strong></td>
+          <td><code>live paper + dry-run</code> -> אישור מפעיל -> <code>canary-live</code></td>
+          <td>נעול בקוד ב-<code>exec_cmd.rs</code> עד אישור שלב 6</td>
+          <td><span class="dn">חסום בקוד</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+</div>
+
+<script>
+(function() {
+  const STAGES = [
+    {
+      id: 0,
+      badge: "תשתית",
+      pillCls: "pill-done",
+      cardCls: "is-done",
+      title: "קוד ודאטה נקי",
+      short: "בדיקות + 769w תקינים",
+      goal: "מוודאים שאין הצצה לעתיד (lookahead), שהתור השמרני פעיל, ושכל חלון ב-data/pristine/ עבר שער איכות.",
+      commands: "cargo test --workspace; python scripts/data_guard.py --verify-pristine",
+      dataset: "data/pristine/ (769w). data/holdout-sealed/ נשאר נעול.",
+      gate: "0 כשלונות טסטים, 0 הפרשי התאמה.",
+      history: "תמיד רץ לפני תחילת טורניר פרמטרים."
+    },
+    {
+      id: 1,
+      badge: "חדש",
+      pillCls: "pill-new",
+      cardCls: "is-new",
+      title: "טורניר Split A",
+      short: "300w מרובד · שערי סדר מושהים",
+      goal: "מריצים סריקות דף-חלק (1D או 2D בגודל 3x3–5x4) על 300 חלונות מרובדים ומחפשים פלטו חזק מעל רעש.",
+      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -SampleWindows 300 -SampleSeed 42 -SampleSplit primary -Workers 8 (חלונות forward קפואים מושמטים כברירת מחדל לפי PROJECT_STATE.md)",
+      dataset: "Split A: 300w מתוך data/pristine/ ללא חלונות forward קפואים (מסודרים כרונולוגית לפני הרצה).",
+      gate: "G1–G4 מושהים (DEFERRED). מודדים Net0/w, ROI, G5 (Drag) ופלטו (>= +$0.03/w לשינוי ברירת מחדל).",
+      history: "חוסך פי ~2.6 זמן; חושף גם את admit_cancel_orders ושאר מנגנוני הריפו."
+    },
+    {
+      id: 2,
+      badge: "חדש",
+      pillCls: "pill-new",
+      cardCls: "is-new",
+      title: "אימות Split B",
+      short: "469w נפרדים (0% חפיפה)",
+      goal: "לוקחים רק את 2–4 הפיינליסטים ומריצים אותם על החלונות המשלימים שהטורניר לא ראה.",
+      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -SampleWindows 300 -SampleSeed 42 -SampleSplit holdback -Workers 8",
+      dataset: "Split B: משלים ללא חפיפה עם Split A (ללא חלונות forward קפואים כברירת מחדל).",
+      gate: "Verdict = HOLDBACK (G1–G4 מושהים). הפיינליסט חייב לשמור על תוחלת חיובית ועל G5.",
+      history: "מונע קידום של Winner's Curse משלב 1."
+    },
+    {
+      id: 3,
+      badge: "חדש",
+      pillCls: "pill-new",
+      cardCls: "is-new",
+      title: "אישור 769w כרונולוגי",
+      short: "MaxDD + 70/30 + score_sweep",
+      goal: "מאחדים את כל החלונות הזמינים בסדר הכרונולוגי האמיתי כדי לבדוק שערים תלויי-סדר ודירוג מלא.",
+      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -Workers 8; python scripts/score_sweep.py <sweep_dir>",
+      dataset: "כלל החלונות המאושרים ב-data/pristine/ בסדר כרונולוגי (הוספת -IncludeForwardCampaign דורשת אישור ייעודי ב-PROJECT_STATE.md).",
+      gate: "G1–G6 מלאים, MaxDD <= 25%, 70/30 Retention >= 50%, בחירת מרכז פלטו.",
+      history: "כאן נקבע המועמד המאושר לעבור לשלב המחקר (לשעבר שלב 2)."
+    },
+    {
+      id: 4,
+      badge: "הושלם (T1)",
+      pillCls: "pill-done",
+      cardCls: "is-done",
+      title: "מחקר ואבלציה",
+      short: "שינוי אחד מול control arm",
+      goal: "בודקים היפותזות מנגנון (שער כניסה, תקרת הון, גידור) שינוי-אחד-בכל-פעם מול המנצח משלב 3.",
+      commands: "python scripts/run_entry_selection_replay.py / run_dust_and_cap_ablation.py",
+      dataset: "Dev-21 או פיצול חתום ב-prereg.",
+      gate: "חייב לנצח את control arm בלי לאבד מעל 5% מרווחי המיזוג.",
+      history: "מכאן שרד arm0_control. מעל 15 זרועות נסגרו כ-NO_GO."
+    },
+    {
+      id: 5,
+      badge: "הושלם (T1)",
+      pillCls: "pill-done",
+      cardCls: "is-done",
+      title: "הקפאה + Twin 2",
+      short: "בדיקת 40ms / 100ms / 250ms",
+      goal: "מקפיאים מועמד יחיד (אסור לשנות פרמטרים) ומוודאים שהיתרון שורד השהיית רשת מציאותית.",
+      commands: "poly-as lifecycle --source replay --input <capture.jsonl> --latency-ms 100 (עם ערכי DEFAULTS.json)",
+      dataset: "כל 769w הנקיים בהרצה זהה.",
+      gate: "רווח חיובי ב-<= 100ms ושימור >= 50% מרווח 40ms.",
+      history: "arm0_control שמר 75% (+$64.77) ב-100ms ונפל ל--$20.67 ב-250ms."
+    },
+    {
+      id: 6,
+      badge: "אנחנו כאן (T1)",
+      pillCls: "pill-now",
+      cardCls: "is-current",
+      title: "OOS חתום מראש",
+      short: "Protocol stage 2 (Dec 07+)",
+      goal: "הרצה חד-פעמית על דאטה חדש שלא נגעו בו מעולם, לפי חוזה שנחתם לפני ההקלטה.",
+      commands: "python scripts/exp_paired_replay.py paired-replay --experiment-id <id> --capture <path> --stream-output; python scripts/exp_window_verdict.py --windows <n> --campaign-dir <dir>",
+      dataset: ">= 300w נקיים וחדשים על >= 3 ימי UTC חדשים.",
+      gate: "Net > $0, Day CI95 lower > $0, שימור 100ms > 50%, WorstWin >= -$12.50, MaxDD < 25%.",
+      history: "שלב צוואר הבקבוק של Track 1 כרגע (שולי זנב של $0.11 בלבד)."
+    },
+    {
+      id: 7,
+      badge: "ממתין",
+      pillCls: "pill-wait",
+      cardCls: "is-wait",
+      title: "Live-readiness tier 2",
+      short: "Live Paper + Dry-Run",
+      goal: "אימות מלא של WebSocket, חתימות EIP-712, L2 HMAC ומכונת המצבים ללא שליחת פקודות לשוק.",
+      commands: "poly-as lifecycle --source live; poly-as exec --mode dry-run",
+      dataset: "פיד חי בזמן אמת.",
+      gate: "לייטנסי מדיד <= 100ms ל-CLOB, 0 כשלי חתימה או התאמה.",
+      history: "מסלול האימות הקדם-חי היחיד מאז הסרת Amoy ב-PR #157."
+    },
+    {
+      id: 8,
+      badge: "חסום בקוד",
+      pillCls: "pill-lock",
+      cardCls: "is-locked",
+      title: "אישור + Canary Live",
+      short: "Live-readiness tier 3 (<= $25)",
+      goal: "עדכון DEFAULTS.json לכל הצרכנים, פתיחת הנעילה בקוד, והפעלה בתקרת <= $25.",
+      commands: "poly-as exec --mode canary-live (דורש שחרור נעילה ב-crates/cli/src/exec_cmd.rs)",
+      dataset: "שוק Polymarket אמיתי.",
+      gate: "עמידה מלאה בשלבים 6–7 + אישור אנושי מפורש.",
+      history: "נעול בקוד ב-exec_cmd.rs."
+    }
+  ];
+
+  const rail = document.getElementById("pipelineRail");
+  const inspector = document.getElementById("stageInspector");
+  let activeStage = 1;
+
+  function renderPipeline(restoreFocusId) {
+    rail.innerHTML = "";
+    STAGES.forEach(s => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.stageId = String(s.id);
+      btn.className = "stage-node " + s.cardCls + (s.id === activeStage ? " active" : "");
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", s.id === activeStage ? "true" : "false");
+      btn.innerHTML = `
+        <div class="stage-top">
+          <span class="stage-idx">Stage ${s.id}</span>
+          <span class="stage-pill ${s.pillCls}">${s.badge}</span>
+        </div>
+        <div class="stage-title">${s.title}</div>
+        <div class="stage-short">${s.short}</div>
+      `;
+      btn.addEventListener("click", () => {
+        activeStage = s.id;
+        renderPipeline(s.id);
+        renderInspector();
+      });
+      rail.appendChild(btn);
+    });
+    if (restoreFocusId !== undefined) {
+      const activeBtn = rail.querySelector(`button[data-stage-id="${restoreFocusId}"]`);
+      if (activeBtn) activeBtn.focus();
+    }
+  }
+
+  function renderInspector() {
+    const s = STAGES.find(x => x.id === activeStage);
+    inspector.innerHTML = `
+      <div class="insp-head">
+        <h3>שלב ${s.id}: ${s.title}</h3>
+        <span class="stage-pill ${s.pillCls}">${s.badge}</span>
+      </div>
+      <div class="insp-grid">
+        <div class="insp-box"><div class="k">מטרה</div><div class="v">${s.goal}</div></div>
+        <div class="insp-box"><div class="k">דאטה מותר</div><div class="v">${s.dataset}</div></div>
+        <div class="insp-box"><div class="k">תנאי מעבר (Gate)</div><div class="v">${s.gate}</div></div>
+        <div class="insp-box"><div class="k">פקודה / כלי בריפו</div><div class="v"><code>${s.commands}</code></div></div>
+      </div>
+      <div class="insp-box" style="margin-top:10px;">
+        <div class="k">משמעות מעשית</div>
+        <div class="v">${s.history}</div>
+      </div>
+    `;
+  }
+
+  renderPipeline();
+  renderInspector();
+
+  const PRESETS = {
+    splitA:     { w: 300, net: 38, r100: 75, ci: 0.015, dd: 18, worst: -9.20,  wire: 40, days: 0, defer: true,  chrono769: false, hygiene: true,  t2: false, sign: false },
+    splitB:     { w: 469, net: 54, r100: 75, ci: 0.020, dd: 20, worst: -10.50, wire: 40, days: 0, defer: true,  chrono769: false, hygiene: true,  t2: false, sign: false },
+    arm0_today: { w: 769, net: 86, r100: 75, ci: 0.022, dd: 27, worst: -12.39, wire: 40, days: 0, defer: false, chrono769: true,  hygiene: true,  t2: false, sign: false },
+    mep045:     { w: 733, net: -10, r100: 20, ci: -0.050, dd: 32, worst: -12.50, wire: 40, days: 3, defer: false, chrono769: true,  hygiene: false, t2: false, sign: false },
+    crowned:    { w: 320, net: 68, r100: 72, ci: 0.035, dd: 18, worst: -8.85,  wire: 45, days: 5, defer: false, chrono769: true,  hygiene: true,  t2: true,  sign: true }
+  };
+
+  const el = id => document.getElementById(id);
+  const controls = ["sWindows","sNet","sRetain100","sCiLow","sMaxDD","sWorstWin","sWireMs","sDays","cDefer","cChrono769","cHygiene","cTier2","cSignOff"];
+
+  function updateSim() {
+    const w = +el("sWindows").value;
+    const net = +el("sNet").value;
+    const r100 = +el("sRetain100").value;
+    const ci = +el("sCiLow").value;
+    const dd = +el("sMaxDD").value;
+    const worst = +el("sWorstWin").value;
+    const wire = +el("sWireMs").value;
+    const days = +el("sDays").value;
+    const defer = el("cDefer").checked;
+    const chrono769 = el("cChrono769").checked;
+    const hygiene = el("cHygiene").checked;
+    const t2 = el("cTier2").checked;
+    const sign = el("cSignOff").checked;
+
+    el("vWindows").textContent = w + "w";
+    el("vNet").textContent = (net >= 0 ? "+$" : "-$") + Math.abs(net);
+    el("vRetain100").textContent = r100 + "%";
+    el("vCiLow").textContent = (ci >= 0 ? "+$" : "-$") + Math.abs(ci).toFixed(3) + "/w";
+    el("vMaxDD").textContent = dd + "%";
+    el("vWorstWin").textContent = "-$" + Math.abs(worst).toFixed(2);
+    el("vWireMs").textContent = wire + "ms";
+    el("vDays").textContent = days + "d";
+
+    const gates = [
+      {
+        name: "שלבים 1–3 — בדיקת תור שמרני ו-Filter 4",
+        ok: (!defer && (chrono769 || w >= 400) && net > 0),
+        warn: defer && net > 0,
+        detail: defer ? `DEFERRED (${w}w מצב דגימה)` : ((!chrono769 && w < 400) ? "UNDERPOWERED (< 400w ללא אישור כרונולוגי)" : "אישור כרונולוגי מלא")
+      },
+      {
+        name: "שלב 5 — Twin 2 (שימור 100ms > 50%)",
+        ok: net > 0 && r100 > 50,
+        warn: false,
+        detail: `שימור ${r100}%`
+      },
+      {
+        name: "שלב 6a — תוחלת OOS + CI (Day CI95 > $0)",
+        ok: net > 0 && ci > 0 && days >= 3 && w >= 300,
+        warn: false,
+        detail: days < 3 ? "חסרים >= 3 ימי UTC חדשים" : `CI95 ${ci >= 0 ? "+" : ""}${ci.toFixed(3)}`
+      },
+      {
+        name: "שלב 6b — שער זנב, משיכה והיגיינה (MaxDD < 25%, Worst >= -$12.50, 0 diffs)",
+        ok: defer ? (worst >= -12.5 && hygiene) : (dd < 25 && worst >= -12.5 && hygiene),
+        warn: defer && worst >= -12.5 && hygiene,
+        detail: !hygiene ? "נדרש 0 failed flattens ו-0 reconciliation diffs" : (defer ? `MaxDD מושה (Worst $${worst.toFixed(2)})` : `DD ${dd}% | Worst $${worst.toFixed(2)}`)
+      },
+      {
+        name: "שלב 7 — Live-readiness tier 2 (Wire <= 100ms)",
+        ok: t2 && wire <= 100,
+        warn: false,
+        detail: wire > 100 ? "חריגת לייטנסי > 100ms" : (t2 ? "עבר Live Paper + Dry-Run" : "טרם בוצע")
+      },
+      {
+        name: "שלב 8 — אישור מפעיל להפעלת Canary Live",
+        ok: sign,
+        warn: false,
+        detail: sign ? "אושר" : "ממתין לאישור אנושי"
+      }
+    ];
+
+    const allPass = gates.every(g => g.ok) && !defer;
+    const hardFail = net <= 0 || (!defer && dd >= 25) || worst < -12.5 || !hygiene || r100 <= 50 || wire > 100;
+    let bannerCls = "hold", title = "ממתין לשלבים הבאים (SCREENING / HOLD)", sub = "המועמד לא נפסל, אך עדיין חסרים אישור כרונולוגי, OOS או Tier 2.";
+    if (allPass) {
+      bannerCls = "go"; title = "מוכן להכתרה: CANARY LIVE (<= $25)"; sub = "כל השערים עברו בהצלחה.";
+    } else if (hardFail) {
+      bannerCls = "nogo"; title = "נבלם / נפסל (NO_GO)"; sub = "לפחות שער סיכון, תוחלת או לייטנסי אחד נכשל.";
+    }
+
+    el("verdictPanel").innerHTML = `
+      <div class="verdict-banner ${bannerCls}">
+        <div>
+          <div style="font-weight:700;font-size:15px;">${title}</div>
+          <div style="font-size:12px;color:var(--mut);">${sub}</div>
+        </div>
+      </div>
+      <div class="gate-list">
+        ${gates.map(g => {
+          const cls = g.ok ? "g-pass" : (g.warn ? "g-warn" : "g-fail");
+          const txt = g.ok ? "PASS" : (g.warn ? "DEFERRED" : "BLOCKED");
+          return `<div class="gate-row"><span>${g.name} <span class="mut">(${g.detail})</span></span><span class="g-badge ${cls}">${txt}</span></div>`;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  controls.forEach(id => el(id).addEventListener("input", () => {
+    document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+    updateSim();
+  }));
+
+  document.querySelectorAll(".preset-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const p = PRESETS[btn.dataset.preset];
+      el("sWindows").value = p.w;
+      el("sNet").value = p.net;
+      el("sRetain100").value = p.r100;
+      el("sCiLow").value = p.ci;
+      el("sMaxDD").value = p.dd;
+      el("sWorstWin").value = p.worst;
+      el("sWireMs").value = p.wire;
+      el("sDays").value = p.days;
+      el("cDefer").checked = p.defer;
+      el("cChrono769").checked = p.chrono769;
+      el("cHygiene").checked = p.hygiene;
+      el("cTier2").checked = p.t2;
+      el("cSignOff").checked = p.sign;
+      updateSim();
+    });
+  });
+
+  updateSim();
+})();
+</script>
+</body>
+</html>
