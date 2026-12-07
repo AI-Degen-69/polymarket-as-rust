@@ -12,8 +12,13 @@ MD = os.path.join(LEDGER_DIR, "stage1-directional-ledger.md")
 if not os.path.exists(SRC):
     raise SystemExit("stage1-directional-ledger.jsonl not found; set STAGE1_LEDGER_DIR")
 
-recs = [json.loads(l) for l in open(SRC, encoding="utf-8") if l.strip()]
-md = open(MD, encoding="utf-8").read()
+with open(SRC, encoding="utf-8") as f:
+    recs = [json.loads(l) for l in f if l.strip()]
+if os.path.exists(MD):
+    with open(MD, encoding="utf-8") as f:
+        md = f.read()
+else:
+    md = ""
 MAT = 0.03
 
 # ---------------- parse ledger md ----------------
@@ -39,7 +44,7 @@ for sec in re.split(r"\n## ", md)[1:]:
 def num(s):
     try:
         return float(str(s).replace("$", "").replace("+", "").replace(",", "").strip())
-    except Exception:
+    except (ValueError, TypeError):
         return None
 
 def drag_str(c):
@@ -239,7 +244,8 @@ axis_rank.sort(key=lambda x: (-x["wins"], -x["mean_d"]))
 DD_PATH = os.path.join(BASE, "drawdown.json")
 dd_lookup = {}
 if os.path.exists(DD_PATH):
-    dd_cache = json.load(open(DD_PATH, encoding="utf-8"))
+    with open(DD_PATH, encoding="utf-8") as f:
+        dd_cache = json.load(f)
     for s in dd_cache["sweeps"]:
         for c in s["cfgs"]:
             dd_lookup[(s["id"], c["id"])] = c
@@ -314,12 +320,18 @@ out = {
     "axis_rank": axis_rank,
 }
 js = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
-open(os.path.join(BASE, "data.json"), "w", encoding="utf-8").write(js)
+with open(os.path.join(BASE, "data.json"), "w", encoding="utf-8") as f:
+    f.write(js)
 
-tpl = open(os.path.join(BASE, "template.html"), encoding="utf-8").read() if os.path.exists(os.path.join(BASE, "template.html")) else None
+tpl_path = os.path.join(BASE, "template.html")
+tpl = None
+if os.path.exists(tpl_path):
+    with open(tpl_path, encoding="utf-8") as f:
+        tpl = f.read()
 if tpl:
-    page = tpl.replace("__DATA__", js)
-    open(os.path.join(BASE, "index.html"), "w", encoding="utf-8").write(page)
+    page = tpl.replace("__DATA__", js.replace("<", "\\u003c"))
+    with open(os.path.join(BASE, "index.html"), "w", encoding="utf-8") as f:
+        f.write(page)
     print("index.html bytes", os.path.getsize(os.path.join(BASE, "index.html")))
 print("sweeps", len(sweeps), "configs", len(payload), "bytes", len(js.encode("utf-8")))
 print("\nMISMATCH top5:", len(mismatch))

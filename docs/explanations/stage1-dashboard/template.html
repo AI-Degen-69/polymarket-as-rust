@@ -139,7 +139,7 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:v
 <header class="top">
   <div>
     <h1>Stage 1 Split A — מה הנתונים אומרים</h1>
-    <p class="sub"><bdi dir="ltr">41</bdi> סוויפים, <bdi dir="ltr">412</bdi> קונפיגים, חלון <bdi dir="ltr">300w</bdi>, seed <bdi dir="ltr">42</bdi>. כל מספר בעמוד מחושב מהקובץ <span class="mono">stage1-directional-ledger.jsonl</span>.</p>
+    <p class="sub"><bdi dir="ltr">41</bdi> סוויפים, <bdi dir="ltr">412</bdi> קונפיגים, חלונות <bdi dir="ltr">285–300w</bdi>, seed <bdi dir="ltr">42</bdi>. כל מספר בעמוד מחושב מהקובץ <span class="mono">stage1-directional-ledger.jsonl</span>.</p>
   </div>
   <button class="themebtn" id="theme">◐ מצב כהה</button>
 </header>
@@ -277,7 +277,7 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:v
 </section>
 
 <footer>
-  <span>מקור: <span class="mono">stage1-directional-ledger.jsonl</span> + <span class="mono">stage1-directional-ledger.md</span></span>
+  <span>מקור: <span class="mono">stage1-directional-ledger.jsonl</span> + <span class="mono">stage1-directional-ledger.md</span> + <span class="mono">drawdown.json</span></span>
   <span>נבנה מנתוני הסוויפ בלבד. אין כאן מספרים ידניים.</span>
 </footer>
 </div>
@@ -314,6 +314,11 @@ function int(x){ return bdi(x.toLocaleString('en-US')); }
 function ppGap(v){ return bdi(`${v>0?'+':v<0?'−':''}${Math.abs(v).toFixed(2)}pp`); }
 function romadTxt(x){ if(x==null||isNaN(x)) return '—'; return bdi(`${x>0?'+':''}${x.toFixed(2)}`); }
 function romadColor(x){ return x==null?'var(--muted)':x>0?'var(--green)':'var(--red)'; }
+function romadCell(c){
+  const unit = `<span style="color:${romadColor(c.romad)}">${romadTxt(c.romad)}</span>`;
+  if(c.romadPct==null) return unit;
+  return `${unit} <span class="small" title="ROMAD באחוזים (Kelly, לפי שיא ההון)">${bdi('pct '+(c.romadPct>0?'+':'')+c.romadPct.toFixed(2))}</span>`;
+}
 const BADGE = {material:'<span class="badge b-mat">✓ חוצה רף</span>', risk:'<span class="badge b-risk">◑ בקרת סיכון</span>',
                below:'<span class="badge b-below">✕ מתחת לבסיס</span>', noise:'<span class="badge b-noise">· רעש</span>'};
 const COLOR = {material:'var(--green)', risk:'var(--amber)', below:'var(--red)', noise:'var(--grey)'};
@@ -399,14 +404,14 @@ tbtn.onclick = () => {theme = theme==='dark'?'light':'dark'; applyTheme(theme); 
   document.querySelector('#winners tbody').innerHTML = top.map(c=>{
     const s = SW[c.si], drop = s.base.tail - c.tail;
     return `<tr data-cfg="${c.si}|${c.id}">
-      <td class="mono">${shortSweep(c.si)}</td>
+      <td class="mono">${shortSweep(c.si)}${s.W!==300?` <span class="small">${s.W}w</span>`:''}</td>
       <td class="mono">${c.id}</td>
       <td class="mono">${usd(c.net0)}</td>
       <td class="mono">${money(c.w)}</td>
       <td class="mono" style="color:var(--green);font-weight:600">${money(c.d)}</td>
       <td class="mono">${pct(c.roi,2)}</td>
       <td class="mono">${usd(c.dd)}</td>
-      <td class="mono" style="color:${romadColor(c.romad)}">${romadTxt(c.romad)}</td>
+      <td class="mono">${romadCell(c)}</td>
       <td class="mono">${dragTxt(c)}</td>
       <td class="mono">${bdi(`${s.base.tail}% → ${c.tail}%`)} <span style="color:${drop>0.05?'var(--green)':drop<-0.05?'var(--red)':'var(--muted)'}">${bdi(drop===0?'0pp':`${drop>0?'−':'+'}${Math.abs(drop).toFixed(1)}pp`)}</span></td>
     </tr>`;
@@ -458,7 +463,7 @@ function drawBars(){
     svg += `<rect x="${left.toFixed(1)}" y="${y}" width="${wdt.toFixed(1)}" height="${h}" rx="2" fill="${col}"/>`;
     svg += `<text x="${padL-8}" y="${y+h-3}" text-anchor="end" font-size="10.5" fill="var(--ink)" class="mono-t">${shortSweep(d.i)}</text>`;
     svg += `<text x="${(v>=0?(X+5):(X-5)).toFixed(1)}" y="${y+h-3}" text-anchor="${v>=0?'start':'end'}" font-size="10" fill="var(--muted)" class="mono-t">${v>=0?'+':''}${v.toFixed(romad?2:3)}</text>`;
-    svg += `<title>${d.id} — ${romad?'median ROMAD':'best Δ/w'} ${v.toFixed(romad?2:4)} (n=${d.n})</title></g>`;
+    svg += `<title>${d.id} — ${romad?'median ROMAD':'best Δ/w'} ${v.toFixed(romad?2:4)} (n=${d.n} · ${SW[d.i].W}w)</title></g>`;
   });
   svg += `<text x="${W-padR}" y="${H-1}" text-anchor="end" font-size="10" fill="var(--muted)" class="mono-t">${romad?'ROMAD (Net0 ÷ MaxDD)':'Δ/w $'}</text>`;
   svg += `</svg>`;
@@ -609,7 +614,7 @@ function drawScatter(){
   document.getElementById('sccap').innerHTML =
     `רבעון התשואה הגבוהה (${cut} קונפיגים) עם חציון <bdi dir="ltr">Tail ${topTail}%</bdi>; רבעון התחתון עם <bdi dir="ltr">${botTail}%</bdi>. התשואה לא נקנית בסיכון גבוה יותר.`;
   document.getElementById('s3lead').innerHTML =
-    `כל ${CFG.length} הקונפיגים. ${above} יושבים מימין ל-<bdi dir="ltr">+$0.03/w</bdi> ומעל ה-Baseline. ` +
+    `כל ${CFG.length} הקונפיגים. ${above} עוברים את רף <bdi dir="ltr">+$0.03/w</bdi> מעל ה-Baseline. ` +
     `רוב הנקודות עם <bdi dir="ltr">Tail</bdi> מעל <bdi dir="ltr">70%</bdi> מגיעות מ-<bdi dir="ltr">Bankroll</bdi> גדול או מ-<bdi dir="ltr">BaseSize</bdi> גבוה — מנוף, לא יתרון.`;
 }
 
@@ -661,7 +666,6 @@ function drawAxes(){
     });
     svg+=`</svg>`;
     const stat = a.verdict==='MATERIAL'?'material':a.verdict==='RISK/TAIL'?'risk':a.verdict==='BELOW'?'below':'noise';
-    const lbl = a.verdict==='MATERIAL'?'עוזר · חומרי':a.verdict==='RISK/TAIL'?'בקרת סיכון':a.verdict==='BELOW'?'מזיק':'רעש';
     const concl = a.verdict==='MATERIAL'
       ? `הערך <bdi dir="ltr">${a.best}</bdi> מוסיף ${money(a.bestD)}/w מעל ה-Baseline של הסוויפ.`
       : a.verdict==='BELOW'
@@ -725,7 +729,6 @@ function drawHeat(){
       const m=mean(rows[r]+'|'+cols[c]); if(m!=null) nb.push(Math.abs(m-bestV));
     }
   });
-  const nbrAvg = nb.length? nb.reduce((a,b)=>a+b,0)/nb.length : null;
   const bestCfg=cell[bestK].sort((a,b)=>b.d-a.d)[0];
   const g6 = bestCfg.nbr;
   const stable = g6!=null && g6 >= 75;
@@ -765,7 +768,6 @@ function drawHeat(){
 
 /* ---------- table ---------- */
 let sortK='d', sortDir=-1, filtered=[];
-function bucketOf(c){return c.b;}
 function drawTable(){
   const q=document.getElementById('q').value.trim().toLowerCase();
   const fs=document.getElementById('fSweep').value;
@@ -784,12 +786,15 @@ function drawTable(){
   const dir=sortDir;
   filtered.sort((a,b)=>{
     const va=sortK==='sweep'?IDS[a.si]:a[sortK], vb=sortK==='sweep'?IDS[b.si]:b[sortK];
+    if(va==null && vb==null) return 0;
+    if(va==null) return 1;
+    if(vb==null) return -1;
     if(typeof va==='string') return dir*va.localeCompare(vb);
-    return dir*((va??-1e9)-(vb??-1e9));
+    return dir*(va-vb);
   });
   document.querySelector('#tbl tbody').innerHTML=filtered.map(c=>`
     <tr data-si="${c.si}" data-id="${c.id}">
-      <td class="mono">${shortSweep(c.si)}</td>
+      <td class="mono">${shortSweep(c.si)}${SW[c.si].W!==300?` <span class="small">${SW[c.si].W}w</span>`:''}</td>
       <td class="mono">${c.id}</td>
       <td class="mono">${usd(c.net0)}</td>
       <td class="mono">${usd(c.dep,0)}</td>
@@ -798,7 +803,7 @@ function drawTable(){
       <td class="mono">${pct(c.roi,2)}</td>
       <td class="mono" style="color:${c.droi>=0?'var(--green)':'var(--red)'}">${ppGap(c.droi)}</td>
       <td class="mono">${usd(c.dd)}</td>
-      <td class="mono" style="color:${romadColor(c.romad)}">${romadTxt(c.romad)}</td>
+      <td class="mono">${romadCell(c)}</td>
       <td class="mono">${bdi(c.drag+'%')}</td>
       <td class="mono">${bdi(c.tail+'%')} <span style="color:${c.tailDrop>0.05?'var(--green)':c.tailDrop<-0.05?'var(--red)':'var(--muted)'}">${bdi(c.tailDrop===0?'0pp':`${c.tailDrop>0?'−':'+'}${Math.abs(c.tailDrop).toFixed(1)}pp`)}</span></td>
       <td class="mono">${c.nbr==null?'—':bdi(c.nbr+'%')}</td>
@@ -821,9 +826,10 @@ function initTable(){
 /* ---------- modals ---------- */
 const modal=document.getElementById('modal'), sheet=document.getElementById('sheet');
 modal.onclick=e=>{if(e.target===modal) modal.classList.remove('on');};
+document.addEventListener('keydown', e=>{if(e.key==='Escape') modal.classList.remove('on');});
 function openCfg(si,id){
   const c=CFG.find(x=>x.si===si&&x.id===id); if(!c) return;
-  const s=SW[si], d=Object.entries(D.meta.defaults);
+  const s=SW[si];
   const params=Object.entries(c.p).sort((a,b)=>a[0].localeCompare(b[0]));
   sheet.innerHTML=`
    <button class="close" onclick="document.getElementById('modal').classList.remove('on')">✕ סגור</button>
@@ -868,9 +874,10 @@ function openSweep(i){
      <div><div class="k">MaxPair</div><div class="v">${bdi(s.maxpair)}</div></div>
    </div>
    <div class="tscroll" style="max-height:340px">
-    <table><thead><tr><th>#</th><th>קונפיג</th><th>Net0/w</th><th>Δ/w</th><th>ROI</th><th>Drag/Tail</th><th>סטטוס</th></tr></thead>
+    <table><thead><tr><th>#</th><th>קונפיג</th><th>Net0/w</th><th>Δ/w</th><th>ROI</th><th>MaxDD</th><th>ROMAD</th><th>Drag/Tail</th><th>סטטוס</th></tr></thead>
     <tbody>${cf.map(c=>`<tr onclick="openCfg(${i},'${c.id}')"><td class="mono">${c.rank}</td><td class="mono">${c.id}</td>
       <td class="mono">${money(c.w)}</td><td class="mono">${money(c.d)}</td><td class="mono">${pct(c.roi,2)}</td>
+      <td class="mono">${usd(c.dd)}</td><td class="mono">${romadCell(c)}</td>
       <td class="mono">${dragTxt(c)}</td><td>${BADGE[c.b]}</td></tr>`).join('')}</tbody></table>
    </div>`;
   modal.classList.add('on');
@@ -878,9 +885,8 @@ function openSweep(i){
 
 /* ---------- suspects ---------- */
 function drawSuspects(){
-  const inner = a => Array.isArray(a)?a.length:0;
   const ident = F.identical||[], flat=F.flat||[], inter=F.interior||[], contr=F.contradiction||[],
-        rich=F.rich_drag||[], ld=F.ledger_axis_diff||[], single=F.single_value||[], tie=[],
+        rich=F.rich_drag||[], ld=F.ledger_axis_diff||[], single=F.single_value||[],
         trunc=F.truncated||[];
   const cards=[];
   cards.push(`<details open><summary><span>תוצאות זהות לחלוטין — פרמטר שלא עשה כלום</span><span class="badge b-noise">${ident.length} קבוצות</span></summary>

@@ -8,7 +8,7 @@ the result in drawdown.json.
 ROMAD = return over max drawdown over the sample period. Calmar is not computed:
 it needs a CAGR leg, and these samples span about one day.
 
-Two variants, per docs/romad-short-horizon-performance.md:
+Two variants, per romad-short-horizon-performance (short-horizon RoMaD theory note):
   unit: Net0($) / MaxDD($)                 flat betting, any config
   pct:  (Net0/B0) / MaxDD%                 bankroll-scaled sizing (Kelly), B0 from the run
 MaxDD% is measured against the running peak equity, never against deployed volume.
@@ -81,7 +81,7 @@ def drawdown_pair(cumulative, bankroll):
 
 
 def scan_sweep(sweep_dir):
-    """Return {config_key: {"net_micro": int, "maxdd_micro": int, "windows": int}}."""
+    """Return {config_key: {"windows": int, "bankroll": float, "net_usd": float, "maxdd_usd": float, "maxdd_pct_peak": float}}."""
     windows = sorted(glob.glob(os.path.join(sweep_dir, "*", "*.jsonl")), key=window_epoch)
     if windows and window_epoch(windows[0]) == 0:
         raise SystemExit(f"cannot read window epoch from {windows[0]}")
@@ -108,16 +108,31 @@ def scan_sweep(sweep_dir):
     return per_config
 
 
+def expected_bankroll(cfg):
+    raw = (cfg.get("params") or {}).get("Bankroll")
+    if not raw or str(raw).lower() == "off":
+        return 0.0
+    m = re.search(r"\$(\d+(?:\.\d+)?)", str(raw))
+    if m:
+        return float(m.group(1))
+    try:
+        return float(raw)
+    except (ValueError, TypeError):
+        return 0.0
+
+
 def main():
-    records = [json.loads(line) for line in open(LEDGER, encoding="utf-8") if line.strip()]
-    sweep_dirs = {os.path.basename(r["sweep_dir"]): r for r in records}
+    if not LEDGER_DIR or not os.path.exists(LEDGER):
+        raise SystemExit("stage1-directional-ledger.jsonl not found; set STAGE1_LEDGER_DIR")
+    with open(LEDGER, encoding="utf-8") as f:
+        records = [json.loads(line) for line in f if line.strip()]
     found = {os.path.basename(d): d for d in glob.glob(SWEEP_GLOB) if os.path.isdir(d)}
 
     with ThreadPoolExecutor(max_workers=16) as pool:
         scanned = dict(zip(found.keys(), pool.map(scan_sweep, found.values())))
 
     out = {"meta": {"romad_definition": "unit: Net0($)/MaxDD($) | pct: (Net0/B0)/MaxDD% on peak equity",
-                    "spec": "docs/romad-short-horizon-performance.md",
+                    "spec": "romad-short-horizon-performance (short-horizon RoMaD theory note)",
                     "windows_note": "window = 5 minute market; compare only equal window counts",
                     "sweeps": len(records)},
            "sweeps": []}
@@ -131,12 +146,18 @@ def main():
                                   "cfgs": [], "error": "sweep dir not found or unreadable"})
             continue
         by_net = {}
+        by_net_bk = {}
         for key, entry in per_config.items():
-            by_net.setdefault(round(entry["net_usd"], 2), []).append(entry)
+            net_key = round(entry["net_usd"], 2)
+            bk_key = round(entry.get("bankroll") or 0.0, 2)
+            by_net.setdefault(net_key, []).append(entry)
+            by_net_bk.setdefault((net_key, bk_key), []).append(entry)
 
         cfgs = []
         for cfg in record["all_configs"]:
-            candidates = by_net.get(round(cfg["net0_usd"], 2), [])
+            net_key = round(cfg["net0_usd"], 2)
+            exp_bk = round(expected_bankroll(cfg), 2)
+            candidates = by_net_bk.get((net_key, exp_bk)) or by_net.get(net_key, [])
             if not candidates:
                 missing += 1
                 cfgs.append({"id": cfg["config_id"], "rank": cfg["rank"], "maxdd_usd": None, "romad": None})
