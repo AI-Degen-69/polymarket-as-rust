@@ -395,6 +395,55 @@ try {
     Assert-True ($scriptText -match 'if \(\$IncludeForwardCampaign\)\s*\{?
 \s*\$frozenForwardFiles\s*=') '$IncludeForwardCampaign assigns the frozen set directly'
 
+    # --- Disjoint subsampling (Select-SampledCaptures) ------------------
+    $fakePool = [System.Collections.Generic.List[object]]::new()
+    for ($di = 0; $di -lt 3; $di++) {
+        $dStr = "2026-12-0$($di + 1)"
+        for ($wi = 1; $wi -le 10; $wi++) {
+            $ts = 1796000000 + ($di * 100000) + ($wi * 300)
+            $fakePool.Add([PSCustomObject]@{
+                Name = "${dStr}_btc-updown-5m-${ts}_1w.jsonl"
+                FullName = "C:\fake\${dStr}_btc-updown-5m-${ts}_1w.jsonl"
+                LastWriteTimeUtc = [DateTime]::UnixEpoch.AddSeconds($ts)
+            })
+        }
+    }
+    $p1 = @(Select-SampledCaptures -Files $fakePool.ToArray() -SampleWindows 12 -Seed 42 -Mode "stratified" -Split "primary")
+    $p2 = @(Select-SampledCaptures -Files $fakePool.ToArray() -SampleWindows 12 -Seed 42 -Mode "stratified" -Split "primary")
+    $hb = @(Select-SampledCaptures -Files $fakePool.ToArray() -SampleWindows 12 -Seed 42 -Mode "stratified" -Split "holdback")
+    Assert-True ($p1.Count -eq 12 -and $hb.Count -eq 18) "stratified split partitions 30 into 12 primary + 18 holdback"
+    Assert-True ((@($p1 | ForEach-Object { $_.Name }) -join ",") -eq (@($p2 | ForEach-Object { $_.Name }) -join ",")) "same seed produces identical primary sample"
+    $overlap = @($p1 | Where-Object { $n = $_.Name; @($hb | Where-Object { $_.Name -eq $n }).Count -gt 0 })
+    Assert-True ($overlap.Count -eq 0) "primary and holdback splits have zero overlap"
+    $pNames = @($p1 | ForEach-Object { $_.Name })
+    $pSorted = @($pNames | Sort-Object)
+    Assert-True (($pNames -join ",") -eq ($pSorted -join ",")) "sampled primary captures are re-sorted chronologically"
+    $pDates = @($pNames | ForEach-Object { $_.Substring(0, 10) } | Select-Object -Unique)
+    Assert-True ($pDates.Count -eq 3) "stratified sampling covers all 3 UTC dates proportionally"
+
+    # --- Deferred order gates (Evaluate-SurvivalGateRow -DeferOrderGates) -
+    $defEval = Evaluate-SurvivalGateRow -ISVal ([double]::NaN) -OOSVal ([double]::NaN) -RetainVal ([double]::NaN) -MaxDDVal ([double]::NaN) -DragVal 12.0 -NbrVal 80.0 -TailDragVal 20.0 -TotalWindows 300 -DeferOrderGates $true -DeferredVerdict "SCREENING"
+    Assert-True ($defEval.G1 -eq "DEFERRED" -and $defEval.G2 -eq "DEFERRED" -and $defEval.G3 -eq "DEFERRED" -and $defEval.G4 -eq "DEFERRED") "deferred mode marks G1-G4 as DEFERRED"
+    Assert-True ($defEval.G5 -eq "PASS" -and $defEval.G6 -eq "PASS" -and $defEval.Verdict -eq "SCREENING") "deferred mode preserves G5/G6 and sets Verdict=SCREENING"
+
+    # --- Build-SweepCliArgs (fresh-slate behavior emission) ---------------
+    $baseSpec = [PSCustomObject]@{
+        GammaStr = "0.12"; VarStr = "true"; MinTicks = 1; LLThresh = "0.015"; LLWin = 1000; LLCd = 1000; LLDir = "true"
+        HedgeSkewStr = "1"; CapT1 = "true"; T1Trig = "off"; EntryDelay = 15; EntryCutoff = "120"
+        CrossLoss = "80000"; EntryProb = "0.8"; EntryPrice = "0.65"; FeeFloor = "false"; HystStr = "0.25"
+        ToxicSpr = "off"; ToxicUsd = "off"; ToxicWin = "5000"; AdmitCxl = "false"; ToxicTol = "0"
+        Leg1Cap = "off"; Leg2Edge = "off"; Leg2Mode = "on-crosses-book"; Leg2Tau = "off"
+    }
+    $argsOff = @(Build-SweepCliArgs -Spec $baseSpec -CapturePath "in.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -QueueDecay "conservative" -MaxCombinedBidMicro 980000)
+    Assert-True (-not ($argsOff -contains "--exp-entry-toxic-spread-micro") -and -not ($argsOff -contains "--exp-leg2-profit-cross-min-edge-micro")) "off behaviors emit no --exp-* flags"
+
+    $activeSpec = $baseSpec.PSObject.Copy()
+    $activeSpec.ToxicSpr = "30000"
+    $activeSpec.AdmitCxl = "true"
+    $argsOn = @(Build-SweepCliArgs -Spec $activeSpec -CapturePath "in.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -QueueDecay "conservative" -MaxCombinedBidMicro 980000)
+    $argLine = $argsOn -join " "
+    Assert-True ($argLine.Contains("--exp-entry-toxic-spread-micro 30000") -and $argLine.Contains("--exp-entry-toxic-mode admit-cancel")) "active admit-cancel emits toxic spread and mode flags"
+
     # --- Syntax check of sweep-params.ps1 --------------------------------
     $parseErrs = $null
     $parseTokens = $null
