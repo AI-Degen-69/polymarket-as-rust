@@ -5,8 +5,14 @@ The ledger carries no drawdown field. The per-window replay jsonl ends with a
 recoverable per config. This script reads only the tail of each jsonl and caches
 the result in drawdown.json.
 
-ROMAD = return over max drawdown over the sample period = Net0 / MaxDD($).
-Calmar is not computed: it needs a CAGR leg, and these samples span about one day.
+ROMAD = return over max drawdown over the sample period. Calmar is not computed:
+it needs a CAGR leg, and these samples span about one day.
+
+Two variants, per docs/romad-short-horizon-performance.md:
+  unit: Net0($) / MaxDD($)                 flat betting, any config
+  pct:  (Net0/B0) / MaxDD%                 bankroll-scaled sizing (Kelly), B0 from the run
+MaxDD% is measured against the running peak equity, never against deployed volume.
+ROMAD is not time-normalized: compare only configs with the same window count.
 """
 import glob
 import json
@@ -33,8 +39,8 @@ def window_epoch(path):
     return int(match.group(1)) if match else 0
 
 
-def tail_net(path):
-    """Return net_pnl_micro from the trailing summary event, or None."""
+def tail_summary(path):
+    """Return (net_pnl_micro, kelly_initial_bankroll_micro) from the trailing summary event."""
     try:
         with open(path, "rb") as f:
             f.seek(0, 2)
@@ -46,23 +52,32 @@ def tail_net(path):
                 continue
             event = json.loads(line)
             if event.get("event") == "summary":
-                return event["payload"].get("net_pnl_micro")
+                payload = event["payload"]
+                return payload.get("net_pnl_micro"), payload.get("kelly_initial_bankroll_micro")
     except (OSError, ValueError):
-        return None
-    return None
+        return None, None
+    return None, None
 
 
 def config_key(path):
     return os.path.basename(path)[:-len(".jsonl")]
 
 
-def max_drawdown(cumulative):
-    """Peak-to-trough of a chronological cumulative PnL path that starts at 0."""
-    peak = worst = 0.0
+def drawdown_pair(cumulative, bankroll):
+    """Return (max_dd_usd, max_dd_pct) for a cumulative PnL path starting at 0.
+
+    The equity peak is the running maximum of the path. The percentage form divides
+    by that peak, matching the peak-equity denominator in the RoMaD spec. With a
+    starting bankroll the peak is shifted by it, as the spec prepends initial equity.
+    """
+    peak = worst = worst_pct = 0.0
     for value in cumulative:
         peak = max(peak, value)
         worst = max(worst, peak - value)
-    return worst
+        peak_equity = bankroll + peak
+        if peak_equity > 0:
+            worst_pct = max(worst_pct, (peak - value) / peak_equity)
+    return worst, worst_pct
 
 
 def scan_sweep(sweep_dir):
@@ -72,19 +87,23 @@ def scan_sweep(sweep_dir):
         raise SystemExit(f"cannot read window epoch from {windows[0]}")
     per_config = {}
     for path in windows:
-        net = tail_net(path)
+        net, bankroll = tail_summary(path)
         if net is None:
             continue
-        entry = per_config.setdefault(config_key(path), {"nets": [], "windows": 0})
+        entry = per_config.setdefault(config_key(path), {"nets": [], "windows": 0, "bankroll": 0})
         entry["nets"].append(net)
         entry["windows"] += 1
+        # Kelly bankroll compounds across windows, so the last summary reports the
+        # running bankroll. The percentage variant needs the starting bankroll.
+        if bankroll and not entry["bankroll"]:
+            entry["bankroll"] = bankroll / 1e6
     for entry in per_config.values():
         cumulative, running = [], 0
         for net in entry["nets"]:
             running += net
             cumulative.append(running / 1e6)
         entry["net_usd"] = running / 1e6
-        entry["maxdd_usd"] = max_drawdown(cumulative)
+        entry["maxdd_usd"], entry["maxdd_pct_peak"] = drawdown_pair(cumulative, entry["bankroll"])
         del entry["nets"]
     return per_config
 
@@ -97,8 +116,10 @@ def main():
     with ThreadPoolExecutor(max_workers=16) as pool:
         scanned = dict(zip(found.keys(), pool.map(scan_sweep, found.values())))
 
-    out = {"meta": {"romad_definition": "Net0($) / MaxDD($) over the sample, chronological",
-                    "windows_note": "window = 5 minute market", "sweeps": len(records)},
+    out = {"meta": {"romad_definition": "unit: Net0($)/MaxDD($) | pct: (Net0/B0)/MaxDD% on peak equity",
+                    "spec": "docs/romad-short-horizon-performance.md",
+                    "windows_note": "window = 5 minute market; compare only equal window counts",
+                    "sweeps": len(records)},
            "sweeps": []}
     matched = missing = 0
     for record in records:
@@ -122,14 +143,18 @@ def main():
                 continue
             matched += 1
             entry = candidates[0]
-            deployed = cfg.get("deployed_usd") or 0.0
             dd = entry["maxdd_usd"]
+            bankroll = entry.get("bankroll") or 0.0
+            dd_pct = entry.get("maxdd_pct_peak") or 0.0
             cfgs.append({
                 "id": cfg["config_id"],
                 "rank": cfg["rank"],
                 "maxdd_usd": round(dd, 4),
-                "maxdd_pct": round(100.0 * dd / deployed, 2) if deployed else None,
+                "maxdd_pct": round(100.0 * dd_pct, 4) if bankroll and dd_pct else None,
                 "romad": round(cfg["net0_usd"] / dd, 2) if dd > 0 else None,
+                "romad_pct": (round((cfg["net0_usd"] / bankroll) / dd_pct, 2)
+                              if bankroll and dd_pct > 0 else None),
+                "bankroll": round(bankroll, 2) if bankroll else None,
                 "windows": entry["windows"],
             })
 

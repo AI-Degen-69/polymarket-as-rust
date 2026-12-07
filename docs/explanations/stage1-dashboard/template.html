@@ -189,7 +189,7 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:v
   </div>
   <div class="note" style="margin-top:12px">
     <span>ⓘ</span>
-    <div><b>ROMAD = Net0 ÷ MaxDD($)</b>, על מסלול הרווח הכרונולוגי של כל קונפיג (חלון = 5 דקות). <bdi dir="ltr">Calmar</bdi> אינו מוצג: הוא דורש שיעור תשואה שנתי, והמדגם כאן הוא כ-<bdi dir="ltr">24h</bdi>. המכפיל השנתי היה מנפח את המספר פי <bdi dir="ltr">~365</bdi> בלי להוסיף מידע. אותו יחס, בלי ההטיה.</div>
+    <div><b>ROMAD = תשואה ÷ משיכה מקסימלית</b> על <bdi dir="ltr">N</bdi> החלונות, בלי שנתון. יחידות: <bdi dir="ltr">Net0 ÷ MaxDD($)</b> — מתאים להימור קבוע. אחוזים: <bdi dir="ltr">(Net0 ÷ bankroll) ÷ MaxDD%</b> מול שיא ההון — מתאים לגדילה לפי bankroll. <bdi dir="ltr">MaxDD%</bdi> נמדד מול שיא ההון, לא מול ה-<bdi dir="ltr">Deployed</bdi>. השוואה תקפה רק לאותו מספר חלונות (<bdi dir="ltr">285/295/300</bdi> כאן). <bdi dir="ltr">Calmar</bdi> היה מכפיל תשואה של יום פי <bdi dir="ltr">~365</bdi> בלי להוסיף מידע.</div>
   </div>
 </section>
 
@@ -291,7 +291,7 @@ const BUCKET = D.meta.bucket;
 const CFG = D.configs.map(a => ({
   si:a[0], id:a[1], rank:a[2], net0:a[3], w:a[4], d:a[5], roi:a[6], drag:a[7], tail:a[8],
   nbr:a[9], b:BUCKET[a[10]], p:Object.fromEntries(Object.entries(a[11]).map(([k,v])=>[P[+k], VV[v]])),
-  dep:a[12], eq:a[13], dd:a[14], ddp:a[15], romad:a[16]
+  dep:a[12], eq:a[13], dd:a[14], ddp:a[15], romad:a[16], romadPct:a[17]
 }));
 CFG.forEach(c => { c.droi = c.roi - SW[c.si].base.roi; });
 const AX = D.axes.map(a => ({
@@ -835,7 +835,8 @@ function openCfg(si,id){
      <div><div class="k">ROI</div><div class="v">${pct(c.roi,2)}</div></div>
      <div><div class="k">ROI מול Baseline</div><div class="v" style="color:${c.droi>=0?'var(--green)':'var(--red)'}">${ppGap(c.droi)}</div></div>
      <div><div class="k">MaxDD</div><div class="v">${usd(c.dd)}${c.ddp==null?'':` · ${bdi(c.ddp.toFixed(2)+'%')}`}</div></div>
-     <div><div class="k">ROMAD</div><div class="v" style="color:${romadColor(c.romad)}">${romadTxt(c.romad)}</div></div>
+     <div><div class="k">ROMAD (יחידות)</div><div class="v" style="color:${romadColor(c.romad)}">${romadTxt(c.romad)}</div></div>
+     <div><div class="k">ROMAD (אחוזים)</div><div class="v" style="color:${romadColor(c.romadPct)}">${c.romadPct==null?'—':romadTxt(c.romadPct)}</div></div>
      <div><div class="k">Drag / Tail</div><div class="v">${bdi(c.drag+'% / '+c.tail+'%')}</div></div>
      <div><div class="k">G6 שכנים</div><div class="v">${c.nbr==null?'n/a':bdi(c.nbr+'%')}</div></div>
      <div><div class="k">Deployed</div><div class="v">${usd(c.dep,0)}</div></div>

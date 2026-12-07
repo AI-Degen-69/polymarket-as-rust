@@ -287,7 +287,8 @@ for sid, cfgs in cfg_rows:
         payload.append([sweep_index[sid], c["id"], c["rank"], round(c["net0"], 2), c["w"], c["d"],
                         c["roi"], c["drag"], c["tail"], c["nbr"], bucket_idx[c["bucket"]], sparse,
                         round(c["dep"] or 0, 1), c["eq"],
-                        ddrow.get("maxdd_usd"), ddrow.get("maxdd_pct"), ddrow.get("romad")])
+                        ddrow.get("maxdd_usd"), ddrow.get("maxdd_pct"), ddrow.get("romad"),
+                        ddrow.get("romad_pct")])
 
 compact_axes = []
 for s in sweeps:
@@ -308,7 +309,7 @@ out = {
     "axes": compact_axes,
     "configs": payload,
     "cfg_schema": ["si", "id", "rank", "net0", "w", "d", "roi", "drag", "tail", "nbr",
-                   "b", "p", "dep", "eq", "dd", "ddp", "romad"],
+                   "b", "p", "dep", "eq", "dd", "ddp", "romad", "romad_pct"],
     "flags": flags,
     "axis_rank": axis_rank,
 }
