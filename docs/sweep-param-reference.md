@@ -1,101 +1,126 @@
-# Sweep parameter reference
+# Sweep Parameter Reference & Coverage Ledger
 
-Every knob that `scripts/sweep-params.ps1` exposes, its options or range, its default, and which layer enforces the bound. Read this before you design a grid.
+Every knob that `scripts/sweep-params.ps1` exposes, its options or code bounds, its default, unbiased fresh-slate anchors, and how runs are logged to the JSON coverage ledger.
 
-Source of truth: the param block and validation block in [../scripts/sweep-params.ps1](../scripts/sweep-params.ps1), the shipped values in [../DEFAULTS.json](../DEFAULTS.json), and the engine overrides in [../crates/cli/src/main.rs](../crates/cli/src/main.rs). This page restates them. If the two disagree, the code governs.
+Source of truth: the `param(...)` and validation blocks in [../scripts/sweep-params.ps1](../scripts/sweep-params.ps1), the shipped values in [../DEFAULTS.json](../DEFAULTS.json), and the engine overrides in [../crates/cli/src/main.rs](../crates/cli/src/main.rs). If this page and the code disagree, the code governs.
 
-## 1. Grid dimensions
+---
 
-Each list multiplies. Supply several values per list to sweep that dimension. Supply one value to hold it fixed.
+## 1. Core Engine & Strategy Grid Dimensions (17 Axes)
 
-| Parameter | Options or range | Default | Effect |
+Each list multiplies (except coupled/collapsed `off` sub-options). Supply several values to sweep a dimension, or omit/pass one value to hold it fixed.
+
+| Parameter | `DEFAULTS.json` Key (`engine.*`) | Code Bounds | Default | Unbiased Fresh-Slate Anchors | Effect |
+| :--- | :--- | :--- | ---: | :--- | :--- |
+| `-Gammas` | `gamma` | `(0, 100]`, finite | `0.12` | `0.04, 0.08, 0.12, 0.18, 0.25` | CARA risk aversion. Higher values widen quotes and reduce inventory risk. |
+| `-VarianceSpreads` | `include_variance_spread` | `true`, `false` | `true` | `false, true` | Adds the `gamma * V_rem` variance spread to the quote. |
+| `-MinSpreadTicks` | `min_spread_ticks` | integer `>= 1` | `1` | `1, 2` | Spread floor in ticks (`2` restores the legacy two-tick floor). |
+| `-FeeSpreadFloors` | `enforce_fee_floor` | `true`, `false` | `false` | `false, true` | Enforces taker-fee spread floor in Station 4. |
+| `-HysteresisTickBuffers` | `hysteresis_tick_buffer` | `[0.0, 10.0]` | `0.25` | `0.10, 0.25, 0.50, 1.0` | Continuous hysteresis deadband buffer in ticks (`0.25` -> `1.25 * tick`). |
+| `-MaxCrossTickLossMicros` | `max_cross_tick_loss_micro` | `off`, or micro-USDC `>= 0` | `80000` | `off, 0, 40000, 80000, 120000` | Cap on pair loss when a cross-tick leg is added. `0` enforces `cost_old + bid_new <= MaxPair`. |
+| `-MaxEntryProbs` | `max_entry_prob` | `off`, or `(0.5, 1.0)` | `0.80` | `off, 0.70, 0.80, 0.90` | Blocks fresh entries above this probability. |
+| `-MaxEntryPrices` | `max_entry_price` | `off`, or `(0.0, 1.0)` | `0.65` | `0.40, 0.45, 0.55, 0.65, 0.75, off` | Upper price cap on the favorite leg. `off` disables the upper cap. |
+| `-LeadLagThresholds` | `lead_lag_cancel_threshold` | `(0.0, 1.0)` | `0.015` | `0.008, 0.012, 0.015, 0.025` | Binance `abs(delta_p_star)` threshold triggering defensive cancel. |
+| `-LeadLagWindows` | `lead_lag_window_ms` | `0`, or `50..=6000` ms | `1000` | `0, 500, 1000, 2000` | Lookback window for lead-lag delta. `0` = legacy tick-to-tick. |
+| `-LeadLagCooldowns` | `lead_lag_cooldown_ms` | `0..=10000` ms | `1000` | `0, 500, 1000, 2000` | Per-side suppression cooldown after a lead-lag cancel. |
+| `-LeadLagDirectionals` | `lead_lag_directional` | `true`, `false` | `true` | `false, true` | `true` cancels only the endangered leg; `false` cancels both. |
+| `-HedgeSkewMults` | `hedge_skew_mult` | `[0.0, 1.0]` | `1.0` | `0.0, 0.25, 0.50, 0.75, 1.0` | Asymmetric reducing-leg skew multiplier (`0.0` = passive mid quote on reducing leg). |
+| `-CapTier1Hedges` | `cap_tier1_reducing_to_delta` | `true`, `false` | `true` | `false, true` | Caps Tier-1 reducing-leg size to `abs(Delta_q)` when `>= 1` share. |
+| `-Tier1HedgeTriggers` | `tier1_hedge_trigger_price` | `off`, `none`, or `(0.0, 1.0)` | `off` | `off, 0.55, 0.65, 0.75` | Opposing-ask trigger unlocking passive 1:1 deficit override. Requires `CapTier1Hedges=true`. |
+| `-EntryOpenDelays` | `entry_open_delay_secs` | `0..=240` s | `15` | `0, 15, 30, 45` | Quiet period after epoch open. Must be strictly `< EntryCutoffs`. |
+| `-EntryCutoffs` | `entry_cutoff_secs` | `off`, `none`, or `1..=300` s | `120` | `60, 120, 180, 210, off` | Elapsed seconds when fresh Leg-1 entries stop. `PreExpiryLockout` already freezes entries at `240s` (`tau = 60s`). |
+
+---
+
+## 2. Optional Behavior Grid Dimensions (9 Axes — Disabled by Default)
+
+All optional behaviors are acknowledged in `DEFAULTS.json` under `"behaviors"` and default to disabled (`null` / `false` / `0`). Sweeping `off` + active values automatically collapses and deduplicates redundant `off` sub-combinations.
+
+| Parameter | `DEFAULTS.json` Key (`behaviors.*`) | Code Bounds | Default | Unbiased Fresh-Slate Anchors | Effect & Coupling |
+| :--- | :--- | :--- | ---: | :--- | :--- |
+| `-ToxicEntrySpreads` | `toxic_entry_spread_micro` | `off`, or micro-USDC `> 0` | `off` | `off, 20000, 30000, 40000` | Flat-inventory toxic entry spread gate (`30000` = `$0.03`). |
+| `-ToxicEntryUsdFlows` | `toxic_entry_usd_flow_micro` | `off`, or micro-USDC `> 0` | `off` | `off, 50000000, 100000000, 150000000` | Trailing USD adverse-flow threshold (`100000000` = `$100`). |
+| `-ToxicEntryFlowWindows` | `toxic_entry_flow_window_ms` | integer `> 0` ms | `5000` | `2000, 5000, 10000` | Trailing trade-flow lookback window when a toxic entry gate is active. |
+| `-AdmitCancelOrders` | `admit_cancel_orders` | `false`, `true` | `false` | `false, true` | `true` cancels resting first-leg quotes when toxic entry gate fires (`admit-cancel`); `false` blocks new quotes only (`admit`). Requires active toxic spread or USD flow. |
+| `-ToxicEntryFlatTols` | `toxic_entry_flat_tol_micro` | micro-shares `>= 0` | `0` | `0, 1000000` | Near-flat dust tolerance (`1000000` = `< 1sh`). Requires active toxic gate. |
+| `-Leg1MaxNotionals` | `leg1_max_notional_micro` | `off`, or micro-USDC `> 0` | `off` | `off, 8000000, 10000000, 12000000` | Maximum dollar notional for fresh Leg-1 entries (`8000000` = `$8`). |
+| `-Leg2ProfitCrossEdges` | `leg2_profit_cross_min_edge_micro` | `off`, or `1..999999` | `off` | `off, 10000, 20000, 40000` | Fee-aware profitable-cross Leg-2 hedge minimum net edge (`20000` = `$0.02`). |
+| `-Leg2ProfitCrossModes` | `leg2_profit_cross_mode` | `on-crosses-book`, `always` | `on-crosses-book` | `on-crosses-book, always` | Profitable-cross trigger mode. Requires active `Leg2ProfitCrossEdges`. |
+| `-Leg2ProfitCrossMaxTaus` | `leg2_profit_cross_max_tau_secs` | `off`, or `1..=300` s | `off` | `off, 60, 90, 120` | Maximum `tau` (seconds remaining) when profitable-cross may fire. Requires active `Leg2ProfitCrossEdges`. |
+
+---
+
+## 3. High-Level Session Knobs (4 Non-Gridded Knobs)
+
+These take one value per run and apply to every config in the sweep.
+
+| Parameter | Options or Range | Default | Effect |
 | :--- | :--- | ---: | :--- |
-| `-Gammas` | `(0, 100]`, finite | `0.12` | CARA risk aversion. Higher values quote wider and carry less inventory risk. |
-| `-VarianceSpreads` | `true`, `false` | `true` | Adds the `gamma x V_rem` variance spread to the quote. |
-| `-MinSpreadTicks` | integer `>= 1` | `1` | Spread floor in ticks. `2` restores the legacy two-tick floor. |
-| `-MaxCrossTickLossMicros` | `off`, or micro-USDC `>= 0` | `80000` | Cap on pair loss when a cross-tick leg is added. `0` demands `cost_old + bid_new <= MaxPair`. `off` disables the check. |
-| `-MaxEntryProbs` | `off`, or `(0.5, 1.0)` | `0.80` | Blocks fresh entries above this probability. |
-| `-MaxEntryPrices` | `off`, or `(0.0, 1.0)` | `0.65` | Upper price cap on the favourite leg. The main boundary knob. |
-| `-LeadLagThresholds` | `(0.0, 1.0)` | `0.015` | Binance `abs(delta_p_star)` size that triggers a lead-lag cancel. |
-| `-LeadLagWindows` | `0`, or `50..=6000` ms | `1000` | Lookback window for that delta. `0` disables the detector. |
-| `-LeadLagCooldowns` | `0..=10000` ms | `1000` | Minimum gap between lead-lag cancels, per side. |
-| `-LeadLagDirectionals` | `true`, `false` | `true` | `true` cancels only the endangered leg. `false` cancels both. |
-| `-HedgeSkewMults` | `[0.0, 1.0]` | `1.0` | Size multiplier on the reducing hedge leg. `1.0` is symmetric. |
-| `-CapTier1Hedges` | `true`, `false` | `true` | Caps Tier-1 hedge size to `abs(Delta_q)` when that is at least `1` share. |
-| `-Tier1HedgeTriggers` | `off`, `none`, or `(0.0, 1.0)` | `off` | Opposing-ask price that unlocks the passive deficit cross-tick override. A value here requires `CapTier1Hedges=true`. |
-| `-EntryOpenDelays` | `0..=240` s | `15` | Quiet period after epoch open. Must be strictly below every cutoff. |
-| `-EntryCutoffs` | `off`, `none`, or `1..=300` s | `120` | Elapsed time after open when fresh leg-1 entries stop. |
+| `-VMax` | uint64 USDC (`> 0`) | `50` | Per-leg notional cap, allocated working capital, and ROI/MaxDD denominator. |
+| `-BaseSize` | uint64 shares (`> 0`) | `20` | Base order size for each quote. |
+| `-MaxCombinedBidMicro` | `1..=990000` | `980000` | Cap on UP+DOWN combined pair cost (`$0.98`). Must satisfy `MaxCombinedBidMicro + MinSpreadTicks * 10000 <= 1000000`. |
+| `-QueueDecay` | `conservative`, `optimistic` | `conservative` | FIFO queue fill model. Promotion requires `conservative`. |
 
-## 2. High-level knobs
+---
 
-These take one value, so they are not gridded. They still change every config in the run.
-
-| Parameter | Options or range | Default | Effect |
-| :--- | :--- | ---: | :--- |
-| `-VMax` | uint64 USDC, no upper bound | `50` | Per-leg notional cap, allocated capital, and the ROI denominator. |
-| `-BaseSize` | uint64 shares, no upper bound | `20` | Base order size for each quote. |
-| `-MaxCombinedBidMicro` | `1..=990000` | `980000` | Cap on UP+DOWN pair cost, `$0.98`. |
-| `-QueueDecay` | `conservative`, `optimistic` | `conservative` | Fill model. Promotion requires `conservative`. |
-
-`-VMax` and `-BaseSize` default from `DEFAULTS.json` (`max_notional_per_leg_micro / 1e6` and `base_order_size_shares / 1e6`). They accept whole units only.
-
-## 3. Run controls
-
-These select captures and shape the run. They do not change strategy behaviour.
+## 4. Disjoint Sampling, Ledger & Run Controls
 
 | Parameter | Options | Default | Effect |
 | :--- | :--- | :--- | :--- |
 | `-InputPath` | one or more `.jsonl` files | `@()` | Explicit captures. |
 | `-Latest` | switch | off | Newest pristine capture. |
 | `-AllCaptures` | switch | off | Every pristine capture above `-MinWindows`. |
-| `-Quick` | switch | off | First `10` captures, full grid. A capture shortcut, not a parameter preset. |
-| `-IncludeForwardCampaign` | switch | off | Admits frozen forward-campaign windows. |
+| `-Quick` | switch | off | First `10` captures, full grid. |
+| `-IncludeForwardCampaign` | switch | off | Admits frozen forward-campaign windows (`513w` in `data/pristine/`). |
 | `-MinWindows` | integer `>= 1` | `1` | Capture filter on the `_<N>w` suffix. |
-| `-Workers` | integer `>= 1` | `1` | Parallel config workers. |
+| `-SampleWindows` | integer `>= 0` (`0` = full set) | `0` | Disjoint tournament subsample size (e.g. `300` for Split A). Automatically defers order-dependent gates `G1–G4`. Cannot combine with `-Quick` or `-Latest`. |
+| `-SampleSeed` | integer | `42` | Deterministic seed shared between `primary` and `holdback` splits. |
+| `-SampleMode` | `stratified`, `uniform` | `stratified` | `stratified` allocates proportionally across `YYYY-MM-DD_` UTC dates; `uniform` shuffles across all files. Selected captures are always re-sorted chronologically. |
+| `-SampleSplit` | `primary`, `holdback` | `primary` | `primary` selects `N` windows (Stage 1); `holdback` selects the exact `Total - N` complement with `0%` overlap (Stage 2). |
+| `-DeferOrderGates` | switch | auto on `-SampleWindows > 0` | Marks `G1–G4` (`IS/OOS/Retention/MaxDD`) as `DEFERRED` and keeps `G5`/`G6` active. |
+| `-LedgerPath` | path | `logs/sweeps/sweep-ledger.json` | Shared JSON ledger tracking all runs and tested vs untested parameters. |
+| `-NoLedger` | switch | off | Skip updating the shared ledger (`<sweepDir>/sweep-run-record.json` is still written). |
+| `-Workers` | integer `>= 1` | `1` | Parallel config workers (`8` recommended on 16-thread host). |
 | `-OutputDir` | path | timestamped | Fixed output root. |
-| `-ResumeDir` | path | empty | Resume a run. Cannot combine with `-OutputDir`. |
+| `-ResumeDir` | path | empty | Resume a stopped sweep (validates `sweep-manifest.json` parity). |
 | `-SkipBuild` | switch | off | Reuse the existing release binary. |
-| `-BinPath` | path | resolved | Explicit binary path. |
+| `-BinPath` | path | resolved | Explicit `poly-as` binary path. |
 
-## 4. How the grid is built
+---
 
-- Grid size is the product of all list lengths.
-- Example: `-Gammas 0.02,0.08,0.15 -MaxEntryPrices 0.60,0.65,0.70 -EntryCutoffs 90,105,120` gives `3 x 3 x 3 = 27` configs.
-- The boundary grid sweeps `MaxEntryPrices` by `EntryCutoffs` only, so it gives `9` configs.
-- Config stems name only the dimensions that differ from the default. A default run produces `g0p12_var-true_t1_b980000_conservative`.
-- Duplicate stems abort the run, so two identical cells cannot be scored twice by accident.
+## 5. Automatic Sweep Coverage Ledger (`logs/sweeps/sweep-ledger.json`)
 
-## 5. Where the bounds are enforced
+Every completed sweep automatically writes:
+1. **`<sweepDir>/sweep-run-record.json`** — exact snapshot of that run (`run_id`, `completed_utc`, `stage_hint`, `windows`, `configs_run`, `sample`, `session`, `swept_axes`, `fixed_axes`, and `top_result`).
+2. **`logs/sweeps/sweep-ledger.json`** — persistent cumulative ledger (gitignored) updated atomically after every run.
 
-Two layers check input. Read both before you design an unusual grid.
+**Tested vs. Untested rule:** An axis is marked **`tested`** only if at least one recorded run actively varied it (`>= 2` values) **or** explicitly ran it at a non-default value. Holding an axis at its `DEFAULTS.json` value keeps it **`untested`** in `coverage.untested_axes`.
 
-| Layer | Checks |
-| :--- | :--- |
-| Script (`sweep-params.ps1`) | `Workers >= 1`, `MaxEntryProbs` in `(0.5, 1.0)`, `MaxEntryPrices` in `(0.0, 1.0)`, `LeadLagWindows` in `0` or `50..=6000`, `LeadLagCooldowns <= 10000`, `HedgeSkewMults` in `[0.0, 1.0]`, `EntryOpenDelays <= 240`, `EntryCutoffs` in `1..=300`, delay below cutoff, non-`off` Tier-1 trigger requires `CapTier1Hedges=true`. |
-| Engine (`crates/cli`, `crates/core-types`) | `gamma` finite, above `0` and at most `100`, `min_spread_ticks >= 1`, `max_combined_bid_micro` in `1..=990000`, `entry_cutoff_secs` in `1..=300` or `off`. |
+```powershell
+# Inspect which of the 26 parameters are tested vs untested
+python scripts/sweep_ledger.py
 
-`-MaxCrossTickLossMicros` has no upper bound in the script. Treat the effective cap as the pair cap (`-MaxCombinedBidMicro`).
+# Backfill existing sweep folders under logs/sweeps/ into the ledger
+python scripts/sweep_ledger.py --backfill logs/sweeps
 
-## 6. What this table does not cover
+# Export a Markdown coverage report
+python scripts/sweep_ledger.py --markdown docs/sweep-coverage-report.md
+```
 
-Engine settings exist that the sweep script never passes, so a grid cannot vary them:
+---
 
-- `fee_spread_floor`
-- `min_combined_spread_micro`
-- `hysteresis_tick_buffer`
+## 6. Settings Outside `sweep-params.ps1`
+
+Only structural engine modes and static safety constants remain outside `sweep-params.ps1` (configured via `DEFAULTS.json` or direct `poly-as lifecycle`):
+
+- `min_combined_spread_micro` (derived from `min_spread_ticks * 10000`)
 - `kappa_mode`, `sg_mode`, `variance_mode`
 - `clock_drift_max_ms`
-- the maker rebate floors
-- the `--exp-*` experiment family
+- `maker_rebate_floor_e6`, `maker_rebate_tier1_e6`
+- Lifecycle phase horizons (`pre_expiry_lockout_secs`, `mandatory_flatten_secs`, `terminal_lockout_secs`)
 
-Change those through `DEFAULTS.json` or a direct `poly-as lifecycle` call, not through this script.
+## See Also
 
-## 7. Keeping this page current
-
-Update this table in the same PR that adds or renames a sweep parameter. The script's param block is the checklist. A parameter that appears in `sweep-params.ps1` and not here is a documentation defect.
-
-## See also
-
+- [explanations/sweep-to-live-workflow.html](explanations/sweep-to-live-workflow.html) — interactive 9-stage workflow from Split A/B tournament through `canary-live`.
 - [boundary-sweep-rerun-runbook.md](boundary-sweep-rerun-runbook.md) — scoring and comparison steps for a finished run.
-- [boundary-sweep-selection-report.md](boundary-sweep-selection-report.md) — the ranked `9`-config result and the promotion decision.
 - [poly-as-cheatsheet.md](poly-as-cheatsheet.md) — every `poly-as` subcommand and flag.
