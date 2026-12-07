@@ -14,7 +14,7 @@ use crate::breakers::{
 use crate::error::RiskLifecycleError;
 use crate::lifecycle::{EpochLifecycleController, EpochPhase, LifecycleAction, LifecycleInput};
 use crate::station7_risk::{
-    DollarNotionalRiskEngine, FlattenAction, OrderRegistrySnapshot, RiskDecision,
+    DollarNotionalRiskEngine, FlattenAction, OrderRegistrySnapshot, RiskConfig, RiskDecision,
     RiskEvaluationInput, RiskTier,
 };
 use crate::station8_hysteresis::{
@@ -1301,6 +1301,11 @@ impl RiskActor {
     /// Accessor for hysteresis gate.
     pub fn hysteresis_mut(&mut self) -> &mut HysteresisGate {
         &mut self.hysteresis
+    }
+
+    /// Updates Station 7 risk limits (for example, after epoch-end Kelly compounding).
+    pub fn update_risk_config(&mut self, config: RiskConfig) -> Result<(), RiskLifecycleError> {
+        self.risk_engine.update_config(config)
     }
 
     /// Returns whether the single-flight emergency flatten guard is currently armed.
