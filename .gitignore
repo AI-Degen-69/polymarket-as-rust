@@ -11,3 +11,4 @@ __pycache__/
 /temp/
 /topology-snapshot.*
 docs/explanations/stage1-dashboard/data.json
+docs/explanations/stage1-dashboard/drawdown.json

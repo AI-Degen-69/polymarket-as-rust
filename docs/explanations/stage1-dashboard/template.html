@@ -76,7 +76,7 @@ th{font-size:11.5px;color:var(--muted);font-weight:500;position:sticky;top:0;bac
 th:hover{color:var(--ink)}
 td.mono,th.mono{font-family:var(--mono);font-size:12px;unicode-bidi:isolate}
 .tscroll{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-.tscroll table{min-width:940px}
+.tscroll table{min-width:1060px}
 tbody tr{cursor:pointer}
 tbody tr:hover{background:var(--surface2)}
 .controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
@@ -163,7 +163,7 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:v
     </div>
     <div class="tscroll" style="max-height:none;margin-top:10px;border:0">
       <table id="winners">
-        <thead><tr><th>סוויפ</th><th>קונפיג</th><th>Net0</th><th>Net0/w</th><th>Δ/w</th><th>ROI</th><th>Drag/Tail</th><th>מול Baseline</th></tr></thead>
+        <thead><tr><th>סוויפ</th><th>קונפיג</th><th>Net0</th><th>Net0/w</th><th>Δ/w</th><th>ROI</th><th>MaxDD</th><th>ROMAD</th><th>Drag/Tail</th><th>מול Baseline</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -179,9 +179,17 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:v
 <section id="s2">
   <h2>כל הסוויפים במבט אחד <span class="n">02</span></h2>
   <p class="lead" id="s2lead"></p>
+  <div class="controls" style="margin-bottom:10px">
+    <div class="seg" id="segB"><button data-b="d" class="on">Δ/w</button><button data-b="romad">ROMAD</button></div>
+    <span class="small">Δ/w = הטוב ביותר בסוויפ · ROMAD = חציון הקונפיגים בסוויפ</span>
+  </div>
   <div class="card">
     <p class="cap" id="barcap"></p>
     <div class="chartbox" id="bars"></div>
+  </div>
+  <div class="note" style="margin-top:12px">
+    <span>ⓘ</span>
+    <div><b>ROMAD = Net0 ÷ MaxDD($)</b>, על מסלול הרווח הכרונולוגי של כל קונפיג (חלון = 5 דקות). <bdi dir="ltr">Calmar</bdi> אינו מוצג: הוא דורש שיעור תשואה שנתי, והמדגם כאן הוא כ-<bdi dir="ltr">24h</bdi>. המכפיל השנתי היה מנפח את המספר פי <bdi dir="ltr">~365</bdi> בלי להוסיף מידע. אותו יחס, בלי ההטיה.</div>
   </div>
 </section>
 
@@ -253,6 +261,7 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:v
         <th data-k="sweep">סוויפ</th><th data-k="id">קונפיג</th><th data-k="net0">Net0</th>
         <th data-k="dep">Deployed</th><th data-k="w">Net0/w</th><th data-k="d">Δ/w</th>
         <th data-k="roi">ROI</th><th data-k="droi">ROI−Base</th>
+        <th data-k="dd">MaxDD</th><th data-k="romad">ROMAD</th>
         <th data-k="drag">Drag</th><th data-k="tail">Tail</th><th data-k="nbr">G6</th><th data-k="b">סטטוס</th>
       </tr></thead>
       <tbody></tbody>
@@ -282,7 +291,7 @@ const BUCKET = D.meta.bucket;
 const CFG = D.configs.map(a => ({
   si:a[0], id:a[1], rank:a[2], net0:a[3], w:a[4], d:a[5], roi:a[6], drag:a[7], tail:a[8],
   nbr:a[9], b:BUCKET[a[10]], p:Object.fromEntries(Object.entries(a[11]).map(([k,v])=>[P[+k], VV[v]])),
-  dep:a[12], eq:a[13]
+  dep:a[12], eq:a[13], dd:a[14], ddp:a[15], romad:a[16]
 }));
 CFG.forEach(c => { c.droi = c.roi - SW[c.si].base.roi; });
 const AX = D.axes.map(a => ({
@@ -302,6 +311,8 @@ function pct(x, dp=1){ if(x==null||isNaN(x)) return '—'; return bdi(`${x>0?'+'
 function dragTxt(c){ return bdi(`${c.drag}% / ${c.tail}%`); }
 function int(x){ return bdi(x.toLocaleString('en-US')); }
 function ppGap(v){ return bdi(`${v>0?'+':v<0?'−':''}${Math.abs(v).toFixed(2)}pp`); }
+function romadTxt(x){ if(x==null||isNaN(x)) return '—'; return bdi(`${x>0?'+':''}${x.toFixed(2)}`); }
+function romadColor(x){ return x==null?'var(--muted)':x>0?'var(--green)':'var(--red)'; }
 const BADGE = {material:'<span class="badge b-mat">✓ חוצה רף</span>', risk:'<span class="badge b-risk">◑ בקרת סיכון</span>',
                below:'<span class="badge b-below">✕ מתחת לבסיס</span>', noise:'<span class="badge b-noise">· רעש</span>'};
 const COLOR = {material:'var(--green)', risk:'var(--amber)', below:'var(--red)', noise:'var(--grey)'};
@@ -331,6 +342,11 @@ tbtn.onclick = () => {theme = theme==='dark'?'light':'dark'; applyTheme(theme); 
         beat = CFG.filter(c=>c.d>0).length;
   const bases = SW.map(s=>s.base.w);
   const medBase = bases.slice().sort((a,b)=>a-b)[Math.floor(bases.length/2)];
+  function median(vals){
+    const a = vals.filter(v=>v!=null&&!isNaN(v)).sort((x,y)=>x-y);
+    if(!a.length) return null;
+    return a.length%2 ? a[(a.length-1)/2] : (a[a.length/2-1]+a[a.length/2])/2;
+  }
   const k = [
     ['סוויפים', int(SW.length), 'השלב הראשון, Split A'],
     ['קונפיגים', int(total), 'כל הריצות בקובץ'],
@@ -338,7 +354,9 @@ tbtn.onclick = () => {theme = theme==='dark'?'light':'dark'; applyTheme(theme); 
     ['מעל ה-Baseline', int(beat), `${(100*beat/total).toFixed(1)}% מהקונפיגים`],
     ['בקרת Drag/Tail', int(risk), 'בלי לפגוע ב-Net0'],
     ['מתחת ל-Baseline', int(below), `${(100*below/total).toFixed(1)}% — רוב הקונפיגים גרועים מברירת המחדל`],
-    ['חציון Net0/w של DEFAULTS', money(medBase), 'חוצה סוויפים שונים']
+    ['חציון Net0/w של DEFAULTS', money(medBase), 'חוצה סוויפים שונים'],
+    ['חציון ROMAD', romadTxt(median(CFG.map(c=>c.romad))), 'רווח ÷ המשיכה המקסימלית'],
+    ['חציון MaxDD', usd(median(CFG.map(c=>c.dd))), 'משיא לשפל, בדולרים']
   ];
   document.getElementById('kpis').innerHTML = k.map(([a,b,c])=>
     `<div class="kpi"><div class="k">${a}</div><div class="v">${b}</div><div class="s">${c}</div></div>`).join('');
@@ -386,6 +404,8 @@ tbtn.onclick = () => {theme = theme==='dark'?'light':'dark'; applyTheme(theme); 
       <td class="mono">${money(c.w)}</td>
       <td class="mono" style="color:var(--green);font-weight:600">${money(c.d)}</td>
       <td class="mono">${pct(c.roi,2)}</td>
+      <td class="mono">${usd(c.dd)}</td>
+      <td class="mono" style="color:${romadColor(c.romad)}">${romadTxt(c.romad)}</td>
       <td class="mono">${dragTxt(c)}</td>
       <td class="mono">${bdi(`${s.base.tail}% → ${c.tail}%`)}</td>
     </tr>`;
@@ -400,44 +420,53 @@ function shortSweep(i){
 }
 
 /* ---------- sweeps bar ---------- */
+let barMode = 'd';
 function drawBars(){
-  const data = SW.map((s,i)=>({i, id:s.id, d:s.best_d, n:s.n})).sort((a,b)=>b.d-a.d);
+  const romad = barMode === 'romad';
+  const data = SW.map((s,i)=>({i, id:s.id, d: romad ? s.romad_med : s.best_d, n:s.n}))
+                 .filter(r=>r.d!=null)
+                 .sort((a,b)=>b.d-a.d);
   const W = 900, rowH = 17, padL = 66, padR = 74, padT = 26, H = padT + data.length*rowH + 32;
-  const min = Math.min(-0.05, ...data.map(d=>d.d)), max = Math.max(0.1, ...data.map(d=>d.d));
+  const min = romad ? Math.min(0, ...data.map(d=>d.d)) : Math.min(-0.05, ...data.map(d=>d.d));
+  const max = romad ? Math.max(1, ...data.map(d=>d.d)) : Math.max(0.1, ...data.map(d=>d.d));
   const x = v => padL + (v - min)/(max-min)*(W-padL-padR);
   let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="best delta per sweep">`;
   // grid
-  [ -0.05, 0, 0.03, 0.1, 0.2, 0.3, 0.4, 0.5 ].filter(v=>v>=min&&v<=max).forEach(v=>{
+  (romad ? [0,2,4,6,8,10,12,14] : [ -0.05, 0, 0.03, 0.1, 0.2, 0.3, 0.4, 0.5 ]).filter(v=>v>=min&&v<=max).forEach(v=>{
     const X = x(v);
     svg += `<line x1="${X.toFixed(1)}" x2="${X.toFixed(1)}" y1="${padT-6}" y2="${H-28}" stroke="var(--line2)" stroke-width="1"/>`;
     svg += `<text x="${X.toFixed(1)}" y="${H-12}" text-anchor="middle" font-size="10.5" fill="var(--muted)" class="mono-t">${v>=0?'+':''}${v.toFixed(2)}</text>`;
   });
   // materiality line
-  const XM = x(BAR);
-  svg += `<line x1="${XM}" x2="${XM}" y1="${padT-10}" y2="${H-30}" stroke="var(--green)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
-  svg += `<text x="${XM+5}" y="${padT-14}" font-size="10.5" fill="var(--green)">רף חיובי +$0.03/w</text>`;
+  if(!romad){
+    const XM = x(BAR);
+    svg += `<line x1="${XM}" x2="${XM}" y1="${padT-10}" y2="${H-30}" stroke="var(--green)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+    svg += `<text x="${XM+5}" y="${padT-14}" font-size="10.5" fill="var(--green)">רף חיובי +$0.03/w</text>`;
+  }
   const X0 = x(0);
   svg += `<line x1="${X0}" x2="${X0}" y1="${padT-10}" y2="${H-30}" stroke="var(--ink)" stroke-width="1" opacity=".45"/>`;
   svg += `<text x="${X0-5}" y="${padT-14}" font-size="10.5" fill="var(--muted)" text-anchor="end">0</text>`;
   data.forEach((d, r)=>{
     const y = padT + r*rowH, h = rowH-6;
     const v = d.d, zero = x(0), X = x(v);
-    const col = v >= BAR ? 'var(--green)' : v >= 0 ? 'var(--grey)' : 'var(--red)';
+    const col = romad ? (v>0 ? 'var(--green)' : v<0 ? 'var(--red)' : 'var(--grey)')
+                      : (v >= BAR ? 'var(--green)' : v >= 0 ? 'var(--grey)' : 'var(--red)');
     const left = Math.min(zero, X), wdt = Math.max(1.6, Math.abs(X-zero));
     svg += `<g class="hbar" data-si="${d.i}">`;
     svg += `<rect x="${padL-4}" y="${y-2}" width="${W-padL-padR+8}" height="${h+4}" fill="transparent"/>`;
     svg += `<rect x="${left.toFixed(1)}" y="${y}" width="${wdt.toFixed(1)}" height="${h}" rx="2" fill="${col}"/>`;
     svg += `<text x="${padL-8}" y="${y+h-3}" text-anchor="end" font-size="10.5" fill="var(--ink)" class="mono-t">${shortSweep(d.i)}</text>`;
-    svg += `<text x="${(v>=0?(X+5):(X-5)).toFixed(1)}" y="${y+h-3}" text-anchor="${v>=0?'start':'end'}" font-size="10" fill="var(--muted)" class="mono-t">${v>=0?'+':''}${v.toFixed(3)}</text>`;
-    svg += `<title>${d.id} — best Δ/w ${v.toFixed(4)} (n=${d.n})</title></g>`;
+    svg += `<text x="${(v>=0?(X+5):(X-5)).toFixed(1)}" y="${y+h-3}" text-anchor="${v>=0?'start':'end'}" font-size="10" fill="var(--muted)" class="mono-t">${v>=0?'+':''}${v.toFixed(romad?2:3)}</text>`;
+    svg += `<title>${d.id} — ${romad?'median ROMAD':'best Δ/w'} ${v.toFixed(romad?2:4)} (n=${d.n})</title></g>`;
   });
-  svg += `<text x="${W-padR}" y="${H-1}" text-anchor="end" font-size="10" fill="var(--muted)" class="mono-t">Δ/w $</text>`;
+  svg += `<text x="${W-padR}" y="${H-1}" text-anchor="end" font-size="10" fill="var(--muted)" class="mono-t">${romad?'ROMAD (Net0 ÷ MaxDD)':'Δ/w $'}</text>`;
   svg += `</svg>`;
   document.getElementById('bars').innerHTML = svg;
   document.querySelectorAll('#bars .hbar').forEach(g=>g.onclick=()=>openSweep(+g.dataset.si));
   const mat = SW.filter(s=>s.best_d>=BAR).length;
-  document.getElementById('barcap').innerHTML =
-    `<b>${mat}</b> מתוך <b>${SW.length}</b> סוויפים עוברים את הרף החומרי בקונפיג הטוב שלהם.`;
+  document.getElementById('barcap').innerHTML = romad
+    ? `חציון ROMAD לכל סוויפ. <b>${data.filter(d=>d.d>0).length}</b> סוויפים חיוביים, <b>${data.filter(d=>d.d<=0).length}</b> לא.`
+    : `<b>${mat}</b> מתוך <b>${SW.length}</b> סוויפים עוברים את הרף החומרי בקונפיג הטוב שלהם.`;
   document.getElementById('s2lead').innerHTML =
     `${mat} מתוך ${SW.length} סוויפים הגיעו ל-<bdi dir="ltr">Δ ≥ +$0.03/w</bdi> בקונפיג הטוב שלהם. ` +
     `${SW.filter(s=>s.best_d<0).length} סוויפים לא עקפו את ה-Baseline בכלל.`;
@@ -767,6 +796,8 @@ function drawTable(){
       <td class="mono" style="color:${c.d>=BAR?'var(--green)':c.d<0?'var(--red)':'var(--muted)'}">${money(c.d)}</td>
       <td class="mono">${pct(c.roi,2)}</td>
       <td class="mono" style="color:${c.droi>=0?'var(--green)':'var(--red)'}">${ppGap(c.droi)}</td>
+      <td class="mono">${usd(c.dd)}</td>
+      <td class="mono" style="color:${romadColor(c.romad)}">${romadTxt(c.romad)}</td>
       <td class="mono">${bdi(c.drag+'%')}</td>
       <td class="mono">${bdi(c.tail+'%')}</td>
       <td class="mono">${c.nbr==null?'—':bdi(c.nbr+'%')}</td>
@@ -780,7 +811,7 @@ function initTable(){
   sel.innerHTML='<option value="">כל הסוויפים</option>'+IDS.map((id,i)=>`<option value="${i}">${id}</option>`).join('');
   ['q','fSweep','fBucket','fTail'].forEach(id=>document.getElementById(id).addEventListener('input',drawTable));
   document.querySelectorAll('#tbl th').forEach(th=>th.onclick=()=>{
-    const k=th.dataset.k; if(sortK===k) sortDir=-sortDir; else {sortK=k; sortDir=['d','w','net0','roi','dep','droi'].includes(k)?-1:1;}
+    const k=th.dataset.k; if(sortK===k) sortDir=-sortDir; else {sortK=k; sortDir=['d','w','net0','roi','dep','droi','dd','romad'].includes(k)?-1:1;}
     drawTable();
   });
   drawTable();
@@ -803,6 +834,8 @@ function openCfg(si,id){
      <div><div class="k">Δ/w מול Baseline</div><div class="v" style="color:${c.d>=BAR?'var(--green)':c.d<0?'var(--red)':'var(--muted)'}">${money(c.d)}</div></div>
      <div><div class="k">ROI</div><div class="v">${pct(c.roi,2)}</div></div>
      <div><div class="k">ROI מול Baseline</div><div class="v" style="color:${c.droi>=0?'var(--green)':'var(--red)'}">${ppGap(c.droi)}</div></div>
+     <div><div class="k">MaxDD</div><div class="v">${usd(c.dd)}${c.ddp==null?'':` · ${bdi(c.ddp.toFixed(2)+'%')}`}</div></div>
+     <div><div class="k">ROMAD</div><div class="v" style="color:${romadColor(c.romad)}">${romadTxt(c.romad)}</div></div>
      <div><div class="k">Drag / Tail</div><div class="v">${bdi(c.drag+'% / '+c.tail+'%')}</div></div>
      <div><div class="k">G6 שכנים</div><div class="v">${c.nbr==null?'n/a':bdi(c.nbr+'%')}</div></div>
      <div><div class="k">Deployed</div><div class="v">${usd(c.dep,0)}</div></div>
@@ -891,6 +924,12 @@ document.getElementById('segD').onclick=e=>{
   distMode=e.target.dataset.d;
   [...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===e.target));
   drawDist();
+};
+document.getElementById('segB').onclick=e=>{
+  if(!e.target.dataset.b) return;
+  barMode=e.target.dataset.b;
+  [...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===e.target));
+  drawBars();
 };
 function drawAll(){ drawBars(); drawDist(); drawScatter(); drawAxes(); drawHeat(); }
 drawAxisSel(); drawHeatSel(); initTable(); drawSuspects(); drawAll();

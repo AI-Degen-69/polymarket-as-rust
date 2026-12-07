@@ -235,6 +235,23 @@ for ax in {a["axis"] for a in axis_ledger}:
                                        "medium" if wins >= 3 and losses <= 1 else "weak")})
 axis_rank.sort(key=lambda x: (-x["wins"], -x["mean_d"]))
 
+# ---- max drawdown and ROMAD (cache written by drawdown.py) ----
+DD_PATH = os.path.join(BASE, "drawdown.json")
+dd_lookup = {}
+if os.path.exists(DD_PATH):
+    dd_cache = json.load(open(DD_PATH, encoding="utf-8"))
+    for s in dd_cache["sweeps"]:
+        for c in s["cfgs"]:
+            dd_lookup[(s["id"], c["id"])] = c
+    by_id = {x["id"]: x for x in dd_cache["sweeps"]}
+    for s in sweeps:
+        src = by_id.get(s["id"])
+        if src:
+            s["romad_med"] = src.get("romad_med")
+            s["base_romad"] = src.get("base_romad")
+            s["base_maxdd"] = src.get("base_maxdd")
+print(f"drawdown cache: {len(dd_lookup)} configs" if dd_lookup else "drawdown cache missing: ROMAD omitted")
+
 # ---- compact config payload ----
 common_default = {}
 for sid, cfgs in cfg_rows:
@@ -264,11 +281,13 @@ for sid, cfgs in cfg_rows:
     swept_cols = {a["col"] for a in sw["axes"] if a["col"]}
     bucket_idx = {"material": 0, "risk": 1, "below": 2, "noise": 3}
     for c in cfgs:
+        ddrow = dd_lookup.get((sid, c["id"])) or {}
         sparse = {str(key_index[k]): vidx(v) for k, v in c["p"].items()
                   if v != defaults.get(k) or k in swept_cols}
         payload.append([sweep_index[sid], c["id"], c["rank"], round(c["net0"], 2), c["w"], c["d"],
                         c["roi"], c["drag"], c["tail"], c["nbr"], bucket_idx[c["bucket"]], sparse,
-                        round(c["dep"] or 0, 1), c["eq"]])
+                        round(c["dep"] or 0, 1), c["eq"],
+                        ddrow.get("maxdd_usd"), ddrow.get("maxdd_pct"), ddrow.get("romad")])
 
 compact_axes = []
 for s in sweeps:
@@ -282,12 +301,14 @@ out = {
     "meta": {"sweeps": len(sweeps), "configs": len(payload), "bar": MAT,
              "source": "stage1-directional-ledger.jsonl", "pkeys": pkeys, "pvals": val_list,
              "defaults": defaults, "sweep_ids": [s["id"] for s in sweeps],
+             "has_romad": bool(dd_lookup),
+             "romad_source": "drawdown.json from drawdown.py (per-window net_pnl_micro)",
              "bucket": ["material", "risk", "below", "noise"]},
     "sweeps": [{k: v for k, v in s.items() if k not in ("axes",)} for s in sweeps],
     "axes": compact_axes,
     "configs": payload,
     "cfg_schema": ["si", "id", "rank", "net0", "w", "d", "roi", "drag", "tail", "nbr",
-                   "b", "p", "dep", "eq"],
+                   "b", "p", "dep", "eq", "dd", "ddp", "romad"],
     "flags": flags,
     "axis_rank": axis_rank,
 }
