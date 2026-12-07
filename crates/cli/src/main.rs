@@ -400,6 +400,17 @@ impl KellyCliArgs {
         if let Some(recal) = self.kelly_recal_interval {
             cfg.recalibration_interval = recal;
         }
+        if let Some(ref state_path) = self.kelly_state {
+            if state_path.as_os_str().is_empty() {
+                return Err("`--kelly-state` path must not be empty".to_string());
+            }
+            if state_path.is_dir() {
+                return Err(format!(
+                    "`--kelly-state` path '{}' is a directory, expected a file path",
+                    state_path.display()
+                ));
+            }
+        }
         cfg.validate().map_err(|err| err.to_string())?;
         Ok(Some((spec, cfg, self.kelly_state.clone())))
     }
@@ -1986,6 +1997,34 @@ mod tests {
         let orphan_flag =
             Cli::try_parse_from(["poly-as", "lifecycle", "--kelly-fraction", "0.25"]).unwrap();
         match orphan_flag.command {
+            Commands::Lifecycle { kelly, .. } => {
+                assert!(kelly.resolve().is_err());
+            }
+            _ => panic!("expected Lifecycle"),
+        }
+
+        assert!(
+            Cli::try_parse_from([
+                "poly-as",
+                "lifecycle",
+                "--bankroll",
+                "small",
+                "--kelly-state",
+                "",
+            ])
+            .is_err()
+        );
+
+        let dir_state = Cli::try_parse_from([
+            "poly-as",
+            "lifecycle",
+            "--bankroll",
+            "small",
+            "--kelly-state",
+            ".",
+        ])
+        .unwrap();
+        match dir_state.command {
             Commands::Lifecycle { kelly, .. } => {
                 assert!(kelly.resolve().is_err());
             }

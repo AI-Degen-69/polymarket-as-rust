@@ -14,6 +14,8 @@ const MIN_HARD_CAP_MICRO: u64 = 5 * ONE_DOLLAR_MICRO;
 const DEFAULT_CONSERVATIVE_LOSS_FLOOR: f64 = 0.20;
 /// Current schema version for persisted Kelly state files.
 pub const KELLY_STATE_SCHEMA_VERSION: u32 = 1;
+/// Upper bound on rolling cycle history length to prevent unbounded allocations.
+pub const MAX_ROLLING_WINDOW_LEN: usize = 100_000;
 
 /// Predefined starting bankroll tiers for Kelly-calibrated sizing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -192,6 +194,11 @@ impl KellyConfig {
                 "min_sample_windows must be >= 1".to_string(),
             ));
         }
+        if self.min_sample_windows > MAX_ROLLING_WINDOW_LEN {
+            return Err(RiskLifecycleError::InvalidConfig(format!(
+                "min_sample_windows must be <= {MAX_ROLLING_WINDOW_LEN}"
+            )));
+        }
         if self.recalibration_interval == 0 {
             return Err(RiskLifecycleError::InvalidConfig(
                 "recalibration_interval must be >= 1".to_string(),
@@ -201,6 +208,11 @@ impl KellyConfig {
             return Err(RiskLifecycleError::InvalidConfig(
                 "rolling_window_len must be >= min_sample_windows".to_string(),
             ));
+        }
+        if self.rolling_window_len > MAX_ROLLING_WINDOW_LEN {
+            return Err(RiskLifecycleError::InvalidConfig(format!(
+                "rolling_window_len must be <= {MAX_ROLLING_WINDOW_LEN}"
+            )));
         }
         if !self.confidence_z.is_finite() || self.confidence_z < 0.0 || self.confidence_z > 4.0 {
             return Err(RiskLifecycleError::InvalidConfig(
@@ -658,16 +670,18 @@ impl KellySizer {
         expected_config: KellyConfig,
     ) -> Result<Self, RiskLifecycleError> {
         expected_config.validate()?;
-        if !path.exists() {
-            return Self::new(expected_config);
-        }
-
-        let raw = std::fs::read_to_string(path).map_err(|err| {
-            RiskLifecycleError::StateError(format!(
-                "failed to read Kelly state '{}': {err}",
-                path.display()
-            ))
-        })?;
+        let raw = match std::fs::read_to_string(path) {
+            Ok(contents) => contents,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                return Self::new(expected_config);
+            }
+            Err(err) => {
+                return Err(RiskLifecycleError::StateError(format!(
+                    "failed to read Kelly state '{}': {err}",
+                    path.display()
+                )));
+            }
+        };
         let state: KellyStateFile = serde_json::from_str(&raw).map_err(|err| {
             RiskLifecycleError::StateError(format!(
                 "failed to parse Kelly state '{}': {err}",
@@ -704,6 +718,27 @@ impl KellySizer {
             return Err(RiskLifecycleError::StateError(format!(
                 "invalid f_eff_star {} in '{}'",
                 state.f_eff_star,
+                path.display()
+            )));
+        }
+        if state.last_recal_cycle > state.total_observed_cycles {
+            return Err(RiskLifecycleError::StateError(format!(
+                "invalid last_recal_cycle {} > total_observed_cycles {} in '{}'",
+                state.last_recal_cycle,
+                state.total_observed_cycles,
+                path.display()
+            )));
+        }
+        let bad_unit_prob =
+            |v: Option<f64>| v.is_some_and(|x| !x.is_finite() || !(0.0..=1.0).contains(&x));
+        let bad_nonneg = |v: Option<f64>| v.is_some_and(|x| !x.is_finite() || x < 0.0);
+        if bad_unit_prob(state.last_p_pair_raw)
+            || bad_unit_prob(state.last_p_pair_lcb)
+            || bad_nonneg(state.last_g_pair)
+            || bad_nonneg(state.last_l_unhedged)
+        {
+            return Err(RiskLifecycleError::StateError(format!(
+                "invalid empirical edge metrics in '{}'",
                 path.display()
             )));
         }
@@ -765,10 +800,11 @@ impl KellySizer {
         })?;
 
         let tmp_name = format!(
-            ".{}.tmp",
+            ".{}.pid-{}.tmp",
             path.file_name()
                 .and_then(|s| s.to_str())
-                .unwrap_or("kelly_state")
+                .unwrap_or("kelly_state"),
+            std::process::id()
         );
         let tmp_path = path.with_file_name(tmp_name);
         std::fs::write(&tmp_path, json).map_err(|err| {
@@ -777,15 +813,13 @@ impl KellySizer {
                 tmp_path.display()
             ))
         })?;
-        if path.exists() {
-            let _ = std::fs::remove_file(path);
-        }
-        std::fs::rename(&tmp_path, path).map_err(|err| {
-            RiskLifecycleError::StateError(format!(
+        if let Err(err) = std::fs::rename(&tmp_path, path) {
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(RiskLifecycleError::StateError(format!(
                 "failed to replace Kelly state '{}': {err}",
                 path.display()
-            ))
-        })?;
+            )));
+        }
         Ok(())
     }
 }
@@ -1019,6 +1053,24 @@ mod tests {
 
         let mismatched = KellyConfig::for_bankroll(MicroUsdc(1_000 * ONE_DOLLAR_MICRO));
         assert!(KellySizer::load_or_init(&state_path, mismatched).is_err());
+
+        // Overwrite existing state atomically and verify updated bankroll persists.
+        sizer.record_window_outcome(5_000_000, 1, v_max);
+        sizer.save_to_path(&state_path).unwrap();
+        let reloaded_twice = KellySizer::load_or_init(&state_path, cfg).unwrap();
+        assert_eq!(reloaded_twice.bankroll_micro(), 520 * ONE_DOLLAR_MICRO);
+
+        // Reject out-of-range last_recal_cycle > total_observed_cycles in persisted JSON.
+        let mut raw_val: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&state_path).unwrap()).unwrap();
+        raw_val["last_recal_cycle"] = serde_json::json!(999);
+        std::fs::write(&state_path, raw_val.to_string()).unwrap();
+        assert!(KellySizer::load_or_init(&state_path, cfg).is_err());
+
+        // Reject excessive rolling_window_len in validate().
+        let mut huge_cfg = cfg;
+        huge_cfg.rolling_window_len = MAX_ROLLING_WINDOW_LEN + 1;
+        assert!(huge_cfg.validate().is_err());
 
         let _ = std::fs::remove_file(&state_path);
         let _ = std::fs::remove_dir(&dir);
