@@ -66,6 +66,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--pristine-dir", type=Path, default=None)
     ap.add_argument("--binary", type=Path, default=None)
     ap.add_argument("--export-pristine", action="store_true")
+    ap.add_argument(
+        "--keep-raw",
+        action="store_true",
+        help="Keep raw capture files in --out-dir after --export-pristine completes.",
+    )
     ap.add_argument("--source-origin", default="live-record-raw")
     ap.add_argument(
         "--color",
@@ -149,14 +154,23 @@ def main(argv: list[str] | None = None) -> int:
     emitter.line(theme.kv("Source Origin", args.source_origin))
     emitter.line(theme.kv("Binary", str(binary)))
     emitter.line(theme.kv("Raw Output", str(args.out_dir)))
+    auto_cleanup_raw = args.export_pristine and not args.keep_raw
     if args.export_pristine:
         emitter.line(theme.kv("Pristine Pool", f"{args.pristine_dir} ({starting_pristine} windows)"))
+        emitter.line(
+            theme.kv(
+                "Raw Cleanup",
+                "auto-delete after verified export" if auto_cleanup_raw else "keep (--keep-raw)",
+            )
+        )
     emitter.line(theme.kv("Pipeline Stages", stages_desc))
 
     safe_env = verifier.build_safe_env()
     run_t0 = time.monotonic()
     sessions_completed = 0
     raw_finalized = 0
+    raw_cleaned = 0
+    total_freed_bytes = 0
     total_observed = 0
     total_exported = 0
     total_skipped = 0
@@ -181,6 +195,16 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             emitter.line(theme.kv("Pristine Pool Total", f"{current_pristine} windows"))
+            emitter.line(
+                theme.kv(
+                    "Raw Cleaned",
+                    (
+                        f"{raw_cleaned} file(s) ({data_theme.format_bytes(total_freed_bytes)} freed)"
+                        if auto_cleanup_raw
+                        else "kept (--keep-raw)"
+                    ),
+                )
+            )
         for q in all_quarantined:
             emitter.event(
                 "WARN",
@@ -292,6 +316,28 @@ def main(argv: list[str] | None = None) -> int:
                             "DONE",
                             f"Manifest updated: {manifest_path} (total_pristine={current_pristine})",
                         )
+                        if auto_cleanup_raw:
+                            clean_res = exporter.cleanup_exported_raw(
+                                final_path,
+                                exported_slugs=res["exported_slugs"],
+                                skipped_slugs=res["skipped_slugs"],
+                                pristine_dir=args.pristine_dir,
+                                manifest_path=manifest_path,
+                                window_ms=window_ms,
+                            )
+                            if clean_res["deleted"]:
+                                raw_cleaned += 1
+                                total_freed_bytes += int(clean_res["freed_bytes"])
+                                emitter.event(
+                                    "DONE",
+                                    f"Deleted raw capture {final_path.name} "
+                                    f"({data_theme.format_bytes(int(clean_res['freed_bytes']))} freed)",
+                                )
+                            else:
+                                emitter.event(
+                                    "WARN",
+                                    f"Kept raw capture {final_path.name}: {clean_res['reason']}",
+                                )
                     else:
                         current_pristine = len(manifest["windows_by_slug"])
             else:

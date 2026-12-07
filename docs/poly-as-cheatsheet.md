@@ -231,7 +231,7 @@ python -u scripts/data_record_raw.py --windows 12 --sessions 2 --gap-secs 15 --e
 # Manual stage & maintenance commands
 python -u scripts/data_verify_raw.py
 python -u scripts/data_clean_gate.py --input data/raw/<capture>.jsonl --verbose
-python -u scripts/data_export_pristine.py --capture data/raw/<capture>.jsonl [--dry-run]
+python -u scripts/data_export_pristine.py --capture data/raw/<capture>.jsonl [--dry-run] [--delete-raw]
 python scripts/data_guard.py --verify-pristine
 python scripts/data_verify_gates.py
 python scripts/data_inventory.py
@@ -246,6 +246,7 @@ python scripts/data_inventory.py
 | `--sessions N` | `1` | Sequential sessions per run |
 | `--gap-secs N` | `0` | Cooldown seconds between sessions |
 | `--export-pristine` | `false` | Enables Stages 3–4 (Clean Gate + Pristine Export) |
+| `--keep-raw` | `false` | Keep raw capture + `.metadata.json` in `--out-dir` after `--export-pristine` (default auto-deletes verified raw files) |
 | `--source-origin STR` | `live-record-raw` | Origin tag recorded in `data/pristine/manifest.json` |
 | `--binary PATH` | auto | Auto-resolves `target/release/poly-as.exe` first |
 | `--color auto\|always\|never` | `auto` | Themed ANSI + Unicode output (respects `NO_COLOR`; use `always` when piping) |

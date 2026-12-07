@@ -316,3 +316,140 @@ def test_record_raw_releases_or_skips_lock_on_interval_mismatch(tmp_path: Path) 
     )
     assert rc == 1
     assert not (out_dir / ".record.lock").exists()
+
+
+def test_record_raw_export_pristine_auto_cleans_raw_by_default(tmp_path: Path) -> None:
+    out_dir = tmp_path / "raw"
+    quarantine_dir = tmp_path / "quarantine"
+    pristine_dir = tmp_path / "pristine"
+    fake_bin = _fake_binary(tmp_path)
+
+    def _fake_run(cmd: list[str], **_kwargs: object) -> mock.MagicMock:
+        if "feeds" in cmd and "--discover" in cmd:
+            target = Path(cmd[cmd.index("--jsonl") + 1])
+            _make_multi_window_capture(target, num_windows=1)
+        return _ok_run()
+
+    with mock.patch("subprocess.run", side_effect=_fake_run):
+        rc = recorder.main(
+            [
+                "--windows",
+                "1",
+                "--sessions",
+                "1",
+                "--out-dir",
+                str(out_dir),
+                "--quarantine-dir",
+                str(quarantine_dir),
+                "--pristine-dir",
+                str(pristine_dir),
+                "--binary",
+                str(fake_bin),
+                "--export-pristine",
+                "--color",
+                "never",
+            ]
+        )
+    assert rc == 0
+    assert list(out_dir.glob("*.jsonl")) == []
+    assert list(out_dir.glob("*.metadata.json")) == []
+    manifest = json.loads((pristine_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["window_count"] == 1
+
+
+def test_record_raw_export_pristine_keep_raw_preserves_source(tmp_path: Path) -> None:
+    out_dir = tmp_path / "raw"
+    quarantine_dir = tmp_path / "quarantine"
+    pristine_dir = tmp_path / "pristine"
+    fake_bin = _fake_binary(tmp_path)
+
+    def _fake_run(cmd: list[str], **_kwargs: object) -> mock.MagicMock:
+        if "feeds" in cmd and "--discover" in cmd:
+            target = Path(cmd[cmd.index("--jsonl") + 1])
+            _make_multi_window_capture(target, num_windows=1)
+        return _ok_run()
+
+    with mock.patch("subprocess.run", side_effect=_fake_run):
+        rc = recorder.main(
+            [
+                "--windows",
+                "1",
+                "--sessions",
+                "1",
+                "--out-dir",
+                str(out_dir),
+                "--quarantine-dir",
+                str(quarantine_dir),
+                "--pristine-dir",
+                str(pristine_dir),
+                "--binary",
+                str(fake_bin),
+                "--export-pristine",
+                "--keep-raw",
+                "--color",
+                "never",
+            ]
+        )
+    assert rc == 0
+    assert len(list(out_dir.glob("*.jsonl"))) == 1
+    assert len(list(out_dir.glob("*.metadata.json"))) == 1
+    manifest = json.loads((pristine_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["window_count"] == 1
+
+
+def test_record_raw_export_pristine_keeps_raw_when_zero_windows_exported(
+    tmp_path: Path,
+) -> None:
+    out_dir = tmp_path / "raw"
+    quarantine_dir = tmp_path / "quarantine"
+    pristine_dir = tmp_path / "pristine"
+    fake_bin = _fake_binary(tmp_path)
+
+    def _fake_run(cmd: list[str], **_kwargs: object) -> mock.MagicMock:
+        if "feeds" in cmd and "--discover" in cmd:
+            target = Path(cmd[cmd.index("--jsonl") + 1])
+            _make_multi_window_capture(target, num_windows=1)
+            # Remove clock_sync? No, flip drift_exceeded so clean gate rejects export
+            # while raw verify stays unaware? Wait: raw verify flags drift_exceeded!
+            # Instead, drop first 10s of book events so raw verify passes but clean gate rejects.
+            lines = target.read_text(encoding="utf-8").splitlines()
+            start_ts = next(
+                json.loads(ln)["payload"]["start_ts_ms"]
+                for ln in lines
+                if json.loads(ln)["event"] == "market_discovered"
+            )
+            kept = [
+                ln
+                for ln in lines
+                if not (
+                    json.loads(ln)["event"]
+                    in ("poly_book", "poly_price_change", "poly_bba", "poly_tick_size")
+                    and start_ts < json.loads(ln)["ts_unix_ms"] < start_ts + 10_000
+                )
+            ]
+            target.write_text("\n".join(kept) + "\n", encoding="utf-8")
+        return _ok_run()
+
+    with mock.patch("subprocess.run", side_effect=_fake_run):
+        rc = recorder.main(
+            [
+                "--windows",
+                "1",
+                "--sessions",
+                "1",
+                "--out-dir",
+                str(out_dir),
+                "--quarantine-dir",
+                str(quarantine_dir),
+                "--pristine-dir",
+                str(pristine_dir),
+                "--binary",
+                str(fake_bin),
+                "--export-pristine",
+                "--color",
+                "never",
+            ]
+        )
+    assert rc == 0
+    assert len(list(out_dir.glob("*.jsonl"))) == 1
+    assert len(list(out_dir.glob("*.metadata.json"))) == 1
