@@ -182,6 +182,10 @@ pub struct RiskConfig {
     pub tier3_max_u: f64,
     /// Cap Tier-1 reducing-leg size to `|Delta_q|` when `|Delta_q| >= 1` share (default `false`).
     pub cap_tier1_reducing_to_delta: bool,
+    /// Optional dynamic per-quote risk budget (`alpha_slice * V_max_t`) for Kelly-calibrated sizing.
+    pub dynamic_slice_notional_micro: Option<MicroUsdc>,
+    /// When `true`, Kelly drawdown or zero-edge cutoff halts fresh quoting while allowing unwinds.
+    pub kelly_halted: bool,
 }
 
 impl Default for RiskConfig {
@@ -194,6 +198,8 @@ impl Default for RiskConfig {
             tier2_max_u: 0.60,
             tier3_max_u: 0.90,
             cap_tier1_reducing_to_delta: false,
+            dynamic_slice_notional_micro: None,
+            kelly_halted: false,
         }
     }
 }
@@ -225,6 +231,27 @@ impl RiskConfig {
             ));
         }
         Ok(())
+    }
+
+    /// Computes the effective base order size in whole shares for a quote at `price`.
+    ///
+    /// When `kelly_halted` is set, returns `0`. When `dynamic_slice_notional_micro` is set,
+    /// derives price-adjusted shares from `v_max_micro` and the slice budget; otherwise returns
+    /// static `base_order_size_shares`.
+    #[must_use]
+    pub fn effective_base_order_size_shares(&self, price: MicroUsdc) -> u64 {
+        if self.kelly_halted {
+            return 0;
+        }
+        match self.dynamic_slice_notional_micro {
+            Some(slice) => crate::kelly::price_adjusted_base_shares(
+                self.v_max_micro,
+                slice,
+                price,
+                self.min_order_size_shares,
+            ),
+            None => self.base_order_size_shares,
+        }
     }
 }
 
@@ -312,6 +339,13 @@ impl DollarNotionalRiskEngine {
     #[must_use]
     pub const fn config(&self) -> RiskConfig {
         self.config
+    }
+
+    /// Validates and applies an updated `RiskConfig` (for example, on epoch rollover).
+    pub fn update_config(&mut self, config: RiskConfig) -> Result<(), RiskLifecycleError> {
+        config.validate()?;
+        self.config = config;
+        Ok(())
     }
 
     /// Evaluates Station 7 risk limits for proposed UP and DOWN bid prices.
@@ -484,6 +518,20 @@ impl DollarNotionalRiskEngine {
                     "bid_dn is 0".to_string(),
                 ));
             }
+            let reserved_up_micro = match (size_up, input.bid_up) {
+                (Some(s_up), Some(p_up)) => {
+                    let raw = (u128::from(s_up.as_u64()) * u128::from(p_up.0))
+                        .div_ceil(u128::from(ONE_SHARE_MICRO));
+                    u64::try_from(raw).unwrap_or(u64::MAX)
+                }
+                _ => 0,
+            };
+            let dn_available_usdc_micro = MicroUsdc(
+                snapshot
+                    .available_usdc_micro
+                    .0
+                    .saturating_sub(reserved_up_micro),
+            );
             let q_max_whole = v_max / p_dn.0;
             let q_max = SharesMicro::from_raw(q_max_whole.saturating_mul(ONE_SHARE_MICRO));
 
@@ -499,7 +547,7 @@ impl DollarNotionalRiskEngine {
                 snapshot.open_bid_shares_dn,
                 snapshot.open_bid_shares_up,
                 net_delta_shares,
-                snapshot.available_usdc_micro,
+                dn_available_usdc_micro,
             );
             (q_max, size)
         } else {
@@ -536,7 +584,6 @@ impl DollarNotionalRiskEngine {
         available_usdc: MicroUsdc,
     ) -> Option<SharesMicro> {
         let v_max = self.config.v_max_micro.0;
-        let base_shares = self.config.base_order_size_shares;
         let min_order_micro = SharesMicro::from_raw(
             self.config
                 .min_order_size_shares
@@ -547,6 +594,26 @@ impl DollarNotionalRiskEngine {
         let affordable_shares_whole = available_usdc.0 / price.0;
         let affordable =
             SharesMicro::from_raw(affordable_shares_whole.saturating_mul(ONE_SHARE_MICRO));
+
+        let is_accumulating = heavy_leg == Some(outcome);
+        let is_reducing = heavy_leg.is_some() && heavy_leg != Some(outcome);
+
+        if self.config.kelly_halted {
+            if is_reducing && net_delta_shares >= min_order_micro.as_u64() {
+                let delta_minus_open =
+                    net_delta_shares.saturating_sub(open_bid_shares_leg.as_u64());
+                let max_reducing = SharesMicro::from_raw(delta_minus_open);
+                let unwind_size = max_reducing.min(affordable);
+                return if unwind_size < min_order_micro {
+                    None
+                } else {
+                    Some(unwind_size)
+                };
+            }
+            return None;
+        }
+
+        let base_shares = self.config.effective_base_order_size_shares(price);
 
         // Remaining single-leg capacity up to Q_max(p).
         let committed_leg_shares = unhedged_leg
@@ -565,9 +632,6 @@ impl DollarNotionalRiskEngine {
         };
         let linear_size =
             SharesMicro::from_raw(linear_shares_whole.saturating_mul(ONE_SHARE_MICRO));
-
-        let is_accumulating = heavy_leg == Some(outcome);
-        let is_reducing = heavy_leg.is_some() && heavy_leg != Some(outcome);
 
         let target_size = match tier {
             RiskTier::Tier1Normal => {
@@ -1038,5 +1102,149 @@ mod tests {
         let dec_dn = engine.evaluate(&snapshot_dn, &input_zero).unwrap();
         assert_eq!(dec_dn.tier, RiskTier::Tier4HardStop);
         assert_eq!(dec_dn.flatten, FlattenAction::None);
+    }
+
+    #[test]
+    fn dynamic_kelly_slice_sizing_matches_price_adjusted_notional() {
+        // Library §2.3: V_max=$250, slice=$50 -> 250sh @ $0.20 and 83sh @ $0.60
+        let config = RiskConfig {
+            v_max_micro: MicroUsdc(250_000_000),
+            dynamic_slice_notional_micro: Some(MicroUsdc(50_000_000)),
+            ..Default::default()
+        };
+        let engine = DollarNotionalRiskEngine::new(config).unwrap();
+        let snapshot = OrderRegistrySnapshot {
+            available_usdc_micro: MicroUsdc(1_000_000_000),
+            ..Default::default()
+        };
+        let input = RiskEvaluationInput {
+            bid_up: Some(MicroUsdc(200_000)),
+            bid_dn: Some(MicroUsdc(600_000)),
+            ..Default::default()
+        };
+        let decision = engine.evaluate(&snapshot, &input).unwrap();
+        assert_eq!(
+            decision.size_up,
+            Some(SharesMicro::from_raw(250 * ONE_SHARE_MICRO))
+        );
+        assert_eq!(
+            decision.size_dn,
+            Some(SharesMicro::from_raw(83 * ONE_SHARE_MICRO))
+        );
+    }
+
+    #[test]
+    fn kelly_halted_suppresses_new_quotes_but_allows_reducing_unwind() {
+        let mut engine = DollarNotionalRiskEngine::new(RiskConfig {
+            v_max_micro: MicroUsdc(100_000_000),
+            kelly_halted: true,
+            ..Default::default()
+        })
+        .unwrap();
+
+        // Flat inventory -> both legs suppressed
+        let flat = OrderRegistrySnapshot {
+            available_usdc_micro: MicroUsdc(500_000_000),
+            ..Default::default()
+        };
+        let input = RiskEvaluationInput {
+            bid_up: Some(MicroUsdc(450_000)),
+            bid_dn: Some(MicroUsdc(450_000)),
+            ..Default::default()
+        };
+        let dec_flat = engine.evaluate(&flat, &input).unwrap();
+        assert_eq!(dec_flat.size_up, None);
+        assert_eq!(dec_flat.size_dn, None);
+
+        // Long 12 UP -> UP suppressed, DN unwind allowed for 12 shares
+        let long_up = OrderRegistrySnapshot {
+            unhedged_up: SharesMicro::from_raw(12 * ONE_SHARE_MICRO),
+            unhedged_cost_up_micro: MicroUsdc(5_400_000),
+            available_usdc_micro: MicroUsdc(500_000_000),
+            ..Default::default()
+        };
+        let dec_unhedged = engine.evaluate(&long_up, &input).unwrap();
+        assert_eq!(dec_unhedged.size_up, None);
+        assert_eq!(
+            dec_unhedged.size_dn,
+            Some(SharesMicro::from_raw(12 * ONE_SHARE_MICRO))
+        );
+
+        // update_config dynamically switches V_max and clears halt
+        engine
+            .update_config(RiskConfig {
+                v_max_micro: MicroUsdc(125_000_000),
+                dynamic_slice_notional_micro: Some(MicroUsdc(25_000_000)),
+                kelly_halted: false,
+                ..Default::default()
+            })
+            .unwrap();
+        let dec_resumed = engine.evaluate(&flat, &input).unwrap();
+        assert_eq!(
+            dec_resumed.size_up,
+            Some(SharesMicro::from_raw(55 * ONE_SHARE_MICRO))
+        );
+    }
+
+    #[test]
+    fn halted_kelly_with_real_exposure_v_max_allows_10_share_unwind_without_tier4_flatten() {
+        let mut engine = DollarNotionalRiskEngine::new(RiskConfig {
+            v_max_micro: MicroUsdc(12_500_000),
+            base_order_size_shares: 20,
+            min_order_size_shares: 5,
+            dynamic_slice_notional_micro: None,
+            kelly_halted: true,
+            ..Default::default()
+        })
+        .unwrap();
+
+        let long_up = OrderRegistrySnapshot {
+            unhedged_up: SharesMicro::from_raw(10 * ONE_SHARE_MICRO),
+            unhedged_cost_up_micro: MicroUsdc(4_500_000),
+            available_usdc_micro: MicroUsdc(90_000_000),
+            ..Default::default()
+        };
+        let input = RiskEvaluationInput {
+            bid_up: Some(MicroUsdc(450_000)),
+            bid_dn: Some(MicroUsdc(450_000)),
+            best_ask_dn: Some(MicroUsdc(460_000)),
+            ..Default::default()
+        };
+        let dec = engine.evaluate(&long_up, &input).unwrap();
+        assert_ne!(dec.tier, RiskTier::Tier4HardStop);
+        assert_eq!(dec.flatten, FlattenAction::None);
+        assert_eq!(dec.size_up, None);
+        assert_eq!(
+            dec.size_dn,
+            Some(SharesMicro::from_raw(10 * ONE_SHARE_MICRO))
+        );
+
+        // Dual fresh orders share one available_usdc_micro budget ($95 free, $0.49 bids, $50 cap)
+        engine
+            .update_config(RiskConfig {
+                v_max_micro: MicroUsdc(50_000_000),
+                base_order_size_shares: 200,
+                min_order_size_shares: 5,
+                dynamic_slice_notional_micro: None,
+                kelly_halted: false,
+                ..Default::default()
+            })
+            .unwrap();
+        let tight_cash = OrderRegistrySnapshot {
+            available_usdc_micro: MicroUsdc(95_000_000),
+            ..Default::default()
+        };
+        let dual_input = RiskEvaluationInput {
+            bid_up: Some(MicroUsdc(490_000)),
+            bid_dn: Some(MicroUsdc(490_000)),
+            ..Default::default()
+        };
+        let dec_dual = engine.evaluate(&tight_cash, &dual_input).unwrap();
+        let up_shares = dec_dual.size_up.map_or(0, |s| s.as_u64() / ONE_SHARE_MICRO);
+        let dn_shares = dec_dual.size_dn.map_or(0, |s| s.as_u64() / ONE_SHARE_MICRO);
+        let total_notional = (up_shares + dn_shares) * 490_000;
+        assert!(total_notional <= 95_000_000);
+        assert_eq!(up_shares, 102);
+        assert_eq!(dn_shares, 91);
     }
 }

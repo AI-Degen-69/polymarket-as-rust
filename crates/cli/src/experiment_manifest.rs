@@ -90,6 +90,33 @@ impl StrategyConfigFingerprint {
     }
 }
 
+/// Canonical Kelly sizing configuration captured when `--bankroll` is enabled.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct KellySettingsManifest {
+    pub(crate) bankroll_label: String,
+    pub(crate) initial_bankroll_micro: u64,
+    pub(crate) kelly_fraction_c_bits: u64,
+    pub(crate) hard_cap_micro: u64,
+    pub(crate) slice_alpha_bits: u64,
+    pub(crate) min_sample_windows: usize,
+    pub(crate) recalibration_interval: usize,
+}
+
+impl KellySettingsManifest {
+    pub(crate) fn from_args(args: &LifecycleArgs) -> Option<Self> {
+        let (spec, cfg, _) = args.kelly.resolve().ok().flatten()?;
+        Some(Self {
+            bankroll_label: spec.label(),
+            initial_bankroll_micro: cfg.initial_bankroll_micro.0,
+            kelly_fraction_c_bits: cfg.kelly_fraction_c.to_bits(),
+            hard_cap_micro: cfg.hard_cap_micro.0,
+            slice_alpha_bits: cfg.slice_alpha.to_bits(),
+            min_sample_windows: cfg.min_sample_windows,
+            recalibration_interval: cfg.recalibration_interval,
+        })
+    }
+}
+
 /// Canonical simulator configuration fingerprint.
 #[derive(Debug, Clone, Serialize)]
 struct SimulatorConfigFingerprint {
@@ -104,6 +131,8 @@ struct SimulatorConfigFingerprint {
     fault_mode: String,
     allow_mid_window: bool,
     fast_forward: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kelly: Option<KellySettingsManifest>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -200,6 +229,10 @@ pub(crate) struct ExperimentRunManifest {
     pub(crate) latency_model: String,
     pub(crate) fee_config: FeeConfigManifest,
     pub(crate) candidate_settings: CandidateSettingsManifest,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) kelly_settings: Option<KellySettingsManifest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) kelly_start_state_sha256: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -321,6 +354,7 @@ pub(crate) fn hash_simulator_config(
         fault_mode: fault_mode_str(ctx.args.fault).to_string(),
         allow_mid_window: ctx.args.allow_mid_window,
         fast_forward: ctx.args.fast_forward,
+        kelly: KellySettingsManifest::from_args(ctx.args),
     };
     let bytes = serde_json::to_vec(&fp)?;
     Ok(sha256_bytes(&bytes))
@@ -414,6 +448,20 @@ pub(crate) fn build_run_manifest(
     let short_strat: String = strategy_config_sha256.chars().take(12).collect();
     let experiment_id = format!("{}-{label}-{stem}-{short_strat}", ctx.runtime_mode);
 
+    let kelly_settings = KellySettingsManifest::from_args(ctx.args);
+    let kelly_start_state_sha256 = match ctx.args.kelly.resolve() {
+        Ok(Some((_spec, k_cfg, k_state))) => {
+            let sizer = match &k_state {
+                Some(path) => risk_lifecycle::KellySizer::load_or_init(path, k_cfg)?,
+                None => risk_lifecycle::KellySizer::new(k_cfg)?,
+            };
+            let canonical = sizer.canonical_state_json()?;
+            Some(sha256_bytes(canonical.as_bytes()))
+        }
+        Ok(None) => None,
+        Err(err) => return Err(err.into()),
+    };
+
     Ok(ExperimentRunManifest {
         schema_version: MANIFEST_SCHEMA_VERSION,
         experiment_id,
@@ -432,6 +480,8 @@ pub(crate) fn build_run_manifest(
         latency_model: build_latency_model_label(ctx.args, ctx.taker_delay_ms),
         fee_config: FeeConfigManifest::from(ctx.fee_schedule),
         candidate_settings: candidate,
+        kelly_settings,
+        kelly_start_state_sha256,
     })
 }
 
@@ -576,6 +626,9 @@ pub(crate) fn compare_paired_manifests(
     if baseline.simulator_config_sha256 != candidate.simulator_config_sha256 {
         mismatches.push("simulator_config_sha256 mismatch".to_string());
     }
+    if baseline.kelly_start_state_sha256 != candidate.kelly_start_state_sha256 {
+        mismatches.push("kelly_start_state_sha256 mismatch".to_string());
+    }
     if baseline.strategy_config_sha256 != candidate.strategy_config_sha256 {
         mismatches.push("strategy_config_sha256 mismatch".to_string());
     }
@@ -653,6 +706,7 @@ mod tests {
             latency_ms: 40,
             queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
+            kelly: crate::KellyCliArgs::default(),
             pinning: risk_lifecycle::CorePinning::default(),
             exp_entry_toxic_spread_micro: exp_spread,
             exp_entry_toxic_usd_flow_micro: None,
@@ -1118,5 +1172,61 @@ mod tests {
 
         let _ = std::fs::remove_file(&jsonl_path);
         let _ = std::fs::remove_file(manifest_path_for_jsonl(&jsonl_path));
+    }
+
+    #[test]
+    fn kelly_manifest_settings_preserve_baseline_hash_when_disabled() {
+        let cfg = EngineConfig::from_lookup(|_| Ok(None)).unwrap();
+        let base_args = sample_args(temp_path("kelly_base", "jsonl"), None);
+        let base_ctx = ManifestBuildContext {
+            runtime_mode: "replay",
+            dataset_or_session_id: "kelly_test",
+            input_capture_path: None,
+            feed_health_policy: "organic",
+            fee_schedule: FeeSchedule::btc_5m_default(),
+            taker_delay_ms: 50,
+            cfg: &cfg,
+            args: &base_args,
+        };
+        let base_manifest = build_run_manifest(&base_ctx).unwrap();
+        assert!(base_manifest.kelly_settings.is_none());
+
+        let mut kelly_args = sample_args(temp_path("kelly_on", "jsonl"), None);
+        kelly_args.kelly.bankroll = Some(risk_lifecycle::BankrollSpec::Preset(
+            risk_lifecycle::BankrollPreset::Medium,
+        ));
+        let kelly_ctx = ManifestBuildContext {
+            runtime_mode: "replay",
+            dataset_or_session_id: "kelly_test",
+            input_capture_path: None,
+            feed_health_policy: "organic",
+            fee_schedule: FeeSchedule::btc_5m_default(),
+            taker_delay_ms: 50,
+            cfg: &cfg,
+            args: &kelly_args,
+        };
+        let kelly_manifest = build_run_manifest(&kelly_ctx).unwrap();
+        assert_eq!(
+            kelly_manifest
+                .kelly_settings
+                .as_ref()
+                .map(|k| k.bankroll_label.as_str()),
+            Some("medium")
+        );
+        assert_ne!(
+            base_manifest.simulator_config_sha256,
+            kelly_manifest.simulator_config_sha256
+        );
+        assert!(base_manifest.kelly_start_state_sha256.is_none());
+        assert!(kelly_manifest.kelly_start_state_sha256.is_some());
+
+        let mut kelly_manifest_other = kelly_manifest.clone();
+        kelly_manifest_other.kelly_start_state_sha256 = Some("different_kelly_state".to_string());
+        let paired_errs = compare_paired_manifests(&kelly_manifest, &kelly_manifest_other);
+        assert!(
+            paired_errs
+                .iter()
+                .any(|e| e.contains("kelly_start_state_sha256"))
+        );
     }
 }

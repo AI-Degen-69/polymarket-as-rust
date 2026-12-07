@@ -50,14 +50,27 @@ All optional behaviors are acknowledged in `DEFAULTS.json` under `"behaviors"` a
 
 ---
 
-## 3. High-Level Session Knobs (4 Non-Gridded Knobs)
+## 2b. Kelly Criterion Dynamic Sizing Dimensions (2 Opt-In Axes)
+
+Kelly bankroll sizing is **disabled by default (`off`)** to protect `DEFAULTS.json` baseline hashes. Supply `-Bankrolls` to opt in.
+
+| Parameter | Options or Bounds | Default | Effect |
+| :--- | :--- | ---: | :--- |
+| `-Bankrolls` | `off`, `small` (`$100`), `medium` (`$500`), `large` (`$1000`), or `1..=1000000` | `off` | Opts into Kelly-calibrated dynamic sizing and sets starting bankroll $W_0$ with cross-capture compounding. |
+| `-KellyFractions` | `(0.0, 0.50]` | `0.25` (when `-Bankrolls` active), `off` otherwise | Fractional Kelly multiplier $c$. Requires at least one non-`off` `-Bankrolls` entry. |
+
+---
+
+## 3. High-Level Session Knobs (6 Non-Gridded Knobs)
 
 These take one value per run and apply to every config in the sweep.
 
 | Parameter | Options or Range | Default | Effect |
 | :--- | :--- | ---: | :--- |
-| `-VMax` | uint64 USDC (`> 0`) | `50` | Per-leg notional cap, allocated working capital, and ROI/MaxDD denominator. |
-| `-BaseSize` | uint64 shares (`> 0`) | `20` | Base order size for each quote. |
+| `-VMax` | uint64 USDC (`> 0`) | `50` | Per-leg notional cap, allocated working capital, and MaxDD denominator (`-Bankrolls` overrides the per-leg cap and MaxDD denominator to bankroll, while ROI continues dividing profit by deployed volume). |
+| `-BaseSize` | uint64 shares (`> 0`) | `20` | Base order size for each quote (overridden when `-Bankrolls` is active). |
+| `-KellyHardCap` | uint64 USDC `>= 5` | `300` | Absolute per-leg notional ceiling $V_{\text{hard\_cap}}$ when `-Bankrolls` is active. |
+| `-KellySliceAlpha` | `(0.0, 1.0]` | `0.20` | Per-quote risk budget fraction $\alpha_{\text{slice}}$ of $V_{\max, t}$ when `-Bankrolls` is active. |
 | `-MaxCombinedBidMicro` | `1..=990000` | `980000` | Cap on UP+DOWN combined pair cost (`$0.98`). Must satisfy `MaxCombinedBidMicro + MinSpreadTicks * 10000 <= 1000000`. |
 | `-QueueDecay` | `conservative`, `optimistic` | `conservative` | FIFO queue fill model. Promotion requires `conservative`. |
 
@@ -97,7 +110,7 @@ Every completed sweep automatically writes:
 **Tested vs. Untested rule:** An axis is marked **`tested`** only if at least one recorded run actively varied it (`>= 2` values) **or** explicitly ran it at a non-default value. Holding an axis at its `DEFAULTS.json` value keeps it **`untested`** in `coverage.untested_axes`.
 
 ```powershell
-# Inspect which of the 26 parameters are tested vs untested
+# Inspect which of the 28 parameters are tested vs untested
 python scripts/sweep_ledger.py
 
 # Backfill existing sweep folders under logs/sweeps/ into the ledger

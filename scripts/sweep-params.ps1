@@ -110,6 +110,14 @@ param(
 
     [Nullable[uint64]]$BaseSize = $null,
 
+    [string[]]$Bankrolls = @(),
+
+    [string[]]$KellyFractions = @(),
+
+    [Nullable[uint64]]$KellyHardCap = $null,
+
+    [Nullable[double]]$KellySliceAlpha = $null,
+
     [int]$Workers = 1,
 
     [string]$OutputDir = "",
@@ -621,6 +629,9 @@ function Build-SweepCliArgs {
         [uint64]$BaseSize,
         [string]$QueueDecay,
         [uint64]$MaxCombinedBidMicro,
+        [uint64]$KellyHardCap = 300,
+        [double]$KellySliceAlpha = 0.20,
+        [string]$KellyStatePath = "",
         [System.Globalization.CultureInfo]$Culture = [System.Globalization.CultureInfo]::InvariantCulture
     )
     $cliArgs = [System.Collections.Generic.List[string]]::new()
@@ -700,6 +711,21 @@ function Build-SweepCliArgs {
         if ($null -ne $Spec.PSObject.Properties["Leg2Tau"] -and [string]$Spec.Leg2Tau -ne "off" -and -not [string]::IsNullOrWhiteSpace([string]$Spec.Leg2Tau)) {
             $cliArgs.Add("--exp-leg2-profit-cross-max-tau-secs")
             $cliArgs.Add([string]$Spec.Leg2Tau)
+        }
+    }
+
+    if ($null -ne $Spec.PSObject.Properties["Bankroll"] -and [string]$Spec.Bankroll -ne "off" -and -not [string]::IsNullOrWhiteSpace([string]$Spec.Bankroll)) {
+        $cliArgs.Add("--bankroll")
+        $cliArgs.Add([string]$Spec.Bankroll)
+        $cliArgs.Add("--kelly-fraction")
+        $cliArgs.Add([string]$Spec.KellyFracStr)
+        $cliArgs.Add("--kelly-hard-cap")
+        $cliArgs.Add($KellyHardCap.ToString($Culture))
+        $cliArgs.Add("--kelly-slice-alpha")
+        $cliArgs.Add($KellySliceAlpha.ToString("R", $Culture))
+        if (-not [string]::IsNullOrWhiteSpace($KellyStatePath)) {
+            $cliArgs.Add("--kelly-state")
+            $cliArgs.Add($KellyStatePath)
         }
     }
 
@@ -989,7 +1015,7 @@ function Update-SurvivalVerdicts {
         "Gamma", "VarSpr", "MinT", "XTick", "MaxP", "MaxPx",
         "LLTh", "LLWin", "LLCd", "LLDir", "HSkew", "T1Cap", "T1Trig", "EntryDelay", "EntryCut",
         "FeeFloor", "Hyst", "ToxicSpr", "ToxicUsd", "ToxicWin", "AdmitCxl", "ToxicTol",
-        "Leg1Cap", "Leg2Edge", "Leg2Mode", "Leg2Tau"
+        "Leg1Cap", "Leg2Edge", "Leg2Mode", "Leg2Tau", "Bankroll", "KellyFrac"
     )
     $axisIndexMaps = @{}
     foreach ($ax in $axes) {
@@ -1171,8 +1197,14 @@ function Format-ConfigBannerLines {
     )) {
         $sweptPairs.Add($basePair)
     }
-    $extraKeys = @("Fee Floor", "Hysteresis", "Toxic Spr", "Toxic USD", "Toxic Win", "Admit Cxl", "Flat Tol", "Leg1 Cap", "L2 Edge", "L2 Mode", "L2 Tau")
-    $activeExtras = @($extraKeys | Where-Object { $Curr.ContainsKey($_) })
+    $extraKeys = @("Bankroll", "Kelly c", "Fee Floor", "Hysteresis", "Toxic Spr", "Toxic USD", "Toxic Win", "Admit Cxl", "Flat Tol", "Leg1 Cap", "L2 Edge", "L2 Mode", "L2 Tau")
+    $activeExtras = @($extraKeys | Where-Object {
+        if ($_ -eq "Bankroll" -or $_ -eq "Kelly c") {
+            $Curr.ContainsKey("Bankroll") -and (([string]$Curr["Bankroll"] -ne "off") -or ($null -ne $Prev -and $Prev.ContainsKey("Bankroll") -and [string]$Prev["Bankroll"] -ne "off"))
+        } else {
+            $Curr.ContainsKey($_)
+        }
+    })
     if ($activeExtras.Count -gt 0) {
         if ($sweptPairs[$sweptPairs.Count - 1].Count -eq 1) {
             $sweptPairs[$sweptPairs.Count - 1] = @($sweptPairs[$sweptPairs.Count - 1][0], $activeExtras[0])
@@ -1659,6 +1691,7 @@ function Read-CaptureJsonlMetrics {
         WindowNets      = $capWindowNets0
         WindowNets3     = $capWindowNets3
         WindowCount     = $capWindowNets0.Count
+        EndBankrollUsd  = $(if ($null -ne $payload) { Get-OptionalPayloadDouble -Payload $payload -CandidateKeys @("kelly_final_bankroll_micro") -Scale 1e6 -DefaultValue ([double]::NaN) } else { [double]::NaN })
     }
 
     return [PSCustomObject]@{
@@ -1706,8 +1739,12 @@ function Complete-ConfigRunAggregation {
     $weightedMo5s = 0.0
     $sumWinWon = 0
     $sumWinTotal = 0
+    $endBankrollUsd = [double]::NaN
 
     foreach ($c in $CapRuns) {
+        if ($null -ne $c.PSObject.Properties["EndBankrollUsd"] -and -not [double]::IsNaN([double]$c.EndBankrollUsd)) {
+            $endBankrollUsd = [double]$c.EndBankrollUsd
+        }
         $sumWindows += if ($null -ne $c.PSObject.Properties["SampleWindows"]) { [int]$c.SampleWindows } else { [int]$c.Windows }
         $sumFills += $c.Fills
         $sumMerges += $c.Merges
@@ -1811,7 +1848,7 @@ function Complete-ConfigRunAggregation {
         EntryDelay     = $Spec.EntryDelayDisplay
         EntryDelayRaw  = [string]$Spec.EntryDelay
         EntryCut       = $Spec.EntryCutDisplay
-        EntryCutRaw    = [string]$Spec.EntryCut
+        EntryCutRaw    = [string]$Spec.EntryCutoff
         FeeFloor       = $Spec.FeeFloor
         Hyst           = $Spec.HystStr
         ToxicSpr       = $Spec.ToxicSprDisplay
@@ -1887,12 +1924,49 @@ function Complete-ConfigRunAggregation {
         ISWindows      = $isWinCount
         OOSWindows     = $oosWinCount
         SettleNum      = $sumSettlement
+        Bankroll       = $(if ($null -ne $Spec.PSObject.Properties["BankrollDisplay"]) { [string]$Spec.BankrollDisplay } else { "off" })
+        BankrollRaw    = $(if ($null -ne $Spec.PSObject.Properties["Bankroll"] -and [string]$Spec.Bankroll -ne "off") { [string]$Spec.BankrollUsd } else { "off" })
+        KellyFrac      = $(if ($null -ne $Spec.PSObject.Properties["KellyFracDisplay"]) { [string]$Spec.KellyFracDisplay } else { "off" })
+        KellyFracRaw   = $(if ($null -ne $Spec.PSObject.Properties["KellyFracStr"]) { [string]$Spec.KellyFracStr } else { "off" })
+        EndEquityNum   = $endBankrollUsd
+        EndEquity      = $(if ([double]::IsNaN($endBankrollUsd)) { "n/a" } else { ("`$" + $endBankrollUsd.ToString("F2", $Culture)) })
     }
 
     return [PSCustomObject]@{
         Result      = $resultObj
         FooterLines = $footerLines
     }
+}
+
+function Resolve-BankrollSpec {
+    param([string]$Raw)
+    $trimmed = if ($null -eq $Raw) { "" } else { $Raw.Trim() }
+    if ($trimmed.Equals("off", [System.StringComparison]::OrdinalIgnoreCase) -or $trimmed.Equals("none", [System.StringComparison]::OrdinalIgnoreCase)) {
+        return [PSCustomObject]@{ Label = "off"; Usd = [uint64]0 }
+    }
+    if ($trimmed.Equals("small", [System.StringComparison]::OrdinalIgnoreCase)) {
+        return [PSCustomObject]@{ Label = "small"; Usd = [uint64]100 }
+    }
+    if ($trimmed.Equals("medium", [System.StringComparison]::OrdinalIgnoreCase)) {
+        return [PSCustomObject]@{ Label = "medium"; Usd = [uint64]500 }
+    }
+    if ($trimmed.Equals("large", [System.StringComparison]::OrdinalIgnoreCase)) {
+        return [PSCustomObject]@{ Label = "large"; Usd = [uint64]1000 }
+    }
+    $usd = [uint64]0
+    if (-not [uint64]::TryParse($trimmed, [System.Globalization.NumberStyles]::None, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$usd) -or $usd -eq 0 -or $usd -gt 1000000) {
+        throw "Invalid Bankrolls entry '$Raw' (expected 'off', 'small', 'medium', 'large', or integer USD in 1..=1000000)"
+    }
+    return [PSCustomObject]@{ Label = $usd.ToString([System.Globalization.CultureInfo]::InvariantCulture); Usd = $usd }
+}
+
+function Format-BankrollDisplay {
+    param($Spec)
+    if ($null -eq $Spec -or $Spec.Label -eq "off") { return "off" }
+    if ($Spec.Label -in @("small", "medium", "large")) {
+        return ("{0} (`${1})" -f $Spec.Label, $Spec.Usd)
+    }
+    return ("`${0}" -f $Spec.Usd)
 }
 
 # ---------------------------------------------------------------------------
@@ -1988,6 +2062,37 @@ if ([string]::IsNullOrWhiteSpace($QueueDecay)) { $QueueDecay = ([string]$simDef.
 if ($QueueDecay -notin @("conservative", "optimistic")) { throw "Invalid QueueDecay '$QueueDecay' (expected conservative or optimistic)" }
 if ($null -eq $VMax) { [uint64]$VMax = [uint64]([Math]::Floor([double]$engDef.max_notional_per_leg_micro / 1e6)) } else { [uint64]$VMax = [uint64]$VMax }
 if ($null -eq $BaseSize) { [uint64]$BaseSize = [uint64]([Math]::Floor([double]$engDef.base_order_size_shares / 1e6)) } else { [uint64]$BaseSize = [uint64]$BaseSize }
+if ($Bankrolls.Count -eq 0) { $Bankrolls = @("off") }
+$parsedBankrolls = @($Bankrolls | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' } | ForEach-Object {
+    Resolve-BankrollSpec -Raw $_
+})
+if ($parsedBankrolls.Count -eq 0) {
+    throw "Bankrolls must contain at least one value"
+}
+$showKelly = @($parsedBankrolls | Where-Object { $_.Label -ne "off" }).Count -gt 0
+$parsedKellyFracsRaw = @($KellyFractions | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+if ($parsedKellyFracsRaw.Count -gt 0 -and -not $showKelly) {
+    throw "KellyFractions requires at least one non-'off' Bankrolls entry"
+}
+if ($parsedKellyFracsRaw.Count -eq 0) {
+    $parsedKellyFracs = if ($showKelly) { @("0.25") } else { @("off") }
+} else {
+    $parsedKellyFracs = @($parsedKellyFracsRaw | ForEach-Object {
+        $kf = [double]::Parse($_, $inv)
+        if ([double]::IsNaN($kf) -or [double]::IsInfinity($kf) -or $kf -le 0.0 -or $kf -gt 0.50) {
+            throw "Invalid KellyFractions entry '$_' (expected finite number in (0.0, 0.50])"
+        }
+        $kf.ToString("R", $inv)
+    })
+}
+[uint64]$kellyHardCapVal = if ($null -eq $KellyHardCap) { [uint64]300 } else { [uint64]$KellyHardCap }
+if ($kellyHardCapVal -lt 5) {
+    throw "KellyHardCap must be >= 5 USD (got $kellyHardCapVal)"
+}
+[double]$kellySliceAlphaVal = if ($null -eq $KellySliceAlpha) { [double]0.20 } else { [double]$KellySliceAlpha }
+if ([double]::IsNaN($kellySliceAlphaVal) -or [double]::IsInfinity($kellySliceAlphaVal) -or $kellySliceAlphaVal -le 0.0 -or $kellySliceAlphaVal -gt 1.0) {
+    throw "KellySliceAlpha must be finite in (0.0, 1.0] (got $kellySliceAlphaVal)"
+}
 $parsedGammas = @($Gammas | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' } | ForEach-Object {
     [double]::Parse($_, $inv)
 })
@@ -2529,18 +2634,21 @@ try {
                                                 foreach ($t1Trig in $parsedT1Triggers) {
                                                     foreach ($entryDelay in $parsedEntryDelays) {
                                                         foreach ($entryCutoff in $parsedEntryCutoffs) {
-                                                            foreach ($feeFloor in $parsedFeeFloors) {
-                                                                foreach ($hystStr in $parsedHysts) {
-                                                                    $hystTag = $hystStr.Replace(".", "p")
-                                                                    foreach ($toxicSpr in $parsedToxicSpreads) {
-                                                                        foreach ($toxicUsd in $parsedToxicUsdFlows) {
-                                                                            foreach ($toxicWin in $parsedToxicFlowWindows) {
-                                                                                foreach ($admitCxl in $parsedAdmitCancels) {
-                                                                                    foreach ($toxicTol in $parsedToxicFlatTols) {
-                                                                                        foreach ($leg1Cap in $parsedLeg1MaxNotionals) {
-                                                                                            foreach ($leg2Edge in $parsedLeg2Edges) {
-                                                                                                foreach ($leg2Mode in $parsedLeg2Modes) {
-                                                                                                    foreach ($leg2Tau in $parsedLeg2Taus) {
+                                                            foreach ($bk in $parsedBankrolls) {
+                                                                $kfListForBk = if ($bk.Label -eq "off") { @("off") } else { $parsedKellyFracs }
+                                                                foreach ($kfStr in $kfListForBk) {
+                                                                    foreach ($feeFloor in $parsedFeeFloors) {
+                                                                        foreach ($hystStr in $parsedHysts) {
+                                                                            $hystTag = $hystStr.Replace(".", "p")
+                                                                            foreach ($toxicSpr in $parsedToxicSpreads) {
+                                                                                foreach ($toxicUsd in $parsedToxicUsdFlows) {
+                                                                                    foreach ($toxicWin in $parsedToxicFlowWindows) {
+                                                                                        foreach ($admitCxl in $parsedAdmitCancels) {
+                                                                                            foreach ($toxicTol in $parsedToxicFlatTols) {
+                                                                                                foreach ($leg1Cap in $parsedLeg1MaxNotionals) {
+                                                                                                    foreach ($leg2Edge in $parsedLeg2Edges) {
+                                                                                                        foreach ($leg2Mode in $parsedLeg2Modes) {
+                                                                                                            foreach ($leg2Tau in $parsedLeg2Taus) {
                                                 $toxicActive = ($toxicSpr -ne "off") -or ($toxicUsd -ne "off")
                                                 $effToxicWin = if ($toxicActive) { $toxicWin } else { $defaultToxicWinStr }
                                                 $effAdmitCxl = if ($toxicActive) { $admitCxl } else { "false" }
@@ -2562,6 +2670,10 @@ try {
                                                 if ($showT1Trigger)  { $stem += "_t1t-$($t1Trig.Replace('.', 'p'))" }
                                                 if ($showEntryDelay) { $stem += "_ed-${entryDelay}" }
                                                 if ($showEntryCutoff){ $stem += "_ec-${entryCutoff}" }
+                                                if ($showKelly) {
+                                                    $stem += "_bk-$($bk.Label)"
+                                                    if ($kfStr -ne "off") { $stem += "_kf-$($kfStr.Replace('.', 'p'))" }
+                                                }
                                                 if ($showFeeFloor)   { $stem += "_ff-${feeFloor}" }
                                                 if ($showHyst)       { $stem += "_hy-${hystTag}" }
                                                 if ($showToxicSpread){ $stem += "_ts-${toxicSpr}" }
@@ -2586,6 +2698,8 @@ try {
                                                 $t1TrigDisplay     = Format-DollarParam -RawVal $t1Trig -Scale 1.0 -MinDecimals 2 -Culture $inv
                                                 $entryDelayDisplay = ("{0}s" -f $entryDelay)
                                                 $entryCutDisplay   = if ($entryCutoff -eq "off") { "off" } else { ("{0}s" -f $entryCutoff) }
+                                                $bankrollDisplay   = Format-BankrollDisplay -Spec $bk
+                                                $kellyFracDisplay  = if ($bk.Label -eq "off") { "off" } else { $kfStr }
                                                 $toxicSprDisplay   = Format-DollarParam -RawVal $toxicSpr -Scale 1e6 -MinDecimals 2 -Culture $inv
                                                 $toxicUsdDisplay   = Format-DollarParam -RawVal $toxicUsd -Scale 1e6 -MinDecimals 0 -Culture $inv
                                                 $toxicTolDisplay   = if ($effToxicTol -eq "0") { "0sh" } else { ("{0:0.##}sh" -f ([double]$effToxicTol / 1e6)) }
@@ -2594,8 +2708,8 @@ try {
                                                 $leg2TauDisplay    = if ($effLeg2Tau -eq "off") { "off" } else { ("{0}s" -f $effLeg2Tau) }
 
                                                 $currParamMap = @{
-                                                    "V Max"       = "`$$VMax"
-                                                    "Base Size"   = "${BaseSize}sh"
+                                                    "V Max"       = $(if ($bk.Label -ne "off") { "kelly" } else { "`$$VMax" })
+                                                    "Base Size"   = $(if ($bk.Label -ne "off") { "kelly" } else { "${BaseSize}sh" })
                                                     "Max Pair"    = "`$$maxPairFormatted"
                                                     "Queue Decay" = $QueueDecay
                                                     "Gamma"       = $gammaStr
@@ -2613,6 +2727,8 @@ try {
                                                     "T1 Trigger"  = $t1TrigDisplay
                                                     "Entry Delay" = $entryDelayDisplay
                                                     "Entry Cut"   = $entryCutDisplay
+                                                    "Bankroll"    = $bankrollDisplay
+                                                    "Kelly c"     = $kellyFracDisplay
                                                 }
                                                 if ($showFeeFloor)    { $currParamMap["Fee Floor"]  = $feeFloor }
                                                 if ($showHyst)        { $currParamMap["Hysteresis"] = $hystStr }
@@ -2668,6 +2784,11 @@ try {
                                                     EntryDelayDisplay = $entryDelayDisplay
                                                     EntryCutoff       = $entryCutoff
                                                     EntryCutDisplay   = $entryCutDisplay
+                                                    Bankroll          = $bk.Label
+                                                    BankrollUsd       = $bk.Usd
+                                                    BankrollDisplay   = $bankrollDisplay
+                                                    KellyFracStr      = $kfStr
+                                                    KellyFracDisplay  = $kellyFracDisplay
                                                     FeeFloor          = $feeFloor
                                                     HystStr           = $hystStr
                                                     ToxicSpr          = $toxicSpr
@@ -2690,6 +2811,8 @@ try {
                                                     EnvOverrides      = $envOverrides
                                                 })
                                                 $prevParamMap = $currParamMap
+                                                                                                            }
+                                                                                                        }
                                                                                                     }
                                                                                                 }
                                                                                             }
@@ -2729,8 +2852,11 @@ try {
         "fee_spread_floors", "hysteresis_tick_buffers",
         "toxic_entry_spreads", "toxic_entry_usd_flows", "toxic_entry_flow_windows",
         "admit_cancel_orders", "toxic_entry_flat_tols",
-        "leg1_max_notionals", "leg2_profit_cross_edges", "leg2_profit_cross_modes", "leg2_profit_cross_max_taus"
+        "leg1_max_notionals", "leg2_profit_cross_edges", "leg2_profit_cross_modes", "leg2_profit_cross_max_taus",
+        "bankrolls", "kelly_fractions"
     )
+    $kellyAxisBankrolls = @($parsedBankrolls | ForEach-Object { $_.Label })
+    $kellyAxisFracs = if ($showKelly) { $parsedKellyFracs } else { @("off") }
     $axisValues = @(
         $parsedGammas, $parsedVarSpreads, $parsedMinTicks, $parsedCrossLosses, $parsedMaxEntryProbs,
         $parsedMaxEntryPrices, $parsedLLThresholds, $parsedLLWindows, $parsedLLCooldowns,
@@ -2739,7 +2865,8 @@ try {
         $parsedFeeFloors, $parsedHysts,
         $parsedToxicSpreads, $parsedToxicUsdFlows, $parsedToxicFlowWindows,
         $parsedAdmitCancels, $parsedToxicFlatTols,
-        $parsedLeg1MaxNotionals, $parsedLeg2Edges, $parsedLeg2Modes, $parsedLeg2Taus
+        $parsedLeg1MaxNotionals, $parsedLeg2Edges, $parsedLeg2Modes, $parsedLeg2Taus,
+        $kellyAxisBankrolls, $kellyAxisFracs
     )
     $axisMap = [ordered]@{}
     for ($ai = 0; $ai -lt $axisNames.Count; $ai++) {
@@ -2757,6 +2884,10 @@ try {
         capture_stems     = @($captures | ForEach-Object { [string]$_.Stem })
         axes              = $axisMap
     }
+    if ($showKelly) {
+        $manifest["kelly_hard_cap"] = [uint64]$kellyHardCapVal
+        $manifest["kelly_slice_alpha"] = [double]$kellySliceAlphaVal
+    }
     $manifestPath = Join-Path $sweepDir "sweep-manifest.json"
     if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
         if (-not [string]::IsNullOrWhiteSpace($ResumeDir)) {
@@ -2771,6 +2902,14 @@ try {
             if ($null -ne $priorManifest.PSObject.Properties["sample_split"] -and [string]$priorManifest.sample_split -ne [string]$SampleSplit) { $inputMismatch.Add(("- sample_split: prior={0} now={1}" -f $priorManifest.sample_split, $SampleSplit)) }
             if ((@($priorManifest.capture_stems) -join ",") -ne (@($manifest.capture_stems) -join ",")) {
                 $inputMismatch.Add(("- captures: prior={0} now={1}" -f (@($priorManifest.capture_stems) -join ","), (@($manifest.capture_stems) -join ",")))
+            }
+            if ($showKelly) {
+                if ($null -eq $priorManifest.PSObject.Properties["kelly_hard_cap"] -or [uint64]$priorManifest.kelly_hard_cap -ne [uint64]$kellyHardCapVal) {
+                    $inputMismatch.Add(("- kelly_hard_cap: prior={0} now={1}" -f $priorManifest.kelly_hard_cap, $kellyHardCapVal))
+                }
+                if ($null -eq $priorManifest.PSObject.Properties["kelly_slice_alpha"] -or [Math]::Abs([double]$priorManifest.kelly_slice_alpha - [double]$kellySliceAlphaVal) -gt 1e-9) {
+                    $inputMismatch.Add(("- kelly_slice_alpha: prior={0} now={1}" -f $priorManifest.kelly_slice_alpha, $kellySliceAlphaVal))
+                }
             }
             foreach ($an in $axisNames) {
                 $priorProp = $priorManifest.axes.PSObject.Properties[$an]
@@ -2888,7 +3027,7 @@ try {
             $capRuns.Add($parsedCap.CapRun)
         }
         $elapsed = if ($null -ne $minCt -and $null -ne $maxWt) { [Math]::Max(0.0, ($maxWt - $minCt).TotalSeconds) } else { 0.0 }
-        $agg = Complete-ConfigRunAggregation -Spec $spec -CapRuns $capRuns -CfgElapsedSec $elapsed -TotalWindows $totalWindows -IsMultiCapture $isMultiCapture -CaptureCount $captures.Count -WinColW $winColW -TblSep $tblSep -TblDash $tblDash -AllocatedCapital ([double]$VMax) -Culture $inv
+        $agg = Complete-ConfigRunAggregation -Spec $spec -CapRuns $capRuns -CfgElapsedSec $elapsed -TotalWindows $totalWindows -IsMultiCapture $isMultiCapture -CaptureCount $captures.Count -WinColW $winColW -TblSep $tblSep -TblDash $tblDash -AllocatedCapital $(if ($spec.BankrollUsd -gt 0) { [double]$spec.BankrollUsd } else { [double]$VMax }) -Culture $inv
         foreach ($fl in $agg.FooterLines) { Write-HostHud $fl }
         $resultsByIndex[$spec.Index] = $agg.Result
     }
@@ -2913,6 +3052,12 @@ try {
                 $cfgStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
                 $capRuns = [System.Collections.Generic.List[PSCustomObject]]::new()
 
+                $kellyStatePath = if ($spec.Bankroll -ne "off") {
+                    $ksp = Join-Path $sweepDir ("kelly-state_{0}.json" -f $spec.Stem)
+                    if (Test-Path -LiteralPath $ksp -PathType Leaf) { Remove-Item -LiteralPath $ksp -Force }
+                    $ksp
+                } else { $null }
+
                 for ($capIdx = 0; $capIdx -lt $captures.Count; $capIdx++) {
                     Update-BottomRightHud -ConfigIdx $spec.Index -ConfigTotal $spec.Total -FileIdx ($capIdx + 1) -FileTotal $captures.Count
                     $cap = $captures[$capIdx]
@@ -2925,7 +3070,7 @@ try {
                         $outLog = Join-Path $sweepDir "$($spec.Stem).log"
                     }
 
-                    $cliArgs = Build-SweepCliArgs -Spec $spec -CapturePath $cap.Path -OutJsonl $outJsonl -VMax $VMax -BaseSize $BaseSize -QueueDecay $QueueDecay -MaxCombinedBidMicro $MaxCombinedBidMicro -Culture $inv
+                    $cliArgs = Build-SweepCliArgs -Spec $spec -CapturePath $cap.Path -OutJsonl $outJsonl -VMax $VMax -BaseSize $BaseSize -QueueDecay $QueueDecay -MaxCombinedBidMicro $MaxCombinedBidMicro -KellyHardCap $kellyHardCapVal -KellySliceAlpha $kellySliceAlphaVal -KellyStatePath $kellyStatePath -Culture $inv
 
                     Invoke-CaptureReplayProcess -BinPath $binPath -CliArgs $cliArgs -EnvOverrides $spec.EnvOverrides -OutLog $outLog -WorkingDirectory $repoRoot -Label ("{0}/{1}" -f $cap.Stem, $spec.Stem)
                     $parsedCap = Read-CaptureJsonlMetrics -OutJsonl $outJsonl -Cap $cap -CapIdx $capIdx -BaseSize $BaseSize -MaxCombinedBidMicro $MaxCombinedBidMicro -WinColW $winColW -TblSep $tblSep -Culture $inv
@@ -2934,7 +3079,7 @@ try {
                 }
 
                 $cfgStopwatch.Stop()
-                $agg = Complete-ConfigRunAggregation -Spec $spec -CapRuns $capRuns -CfgElapsedSec $cfgStopwatch.Elapsed.TotalSeconds -TotalWindows $totalWindows -IsMultiCapture $isMultiCapture -CaptureCount $captures.Count -WinColW $winColW -TblSep $tblSep -TblDash $tblDash -AllocatedCapital ([double]$VMax) -Culture $inv
+                $agg = Complete-ConfigRunAggregation -Spec $spec -CapRuns $capRuns -CfgElapsedSec $cfgStopwatch.Elapsed.TotalSeconds -TotalWindows $totalWindows -IsMultiCapture $isMultiCapture -CaptureCount $captures.Count -WinColW $winColW -TblSep $tblSep -TblDash $tblDash -AllocatedCapital $(if ($spec.BankrollUsd -gt 0) { [double]$spec.BankrollUsd } else { [double]$VMax }) -Culture $inv
                 foreach ($fl in $agg.FooterLines) { Write-HostHud $fl }
                 $resultsByIndex[$spec.Index] = $agg.Result
             }
@@ -2991,6 +3136,8 @@ try {
                 $wMaxBidMicro = [uint64]$using:MaxCombinedBidMicro
                 $wBinPath = $using:binPath
                 $wRepoRoot = $using:repoRoot
+                $wKellyHardCap = [uint64]$using:kellyHardCapVal
+                $wKellySliceAlpha = [double]$using:kellySliceAlphaVal
 
                 $tblMetaLocal = Format-CaptureTableHeaderLines -WinColW $wWinColW
                 $tblHdrLocal = $tblMetaLocal[0]
@@ -3008,6 +3155,12 @@ try {
                 $cfgSw = [System.Diagnostics.Stopwatch]::StartNew()
                 $capRuns = [System.Collections.Generic.List[PSCustomObject]]::new()
 
+                $kellyStatePath = if ($spec.Bankroll -ne "off") {
+                    $ksp = Join-Path $wSweepDir ("kelly-state_{0}.json" -f $spec.Stem)
+                    if (Test-Path -LiteralPath $ksp -PathType Leaf) { Remove-Item -LiteralPath $ksp -Force }
+                    $ksp
+                } else { $null }
+
                 for ($capIdx = 0; $capIdx -lt $wCaptures.Count; $capIdx++) {
                     $cap = $wCaptures[$capIdx]
                     if ($wIsMulti) {
@@ -3019,7 +3172,7 @@ try {
                         $outLog = Join-Path $wSweepDir "$($spec.Stem).log"
                     }
 
-                    $cliArgs = Build-SweepCliArgs -Spec $spec -CapturePath $cap.Path -OutJsonl $outJsonl -VMax $wVMax -BaseSize $wBaseSize -QueueDecay $wQueueDecay -MaxCombinedBidMicro $wMaxBidMicro -Culture $wInv
+                    $cliArgs = Build-SweepCliArgs -Spec $spec -CapturePath $cap.Path -OutJsonl $outJsonl -VMax $wVMax -BaseSize $wBaseSize -QueueDecay $wQueueDecay -MaxCombinedBidMicro $wMaxBidMicro -KellyHardCap $wKellyHardCap -KellySliceAlpha $wKellySliceAlpha -KellyStatePath $kellyStatePath -Culture $wInv
 
                     Invoke-CaptureReplayProcess -BinPath $wBinPath -CliArgs $cliArgs -EnvOverrides $spec.EnvOverrides -OutLog $outLog -WorkingDirectory $wRepoRoot -Label ("{0}/{1}" -f $cap.Stem, $spec.Stem)
                     $parsedCap = Read-CaptureJsonlMetrics -OutJsonl $outJsonl -Cap $cap -CapIdx $capIdx -BaseSize $wBaseSize -MaxCombinedBidMicro $wMaxBidMicro -WinColW $wWinColW -TblSep $tblSepLocal -Culture $wInv
@@ -3028,7 +3181,7 @@ try {
                 }
 
                 $cfgSw.Stop()
-                $agg = Complete-ConfigRunAggregation -Spec $spec -CapRuns $capRuns -CfgElapsedSec $cfgSw.Elapsed.TotalSeconds -TotalWindows $wTotalWin -IsMultiCapture $wIsMulti -CaptureCount $wCaptures.Count -WinColW $wWinColW -TblSep $tblSepLocal -TblDash $tblDashLocal -AllocatedCapital ([double]$wVMax) -Culture $wInv
+                $agg = Complete-ConfigRunAggregation -Spec $spec -CapRuns $capRuns -CfgElapsedSec $cfgSw.Elapsed.TotalSeconds -TotalWindows $wTotalWin -IsMultiCapture $wIsMulti -CaptureCount $wCaptures.Count -WinColW $wWinColW -TblSep $tblSepLocal -TblDash $tblDashLocal -AllocatedCapital $(if ($spec.BankrollUsd -gt 0) { [double]$spec.BankrollUsd } else { [double]$wVMax }) -Culture $wInv
                 foreach ($fl in $agg.FooterLines) { $buffer.Add($fl) }
 
                 [System.Threading.Monitor]::Enter($wLock)
@@ -3114,6 +3267,10 @@ try {
     $paramCols.Add(@{ Name = "T1 Trigger";  Width = 10;          Prop = "T1Trig";     Kind = "param" })
     $paramCols.Add(@{ Name = "Entry Delay"; Width = 11;          Prop = "EntryDelay"; Kind = "param" })
     $paramCols.Add(@{ Name = "Entry Cut";   Width = 9;           Prop = "EntryCut";   Kind = "param" })
+    if ($showKelly) {
+        $paramCols.Add(@{ Name = "Bankroll"; Width = -14; Prop = "Bankroll";  Kind = "param" })
+        $paramCols.Add(@{ Name = "Kelly c";  Width = 7;   Prop = "KellyFrac"; Kind = "param" })
+    }
     if ($showFeeFloor)    { $paramCols.Add(@{ Name = "Fee Floor";  Width = 9;  Prop = "FeeFloor"; Kind = "param" }) }
     if ($showHyst)        { $paramCols.Add(@{ Name = "Hysteresis"; Width = 10; Prop = "Hyst";     Kind = "param" }) }
     if ($showToxicSpread) { $paramCols.Add(@{ Name = "Toxic Spr";  Width = 9;  Prop = "ToxicSpr"; Kind = "param" }) }
@@ -3139,6 +3296,9 @@ try {
     $metricCols.Add(@{ Name = "Net @ 0% Rebate"; Width = 18;          Prop = "Net0Plain";  NumProp = "NetPnLNum";      PctProp = "Net0PctNum";  Kind = "pnl_pct_bold" })
     $metricCols.Add(@{ Name = "Rebate @ 3%";     Width = 11;          Prop = "Rebate";     NumProp = "RebateNum";      Kind = "rebate_dollar" })
     $metricCols.Add(@{ Name = "Net @ 3% Rebate"; Width = 18;          Prop = "NetPlusReb"; NumProp = "NetPlusRebNum";  PctProp = "NetPctNum";   Kind = "pnl_pct_bold" })
+    if ($showKelly) {
+        $metricCols.Add(@{ Name = "End Equity"; Width = 10; Prop = "EndEquity"; NumProp = "EndEquityNum"; Kind = "money" })
+    }
 
     function Format-TableHeaderLine {
         param(
@@ -3371,6 +3531,8 @@ try {
         "leg2_profit_cross_edges"    = $defaultLeg2EdgeStr
         "leg2_profit_cross_modes"    = $defaultLeg2ModeStr
         "leg2_profit_cross_max_taus" = $defaultLeg2TauStr
+        "bankrolls"                  = "off"
+        "kelly_fractions"            = "off"
     }
     $sweptAxesRecord = [ordered]@{}
     $fixedAxesRecord = [ordered]@{}

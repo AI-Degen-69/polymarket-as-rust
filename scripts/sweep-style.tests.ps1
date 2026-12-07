@@ -392,9 +392,30 @@ try {
     # An if-expression that yields an empty collection unrolls to $null in PowerShell,
     # so .Contains() threw before any replay started (fixed 2026-12-06).
     Assert-True (-not ($scriptText -match '\$frozenForwardFiles\s*=\s*if\s*\(')) '$frozenForwardFiles is never assigned from an if-expression'
-    Assert-True ($scriptText -match 'if \(\$IncludeForwardCampaign\)\s*\{?
-\s*\$frozenForwardFiles\s*=') '$IncludeForwardCampaign assigns the frozen set directly'
+    Assert-True ($scriptText -match 'if \(\$IncludeForwardCampaign\)\s*\{\s*\$frozenForwardFiles\s*=') '$IncludeForwardCampaign assigns the frozen set directly'
 
+    # --- Kelly bankroll helpers ------------------------------------------
+    $bkOff = Resolve-BankrollSpec -Raw "off"
+    Assert-True ($bkOff.Label -eq "off" -and $bkOff.Usd -eq 0) "Resolve-BankrollSpec parses off"
+    Assert-True ((Format-BankrollDisplay -Spec $bkOff) -eq "off") "Format-BankrollDisplay formats off"
+
+    $bkSmall = Resolve-BankrollSpec -Raw "small"
+    Assert-True ($bkSmall.Label -eq "small" -and $bkSmall.Usd -eq 100) 'Resolve-BankrollSpec parses small=$100'
+    Assert-True ((Format-BankrollDisplay -Spec $bkSmall) -eq 'small ($100)') 'Format-BankrollDisplay formats small ($100)'
+
+    $bkMed = Resolve-BankrollSpec -Raw "medium"
+    Assert-True ($bkMed.Label -eq "medium" -and $bkMed.Usd -eq 500) 'Resolve-BankrollSpec parses medium=$500'
+
+    $bkLarge = Resolve-BankrollSpec -Raw "large"
+    Assert-True ($bkLarge.Label -eq "large" -and $bkLarge.Usd -eq 1000) 'Resolve-BankrollSpec parses large=$1000'
+
+    $bkCustom = Resolve-BankrollSpec -Raw "750"
+    Assert-True ($bkCustom.Label -eq "750" -and $bkCustom.Usd -eq 750) "Resolve-BankrollSpec parses custom 750"
+    Assert-True ((Format-BankrollDisplay -Spec $bkCustom) -eq '$750') 'Format-BankrollDisplay formats $750'
+
+    $bkBadThrew = $false
+    try { $null = Resolve-BankrollSpec -Raw "0" } catch { $bkBadThrew = $true }
+    Assert-True $bkBadThrew "Resolve-BankrollSpec rejects 0"
     # --- Disjoint subsampling (Select-SampledCaptures) ------------------
     $fakePool = [System.Collections.Generic.List[object]]::new()
     for ($di = 0; $di -lt 3; $di++) {
@@ -494,7 +515,32 @@ try {
     } finally {
         if (Test-Path -LiteralPath $tmpLedgerDir) { Remove-Item -LiteralPath $tmpLedgerDir -Recurse -Force -ErrorAction SilentlyContinue }
     }
+    # --- Kelly x #190 integration (Build-SweepCliArgs & Update-SurvivalVerdicts) ---
+    $kellySpecOn = [PSCustomObject]@{
+        GammaStr = "0.12"; VarStr = "true"; MinTicks = 1; LLThresh = "0.015"; LLWin = 1000; LLCd = 1000; LLDir = "true";
+        HedgeSkewStr = "1"; CapT1 = "true"; T1Trig = "off"; EntryDelay = 15; EntryCutoff = "120";
+        CrossLoss = "80000"; EntryProb = "0.80"; EntryPrice = "0.65";
+        Bankroll = "small"; KellyFracStr = "0.25"
+    }
+    $kellyArgsOn = Build-SweepCliArgs -Spec $kellySpecOn -CapturePath "cap.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -QueueDecay "conservative" -MaxCombinedBidMicro 980000 -KellyHardCap 300 -KellySliceAlpha 0.20 -KellyStatePath "kstate.json"
+    Assert-True (($kellyArgsOn -contains "--bankroll") -and ($kellyArgsOn -contains "small") -and ($kellyArgsOn -contains "--kelly-state") -and ($kellyArgsOn -contains "kstate.json")) "Build-SweepCliArgs emits Kelly flags when Bankroll != off"
 
+    $kellySpecOff = [PSCustomObject]@{
+        GammaStr = "0.12"; VarStr = "true"; MinTicks = 1; LLThresh = "0.015"; LLWin = 1000; LLCd = 1000; LLDir = "true";
+        HedgeSkewStr = "1"; CapT1 = "true"; T1Trig = "off"; EntryDelay = 15; EntryCutoff = "120";
+        CrossLoss = "80000"; EntryProb = "0.80"; EntryPrice = "0.65";
+        Bankroll = "off"; KellyFracStr = "off"
+    }
+    $kellyArgsOff = Build-SweepCliArgs -Spec $kellySpecOff -CapturePath "cap.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -QueueDecay "conservative" -MaxCombinedBidMicro 980000
+    Assert-True (-not ($kellyArgsOff -contains "--bankroll")) "Build-SweepCliArgs omits Kelly flags when Bankroll=off"
+
+    $kellyRows = @(
+        [PSCustomObject]@{ Bankroll = 'small ($100)'; BankrollRaw = "100"; KellyFrac = "0.25"; KellyFracRaw = "0.25"; NetPnLNum = 10.0; ISNum = 6.0; OOSNum = 4.0; RetainNum = 70.0; MaxDDNum = 5.0; DragNum = 10.0; TailDragNum = 5.0; WindowsNum = 100; G1="";G2="";G3="";G4="";G5="";G6="";Verdict="";NbrNum=[double]::NaN },
+        [PSCustomObject]@{ Bankroll = 'medium ($500)'; BankrollRaw = "500"; KellyFrac = "0.25"; KellyFracRaw = "0.25"; NetPnLNum = 20.0; ISNum = 12.0; OOSNum = 8.0; RetainNum = 75.0; MaxDDNum = 4.0; DragNum = 9.0;  TailDragNum = 4.0; WindowsNum = 100; G1="";G2="";G3="";G4="";G5="";G6="";Verdict="";NbrNum=[double]::NaN }
+    )
+    Update-SurvivalVerdicts -Sorted $kellyRows -DeferOrderGates $true -DeferredVerdict "SCREENING"
+    Assert-True ($kellyRows[0].NbrNum -eq 100.0 -and $kellyRows[0].Verdict -eq "SCREENING") "Update-SurvivalVerdicts recognizes Kelly Bankroll/KellyFrac neighbors with deferred gates"
+    Assert-True ($scriptText -match 'kelly_hard_cap.*-ne' -and $scriptText -match 'kelly_slice_alpha') "-ResumeDir validates Kelly hard cap and slice alpha against manifest"
     # --- Syntax check of sweep-params.ps1 --------------------------------
     $parseErrs = $null
     $parseTokens = $null

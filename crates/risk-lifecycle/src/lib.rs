@@ -16,6 +16,8 @@
 pub mod breakers;
 /// Typed error definitions for risk, hysteresis, and lifecycle components.
 pub mod error;
+/// Kelly-calibrated dynamic capital allocation, empirical estimation, and drawdown controls.
+pub mod kelly;
 /// Deterministic 4-phase 300s prediction market epoch lifecycle controller.
 pub mod lifecycle;
 /// Multi-thread actor pipeline topology wiring Pricing, Risk, and Execution.
@@ -30,6 +32,11 @@ pub use breakers::{
     FeedLivenessState, TrackedFeed,
 };
 pub use error::RiskLifecycleError;
+pub use kelly::{
+    BankrollPreset, BankrollSpec, KELLY_STATE_SCHEMA_VERSION, KellyConfig, KellyCycleSample,
+    KellyRegime, KellySizer, KellySizingSnapshot, KellyStateFile, binary_directional_kelly,
+    pair_cycle_kelly, price_adjusted_base_shares, wilson_lower_bound,
+};
 pub use lifecycle::{
     EpochLifecycleController, EpochPhase, LifecycleAction, LifecycleConfig, LifecycleInput,
 };

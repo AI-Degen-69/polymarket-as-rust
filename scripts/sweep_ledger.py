@@ -2,7 +2,7 @@
 """Inspect, export, and backfill the sweep parameter coverage ledger.
 
 Reads `logs/sweeps/sweep-ledger.json` (written automatically by
-`scripts/sweep-params.ps1`) and reports which of the 26 sweepable axes have
+`scripts/sweep-params.ps1`) and reports which of the 28 sweepable axes have
 been tested vs. remain untested, along with run history.
 
 Usage:
@@ -124,6 +124,8 @@ CATALOG_AXES: tuple[AxisSpec, ...] = (
         "off, 60, 90, 120",
         "behavior",
     ),
+    AxisSpec("bankrolls", "-Bankrolls", "off", "off, small, medium, large", "kelly"),
+    AxisSpec("kelly_fractions", "-KellyFractions", "off", "0.25, 0.35, 0.50", "kelly"),
 )
 
 CATALOG_BY_NAME: dict[str, AxisSpec] = {ax.name: ax for ax in CATALOG_AXES}
@@ -382,7 +384,7 @@ def render_markdown(ledger: dict[str, Any]) -> str:
             f"| `{name}` | `{spec.cli_flag}` | {spec.group} | `{spec.default}` | `{spec.anchors}` |"
         )
     if not cov["untested_axes"]:
-        lines.append("| _all 26 axes tested_ | — | — | — | — |")
+        lines.append(f"| _all {cov['total_axes']} axes tested_ | — | — | — | — |")
 
     lines.extend(
         [
@@ -429,7 +431,7 @@ def render_terminal(ledger: dict[str, Any]) -> str:
                 f"  [ ] {name:<26s} default={spec.default:<15s} anchors={spec.anchors}"
             )
     else:
-        out.append("  (all 26 axes tested)")
+        out.append(f"  (all {cov['total_axes']} axes tested)")
     return "\n".join(out)
 
 

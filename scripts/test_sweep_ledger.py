@@ -18,7 +18,7 @@ def test_catalog_matches_sweep_params_ps1() -> None:
     ps1_axes = re.findall(r'"([^"]+)"', m.group(1))
     py_axes = [spec.name for spec in sl.CATALOG_AXES]
     assert py_axes == ps1_axes, f"Catalog drift: {py_axes} != {ps1_axes}"
-    assert len(py_axes) == 26
+    assert len(py_axes) == 28
 
 
 def test_recompute_coverage_distinguishes_tested_and_untested() -> None:
@@ -38,9 +38,9 @@ def test_recompute_coverage_distinguishes_tested_and_untested() -> None:
     ]
     ledger = sl.recompute_coverage(runs)
     cov = ledger["coverage"]
-    assert cov["total_axes"] == 26
+    assert cov["total_axes"] == 28
     assert cov["tested_count"] == 2
-    assert cov["untested_count"] == 24
+    assert cov["untested_count"] == 26
     assert cov["tested_axes"] == ["max_entry_prices", "admit_cancel_orders"]
     assert "gamma" in cov["untested_axes"]
     assert cov["axes"]["gamma"]["fixed_values_seen"] == ["0.12"]
@@ -91,3 +91,32 @@ def test_backfill_from_manifest_and_summary_is_idempotent(tmp_path: Path) -> Non
     assert "## Tested Parameters" in md
     assert "## Untested Parameters" in md
     assert "## Run History" in md
+
+
+def test_kelly_axes_stay_untested_when_off_and_mark_tested_when_swept() -> None:
+    off_run = [
+        {
+            "run_id": "run_default",
+            "completed_utc": "2026-12-07T03:00:00Z",
+            "swept_axes": {},
+            "fixed_axes": {"bankrolls": ["off"], "kelly_fractions": ["off"]},
+        }
+    ]
+    cov_off = sl.recompute_coverage(off_run)["coverage"]
+    assert "bankrolls" in cov_off["untested_axes"]
+    assert "kelly_fractions" in cov_off["untested_axes"]
+
+    kelly_run = [
+        {
+            "run_id": "run_kelly",
+            "completed_utc": "2026-12-07T03:05:00Z",
+            "swept_axes": {
+                "bankrolls": ["small", "medium", "large"],
+                "kelly_fractions": ["0.25"],
+            },
+            "fixed_axes": {},
+        }
+    ]
+    cov_on = sl.recompute_coverage(kelly_run)["coverage"]
+    assert "bankrolls" in cov_on["tested_axes"]
+    assert "kelly_fractions" in cov_on["tested_axes"]
