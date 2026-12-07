@@ -395,6 +395,29 @@ try {
     Assert-True ($scriptText -match 'if \(\$IncludeForwardCampaign\)\s*\{?
 \s*\$frozenForwardFiles\s*=') '$IncludeForwardCampaign assigns the frozen set directly'
 
+    # --- Kelly bankroll helpers ------------------------------------------
+    $bkOff = Resolve-BankrollSpec -Raw "off"
+    Assert-True ($bkOff.Label -eq "off" -and $bkOff.Usd -eq 0) "Resolve-BankrollSpec parses off"
+    Assert-True ((Format-BankrollDisplay -Spec $bkOff) -eq "off") "Format-BankrollDisplay formats off"
+
+    $bkSmall = Resolve-BankrollSpec -Raw "small"
+    Assert-True ($bkSmall.Label -eq "small" -and $bkSmall.Usd -eq 100) 'Resolve-BankrollSpec parses small=$100'
+    Assert-True ((Format-BankrollDisplay -Spec $bkSmall) -eq 'small ($100)') 'Format-BankrollDisplay formats small ($100)'
+
+    $bkMed = Resolve-BankrollSpec -Raw "medium"
+    Assert-True ($bkMed.Label -eq "medium" -and $bkMed.Usd -eq 500) 'Resolve-BankrollSpec parses medium=$500'
+
+    $bkLarge = Resolve-BankrollSpec -Raw "large"
+    Assert-True ($bkLarge.Label -eq "large" -and $bkLarge.Usd -eq 1000) 'Resolve-BankrollSpec parses large=$1000'
+
+    $bkCustom = Resolve-BankrollSpec -Raw "750"
+    Assert-True ($bkCustom.Label -eq "750" -and $bkCustom.Usd -eq 750) "Resolve-BankrollSpec parses custom 750"
+    Assert-True ((Format-BankrollDisplay -Spec $bkCustom) -eq '$750') 'Format-BankrollDisplay formats $750'
+
+    $bkBadThrew = $false
+    try { $null = Resolve-BankrollSpec -Raw "0" } catch { $bkBadThrew = $true }
+    Assert-True $bkBadThrew "Resolve-BankrollSpec rejects 0"
+
     # --- Syntax check of sweep-params.ps1 --------------------------------
     $parseErrs = $null
     $parseTokens = $null

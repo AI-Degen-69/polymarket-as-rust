@@ -25,6 +25,8 @@ Each list multiplies. Supply several values per list to sweep that dimension. Su
 | `-Tier1HedgeTriggers` | `off`, `none`, or `(0.0, 1.0)` | `off` | Opposing-ask price that unlocks the passive deficit cross-tick override. A value here requires `CapTier1Hedges=true`. |
 | `-EntryOpenDelays` | `0..=240` s | `15` | Quiet period after epoch open. Must be strictly below every cutoff. |
 | `-EntryCutoffs` | `off`, `none`, or `1..=300` s | `120` | Elapsed time after open when fresh leg-1 entries stop. |
+| `-Bankrolls` | `off`, `small` (`$100`), `medium` (`$500`), `large` (`$1000`), or `1..=1000000` | `off` | Opts into Kelly-calibrated dynamic sizing and sets starting bankroll $W_0$. |
+| `-KellyFractions` | `(0.0, 0.50]` | `0.25` (when `-Bankrolls` active) | Fractional Kelly multiplier $c$. Requires at least one non-`off` `-Bankrolls` entry. |
 
 ## 2. High-level knobs
 
@@ -34,6 +36,8 @@ These take one value, so they are not gridded. They still change every config in
 | :--- | :--- | ---: | :--- |
 | `-VMax` | uint64 USDC, no upper bound | `50` | Per-leg notional cap, allocated capital, and the ROI denominator. |
 | `-BaseSize` | uint64 shares, no upper bound | `20` | Base order size for each quote. |
+| `-KellyHardCap` | uint64 USDC `>= 5` | `300` | Absolute per-leg notional ceiling $V_{\text{hard\_cap}}$ when `-Bankrolls` is active. |
+| `-KellySliceAlpha` | `(0.0, 1.0]` | `0.20` | Per-quote risk budget fraction $\alpha_{\text{slice}}$ of $V_{\max, t}$ when `-Bankrolls` is active. |
 | `-MaxCombinedBidMicro` | `1..=990000` | `980000` | Cap on UP+DOWN pair cost, `$0.98`. |
 | `-QueueDecay` | `conservative`, `optimistic` | `conservative` | Fill model. Promotion requires `conservative`. |
 
@@ -71,8 +75,8 @@ Two layers check input. Read both before you design an unusual grid.
 
 | Layer | Checks |
 | :--- | :--- |
-| Script (`sweep-params.ps1`) | `Workers >= 1`, `MaxEntryProbs` in `(0.5, 1.0)`, `MaxEntryPrices` in `(0.0, 1.0)`, `LeadLagWindows` in `0` or `50..=6000`, `LeadLagCooldowns <= 10000`, `HedgeSkewMults` in `[0.0, 1.0]`, `EntryOpenDelays <= 240`, `EntryCutoffs` in `1..=300`, delay below cutoff, non-`off` Tier-1 trigger requires `CapTier1Hedges=true`. |
-| Engine (`crates/cli`, `crates/core-types`) | `gamma` finite, above `0` and at most `100`, `min_spread_ticks >= 1`, `max_combined_bid_micro` in `1..=990000`, `entry_cutoff_secs` in `1..=300` or `off`. |
+| Script (`sweep-params.ps1`) | `Workers >= 1`, `MaxEntryProbs` in `(0.5, 1.0)`, `MaxEntryPrices` in `(0.0, 1.0)`, `LeadLagWindows` in `0` or `50..=6000`, `LeadLagCooldowns <= 10000`, `HedgeSkewMults` in `[0.0, 1.0]`, `EntryOpenDelays <= 240`, `EntryCutoffs` in `1..=300`, delay below cutoff, non-`off` Tier-1 trigger requires `CapTier1Hedges=true`, `Bankrolls` in `off`/`small`/`medium`/`large`/`1..=1000000`, `KellyFractions` in `(0.0, 0.50]` (requires non-`off` `Bankrolls`), `KellyHardCap >= 5`, `KellySliceAlpha` in `(0.0, 1.0]`. |
+| Engine (`crates/cli`, `crates/core-types`) | `gamma` finite, above `0` and at most `100`, `min_spread_ticks >= 1`, `max_combined_bid_micro` in `1..=990000`, `entry_cutoff_secs` in `1..=300` or `off`, Kelly `--bankroll` in `small`/`medium`/`large`/`1..=1000000`, `--kelly-fraction` in `(0.0, 0.50]`, `--kelly-hard-cap >= 5`, `--kelly-slice-alpha` in `(0.0, 1.0]`. |
 
 `-MaxCrossTickLossMicros` has no upper bound in the script. Treat the effective cap as the pair cap (`-MaxCombinedBidMicro`).
 
