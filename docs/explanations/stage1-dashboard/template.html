@@ -254,6 +254,7 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:v
     </select>
     <label class="small">Tail מקסימלי <input type="number" id="fTail" placeholder="—" style="width:80px" min="0" max="200"></label>
     <span class="small" id="rowcount"></span>
+    <span class="small">ה-<bdi dir="ltr">pp</bdi> בעמודת <bdi dir="ltr">Tail</bdi>: שינוי מול ה-<bdi dir="ltr">Baseline</bdi>, ירוק = פחות זנב</span>
   </div>
   <div class="tscroll">
     <table id="tbl">
@@ -262,7 +263,7 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:v
         <th data-k="dep">Deployed</th><th data-k="w">Net0/w</th><th data-k="d">Δ/w</th>
         <th data-k="roi">ROI</th><th data-k="droi">ROI−Base</th>
         <th data-k="dd">MaxDD</th><th data-k="romad">ROMAD</th>
-        <th data-k="drag">Drag</th><th data-k="tail">Tail</th><th data-k="nbr">G6</th><th data-k="b">סטטוס</th>
+        <th data-k="drag">Drag</th><th data-k="tail">Tail מול Baseline</th><th data-k="nbr">G6</th><th data-k="b">סטטוס</th>
       </tr></thead>
       <tbody></tbody>
     </table>
@@ -293,7 +294,7 @@ const CFG = D.configs.map(a => ({
   nbr:a[9], b:BUCKET[a[10]], p:Object.fromEntries(Object.entries(a[11]).map(([k,v])=>[P[+k], VV[v]])),
   dep:a[12], eq:a[13], dd:a[14], ddp:a[15], romad:a[16], romadPct:a[17]
 }));
-CFG.forEach(c => { c.droi = c.roi - SW[c.si].base.roi; });
+CFG.forEach(c => { c.droi = c.roi - SW[c.si].base.roi; c.tailDrop = SW[c.si].base.tail - c.tail; });
 const AX = D.axes.map(a => ({
   si:a[0], axis:a[1], col:a[2], best:a[3], bestD:a[4], spread:a[5], label:a[6], verdict:a[7],
   ledMat:a[8], ledSweet:a[9], sizing:a[10], interior:a[11], flat:a[12], single:a[13],
@@ -799,7 +800,7 @@ function drawTable(){
       <td class="mono">${usd(c.dd)}</td>
       <td class="mono" style="color:${romadColor(c.romad)}">${romadTxt(c.romad)}</td>
       <td class="mono">${bdi(c.drag+'%')}</td>
-      <td class="mono">${bdi(c.tail+'%')}</td>
+      <td class="mono">${bdi(c.tail+'%')} <span style="color:${c.tailDrop>0.05?'var(--green)':c.tailDrop<-0.05?'var(--red)':'var(--muted)'}">${bdi(c.tailDrop===0?'0pp':`${c.tailDrop>0?'−':'+'}${Math.abs(c.tailDrop).toFixed(1)}pp`)}</span></td>
       <td class="mono">${c.nbr==null?'—':bdi(c.nbr+'%')}</td>
       <td>${BADGE[c.b]}</td>
     </tr>`).join('');
