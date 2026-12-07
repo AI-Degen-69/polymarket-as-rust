@@ -118,7 +118,11 @@ param(
 
     [switch]$SkipBuild,
 
-    [string]$BinPath = ""
+    [string]$BinPath = "",
+
+    [string]$LedgerPath = "",
+
+    [switch]$NoLedger
 )
 
 Set-StrictMode -Version Latest
@@ -700,6 +704,117 @@ function Build-SweepCliArgs {
     }
 
     return $cliArgs.ToArray()
+}
+
+function Update-SweepLedger {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$LedgerPath,
+
+        [Parameter(Mandatory = $true)]
+        [PSCustomObject]$RunRecord,
+
+        [Parameter(Mandatory = $true)]
+        [string[]]$CatalogAxes,
+
+        [Parameter(Mandatory = $true)]
+        [hashtable]$AxisDefaults
+    )
+    $parentDir = Split-Path -Parent $LedgerPath
+    if (-not [string]::IsNullOrWhiteSpace($parentDir) -and -not (Test-Path -LiteralPath $parentDir)) {
+        New-Item -ItemType Directory -Force -Path $parentDir | Out-Null
+    }
+
+    $runsById = [ordered]@{}
+    if (Test-Path -LiteralPath $LedgerPath -PathType Leaf) {
+        $rawText = Get-Content -LiteralPath $LedgerPath -Raw
+        if (-not [string]::IsNullOrWhiteSpace($rawText)) {
+            $existing = $rawText | ConvertFrom-Json
+            if ($null -ne $existing -and $null -ne $existing.PSObject.Properties["runs"] -and $null -ne $existing.runs) {
+                foreach ($r in @($existing.runs)) {
+                    if ($null -ne $r -and -not [string]::IsNullOrWhiteSpace([string]$r.run_id)) {
+                        $runsById[[string]$r.run_id] = $r
+                    }
+                }
+            }
+        }
+    }
+    $runsById[[string]$RunRecord.run_id] = $RunRecord
+
+    $orderedRuns = @($runsById.Values | Sort-Object -Property @{ Expression = { [string]$_.completed_utc }; Descending = $false }, @{ Expression = { [string]$_.run_id }; Descending = $false })
+
+    $axesMap = [ordered]@{}
+    $testedAxes = [System.Collections.Generic.List[string]]::new()
+    $untestedAxes = [System.Collections.Generic.List[string]]::new()
+
+    foreach ($ax in $CatalogAxes) {
+        $sweptVals = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        $fixedVals = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        $runCount = 0
+        $lastRunId = $null
+
+        foreach ($r in $orderedRuns) {
+            $sweptObj = if ($null -ne $r.PSObject.Properties["swept_axes"]) { $r.swept_axes } else { $null }
+            $fixedObj = if ($null -ne $r.PSObject.Properties["fixed_axes"]) { $r.fixed_axes } else { $null }
+
+            $inSwept = $false
+            if ($null -ne $sweptObj) {
+                if ($sweptObj -is [System.Collections.IDictionary]) {
+                    if ($sweptObj.Contains($ax)) {
+                        $inSwept = $true
+                        foreach ($v in @($sweptObj[$ax])) { [void]$sweptVals.Add([string]$v) }
+                    }
+                } elseif ($null -ne $sweptObj.PSObject.Properties[$ax]) {
+                    $inSwept = $true
+                    foreach ($v in @($sweptObj.$ax)) { [void]$sweptVals.Add([string]$v) }
+                }
+            }
+
+            if ($inSwept) {
+                $runCount++
+                $lastRunId = [string]$r.run_id
+            } elseif ($null -ne $fixedObj) {
+                if ($fixedObj -is [System.Collections.IDictionary]) {
+                    if ($fixedObj.Contains($ax)) {
+                        foreach ($v in @($fixedObj[$ax])) { [void]$fixedVals.Add([string]$v) }
+                    }
+                } elseif ($null -ne $fixedObj.PSObject.Properties[$ax]) {
+                    foreach ($v in @($fixedObj.$ax)) { [void]$fixedVals.Add([string]$v) }
+                }
+            }
+        }
+
+        $status = if ($runCount -gt 0) { "tested" } else { "untested" }
+        if ($status -eq "tested") { $testedAxes.Add($ax) } else { $untestedAxes.Add($ax) }
+
+        $axesMap[$ax] = [ordered]@{
+            status            = $status
+            default           = [string]$AxisDefaults[$ax]
+            swept_values      = @($sweptVals | Sort-Object)
+            fixed_values_seen = @($fixedVals | Sort-Object)
+            run_count         = $runCount
+            last_run_id       = $lastRunId
+        }
+    }
+
+    $ledgerObj = [ordered]@{
+        schema_version = 1
+        updated_utc    = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", [System.Globalization.CultureInfo]::InvariantCulture)
+        coverage       = [ordered]@{
+            total_axes     = $CatalogAxes.Count
+            tested_count   = $testedAxes.Count
+            untested_count = $untestedAxes.Count
+            tested_axes    = @($testedAxes.ToArray())
+            untested_axes  = @($untestedAxes.ToArray())
+            axes           = $axesMap
+        }
+        runs           = @($orderedRuns)
+    }
+
+    $tmpPath = "$LedgerPath.tmp"
+    ($ledgerObj | ConvertTo-Json -Depth 10) | Set-Content -LiteralPath $tmpPath -Encoding utf8
+    Move-Item -LiteralPath $tmpPath -Destination $LedgerPath -Force
+    return $ledgerObj
 }
 
 function Get-SurvivalInputs {
@@ -3187,8 +3302,8 @@ try {
         $r = $sorted[$ri]
         $dragPlainText = if ([double]::IsNaN([double]$r.TailDragNum)) { "{0:F0}%" -f [double]$r.DragNum } else { "{0:F0}%/{1:F0}%" -f [double]$r.DragNum, [double]$r.TailDragNum }
         foreach ($tierSpec in @(
-            @{ Tag = "0%"; IS = $r.ISNum;  OOS = $r.OOSNum;  Ret = $r.RetainNum;  DD = $r.MaxDDNum;  Nbr = $r.NbrNum;  Ver = $r.Verdict  },
-            @{ Tag = "3%"; IS = $r.ISNum3; OOS = $r.OOSNum3; Ret = $r.RetainNum3; DD = $r.MaxDDNum3; Nbr = $r.NbrNum3; Ver = $r.Verdict3 }
+            @{ Tag = "0%"; IS = $r.ISNum;  OOS = $r.OOSNum;  Ret = $r.RetainNum;  DD = $r.MaxDDNum;  Nbr = $r.NbrNum;  G1 = $r.G1;   G2 = $r.G2;   G3 = $r.G3;   G4 = $r.G4;   Ver = $r.Verdict  },
+            @{ Tag = "3%"; IS = $r.ISNum3; OOS = $r.OOSNum3; Ret = $r.RetainNum3; DD = $r.MaxDDNum3; Nbr = $r.NbrNum3; G1 = $r.G1_3; G2 = $r.G2_3; G3 = $r.G3_3; G4 = $r.G4_3; Ver = $r.Verdict3 }
         )) {
             $isS = if ($tierSpec.G1 -eq "DEFERRED") { 'deferred'.PadLeft(10) } elseif ([double]::IsNaN($tierSpec.IS)) { 'n/a'.PadLeft(10) } else { (Format-GateMoneyText -Value ([double]$tierSpec.IS) -Culture $inv).PadLeft(10) }
             $oosS = if ($tierSpec.G2 -eq "DEFERRED") { 'deferred'.PadLeft(10) } elseif ([double]::IsNaN($tierSpec.OOS)) { 'n/a'.PadLeft(10) } else { (Format-GateMoneyText -Value ([double]$tierSpec.OOS) -Culture $inv).PadLeft(10) }
@@ -3206,6 +3321,103 @@ try {
     $plainSummary.Add(("  Verdicts: @0% {0}/{3} APPROVED | @3% {1}/{3} APPROVED | {2} UNDERPOWERED (<{4} windows) | FAIL(Gx) = first failed gate | NEEDS-OOS = re-run multi-capture | N/A = inputs incomplete" -f $approved0Count, $approved3Count, $underpoweredCount, $sorted.Count, $script:MinValidationWindows))
     # Write the leaderboard before printing, so an interrupted console dump still leaves the ranked artifact.
     $plainSummary | Set-Content -LiteralPath $summaryPath -Encoding utf8
+
+    # Write per-run JSON record and update the cumulative sweep coverage ledger.
+    $axisDefaultsMap = @{
+        "gamma"                      = $defaultGammaStr
+        "var_spreads"                = $defaultVarStr
+        "min_ticks"                  = $defaultMinTicksStr
+        "cross_losses"               = $defaultCrossLossStr
+        "max_entry_probs"            = $defaultEntryProbStr
+        "max_entry_prices"           = $defaultEntryPriceStr
+        "ll_thresholds"              = $defaultLLThreshStr
+        "ll_windows"                 = $defaultLLWinStr
+        "ll_cooldowns"               = $defaultLLCdStr
+        "ll_directionals"            = $defaultLLDirStr
+        "hedge_skews"                = $defaultHedgeSkewStr
+        "cap_tier1"                  = $defaultCapTier1Str
+        "t1_triggers"                = $defaultT1TrigStr
+        "entry_delays"               = $defaultEntryDelayStr
+        "entry_cutoffs"              = $defaultEntryCutoffStr
+        "fee_spread_floors"          = $defaultFeeFloorStr
+        "hysteresis_tick_buffers"    = $defaultHystStr
+        "toxic_entry_spreads"        = $defaultToxicSprStr
+        "toxic_entry_usd_flows"      = $defaultToxicUsdStr
+        "toxic_entry_flow_windows"   = $defaultToxicWinStr
+        "admit_cancel_orders"        = $defaultAdmitCxlStr
+        "toxic_entry_flat_tols"      = $defaultToxicTolStr
+        "leg1_max_notionals"         = $defaultLeg1CapStr
+        "leg2_profit_cross_edges"    = $defaultLeg2EdgeStr
+        "leg2_profit_cross_modes"    = $defaultLeg2ModeStr
+        "leg2_profit_cross_max_taus" = $defaultLeg2TauStr
+    }
+    $sweptAxesRecord = [ordered]@{}
+    $fixedAxesRecord = [ordered]@{}
+    foreach ($an in $axisNames) {
+        $vals = @($axisMap[$an] | ForEach-Object { [string]$_ })
+        $defVal = [string]$axisDefaultsMap[$an]
+        if ($vals.Count -gt 1 -or ($vals.Count -eq 1 -and $vals[0] -ne $defVal)) {
+            $sweptAxesRecord[$an] = $vals
+        } else {
+            $fixedAxesRecord[$an] = $vals
+        }
+    }
+    $stageHint = if ($SampleWindows -gt 0 -and $SampleSplit -eq "holdback") { "stage2-holdback" }
+        elseif ($SampleWindows -gt 0) { "stage1-primary" }
+        elseif ($Quick) { "quick" }
+        elseif ($isMultiCapture) { "stage3-full-chrono" }
+        else { "single-capture" }
+    $topRow = if ($sorted.Count -gt 0) { $sorted[0] } else { $null }
+    $topResultObj = if ($null -ne $topRow) {
+        [ordered]@{
+            config_id     = [string]$topRow.ConfigId
+            net0_usd      = [Math]::Round([double]$topRow.NetPnLNum, 4)
+            roi0_pct      = if ([double]::IsNaN([double]$topRow.Net0PctNum)) { $null } else { [Math]::Round([double]$topRow.Net0PctNum * 100.0, 2) }
+            verdict       = [string]$topRow.Verdict
+            drag_pct      = if ([double]::IsNaN([double]$topRow.DragNum)) { $null } else { [Math]::Round([double]$topRow.DragNum, 2) }
+            tail_drag_pct = if ([double]::IsNaN([double]$topRow.TailDragNum)) { $null } else { [Math]::Round([double]$topRow.TailDragNum, 2) }
+        }
+    } else { $null }
+    $runRecordObj = [PSCustomObject]@{
+        schema_version = 1
+        run_id         = [System.IO.Path]::GetFileName($sweepDir)
+        completed_utc  = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", $inv)
+        sweep_dir      = $sweepDir
+        stage_hint     = $stageHint
+        windows        = [int]$totalWindows
+        captures       = [int]$captures.Count
+        configs_run    = [int]$sorted.Count
+        sample         = [ordered]@{
+            windows           = [int]$SampleWindows
+            seed              = [int]$SampleSeed
+            mode              = [string]$SampleMode
+            split             = [string]$SampleSplit
+            defer_order_gates = [bool]$effectiveDeferOrderGates
+        }
+        session        = [ordered]@{
+            v_max                   = [int]$VMax
+            base_size               = [int]$BaseSize
+            max_combined_bid_micro  = [uint64]$MaxCombinedBidMicro
+            queue_decay             = [string]$QueueDecay
+        }
+        swept_axes     = $sweptAxesRecord
+        fixed_axes     = $fixedAxesRecord
+        top_result     = $topResultObj
+    }
+    $runRecordPath = Join-Path $sweepDir "sweep-run-record.json"
+    ($runRecordObj | ConvertTo-Json -Depth 10) | Set-Content -LiteralPath $runRecordPath -Encoding utf8
+    $ledgerUpdatedMsg = $null
+    if (-not $NoLedger) {
+        $resolvedLedgerPath = if ([string]::IsNullOrWhiteSpace($LedgerPath)) {
+            Join-Path (Join-Path $logsRoot "sweeps") "sweep-ledger.json"
+        } elseif ([System.IO.Path]::IsPathRooted($LedgerPath)) {
+            $LedgerPath
+        } else {
+            Join-Path $origPwd $LedgerPath
+        }
+        $updatedLedger = Update-SweepLedger -LedgerPath $resolvedLedgerPath -RunRecord $runRecordObj -CatalogAxes $axisNames -AxisDefaults $axisDefaultsMap
+        $ledgerUpdatedMsg = "📒 Ledger updated: {0}/{1} axes tested -> {2}" -f $updatedLedger.coverage.tested_count, $updatedLedger.coverage.total_axes, $resolvedLedgerPath
+    }
 
     # Print Completion Banner to Console
     Write-Host ""
@@ -3269,6 +3481,9 @@ try {
     }
     Write-Host (Format-ColorText -Text ("  " + ($vFmt -f $vDashes)) -Code $AnsiGray)
     Write-Host ("  Verdicts: @0% {0}/{3} APPROVED  |  @3% {1}/{3} APPROVED  |  {2} UNDERPOWERED  |  FAIL(Gx) = first failed gate  |  NEEDS-OOS = re-run multi-capture" -f $approved0Count, $approved3Count, $underpoweredCount, $sorted.Count)
+    if (-not [string]::IsNullOrWhiteSpace($ledgerUpdatedMsg)) {
+        Write-Host (Format-ColorText -Text ("  " + $ledgerUpdatedMsg) -Code $AnsiCyan)
+    }
 
     Write-Host ""
 }

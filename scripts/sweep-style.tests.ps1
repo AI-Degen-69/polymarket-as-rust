@@ -444,6 +444,41 @@ try {
     $argLine = $argsOn -join " "
     Assert-True ($argLine.Contains("--exp-entry-toxic-spread-micro 30000") -and $argLine.Contains("--exp-entry-toxic-mode admit-cancel")) "active admit-cancel emits toxic spread and mode flags"
 
+    # --- Sweep coverage ledger (Update-SweepLedger) ---------------------
+    $tmpLedgerDir = Join-Path ([System.IO.Path]::GetTempPath()) ("sweep-ledger-test-" + [Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $tmpLedgerDir -Force | Out-Null
+    try {
+        $ledgerFile = Join-Path $tmpLedgerDir "sweep-ledger.json"
+        $catAxes = @("gamma", "max_entry_prices", "admit_cancel_orders")
+        $defMap = @{ "gamma" = "0.12"; "max_entry_prices" = "0.65"; "admit_cancel_orders" = "false" }
+
+        $rec1 = [PSCustomObject]@{
+            run_id = "run_01"
+            completed_utc = "2026-12-07T01:00:00Z"
+            swept_axes = @{ "max_entry_prices" = @("0.60", "0.65") }
+            fixed_axes = @{ "gamma" = @("0.12"); "admit_cancel_orders" = @("false") }
+        }
+        $l1 = Update-SweepLedger -LedgerPath $ledgerFile -RunRecord $rec1 -CatalogAxes $catAxes -AxisDefaults $defMap
+        Assert-True ($l1.coverage.tested_count -eq 1 -and $l1.coverage.untested_count -eq 2) "run 1 marks only varied axis as tested (1/3)"
+        Assert-True ((@($l1.coverage.tested_axes) -contains "max_entry_prices") -and (@($l1.coverage.untested_axes) -contains "admit_cancel_orders")) "default fixed admit_cancel_orders stays untested"
+
+        $rec2 = [PSCustomObject]@{
+            run_id = "run_02"
+            completed_utc = "2026-12-07T02:00:00Z"
+            swept_axes = @{ "admit_cancel_orders" = @("true") }
+            fixed_axes = @{ "gamma" = @("0.12"); "max_entry_prices" = @("0.65") }
+        }
+        $l2 = Update-SweepLedger -LedgerPath $ledgerFile -RunRecord $rec2 -CatalogAxes $catAxes -AxisDefaults $defMap
+        Assert-True ($l2.coverage.tested_count -eq 2 -and (@($l2.coverage.tested_axes) -contains "admit_cancel_orders")) "non-default single value marks admit_cancel_orders tested (2/3)"
+
+        # Idempotent upsert on same run_id
+        $l3 = Update-SweepLedger -LedgerPath $ledgerFile -RunRecord $rec2 -CatalogAxes $catAxes -AxisDefaults $defMap
+        $diskLedger = Get-Content -LiteralPath $ledgerFile -Raw | ConvertFrom-Json
+        Assert-True (@($diskLedger.runs).Count -eq 2 -and $l3.coverage.tested_count -eq 2) "re-logging same run_id updates in place without duplicating"
+    } finally {
+        if (Test-Path -LiteralPath $tmpLedgerDir) { Remove-Item -LiteralPath $tmpLedgerDir -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
     # --- Syntax check of sweep-params.ps1 --------------------------------
     $parseErrs = $null
     $parseTokens = $null
