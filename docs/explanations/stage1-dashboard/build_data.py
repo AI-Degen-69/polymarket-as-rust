@@ -1,5 +1,5 @@
 """Build compact dashboard data from the stage1 ledger (jsonl + md). All figures computed, none typed."""
-import json, re, statistics as st, collections, os
+import json, re, statistics as st, collections, os, hashlib
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 LEDGER_DIR = os.environ.get("STAGE1_LEDGER_DIR") or next(
@@ -12,8 +12,10 @@ MD = os.path.join(LEDGER_DIR, "stage1-directional-ledger.md")
 if not os.path.exists(SRC):
     raise SystemExit("stage1-directional-ledger.jsonl not found; set STAGE1_LEDGER_DIR")
 
-with open(SRC, encoding="utf-8") as f:
-    recs = [json.loads(l) for l in f if l.strip()]
+with open(SRC, "rb") as f:
+    src_bytes = f.read()
+ledger_sha256 = hashlib.sha256(src_bytes).hexdigest()
+recs = [json.loads(l) for l in src_bytes.decode("utf-8").splitlines() if l.strip()]
 if os.path.exists(MD):
     with open(MD, encoding="utf-8") as f:
         md = f.read()
@@ -60,18 +62,19 @@ rich_total = 0
 
 for r in recs:
     sid = r["sweep_id"]
-    b = r["baseline_ref"]; W = r["windows"]; base_w = b["net0_per_w"]
+    b = r["baseline_ref"]; W = r["windows"]; base_w = round(b["net0_per_w"], 6)
     cfgs = []
     for c in r["all_configs"]:
-        d = c["net0_usd"] / W - base_w
+        w_rate = round(c["net0_usd"] / W, 6)
+        d = round(w_rate - base_w, 6)
         tail_drop = b["tail_drag_pct"] - c["tail_drag_pct"]
         drag_drop = b["drag_pct"] - c["drag_pct"]
         material = d >= MAT
         risk = (tail_drop >= 5 or drag_drop >= 5) and d >= -0.001
         bucket = "material" if material else ("risk" if risk else ("below" if d < 0 else "noise"))
         cc = {
-            "sweep": sid, "id": c["config_id"], "net0": c["net0_usd"], "w": round(c["net0_usd"] / W, 6),
-            "d": round(d, 6), "roi": c["roi0_pct"], "drag": c["drag_pct"], "tail": c["tail_drag_pct"],
+            "sweep": sid, "id": c["config_id"], "net0": c["net0_usd"], "w": w_rate,
+            "d": d, "roi": c["roi0_pct"], "drag": c["drag_pct"], "tail": c["tail_drag_pct"],
             "nbr": c["neighbors_pct"], "dep": c["deployed_usd"], "pairs": c["pairs"],
             "win": c["win_pct"], "eq": c["end_equity_usd"], "bucket": bucket,
             "tail_drop": round(tail_drop, 2), "drag_drop": round(drag_drop, 2),
@@ -137,10 +140,10 @@ for r in recs:
                               or best.get("drag") is not None and b["drag_pct"] - best["drag"] >= 5)
         if best_delta >= MAT:
             label, verdict = "עוזר", "MATERIAL"
-        elif best_delta >= 0.005:
-            label, verdict = "חלש", "NON-MATERIAL"
         elif risk_axis and best_delta >= -0.001:
             label, verdict = "בקרת סיכון", "RISK/TAIL"
+        elif best_delta >= 0.005:
+            label, verdict = "חלש", "NON-MATERIAL"
         else:
             label, verdict = "מזיק", "BELOW"
         flat = spread < 0.0005 and len(curve) > 1
@@ -243,20 +246,26 @@ axis_rank.sort(key=lambda x: (-x["wins"], -x["mean_d"]))
 # ---- max drawdown and ROMAD (cache written by drawdown.py) ----
 DD_PATH = os.path.join(BASE, "drawdown.json")
 dd_lookup = {}
+dd_status = "drawdown cache missing: ROMAD omitted"
 if os.path.exists(DD_PATH):
     with open(DD_PATH, encoding="utf-8") as f:
         dd_cache = json.load(f)
-    for s in dd_cache["sweeps"]:
-        for c in s["cfgs"]:
-            dd_lookup[(s["id"], c["id"])] = c
-    by_id = {x["id"]: x for x in dd_cache["sweeps"]}
-    for s in sweeps:
-        src = by_id.get(s["id"])
-        if src:
-            s["romad_med"] = src.get("romad_med")
-            s["base_romad"] = src.get("base_romad")
-            s["base_maxdd"] = src.get("base_maxdd")
-print(f"drawdown cache: {len(dd_lookup)} configs" if dd_lookup else "drawdown cache missing: ROMAD omitted")
+    cache_sha = dd_cache.get("meta", {}).get("ledger_sha256")
+    if cache_sha != ledger_sha256:
+        dd_status = "drawdown cache stale or from different ledger: run drawdown.py to regenerate; ROMAD omitted"
+    else:
+        for s in dd_cache["sweeps"]:
+            for c in s["cfgs"]:
+                dd_lookup[(s["id"], c["id"])] = c
+        by_id = {x["id"]: x for x in dd_cache["sweeps"]}
+        for s in sweeps:
+            src = by_id.get(s["id"])
+            if src:
+                s["romad_med"] = src.get("romad_med")
+                s["base_romad"] = src.get("base_romad")
+                s["base_maxdd"] = src.get("base_maxdd")
+        dd_status = f"drawdown cache: {len(dd_lookup)} configs"
+print(dd_status)
 
 # ---- compact config payload ----
 common_default = {}
@@ -283,15 +292,12 @@ for k, v in defaults.items():
 sweep_index = {s["id"]: i for i, s in enumerate(sweeps)}
 payload = []
 for sid, cfgs in cfg_rows:
-    sw = next(s for s in sweeps if s["id"] == sid)
-    swept_cols = {a["col"] for a in sw["axes"] if a["col"]}
     bucket_idx = {"material": 0, "risk": 1, "below": 2, "noise": 3}
     for c in cfgs:
         ddrow = dd_lookup.get((sid, c["id"])) or {}
-        sparse = {str(key_index[k]): vidx(v) for k, v in c["p"].items()
-                  if v != defaults.get(k) or k in swept_cols}
+        full_params = {str(key_index[k]): vidx(v) for k, v in c["p"].items()}
         payload.append([sweep_index[sid], c["id"], c["rank"], round(c["net0"], 2), c["w"], c["d"],
-                        c["roi"], c["drag"], c["tail"], c["nbr"], bucket_idx[c["bucket"]], sparse,
+                        c["roi"], c["drag"], c["tail"], c["nbr"], bucket_idx[c["bucket"]], full_params,
                         round(c["dep"] or 0, 1), c["eq"],
                         ddrow.get("maxdd_usd"), ddrow.get("maxdd_pct"), ddrow.get("romad"),
                         ddrow.get("romad_pct")])

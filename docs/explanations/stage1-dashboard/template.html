@@ -83,6 +83,8 @@ tbody tr:hover{background:var(--surface2)}
 select,input[type=text],input[type=number]{font:inherit;font-size:13px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
 input[type=text]{min-width:180px;flex:1}
 select:focus,input:focus{outline:2px solid color-mix(in srgb,var(--accent) 40%,transparent);outline-offset:1px}
+.thbtn,.rowbtn{all:unset;font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.thbtn:focus-visible,.rowbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--surface)}
 .seg button{font:inherit;font-size:12.5px;padding:6px 12px;border:0;background:transparent;color:var(--muted);cursor:pointer}
 .seg button.on{background:var(--ink);color:var(--bg)}
@@ -181,6 +183,7 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:v
   <p class="lead" id="s2lead"></p>
   <div class="controls" style="margin-bottom:10px">
     <div class="seg" id="segB"><button data-b="d" class="on">Δ/w</button><button data-b="romad">ROMAD</button></div>
+    <div class="seg" id="segW" style="display:none"></div>
     <span class="small">Δ/w = הטוב ביותר בסוויפ · ROMAD = חציון הקונפיגים בסוויפ</span>
   </div>
   <div class="card">
@@ -245,6 +248,7 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:v
   <div class="controls">
     <input type="text" id="q" placeholder="חיפוש: סוויפ, קונפיג או פרמטר…">
     <select id="fSweep"></select>
+    <select id="fWin"><option value="">כל החלונות</option><option value="300">300w</option><option value="295">295w</option><option value="285">285w</option></select>
     <select id="fBucket">
       <option value="">כל התוצאות</option>
       <option value="material">חוצה רף</option>
@@ -254,16 +258,26 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:v
     </select>
     <label class="small">Tail מקסימלי <input type="number" id="fTail" placeholder="—" style="width:80px" min="0" max="200"></label>
     <span class="small" id="rowcount"></span>
+    <span class="small" id="winHint"></span>
     <span class="small">ה-<bdi dir="ltr">pp</bdi> בעמודת <bdi dir="ltr">Tail</bdi>: שינוי מול ה-<bdi dir="ltr">Baseline</bdi>, ירוק = פחות זנב</span>
   </div>
   <div class="tscroll">
     <table id="tbl">
       <thead><tr>
-        <th data-k="sweep">סוויפ</th><th data-k="id">קונפיג</th><th data-k="net0">Net0</th>
-        <th data-k="dep">Deployed</th><th data-k="w">Net0/w</th><th data-k="d">Δ/w</th>
-        <th data-k="roi">ROI</th><th data-k="droi">ROI−Base</th>
-        <th data-k="dd">MaxDD</th><th data-k="romad">ROMAD</th>
-        <th data-k="drag">Drag</th><th data-k="tail">Tail מול Baseline</th><th data-k="nbr">G6</th><th data-k="b">סטטוס</th>
+        <th data-k="sweep"><button type="button" class="thbtn" data-k="sweep">סוויפ</button></th>
+        <th data-k="id"><button type="button" class="thbtn" data-k="id">קונפיג</button></th>
+        <th data-k="net0"><button type="button" class="thbtn" data-k="net0">Net0</button></th>
+        <th data-k="dep"><button type="button" class="thbtn" data-k="dep">Deployed</button></th>
+        <th data-k="w"><button type="button" class="thbtn" data-k="w">Net0/w</button></th>
+        <th data-k="d"><button type="button" class="thbtn" data-k="d">Δ/w</button></th>
+        <th data-k="roi"><button type="button" class="thbtn" data-k="roi">ROI</button></th>
+        <th data-k="droi"><button type="button" class="thbtn" data-k="droi">ROI−Base</button></th>
+        <th data-k="dd"><button type="button" class="thbtn" data-k="dd">MaxDD</button></th>
+        <th data-k="romad"><button type="button" class="thbtn" data-k="romad">ROMAD</button></th>
+        <th data-k="drag"><button type="button" class="thbtn" data-k="drag">Drag</button></th>
+        <th data-k="tail"><button type="button" class="thbtn" data-k="tail">Tail מול Baseline</button></th>
+        <th data-k="nbr"><button type="button" class="thbtn" data-k="nbr">G6</button></th>
+        <th data-k="b"><button type="button" class="thbtn" data-k="b">סטטוס</button></th>
       </tr></thead>
       <tbody></tbody>
     </table>
@@ -283,7 +297,7 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:v
 </div>
 
 <div class="tip" id="tip"></div>
-<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="sheet" id="sheet"></div></div>
 
 <script>
 const D = __DATA__;
@@ -353,6 +367,7 @@ tbtn.onclick = () => {theme = theme==='dark'?'light':'dark'; applyTheme(theme); 
     if(!a.length) return null;
     return a.length%2 ? a[(a.length-1)/2] : (a[a.length/2-1]+a[a.length/2])/2;
   }
+  const mainW = 300, sameW = CFG.filter(c=>SW[c.si].W===mainW);
   const k = [
     ['סוויפים', int(SW.length), 'השלב הראשון, Split A'],
     ['קונפיגים', int(total), 'כל הריצות בקובץ'],
@@ -361,8 +376,8 @@ tbtn.onclick = () => {theme = theme==='dark'?'light':'dark'; applyTheme(theme); 
     ['בקרת Drag/Tail', int(risk), 'בלי לפגוע ב-Net0'],
     ['מתחת ל-Baseline', int(below), `${(100*below/total).toFixed(1)}% — רוב הקונפיגים גרועים מברירת המחדל`],
     ['חציון Net0/w של DEFAULTS', money(medBase), 'חוצה סוויפים שונים'],
-    ['חציון ROMAD', romadTxt(median(CFG.map(c=>c.romad))), 'רווח ÷ המשיכה המקסימלית'],
-    ['חציון MaxDD', usd(median(CFG.map(c=>c.dd))), 'משיא לשפל, בדולרים']
+    ['חציון ROMAD', romadTxt(median(sameW.map(c=>c.romad))), `${mainW}w בלבד (${sameW.length} קונפיגים)`],
+    ['חציון MaxDD', usd(median(sameW.map(c=>c.dd))), `${mainW}w בלבד, משיא לשפל`]
   ];
   document.getElementById('kpis').innerHTML = k.map(([a,b,c])=>
     `<div class="kpi"><div class="k">${a}</div><div class="v">${b}</div><div class="s">${c}</div></div>`).join('');
@@ -384,11 +399,12 @@ tbtn.onclick = () => {theme = theme==='dark'?'light':'dark'; applyTheme(theme); 
   }).join('');
   document.getElementById('recs').innerHTML = cards;
 
-  // noise: no sweep where this axis was material or risk-control
+  // noise: no sweep where this axis was material or risk-control, and spread <= $0.01/w
+  const NOISE_BAR = 0.01;
   const byAxis = {};
   AX.forEach(a => {(byAxis[a.axis] ||= []).push(a);});
   const noise = Object.entries(byAxis)
-    .filter(([k,arr]) => arr.every(a => a.spread < BAR) && !arr.some(a => a.verdict==='MATERIAL' || a.verdict==='RISK/TAIL'))
+    .filter(([k,arr]) => arr.every(a => a.spread <= NOISE_BAR) && !arr.some(a => a.verdict==='MATERIAL' || a.verdict==='RISK/TAIL'))
     .sort((a,b)=>b[1].length-a[1].length)
     .map(([k,arr])=>`<span class="chip">${k} · ${arr.length}</span>`);
   document.getElementById('noise').innerHTML = noise.length ? noise.join('') : '<span class="small">לא נמצאו צירים שטוחים.</span>';
@@ -405,7 +421,7 @@ tbtn.onclick = () => {theme = theme==='dark'?'light':'dark'; applyTheme(theme); 
     const s = SW[c.si], drop = s.base.tail - c.tail;
     return `<tr data-cfg="${c.si}|${c.id}">
       <td class="mono">${shortSweep(c.si)}${s.W!==300?` <span class="small">${s.W}w</span>`:''}</td>
-      <td class="mono">${c.id}</td>
+      <td class="mono"><button type="button" class="rowbtn" data-si="${c.si}" data-id="${c.id}">${c.id}</button></td>
       <td class="mono">${usd(c.net0)}</td>
       <td class="mono">${money(c.w)}</td>
       <td class="mono" style="color:var(--green);font-weight:600">${money(c.d)}</td>
@@ -416,8 +432,10 @@ tbtn.onclick = () => {theme = theme==='dark'?'light':'dark'; applyTheme(theme); 
       <td class="mono">${bdi(`${s.base.tail}% → ${c.tail}%`)} <span style="color:${drop>0.05?'var(--green)':drop<-0.05?'var(--red)':'var(--muted)'}">${bdi(drop===0?'0pp':`${drop>0?'−':'+'}${Math.abs(drop).toFixed(1)}pp`)}</span></td>
     </tr>`;
   }).join('');
-  document.querySelectorAll('#winners tbody tr').forEach(tr=>tr.onclick=()=>{
-    const [si,id]=tr.dataset.cfg.split('|'); openCfg(+si,id);
+  document.querySelectorAll('#winners tbody .rowbtn').forEach(btn=>btn.onclick=()=>openCfg(+btn.dataset.si,btn.dataset.id,btn));
+  document.querySelectorAll('#winners tbody tr').forEach(tr=>tr.onclick=e=>{
+    if(e.target.closest('button')) return;
+    const [si,id]=tr.dataset.cfg.split('|'); openCfg(+si,id,tr.querySelector('.rowbtn'));
   });
 })();
 function shortSweep(i){
@@ -426,11 +444,24 @@ function shortSweep(i){
 }
 
 /* ---------- sweeps bar ---------- */
-let barMode = 'd';
+let barMode = 'd', barWin = 300;
+(function initBarWin(){
+  const wins = [...new Set(SW.map(s=>s.W))].sort((a,b)=>b-a);
+  if(!wins.includes(barWin)) barWin = wins[0];
+  const segW = document.getElementById('segW');
+  segW.innerHTML = wins.map(w=>`<button data-w="${w}" class="${w===barWin?'on':''}">${w}w (${SW.filter(s=>s.W===w).length})</button>`).join('');
+  segW.onclick = e => {
+    if(!e.target.dataset.w) return;
+    barWin = +e.target.dataset.w;
+    [...segW.children].forEach(b=>b.classList.toggle('on', b===e.target));
+    drawBars();
+  };
+})();
 function drawBars(){
   const romad = barMode === 'romad';
-  const data = SW.map((s,i)=>({i, id:s.id, d: romad ? s.romad_med : s.best_d, n:s.n}))
-                 .filter(r=>r.d!=null)
+  document.getElementById('segW').style.display = romad ? 'inline-flex' : 'none';
+  const data = SW.map((s,i)=>({i, id:s.id, w:s.W, d: romad ? s.romad_med : s.best_d, n:s.n}))
+                 .filter(r=>r.d!=null && (!romad || r.w===barWin))
                  .sort((a,b)=>b.d-a.d);
   const W = 900, rowH = 17, padL = 66, padR = 74, padT = 26, H = padT + data.length*rowH + 32;
   const min = romad ? Math.min(0, ...data.map(d=>d.d)) : Math.min(-0.05, ...data.map(d=>d.d));
@@ -471,7 +502,7 @@ function drawBars(){
   document.querySelectorAll('#bars .hbar').forEach(g=>g.onclick=()=>openSweep(+g.dataset.si));
   const mat = SW.filter(s=>s.best_d>=BAR).length;
   document.getElementById('barcap').innerHTML = romad
-    ? `חציון ROMAD לכל סוויפ. <b>${data.filter(d=>d.d>0).length}</b> סוויפים חיוביים, <b>${data.filter(d=>d.d<=0).length}</b> לא.`
+    ? `חציון ROMAD לכל סוויפ (${barWin}w בלבד). <b>${data.filter(d=>d.d>0).length}</b> סוויפים חיוביים, <b>${data.filter(d=>d.d<=0).length}</b> לא.`
     : `<b>${mat}</b> מתוך <b>${SW.length}</b> סוויפים עוברים את הרף החומרי בקונפיג הטוב שלהם.`;
   document.getElementById('s2lead').innerHTML =
     `${mat} מתוך ${SW.length} סוויפים הגיעו ל-<bdi dir="ltr">Δ ≥ +$0.03/w</bdi> בקונפיג הטוב שלהם. ` +
@@ -771,10 +802,12 @@ let sortK='d', sortDir=-1, filtered=[];
 function drawTable(){
   const q=document.getElementById('q').value.trim().toLowerCase();
   const fs=document.getElementById('fSweep').value;
+  const fw=document.getElementById('fWin').value;
   const fb=document.getElementById('fBucket').value;
   const ft=document.getElementById('fTail').value;
   filtered=CFG.filter(c=>{
     if(fs && String(c.si)!==fs) return false;
+    if(fw && String(SW[c.si].W)!==fw) return false;
     if(fb && c.b!==fb) return false;
     if(ft && c.tail>+ft) return false;
     if(q){
@@ -792,10 +825,14 @@ function drawTable(){
     if(typeof va==='string') return dir*va.localeCompare(vb);
     return dir*(va-vb);
   });
+  document.querySelectorAll('#tbl thead th').forEach(th=>{
+    th.setAttribute('aria-sort', th.dataset.k===sortK ? (sortDir===-1?'descending':'ascending') : 'none');
+  });
+  document.getElementById('winHint').textContent = sortK==='romad' ? `מיון ROMAD מסנן לחלונות שווים (${fw||'300'}w)` : '';
   document.querySelector('#tbl tbody').innerHTML=filtered.map(c=>`
     <tr data-si="${c.si}" data-id="${c.id}">
       <td class="mono">${shortSweep(c.si)}${SW[c.si].W!==300?` <span class="small">${SW[c.si].W}w</span>`:''}</td>
-      <td class="mono">${c.id}</td>
+      <td class="mono"><button type="button" class="rowbtn" data-si="${c.si}" data-id="${c.id}">${c.id}</button></td>
       <td class="mono">${usd(c.net0)}</td>
       <td class="mono">${usd(c.dep,0)}</td>
       <td class="mono">${money(c.w)}</td>
@@ -810,30 +847,60 @@ function drawTable(){
       <td>${BADGE[c.b]}</td>
     </tr>`).join('');
   document.getElementById('rowcount').textContent=`${filtered.length} / ${CFG.length} שורות`;
-  document.querySelectorAll('#tbl tbody tr').forEach(tr=>tr.onclick=()=>openCfg(+tr.dataset.si,tr.dataset.id));
+  document.querySelectorAll('#tbl tbody .rowbtn').forEach(btn=>btn.onclick=()=>openCfg(+btn.dataset.si,btn.dataset.id,btn));
+  document.querySelectorAll('#tbl tbody tr').forEach(tr=>tr.onclick=e=>{
+    if(e.target.closest('button')) return;
+    openCfg(+tr.dataset.si,tr.dataset.id,tr.querySelector('.rowbtn'));
+  });
 }
 function initTable(){
-  const sel=document.getElementById('fSweep');
+  const sel=document.getElementById('fSweep'), fw=document.getElementById('fWin');
   sel.innerHTML='<option value="">כל הסוויפים</option>'+IDS.map((id,i)=>`<option value="${i}">${id}</option>`).join('');
   ['q','fSweep','fBucket','fTail'].forEach(id=>document.getElementById(id).addEventListener('input',drawTable));
-  document.querySelectorAll('#tbl th').forEach(th=>th.onclick=()=>{
-    const k=th.dataset.k; if(sortK===k) sortDir=-sortDir; else {sortK=k; sortDir=['d','w','net0','roi','dep','droi','dd','romad'].includes(k)?-1:1;}
+  fw.addEventListener('input', ()=>{
+    if(!fw.value && sortK==='romad'){ sortK='d'; sortDir=-1; }
+    drawTable();
+  });
+  document.querySelectorAll('#tbl th .thbtn').forEach(btn=>btn.onclick=()=>{
+    const k=btn.dataset.k;
+    if(k==='romad' && !fw.value) fw.value='300';
+    if(sortK===k) sortDir=-sortDir; else {sortK=k; sortDir=['d','w','net0','roi','dep','droi','dd','romad'].includes(k)?-1:1;}
     drawTable();
   });
   drawTable();
 }
 
 /* ---------- modals ---------- */
-const modal=document.getElementById('modal'), sheet=document.getElementById('sheet');
-modal.onclick=e=>{if(e.target===modal) modal.classList.remove('on');};
-document.addEventListener('keydown', e=>{if(e.key==='Escape') modal.classList.remove('on');});
-function openCfg(si,id){
+const modal=document.getElementById('modal'), sheet=document.getElementById('sheet'), appWrap=document.querySelector('.wrap');
+let modalOpener=null;
+function showModal(opener){
+  if(!modal.classList.contains('on')){
+    modalOpener = opener || document.activeElement;
+    if(appWrap) appWrap.inert = true;
+  }
+  modal.classList.add('on');
+  const closeBtn = sheet.querySelector('.close');
+  if(closeBtn){
+    closeBtn.onclick = closeModal;
+    closeBtn.focus();
+  }
+}
+function closeModal(){
+  modal.classList.remove('on');
+  if(appWrap) appWrap.inert = false;
+  const target = modalOpener;
+  modalOpener = null;
+  if(target && target.isConnected && typeof target.focus === 'function') target.focus();
+}
+modal.onclick=e=>{if(e.target===modal) closeModal();};
+document.addEventListener('keydown', e=>{if(e.key==='Escape' && modal.classList.contains('on')) closeModal();});
+function openCfg(si,id,opener){
   const c=CFG.find(x=>x.si===si&&x.id===id); if(!c) return;
   const s=SW[si];
   const params=Object.entries(c.p).sort((a,b)=>a[0].localeCompare(b[0]));
   sheet.innerHTML=`
-   <button class="close" onclick="document.getElementById('modal').classList.remove('on')">✕ סגור</button>
-   <h3><span class="mono">${c.id}</span> · <span class="mono">${IDS[si]}</span></h3>
+   <button type="button" class="close">✕ סגור</button>
+   <h3 id="modalTitle"><span class="mono">${c.id}</span> · <span class="mono">${IDS[si]}</span></h3>
    <div class="small">דירוג ${c.rank}/${s.n} בסוויפ · ${BADGE[c.b]}</div>
    <div class="kv">
      <div><div class="k">Net0</div><div class="v">${usd(c.net0)}</div></div>
@@ -852,14 +919,14 @@ function openCfg(si,id){
    </div>
    <div class="small">Baseline של הסוויפ: ${money(s.base.w)}/w · ROI ${bdi(s.base.roi+'%')} · Drag/Tail ${bdi(s.base.drag+'% / '+s.base.tail+'%')} · חלון ${bdi(s.W+'w')}</div>
    <div class="paramgrid">${params.map(([k,v])=>`<span><b>${k}</b> ${v}</span>`).join('')}</div>
-   <p class="small" style="margin-top:10px">פרמטרים ללא ציון הם ברירת המחדל של הסוויפ. ${s.notes?`הערת סוויפ: ${s.notes}`:''}</p>`;
-  modal.classList.add('on');
+   <p class="small" style="margin-top:10px">מוצגים כל הפרמטרים המתועדים עבור קונפיג זה ב-ledger. ${s.notes?`הערת סוויפ: ${s.notes}`:''}</p>`;
+  showModal(opener);
 }
-function openSweep(i){
+function openSweep(i,opener){
   const s=SW[i], cf=cfgOf(i).slice().sort((a,b)=>b.d-a.d);
   sheet.innerHTML=`
-   <button class="close" onclick="document.getElementById('modal').classList.remove('on')">✕ סגור</button>
-   <h3><span class="mono">${IDS[i]}</span></h3>
+   <button type="button" class="close">✕ סגור</button>
+   <h3 id="modalTitle"><span class="mono">${IDS[i]}</span></h3>
    <div class="small">${s.notes||''}</div>
    <div class="kv">
      <div><div class="k">קונפיגים</div><div class="v">${s.n}</div></div>
@@ -875,12 +942,17 @@ function openSweep(i){
    </div>
    <div class="tscroll" style="max-height:340px">
     <table><thead><tr><th>#</th><th>קונפיג</th><th>Net0/w</th><th>Δ/w</th><th>ROI</th><th>MaxDD</th><th>ROMAD</th><th>Drag/Tail</th><th>סטטוס</th></tr></thead>
-    <tbody>${cf.map(c=>`<tr onclick="openCfg(${i},'${c.id}')"><td class="mono">${c.rank}</td><td class="mono">${c.id}</td>
+    <tbody>${cf.map(c=>`<tr data-id="${c.id}"><td class="mono">${c.rank}</td><td class="mono"><button type="button" class="rowbtn" data-id="${c.id}">${c.id}</button></td>
       <td class="mono">${money(c.w)}</td><td class="mono">${money(c.d)}</td><td class="mono">${pct(c.roi,2)}</td>
       <td class="mono">${usd(c.dd)}</td><td class="mono">${romadCell(c)}</td>
       <td class="mono">${dragTxt(c)}</td><td>${BADGE[c.b]}</td></tr>`).join('')}</tbody></table>
    </div>`;
-  modal.classList.add('on');
+  sheet.querySelectorAll('tbody .rowbtn').forEach(btn=>btn.onclick=()=>openCfg(i,btn.dataset.id,btn));
+  sheet.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=e=>{
+    if(e.target.closest('button')) return;
+    openCfg(i,tr.dataset.id,tr.querySelector('.rowbtn'));
+  });
+  showModal(opener);
 }
 
 /* ---------- suspects ---------- */
@@ -889,7 +961,7 @@ function drawSuspects(){
         rich=F.rich_drag||[], ld=F.ledger_axis_diff||[], single=F.single_value||[],
         trunc=F.truncated||[];
   const cards=[];
-  cards.push(`<details open><summary><span>תוצאות זהות לחלוטין — פרמטר שלא עשה כלום</span><span class="badge b-noise">${ident.length} קבוצות</span></summary>
+  cards.push(`<details open><summary><span>התאמה ב-Net0, Drag ו-Tail (ייתכן שוני ב-MaxDD%)</span><span class="badge b-noise">${ident.length} קבוצות</span></summary>
     <div class="body">${ident.slice(0,8).map(g=>`<div>· <span class="mono">${g.sweep.replace(/^S1-\d+-/,'')}</span> — ${g.ids.length} קונפיגים עם Net0 ${usd(g.net0)} ו-Drag/Tail ${g.drag}/${g.tail}%.${g.varied&&g.varied.length?` השתנו בכל זאת: <span class="mono">${g.varied.join(', ')}</span>`:''}</div>`).join('')}
     ${ident.length>8?`<div class="small" style="margin-top:6px">ועוד ${ident.length-8} קבוצות.</div>`:''}</div></details>`);
   cards.push(`<details><summary><span>צירים שטוחים לגמרי</span><span class="badge b-noise">${flat.length}</span></summary>
