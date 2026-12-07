@@ -159,11 +159,11 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:v
   <div class="card" style="margin-top:14px">
     <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap">
       <h3 style="margin:0;font-size:15px">חמשת המנצחים — הדלתא הגבוהה ביותר בלי החמרת <bdi dir="ltr">Tail</bdi></h3>
-      <span class="small">מסנן: <bdi dir="ltr">Delta/w</bdi> גבוה, <bdi dir="ltr">Tail ≤ Baseline Tail + 5pp</bdi>, סוויפ אחד לכל שורה</span>
+      <span class="small">מסנן: <bdi dir="ltr">Delta/w ≥ +$0.03</bdi>, <bdi dir="ltr">Tail ≤ Baseline Tail + 5pp</bdi>, סוויפ אחד לכל שורה. המספר הראשון הוא <bdi dir="ltr">Tail</bdi> של ה-<bdi dir="ltr">Baseline</bdi>, השני של הקונפיג. ה-<bdi dir="ltr">pp</bdi> הוא השינוי ב-<bdi dir="ltr">Tail</bdi>: ירוק = פחות זנב</span>
     </div>
     <div class="tscroll" style="max-height:none;margin-top:10px;border:0">
       <table id="winners">
-        <thead><tr><th>סוויפ</th><th>קונפיג</th><th>Net0</th><th>Net0/w</th><th>Δ/w</th><th>ROI</th><th>MaxDD</th><th>ROMAD</th><th>Drag/Tail</th><th>מול Baseline</th></tr></thead>
+        <thead><tr><th>סוויפ</th><th>קונפיג</th><th>Net0</th><th>Net0/w</th><th>Δ/w</th><th>ROI</th><th>MaxDD</th><th>ROMAD</th><th>Drag/Tail</th><th>Tail מול Baseline</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -396,7 +396,7 @@ tbtn.onclick = () => {theme = theme==='dark'?'light':'dark'; applyTheme(theme); 
      .forEach(c => { if(!seen.has(c.si)){seen.add(c.si); rows.push(c);} });
   const top = rows.slice(0,5);
   document.querySelector('#winners tbody').innerHTML = top.map(c=>{
-    const s = SW[c.si];
+    const s = SW[c.si], drop = s.base.tail - c.tail;
     return `<tr data-cfg="${c.si}|${c.id}">
       <td class="mono">${shortSweep(c.si)}</td>
       <td class="mono">${c.id}</td>
@@ -407,7 +407,7 @@ tbtn.onclick = () => {theme = theme==='dark'?'light':'dark'; applyTheme(theme); 
       <td class="mono">${usd(c.dd)}</td>
       <td class="mono" style="color:${romadColor(c.romad)}">${romadTxt(c.romad)}</td>
       <td class="mono">${dragTxt(c)}</td>
-      <td class="mono">${bdi(`${s.base.tail}% → ${c.tail}%`)}</td>
+      <td class="mono">${bdi(`${s.base.tail}% → ${c.tail}%`)} <span style="color:${drop>0.05?'var(--green)':drop<-0.05?'var(--red)':'var(--muted)'}">${bdi(drop===0?'0pp':`${drop>0?'−':'+'}${Math.abs(drop).toFixed(1)}pp`)}</span></td>
     </tr>`;
   }).join('');
   document.querySelectorAll('#winners tbody tr').forEach(tr=>tr.onclick=()=>{
