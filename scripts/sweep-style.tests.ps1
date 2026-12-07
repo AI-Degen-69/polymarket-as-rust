@@ -395,6 +395,106 @@ try {
     Assert-True ($scriptText -match 'if \(\$IncludeForwardCampaign\)\s*\{?
 \s*\$frozenForwardFiles\s*=') '$IncludeForwardCampaign assigns the frozen set directly'
 
+    # --- Disjoint subsampling (Select-SampledCaptures) ------------------
+    $fakePool = [System.Collections.Generic.List[object]]::new()
+    for ($di = 0; $di -lt 3; $di++) {
+        $dStr = "2026-12-0$($di + 1)"
+        for ($wi = 1; $wi -le 10; $wi++) {
+            $ts = 1796000000 + ($di * 100000) + ($wi * 300)
+            $fakePool.Add([PSCustomObject]@{
+                Name = "${dStr}_btc-updown-5m-${ts}_1w.jsonl"
+                FullName = "C:\fake\${dStr}_btc-updown-5m-${ts}_1w.jsonl"
+                LastWriteTimeUtc = [DateTime]::UnixEpoch.AddSeconds($ts)
+            })
+        }
+    }
+    $p1 = @(Select-SampledCaptures -Files $fakePool.ToArray() -SampleWindows 12 -Seed 42 -Mode "stratified" -Split "primary")
+    $p2 = @(Select-SampledCaptures -Files $fakePool.ToArray() -SampleWindows 12 -Seed 42 -Mode "stratified" -Split "primary")
+    $hb = @(Select-SampledCaptures -Files $fakePool.ToArray() -SampleWindows 12 -Seed 42 -Mode "stratified" -Split "holdback")
+    Assert-True ($p1.Count -eq 12 -and $hb.Count -eq 18) "stratified split partitions 30 into 12 primary + 18 holdback"
+    Assert-True ((@($p1 | ForEach-Object { $_.Name }) -join ",") -eq (@($p2 | ForEach-Object { $_.Name }) -join ",")) "same seed produces identical primary sample"
+    $overlap = @($p1 | Where-Object { $n = $_.Name; @($hb | Where-Object { $_.Name -eq $n }).Count -gt 0 })
+    Assert-True ($overlap.Count -eq 0) "primary and holdback splits have zero overlap"
+    $pNames = @($p1 | ForEach-Object { $_.Name })
+    $pSorted = @($pNames | Sort-Object)
+    Assert-True (($pNames -join ",") -eq ($pSorted -join ",")) "sampled primary captures are re-sorted chronologically"
+
+    # Early-return shape consistency (no nested array wrapping)
+    $earlyZero = Select-SampledCaptures -Files $fakePool.ToArray() -SampleWindows 0 -Seed 42 -Mode "stratified" -Split "primary"
+    Assert-True ($earlyZero.Count -eq 30 -and ($earlyZero[0].Name -like "*.jsonl")) "Select-SampledCaptures early return yields flat capture array"
+
+    # Raw-value disambiguation in Update-SurvivalVerdicts
+    $rawRows = @(
+        [PSCustomObject]@{ ToxicSpr = '$0.02'; ToxicSprRaw = "20000"; NetPnLNum = 10.0; ISNum = 6.0; OOSNum = 4.0; RetainNum = 70.0; MaxDDNum = 5.0; DragNum = 10.0; TailDragNum = 5.0; WindowsNum = 100; G1="";G2="";G3="";G4="";G5="";G6="";Verdict="";NbrNum=[double]::NaN },
+        [PSCustomObject]@{ ToxicSpr = '$0.02'; ToxicSprRaw = "24000"; NetPnLNum = 12.0; ISNum = 7.0; OOSNum = 5.0; RetainNum = 75.0; MaxDDNum = 4.0; DragNum = 9.0;  TailDragNum = 4.0; WindowsNum = 100; G1="";G2="";G3="";G4="";G5="";G6="";Verdict="";NbrNum=[double]::NaN }
+    )
+    Update-SurvivalVerdicts -Sorted $rawRows -DeferOrderGates $false
+    Assert-True ($rawRows[0].NbrNum -eq 100.0 -and $rawRows[1].NbrNum -eq 100.0) "Update-SurvivalVerdicts uses *Raw properties when display strings collide"
+
+    # -SampleWindows requires -AllCaptures
+    Assert-True ($scriptText -match '\$SampleWindows -gt 0 -and -not \$AllCaptures') "sweep-params rejects -SampleWindows without -AllCaptures"
+    Assert-True ($scriptText -match '\$effectiveDeferOrderGates = \$DeferOrderGates\.IsPresent -or \$samplingApplied') "order-gate deferral is gated on actual sampling"
+    $pDates = @($pNames | ForEach-Object { $_.Substring(0, 10) } | Select-Object -Unique)
+    Assert-True ($pDates.Count -eq 3) "stratified sampling covers all 3 UTC dates proportionally"
+
+    # --- Deferred order gates (Evaluate-SurvivalGateRow -DeferOrderGates) -
+    $defEval = Evaluate-SurvivalGateRow -ISVal ([double]::NaN) -OOSVal ([double]::NaN) -RetainVal ([double]::NaN) -MaxDDVal ([double]::NaN) -DragVal 12.0 -NbrVal 80.0 -TailDragVal 20.0 -TotalWindows 300 -DeferOrderGates $true -DeferredVerdict "SCREENING"
+    Assert-True ($defEval.G1 -eq "DEFERRED" -and $defEval.G2 -eq "DEFERRED" -and $defEval.G3 -eq "DEFERRED" -and $defEval.G4 -eq "DEFERRED") "deferred mode marks G1-G4 as DEFERRED"
+    Assert-True ($defEval.G5 -eq "PASS" -and $defEval.G6 -eq "PASS" -and $defEval.Verdict -eq "SCREENING") "deferred mode preserves G5/G6 and sets Verdict=SCREENING"
+
+    # --- Build-SweepCliArgs (fresh-slate behavior emission) ---------------
+    $baseSpec = [PSCustomObject]@{
+        GammaStr = "0.12"; VarStr = "true"; MinTicks = 1; LLThresh = "0.015"; LLWin = 1000; LLCd = 1000; LLDir = "true"
+        HedgeSkewStr = "1"; CapT1 = "true"; T1Trig = "off"; EntryDelay = 15; EntryCutoff = "120"
+        CrossLoss = "80000"; EntryProb = "0.8"; EntryPrice = "0.65"; FeeFloor = "false"; HystStr = "0.25"
+        ToxicSpr = "off"; ToxicUsd = "off"; ToxicWin = "5000"; AdmitCxl = "false"; ToxicTol = "0"
+        Leg1Cap = "off"; Leg2Edge = "off"; Leg2Mode = "on-crosses-book"; Leg2Tau = "off"
+    }
+    $argsOff = @(Build-SweepCliArgs -Spec $baseSpec -CapturePath "in.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -QueueDecay "conservative" -MaxCombinedBidMicro 980000)
+    Assert-True (-not ($argsOff -contains "--exp-entry-toxic-spread-micro") -and -not ($argsOff -contains "--exp-leg2-profit-cross-min-edge-micro")) "off behaviors emit no --exp-* flags"
+
+    $activeSpec = $baseSpec.PSObject.Copy()
+    $activeSpec.ToxicSpr = "30000"
+    $activeSpec.AdmitCxl = "true"
+    $argsOn = @(Build-SweepCliArgs -Spec $activeSpec -CapturePath "in.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -QueueDecay "conservative" -MaxCombinedBidMicro 980000)
+    $argLine = $argsOn -join " "
+    Assert-True ($argLine.Contains("--exp-entry-toxic-spread-micro 30000") -and $argLine.Contains("--exp-entry-toxic-mode admit-cancel")) "active admit-cancel emits toxic spread and mode flags"
+
+    # --- Sweep coverage ledger (Update-SweepLedger) ---------------------
+    $tmpLedgerDir = Join-Path ([System.IO.Path]::GetTempPath()) ("sweep-ledger-test-" + [Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $tmpLedgerDir -Force | Out-Null
+    try {
+        $ledgerFile = Join-Path $tmpLedgerDir "sweep-ledger.json"
+        $catAxes = @("gamma", "max_entry_prices", "admit_cancel_orders")
+        $defMap = @{ "gamma" = "0.12"; "max_entry_prices" = "0.65"; "admit_cancel_orders" = "false" }
+
+        $rec1 = [PSCustomObject]@{
+            run_id = "run_01"
+            completed_utc = "2026-12-07T01:00:00Z"
+            swept_axes = @{ "max_entry_prices" = @("0.60", "0.65") }
+            fixed_axes = @{ "gamma" = @("0.12"); "admit_cancel_orders" = @("false") }
+        }
+        $l1 = Update-SweepLedger -LedgerPath $ledgerFile -RunRecord $rec1 -CatalogAxes $catAxes -AxisDefaults $defMap
+        Assert-True ($l1.coverage.tested_count -eq 1 -and $l1.coverage.untested_count -eq 2) "run 1 marks only varied axis as tested (1/3)"
+        Assert-True ((@($l1.coverage.tested_axes) -contains "max_entry_prices") -and (@($l1.coverage.untested_axes) -contains "admit_cancel_orders")) "default fixed admit_cancel_orders stays untested"
+
+        $rec2 = [PSCustomObject]@{
+            run_id = "run_02"
+            completed_utc = "2026-12-07T02:00:00Z"
+            swept_axes = @{ "admit_cancel_orders" = @("true") }
+            fixed_axes = @{ "gamma" = @("0.12"); "max_entry_prices" = @("0.65") }
+        }
+        $l2 = Update-SweepLedger -LedgerPath $ledgerFile -RunRecord $rec2 -CatalogAxes $catAxes -AxisDefaults $defMap
+        Assert-True ($l2.coverage.tested_count -eq 2 -and (@($l2.coverage.tested_axes) -contains "admit_cancel_orders")) "non-default single value marks admit_cancel_orders tested (2/3)"
+
+        # Idempotent upsert on same run_id
+        $l3 = Update-SweepLedger -LedgerPath $ledgerFile -RunRecord $rec2 -CatalogAxes $catAxes -AxisDefaults $defMap
+        $diskLedger = Get-Content -LiteralPath $ledgerFile -Raw | ConvertFrom-Json
+        Assert-True (@($diskLedger.runs).Count -eq 2 -and $l3.coverage.tested_count -eq 2) "re-logging same run_id updates in place without duplicating"
+    } finally {
+        if (Test-Path -LiteralPath $tmpLedgerDir) { Remove-Item -LiteralPath $tmpLedgerDir -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
     # --- Syntax check of sweep-params.ps1 --------------------------------
     $parseErrs = $null
     $parseTokens = $null

@@ -32,8 +32,8 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use core_types::{
-    DefaultQueueDecay, EngineConfig, KappaMode, MICRO_SCALE, SgMode, VarianceMode,
-    default_simulation_settings,
+    DefaultProfitCrossMode, DefaultQueueDecay, EngineConfig, KappaMode, MICRO_SCALE, SgMode,
+    VarianceMode, default_behavior_settings, default_simulation_settings,
 };
 
 fn micro_to_whole_units(field: &str, micro: u64, fallback: u64) -> u64 {
@@ -71,6 +71,29 @@ fn default_cli_queue_decay() -> CliQueueDecay {
     match default_simulation_settings().queue_decay {
         DefaultQueueDecay::Conservative => CliQueueDecay::Conservative,
         DefaultQueueDecay::Optimistic => CliQueueDecay::Optimistic,
+    }
+}
+
+fn default_behavior_flow_window_ms() -> u64 {
+    default_behavior_settings().toxic_entry_flow_window_ms
+}
+
+fn default_cli_entry_toxic_mode() -> CliExpEntryToxicMode {
+    if default_behavior_settings().admit_cancel_orders {
+        CliExpEntryToxicMode::AdmitCancel
+    } else {
+        CliExpEntryToxicMode::Admit
+    }
+}
+
+fn default_behavior_flat_tol_micro() -> u64 {
+    default_behavior_settings().toxic_entry_flat_tol_micro
+}
+
+fn default_cli_leg2_profit_cross_mode() -> CliExpLeg2ProfitCrossMode {
+    match default_behavior_settings().leg2_profit_cross_mode {
+        DefaultProfitCrossMode::OnCrossesBook => CliExpLeg2ProfitCrossMode::OnCrossesBook,
+        DefaultProfitCrossMode::Always => CliExpLeg2ProfitCrossMode::Always,
     }
 }
 
@@ -340,6 +363,9 @@ pub(crate) struct MathOverrides {
     /// Override minimum spread floor in ticks (`1` default; `2` restores legacy 2-tick floor).
     #[arg(long)]
     pub(crate) min_spread_ticks: Option<u32>,
+    /// Override continuous hysteresis deadband buffer in ticks (`0.25` default).
+    #[arg(long)]
+    pub(crate) hysteresis_tick_buffer: Option<f64>,
     /// Override whether Station 4 enforces taker-fee spread floor (`false` default; auto-disabled when `--min-spread-ticks 1` unless set).
     #[arg(long)]
     pub(crate) fee_spread_floor: Option<bool>,
@@ -387,6 +413,7 @@ impl MathOverrides {
             || self.max_combined_bid_micro.is_some()
             || self.include_variance_spread.is_some()
             || self.min_spread_ticks.is_some()
+            || self.hysteresis_tick_buffer.is_some()
             || self.fee_spread_floor.is_some()
             || self.max_cross_tick_loss_micro.is_some()
             || self.max_entry_prob.is_some()
@@ -422,6 +449,9 @@ impl MathOverrides {
             if ticks == 1 && self.fee_spread_floor.is_none() {
                 cfg.enforce_fee_floor = false;
             }
+        }
+        if let Some(hyst) = self.hysteresis_tick_buffer {
+            cfg.hysteresis_tick_buffer = hyst;
         }
         if let Some(fee_floor) = self.fee_spread_floor {
             cfg.enforce_fee_floor = fee_floor;
@@ -656,14 +686,14 @@ enum Commands {
         #[arg(long)]
         exp_entry_toxic_usd_flow_micro: Option<u64>,
         /// Paper-only trailing trade-flow lookback window in ms for entry toxicity gate (default 5000ms).
-        #[arg(long, default_value_t = 5_000)]
+        #[arg(long, default_value_t = default_behavior_flow_window_ms())]
         exp_entry_toxic_flow_window_ms: u64,
         /// Paper-only entry toxicity gate mode (`admit` or `admit-cancel`).
-        #[arg(long, value_enum, default_value_t = CliExpEntryToxicMode::Admit)]
+        #[arg(long, value_enum, default_value_t = default_cli_entry_toxic_mode())]
         exp_entry_toxic_mode: CliExpEntryToxicMode,
         /// Replay-only dust tolerance in micro-shares for treating near-flat inventory as flat
         /// in the entry toxicity gate (`0` = strict equality; e.g. `1000000` = `< 1sh`).
-        #[arg(long, default_value_t = 0)]
+        #[arg(long, default_value_t = default_behavior_flat_tol_micro())]
         exp_entry_toxic_flat_tol_micro: u64,
         /// Replay-only maximum dollar notional in micro-USDC for fresh Leg-1 entries
         /// (e.g. `8000000` = `$8.00`; real reducing hedges `>= 1sh` are exempt).
@@ -674,7 +704,7 @@ enum Commands {
         #[arg(long)]
         exp_leg2_profit_cross_min_edge_micro: Option<u64>,
         /// Replay-only profitable-cross Leg-2 hedge trigger mode (`on-crosses-book` or `always`).
-        #[arg(long, value_enum, default_value_t = CliExpLeg2ProfitCrossMode::OnCrossesBook)]
+        #[arg(long, value_enum, default_value_t = default_cli_leg2_profit_cross_mode())]
         exp_leg2_profit_cross_mode: CliExpLeg2ProfitCrossMode,
         /// Replay-only maximum time-to-expiry (`tau` in seconds, `1..=300`) when profitable-cross
         /// Leg-2 hedging is allowed to fire (e.g. `60`, `90`, `120`; omit for full-window).
@@ -1818,6 +1848,28 @@ mod tests {
                     CliExpLeg2ProfitCrossMode::Always
                 );
                 assert_eq!(exp_leg2_profit_cross_max_tau_secs, Some(90));
+            }
+            _ => panic!("expected Lifecycle"),
+        }
+    }
+
+    #[test]
+    fn cli_lifecycle_hysteresis_tick_buffer_override_applies() {
+        let parsed = Cli::try_parse_from([
+            "poly-as",
+            "lifecycle",
+            "--source",
+            "replay",
+            "--hysteresis-tick-buffer",
+            "0.5",
+        ])
+        .unwrap();
+        match parsed.command {
+            Commands::Lifecycle { math, .. } => {
+                assert!(math.is_any_set());
+                let mut cfg = core_types::EngineConfig::default();
+                math.apply_to(&mut cfg).unwrap();
+                assert!((cfg.hysteresis_tick_buffer - 0.5).abs() < 1e-12);
             }
             _ => panic!("expected Lifecycle"),
         }
