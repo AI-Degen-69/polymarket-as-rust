@@ -84,7 +84,6 @@ These take one value per run and apply to every config in the sweep.
 | `-Latest` | switch | off | Newest pristine capture. |
 | `-AllCaptures` | switch | off | Every pristine capture above `-MinWindows`. |
 | `-Quick` | switch | off | First `10` captures, full grid. |
-| `-IncludePendingEvaluation` | switch | off | Admits windows whose pre-registered verdict is not read yet (today: `track1-dec07-oos`, `95w`). The closed `fwd-20261128-cand_b_v1` (`513w`) is released and needs no flag. |
 | `-MinWindows` | integer `>= 1` | `1` | Capture filter on the `_<N>w` suffix. |
 | `-SampleWindows` | integer `>= 0` (`0` = full set) | `0` | Disjoint tournament subsample size (e.g. `300` for Split A). Automatically defers order-dependent gates `G1–G4`. Cannot combine with `-Quick` or `-Latest`. |
 | `-SampleSeed` | integer | `42` | Deterministic seed shared between `primary` and `holdback` splits. |
