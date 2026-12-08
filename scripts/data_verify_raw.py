@@ -33,7 +33,6 @@ SENSITIVE_ENV_PREFIXES = (
     "SIGNER_",
     "CLOB_",
     "RELAYER_",
-    "CHAINLINK_",
     "GAMMA_",
     "PMDATA_",
 )

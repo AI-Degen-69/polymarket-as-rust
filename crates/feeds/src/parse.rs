@@ -14,11 +14,6 @@ pub fn parse_decimal_e8(bytes: &[u8]) -> Result<u64, ParseDecimalError> {
     parse_decimal_scaled(bytes, 8, E8_SCALE, DecimalFracPolicy::Strict)
 }
 
-/// Parses a non-negative high-precision ASCII decimal string (e.g., 18-decimal Chainlink feed) into `10^8` units.
-pub fn parse_decimal_e8_truncating(bytes: &[u8]) -> Result<u64, ParseDecimalError> {
-    parse_decimal_scaled(bytes, 8, E8_SCALE, DecimalFracPolicy::TruncateExtra)
-}
-
 /// Parses a non-negative ASCII decimal into integer `10^6`-scaled micro-units, allowing extra trailing `'0'` padding.
 pub fn parse_decimal_micro_flexible(bytes: &[u8]) -> Result<u64, ParseDecimalError> {
     parse_decimal_scaled(bytes, 6, E6_SCALE, DecimalFracPolicy::AllowTrailingZeros)
@@ -60,24 +55,6 @@ pub fn parse_order_side(raw: &str) -> Option<OrderSide> {
         Some(OrderSide::Sell)
     } else {
         None
-    }
-}
-
-/// Deserializes a JSON field encoded either as a `u64` integer or string integer.
-pub(crate) fn de_string_or_u64<'de, D>(deserializer: D) -> Result<u64, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum StringOrInt {
-        Num(u64),
-        Text(String),
-    }
-
-    match StringOrInt::deserialize(deserializer)? {
-        StringOrInt::Num(v) => Ok(v),
-        StringOrInt::Text(s) => s.trim().parse::<u64>().map_err(serde::de::Error::custom),
     }
 }
 

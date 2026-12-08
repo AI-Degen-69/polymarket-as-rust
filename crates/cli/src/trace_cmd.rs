@@ -11,7 +11,7 @@ use core_types::{
 };
 use feeds::{
     BinanceSpotEvent, BookMaintainer, DEFAULT_RING_CAPACITY, FeedHealthEvent, GammaDiscoveryClient,
-    OracleTwapEvent, PolyMarketEvent,
+    PolyMarketEvent,
 };
 use math_engine::{CostContext, MathPipeline, MathPipelineConfig, PipelineInput};
 use rtrb::RingBuffer;
@@ -84,13 +84,8 @@ impl TraceState {
     }
 
     fn set_market(&mut self, desc: MarketDescriptor) {
-        if let Some(k) = desc.strike_price_usd {
-            self.strike_usd = Some(k.get());
-            self.strike_source = "market_metadata";
-        } else {
-            self.strike_usd = None;
-            self.strike_source = "pending_first_spot";
-        }
+        self.strike_usd = None;
+        self.strike_source = "pending_first_spot";
         self.desc = Some(desc);
     }
 
@@ -108,7 +103,6 @@ impl TraceState {
 struct LiveRings {
     poly_cons: rtrb::Consumer<PolyMarketEvent>,
     binance_cons: rtrb::Consumer<BinanceSpotEvent>,
-    oracle_cons: rtrb::Consumer<OracleTwapEvent>,
     health_rx: mpsc::Receiver<FeedHealthEvent>,
 }
 
@@ -256,7 +250,7 @@ fn process_replay_env(
             let ev: ReplayPolyEvent = serde_json::from_value(env.payload)?;
             apply_replay_poly_to_state(ev, state, pipe)?;
         }
-        "clock_sync" | "feed_health" | "polybolt_event" | "feeds_summary" => return Ok(()),
+        "clock_sync" | "feed_health" | "feeds_summary" => return Ok(()),
         other => return Err(format!("unknown event `{other}` in replay input").into()),
     }
     maybe_eval_replay_tick(
@@ -423,20 +417,18 @@ fn spawn_live_pipeline(
 ) -> Result<(ActorHandles, LiveRings), Box<dyn Error>> {
     let (poly_prod, poly_cons) = RingBuffer::new(DEFAULT_RING_CAPACITY);
     let (bin_prod, binance_cons) = RingBuffer::new(DEFAULT_RING_CAPACITY);
-    let (ora_prod, oracle_cons) = RingBuffer::new(DEFAULT_RING_CAPACITY);
     let (health_tx, health_rx) = mpsc::channel(1024);
     let handles = spawn_actors(
         cfg,
         desc,
         discovery,
         clock,
-        (poly_prod, bin_prod, ora_prod),
+        (poly_prod, bin_prod),
         health_tx,
     )?;
     let rings = LiveRings {
         poly_cons,
         binance_cons,
-        oracle_cons,
         health_rx,
     };
     Ok((handles, rings))
@@ -543,7 +535,7 @@ fn step_live_eval(
 async fn finish_live_trace(
     handles: ActorHandles,
     rings: &mut LiveRings,
-    (cfg, args, time_anchor): (&EngineConfig, &TraceArgs, (u64, u64)),
+    (_cfg, args, time_anchor): (&EngineConfig, &TraceArgs, (u64, u64)),
     loop_res: Result<(), Box<dyn Error>>,
     (state, pipe, tracker, mut jsonl, clock): (
         &mut TraceState,
@@ -553,7 +545,7 @@ async fn finish_live_trace(
         &MonotonicClock,
     ),
 ) -> Result<(), Box<dyn Error>> {
-    let ((_clob, _bin, _pb), shutdown_err) = shutdown_actors(handles, cfg.polybolt_enabled).await;
+    let ((_clob, _bin), shutdown_err) = shutdown_actors(handles).await;
     let drain_res = drain_live_rings(time_anchor, rings, state, pipe);
     let slug = state.desc.as_ref().map_or("unknown", |d| d.slug.as_str());
     let summary_res = write_and_print_summary(
@@ -595,7 +587,6 @@ fn drain_live_rings(
         let ev_ts_ms = mono_ns_to_adjusted_ms(time_anchor, binance_rx_mono_ns(&ev));
         apply_binance_to_state(ev_ts_ms, ev, state, pipe)?;
     }
-    while let Ok(_ev) = rings.oracle_cons.pop() {}
     while let Ok(ev) = rings.health_rx.try_recv() {
         log_live_health(&ev);
     }

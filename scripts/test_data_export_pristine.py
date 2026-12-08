@@ -58,7 +58,6 @@ def _make_multi_window_capture(
                         "fee_schedule": {"fee_rate_e6": 50_000, "maker_fee_zero": True},
                         "start_ts_ms": start_ts,
                         "expiry_ts_ms": expiry_ts,
-                        "strike_price_usd": 90000.0,
                     },
                 }
             )
@@ -240,15 +239,12 @@ def _make_multi_window_capture(
                     "poly_bba": 0,
                     "binance_tickers": 0,
                     "binance_trades": 0,
-                    "polybolt_events": 0,
                     "peak_poly_slots": 0,
                     "peak_binance_slots": 0,
-                    "peak_oracle_slots": 0,
                     "ring_capacity": 65536,
                     "health": {
                         "clob_state": "Ready",
                         "binance_state": "Ready",
-                        "polybolt_state": "Disabled",
                         "ring_overflows": 0,
                         "stale_timeouts": 0,
                         "parse_warnings": 0,
@@ -257,7 +253,6 @@ def _make_multi_window_capture(
                     },
                     "clob_stats": {"feed": "PolymarketClob", "frames_received": 0, "events_pushed": 0, "ring_overflows": 0, "parse_warnings": 0, "reconnects": 0, "stale_timeouts": 0, "pongs_received": 0, "pings_replied": 0, "health_events_dropped": 0, "latency": None},
                     "binance_stats": {"feed": "BinanceSpot", "frames_received": 0, "events_pushed": 0, "ring_overflows": 0, "parse_warnings": 0, "reconnects": 0, "stale_timeouts": 0, "pongs_received": 0, "pings_replied": 0, "health_events_dropped": 0, "latency": None},
-                    "polybolt_stats": {"feed": "PolyBolt", "frames_received": 0, "events_pushed": 0, "ring_overflows": 0, "parse_warnings": 0, "reconnects": 0, "stale_timeouts": 0, "pongs_received": 0, "pings_replied": 0, "health_events_dropped": 0, "latency": None},
                     "requested_windows": num_windows,
                     "observed_windows": num_windows,
                     "completed_windows": num_windows,

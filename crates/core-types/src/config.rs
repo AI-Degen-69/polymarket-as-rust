@@ -38,8 +38,6 @@ pub struct LiveCredentials {
     pub clob_api_passphrase: Option<SecretString>,
     /// Polymarket gasless relayer API key.
     pub relayer_api_key: Option<SecretString>,
-    /// Optional institutional Chainlink Data Streams API key.
-    pub chainlink_api_key: Option<SecretString>,
 }
 
 impl LiveCredentials {
@@ -49,12 +47,6 @@ impl LiveCredentials {
         self.clob_api_key.is_some()
             && self.clob_api_secret.is_some()
             && self.clob_api_passphrase.is_some()
-    }
-
-    /// Returns `true` when all CLOB L2 and Chainlink Data Streams credentials for PolyBolt are populated.
-    #[must_use]
-    pub fn has_polybolt_credentials(&self) -> bool {
-        self.has_clob_api_key_set() && self.chainlink_api_key.is_some()
     }
 
     /// Returns `true` when all required CLOB L1/L2 trading secrets are populated.
@@ -87,10 +79,6 @@ impl fmt::Debug for LiveCredentials {
                 "relayer_api_key",
                 &redact_presence(self.relayer_api_key.is_some()),
             )
-            .field(
-                "chainlink_api_key",
-                &redact_presence(self.chainlink_api_key.is_some()),
-            )
             .finish()
     }
 }
@@ -115,8 +103,6 @@ pub struct EngineConfig {
     pub relayer_url: String,
     /// Enable gasless relayer settlement (`true` default).
     pub gasless_relayer_enabled: bool,
-    /// Enable optional PolyBolt TWAP socket (`false` default).
-    pub polybolt_enabled: bool,
     /// CARA inventory risk aversion parameter `gamma` (`0.12` default).
     pub gamma: f64,
     /// Maximum unhedged dollar notional allowed per leg (`$50.00` default).
@@ -183,7 +169,6 @@ struct RawEngineConfig {
     relayer_address: Option<String>,
     relayer_url: String,
     gasless_relayer_enabled: bool,
-    polybolt_enabled: bool,
     gamma: f64,
     max_notional_per_leg_micro: MicroUsdc,
     base_order_size_shares: SharesMicro,
@@ -223,7 +208,6 @@ impl Default for RawEngineConfig {
             relayer_address: d.relayer_address,
             relayer_url: d.relayer_url,
             gasless_relayer_enabled: d.gasless_relayer_enabled,
-            polybolt_enabled: d.polybolt_enabled,
             gamma: d.gamma,
             max_notional_per_leg_micro: d.max_notional_per_leg_micro,
             base_order_size_shares: d.base_order_size_shares,
@@ -266,7 +250,6 @@ impl TryFrom<RawEngineConfig> for EngineConfig {
             relayer_address: raw.relayer_address,
             relayer_url: raw.relayer_url,
             gasless_relayer_enabled: raw.gasless_relayer_enabled,
-            polybolt_enabled: raw.polybolt_enabled,
             gamma: raw.gamma,
             max_notional_per_leg_micro: raw.max_notional_per_leg_micro,
             base_order_size_shares: raw.base_order_size_shares,
@@ -310,7 +293,6 @@ impl fmt::Debug for EngineConfig {
             .field("relayer_address", &self.relayer_address)
             .field("relayer_url", &self.relayer_url)
             .field("gasless_relayer_enabled", &self.gasless_relayer_enabled)
-            .field("polybolt_enabled", &self.polybolt_enabled)
             .field("gamma", &self.gamma)
             .field(
                 "max_notional_per_leg_micro",
@@ -427,7 +409,6 @@ struct EmbeddedEngineDefaults {
     wallet_mode: WalletMode,
     relayer_url: String,
     gasless_relayer_enabled: bool,
-    polybolt_enabled: bool,
     gamma: f64,
     max_notional_per_leg_micro: MicroUsdc,
     base_order_size_shares: SharesMicro,
@@ -534,7 +515,6 @@ fn parse_defaults_bundle_from_str(json: &str) -> Result<DefaultBundle, ConfigErr
         relayer_address: None,
         relayer_url: e.relayer_url,
         gasless_relayer_enabled: e.gasless_relayer_enabled,
-        polybolt_enabled: e.polybolt_enabled,
         gamma: e.gamma,
         max_notional_per_leg_micro: e.max_notional_per_leg_micro,
         base_order_size_shares: e.base_order_size_shares,
@@ -616,7 +596,6 @@ impl EngineConfig {
             relayer_address: None,
             relayer_url: "https://relayer-v2.polymarket.com/submit".to_string(),
             gasless_relayer_enabled: true,
-            polybolt_enabled: false,
             gamma: 0.12,
             max_notional_per_leg_micro: MicroUsdc(50_000_000),
             base_order_size_shares: SharesMicro(20_000_000),
@@ -743,9 +722,6 @@ where
     }
     if let Some(v) = non_empty(lookup, "GASLESS_RELAYER_ENABLED")? {
         cfg.gasless_relayer_enabled = parse_bool("GASLESS_RELAYER_ENABLED", &v)?;
-    }
-    if let Some(v) = non_empty(lookup, "POLYBOLT_ENABLED")? {
-        cfg.polybolt_enabled = parse_bool("POLYBOLT_ENABLED", &v)?;
     }
     Ok(())
 }
@@ -927,7 +903,6 @@ where
         clob_api_secret: non_empty(lookup, "CLOB_API_SECRET")?.map(SecretString::from),
         clob_api_passphrase: non_empty(lookup, "CLOB_API_PASSPHRASE")?.map(SecretString::from),
         relayer_api_key: non_empty(lookup, "RELAYER_API_KEY")?.map(SecretString::from),
-        chainlink_api_key: non_empty(lookup, "CHAINLINK_API_KEY")?.map(SecretString::from),
     })
 }
 
@@ -946,11 +921,6 @@ fn validate_modes(cfg: &EngineConfig) -> Result<(), ConfigError> {
 }
 
 fn validate_credentials(cfg: &EngineConfig) -> Result<(), ConfigError> {
-    if cfg.polybolt_enabled && !cfg.credentials.has_polybolt_credentials() {
-        return Err(invariant(
-            "polybolt_enabled=true requires CLOB_API_KEY, CLOB_API_SECRET, CLOB_API_PASSPHRASE, and CHAINLINK_API_KEY",
-        ));
-    }
     if cfg.execution_mode == ExecutionMode::CanaryLive {
         if !cfg.credentials.has_clob_credentials() {
             return Err(invariant(
@@ -1552,22 +1522,6 @@ mod tests {
             "Config #6/9 (max_entry_price=0.65, entry_cutoff_secs=120, tier1_hedge_trigger_price=off)"
         );
         assert_eq!(prov.report, "docs/boundary-sweep-selection-report.md");
-    }
-
-    #[test]
-    fn embedded_defaults_parser_allows_polybolt_without_credentials() {
-        let json = EMBEDDED_DEFAULTS_JSON.replacen(
-            "\"polybolt_enabled\": false",
-            "\"polybolt_enabled\": true",
-            1,
-        );
-        let bundle = parse_defaults_bundle_from_str(&json)
-            .expect("embedded parser must allow polybolt_enabled=true before env credentials load");
-        assert!(bundle.engine.polybolt_enabled);
-        assert!(
-            bundle.engine.validate().is_err(),
-            "full EngineConfig::validate() must still require PolyBolt credentials"
-        );
     }
 
     #[test]

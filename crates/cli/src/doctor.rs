@@ -25,7 +25,6 @@ struct DoctorEnvRecord<'a> {
     base_shares_micro: u64,
     min_combined_spread_micro: u64,
     max_combined_bid_micro: u64,
-    polybolt_enabled: bool,
     has_clob_credentials: bool,
 }
 
@@ -194,12 +193,8 @@ fn print_config_summary(cfg: &EngineConfig) {
         t.kv(
             "Pipeline Toggles:",
             &format!(
-                "variance={:?} | kappa={:?} | sg={:?} | include_var={} | polybolt={}",
-                cfg.variance_mode,
-                cfg.kappa_mode,
-                cfg.sg_mode,
-                cfg.include_variance_spread,
-                cfg.polybolt_enabled,
+                "variance={:?} | kappa={:?} | sg={:?} | include_var={}",
+                cfg.variance_mode, cfg.kappa_mode, cfg.sg_mode, cfg.include_variance_spread,
             )
         )
     );
@@ -240,7 +235,6 @@ fn write_doctor_env_event(
             base_shares_micro: cfg.base_order_size_shares.as_u64(),
             min_combined_spread_micro: cfg.min_combined_spread_micro.as_u64(),
             max_combined_bid_micro: cfg.max_combined_bid_micro.as_u64(),
-            polybolt_enabled: cfg.polybolt_enabled,
             has_clob_credentials: cfg.credentials.has_clob_credentials(),
         },
     )?;

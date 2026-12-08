@@ -64,7 +64,6 @@ SENSITIVE_ENV_PREFIXES = (
     "SIGNER_",
     "CLOB_",
     "RELAYER_",
-    "CHAINLINK_",
     "GAMMA_",
     "PMDATA_",
 )
@@ -74,7 +73,6 @@ ENGINE_OVERRIDE_ENV_KEYS = frozenset(
         "EXECUTION_MODE",
         "DRY_RUN",
         "GASLESS_RELAYER_ENABLED",
-        "POLYBOLT_ENABLED",
         "ENGINE_GAMMA",
         "MAX_NOTIONAL_PER_LEG_USD",
         "BASE_ORDER_SIZE_SHARES",

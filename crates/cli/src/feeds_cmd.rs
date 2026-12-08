@@ -10,8 +10,7 @@ use core_types::{
 use feeds::{
     BinanceSpotEvent, BinanceSpotWsActor, BinanceWsCommand, BinanceWsConfig, BookMaintainer,
     ClobMarketWsActor, ClobWsCommand, ClobWsConfig, DEFAULT_RING_CAPACITY, FeedHealthEvent, FeedId,
-    FeedStats, GammaDiscoveryClient, MarketInterval, OracleTwapEvent, PolyBoltTwapWsActor,
-    PolyBoltWsCommand, PolyBoltWsConfig, PolyMarketEvent,
+    FeedStats, GammaDiscoveryClient, MarketInterval, PolyMarketEvent,
 };
 use rtrb::RingBuffer;
 use tokio::sync::mpsc;
@@ -19,9 +18,8 @@ use tokio::task::JoinHandle;
 
 use crate::feeds_report::{
     CaptureCompletenessSummary, CaptureReportData, CaptureShutdownReason, CapturedWindowStatus,
-    apply_health_event, format_binance_sample, format_feeds_progress_line, format_oracle_sample,
-    format_poly_sample, print_header_and_market, print_sections_b_to_e, push_sample, run_replay,
-    write_summary_event,
+    apply_health_event, format_binance_sample, format_feeds_progress_line, format_poly_sample,
+    print_header_and_market, print_sections_b_to_e, push_sample, run_replay, write_summary_event,
 };
 use crate::log_paths;
 use crate::window_gate::{self, FreshWindowDiscovery, GateOutcome, format_local_hms};
@@ -59,10 +57,8 @@ impl CaptureTarget {
 pub(crate) struct ActorHandles {
     clob_cmd: mpsc::Sender<ClobWsCommand>,
     binance_cmd: mpsc::Sender<BinanceWsCommand>,
-    polybolt_cmd: mpsc::Sender<PolyBoltWsCommand>,
     clob_task: JoinHandle<Result<FeedStats, feeds::FeedError>>,
     binance_task: JoinHandle<Result<FeedStats, feeds::FeedError>>,
-    polybolt_task: JoinHandle<Result<FeedStats, feeds::FeedError>>,
 }
 
 impl ActorHandles {
@@ -92,7 +88,6 @@ impl ActorHandles {
 struct Rings<'a> {
     poly_cons: &'a mut rtrb::Consumer<PolyMarketEvent>,
     binance_cons: &'a mut rtrb::Consumer<BinanceSpotEvent>,
-    oracle_cons: &'a mut rtrb::Consumer<OracleTwapEvent>,
     health_rx: &'a mut mpsc::Receiver<FeedHealthEvent>,
 }
 
@@ -169,14 +164,13 @@ async fn run_discover(
 
     let raw_now_ms = MonotonicClock::unix_now_ms()?;
     let adj_now_ms = offset_est.adjusted_unix_ms(raw_now_ms)?;
-    print_header_and_market(&desc, &sync_report, cfg.polybolt_enabled, raw_now_ms);
+    print_header_and_market(&desc, &sync_report, raw_now_ms);
     let mut jsonl = JsonlWriter::create(target.write_path())?;
     jsonl.write_event(raw_now_ms, clock.now_ns()?, "market_discovered", &desc)?;
     jsonl.write_event(raw_now_ms, clock.now_ns()?, "clock_sync", &sync_report)?;
 
     let (poly_prod, mut poly_cons) = RingBuffer::new(DEFAULT_RING_CAPACITY);
     let (bin_prod, mut bin_cons) = RingBuffer::new(DEFAULT_RING_CAPACITY);
-    let (ora_prod, mut ora_cons) = RingBuffer::new(DEFAULT_RING_CAPACITY);
     let (health_tx, mut health_rx) = mpsc::channel(1024);
 
     let handles = spawn_actors(
@@ -184,14 +178,13 @@ async fn run_discover(
         &desc,
         &discovery,
         clock,
-        (poly_prod, bin_prod, ora_prod),
+        (poly_prod, bin_prod),
         health_tx,
     )?;
-    let mut data = init_capture_data(cfg.polybolt_enabled);
+    let mut data = CaptureReportData::new();
     let mut rings = Rings {
         poly_cons: &mut poly_cons,
         binance_cons: &mut bin_cons,
-        oracle_cons: &mut ora_cons,
         health_rx: &mut health_rx,
     };
     let requested_windows = target_windows.map(u64::from);
@@ -265,7 +258,7 @@ async fn run_discover(
 async fn finish_discover_report(
     handles: ActorHandles,
     capture_res: Result<(), Box<dyn Error>>,
-    (cfg, slug, target, actual_dur, windows_touched, clock, shutdown_reason, final_adj_ms): (
+    (_cfg, slug, target, actual_dur, windows_touched, clock, shutdown_reason, final_adj_ms): (
         &EngineConfig,
         &str,
         CaptureTarget,
@@ -282,21 +275,12 @@ async fn finish_discover_report(
     ),
     mut jsonl: JsonlWriter,
 ) -> Result<(), Box<dyn Error>> {
-    let ((clob_stats, binance_stats, polybolt_stats), shutdown_err) =
-        shutdown_actors(handles, cfg.polybolt_enabled).await;
+    let ((clob_stats, binance_stats), shutdown_err) = shutdown_actors(handles).await;
     drain_all(clock, rings, data, &mut jsonl, tracker)?;
     let post_shutdown_ms = MonotonicClock::unix_now_ms().unwrap_or(final_adj_ms);
     let complete_ms = final_adj_ms.max(post_shutdown_ms);
     data.completeness = Some(tracker.finalize(complete_ms, shutdown_reason));
-    write_summary_event(
-        &mut jsonl,
-        clock,
-        slug,
-        data,
-        &clob_stats,
-        &binance_stats,
-        &polybolt_stats,
-    )?;
+    write_summary_event(&mut jsonl, clock, slug, data, &clob_stats, &binance_stats)?;
     jsonl.close()?;
     let final_path = match target {
         CaptureTarget::Explicit(p) => p,
@@ -310,14 +294,7 @@ async fn finish_discover_report(
             windows_touched,
         )?,
     };
-    print_sections_b_to_e(
-        data,
-        &clob_stats,
-        &binance_stats,
-        &polybolt_stats,
-        cfg.polybolt_enabled,
-        &final_path,
-    );
+    print_sections_b_to_e(data, &clob_stats, &binance_stats, &final_path);
     capture_res?;
     if let Some(err) = shutdown_err {
         return Err(err.into());
@@ -325,30 +302,19 @@ async fn finish_discover_report(
     Ok(())
 }
 
-fn init_capture_data(polybolt_enabled: bool) -> CaptureReportData {
-    let pb_state = if polybolt_enabled {
-        "Connecting".to_string()
-    } else {
-        "Disabled (local Binance TWAP canonical)".to_string()
-    };
-    CaptureReportData::new(pb_state)
-}
-
 pub(crate) fn spawn_actors(
-    cfg: &EngineConfig,
+    _cfg: &EngineConfig,
     desc: &MarketDescriptor,
     discovery: &GammaDiscoveryClient,
     clock: MonotonicClock,
     producers: (
         rtrb::Producer<PolyMarketEvent>,
         rtrb::Producer<BinanceSpotEvent>,
-        rtrb::Producer<OracleTwapEvent>,
     ),
     health_tx: mpsc::Sender<FeedHealthEvent>,
 ) -> Result<ActorHandles, Box<dyn Error>> {
     let (clob_cmd, clob_rx) = mpsc::channel(8);
     let (binance_cmd, binance_rx) = mpsc::channel(8);
-    let (polybolt_cmd, polybolt_rx) = mpsc::channel(8);
 
     let clob_actor = ClobMarketWsActor::new(
         ClobWsConfig::new(desc.asset_id_up.clone(), desc.asset_id_dn.clone()),
@@ -356,20 +322,15 @@ pub(crate) fn spawn_actors(
     )?
     .with_clock(clock);
     let binance_actor = BinanceSpotWsActor::new(BinanceWsConfig::default())?.with_clock(clock);
-    let polybolt_actor =
-        PolyBoltTwapWsActor::new(PolyBoltWsConfig::from_engine_config(cfg))?.with_clock(clock);
 
     let clob_task = tokio::spawn(clob_actor.run(producers.0, health_tx.clone(), clob_rx));
-    let binance_task = tokio::spawn(binance_actor.run(producers.1, health_tx.clone(), binance_rx));
-    let polybolt_task = tokio::spawn(polybolt_actor.run(producers.2, health_tx, polybolt_rx));
+    let binance_task = tokio::spawn(binance_actor.run(producers.1, health_tx, binance_rx));
 
     Ok(ActorHandles {
         clob_cmd,
         binance_cmd,
-        polybolt_cmd,
         clob_task,
         binance_task,
-        polybolt_task,
     })
 }
 
@@ -748,8 +709,7 @@ async fn maybe_rollover_capture(
 
 pub(crate) async fn shutdown_actors(
     handles: ActorHandles,
-    polybolt_enabled: bool,
-) -> ((FeedStats, FeedStats, FeedStats), Option<String>) {
+) -> ((FeedStats, FeedStats), Option<String>) {
     if handles
         .clob_cmd
         .send(ClobWsCommand::Shutdown)
@@ -766,27 +726,16 @@ pub(crate) async fn shutdown_actors(
     {
         eprintln!("WARN: binance_ws command channel already closed before Shutdown");
     }
-    if handles
-        .polybolt_cmd
-        .send(PolyBoltWsCommand::Shutdown)
-        .await
-        .is_err()
-        && polybolt_enabled
-    {
-        eprintln!("WARN: polybolt_ws command channel already closed before Shutdown");
-    }
 
-    let (clob_res, binance_res, polybolt_res) = tokio::join!(
+    let (clob_res, binance_res) = tokio::join!(
         await_actor_stats("clob_ws", handles.clob_task, FeedId::PolymarketClob),
         await_actor_stats("binance_ws", handles.binance_task, FeedId::BinanceSpot),
-        await_actor_stats("polybolt_ws", handles.polybolt_task, FeedId::PolyBolt),
     );
     let mut errors = Vec::new();
     let clob = collect_actor_result(clob_res, FeedId::PolymarketClob, &mut errors);
     let binance = collect_actor_result(binance_res, FeedId::BinanceSpot, &mut errors);
-    let polybolt = collect_actor_result(polybolt_res, FeedId::PolyBolt, &mut errors);
     let combined_err = (!errors.is_empty()).then(|| errors.join("; "));
-    ((clob, binance, polybolt), combined_err)
+    ((clob, binance), combined_err)
 }
 
 fn collect_actor_result(
@@ -871,17 +820,9 @@ fn drain_non_poly(
     tracker: &mut WindowCaptureTracker,
 ) -> Result<(), Box<dyn Error>> {
     data.peak_binance_slots = data.peak_binance_slots.max(rings.binance_cons.slots());
-    data.peak_oracle_slots = data.peak_oracle_slots.max(rings.oracle_cons.slots());
 
     while let Ok(ev) = rings.binance_cons.pop() {
         record_binance_event(clock, ev, data, jsonl, tracker)?;
-    }
-    while let Ok(ev) = rings.oracle_cons.pop() {
-        let now_ms = MonotonicClock::unix_now_ms()?;
-        // PolyBolt oracle updates are captured in the JSONL but are not window market data.
-        data.polybolt_events = data.polybolt_events.saturating_add(1);
-        push_sample(&mut data.samples_poly, format_oracle_sample(ev));
-        jsonl.write_event(now_ms, clock.now_ns()?, "polybolt_event", &ev)?;
     }
     while let Ok(ev) = rings.health_rx.try_recv() {
         let now_ms = MonotonicClock::unix_now_ms()?;
@@ -1184,7 +1125,7 @@ mod tests {
     }
 
     #[test]
-    fn drain_non_poly_excludes_oracle_and_health_events_from_window_status() {
+    fn drain_non_poly_excludes_health_events_from_window_status() {
         let now_ms = MonotonicClock::unix_now_ms().unwrap();
         let desc = mk_desc(1, now_ms - 60_000);
         let grace = TRAILING_WINDOW_EXPIRY_GRACE_MS;
@@ -1196,22 +1137,12 @@ mod tests {
             now_ms
         ));
         let mut jsonl = JsonlWriter::create(&out).unwrap();
-        let mut data = CaptureReportData::new("disabled".to_string());
+        let mut data = CaptureReportData::new();
 
         let (_poly_prod, mut poly_cons) = RingBuffer::<PolyMarketEvent>::new(16);
         let (mut binance_prod, mut binance_cons) = RingBuffer::<BinanceSpotEvent>::new(16);
-        let (mut oracle_prod, mut oracle_cons) = RingBuffer::<OracleTwapEvent>::new(16);
         let (health_tx, mut health_rx) = mpsc::channel::<FeedHealthEvent>(8);
 
-        let oracle = OracleTwapEvent::ChainlinkSpot {
-            spot_e8: 9_000_000_000_000,
-            seq: 1,
-            dropped: 0,
-            exch_ts_ms: now_ms,
-            rx_mono_ns: 0,
-        };
-        oracle_prod.push(oracle).unwrap();
-        oracle_prod.push(oracle).unwrap();
         health_tx
             .try_send(FeedHealthEvent::Connected {
                 feed: FeedId::PolymarketClob,
@@ -1244,13 +1175,11 @@ mod tests {
             let mut rings = Rings {
                 poly_cons: &mut poly_cons,
                 binance_cons: &mut binance_cons,
-                oracle_cons: &mut oracle_cons,
                 health_rx: &mut health_rx,
             };
             drain_non_poly(&clock, &mut rings, &mut data, &mut jsonl, &mut tracker).unwrap();
         }
 
-        assert_eq!(data.polybolt_events, 2);
         assert_eq!(data.binance_tickers, 1);
         let window = tracker.windows.last().unwrap();
         assert_eq!(
@@ -1302,7 +1231,6 @@ mod tests {
             fee_schedule: core_types::FeeSchedule::btc_5m_default(),
             start_ts_ms: start_ms,
             expiry_ts_ms: start_ms + 300_000,
-            strike_price_usd: None,
         }
     }
 

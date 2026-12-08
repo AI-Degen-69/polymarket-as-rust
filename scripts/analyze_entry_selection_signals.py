@@ -973,7 +973,7 @@ def process_one_capture_signals(
                         last_mid_sample_ts = -1
                         sigma_binance = DEFAULT_SIGMA_BINANCE
                         last_vol_sample = None
-                        strike_usd = p.get("strike_price_usd") or latest_spot
+                        strike_usd = latest_spot
                         for pts, pspot in post_expiry_spots:
                             _observe_spot(pspot, pts, in_epoch=True)
                         post_expiry_spots.clear()
@@ -990,18 +990,6 @@ def process_one_capture_signals(
                     if spot > 0.0 and math.isfinite(spot):
                         latest_spot = spot
                         post_expiry_spots.append((cur_sim_ms, spot))
-                elif ev == "polybolt_event":
-                    if "ChainlinkSpot" in p:
-                        spot = int(p["ChainlinkSpot"]["spot_e8"]) / 100_000_000.0
-                    elif "ChainlinkTwap" in p:
-                        ct = p["ChainlinkTwap"]
-                        eff = int(ct["spot_e8"]) if int(ct["spot_e8"]) > 0 else int(ct["twap_e8"])
-                        spot = eff / 100_000_000.0
-                    else:
-                        spot = 0.0
-                    if spot > 0.0 and math.isfinite(spot):
-                        latest_spot = spot
-                        post_expiry_spots.append((cur_sim_ms, spot))
                 continue
 
             if ev == "market_discovered":
@@ -1012,7 +1000,7 @@ def process_one_capture_signals(
                     w_info = win_by_slug.get(cur_slug)
                     cur_win_start_ms = w_info["start_ms"] if w_info else int(cur_slug.split("-")[-1]) * 1000
                     cur_win_expiry_ms = cur_win_start_ms + 300_000
-                    strike_usd = p.get("strike_price_usd")
+                    strike_usd = None
                 elif new_cid != cur_cid:
                     cur_cid = new_cid
                     cur_slug = p["slug"]
@@ -1026,7 +1014,7 @@ def process_one_capture_signals(
                     last_mid_sample_ts = -1
                     sigma_binance = DEFAULT_SIGMA_BINANCE
                     last_vol_sample = None
-                    strike_usd = p.get("strike_price_usd") or latest_spot
+                    strike_usd = latest_spot
                     for pts, pspot in post_expiry_spots:
                         _observe_spot(pspot, pts, in_epoch=True)
                     post_expiry_spots.clear()
@@ -1042,15 +1030,6 @@ def process_one_capture_signals(
                 else:
                     spot = 0.0
                 _observe_spot(spot, cur_sim_ms, in_epoch=True)
-
-            elif ev == "polybolt_event":
-                if "ChainlinkSpot" in p:
-                    spot = int(p["ChainlinkSpot"]["spot_e8"]) / 100_000_000.0
-                    _observe_spot(spot, int(p["ChainlinkSpot"].get("exch_ts_ms", cur_sim_ms)), in_epoch=True)
-                elif "ChainlinkTwap" in p:
-                    ct = p["ChainlinkTwap"]
-                    eff = int(ct["spot_e8"]) if int(ct["spot_e8"]) > 0 else int(ct["twap_e8"])
-                    _observe_spot(eff / 100_000_000.0, int(ct.get("exch_ts_ms", cur_sim_ms)), in_epoch=True)
 
             elif ev == "poly_book" and "BookSnapshot" in p:
                 bs = p["BookSnapshot"]

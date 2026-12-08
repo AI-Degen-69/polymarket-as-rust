@@ -14,7 +14,7 @@ use core_types::{
 };
 use feeds::{
     BinanceSpotEvent, BookMaintainer, DEFAULT_RING_CAPACITY, DepthLookup, FeedHealthEvent, FeedId,
-    GammaDiscoveryClient, OracleTwapEvent, PolyMarketEvent,
+    GammaDiscoveryClient, PolyMarketEvent,
 };
 use math_engine::{
     CostContext, MathPipeline, MathPipelineConfig, PipelineInput, QuoteOutput, SuppressionReason,
@@ -1807,7 +1807,7 @@ impl LivePaperSimulator {
     ) -> Result<Self, Box<dyn Error>> {
         let ledger = PaperLedger::new(desc.fee_schedule);
         let telemetry = SimTelemetry::new()?;
-        let strike_usd = desc.strike_price_usd.map(|f| f.get());
+        let strike_usd = None;
         let min_order_size_shares = desc
             .min_order_size_micro
             .as_u64()
@@ -2039,33 +2039,10 @@ impl LivePaperSimulator {
             .push(RiskFeedback::BinanceHeartbeat { mono_ns });
     }
 
-    fn on_oracle_event(&mut self, ev: OracleTwapEvent) {
-        let (spot_e8, exch_ts_ms) = match ev {
-            OracleTwapEvent::ChainlinkSpot {
-                spot_e8,
-                exch_ts_ms,
-                ..
-            } => (spot_e8, exch_ts_ms),
-            OracleTwapEvent::ChainlinkTwap {
-                twap_e8,
-                spot_e8,
-                exch_ts_ms,
-                ..
-            } => {
-                let effective = if spot_e8 > 0 { spot_e8 } else { twap_e8 };
-                (effective, exch_ts_ms)
-            }
-        };
-        if spot_e8 > 0 {
-            self.observe_spot(spot_e8 as f64 / 100_000_000.0, exch_ts_ms);
-        }
-    }
-
     fn on_health_event(&mut self, ev: FeedHealthEvent, now_ns: u64) {
         let map_feed = |feed: FeedId| match feed {
             FeedId::PolymarketClob => Some(TrackedFeed::Polymarket),
             FeedId::BinanceSpot => Some(TrackedFeed::Binance),
-            FeedId::PolyBolt => None,
         };
         match ev {
             FeedHealthEvent::MarketResolved {
@@ -4362,10 +4339,7 @@ impl LivePaperSimulator {
         self.market_latest_up = None;
         self.market_latest_dn = None;
         self.latest_twap_60s = None;
-        self.strike_usd = next_desc
-            .strike_price_usd
-            .map(|f| f.get())
-            .or(self.latest_spot);
+        self.strike_usd = self.latest_spot;
         self.pending_spot_ticks.clear();
         self.pending_up_trades.clear();
         self.pending_reset_epoch = true;
@@ -5127,7 +5101,6 @@ enum LiveEventPriority {
     Health = 0,
     Poly = 1,
     Binance = 2,
-    Oracle = 3,
 }
 
 #[derive(Debug, Clone)]
@@ -5136,7 +5109,6 @@ enum LiveIngressEvent {
     Health(FeedHealthEvent),
     Poly(PolyMarketEvent),
     Binance(BinanceSpotEvent),
-    Oracle(OracleTwapEvent),
 }
 
 #[derive(Debug, Clone)]
@@ -5266,7 +5238,6 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
 
     let (poly_prod, mut poly_cons) = RingBuffer::new(DEFAULT_RING_CAPACITY);
     let (bin_prod, mut binance_cons) = RingBuffer::new(DEFAULT_RING_CAPACITY);
-    let (ora_prod, mut oracle_cons) = RingBuffer::new(DEFAULT_RING_CAPACITY);
     let (health_tx, mut health_rx) = mpsc::channel(1024);
 
     let handles = spawn_actors(
@@ -5274,7 +5245,7 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
         &desc,
         &discovery,
         clock,
-        (poly_prod, bin_prod, ora_prod),
+        (poly_prod, bin_prod),
         health_tx,
     )?;
 
@@ -5373,16 +5344,6 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
                         event: LiveIngressEvent::Binance(ev),
                     });
                 }
-                while let Ok(ev) = oracle_cons.pop() {
-                    let rx_mono_ns = ev.rx_mono_ns();
-                    source_seq = source_seq.saturating_add(1);
-                    batch.push(TimedLiveEvent {
-                        rx_mono_ns,
-                        priority: LiveEventPriority::Oracle,
-                        source_seq,
-                        event: LiveIngressEvent::Oracle(ev),
-                    });
-                }
 
                 sort_live_events(&mut batch);
 
@@ -5421,15 +5382,6 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
                                 break;
                             }
                             sess.sim.on_binance_event(ev, ev_ts_ms, item.rx_mono_ns);
-                        }
-                        LiveIngressEvent::Oracle(ev) => {
-                            if let Err(err) =
-                                sess.sim.advance_sim_time(ev_ts_ms, eff_mono_ns, &mut jsonl)
-                            {
-                                loop_error = Some(err.to_string());
-                                break;
-                            }
-                            sess.sim.on_oracle_event(ev);
                         }
                     }
                 }
@@ -5547,7 +5499,7 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
     drop(pricing_tx);
     drop(risk_tx);
     let supervisor_result = supervisor.join();
-    shutdown_actors(handles, cfg.polybolt_enabled).await;
+    shutdown_actors(handles).await;
 
     if let Some(message) = loop_error {
         return Err(message.into());
@@ -5701,27 +5653,6 @@ async fn run_replay_epoch(
                         post_expiry_spots.push((cur_sim_ms, spot));
                     }
                 }
-                "polybolt_event" => {
-                    let ev: OracleTwapEvent = serde_json::from_value(env.payload)?;
-                    let spot_opt = match &ev {
-                        OracleTwapEvent::ChainlinkSpot { spot_e8, .. } => {
-                            Some(*spot_e8 as f64 / 100_000_000.0)
-                        }
-                        OracleTwapEvent::ChainlinkTwap {
-                            twap_e8, spot_e8, ..
-                        } => {
-                            let effective = if *spot_e8 > 0 { *spot_e8 } else { *twap_e8 };
-                            Some(effective as f64 / 100_000_000.0)
-                        }
-                    };
-                    if let Some(spot) = spot_opt
-                        && spot > 0.0
-                        && spot.is_finite()
-                    {
-                        sess.sim.latest_spot = Some(spot);
-                        post_expiry_spots.push((cur_sim_ms, spot));
-                    }
-                }
                 "poly_book" | "poly_price_change" | "poly_trade" | "poly_tick_size"
                 | "poly_bba" => {
                     sess.sim.push_poly_heartbeat(cur_sim_ns);
@@ -5802,12 +5733,6 @@ async fn run_replay_epoch(
                 if let Some(sess) = session.as_mut() {
                     let ev: BinanceSpotEvent = serde_json::from_value(env.payload)?;
                     sess.sim.on_binance_event(ev, cur_sim_ms, cur_sim_ns);
-                }
-            }
-            "polybolt_event" => {
-                if let Some(sess) = session.as_mut() {
-                    let ev: OracleTwapEvent = serde_json::from_value(env.payload)?;
-                    sess.sim.on_oracle_event(ev);
                 }
             }
             "poly_book" | "poly_price_change" | "poly_trade" | "poly_tick_size" | "poly_bba" => {
@@ -6111,7 +6036,6 @@ mod tests {
             fee_schedule: FeeSchedule::btc_5m_default(),
             start_ts_ms,
             expiry_ts_ms,
-            strike_price_usd: None,
         }
     }
 
@@ -9052,18 +8976,6 @@ mod tests {
             },
             TimedLiveEvent {
                 rx_mono_ns: t1_ns,
-                priority: LiveEventPriority::Oracle,
-                source_seq: 2,
-                event: LiveIngressEvent::Oracle(OracleTwapEvent::ChainlinkSpot {
-                    spot_e8: 9_000_000_000_000,
-                    seq: 1,
-                    dropped: 0,
-                    exch_ts_ms: base_ms + 5,
-                    rx_mono_ns: t1_ns,
-                }),
-            },
-            TimedLiveEvent {
-                rx_mono_ns: t1_ns,
                 priority: LiveEventPriority::Poly,
                 source_seq: 4,
                 event: LiveIngressEvent::Poly(PolyMarketEvent::LastTrade {
@@ -9110,7 +9022,6 @@ mod tests {
                     LiveIngressEvent::Poly(PolyMarketEvent::BestBidAsk { .. }) => "poly_bba",
                     LiveIngressEvent::Poly(PolyMarketEvent::LastTrade { .. }) => "poly_trade",
                     LiveIngressEvent::Binance(_) => "binance",
-                    LiveIngressEvent::Oracle(_) => "oracle",
                     LiveIngressEvent::Poly(_) => "poly_other",
                 };
                 (kind, e.source_seq)
@@ -9123,7 +9034,6 @@ mod tests {
                 ("health", 5),
                 ("poly_bba", 3),
                 ("poly_trade", 4),
-                ("oracle", 2),
                 ("binance", 1),
             ]
         );
@@ -10599,7 +10509,6 @@ mod tests {
             fee_schedule: FeeSchedule::btc_5m_default(),
             start_ts_ms: 1_700_000_000_000,
             expiry_ts_ms: 1_700_000_300_000,
-            strike_price_usd: None,
         };
         let (harness, priority_rx, routine_rx) = ActorPipelineHarness::new(16, 16);
         let mut cfg =

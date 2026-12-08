@@ -84,7 +84,7 @@ pub struct PipelineInput<'a> {
     pub book_dn: &'a FixedBook<10>,
     /// Optional latest BTC/USD spot reference price.
     pub spot_usd: Option<f64>,
-    /// Optional inception BTC/USD Chainlink strike price `K`.
+    /// Optional inception BTC/USD strike price `K` (seeded from opening Binance spot).
     pub strike_usd: Option<f64>,
     /// Currently active resting UP bid price if any (3-way self-cross guard).
     pub active_bid_up: Option<MicroUsdc>,
