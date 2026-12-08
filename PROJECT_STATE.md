@@ -224,7 +224,7 @@ Readings in runbook order:
 
 **[Verified Fact] Why `Dec 07+` gates promotion:** two conditions bind. The pool holds `9` day-clusters, and the UTC day is the independent unit. The `100 ms` day `95%` CI is `[-$0.0078, +$0.2052]`, which contains zero. More windows inside the same `9` days fix neither condition. New UTC dates do.
 
-**[Verified Fact] Next gate:** the [Dec 07+ pre-registration](docs/experiments/track1-dec07-oos-prereg.md) requires `>= 300` windows across `>= 3` new UTC dates. Five gates bind: expectancy and CI, `100 ms` latency retention, tail and hygiene, Tier 2 readiness, and operator sign-off. Markout is reported only.
+**[Verified Fact] Next gate:** the pre-Stage-1 `Dec 07+` OOS pre-registration was purged as void and superseded by the Stage 1 -> Stage 2 tournament on the `553` clean windows in `docs/stage1-unseen-553w.txt`. Five promotion gates still bind before live canary: expectancy and CI, `100 ms` latency retention, tail and hygiene, live-readiness tier 2, and operator sign-off. Markout is reported only.
 
 ## 4. Forward-Testing Campaign Audit
 
@@ -262,7 +262,7 @@ The campaign report and paired verification manifests remain in the forward work
 | #23 | Excluded incomplete capture | Excluded from Holdout and clean OOS gates |
 | #24–#26 | Sealed Holdout candidates | None until formal unlock |
 | `fwd-20261128-cand_b_v1` | Closed forward test (`UNDETERMINED`, verdict read `2026-12-02` on `512w`) | Replay and parameter work permitted. |
-| `track1-dec07-oos` | Void pre-registered OOS, never executed (`95w`, `81` already replayed) | Replay and parameter work permitted. Treat as ordinary development data. |
+| `track1-dec07-oos` | Void pre-registered OOS, never executed (`95w`, `94` replayed by Stage 1; pre-registration purged) | Replay and parameter work permitted. Treat as ordinary development data. |
 
 **[Audit Snapshot]** No sealed Holdout files were opened, hashed, or replayed for this update. Formal Holdout manifest and inspection-ledger artifacts remain a prerequisite to any unlock. Sealed Holdout captures (`#22`, `#24–#26`) are isolated in `data/holdout-sealed/`. All `903` gate-verified 300s windows live flat in `data/pristine/` (`manifest.json`), verified by `scripts/data_guard.py --verify-pristine`. They span `11` UTC dates, `2026-11-28` to `2026-12-08`. Origins: `513` `forward-campaign-fwd-20261128-cand_b_v1`, `124` `live-record-raw`, `115` `fwd-cand-b-060-20261206`, `95` `track1-dec07-oos`, `46` `live-workload-20261203`, and `10` `salvage-inprogress-20261205`. Sealed Holdout holds a further `60` windows (`2026-11-26`).
 
@@ -293,4 +293,4 @@ PR #85 merged forward-testing telemetry and manifests into `main`. That telemetr
 1. **Start at Stage 2:** the forward campaign is closed (§5 decision), so the `400`-window rule in [forward-testing-400-window-decision-rule.md](docs/forward-testing-400-window-decision-rule.md) no longer governs a promotion decision. Stage 2 is the next step: run the top `2–4` Stage 1 finalists on `-SampleSplit holdback`, per [promotion-roadmap-checklist.md](logs/sweeps/promotion-roadmap-checklist.md). Stage 2 starts from the Stage 1 record only: `41` sweeps, `412` configurations.
 2. **Keep parameters frozen and Holdout sealed:** Do not tune parameters on forward data or unlock Holdout `#22` and `#24–#26` without a formal unlock manifest and inspection ledger.
 3. **Owner decision — next research on pre-fill entry toxicity:** The `6` immediately underwater Leg-1 entries (`1796191500`, `1796106900`, `1796167500`, `1796010900`, `1796177100`, `1796005800`, `-$21.80`) are forward-campaign windows (30 Nov – 2 Dec), not Development windows. Post-fill profitable-cross hedging (`NO_GO`, Issue #148) and pre-fill USD adverse flow (`NO_GO`, `--exp-entry-toxic-usd-flow-micro`) are both closed, leaving `mep045_base` / `cand_b_admit_cancel` unchanged. Do not design an entry gate from `Dec 01–02` forward windows; any future candidate must pass `Dev-21` first or be pre-registered for fresh forward data.
-4. **Re-pre-register the out-of-sample contract:** the `Dec 07+` contract in [track1-dec07-oos-prereg.md](docs/experiments/track1-dec07-oos-prereg.md) is void. Stage 1 replayed `94` of its `95` windows. Stage 6 needs a new contract drawn from `docs/stage1-unseen-553w.txt`. Do not tune on clean-pool windows. Do not lift the `canary-live` latch without the binding gates and operator sign-off.
+4. **Re-pre-register the out-of-sample contract:** the pre-Stage-1 `Dec 07+` OOS pre-registration was void and purged (Stage 1 replayed `94` of its `95` windows). Stage 6 needs a new contract drawn from `docs/stage1-unseen-553w.txt`. Do not tune on clean-pool windows. Do not lift the `canary-live` latch without the binding gates and operator sign-off.

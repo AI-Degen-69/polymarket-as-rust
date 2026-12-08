@@ -9,7 +9,7 @@ use core_types::{
 };
 use feeds::{
     BinanceSpotEvent, BookMaintainer, ClockSyncReport, DEFAULT_RING_CAPACITY, FeedHealthEvent,
-    FeedId, FeedStats, OracleTwapEvent, PolyMarketEvent,
+    FeedId, FeedStats, PolyMarketEvent,
 };
 use serde::{Deserialize, Serialize};
 
@@ -24,10 +24,8 @@ pub(crate) struct CaptureReportData {
     pub(crate) poly_bba: u64,
     pub(crate) binance_tickers: u64,
     pub(crate) binance_trades: u64,
-    pub(crate) polybolt_events: u64,
     pub(crate) peak_poly_slots: usize,
     pub(crate) peak_binance_slots: usize,
-    pub(crate) peak_oracle_slots: usize,
     pub(crate) health_counts: HealthSummaryCounts,
     pub(crate) completeness: Option<CaptureCompletenessSummary>,
     pub(crate) maintainer_up: BookMaintainer,
@@ -40,7 +38,7 @@ pub(crate) struct CaptureReportData {
 }
 
 impl CaptureReportData {
-    pub(crate) fn new(polybolt_state: String) -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             poly_books: 0,
             poly_price_changes: 0,
@@ -49,14 +47,9 @@ impl CaptureReportData {
             poly_bba: 0,
             binance_tickers: 0,
             binance_trades: 0,
-            polybolt_events: 0,
             peak_poly_slots: 0,
             peak_binance_slots: 0,
-            peak_oracle_slots: 0,
-            health_counts: HealthSummaryCounts {
-                polybolt_state,
-                ..HealthSummaryCounts::default()
-            },
+            health_counts: HealthSummaryCounts::default(),
             completeness: None,
             maintainer_up: BookMaintainer::new(Outcome::Up),
             maintainer_dn: BookMaintainer::new(Outcome::Down),
@@ -122,7 +115,6 @@ pub(crate) struct CaptureCompletenessSummary {
 pub(crate) struct HealthSummaryCounts {
     pub(crate) clob_state: String,
     pub(crate) binance_state: String,
-    pub(crate) polybolt_state: String,
     pub(crate) ring_overflows: u64,
     pub(crate) stale_timeouts: u64,
     pub(crate) parse_warnings: u64,
@@ -140,15 +132,12 @@ struct FeedsSummaryRecord<'a> {
     poly_bba: u64,
     binance_tickers: u64,
     binance_trades: u64,
-    polybolt_events: u64,
     peak_poly_slots: usize,
     peak_binance_slots: usize,
-    peak_oracle_slots: usize,
     ring_capacity: usize,
     health: &'a HealthSummaryCounts,
     clob_stats: &'a FeedStats,
     binance_stats: &'a FeedStats,
-    polybolt_stats: &'a FeedStats,
     requested_windows: Option<u64>,
     observed_windows: usize,
     completed_windows: usize,
@@ -173,7 +162,6 @@ pub(crate) fn truncate_token_id(id: &str) -> String {
 pub(crate) fn print_header_and_market(
     desc: &MarketDescriptor,
     sync: &ClockSyncReport,
-    polybolt_enabled: bool,
     start_unix_ms: u64,
 ) {
     let t = theme::current();
@@ -242,10 +230,10 @@ pub(crate) fn print_header_and_market(
             )
         )
     );
-    print_clock_sync_banner(sync, polybolt_enabled);
+    print_clock_sync_banner(sync);
 }
 
-fn print_clock_sync_banner(sync: &ClockSyncReport, polybolt_enabled: bool) {
+fn print_clock_sync_banner(sync: &ClockSyncReport) {
     let t = theme::current();
     let fmt_offset = |opt: Option<i64>| match opt {
         Some(ms) => format!("{ms}ms"),
@@ -279,12 +267,13 @@ fn print_clock_sync_banner(sync: &ClockSyncReport, polybolt_enabled: bool) {
             t.badge(Badge::Warn)
         );
     }
-    let oracle_desc = if polybolt_enabled {
-        "PolyBolt Chainlink (connecting external oracle)"
-    } else {
-        "Local Binance Spot 60s TWAP (canonical engine oracle)"
-    };
-    println!("{}", t.kv("Oracle:", oracle_desc));
+    println!(
+        "{}",
+        t.kv(
+            "Oracle:",
+            "Local Binance Spot 60s TWAP (canonical engine oracle)"
+        )
+    );
 }
 
 pub(crate) fn format_feeds_progress_line(
@@ -442,23 +431,6 @@ pub(crate) fn format_poly_sample(ev: PolyMarketEvent) -> String {
     }
 }
 
-pub(crate) fn format_oracle_sample(ev: OracleTwapEvent) -> String {
-    match ev {
-        OracleTwapEvent::ChainlinkSpot { spot_e8, seq, .. } => {
-            format!(
-                "polybolt::spot    px=${:.2} seq={seq}",
-                spot_e8 as f64 / 1e8
-            )
-        }
-        OracleTwapEvent::ChainlinkTwap { twap_e8, seq, .. } => {
-            format!(
-                "polybolt::twap60  px=${:.2} seq={seq}",
-                twap_e8 as f64 / 1e8
-            )
-        }
-    }
-}
-
 pub(crate) fn apply_health_event(counts: &mut HealthSummaryCounts, ev: &FeedHealthEvent) {
     match ev {
         FeedHealthEvent::Connected { feed, .. } => set_state(counts, *feed, "Connected"),
@@ -489,7 +461,6 @@ fn set_state(counts: &mut HealthSummaryCounts, feed: FeedId, label: &str) {
     match feed {
         FeedId::PolymarketClob => counts.clob_state = label.to_string(),
         FeedId::BinanceSpot => counts.binance_state = label.to_string(),
-        FeedId::PolyBolt => counts.polybolt_state = label.to_string(),
     }
 }
 
@@ -497,21 +468,12 @@ pub(crate) fn print_sections_b_to_e(
     data: &CaptureReportData,
     clob_stats: &FeedStats,
     binance_stats: &FeedStats,
-    polybolt_stats: &FeedStats,
-    polybolt_enabled: bool,
     jsonl_path: &Path,
 ) {
     print_section_b(data);
     print_section_c(data);
-    print_section_d(data, clob_stats, binance_stats, polybolt_stats);
-    print_section_e(
-        data,
-        clob_stats,
-        binance_stats,
-        polybolt_stats,
-        polybolt_enabled,
-        jsonl_path,
-    );
+    print_section_d(data, clob_stats, binance_stats);
+    print_section_e(data, clob_stats, binance_stats, jsonl_path);
 }
 
 fn print_section_b(data: &CaptureReportData) {
@@ -647,20 +609,14 @@ fn style_health_state(state: &str) -> String {
     }
 }
 
-fn print_section_d(
-    data: &CaptureReportData,
-    clob: &FeedStats,
-    binance: &FeedStats,
-    polybolt: &FeedStats,
-) {
+fn print_section_d(data: &CaptureReportData, clob: &FeedStats, binance: &FeedStats) {
     let t = theme::current();
-    let total_overflows = clob.ring_overflows + binance.ring_overflows + polybolt.ring_overflows;
-    let total_warnings = clob.parse_warnings + binance.parse_warnings + polybolt.parse_warnings;
-    let total_reconnects = clob.reconnects + binance.reconnects + polybolt.reconnects;
-    let total_pongs = clob.pongs_received + binance.pongs_received + polybolt.pongs_received;
-    let total_pings = clob.pings_replied + binance.pings_replied + polybolt.pings_replied;
-    let health_drops =
-        clob.health_events_dropped + binance.health_events_dropped + polybolt.health_events_dropped;
+    let total_overflows = clob.ring_overflows + binance.ring_overflows;
+    let total_warnings = clob.parse_warnings + binance.parse_warnings;
+    let total_reconnects = clob.reconnects + binance.reconnects;
+    let total_pongs = clob.pongs_received + binance.pongs_received;
+    let total_pings = clob.pings_replied + binance.pings_replied;
+    let health_drops = clob.health_events_dropped + binance.health_events_dropped;
     println!();
     println!("{}", t.section("(d) FEED HEALTH & RINGBUFFER UTILIZATION"));
     println!(
@@ -668,10 +624,9 @@ fn print_section_d(
         t.kv(
             "Health States:",
             &format!(
-                "CLOB={} | Binance={} | PolyBolt={}",
+                "CLOB={} | Binance={}",
                 style_health_state(&data.health_counts.clob_state),
                 style_health_state(&data.health_counts.binance_state),
-                style_health_state(&data.health_counts.polybolt_state),
             )
         )
     );
@@ -680,12 +635,10 @@ fn print_section_d(
         t.kv(
             "Ring Utilization:",
             &format!(
-                "poly_peak={}/{} | binance_peak={}/{} | oracle_peak={}/{}",
+                "poly_peak={}/{} | binance_peak={}/{}",
                 data.peak_poly_slots,
                 DEFAULT_RING_CAPACITY,
                 data.peak_binance_slots,
-                DEFAULT_RING_CAPACITY,
-                data.peak_oracle_slots,
                 DEFAULT_RING_CAPACITY,
             )
         )
@@ -706,8 +659,6 @@ fn print_section_e(
     data: &CaptureReportData,
     clob: &FeedStats,
     binance: &FeedStats,
-    polybolt: &FeedStats,
-    polybolt_enabled: bool,
     jsonl_path: &Path,
 ) {
     let t = theme::current();
@@ -715,9 +666,6 @@ fn print_section_e(
     println!("{}", t.section("(e) INGRESS PARSE LATENCY (HDR HISTOGRAM)"));
     print_latency_line("Polymarket CLOB:", clob);
     print_latency_line("Binance Spot:", binance);
-    if polybolt_enabled || polybolt.latency.is_some() {
-        print_latency_line("PolyBolt Oracle:", polybolt);
-    }
     if let Some(comp) = &data.completeness {
         let req_str = comp
             .requested_windows
@@ -777,7 +725,6 @@ pub(crate) fn write_summary_event(
     data: &CaptureReportData,
     clob_stats: &FeedStats,
     binance_stats: &FeedStats,
-    polybolt_stats: &FeedStats,
 ) -> Result<(), Box<dyn Error>> {
     let comp = data.completeness.as_ref();
     jsonl.write_event(
@@ -793,15 +740,12 @@ pub(crate) fn write_summary_event(
             poly_bba: data.poly_bba,
             binance_tickers: data.binance_tickers,
             binance_trades: data.binance_trades,
-            polybolt_events: data.polybolt_events,
             peak_poly_slots: data.peak_poly_slots,
             peak_binance_slots: data.peak_binance_slots,
-            peak_oracle_slots: data.peak_oracle_slots,
             ring_capacity: DEFAULT_RING_CAPACITY,
             health: &data.health_counts,
             clob_stats,
             binance_stats,
-            polybolt_stats,
             requested_windows: comp.and_then(|c| c.requested_windows),
             observed_windows: comp.map_or(0, |c| c.observed_windows),
             completed_windows: comp.map_or(0, |c| c.completed_windows),
@@ -817,7 +761,6 @@ struct ReplayTally {
     total_lines: u64,
     binance_count: u64,
     poly_count: u64,
-    oracle_count: u64,
     non_monotonic: u64,
     inner_non_monotonic: u64,
 }
@@ -826,10 +769,8 @@ struct ReplayState {
     max_outer_mono: u64,
     max_poly_rx: u64,
     max_binance_rx: u64,
-    max_oracle_rx: u64,
     max_health_poly: u64,
     max_health_bin: u64,
-    max_health_pb: u64,
     book_up: BookMaintainer,
     book_dn: BookMaintainer,
     tally: ReplayTally,
@@ -841,17 +782,14 @@ impl ReplayState {
             max_outer_mono: 0,
             max_poly_rx: 0,
             max_binance_rx: 0,
-            max_oracle_rx: 0,
             max_health_poly: 0,
             max_health_bin: 0,
-            max_health_pb: 0,
             book_up: BookMaintainer::new(Outcome::Up),
             book_dn: BookMaintainer::new(Outcome::Down),
             tally: ReplayTally {
                 total_lines: 0,
                 binance_count: 0,
                 poly_count: 0,
-                oracle_count: 0,
                 non_monotonic: 0,
                 inner_non_monotonic: 0,
             },
@@ -894,13 +832,12 @@ pub(crate) fn run_replay(
         write_replay_report(replay_path, out_path, &tally)?;
     }
     println!(
-        "  {} REPLAY VERIFIED: {} -> lines={} binance={} poly={} oracle={} non_monotonic={}",
+        "  {} REPLAY VERIFIED: {} -> lines={} binance={} poly={} non_monotonic={}",
         theme::current().badge(Badge::Pass),
         replay_path.display(),
         tally.total_lines,
         tally.binance_count,
         tally.poly_count,
-        tally.oracle_count,
         tally.non_monotonic
     );
     Ok(())
@@ -922,7 +859,6 @@ fn write_replay_report(
             "total_lines": tally.total_lines,
             "binance_ticks": tally.binance_count,
             "poly_events": tally.poly_count,
-            "oracle_events": tally.oracle_count,
             "non_monotonic_rows": tally.non_monotonic,
             "inner_non_monotonic_rows": tally.inner_non_monotonic,
         }),
@@ -1032,7 +968,6 @@ struct ReplayFeedsSummary {
     health: HealthSummaryCounts,
     clob_stats: FeedStats,
     binance_stats: FeedStats,
-    polybolt_stats: FeedStats,
 }
 
 fn tally_replay_lines(replay_path: &Path) -> Result<ReplayTally, Box<dyn Error>> {
@@ -1083,19 +1018,12 @@ fn validate_replay_event(
         }
         "feed_health" => validate_replay_health(payload, state)?,
         "binance_tick" => validate_replay_binance(payload, state)?,
-        "polybolt_event" => validate_replay_oracle(payload, state)?,
         "poly_book" | "poly_price_change" | "poly_trade" | "poly_tick_size" | "poly_bba" => {
             validate_replay_poly_event(event, payload, state)?;
         }
         "feeds_summary" => {
             let s: ReplayFeedsSummary = serde_json::from_value(payload)?;
-            let _ = (
-                &s.market_slug,
-                &s.health,
-                s.clob_stats,
-                s.binance_stats,
-                s.polybolt_stats,
-            );
+            let _ = (&s.market_slug, &s.health, s.clob_stats, s.binance_stats);
         }
         other => return Err(format!("unrecognized JSONL event tag `{other}`").into()),
     }
@@ -1111,13 +1039,11 @@ fn validate_replay_health(
     let mut max_h = match feed {
         FeedId::PolymarketClob => state.max_health_poly,
         FeedId::BinanceSpot => state.max_health_bin,
-        FeedId::PolyBolt => state.max_health_pb,
     };
     check_inner_mono(mono_ns, &mut max_h, state);
     match feed {
         FeedId::PolymarketClob => state.max_health_poly = max_h,
         FeedId::BinanceSpot => state.max_health_bin = max_h,
-        FeedId::PolyBolt => state.max_health_pb = max_h,
     }
     Ok(())
 }
@@ -1154,40 +1080,6 @@ fn validate_replay_binance(
     check_inner_mono(rx_ns, &mut max_rx, state);
     state.max_binance_rx = max_rx;
     state.tally.binance_count += 1;
-    Ok(())
-}
-
-fn validate_replay_oracle(
-    payload: serde_json::Value,
-    state: &mut ReplayState,
-) -> Result<(), Box<dyn Error>> {
-    let ev: OracleTwapEvent = serde_json::from_value(payload)?;
-    let rx_ns = match ev {
-        OracleTwapEvent::ChainlinkSpot {
-            spot_e8,
-            rx_mono_ns,
-            ..
-        } => {
-            if spot_e8 == 0 {
-                return Err("invalid replay polybolt spot=0".into());
-            }
-            rx_mono_ns
-        }
-        OracleTwapEvent::ChainlinkTwap {
-            twap_e8,
-            rx_mono_ns,
-            ..
-        } => {
-            if twap_e8 == 0 {
-                return Err("invalid replay polybolt twap=0".into());
-            }
-            rx_mono_ns
-        }
-    };
-    let mut max_rx = state.max_oracle_rx;
-    check_inner_mono(rx_ns, &mut max_rx, state);
-    state.max_oracle_rx = max_rx;
-    state.tally.oracle_count += 1;
     Ok(())
 }
 
@@ -1495,7 +1387,6 @@ mod tests {
             fee_schedule: FeeSchedule::btc_5m_default(),
             start_ts_ms: 1_000_000,
             expiry_ts_ms: 1_300_000,
-            strike_price_usd: None,
         };
         let desc2 = MarketDescriptor {
             condition_id: "0x2222222222222222222222222222222222222222222222222222222222222222"
@@ -1606,9 +1497,8 @@ mod tests {
             fee_schedule: FeeSchedule::btc_5m_default(),
             start_ts_ms: 1_000_000,
             expiry_ts_ms: 1_300_000,
-            strike_price_usd: None,
         };
-        let mut data = CaptureReportData::new("Connected".to_string());
+        let mut data = CaptureReportData::new();
         data.poly_books = 10;
         data.binance_tickers = 25;
         data.latest_binance_px_e8 = Some(9_845_050_000_000);
@@ -1621,5 +1511,82 @@ mod tests {
         assert!(line.contains("CLOB:       10"));
         assert!(line.contains("Bin:      25"));
         assert!(line.contains("BTC $98450.50"));
+    }
+
+    #[test]
+    fn legacy_pristine_summary_and_descriptor_with_removed_oracle_fields_still_deserialize() {
+        let legacy_desc = serde_json::json!({
+            "condition_id": "0x123",
+            "slug": "btc-updown-5m-1000",
+            "question": "BTC 5m",
+            "version": "PolyV2",
+            "neg_risk": false,
+            "asset_id_up": "1",
+            "asset_id_dn": "2",
+            "tick_size_micro": 10_000,
+            "min_order_size_micro": 5_000_000,
+            "taker_delay_ms": 50,
+            "fee_schedule": {"fee_rate_e6": 50_000, "maker_fee_zero": true},
+            "start_ts_ms": 1_000_000,
+            "expiry_ts_ms": 1_300_000,
+            "strike_price_usd": null,
+        });
+        assert!(serde_json::from_value::<MarketDescriptor>(legacy_desc).is_ok());
+
+        let legacy_summary = serde_json::json!({
+            "market_slug": "btc-updown-5m-1000",
+            "polybolt_events": 0,
+            "peak_oracle_slots": 0,
+            "health": {
+                "clob_state": "Ready",
+                "binance_state": "Ready",
+                "polybolt_state": "Disabled",
+                "ring_overflows": 0,
+                "stale_timeouts": 0,
+                "parse_warnings": 0,
+                "disconnects": 0,
+                "market_resolved": false,
+            },
+            "clob_stats": {
+                "feed": "PolymarketClob",
+                "frames_received": 1,
+                "events_pushed": 1,
+                "ring_overflows": 0,
+                "parse_warnings": 0,
+                "reconnects": 0,
+                "stale_timeouts": 0,
+                "pongs_received": 0,
+                "pings_replied": 0,
+                "health_events_dropped": 0,
+                "latency": null
+            },
+            "binance_stats": {
+                "feed": "BinanceSpot",
+                "frames_received": 1,
+                "events_pushed": 1,
+                "ring_overflows": 0,
+                "parse_warnings": 0,
+                "reconnects": 0,
+                "stale_timeouts": 0,
+                "pongs_received": 0,
+                "pings_replied": 0,
+                "health_events_dropped": 0,
+                "latency": null
+            },
+            "polybolt_stats": {
+                "feed": "PolyBolt",
+                "frames_received": 0,
+                "events_pushed": 0,
+                "ring_overflows": 0,
+                "parse_warnings": 0,
+                "reconnects": 0,
+                "stale_timeouts": 0,
+                "pongs_received": 0,
+                "pings_replied": 0,
+                "health_events_dropped": 0,
+                "latency": null
+            }
+        });
+        assert!(serde_json::from_value::<ReplayFeedsSummary>(legacy_summary).is_ok());
     }
 }

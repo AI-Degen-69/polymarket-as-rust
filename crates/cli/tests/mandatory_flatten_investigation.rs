@@ -14,8 +14,8 @@ use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use core_types::{
-    BookLevel, FeeSchedule, FinitePosF64, FixedBook, JsonlWriter, MicroUsdc, ONE_SHARE_MICRO,
-    OrderSide, Outcome, ProtocolVersion, SharesMicro,
+    BookLevel, FeeSchedule, FixedBook, JsonlWriter, MicroUsdc, ONE_SHARE_MICRO, OrderSide, Outcome,
+    ProtocolVersion, SharesMicro,
 };
 use feeds::{BinanceSpotEvent, PolyMarketEvent};
 use math_engine::QuoteOutput;
@@ -67,7 +67,6 @@ fn test_market(slug: &str, start_ms: u64, expiry_ms: u64) -> core_types::MarketD
         fee_schedule: FeeSchedule::btc_5m_default(),
         start_ts_ms: start_ms,
         expiry_ts_ms: expiry_ms,
-        strike_price_usd: Some(FinitePosF64::try_new(60_000.0).unwrap()),
     }
 }
 

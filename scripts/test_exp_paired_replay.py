@@ -353,10 +353,8 @@ def test_build_safe_env_strips_secrets_and_overrides() -> None:
         "SIGNER_SECRET_KEY": "secret",
         "CLOB_API_KEY": "secret",
         "RELAYER_API_KEY": "secret",
-        "CHAINLINK_API_KEY": "secret",
         "EXECUTION_MODE": "canary-live",
         "DRY_RUN": "false",
-        "POLYBOLT_ENABLED": "true",
         "ENGINE_GAMMA": "0.99",
         "MAX_ENTRY_PRICE": "0.90",
     }
@@ -364,14 +362,12 @@ def test_build_safe_env_strips_secrets_and_overrides() -> None:
     assert safe["PATH"] == "/usr/bin"
     assert safe["EXECUTION_MODE"] == "paper"
     assert safe["DRY_RUN"] == "true"
-    assert safe["POLYBOLT_ENABLED"] == "false"
     for forbidden in (
         "POLY_SIG_TYPE",
         "POLYMARKET_PRIVATE_KEY",
         "SIGNER_SECRET_KEY",
         "CLOB_API_KEY",
         "RELAYER_API_KEY",
-        "CHAINLINK_API_KEY",
         "ENGINE_GAMMA",
         "MAX_ENTRY_PRICE",
     ):

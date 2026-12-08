@@ -637,7 +637,6 @@ fn assemble_descriptor(
         fee_schedule,
         start_ts_ms,
         expiry_ts_ms,
-        strike_price_usd: None,
     };
     descriptor.validate()?;
     Ok(descriptor)

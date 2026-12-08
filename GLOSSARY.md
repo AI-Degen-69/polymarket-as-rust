@@ -22,7 +22,7 @@ Six ordinal ladders run through this project. Each has its own name. Never write
 | Term | Meaning | Where it appears | Not to be confused with |
 | :--- | :--- | :--- | :--- |
 | **Research track** | A pre-registered campaign line with its own candidate and dataset. | `docs/experiments/`, `PROJECT_STATE.md` | A protocol stage. A track spans many stages. |
-| **Research track 1** | The entry-gate line tested out of sample at three Leg-1 caps (`$0.45`, `$0.60`, `$0.65`). Closes on the `Dec 07+` promotion contract. | `docs/experiments/track1-*.md`, [spec §5](docs/strategy-verification-spec.md) | Earlier candidate lines, all closed. Only `max_entry_price` varies inside a track. |
+| **Research track 1** | Closed pre-Stage-1 entry-gate line tested at three Leg-1 caps (`$0.45`, `$0.60`, `$0.65`). Its `Dec 07+` OOS prereg was purged as void. | `docs/experiments/mep045-track1-*.md`, [spec §5](docs/strategy-verification-spec.md) | Earlier candidate lines, all closed. Only `max_entry_price` varies inside a track. |
 | **Protocol stage** | Phase of an experiment protocol. Stage 1 explores and selects, stage 2 runs one shot on untouched data. | `docs/experiments/*.md` §3 | A verification stage. A protocol stage belongs to one pre-registration. |
 | **Protocol gate** | One binding promotion rule in a pre-registration. The current contracts carry five. | `docs/experiments/*.md` §2, §6.1 | A survival gate. A protocol gate promotes, a survival gate measures. |
 | **Verification stage** | One of five steps in the testing sequence of the verification spec. | [strategy-verification-spec.md](docs/strategy-verification-spec.md) | A protocol stage. The spec's stage 1 is a code check, not arm selection. |

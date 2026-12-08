@@ -351,7 +351,6 @@ mod tests {
             fee_schedule: FeeSchedule::btc_5m_default(),
             start_ts_ms,
             expiry_ts_ms,
-            strike_price_usd: None,
         }
     }
 

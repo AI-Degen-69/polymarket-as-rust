@@ -13,7 +13,7 @@ Pure-Rust, terminal-first Avellaneda-Stoikov dual-bid market maker for Polymarke
 ## Workspace Crates
 
 - `crates/core-types` — Fixed-point monetary types (`MicroUsdc`, `SharesMicro`), `DEFAULTS.json` / env / secret config, Windows high-resolution clock, and HDR/JSONL telemetry.
-- `crates/feeds` — Gamma market discovery, Binance Spot, Polymarket CLOB, and PolyBolt WebSocket actors with lock-free `rtrb` rings.
+- `crates/feeds` — Gamma market discovery, Binance Spot, and Polymarket CLOB WebSocket actors with lock-free `rtrb` rings.
 - `crates/math-engine` — Zero-allocation quantitative math engine (Stations 1–6) and Binance lead-lag signal.
 - `crates/paper-sim` — Event-driven FIFO queue-aware paper simulator, VWAP pair-merge ledger, and markout telemetry.
 - `crates/risk-lifecycle` — 4-tier cost-basis risk limits, continuous hysteresis, circuit breakers, and 300s epoch lifecycle.

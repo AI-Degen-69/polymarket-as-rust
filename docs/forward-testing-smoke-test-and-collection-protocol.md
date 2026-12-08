@@ -70,11 +70,10 @@ $env:PYTHONDONTWRITEBYTECODE="1"; python -B scripts/exp_paired_replay.py paired-
 `EngineConfig::from_env()` loads `.env` via `dotenvy::dotenv()` if present ([config.rs](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/crates/core-types/src/config.rs#L596-L611)). Therefore:
 
 - `.env` **must not exist** in the working directory during recording or replay (`forward_test_pipeline.py` fails closed if `.env` exists).
-- **Stripped environment prefixes:** `POLY_*`, `POLYMARKET_*`, `SIGNER_*`, `CLOB_*`, `RELAYER_*`, `CHAINLINK_*`, `GAMMA_*`, `PMDATA_*`, plus all 29 engine override variables (`ENGINE_GAMMA`, `MAX_ENTRY_PRICE`, `EXECUTION_MODE`, `DRY_RUN`, etc.).
+- **Stripped environment prefixes:** `POLY_*`, `POLYMARKET_*`, `SIGNER_*`, `CLOB_*`, `RELAYER_*`, `GAMMA_*`, `PMDATA_*`, plus all 28 engine override variables (`ENGINE_GAMMA`, `MAX_ENTRY_PRICE`, `EXECUTION_MODE`, `DRY_RUN`, etc.).
 - **Explicit safe environment values set by the runner:**
   - `EXECUTION_MODE=paper`
   - `DRY_RUN=true`
-  - `POLYBOLT_ENABLED=false`
 
 ---
 
@@ -106,7 +105,7 @@ $env:PYTHONDONTWRITEBYTECODE="1"; rtk python -B scripts/forward_test_pipeline.py
 - **Clock Preflight & Sync:** Initial preflight `+151ms` vs `binance_rest_ms`, in-session sync `+127ms` (`clob=+387ms`, `binance=+127ms`, `drift_exceeded=false`)
 - **Capture Window Span:** `2026-11-27T09:40:00Z` to `2026-11-27T10:00:01Z` (`completed_requested_windows`, `requested=4`, `observed=4`, `completed=4`, `incomplete=0`)
 - **Event Counts:** `poly_price_change=1,509,148`, `poly_book=7,939`, `poly_trade=3,963`, `poly_bba=1,346`, `poly_tick_size=12`, `binance_tick=155,533`, `feed_health=11`, `market_discovered=4`, `clock_sync=1`, `feeds_summary=1`
-- **Feed Health:** `CLOB=Ready`, `Binance=Ready`, `PolyBolt=Disabled (local Binance TWAP canonical)`, `ring_overflows=0`, `stale_timeouts=0`, `disconnects=0`, `health_drops=0`
+- **Feed Health:** `CLOB=Ready`, `Binance=Ready`, `ring_overflows=0`, `stale_timeouts=0`, `disconnects=0`, `health_drops=0`
 - **Completeness & Monotonicity (`feeds --replay`):** `feeds_replay_ok=true`, `total_lines=1677958`, `non_monotonic_rows=0`, `inner_non_monotonic_rows=0`, `invalid_lines=0`, `integrity_ok=true`
 
 | Window | Slug | Start (UTC ms) | Expiry (UTC ms) | Events | Post-Expiry Events | Reached Expiry | Complete |
@@ -407,7 +406,7 @@ Direct inspection of `cmd_record` (`lines 1603-1704`) and `verify_capture_file` 
   1. `poly-as.exe feeds --discover --windows <N> --jsonl <inprogress_path>`
   2. `poly-as.exe feeds --replay <path> [--replay-out <feeds_replay.jsonl>]`
 - It **never** invokes `lifecycle`, `exec`, `trace`, or any strategy/execution subcommand. Baseline and Candidate replay run only when `paired-replay` is explicitly invoked.
-- `assert_no_dotenv` blocks `.env` presence; `build_safe_env` strips all `POLY_*`, `POLYMARKET_*`, `SIGNER_*`, `CLOB_*`, `RELAYER_*`, `CHAINLINK_*`, `GAMMA_*`, `PMDATA_*`, and all 29 engine override env vars, forcing `EXECUTION_MODE=paper`, `DRY_RUN=true`, `POLYBOLT_ENABLED=false`.
+- `assert_no_dotenv` blocks `.env` presence; `build_safe_env` strips all `POLY_*`, `POLYMARKET_*`, `SIGNER_*`, `CLOB_*`, `RELAYER_*`, `GAMMA_*`, `PMDATA_*`, and all 28 engine override env vars, forcing `EXECUTION_MODE=paper` and `DRY_RUN=true`.
 - `assert_not_holdout_or_dev_path` blocks `logs/captures/`, Holdout `#22`, and Holdout `#24`–`#26`.
 
 ### 15.9 Remaining Operational Risks

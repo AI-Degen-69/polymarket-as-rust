@@ -13,8 +13,6 @@ pub enum FeedId {
     PolymarketClob,
     /// Binance Spot combined `@bookTicker` / `@aggTrade` WebSocket stream.
     BinanceSpot,
-    /// Optional Polymarket PolyBolt Chainlink TWAP WebSocket stream.
-    PolyBolt,
 }
 
 impl FeedId {
@@ -24,7 +22,6 @@ impl FeedId {
         match self {
             Self::PolymarketClob => "polymarket_clob",
             Self::BinanceSpot => "binance_spot",
-            Self::PolyBolt => "polybolt",
         }
     }
 }
@@ -195,51 +192,6 @@ impl BinanceSpotEvent {
     }
 }
 
-/// Zero-allocation `Copy` reference price/TWAP event emitted by `PolyBoltTwapWsActor`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum OracleTwapEvent {
-    /// Reference spot price from PolyBolt `price.crypto`.
-    ChainlinkSpot {
-        /// USD spot price scaled by `10^8`.
-        spot_e8: u64,
-        /// Dense monotonic stream sequence number.
-        seq: u64,
-        /// Server-reported dropped frame count if any.
-        dropped: u32,
-        /// Oracle observation timestamp in Unix milliseconds.
-        exch_ts_ms: u64,
-        /// Local monotonic clock receive timestamp in nanoseconds.
-        rx_mono_ns: u64,
-    },
-    /// 60-second Chainlink TWAP price from PolyBolt `price.crypto.twap`.
-    ChainlinkTwap {
-        /// 60-second TWAP USD price scaled by `10^8`.
-        twap_e8: u64,
-        /// Optional most recent spot USD price scaled by `10^8` (`0` if unseen).
-        spot_e8: u64,
-        /// Dense monotonic stream sequence number.
-        seq: u64,
-        /// Server-reported dropped frame count if any.
-        dropped: u32,
-        /// Oracle observation timestamp in Unix milliseconds.
-        exch_ts_ms: u64,
-        /// Local monotonic clock receive timestamp in nanoseconds.
-        rx_mono_ns: u64,
-    },
-}
-
-impl OracleTwapEvent {
-    /// Returns the local monotonic clock receive timestamp in nanoseconds.
-    #[must_use]
-    pub const fn rx_mono_ns(&self) -> u64 {
-        match *self {
-            Self::ChainlinkSpot { rx_mono_ns, .. } | Self::ChainlinkTwap { rx_mono_ns, .. } => {
-                rx_mono_ns
-            }
-        }
-    }
-}
-
 /// Lossless control-plane health and diagnostic events pushed over bounded `tokio::sync::mpsc`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FeedHealthEvent {
@@ -372,5 +324,4 @@ pub struct FeedStats {
 const _: () = {
     assert!(size_of::<PolyMarketEvent>() <= 512);
     assert!(size_of::<BinanceSpotEvent>() <= 64);
-    assert!(size_of::<OracleTwapEvent>() <= 64);
 };

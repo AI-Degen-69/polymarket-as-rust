@@ -1,6 +1,6 @@
 //! Market discovery (`GammaDiscoveryClient`), L2 book maintenance (`BookMaintainer`),
-//! and lock-free multi-feed WebSocket ingestion actors (`ClobMarketWsActor`, `BinanceSpotWsActor`,
-//! optional `PolyBoltTwapWsActor`) pushing `Copy` events onto dedicated `rtrb` SPSC rings.
+//! and lock-free multi-feed WebSocket ingestion actors (`ClobMarketWsActor`, `BinanceSpotWsActor`)
+//! pushing `Copy` events onto dedicated `rtrb` SPSC rings.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(
@@ -27,8 +27,6 @@ pub mod error;
 pub mod events;
 /// Zero-allocation ASCII `10^8` / `10^6` parsers and flexible Polymarket JSON decoders.
 pub mod parse;
-/// Optional PolyBolt Chainlink 60s TWAP WebSocket actor (`POLYBOLT_ENABLED=false` default).
-pub mod polybolt_ws;
 mod ws_common;
 
 use std::sync::Once;
@@ -48,17 +46,11 @@ pub use discovery::{
 };
 pub use error::FeedError;
 pub use events::{
-    BinanceSpotEvent, DEFAULT_RING_CAPACITY, FeedHealthEvent, FeedId, FeedStats, OracleTwapEvent,
-    PolyMarketEvent,
+    BinanceSpotEvent, DEFAULT_RING_CAPACITY, FeedHealthEvent, FeedId, FeedStats, PolyMarketEvent,
 };
 pub use parse::{
-    E6_SCALE, E8_SCALE, parse_decimal_e8, parse_decimal_e8_truncating,
-    parse_decimal_micro_flexible, parse_order_side, parse_outcome_label, parse_rfc3339_ms,
-};
-pub use polybolt_ws::{
-    DEFAULT_POLYBOLT_WS_URL, POLYBOLT_CLOSE_AUTH_FAILED, POLYBOLT_CLOSE_DRAINING,
-    POLYBOLT_CLOSE_POLICY_VIOLATION, PolyBoltParsed, PolyBoltSeqTracker, PolyBoltTwapWsActor,
-    PolyBoltWsCommand, PolyBoltWsConfig, parse_polybolt_ws_text,
+    E6_SCALE, E8_SCALE, parse_decimal_e8, parse_decimal_micro_flexible, parse_order_side,
+    parse_outcome_label, parse_rfc3339_ms,
 };
 
 /// Installs the `rustls` `ring` `CryptoProvider` once per process before opening TLS sockets.
@@ -76,19 +68,16 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use core_types::{
-        BookLevel, ClockOffsetEstimator, EngineConfig, MicroUsdc, OrderSide, Outcome,
-        ProtocolVersion, SharesMicro,
+        BookLevel, ClockOffsetEstimator, MicroUsdc, OrderSide, Outcome, ProtocolVersion,
+        SharesMicro,
     };
     use futures_util::{SinkExt, StreamExt};
     use rtrb::RingBuffer;
-    use secrecy::SecretString;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
     use tokio::sync::mpsc;
     use tokio_tungstenite::accept_async;
     use tokio_tungstenite::tungstenite::Message;
-    use tokio_tungstenite::tungstenite::protocol::CloseFrame;
-    use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
     use super::*;
 
@@ -573,45 +562,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn numeric_polybolt_disabled_degrades_cleanly_and_parses_twap() {
-        let engine_cfg = EngineConfig::from_lookup(|_| Ok(None)).unwrap();
-        let pb_cfg = PolyBoltWsConfig::from_engine_config(&engine_cfg);
-        assert!(!pb_cfg.can_connect());
-
-        let (prod, _cons) = RingBuffer::new(16);
-        let (htx, _hrx) = mpsc::channel(8);
-        let (_ctx, crx) = mpsc::channel(4);
-        let actor = PolyBoltTwapWsActor::new(pb_cfg).unwrap();
-        let stats = actor.run(prod, htx, crx).await.unwrap();
-        assert_eq!(stats.frames_received, 0);
-
-        let mut seq = PolyBoltSeqTracker::default();
-        let spot = r#"{"channel":"price.crypto","seq":1,"ts":1788886175000,"payload":{"value":"95000.25","timestamp":1788886175000}}"#;
-        assert!(matches!(
-            parse_polybolt_ws_text(spot, 100, &mut seq).unwrap(),
-            PolyBoltParsed::Event {
-                event: OracleTwapEvent::ChainlinkSpot {
-                    spot_e8: 9_500_025_000_000,
-                    ..
-                },
-                warning: None,
-            }
-        ));
-        let twap = r#"{"channel":"price.crypto.twap","seq":2,"ts":1788886176000,"payload":{"data":[{"timestamp":1788886176000,"value":"94950.50"}],"window_seconds":60}}"#;
-        assert!(matches!(
-            parse_polybolt_ws_text(twap, 200, &mut seq).unwrap(),
-            PolyBoltParsed::Event {
-                event: OracleTwapEvent::ChainlinkTwap {
-                    twap_e8: 9_495_050_000_000,
-                    spot_e8: 9_500_025_000_000,
-                    ..
-                },
-                warning: None,
-            }
-        ));
-    }
-
-    #[tokio::test]
     async fn adversarial_stale_feed_watchdog_fires_within_3500ms() {
         let ws_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let ws_addr = ws_listener.local_addr().unwrap();
@@ -831,221 +781,6 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn adversarial_polybolt_close_4003_and_seq_gap() {
-        let mut seq = PolyBoltSeqTracker::default();
-        let f1 =
-            r#"{"channel":"price.crypto.twap","seq":10,"ts":1000,"payload":{"value":"95000.00"}}"#;
-        let f3 = r#"{"channel":"price.crypto.twap","seq":12,"dropped":1,"ts":2000,"payload":{"value":"95005.00"}}"#;
-        assert!(matches!(
-            parse_polybolt_ws_text(f1, 10, &mut seq).unwrap(),
-            PolyBoltParsed::Event { warning: None, .. }
-        ));
-        assert!(matches!(
-            parse_polybolt_ws_text(f3, 20, &mut seq).unwrap(),
-            PolyBoltParsed::Event {
-                warning: Some(_),
-                ..
-            }
-        ));
-
-        let ws_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let ws_addr = ws_listener.local_addr().unwrap();
-        let srv = tokio::spawn(async move {
-            let (sock, _) = ws_listener.accept().await.unwrap();
-            let mut ws = accept_async(sock).await.unwrap();
-            let _ = ws.next().await; // auth
-            let _ = ws
-                .send(Message::Text(r#"{"op":"authed","rid":"a1"}"#.into()))
-                .await;
-            let _ = ws.next().await; // subscribe
-            let _ = ws
-                .close(Some(CloseFrame {
-                    code: CloseCode::Library(POLYBOLT_CLOSE_DRAINING),
-                    reason: "draining".into(),
-                }))
-                .await;
-            let (sock2, _) = ws_listener.accept().await.unwrap();
-            let mut ws2 = accept_async(sock2).await.unwrap();
-            let _ = ws2.next().await;
-            let _ = ws2
-                .send(Message::Text(r#"{"op":"authed","rid":"a1"}"#.into()))
-                .await;
-            tokio::time::sleep(Duration::from_secs(1)).await;
-        });
-
-        let cfg = PolyBoltWsConfig {
-            enabled: true,
-            ws_url: format!("ws://{ws_addr}"),
-            api_key: Some(SecretString::from("k")),
-            api_secret: Some(SecretString::from("s")),
-            api_passphrase: Some(SecretString::from("p")),
-            chainlink_api_key: Some(SecretString::from("clk")),
-            connect_timeout: Duration::from_secs(2),
-            stale_timeout: Duration::from_secs(5),
-            reconnect_backoff: Duration::from_millis(40),
-            drain_jitter_max: Duration::from_millis(20),
-        };
-        let (prod, _cons) = RingBuffer::new(16);
-        let (htx, mut hrx) = mpsc::channel(32);
-        let (ctx, crx) = mpsc::channel(4);
-        let handle = tokio::spawn(PolyBoltTwapWsActor::new(cfg).unwrap().run(prod, htx, crx));
-
-        let mut saw_4003 = false;
-        let deadline = Instant::now() + Duration::from_secs(2);
-        while Instant::now() < deadline {
-            if let Ok(Some(FeedHealthEvent::Disconnected { reason, .. })) =
-                tokio::time::timeout(Duration::from_millis(100), hrx.recv()).await
-                && reason.contains("4003")
-            {
-                saw_4003 = true;
-                break;
-            }
-        }
-        let _ = ctx.send(PolyBoltWsCommand::Shutdown).await;
-        let stats = handle.await.unwrap().unwrap();
-        srv.abort();
-        assert!(saw_4003);
-        assert!(stats.reconnects >= 1);
-    }
-
-    #[test]
-    fn numeric_polybolt_live_json_numbers_empty_snapshot_and_errors() {
-        let mut seq = PolyBoltSeqTracker::default();
-        // Live numeric JSON value + 18-decimal full_accuracy_value.
-        let live_num = r#"{"v":1,"channel":"price.crypto","seq":1,"ts":1788973001000,"payload":{"symbol":"btcusd","value":64126.0,"full_accuracy_value":"64126.123456789012345678","timestamp":1788973001000,"source":"chainlink"}}"#;
-        assert!(matches!(
-            parse_polybolt_ws_text(live_num, 100, &mut seq).unwrap(),
-            PolyBoltParsed::Event {
-                event: OracleTwapEvent::ChainlinkSpot {
-                    spot_e8: 6_412_612_345_678,
-                    ..
-                },
-                warning: None,
-            }
-        ));
-
-        // Empty snapshot `data: []` returns Control preserving any seq warning cleanly.
-        let empty_snap = r#"{"v":1,"channel":"price.crypto.twap","seq":2,"snapshot":true,"ts":1788973002000,"payload":{"symbol":"btcusd","data":[]}}"#;
-        assert!(matches!(
-            parse_polybolt_ws_text(empty_snap, 110, &mut seq).unwrap(),
-            PolyBoltParsed::Control { warning: None }
-        ));
-
-        // Numeric JSON in history snapshot array.
-        let hist_num = r#"{"v":1,"channel":"price.crypto.twap","seq":3,"snapshot":true,"ts":1788973003000,"payload":{"symbol":"btcusd","data":[{"timestamp":1788973003000,"value":64125.5}]}}"#;
-        assert!(matches!(
-            parse_polybolt_ws_text(hist_num, 120, &mut seq).unwrap(),
-            PolyBoltParsed::Event {
-                event: OracleTwapEvent::ChainlinkTwap {
-                    twap_e8: 6_412_550_000_000,
-                    ..
-                },
-                warning: None,
-            }
-        ));
-
-        // Error acknowledgement with code & status 4010.
-        let err_ack = r#"{"op":"error","code":"chainlink_key_required","status":4010,"channel":"price.crypto","rid":"s1"}"#;
-        assert!(matches!(
-            parse_polybolt_ws_text(err_ack, 130, &mut seq).unwrap(),
-            PolyBoltParsed::Error {
-                code: Some(ref c),
-                status: Some(4010),
-                ..
-            } if c == "chainlink_key_required"
-        ));
-
-        // Unknown channel emits explicit ParseWarning rather than silent discard.
-        let unknown = r#"{"channel":"price.unknown","seq":1,"ts":1788973004000,"payload":{"value":10.5,"timestamp":1788973004000}}"#;
-        assert!(matches!(
-            parse_polybolt_ws_text(unknown, 140, &mut seq).unwrap(),
-            PolyBoltParsed::Control { warning: Some(_) }
-        ));
-
-        // Omitted value + omitted data (unlike explicit `data: []`) must fail loudly rather than silent Control.
-        let missing_payload_vals = r#"{"channel":"price.crypto","seq":2,"ts":1788973005000,"payload":{"symbol":"btcusd"}}"#;
-        assert!(matches!(
-            parse_polybolt_ws_text(missing_payload_vals, 150, &mut seq),
-            Err(FeedError::WebSocket {
-                feed: "polybolt",
-                ..
-            })
-        ));
-    }
-
-    #[tokio::test]
-    async fn adversarial_polybolt_enabled_without_creds_fails_explicitly() {
-        let mut engine_cfg = EngineConfig::from_lookup(|_| Ok(None)).unwrap();
-        engine_cfg.polybolt_enabled = true;
-        let pb_cfg = PolyBoltWsConfig::from_engine_config(&engine_cfg);
-        assert!(!pb_cfg.can_connect());
-
-        let (prod, _cons) = RingBuffer::new(16);
-        let (htx, mut hrx) = mpsc::channel(8);
-        let (_ctx, crx) = mpsc::channel(4);
-        let res = PolyBoltTwapWsActor::new(pb_cfg)
-            .unwrap()
-            .run(prod, htx, crx)
-            .await;
-        assert!(matches!(
-            res,
-            Err(FeedError::WebSocket {
-                feed: "polybolt",
-                ..
-            })
-        ));
-        assert!(matches!(
-            hrx.try_recv(),
-            Ok(FeedHealthEvent::Disconnected {
-                feed: FeedId::PolyBolt,
-                ..
-            })
-        ));
-
-        // Server close 4001 must fail explicitly with Err(FeedError::WebSocket) instead of exiting Ok.
-        let ws_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let ws_addr = ws_listener.local_addr().unwrap();
-        let srv = tokio::spawn(async move {
-            let (sock, _) = ws_listener.accept().await.unwrap();
-            let mut ws = accept_async(sock).await.unwrap();
-            let _ = ws.next().await;
-            let _ = ws
-                .close(Some(CloseFrame {
-                    code: CloseCode::Library(POLYBOLT_CLOSE_AUTH_FAILED),
-                    reason: "auth failed".into(),
-                }))
-                .await;
-        });
-        let cfg_4001 = PolyBoltWsConfig {
-            enabled: true,
-            ws_url: format!("ws://{ws_addr}"),
-            api_key: Some(SecretString::from("k")),
-            api_secret: Some(SecretString::from("s")),
-            api_passphrase: Some(SecretString::from("p")),
-            chainlink_api_key: Some(SecretString::from("clk")),
-            connect_timeout: Duration::from_secs(2),
-            stale_timeout: Duration::from_secs(5),
-            reconnect_backoff: Duration::from_millis(20),
-            drain_jitter_max: Duration::from_millis(10),
-        };
-        let (prod2, _cons2) = RingBuffer::new(8);
-        let (htx2, _hrx2) = mpsc::channel(8);
-        let (_ctx2, crx2) = mpsc::channel(4);
-        let res2 = PolyBoltTwapWsActor::new(cfg_4001)
-            .unwrap()
-            .run(prod2, htx2, crx2)
-            .await;
-        srv.abort();
-        assert!(matches!(
-            res2,
-            Err(FeedError::WebSocket {
-                feed: "polybolt",
-                ..
-            })
-        ));
-    }
-
     #[test]
     fn adversarial_gamma_v1_v2_strict_and_clob_sweep_no_drop() {
         // Explicit "v2" missing positionIds must NOT fall back silently to clobTokenIds.
@@ -1078,70 +813,6 @@ mod tests {
         assert!(out.warnings.is_empty());
         assert!(!up.is_crossed());
         assert_eq!(up.best_bid().unwrap().price, MicroUsdc(520_000));
-    }
-
-    #[tokio::test]
-    async fn adversarial_polybolt_zero_price_and_error_status_4001() {
-        let mut seq = PolyBoltSeqTracker::default();
-        let zero_spot = r#"{"channel":"price.crypto","seq":1,"ts":1000,"payload":{"value":"0"}}"#;
-        assert!(matches!(
-            parse_polybolt_ws_text(zero_spot, 10, &mut seq),
-            Err(FeedError::WebSocket {
-                feed: "polybolt",
-                ..
-            })
-        ));
-        let zero_twap =
-            r#"{"channel":"price.crypto.twap","seq":1,"ts":1000,"payload":{"value":0}}"#;
-        assert!(matches!(
-            parse_polybolt_ws_text(zero_twap, 20, &mut seq),
-            Err(FeedError::WebSocket {
-                feed: "polybolt",
-                ..
-            })
-        ));
-
-        let ws_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let ws_addr = ws_listener.local_addr().unwrap();
-        let srv = tokio::spawn(async move {
-            let (sock, _) = ws_listener.accept().await.unwrap();
-            let mut ws = accept_async(sock).await.unwrap();
-            let _ = ws.next().await; // auth
-            let _ = ws
-                .send(Message::Text(
-                    r#"{"op":"error","status":4001,"code":"auth_failed"}"#.into(),
-                ))
-                .await;
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        });
-
-        let cfg = PolyBoltWsConfig {
-            enabled: true,
-            ws_url: format!("ws://{ws_addr}"),
-            api_key: Some(SecretString::from("k")),
-            api_secret: Some(SecretString::from("s")),
-            api_passphrase: Some(SecretString::from("p")),
-            chainlink_api_key: Some(SecretString::from("clk")),
-            connect_timeout: Duration::from_secs(2),
-            stale_timeout: Duration::from_secs(5),
-            reconnect_backoff: Duration::from_millis(20),
-            drain_jitter_max: Duration::from_millis(10),
-        };
-        let (prod, _cons) = RingBuffer::new(8);
-        let (htx, _hrx) = mpsc::channel(8);
-        let (_ctx, crx) = mpsc::channel(4);
-        let res = PolyBoltTwapWsActor::new(cfg)
-            .unwrap()
-            .run(prod, htx, crx)
-            .await;
-        srv.abort();
-        assert!(matches!(
-            res,
-            Err(FeedError::WebSocket {
-                feed: "polybolt",
-                ..
-            })
-        ));
     }
 
     #[tokio::test]

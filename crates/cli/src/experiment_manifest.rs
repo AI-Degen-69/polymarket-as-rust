@@ -52,7 +52,6 @@ struct StrategyConfigFingerprint {
     entry_open_delay_secs: u64,
     entry_cutoff_secs: Option<u64>,
     clock_drift_max_ms: i64,
-    polybolt_enabled: bool,
 }
 
 impl StrategyConfigFingerprint {
@@ -85,7 +84,6 @@ impl StrategyConfigFingerprint {
             entry_open_delay_secs: cfg.entry_open_delay_secs,
             entry_cutoff_secs: cfg.entry_cutoff_secs,
             clock_drift_max_ms: cfg.clock_drift_max_ms,
-            polybolt_enabled: cfg.polybolt_enabled,
         }
     }
 }
@@ -1099,7 +1097,6 @@ mod tests {
         cfg.credentials.clob_api_secret = Some(SecretString::from("SECRET_CLOB_API_SECRET"));
         cfg.credentials.clob_api_passphrase = Some(SecretString::from("SECRET_CLOB_PASSPHRASE"));
         cfg.credentials.relayer_api_key = Some(SecretString::from("SECRET_RELAYER_KEY"));
-        cfg.credentials.chainlink_api_key = Some(SecretString::from("SECRET_CHAINLINK_KEY"));
 
         let args = sample_args(PathBuf::from("secret_check.jsonl"), None);
         let ctx = ManifestBuildContext {
@@ -1120,7 +1117,6 @@ mod tests {
             "SECRET_CLOB_API_SECRET",
             "SECRET_CLOB_PASSPHRASE",
             "SECRET_RELAYER_KEY",
-            "SECRET_CHAINLINK_KEY",
             "0xDEAD_PROXY_ADDRESS",
             "0xDEAD_SIGNER_ADDRESS",
             "0xDEAD_RELAYER_ADDRESS",

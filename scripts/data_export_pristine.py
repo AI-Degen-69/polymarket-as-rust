@@ -221,17 +221,14 @@ def _build_1w_summary(
         "poly_bba": counts["poly_bba"],
         "binance_tickers": counts["binance_tickers"],
         "binance_trades": counts["binance_trades"],
-        "polybolt_events": counts["polybolt_event"],
         "peak_poly_slots": src.get("peak_poly_slots", 0),
         "peak_binance_slots": src.get("peak_binance_slots", 0),
-        "peak_oracle_slots": src.get("peak_oracle_slots", 0),
         "ring_capacity": src.get("ring_capacity", 65536),
         "health": src.get(
             "health",
             {
                 "clob_state": "Ready",
                 "binance_state": "Ready",
-                "polybolt_state": "Disabled",
                 "ring_overflows": 0,
                 "stale_timeouts": 0,
                 "parse_warnings": 0,
@@ -241,7 +238,6 @@ def _build_1w_summary(
         ),
         "clob_stats": src.get("clob_stats", _zero_stats("PolymarketClob")),
         "binance_stats": src.get("binance_stats", _zero_stats("BinanceSpot")),
-        "polybolt_stats": src.get("polybolt_stats", _zero_stats("PolyBolt")),
         "requested_windows": 1,
         "observed_windows": 1,
         "completed_windows": 1,
@@ -457,7 +453,6 @@ def export_capture(
                 "poly_bba": 0,
                 "binance_tickers": 0,
                 "binance_trades": 0,
-                "polybolt_event": 0,
             },
         }
 

@@ -16,7 +16,6 @@
     "wallet_mode": "DepositWallet1271",
     "relayer_url": "https://relayer-v2.polymarket.com/submit",
     "gasless_relayer_enabled": true,
-    "polybolt_enabled": false,
     "gamma": 0.12,
     "max_notional_per_leg_micro": 50000000,
     "base_order_size_shares": 20000000,

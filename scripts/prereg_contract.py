@@ -18,8 +18,8 @@ from typing import Mapping, Sequence
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DOCS_EXPERIMENTS = REPO_ROOT / "docs" / "experiments"
 
-_SELECTED_SURVIVOR_ARM = re.compile(r"Selected Survivor \(`([A-Za-z0-9_.-]+)`\)")
 _FLAG_CHUNK = re.compile(r"`(--[^`]*)`")
+
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,6 @@ class PreregCopy:
 
 
 COPIES: tuple[PreregCopy, ...] = (
-    PreregCopy("track1-dec07-oos-prereg.md", "Selected Survivor"),
     PreregCopy("dust-tolerance-and-leg1-cap-ablation.md", "**Baseline:**", "arm0_control"),
     PreregCopy("dust-tolerance-and-leg1-cap-ablation.md", "Extra CLI Flags", "arm0_control"),
     PreregCopy("leg1-constant-notional-sizing-prereg.md", "**Baseline:**", "arm0_control"),
@@ -90,19 +89,10 @@ def audit_copy(
     problems: list[str] = []
     arm = copy.arm
     if arm is None:
-        match = _SELECTED_SURVIVOR_ARM.search(line)
-        if match is None:
-            return [f"no arm name in {copy.marker!r} line of {copy.document}: {line!r}"]
-        arm = match.group(1)
-        if arm not in arms:
-            return [f"{copy.document} names unknown arm {arm!r}"]
-        expected = tuple(arms[arm])
-        if expected != tuple(control_flags):
-            problems.append(f"ARMS[{arm!r}] no longer equals CONTROL_FLAGS")
-    else:
-        expected = tuple(control_flags) + copy.extras
-        if arm in arms and tuple(arms[arm]) != expected:
-            problems.append(f"ARMS[{arm!r}] no longer equals CONTROL_FLAGS + {copy.extras}")
+        return [f"missing arm name in {copy.marker!r} entry for {copy.document}"]
+    expected = tuple(control_flags) + copy.extras
+    if arm in arms and tuple(arms[arm]) != expected:
+        problems.append(f"ARMS[{arm!r}] no longer equals CONTROL_FLAGS + {copy.extras}")
 
     tokens = flag_tokens(line)
     try:

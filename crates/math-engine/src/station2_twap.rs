@@ -131,7 +131,7 @@ pub struct LeadLagSignal {
 pub struct Station2Output {
     /// Exact trailing 60-second ZOH time-weighted BTC average price in USD.
     pub twap_60s_usd: Option<f64>,
-    /// Terminal `[T-60s, T]` Chainlink settlement lock-in TWAP estimate when active.
+    /// Terminal `[T-60s, T]` settlement lock-in TWAP estimate when active.
     pub terminal_twap_usd: Option<f64>,
     /// `true` when `now_ms >= expiry_ms - window_ms`.
     pub terminal_window_active: bool,

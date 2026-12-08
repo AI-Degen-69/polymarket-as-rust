@@ -1,9 +1,7 @@
 use serde::{Deserialize, Serialize, Serializer};
 
 use crate::error::MathError;
-use crate::money::{
-    FeeSchedule, FinitePosF64, MicroUsdc, ONE_DOLLAR_MICRO, SharesMicro, TickPrecision,
-};
+use crate::money::{FeeSchedule, MicroUsdc, ONE_DOLLAR_MICRO, SharesMicro, TickPrecision};
 
 /// Interned outcome identifier eliminating 77-digit token ID strings from the hot path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -124,8 +122,6 @@ pub struct MarketDescriptor {
     pub start_ts_ms: u64,
     /// Epoch expiry timestamp in Unix milliseconds.
     pub expiry_ts_ms: u64,
-    /// Inception Chainlink TWAP strike price in USD if available.
-    pub strike_price_usd: Option<FinitePosF64>,
 }
 
 impl MarketDescriptor {

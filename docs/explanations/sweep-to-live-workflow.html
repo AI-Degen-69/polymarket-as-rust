@@ -503,9 +503,9 @@
         <div class="sub"><span class="num">+$86.38</span> ב-<span class="num">40ms</span></div>
       </div>
       <div class="stat-chip">
-        <div class="lbl">איפה Track 1 נמצא היום</div>
-        <b class="warn">שלב 6: <code>Dec 07+</code> OOS</b>
-        <div class="sub">נדרשים <span class="num">&gt;= 300w</span> ב-<span class="num">&gt;= 3</span> ימים חדשים</div>
+        <div class="lbl">איפה התהליך נמצא היום</div>
+        <b class="warn">שלב 6: <code>Stage 2</code> OOS</b>
+        <div class="sub">מאגר נקי של <span class="num">553w</span> ב-<span class="num">7</span> ימי UTC</div>
       </div>
     </div>
   </header>
@@ -691,7 +691,7 @@
         <div class="z-rule">מאגר הטורניר לשלבים 1–3 ולבדיקת <code>Twin 2</code> בשלב 5. מחולק ל-<code>primary</code> (<span class="num">300w</span>) ו-<code>holdback</code> (<span class="num">469w</span>) ללא חפיפה.</div>
       </div>
       <div class="zone z-oos">
-        <h4><code>Dec 07+</code> OOS נקי (שלב 6)</h4>
+        <h4><code>Stage 2</code> OOS נקי (שלב 6)</h4>
         <div class="z-meta">נדרש: <span class="num">&gt;= 300w</span> · <span class="num">&gt;= 3</span> ימי UTC</div>
         <div class="z-rule">המבחן הפתוח הבא. מריצים עליו <strong>פעם אחת</strong> את המועמד הקפוא, בלי שום שינוי פרמטרים.</div>
       </div>
@@ -751,9 +751,9 @@
         </tr>
         <tr>
           <td><strong>6. OOS חתום מראש</strong></td>
-          <td>הרצה חד-פעמית על <span class="num">&gt;= 300w</span> ב-<span class="num">Dec 07+</span></td>
-          <td>רשום ב-<code>track1-dec07-oos-prereg.md</code></td>
-          <td><span class="warn">השלב הנוכחי של Track 1</span></td>
+          <td>הרצה חד-פעמית על <span class="num">&gt;= 300w</span> ב-<span class="num">Stage 2</span></td>
+          <td>חלונות נקיים ב-<code>stage1-unseen-553w.txt</code></td>
+          <td><span class="warn">שלב אימות OOS</span></td>
         </tr>
         <tr>
           <td><strong>7–8. Live Tier 2 &amp; 3</strong></td>
@@ -854,7 +854,7 @@
       pillCls: "pill-now",
       cardCls: "is-current",
       title: "OOS חתום מראש",
-      short: "Protocol stage 2 (Dec 07+)",
+      short: "Protocol stage 2 (Clean OOS)",
       goal: "הרצה חד-פעמית על דאטה חדש שלא נגעו בו מעולם, לפי חוזה שנחתם לפני ההקלטה.",
       commands: "python scripts/exp_paired_replay.py paired-replay --experiment-id <id> --capture <path> --stream-output; python scripts/exp_window_verdict.py --windows <n> --campaign-dir <dir>",
       dataset: ">= 300w נקיים וחדשים על >= 3 ימי UTC חדשים.",

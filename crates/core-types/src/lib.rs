@@ -228,7 +228,6 @@ mod tests {
         assert_eq!(cfg.variance_mode, VarianceMode::BinaryCara);
         assert_eq!(cfg.kappa_mode, KappaMode::TradeNormalizedDepth);
         assert_eq!(cfg.sg_mode, SgMode::Causal);
-        assert!(!cfg.polybolt_enabled);
         assert!(cfg.include_variance_spread);
         assert!(!cfg.enforce_fee_floor);
         assert_eq!(cfg.gamma, 0.12);
@@ -310,7 +309,6 @@ mod tests {
         map.insert("CLOB_API_SECRET", "SECRET_HMAC_SENTINEL");
         map.insert("CLOB_API_PASSPHRASE", "SECRET_PASS_SENTINEL");
         map.insert("RELAYER_API_KEY", "SECRET_RELAYER_SENTINEL");
-        map.insert("CHAINLINK_API_KEY", "SECRET_CHAINLINK_SENTINEL");
 
         let cfg = EngineConfig::from_lookup(lookup_map(&map)).unwrap();
         let dbg = format!("{cfg:?}");
@@ -322,7 +320,6 @@ mod tests {
             "SECRET_HMAC_SENTINEL",
             "SECRET_PASS_SENTINEL",
             "SECRET_RELAYER_SENTINEL",
-            "SECRET_CHAINLINK_SENTINEL",
         ] {
             assert!(!dbg.contains(sentinel), "Debug leaked {sentinel}");
             assert!(!json.contains(sentinel), "JSON leaked {sentinel}");
@@ -467,7 +464,6 @@ mod tests {
             fee_schedule: FeeSchedule::btc_5m_default(),
             start_ts_ms: 1_700_000_000_000,
             expiry_ts_ms: 1_700_000_300_000,
-            strike_price_usd: Some(FinitePosF64::try_new(95_000.0).unwrap()),
         };
         assert!(valid.validate().is_ok());
 
@@ -514,18 +510,6 @@ mod tests {
         bad_paper.insert("EXECUTION_MODE", "paper");
         bad_paper.insert("DRY_RUN", "false");
         assert!(EngineConfig::from_lookup(lookup_map(&bad_paper)).is_err());
-
-        let mut polybolt = HashMap::new();
-        polybolt.insert("POLYBOLT_ENABLED", "true");
-        assert!(EngineConfig::from_lookup(lookup_map(&polybolt)).is_err());
-
-        polybolt.insert("CHAINLINK_API_KEY", "SECRET_CHAINLINK_SENTINEL");
-        assert!(EngineConfig::from_lookup(lookup_map(&polybolt)).is_err());
-
-        polybolt.insert("CLOB_API_KEY", "SECRET_API_KEY_SENTINEL");
-        polybolt.insert("CLOB_API_SECRET", "SECRET_HMAC_SENTINEL");
-        polybolt.insert("CLOB_API_PASSPHRASE", "SECRET_PASS_SENTINEL");
-        assert!(EngineConfig::from_lookup(lookup_map(&polybolt)).is_ok());
 
         let mut zero_addr = HashMap::new();
         zero_addr.insert(
