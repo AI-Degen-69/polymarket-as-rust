@@ -500,7 +500,7 @@
       <div class="stat-chip">
         <div class="lbl">סיכום Stage 1 שהושלם</div>
         <b class="up"><code>42</code> סריקות · <code>421</code> קונפיגים</b>
-        <div class="sub"><code>S2-01..S2-05</code> (<span class="num">48</span> הרצות) עולים ל-Stage 2</div>
+        <div class="sub"><code>S2-01..S2-05</code> (<span class="num">47</span> הרצות) עולים ל-Stage 2</div>
       </div>
       <div class="stat-chip">
         <div class="lbl">איפה התהליך נמצא היום</div>
@@ -727,13 +727,13 @@
         </tr>
         <tr>
           <td><strong>2. אימות <span class="num">553w</span> Holdback (<span class="num">0%</span> חפיפה)</strong></td>
-          <td>הרצת <span class="num">5</span> בלוקים מקודמים (<code>S2-01..S2-05</code>, <span class="num">48</span> הרצות) דרך <code>-InputPath</code></td>
-          <td><code>docs/stage2-plan.md</code> · תור <code>Tier A</code> (<span class="num">15</span>) + <code>Tier B</code> (<span class="num">33</span>)</td>
+          <td>הרצת <span class="num">47</span> הרצות (<code>17</code> Tier A + <code>2</code> Diag + <code>28</code> Tier B) בהרצה פנימית <code>&amp; ./scripts/sweep-params.ps1 -InputPath $stage2Files</code></td>
+          <td><code>docs/stage2-plan.md</code> · מסלול <code>Track A</code> (Canary) + <code>Track B</code> (Kelly)</td>
           <td><span class="warn">שלב נוכחי — מוכן להרצה</span></td>
         </tr>
         <tr>
           <td><strong>3. אישור כרונולוגי מלא (<span class="num">903w</span>)</strong></td>
-          <td>איחוד <span class="num">11</span> ימי UTC רצופים: <code>MaxDD</code>, <code>70/30</code>, <code>score_sweep.py</code></td>
+          <td>איחוד <span class="num">11</span> ימי UTC רצופים (<span class="num">0</span> חלונות OOS חדשים): <code>MaxDD</code>, <code>70/30</code>, <code>score_sweep.py</code></td>
           <td>מצמצם ל-<span class="num">1–2</span> מועמדים מובילים (Kelly + Non-Kelly)</td>
           <td><span class="purp">תוכנית על — אחרי Stage 2</span></td>
         </tr>
@@ -756,8 +756,8 @@
           <td><span class="purp">ממתין לדאטה חדש</span></td>
         </tr>
         <tr>
-          <td><strong>7–8. Live Tier 2 &amp; Canary Live</strong></td>
-          <td><code>live paper + dry-run</code>, מיזוג Relayer חתום, אישור מפעיל -> <code>canary-live</code></td>
+          <td><strong>7–8a/8b. Live Tier 2, Fill Audit &amp; Canary</strong></td>
+          <td><code>live paper + dry-run</code>, ביקורת <code>fill_ratio</code>, Relayer חתום -> <code>8a</code> (<code>&lt;= $25</code> Track A) -> <code>8b</code> (Track B Kelly)</td>
           <td>נעול בקוד ב-<code>exec_cmd.rs</code>; תקרת <span class="num">&lt;= $25</span></td>
           <td><span class="dn">חסום בקוד</span></td>
         </tr>
@@ -803,8 +803,8 @@
       cardCls: "is-current",
       title: "אימות 553w Holdback",
       short: "553w נקיים · 0% חפיפה",
-      goal: "מריצים את 48 הרצות S2-01..S2-05 (Tier A + Tier B) על החלונות ש-Stage 1 לא ראה ומסננים ל-2–5 פיינליסטים.",
-      commands: "pwsh -File scripts/sweep-params.ps1 -InputPath $stage2Files -QueueDecay conservative -Workers 12 -SkipBuild",
+      goal: "מריצים 47 הרצות (17 Tier A + 2 Diag + 28 Tier B) על החלונות ש-Stage 1 לא ראה ומסננים ל-2–5 פיינליסטים.",
+      commands: "& ./scripts/sweep-params.ps1 -InputPath $stage2Files -QueueDecay conservative -Workers 12 -SkipBuild",
       dataset: "553w ב-docs/stage1-unseen-553w.txt (7 ימי UTC: Nov 28–Dec 02, Dec 07–08). אסור להשתמש ב--SampleSplit holdback (דולף 233w).",
       gate: "G1–G6 פעילים (ללא -DeferOrderGates). נדרש יתרון מהותי מול DEFAULTS, עמידה ב-G5/ROMAD ויציבות על פני ימי UTC.",
       history: "מוגדר במלואו ב-docs/stage2-plan.md."
@@ -816,8 +816,8 @@
       cardCls: "is-new",
       title: "אישור 903w כרונולוגי",
       short: "MaxDD + 70/30 + score_sweep",
-      goal: "מאחדים את כל 903 החלונות ברצף כרונולוגי שלם (11 ימי UTC) לבחירת 1–2 מועמדים במרכז הפלטו.",
-      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -Workers 12; python scripts/score_sweep.py <sweep_dir>",
+      goal: "מאחדים את כל 903 החלונות ברצף כרונולוגי שלם (0 חלונות OOS חדשים) לבחירת 1 מועמד Track A + 1 מועמד Track B.",
+      commands: "& ./scripts/sweep-params.ps1 -AllCaptures -Workers 12; python scripts/score_sweep.py <sweep_dir>",
       dataset: "כלל 903 החלונות ב-data/pristine/ בסדר כרונולוגי מלא.",
       gate: "G1–G6 מלאים, MaxDD <= 25%, 70/30 Retention >= 50%, CI95 יומי ומרכז פלטו.",
       history: "יחודד מיד עם סיום Stage 2."
@@ -867,11 +867,11 @@
       pillCls: "pill-wait",
       cardCls: "is-wait",
       title: "Live-readiness tier 2",
-      short: "Live Paper + Dry-Run + Relayer",
-      goal: "אימות WebSocket, חתימות EIP-712, L2 HMAC והחלפת calldataPreview ב-Relayer למיזוג חתום מלא.",
+      short: "Live Paper + Fill Audit + Relayer",
+      goal: "אימות WebSocket, חתימות EIP-712, ביקורת fill_ratio מול סימולציה והחלפת calldataPreview ב-Relayer למיזוג חתום מלא.",
       commands: "poly-as lifecycle --source live; poly-as exec --mode dry-run",
       dataset: "פיד חי בזמן אמת.",
-      gate: "לייטנסי מדיד <= 100ms ל-CLOB, 0 כשלי חתימה או התאמה, מיזוג Relayer חתום מאומת.",
+      gate: "לייטנסי מדיד <= 100ms ל-CLOB, 0 כשלי חתימה/התאמה, תאימות fill_ratio ומיזוג Relayer חתום.",
       history: "תנאי הנדסי מחייב לפני פתיחת Canary Live."
     },
     {
@@ -879,13 +879,13 @@
       badge: "חסום בקוד",
       pillCls: "pill-lock",
       cardCls: "is-locked",
-      title: "אישור + Canary Live",
-      short: "Live-readiness tier 3 (<= $25)",
-      goal: "סנכרון DEFAULTS.json לכל הצרכנים, אישור מפעיל מפורש, פתיחת הנעילה בקוד והפעלה בתקרת <= $25.",
+      title: "8a Canary & 8b Kelly",
+      short: "8a <= $25 (Track A) -> 8b Scale",
+      goal: "סנכרון DEFAULTS.json, אישור מפעיל, הרצת 8a ב-Track A (<= $25), ורק אחרי הצלחתו פתיחת 8b (Track B Kelly >= $500).",
       commands: "poly-as exec --mode canary-live (דורש שחרור נעילה ב-crates/cli/src/exec_cmd.rs)",
       dataset: "שוק Polymarket אמיתי.",
-      gate: "עמידה מלאה בשלבים 6–7 + אישור אנושי מפורש.",
-      history: "נעול בקוד ב-exec_cmd.rs."
+      gate: "עמידה מלאה בשלבים 6–7 + אישור אנושי מפורש (8b מותנה בהצלחת 8a).",
+      history: "נעול בקוד ב-exec_cmd.rs (תקרת <= $25 מונעת Kelly בשלב 8a)."
     }
   ];
 
