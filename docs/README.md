@@ -54,7 +54,7 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 - [explanations/phase-3-paper-sim.html](explanations/phase-3-paper-sim.html) — FIFO paper simulation and accounting.
 - [explanations/verification-and-survival-gates.html](explanations/verification-and-survival-gates.html) — how strategy verification and the survival gates work.
 - [explanations/risk-lifecycle-refactor.html](explanations/risk-lifecycle-refactor.html) — what splitting `RiskActor::step` into stages changed, and what the actor-level equivalence driver proves.
-- [explanations/stage1-dashboard/index.html](explanations/stage1-dashboard/index.html) — Stage 1 Split A sweep results: per-config Net0/w, ROI, max drawdown and ROMAD.
+- [explanations/stage1-dashboard/index.html](explanations/stage1-dashboard/index.html) — Stage 1 Split A sweep results: per-config Net0/w, ROI, max drawdown and ROMAD. Rebuild steps: [README.md](explanations/stage1-dashboard/README.md).
 - [pr-presentations/5-presentation-risk-and-300s-lifecycle.html](pr-presentations/5-presentation-risk-and-300s-lifecycle.html) — visual showcase for the risk and 300s lifecycle work.
 - [pr-presentations/16-presentation-offline-replay-and-sweep.html](pr-presentations/16-presentation-offline-replay-and-sweep.html) — visual showcase for offline replay and sweeping.
 - [pr-presentations/58-presentation-winner-config.html](pr-presentations/58-presentation-winner-config.html) — interactive explainer of the promoted `$0.65` / `120s` configuration.
