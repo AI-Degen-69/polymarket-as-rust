@@ -24,7 +24,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 ### Current main
 
-- **[Verified Fact] HEAD:** `origin/main` is `af85564`, the merge commit of PR #186. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. The primary checkout matches it at `af85564`, with no untracked files. The 2026-12-04 closeout committed the Nov forensic audit explainer and the paper-fill preview captures, and excluded the local `temp/` scratch directory and the `topology-snapshot.*` diagnostics.
+- **[Verified Fact] HEAD:** `origin/main` is `ff94895`, the merge commit of PR #192. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. The primary checkout matched it at `ff94895`, with no untracked files. The 2026-12-04 closeout committed the Nov forensic audit explainer and the paper-fill preview captures, and excluded the local `temp/` scratch directory and the `topology-snapshot.*` diagnostics.
 - **[Verified Fact] Merges after PR #160 touch documentation and replay tooling only.** No engine behaviour changed:
   - **#168:** Counted pristine windows and dropped markout from the filter ladder.
   - **#169:** Defined research track 1 in [GLOSSARY.md](GLOSSARY.md).
@@ -33,6 +33,13 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - **#175:** Fixed `-IncludeForwardCampaign` in [scripts/sweep-params.ps1](scripts/sweep-params.ps1).
   - **#176:** Added [docs/arm-lineage.md](docs/arm-lineage.md).
   - **#186:** Made [scripts/score_sweep.py](scripts/score_sweep.py) tie sub-metrics whose spread is noise, and recorded the corrected `769`-window table.
+- **[Verified Fact] Merges #187–#192 after the `af85564` verification point.** Titles read from GitHub. The engine-side changes in #189–#191 were not re-audited here.
+  - **#187:** Moved this verification point to `af85564`.
+  - **#188:** Indexed the sweep parameter surface.
+  - **#189:** Auto-cleaned raw captures after a verified pristine export.
+  - **#190:** Added the disjoint Split A/B tournament, deferred order gates, and fresh-slate behavior axes.
+  - **#191:** Added opt-in Kelly Criterion bankroll sizing with sweep integration.
+  - **#192:** Added the [Stage 1 Split A dashboard](docs/explanations/stage1-dashboard/index.html) with per-config max drawdown and ROMAD, and indexed it in [docs/README.md](docs/README.md). The page rebuilds from [drawdown.py](docs/explanations/stage1-dashboard/drawdown.py) and [build_data.py](docs/explanations/stage1-dashboard/build_data.py). Its `data.json` and `drawdown.json` are derived and git-ignored, so the embedded `index.html` is the permanent record.
 - **[Verified Fact] PRs merged after #82:**
   - **#83:** Added this project-state entry point, separating verified repository facts from dated operations.
   - **#84:** Set live terminal output as the default for lengthy replays and tests.
