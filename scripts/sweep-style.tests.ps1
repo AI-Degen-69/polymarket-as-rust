@@ -361,10 +361,12 @@ try {
         if (Test-Path -LiteralPath $tmpOutParent) { Remove-Item -LiteralPath $tmpOutParent -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
-    # --- Frozen forward-campaign exclusion in Get-FrozenForwardPristineFilenames ---
+    # --- Pending-evaluation exclusion in Get-PendingEvaluationPristineFilenames ---
+    # A released forward campaign must stay usable. Only an origin whose verdict is
+    # still unread is excluded.
     $fnAst = [System.Management.Automation.Language.Parser]::ParseInput($scriptText, [ref]$null, [ref]$null)
-    $fnDef = $fnAst.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq "Get-FrozenForwardPristineFilenames" }, $true)
-    Assert-True ($null -ne $fnDef) "Get-FrozenForwardPristineFilenames helper exists in sweep-params.ps1"
+    $fnDef = $fnAst.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq "Get-PendingEvaluationPristineFilenames" }, $true)
+    Assert-True ($null -ne $fnDef) "Get-PendingEvaluationPristineFilenames helper exists in sweep-params.ps1"
     if ($null -ne $fnDef) {
         Invoke-Expression $fnDef.Extent.Text
         $tmpPristine = Join-Path ([System.IO.Path]::GetTempPath()) ("poly_as_frozen_test_" + [Guid]::NewGuid().ToString("N"))
@@ -374,25 +376,27 @@ try {
                 schema_version = 1
                 windows_by_slug = @{
                     "s-fwd" = @{ filename = "2026-12-01_s-fwd_1w.jsonl"; source_origin = "forward-campaign-fwd-20261128-cand_b_v1" }
+                    "s-oos" = @{ filename = "2026-12-07_s-oos_1w.jsonl"; source_origin = "track1-dec07-oos" }
                     "s-dev" = @{ filename = "2026-11-22_s-dev_1w.jsonl"; source_origin = "dev-21-captures" }
                     "s-raw" = @{ filename = "2026-12-03_s-raw_1w.jsonl"; source_origin = "live-record-raw" }
                 }
             }
             $manifestObj | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $tmpPristine "manifest.json") -Encoding utf8
-            $frozenSet = Get-FrozenForwardPristineFilenames -PristineDir $tmpPristine
-            Assert-True ($frozenSet.Contains("2026-12-01_s-fwd_1w.jsonl")) "Get-FrozenForwardPristineFilenames excludes forward-campaign origin"
-            Assert-True (-not $frozenSet.Contains("2026-11-22_s-dev_1w.jsonl")) "Get-FrozenForwardPristineFilenames keeps dev origin"
-            Assert-True (-not $frozenSet.Contains("2026-12-03_s-raw_1w.jsonl")) "Get-FrozenForwardPristineFilenames keeps live-record-raw origin"
+            $frozenSet = Get-PendingEvaluationPristineFilenames -PristineDir $tmpPristine
+            Assert-True (-not $frozenSet.Contains("2026-12-01_s-fwd_1w.jsonl")) "released forward-campaign origin stays usable"
+            Assert-True ($frozenSet.Contains("2026-12-07_s-oos_1w.jsonl")) "pending-evaluation origin is excluded"
+            Assert-True (-not $frozenSet.Contains("2026-11-22_s-dev_1w.jsonl")) "Get-PendingEvaluationPristineFilenames keeps dev origin"
+            Assert-True (-not $frozenSet.Contains("2026-12-03_s-raw_1w.jsonl")) "Get-PendingEvaluationPristineFilenames keeps live-record-raw origin"
         } finally {
             if (Test-Path -LiteralPath $tmpPristine) { Remove-Item -LiteralPath $tmpPristine -Recurse -Force -ErrorAction SilentlyContinue }
         }
     }
 
-    # --- -IncludeForwardCampaign must assign the frozen set directly ---
+    # --- -IncludePendingEvaluation must assign the frozen set directly ---
     # An if-expression that yields an empty collection unrolls to $null in PowerShell,
     # so .Contains() threw before any replay started (fixed 2026-12-06).
-    Assert-True (-not ($scriptText -match '\$frozenForwardFiles\s*=\s*if\s*\(')) '$frozenForwardFiles is never assigned from an if-expression'
-    Assert-True ($scriptText -match 'if \(\$IncludeForwardCampaign\)\s*\{\s*\$frozenForwardFiles\s*=') '$IncludeForwardCampaign assigns the frozen set directly'
+    Assert-True (-not ($scriptText -match '\$pendingFiles\s*=\s*if\s*\(')) '$pendingFiles is never assigned from an if-expression'
+    Assert-True ($scriptText -match 'if \(\$IncludePendingEvaluation\)\s*\{\s*\$pendingFiles\s*=') '$IncludePendingEvaluation assigns the frozen set directly'
 
     # --- Kelly bankroll helpers ------------------------------------------
     $bkOff = Resolve-BankrollSpec -Raw "off"

@@ -261,9 +261,14 @@ The campaign report and paired verification manifests remain in the forward work
 | #22 | Sealed Holdout seed | None until formal unlock |
 | #23 | Excluded incomplete capture | Excluded from Holdout and clean OOS gates |
 | #24–#26 | Sealed Holdout candidates | None until formal unlock |
-| `fwd-20261128-cand_b_v1` | Prospective Forward Testing | Frozen paired replay only |
+| `fwd-20261128-cand_b_v1` | Closed forward test (`UNDETERMINED`, verdict read `2026-12-02` on `512w`) | Replay and parameter work permitted. Its windows are not fresh evidence for any config. |
+| `track1-dec07-oos` | Pending pre-registered OOS (`95w`, no verdict) | Excluded from sweep auto-discovery. Do not tune on it. |
 
-**[Audit Snapshot]** No sealed Holdout files were opened, hashed, or replayed for this update. Formal Holdout manifest and inspection-ledger artifacts remain a prerequisite to any unlock. Sealed Holdout captures (`#22`, `#24–#26`) are isolated in `data/holdout-sealed/`. All `769` gate-verified 300s windows live flat in `data/pristine/` (`manifest.json`, updated `2026-12-06T11:51:30Z`), verified by `scripts/data_guard.py --verify-pristine`. They span `9` UTC dates, `2026-11-28` to `2026-12-06`. Origins: `513` `forward-campaign-fwd-20261128-cand_b_v1`, `115` `fwd-cand-b-060-20261206`, `85` `live-record-raw`, `46` `live-workload-20261203`, and `10` `salvage-inprogress-20261205`.
+**[Audit Snapshot]** No sealed Holdout files were opened, hashed, or replayed for this update. Formal Holdout manifest and inspection-ledger artifacts remain a prerequisite to any unlock. Sealed Holdout captures (`#22`, `#24–#26`) are isolated in `data/holdout-sealed/`. All `903` gate-verified 300s windows live flat in `data/pristine/` (`manifest.json`), verified by `scripts/data_guard.py --verify-pristine`. They span `11` UTC dates, `2026-11-28` to `2026-12-08`. Origins: `513` `forward-campaign-fwd-20261128-cand_b_v1`, `124` `live-record-raw`, `115` `fwd-cand-b-060-20261206`, `95` `track1-dec07-oos`, `46` `live-workload-20261203`, and `10` `salvage-inprogress-20261205`. Sealed Holdout holds a further `60` windows (`2026-11-26`).
+
+**[Verified Fact — 2026-12-08]** The sweep now excludes only origins whose pre-registered verdict is unread (`Get-PendingEvaluationPristineFilenames`). The eligible pool is `808` windows. Stage 1 Split A replayed `300` of them (`Dec 03–07`), so `589` windows were never replayed. `589` clears the Filter 4 floor of `400`. The origin mix of that `300`: `97` `fwd-cand-b-060-20261206`, `81` `track1-dec07-oos`, `78` `live-record-raw`, `36` `live-workload-20261203`, `8` `salvage-inprogress-20261205`.
+
+**[Verified Fact — 2026-12-08]** Split A replayed `81` of the `95` windows in `track1-dec07-oos`, which is `85%` of the pending `Dec 07+` OOS. That OOS set can no longer be described as untouched. Whether to void it, keep the `14` unused windows, or pre-register a fresh OOS is an open owner decision.
 
 ## 6. Outstanding Engineering Work
 
