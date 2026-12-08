@@ -484,7 +484,7 @@
     <h1>מ-<code>sweep-params.ps1</code> (Split A/B מרובד) עד <code>canary-live</code></h1>
     <div class="one-liner">
       <strong>הרעיון במשפט אחד:</strong>
-      טורניר הפרמטרים מסנן מהר על <span class="num">300w</span> מרובדים עם שערים תלויי-סדר מושהים (שלב 1), מאמת על <span class="num">469w</span> נפרדים לגמרי (שלב 2), ונועל כרונולוגיה מלאה על <span class="num">769w</span> (שלב 3) לפני שלבי המחקר, הלייטנסי וה-OOS.
+      טורניר הפרמטרים סינן <span class="num">421</span> קונפיגים על איחוד של <span class="num">350w</span> (שלב 1), מאמת כעת את הפיינליסטים על <span class="num">553w</span> נקיים לחלוטין (שלב 2), ונועל כרונולוגיה מלאה על <span class="num">903w</span> (שלב 3) לפני שלבי המחקר, הלייטנסי וה-OOS.
     </div>
     <div class="stat-strip">
       <div class="stat-chip">
@@ -494,18 +494,18 @@
       </div>
       <div class="stat-chip">
         <div class="lbl">חלוקת טורניר ללא חפיפה</div>
-        <b class="purp num">300w Split A / 469w Split B</b>
-        <div class="sub"><span class="num">0%</span> חפיפה בין סבבי הכוונון לאימות</div>
+        <b class="purp num">350w Stage 1 / 553w Stage 2</b>
+        <div class="sub"><span class="num">0%</span> חפיפה מתוך <span class="num">903w</span> נקיים</div>
       </div>
       <div class="stat-chip">
-        <div class="lbl">המועמד הקפוא של Track 1</div>
-        <b class="up"><code>arm0_control</code></b>
-        <div class="sub"><span class="num">+$86.38</span> ב-<span class="num">40ms</span></div>
+        <div class="lbl">סיכום Stage 1 שהושלם</div>
+        <b class="up"><code>42</code> סריקות · <code>421</code> קונפיגים</b>
+        <div class="sub"><code>S2-01..S2-05</code> (<span class="num">48</span> הרצות) עולים ל-Stage 2</div>
       </div>
       <div class="stat-chip">
         <div class="lbl">איפה התהליך נמצא היום</div>
-        <b class="warn">שלב 6: <code>Stage 2</code> OOS</b>
-        <div class="sub">מאגר נקי של <span class="num">553w</span> ב-<span class="num">7</span> ימי UTC</div>
+        <b class="warn">שלב 2: <code>553w</code> Holdback</b>
+        <div class="sub"><span class="num">7</span> ימי UTC ב-<code>stage1-unseen-553w.txt</code></div>
       </div>
     </div>
   </header>
@@ -548,24 +548,24 @@
       <div class="funnel-steps">
         <div class="funnel-step">
           <div>
-            <div class="f-title">שלב 1 — סינון מהיר על Split A (<span class="num">300w</span> מרובד)</div>
-            <div class="f-sub">דגימה מרובדת לפי יום עם <code>-SampleWindows 300 -SampleSeed 42 -SampleSplit primary</code>, מסודרת כרונולוגית. <code>G1–G4</code> מושהים; מקדמים רק אם יש פלטו יציב ויתרון ברור מעל רעש (<span class="num">&gt;= +$0.03/w</span>).</div>
+            <div class="f-title">שלב 1 — סינון מהיר על Split A (<span class="num">350w</span> איחוד, <span class="num">42</span> סריקות)</div>
+            <div class="f-sub">דגימה מרובדת לפי יום עם <code>-SampleWindows 300 -SampleSeed 42 -SampleSplit primary</code>. הושלם: <span class="num">421</span> קונפיגים נבדקו; מקדמים מועמדים עם יתרון מעל <span class="num">+$0.03/w</span> או שיפור סיכון מהותי.</div>
           </div>
-          <span class="funnel-tag">SCREENING</span>
+          <span class="funnel-tag">הושלם</span>
         </div>
         <div class="funnel-step">
           <div>
-            <div class="f-title">שלב 2 — אימות מנותק על Split B (<span class="num">469w</span>, <span class="num">0%</span> חפיפה)</div>
-            <div class="f-sub">מריצים רק את <span class="num">2–4</span> הפיינליסטים עם אותו Seed ו-<code>-SampleSplit holdback</code>. בודקים ש-Net0, ROI ו-<code>G5</code> מחזיקים על חלונות שהטורניר לא ראה.</div>
+            <div class="f-title">שלב 2 — אימות מנותק על <span class="num">553w</span> (<span class="num">0%</span> חפיפה)</div>
+            <div class="f-sub">מריצים את <code>S2-01..S2-05</code> דרך <code>-InputPath</code> מ-<code>docs/stage1-unseen-553w.txt</code> (ולא <code>-SampleSplit holdback</code> שדולף <span class="num">233w</span>). בודקים תוחלת, <code>G5</code>, <code>ROMAD</code> ויציבות על <span class="num">7</span> ימי UTC.</div>
           </div>
-          <span class="funnel-tag">HOLDBACK</span>
+          <span class="funnel-tag">אנחנו כאן</span>
         </div>
         <div class="funnel-step">
           <div>
-            <div class="f-title">שלב 3 — אישור כרונולוגי מלא (<span class="num">769w</span> ברצף)</div>
-            <div class="f-sub">מריצים על כל <span class="num">769</span> החלונות ברצף האמיתי עם <code>score_sweep.py</code>. כאן מופעלים מחדש <code>MaxDD (G4)</code>, <code>70/30 (G1–G3)</code> ומרכז הפלטו.</div>
+            <div class="f-title">שלב 3 — אישור כרונולוגי מלא (<span class="num">903w</span> ברצף)</div>
+            <div class="f-sub">מריצים את <span class="num">2–5</span> הפיינליסטים על כל <span class="num">903</span> החלונות (<span class="num">11</span> ימי UTC רצופים) עם <code>score_sweep.py</code>, <code>MaxDD (G4)</code>, <code>70/30 (G1–G3)</code> ובחירת מרכז פלטו.</div>
           </div>
-          <span class="funnel-tag">FULL 769w</span>
+          <span class="funnel-tag">FULL 903w</span>
         </div>
       </div>
 
@@ -616,9 +616,9 @@
     </p>
 
     <div class="presets" id="presetBar">
-      <button type="button" class="preset-btn active" data-preset="splitA">שלב 1: Split A (300w סינון)</button>
-      <button type="button" class="preset-btn" data-preset="splitB">שלב 2: Split B (469w נפרד)</button>
-      <button type="button" class="preset-btn" data-preset="arm0_today">שלב 6: arm0_control (769w היום)</button>
+      <button type="button" class="preset-btn" data-preset="splitA">שלב 1: Split A (300w סינון)</button>
+      <button type="button" class="preset-btn active" data-preset="splitB">שלב 2: 553w Holdback (כאן)</button>
+      <button type="button" class="preset-btn" data-preset="arm0_today">היסטורי: arm0_control (769w)</button>
       <button type="button" class="preset-btn" data-preset="mep045">mep_045 (NO_GO)</button>
       <button type="button" class="preset-btn" data-preset="crowned">שלב 8: זוכה מוכן ל-Canary Live</button>
     </div>
@@ -681,23 +681,23 @@
     </p>
     <div class="firewall-grid">
       <div class="zone z-burn">
-        <h4><code>Dev-21</code> (שרוף)</h4>
-        <div class="z-meta"><span class="num">21</span> הקלטות · <span class="num">241w</span></div>
-        <div class="z-rule">בדיקות רגרסיה וניסויי אבלציה ממוקדים בשלב 4.</div>
+        <h4><code>Stage 1 Union</code> (צרוך)</h4>
+        <div class="z-meta"><span class="num">350w</span> · <span class="num">5</span> ימי UTC (<span class="num">Dec 03–07</span>)</div>
+        <div class="z-rule">שימש את <span class="num">42</span> סריקות Stage 1 (<span class="num">421</span> קונפיגים). לא משמש לאימות בלתי-תלוי ב-Stage 2.</div>
       </div>
       <div class="zone z-pool">
-        <h4><code>data/pristine/</code> (<span class="num">300w + 469w</span>)</h4>
-        <div class="z-meta"><span class="num">769w</span> · <span class="num">9</span> ימי UTC (<span class="num">Nov 28 – Dec 06</span>)</div>
-        <div class="z-rule">מאגר הטורניר לשלבים 1–3 ולבדיקת <code>Twin 2</code> בשלב 5. מחולק ל-<code>primary</code> (<span class="num">300w</span>) ו-<code>holdback</code> (<span class="num">469w</span>) ללא חפיפה.</div>
+        <h4><code>Stage 2 Holdback</code> (פעיל)</h4>
+        <div class="z-meta"><span class="num">553w</span> · <span class="num">7</span> ימי UTC (<span class="num">Nov 28–Dec 08</span>)</div>
+        <div class="z-rule">מוגדר ב-<code>docs/stage1-unseen-553w.txt</code> עם <span class="num">0%</span> חפיפה ל-Stage 1. רץ דרך <code>-InputPath</code> בלבד. שלב 3 מאחד את כל <span class="num">903w</span>.</div>
       </div>
       <div class="zone z-oos">
-        <h4><code>Stage 2</code> OOS נקי (שלב 6)</h4>
-        <div class="z-meta">נדרש: <span class="num">&gt;= 300w</span> · <span class="num">&gt;= 3</span> ימי UTC</div>
-        <div class="z-rule">המבחן הפתוח הבא. מריצים עליו <strong>פעם אחת</strong> את המועמד הקפוא, בלי שום שינוי פרמטרים.</div>
+        <h4><code>Stage 6</code> OOS חדש (עתידי)</h4>
+        <div class="z-meta">נדרש: <span class="num">&gt;= 300w</span> · <span class="num">&gt;= 3</span> ימי UTC חדשים</div>
+        <div class="z-rule">הקלטות חדשות שייאספו <strong>אחרי</strong> הקפאת המועמד בשלב 5. הרצה חד-פעמית תחת חוזה חתום מראש.</div>
       </div>
       <div class="zone z-seal">
         <h4><code>data/holdout-sealed/</code> (חתום)</h4>
-        <div class="z-meta">הקלטות <span class="num">#22, #24–#26</span></div>
+        <div class="z-meta">הקלטות <span class="num">#22, #24–#26</span> (<span class="num">60w</span>)</div>
         <div class="z-rule">נעול הרמטית. אסור לפתוח, להריץ או לחשב Hash בלי מניפסט פתיחה פורמלי.</div>
       </div>
     </div>
@@ -720,45 +720,45 @@
       </thead>
       <tbody>
         <tr>
-          <td><strong>1. טורניר Split A (<span class="num">300w</span>)</strong></td>
-          <td>סינון מהיר ברשתות 1D / 2D עם שערים תלויי-סדר מושהים</td>
-          <td>סוויפ דף-חלק כולל <code>admit_cancel_orders</code>, <code>fee_spread_floor</code>, <code>hysteresis</code></td>
-          <td><span class="purp">שלב חדש — מוכן להרצה</span></td>
+          <td><strong>0–1. תשתית וטורניר Split A (<span class="num">350w</span>)</strong></td>
+          <td>בדיקות תשתית + סינון מהיר ברשתות 1D/2D עם <code>G1–G4</code> מושהים</td>
+          <td><span class="num">42</span> סריקות (<span class="num">421</span> קונפיגים), מתועדות בדשבורד <code>stage1-dashboard</code></td>
+          <td><span class="up">הושלם</span></td>
         </tr>
         <tr>
-          <td><strong>2. אימות Split B (<span class="num">469w</span>)</strong></td>
-          <td>בדיקת <span class="num">2–4</span> פיינליסטים על חצי משלים (<span class="num">0%</span> חפיפה)</td>
-          <td>מוודא שהיתרון אינו מזל של בחירת חלונות</td>
-          <td><span class="purp">שלב חדש — מוכן להרצה</span></td>
+          <td><strong>2. אימות <span class="num">553w</span> Holdback (<span class="num">0%</span> חפיפה)</strong></td>
+          <td>הרצת <span class="num">5</span> בלוקים מקודמים (<code>S2-01..S2-05</code>, <span class="num">48</span> הרצות) דרך <code>-InputPath</code></td>
+          <td><code>docs/stage2-plan.md</code> · תור <code>Tier A</code> (<span class="num">15</span>) + <code>Tier B</code> (<span class="num">33</span>)</td>
+          <td><span class="warn">שלב נוכחי — מוכן להרצה</span></td>
         </tr>
         <tr>
-          <td><strong>3. אישור כרונולוגי (<span class="num">769w</span>)</strong></td>
-          <td>הרצה לא-מוגרלת: <code>MaxDD</code>, <code>70/30</code>, <code>score_sweep.py</code></td>
-          <td><code>Config #6/9</code> (<span class="num">$0.65 / 120s</span>) נבחר בעבר על <span class="num">226w</span></td>
-          <td><span class="purp">שלב חדש — מחבר לשלב 4</span></td>
+          <td><strong>3. אישור כרונולוגי מלא (<span class="num">903w</span>)</strong></td>
+          <td>איחוד <span class="num">11</span> ימי UTC רצופים: <code>MaxDD</code>, <code>70/30</code>, <code>score_sweep.py</code></td>
+          <td>מצמצם ל-<span class="num">1–2</span> מועמדים מובילים (Kelly + Non-Kelly)</td>
+          <td><span class="purp">תוכנית על — אחרי Stage 2</span></td>
         </tr>
         <tr>
-          <td><strong>4. מחקר ואבלציה</strong></td>
-          <td>שינוי מנגנון אחד מול control arm</td>
-          <td><code>arm0_control</code> שרד; <span class="num">15+</span> זרועות נסגרו כ-<code>NO_GO</code></td>
-          <td><span class="up">הושלם עבור Track 1</span></td>
+          <td><strong>4. מחקר ואבלציה ממוקדת</strong></td>
+          <td>בדיקת משתנה יחיד מול מנצח שלב 3</td>
+          <td>שאלות פתוחות (למשל <code>HedgeSkew=0.25</code> או <code>EP=0.7</code> על <span class="num">$500/$750</span>)</td>
+          <td><span class="purp">תוכנית על</span></td>
         </tr>
         <tr>
-          <td><strong>5. <code>Twin 2</code> Latency</strong></td>
-          <td>הקפאה ובדיקת <span class="num">40 / 100 / 250 ms</span></td>
-          <td><code>arm0_control</code> שמר <span class="num">75%</span> (<span class="num">+$64.77</span>) ב-<span class="num">100ms</span></td>
-          <td><span class="up">הושלם עבור Track 1</span></td>
+          <td><strong>5. הקפאה + <code>Twin 2</code> Latency</strong></td>
+          <td>הקפאת מועמד + בדיקת <span class="num">40 / 100 / 250 ms</span></td>
+          <td>דרישת שימור <span class="num">&gt;= 50%</span> ב-<span class="num">100ms</span> ורווח חיובי</td>
+          <td><span class="purp">תוכנית על</span></td>
         </tr>
         <tr>
-          <td><strong>6. OOS חתום מראש</strong></td>
-          <td>הרצה חד-פעמית על <span class="num">&gt;= 300w</span> ב-<span class="num">Stage 2</span></td>
-          <td>חלונות נקיים ב-<code>stage1-unseen-553w.txt</code></td>
-          <td><span class="warn">שלב אימות OOS</span></td>
+          <td><strong>6. OOS חדש חתום מראש</strong></td>
+          <td>איסוף והרצה חד-פעמית על <span class="num">&gt;= 300w</span> חדשים ב-<span class="num">&gt;= 3</span> ימי UTC</td>
+          <td>מוקלטים <strong>אחרי</strong> הקפאת שלב 5 (כי שלב 2 צורך את <span class="num">553w</span>)</td>
+          <td><span class="purp">ממתין לדאטה חדש</span></td>
         </tr>
         <tr>
-          <td><strong>7–8. Live Tier 2 &amp; 3</strong></td>
-          <td><code>live paper + dry-run</code> -> אישור מפעיל -> <code>canary-live</code></td>
-          <td>נעול בקוד ב-<code>exec_cmd.rs</code> עד אישור שלב 6</td>
+          <td><strong>7–8. Live Tier 2 &amp; Canary Live</strong></td>
+          <td><code>live paper + dry-run</code>, מיזוג Relayer חתום, אישור מפעיל -> <code>canary-live</code></td>
+          <td>נעול בקוד ב-<code>exec_cmd.rs</code>; תקרת <span class="num">&lt;= $25</span></td>
           <td><span class="dn">חסום בקוד</span></td>
         </tr>
       </tbody>
@@ -772,107 +772,107 @@
   const STAGES = [
     {
       id: 0,
-      badge: "תשתית",
+      badge: "הושלם",
       pillCls: "pill-done",
       cardCls: "is-done",
       title: "קוד ודאטה נקי",
-      short: "בדיקות + 769w תקינים",
+      short: "בדיקות + 903w תקינים",
       goal: "מוודאים שאין הצצה לעתיד (lookahead), שהתור השמרני פעיל, ושכל חלון ב-data/pristine/ עבר שער איכות.",
-      commands: "cargo test --workspace; python scripts/data_guard.py --verify-pristine",
-      dataset: "data/pristine/ (769w). data/holdout-sealed/ נשאר נעול.",
+      commands: "cargo test --workspace; python scripts/data_guard.py --verify-pristine; python scripts/data_verify_gates.py",
+      dataset: "data/pristine/ (903w ב-11 ימי UTC). data/holdout-sealed/ (60w) נשאר נעול.",
       gate: "0 כשלונות טסטים, 0 הפרשי התאמה.",
-      history: "תמיד רץ לפני תחילת טורניר פרמטרים."
+      history: "הושלם לפני תחילת טורניר Stage 1."
     },
     {
       id: 1,
-      badge: "חדש",
-      pillCls: "pill-new",
-      cardCls: "is-new",
+      badge: "הושלם",
+      pillCls: "pill-done",
+      cardCls: "is-done",
       title: "טורניר Split A",
-      short: "300w מרובד · שערי סדר מושהים",
-      goal: "מריצים סריקות דף-חלק (1D או 2D בגודל 3x3–5x4) על 300 חלונות מרובדים ומחפשים פלטו חזק מעל רעש.",
-      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -SampleWindows 300 -SampleSeed 42 -SampleSplit primary -Workers 8 (חלונות forward קפואים מושמטים כברירת מחדל לפי PROJECT_STATE.md)",
-      dataset: "Split A: 300w מתוך data/pristine/ ללא חלונות forward קפואים (מסודרים כרונולוגית לפני הרצה).",
-      gate: "G1–G4 מושהים (DEFERRED). מודדים Net0/w, ROI, G5 (Drag) ופלטו (>= +$0.03/w לשינוי ברירת מחדל).",
-      history: "חוסך פי ~2.6 זמן; חושף גם את admit_cancel_orders ושאר מנגנוני הריפו."
+      short: "42 סריקות · 350w איחוד",
+      goal: "סריקות 1D/2D מהירות על תת-מדגם מרובד עם שערי סדר מושהים לאיתור פלטו מעל רעש (>= +$0.03/w).",
+      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -SampleWindows 300 -SampleSeed 42 -SampleSplit primary -Workers 8",
+      dataset: "איחוד של 350w ייחודיים מתוך 7 סטים זזים (5 ימי UTC: Dec 03–07).",
+      gate: "G1–G4 מושהים (DEFERRED). נסרקו 421 קונפיגים ב-42 סריקות (מתועד ב-stage1-dashboard).",
+      history: "הושלם במלואו עם PR #207 (S1-42)."
     },
     {
       id: 2,
-      badge: "חדש",
-      pillCls: "pill-new",
-      cardCls: "is-new",
-      title: "אימות Split B",
-      short: "469w נפרדים (0% חפיפה)",
-      goal: "לוקחים רק את 2–4 הפיינליסטים ומריצים אותם על החלונות המשלימים שהטורניר לא ראה.",
-      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -SampleWindows 300 -SampleSeed 42 -SampleSplit holdback -Workers 8",
-      dataset: "Split B: משלים ללא חפיפה עם Split A (ללא חלונות forward קפואים כברירת מחדל).",
-      gate: "Verdict = HOLDBACK (G1–G4 מושהים). הפיינליסט חייב לשמור על תוחלת חיובית ועל G5.",
-      history: "מונע קידום של Winner's Curse משלב 1."
+      badge: "אנחנו כאן",
+      pillCls: "pill-now",
+      cardCls: "is-current",
+      title: "אימות 553w Holdback",
+      short: "553w נקיים · 0% חפיפה",
+      goal: "מריצים את 48 הרצות S2-01..S2-05 (Tier A + Tier B) על החלונות ש-Stage 1 לא ראה ומסננים ל-2–5 פיינליסטים.",
+      commands: "pwsh -File scripts/sweep-params.ps1 -InputPath $stage2Files -QueueDecay conservative -Workers 12 -SkipBuild",
+      dataset: "553w ב-docs/stage1-unseen-553w.txt (7 ימי UTC: Nov 28–Dec 02, Dec 07–08). אסור להשתמש ב--SampleSplit holdback (דולף 233w).",
+      gate: "G1–G6 פעילים (ללא -DeferOrderGates). נדרש יתרון מהותי מול DEFAULTS, עמידה ב-G5/ROMAD ויציבות על פני ימי UTC.",
+      history: "מוגדר במלואו ב-docs/stage2-plan.md."
     },
     {
       id: 3,
-      badge: "חדש",
+      badge: "תוכנית על",
       pillCls: "pill-new",
       cardCls: "is-new",
-      title: "אישור 769w כרונולוגי",
+      title: "אישור 903w כרונולוגי",
       short: "MaxDD + 70/30 + score_sweep",
-      goal: "מאחדים את כל החלונות הזמינים בסדר הכרונולוגי האמיתי כדי לבדוק שערים תלויי-סדר ודירוג מלא.",
-      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -Workers 8; python scripts/score_sweep.py <sweep_dir>",
-      dataset: "כלל החלונות המאושרים ב-data/pristine/ בסדר כרונולוגי (הוספת -IncludeForwardCampaign דורשת אישור ייעודי ב-PROJECT_STATE.md).",
-      gate: "G1–G6 מלאים, MaxDD <= 25%, 70/30 Retention >= 50%, בחירת מרכז פלטו.",
-      history: "כאן נקבע המועמד המאושר לעבור לשלב המחקר (לשעבר שלב 2)."
+      goal: "מאחדים את כל 903 החלונות ברצף כרונולוגי שלם (11 ימי UTC) לבחירת 1–2 מועמדים במרכז הפלטו.",
+      commands: "pwsh -File scripts/sweep-params.ps1 -AllCaptures -Workers 12; python scripts/score_sweep.py <sweep_dir>",
+      dataset: "כלל 903 החלונות ב-data/pristine/ בסדר כרונולוגי מלא.",
+      gate: "G1–G6 מלאים, MaxDD <= 25%, 70/30 Retention >= 50%, CI95 יומי ומרכז פלטו.",
+      history: "יחודד מיד עם סיום Stage 2."
     },
     {
       id: 4,
-      badge: "הושלם (T1)",
-      pillCls: "pill-done",
-      cardCls: "is-done",
+      badge: "תוכנית על",
+      pillCls: "pill-wait",
+      cardCls: "is-wait",
       title: "מחקר ואבלציה",
-      short: "שינוי אחד מול control arm",
-      goal: "בודקים היפותזות מנגנון (שער כניסה, תקרת הון, גידור) שינוי-אחד-בכל-פעם מול המנצח משלב 3.",
-      commands: "python scripts/run_entry_selection_replay.py / run_dust_and_cap_ablation.py",
-      dataset: "Dev-21 או פיצול חתום ב-prereg.",
-      gate: "חייב לנצח את control arm בלי לאבד מעל 5% מרווחי המיזוג.",
-      history: "מכאן שרד arm0_control. מעל 15 זרועות נסגרו כ-NO_GO."
+      short: "שינוי אחד מול מנצח שלב 3",
+      goal: "בודקים שאלות מנגנון פתוחות בלבד (כמו HedgeSkew=0.25 או EP=0.7 על $500/$750) שינוי-אחד-בכל-פעם.",
+      commands: "הרצות מבוקרות מול control arm מנצח שלב 3 תחת פרוטוקול חתום מראש.",
+      dataset: "פיצול מוגדר מראש (ללא התאמת יתר).",
+      gate: "ניצחון נטו מובהק על פני ה-control arm בלי לפגוע ברווחי המיזוג.",
+      history: "יכלול רק שאלות מנגנון שנותרו פתוחות אחרי שלב 3."
     },
     {
       id: 5,
-      badge: "הושלם (T1)",
-      pillCls: "pill-done",
-      cardCls: "is-done",
+      badge: "תוכנית על",
+      pillCls: "pill-wait",
+      cardCls: "is-wait",
       title: "הקפאה + Twin 2",
       short: "בדיקת 40ms / 100ms / 250ms",
-      goal: "מקפיאים מועמד יחיד (אסור לשנות פרמטרים) ומוודאים שהיתרון שורד השהיית רשת מציאותית.",
-      commands: "poly-as lifecycle --source replay --input <capture.jsonl> --latency-ms 100 (עם ערכי DEFAULTS.json)",
-      dataset: "כל 769w הנקיים בהרצה זהה.",
+      goal: "מקפיאים מועמד יחיד + Hash קומיט ומוודאים שהיתרון שורד השהיית רשת מציאותית.",
+      commands: "poly-as lifecycle --source replay --input <capture.jsonl> --latency-ms 100",
+      dataset: "המאגר הנקי המלא (903w) בהרצה זהה.",
       gate: "רווח חיובי ב-<= 100ms ושימור >= 50% מרווח 40ms.",
-      history: "arm0_control שמר 75% (+$64.77) ב-100ms ונפל ל--$20.67 ב-250ms."
+      history: "הקפאת המועמד לפני איסוף OOS חדש."
     },
     {
       id: 6,
-      badge: "אנחנו כאן (T1)",
-      pillCls: "pill-now",
-      cardCls: "is-current",
-      title: "OOS חתום מראש",
-      short: "Protocol stage 2 (Clean OOS)",
-      goal: "הרצה חד-פעמית על דאטה חדש שלא נגעו בו מעולם, לפי חוזה שנחתם לפני ההקלטה.",
-      commands: "python scripts/exp_paired_replay.py paired-replay --experiment-id <id> --capture <path> --stream-output; python scripts/exp_window_verdict.py --windows <n> --campaign-dir <dir>",
-      dataset: ">= 300w נקיים וחדשים על >= 3 ימי UTC חדשים.",
-      gate: "Net > $0, Day CI95 lower > $0, שימור 100ms > 50%, WorstWin >= -$12.50, MaxDD < 25%.",
-      history: "שלב צוואר הבקבוק של Track 1 כרגע (שולי זנב של $0.11 בלבד)."
+      badge: "ממתין לדאטה",
+      pillCls: "pill-wait",
+      cardCls: "is-wait",
+      title: "OOS חדש חתום מראש",
+      short: "Protocol stage 2 (>= 300w)",
+      goal: "הרצה חד-פעמית על >= 300w חדשים שיוקלטו אחרי הקפאת שלב 5, לפי חוזה חתום מראש.",
+      commands: "python scripts/exp_paired_replay.py paired-replay --experiment-id <id> --capture <path> --stream-output; python scripts/exp_window_verdict.py",
+      dataset: ">= 300w נקיים וחדשים על >= 3 ימי UTC חדשים (כי שלב 2 צורך את 553w).",
+      gate: "Net > $0, Day CI95 lower > $0, שימור 100ms >= 50%, MaxDD < 25%, WorstWin מכויל, 0 diffs.",
+      history: "data/holdout-sealed/ (60w) נשאר חתום אלא אם יוחלט פורמלית על פתיחה."
     },
     {
       id: 7,
-      badge: "ממתין",
+      badge: "תוכנית על",
       pillCls: "pill-wait",
       cardCls: "is-wait",
       title: "Live-readiness tier 2",
-      short: "Live Paper + Dry-Run",
-      goal: "אימות מלא של WebSocket, חתימות EIP-712, L2 HMAC ומכונת המצבים ללא שליחת פקודות לשוק.",
+      short: "Live Paper + Dry-Run + Relayer",
+      goal: "אימות WebSocket, חתימות EIP-712, L2 HMAC והחלפת calldataPreview ב-Relayer למיזוג חתום מלא.",
       commands: "poly-as lifecycle --source live; poly-as exec --mode dry-run",
       dataset: "פיד חי בזמן אמת.",
-      gate: "לייטנסי מדיד <= 100ms ל-CLOB, 0 כשלי חתימה או התאמה.",
-      history: "מסלול האימות הקדם-חי היחיד מאז הסרת Amoy ב-PR #157."
+      gate: "לייטנסי מדיד <= 100ms ל-CLOB, 0 כשלי חתימה או התאמה, מיזוג Relayer חתום מאומת.",
+      history: "תנאי הנדסי מחייב לפני פתיחת Canary Live."
     },
     {
       id: 8,
@@ -881,7 +881,7 @@
       cardCls: "is-locked",
       title: "אישור + Canary Live",
       short: "Live-readiness tier 3 (<= $25)",
-      goal: "עדכון DEFAULTS.json לכל הצרכנים, פתיחת הנעילה בקוד, והפעלה בתקרת <= $25.",
+      goal: "סנכרון DEFAULTS.json לכל הצרכנים, אישור מפעיל מפורש, פתיחת הנעילה בקוד והפעלה בתקרת <= $25.",
       commands: "poly-as exec --mode canary-live (דורש שחרור נעילה ב-crates/cli/src/exec_cmd.rs)",
       dataset: "שוק Polymarket אמיתי.",
       gate: "עמידה מלאה בשלבים 6–7 + אישור אנושי מפורש.",
@@ -891,7 +891,7 @@
 
   const rail = document.getElementById("pipelineRail");
   const inspector = document.getElementById("stageInspector");
-  let activeStage = 1;
+  let activeStage = 2;
 
   function renderPipeline(restoreFocusId) {
     rail.innerHTML = "";
@@ -948,7 +948,7 @@
 
   const PRESETS = {
     splitA:     { w: 300, net: 38, r100: 75, ci: 0.015, dd: 18, worst: -9.20,  wire: 40, days: 0, defer: true,  chrono769: false, hygiene: true,  t2: false, sign: false },
-    splitB:     { w: 469, net: 54, r100: 75, ci: 0.020, dd: 20, worst: -10.50, wire: 40, days: 0, defer: true,  chrono769: false, hygiene: true,  t2: false, sign: false },
+    splitB:     { w: 553, net: 80, r100: 75, ci: 0.025, dd: 12, worst: -9.50, wire: 40, days: 0, defer: false, chrono769: true,  hygiene: true,  t2: false, sign: false },
     arm0_today: { w: 769, net: 86, r100: 75, ci: 0.022, dd: 27, worst: -12.39, wire: 40, days: 0, defer: false, chrono769: true,  hygiene: true,  t2: false, sign: false },
     mep045:     { w: 733, net: -10, r100: 20, ci: -0.050, dd: 32, worst: -12.50, wire: 40, days: 3, defer: false, chrono769: true,  hygiene: false, t2: false, sign: false },
     crowned:    { w: 320, net: 68, r100: 72, ci: 0.035, dd: 18, worst: -8.85,  wire: 45, days: 5, defer: false, chrono769: true,  hygiene: true,  t2: true,  sign: true }

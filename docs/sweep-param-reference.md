@@ -88,7 +88,7 @@ These take one value per run and apply to every config in the sweep.
 | `-SampleWindows` | integer `>= 0` (`0` = full set) | `0` | Disjoint tournament subsample size (e.g. `300` for Split A). Automatically defers order-dependent gates `G1–G4`. Cannot combine with `-Quick` or `-Latest`. |
 | `-SampleSeed` | integer | `42` | Deterministic seed shared between `primary` and `holdback` splits. |
 | `-SampleMode` | `stratified`, `uniform` | `stratified` | `stratified` allocates proportionally across `YYYY-MM-DD_` UTC dates; `uniform` shuffles across all files. Selected captures are always re-sorted chronologically. |
-| `-SampleSplit` | `primary`, `holdback` | `primary` | `primary` selects `N` windows (Stage 1); `holdback` selects the exact `Total - N` complement with `0%` overlap (Stage 2). |
+| `-SampleSplit` | `primary`, `holdback` | `primary` | `primary` selects `N` windows (Stage 1); `holdback` selects `Total - N` inside `-AllCaptures` (`0%` overlap only on a static pool). When the pool grew across Stage 1 runs, pass explicit `-InputPath` from [stage1-unseen-553w.txt](stage1-unseen-553w.txt) instead (see [stage2-plan.md](stage2-plan.md)). |
 | `-DeferOrderGates` | switch | auto on `-SampleWindows > 0` | Marks `G1–G4` (`IS/OOS/Retention/MaxDD`) as `DEFERRED` and keeps `G5`/`G6` active. |
 | `-LedgerPath` | path | `logs/sweeps/sweep-ledger.json` | Shared JSON ledger tracking all runs and tested vs untested parameters. |
 | `-NoLedger` | switch | off | Skip updating the shared ledger (`<sweepDir>/sweep-run-record.json` is still written). |

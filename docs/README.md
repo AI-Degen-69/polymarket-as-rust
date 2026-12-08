@@ -19,6 +19,7 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 
 ## Strategy research
 
+- [stage2-plan.md](stage2-plan.md) — Stage 2 holdback pool zero-overlap proof (`553w`), execution rules, promoted Stage 1 sweep blocks (`S2-01..S2-05`), and the high-level Stages 0–8 promotion roadmap.
 - [arm-lineage.md](arm-lineage.md) — parentage of every arm and candidate, one name per cell, and which setting is live. Start here when two arm names look like the same thing.
 - [boundary-sweep-selection-report.md](boundary-sweep-selection-report.md) — current baseline: the `9`-configuration boundary sweep and why Config `#6/9` (`$0.65`, `120s`) was promoted as a provisional research baseline. Authoritative for the shipped defaults.
 - [sweep-results-investigation.md](sweep-results-investigation.md) — Part I: accounting telemetry validation and runtime default-resolution audit; Part II: `21`-capture G3/G5 failure investigation (`25-11_21-55-50Z` vs. `26-11_07-55-07Z`); Part III: what that failure means for the shipped defaults (under-powered sample, values unchanged) and the `UNDERPOWERED` gate verdict.
