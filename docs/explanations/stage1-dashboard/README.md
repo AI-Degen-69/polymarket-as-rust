@@ -2,7 +2,7 @@
 
 Static page for the Stage 1 Split A parameter tournament. It scores every configuration in the directional ledger against the `DEFAULTS` baseline.
 
-Counts: `41` sweeps (`S1-01` to `S1-41`), `412` matched configuration rows, `0` unmatched.
+Counts: `42` sweeps (`S1-01` to `S1-42`), `421` matched configuration rows, `0` unmatched.
 
 The page opens at [index.html](index.html). It needs no server, no network, and no Python, because every value is embedded in the HTML.
 
