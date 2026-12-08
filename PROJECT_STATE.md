@@ -146,7 +146,7 @@ Readings in runbook order:
 | Development | 21 captures and 241 windows are burned for OOS selection. |
 | Candidate Selection | `cand_b_admit_cancel` is frozen for forward evaluation. |
 | Holdout | #22 and #24–#26 remain sealed. The tracked unlock manifest and inspection ledger are still absent from `main`. Do not inspect or replay these files. |
-| Forward Testing | **[Audit Snapshot — 2026-12-02]** Current campaign is `fwd-20261128-cand_b_v1`; see §4. |
+| Forward Testing | **[Closed — 2026-12-08]** Campaign `fwd-20261128-cand_b_v1` is closed and will not be extended (§5 decision). Its `512`-window verdict stays `UNDETERMINED`; see §4. |
 | Live Trading | Unavailable; mainnet `canary-live` is hard-gated off in [exec_cmd.rs](crates/cli/src/exec_cmd.rs). |
 
 **[Verified Fact] Profitability status:** No forward-testing profitability conclusion has been established.
@@ -270,6 +270,8 @@ The campaign report and paired verification manifests remain in the forward work
 
 **[Decision — 2026-12-08] Abandoned campaigns do not consume clean windows.** The `forward-campaign-*` line, the `654w` ablations, and the `769w` sweeps are closed. They will not be extended. Their window usage does not constrain Stage 2. Stage 2 starts from the Stage 1 record only: `41` sweeps and `412` configurations. The clean pool is `data/pristine/` minus the `350` windows Stage 1 replayed: `553` windows over `7` UTC dates, listed one per line in `docs/stage1-unseen-553w.txt`. Condition: this holds while no Stage 2 arm inherits a parameter that an abandoned campaign tuned on those windows. If an arm carries one, report it.
 
+**[Verified Fact — 2026-12-08] The `$0.82` accounting gap was a rebate, and it is closed.** A sum over per-window logs gave `+$63.03` for the default arm while `logs/sweeps/stage1/stage1-baseline.json` holds `$62.21`. The difference is the estimated maker rebate. [lifecycle_report.rs](crates/cli/src/lifecycle_report.rs) line `2987` states the rule: `estimated_rebate_micro` is reported beside net and is not booked into realized or net PnL. The `3%` Tier-1 share applies only above `$200K` 30-day weighted volume ([accounting.rs](crates/paper-sim/src/accounting.rs) `MAKER_REBATE_FLOOR_SHARE_E6 = 0`). Owner ruling: `$62.21` is net, `$63.03` is net plus a rebate that is not banked. Both readings are correct. No reconciliation work remains.
+
 **[Verified Fact — 2026-12-08]** Stage 1 replayed `94` of the `95` windows in `track1-dec07-oos`. That origin carries a pre-registration that was never executed, and it cannot be executed as written: it asks for `>= 300` untouched `Dec 07+` windows across `>= 3` dates, and `85%` of the set was already replayed. The `Dec 07+` OOS is void. Only `data/holdout-sealed/` (`60` windows) stays out of bounds.
 
 ## 6. Outstanding Engineering Work
@@ -288,7 +290,7 @@ PR #85 merged forward-testing telemetry and manifests into `main`. That telemetr
 
 **[Recommendation]**
 
-1. **Honor the `400`-window `UNDETERMINED` decision rule:** Per [forward-testing-400-window-decision-rule.md](docs/forward-testing-400-window-decision-rule.md), do not promote and do not retire `cand_b_admit_cancel` on `512` windows (`+0.5842%` mean, `13.5791%` sd, day CI95 `[-0.4763%, +1.1482%]`, `n = 708` for `+/-1%`). The sample is above the `400`-to-`500` band and below the `7`-date target. The owner must decide the window-count question. Do not recommend more forward collection as a default.
+1. **Start at Stage 2:** the forward campaign is closed (§5 decision), so the `400`-window rule in [forward-testing-400-window-decision-rule.md](docs/forward-testing-400-window-decision-rule.md) no longer governs a promotion decision. Stage 2 is the next step: run the top `2–4` Stage 1 finalists on `-SampleSplit holdback`, per [promotion-roadmap-checklist.md](logs/sweeps/promotion-roadmap-checklist.md). Stage 2 starts from the Stage 1 record only: `41` sweeps, `412` configurations.
 2. **Keep parameters frozen and Holdout sealed:** Do not tune parameters on forward data or unlock Holdout `#22` and `#24–#26` without a formal unlock manifest and inspection ledger.
 3. **Owner decision — next research on pre-fill entry toxicity:** The `6` immediately underwater Leg-1 entries (`1796191500`, `1796106900`, `1796167500`, `1796010900`, `1796177100`, `1796005800`, `-$21.80`) are forward-campaign windows (30 Nov – 2 Dec), not Development windows. Post-fill profitable-cross hedging (`NO_GO`, Issue #148) and pre-fill USD adverse flow (`NO_GO`, `--exp-entry-toxic-usd-flow-micro`) are both closed, leaving `mep045_base` / `cand_b_admit_cancel` unchanged. Do not design an entry gate from `Dec 01–02` forward windows; any future candidate must pass `Dev-21` first or be pre-registered for fresh forward data.
-4. **Run Stage 2 on the clean pool (`docs/stage1-unseen-553w.txt`) for Stage 1 survivors:** The pre-Stage-1 `Dec 07+` OOS pre-registration was purged as void. Advance only Stage 1 tournament survivors onto the `553` unseen windows, and do not lift the `canary-live` latch without the five binding gates and operator sign-off.
+4. **Re-pre-register the out-of-sample contract:** the pre-Stage-1 `Dec 07+` OOS pre-registration was void and purged (Stage 1 replayed `94` of its `95` windows). Stage 6 needs a new contract drawn from `docs/stage1-unseen-553w.txt`. Do not tune on clean-pool windows. Do not lift the `canary-live` latch without the binding gates and operator sign-off.
