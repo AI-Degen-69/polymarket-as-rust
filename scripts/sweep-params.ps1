@@ -33,7 +33,8 @@ param(
 
     [switch]$Quick,
 
-    [switch]$IncludeForwardCampaign,
+    # Admits windows whose pre-registered verdict has not been read yet.
+    [switch]$IncludePendingEvaluation,
 
     [int]$MinWindows = 1,
 
@@ -2415,8 +2416,16 @@ if (-not (Test-Path -LiteralPath $pristineDir)) {
         }
     }
 }
-function Get-FrozenForwardPristineFilenames {
+# Origins whose pre-registered verdict has not been read yet. A sweep must not
+# replay them: replaying spends the evaluation before the verdict exists.
+# Released on purpose: fwd-20261128-cand_b_v1 read UNDETERMINED on 512 windows
+# (docs/forward-verdict-512w/README.md, 2026-12-02), so its 513 windows carry no
+# pending claim (PROJECT_STATE.md section 5).
+function Get-PendingEvaluationPristineFilenames {
     param([string]$PristineDir)
+    $pendingOrigins = @(
+        "track1-dec07-oos"   # docs/experiments/track1-dec07-oos-prereg.md, no verdict yet
+    )
     $frozen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     $manifestPath = Join-Path $PristineDir "manifest.json"
     if (-not (Test-Path -LiteralPath $manifestPath)) {
@@ -2434,7 +2443,7 @@ function Get-FrozenForwardPristineFilenames {
         $entry = $prop.Value
         if ($null -eq $entry) { continue }
         $origin = [string]$entry.source_origin
-        if ($origin.StartsWith("forward-campaign", [System.StringComparison]::OrdinalIgnoreCase)) {
+        if ($origin -and ($pendingOrigins -contains $origin)) {
             $fname = [string]$entry.filename
             if (-not [string]::IsNullOrWhiteSpace($fname)) {
                 [void]$frozen.Add($fname)
@@ -2451,11 +2460,11 @@ try {
             throw "Pristine directory not found: $pristineDir (pass -InputPath or run scripts/data_export_pristine.py)"
         }
         # Assign directly. An `if`-expression that yields an empty collection
-        # unrolls to $null in PowerShell, which broke -IncludeForwardCampaign.
-        if ($IncludeForwardCampaign) {
-            $frozenForwardFiles = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        # unrolls to $null in PowerShell, which broke -IncludePendingEvaluation.
+        if ($IncludePendingEvaluation) {
+            $pendingFiles = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         } else {
-            $frozenForwardFiles = Get-FrozenForwardPristineFilenames -PristineDir $pristineDir
+            $pendingFiles = Get-PendingEvaluationPristineFilenames -PristineDir $pristineDir
         }
         if ($Quick -or $AllCaptures) {
             $allFinalized = @(Get-ChildItem -LiteralPath $pristineDir -Filter "*.jsonl" -File |
@@ -2465,7 +2474,7 @@ try {
                     [int]$Matches[1] -ge $MinWindows
                 })
             $matchedFiles = @($allFinalized |
-                Where-Object { -not $frozenForwardFiles.Contains($_.Name) } |
+                Where-Object { -not $pendingFiles.Contains($_.Name) } |
                 Sort-Object -Property Name, LastWriteTimeUtc)
             if ($Quick) {
                 $matchedFiles = @($matchedFiles | Select-Object -First 10)
@@ -2477,8 +2486,8 @@ try {
                 Write-Host (Format-ColorText -Text ("🎲 [SAMPLE] Mode={0} | Split={1} ({2}/{3} captures) | Seed={4} | Order gates G1-G4 DEFERRED" -f $SampleMode, $SampleSplit, $matchedFiles.Count, $poolCount, $SampleSeed) -Code $AnsiBoldCyan)
             }
             if ($matchedFiles.Count -eq 0) {
-                if ($allFinalized.Count -gt 0 -and $frozenForwardFiles.Count -gt 0 -and -not $IncludeForwardCampaign) {
-                    throw "All finalized pristine windows in $pristineDir belong to frozen forward-campaign origins (PROJECT_STATE.md data-governance lock); pass -InputPath for explicit evaluation or -IncludeForwardCampaign to override."
+                if ($allFinalized.Count -gt 0 -and $pendingFiles.Count -gt 0 -and -not $IncludeForwardCampaign) {
+                    throw "All finalized pristine windows in $pristineDir belong to pending-evaluation origins (no verdict yet: track1-dec07-oos); pass -InputPath for explicit evaluation or -IncludePendingEvaluation to override."
                 }
                 throw "No finalized .jsonl captures matching _<N>w.jsonl with N >= $MinWindows found in $pristineDir"
             }
@@ -2489,12 +2498,12 @@ try {
             $allFinalized = @(Get-ChildItem -LiteralPath $pristineDir -Filter "*.jsonl" -File |
                 Where-Object { -not $_.Name.EndsWith(".inprogress.jsonl", [System.StringComparison]::OrdinalIgnoreCase) })
             $latestFile = $allFinalized |
-                Where-Object { -not $frozenForwardFiles.Contains($_.Name) } |
+                Where-Object { -not $pendingFiles.Contains($_.Name) } |
                 Sort-Object -Property LastWriteTimeUtc -Descending |
                 Select-Object -First 1
             if ($null -eq $latestFile) {
-                if ($allFinalized.Count -gt 0 -and $frozenForwardFiles.Count -gt 0 -and -not $IncludeForwardCampaign) {
-                    throw "All finalized pristine windows in $pristineDir belong to frozen forward-campaign origins (PROJECT_STATE.md data-governance lock); pass -InputPath for explicit evaluation or -IncludeForwardCampaign to override."
+                if ($allFinalized.Count -gt 0 -and $pendingFiles.Count -gt 0 -and -not $IncludeForwardCampaign) {
+                    throw "All finalized pristine windows in $pristineDir belong to pending-evaluation origins (no verdict yet: track1-dec07-oos); pass -InputPath for explicit evaluation or -IncludePendingEvaluation to override."
                 }
                 throw "No finalized .jsonl captures found in $pristineDir (pass -InputPath or run scripts/data_export_pristine.py)"
             }
