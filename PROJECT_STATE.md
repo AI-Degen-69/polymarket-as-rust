@@ -24,7 +24,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 ### Current main
 
-- **[Verified Fact] HEAD:** `origin/main` is `8c111f6`, the merge commit of PR #195. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. The primary checkout matched it at `8c111f6`, with no untracked files and no unmerged local branches. The 2026-12-04 closeout committed the Nov forensic audit explainer and the paper-fill preview captures, and excluded the local `temp/` scratch directory and the `topology-snapshot.*` diagnostics.
+- **[Verified Fact] HEAD:** `origin/main` moves with every merge, so this line pins no commit hash. For the current commit, read `git log -1 --format=%h` or `gh pr list --state merged --limit 1`. On 2026-12-08 the primary checkout matched `origin/main`, with a clean tree, no untracked files, and no unmerged local branches. The 2026-12-04 closeout committed the Nov forensic audit explainer and the paper-fill preview captures, and excluded the local `temp/` scratch directory and the `topology-snapshot.*` diagnostics.
 - **[Verified Fact] Merges after PR #160 touch documentation and replay tooling only.** No engine behaviour changed:
   - **#168:** Counted pristine windows and dropped markout from the filter ladder.
   - **#169:** Defined research track 1 in [GLOSSARY.md](GLOSSARY.md).
