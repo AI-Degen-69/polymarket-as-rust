@@ -24,7 +24,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 ### Current main
 
-- **[Verified Fact] HEAD:** `origin/main` is `ff94895`, the merge commit of PR #192. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. The primary checkout matched it at `ff94895`, with no untracked files. The 2026-12-04 closeout committed the Nov forensic audit explainer and the paper-fill preview captures, and excluded the local `temp/` scratch directory and the `topology-snapshot.*` diagnostics.
+- **[Verified Fact] HEAD:** `origin/main` is `8c111f6`, the merge commit of PR #195. Each merge advances HEAD, so this file records a verification commit and does not pin a live HEAD. For the current commit, read `git log -1 --format=%h`. The primary checkout matched it at `8c111f6`, with no untracked files and no unmerged local branches. The 2026-12-04 closeout committed the Nov forensic audit explainer and the paper-fill preview captures, and excluded the local `temp/` scratch directory and the `topology-snapshot.*` diagnostics.
 - **[Verified Fact] Merges after PR #160 touch documentation and replay tooling only.** No engine behaviour changed:
   - **#168:** Counted pristine windows and dropped markout from the filter ladder.
   - **#169:** Defined research track 1 in [GLOSSARY.md](GLOSSARY.md).
@@ -40,6 +40,10 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
   - **#190:** Added the disjoint Split A/B tournament, deferred order gates, and fresh-slate behavior axes.
   - **#191:** Added opt-in Kelly Criterion bankroll sizing with sweep integration.
   - **#192:** Added the [Stage 1 Split A dashboard](docs/explanations/stage1-dashboard/index.html) with per-config max drawdown and ROMAD, and indexed it in [docs/README.md](docs/README.md). The page rebuilds from [drawdown.py](docs/explanations/stage1-dashboard/drawdown.py) and [build_data.py](docs/explanations/stage1-dashboard/build_data.py). Its `data.json` and `drawdown.json` are derived and git-ignored, so the embedded `index.html` is the permanent record.
+- **[Verified Fact] Merges #193–#195 after the `ff94895` verification point.** Titles read from GitHub. Documentation only, so no engine behaviour changed:
+  - **#193:** Moved this verification point to `ff94895` and recorded merges #187–#192.
+  - **#194:** Linked the Stage 1 Split A dashboard from [docs/sweep-results-investigation.md](docs/sweep-results-investigation.md), and named the `Δ/w`, `ROI−Base` and `Tail pp` columns as the baseline comparison.
+  - **#195:** Added [docs/explanations/stage1-dashboard/README.md](docs/explanations/stage1-dashboard/README.md) with the rebuild commands, the `41`-sweep and `412`-row counts, and the reason `data.json` and `drawdown.json` stay git-ignored.
 - **[Verified Fact] PRs merged after #82:**
   - **#83:** Added this project-state entry point, separating verified repository facts from dated operations.
   - **#84:** Set live terminal output as the default for lengthy replays and tests.
