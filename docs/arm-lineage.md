@@ -128,7 +128,7 @@ Only one engine setting is live, and it carries several names.
 | Which setting ships? | `Config #6/9`, `$0.65` entry and `120s` cutoff, unchanged in [DEFAULTS.json](../DEFAULTS.json). |
 | Which candidate is frozen? | `cand_b_admit_cancel`, also called `arm0_control`. |
 | Which arm carries research track 1? | `arm0_control` at `40 ms`, `+$86.38` across `769w`. |
-| When does that close? | The `Dec 07+` contract needs `300` untouched windows across `3` new UTC dates. Not started. |
+| When does that close? | Closed/superseded; the pre-Stage-1 `Dec 07+` OOS pre-registration was purged as void before execution. |
 | Which challenger survives? | `mep_060`, at `55%` of `40 ms` net PnL retained at `100 ms`. Diagnostic only. |
 | What is closed? | Every `NO_GO` row above. Each one failed a pre-registered gate. |
 
@@ -145,5 +145,5 @@ Only one engine setting is live, and it carries several names.
 | `$10` and `$12` caps | [leg1-constant-notional-sizing-prereg.md](experiments/leg1-constant-notional-sizing-prereg.md) | PR #140 |
 | Leg-2 profitable-cross hedge | [PROJECT_STATE.md](../PROJECT_STATE.md) §3, issue #148 | PR #150 |
 | Pre-fill USD flow gate | [PROJECT_STATE.md](../PROJECT_STATE.md) §3 | |
-| Latency cells | [track1-dec07-oos-prereg.md](experiments/track1-dec07-oos-prereg.md) §1 | |
+| Latency cells | Closed `20261206_lat-stress-769w` run (pre-Stage-1 `Dec 07+` prereg purged) | |
 | `mep_045` closeout | [mep045-track1-oos-prereg.md](experiments/mep045-track1-oos-prereg.md) §5 | |
