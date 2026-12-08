@@ -1,0 +1,47 @@
+# Stage 1 Split A dashboard
+
+Static page for the Stage 1 Split A parameter tournament. It scores every configuration in the directional ledger against the `DEFAULTS` baseline.
+
+Counts: `41` sweeps (`S1-01` to `S1-41`), `412` matched configuration rows, `0` unmatched.
+
+The page opens at [index.html](index.html). It needs no server, no network, and no Python, because every value is embedded in the HTML.
+
+## Rebuild
+
+Run from the repository root. `drawdown.py` runs first, because `build_data.py` reads its output.
+
+```powershell
+py -3 docs/explanations/stage1-dashboard/drawdown.py
+py -3 docs/explanations/stage1-dashboard/build_data.py
+```
+
+`drawdown.py` reads the `summary` event at the tail of every replay jsonl and prints `sweeps N | matched N | unmatched N`. It takes about four minutes, because it reads every replay file under the sweep root.
+
+`build_data.py` takes seconds. It writes `data.json` and renders `index.html` from `template.html`.
+
+Both scripts find the ledger at `logs/sweeps/stage1/`. Set `STAGE1_LEDGER_DIR` to point at another sweep root.
+
+## Files
+
+| File | Committed | Role |
+|---|---|---|
+| `index.html` | yes | The record. Values embedded, so the page reads with no rebuild |
+| `template.html` | yes | Page source |
+| `drawdown.py` | yes | Max drawdown and ROMAD from replay settle events |
+| `build_data.py` | yes | Builds the payload and renders the page |
+| `data.json` | no | Derived payload |
+| `drawdown.json` | no | Derived drawdown cache |
+
+## Why the two JSON files stay git-ignored
+
+`data.json` and `drawdown.json` are outputs, not inputs. Every number in them is recomputed from the ledger and the replay logs.
+
+Committing them would duplicate `index.html`, add roughly `217` KB of churn to every rebuild, and let a stale copy drift from the ledger hash that the page records.
+
+`index.html` keeps the result readable without a rebuild. A full rebuild needs the local sweep logs under `logs/sweeps/stage1/`, and those logs are not tracked. The committed page is therefore the durable reference.
+
+## Reading the page
+
+The `Tail מול Baseline` column pairs the config's tail percentage with its signed `pp` change against the sweep baseline. Green means a smaller tail. Red means a larger tail. Grey means a change under `0.05pp`.
+
+ROMAD appears in two forms. `Net0 ÷ MaxDD($)` fits flat betting. `(Net0 ÷ B0) ÷ MaxDD%` fits bankroll-scaled sizing, and it shows a dash for configs with no bankroll.
