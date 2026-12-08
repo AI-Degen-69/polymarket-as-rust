@@ -33,8 +33,6 @@ param(
 
     [switch]$Quick,
 
-    # Admits windows whose pre-registered verdict has not been read yet.
-    [switch]$IncludePendingEvaluation,
 
     [int]$MinWindows = 1,
 
@@ -2416,55 +2414,11 @@ if (-not (Test-Path -LiteralPath $pristineDir)) {
         }
     }
 }
-# Origins whose pre-registered verdict has not been read yet. A sweep must not
-# replay them: replaying spends the evaluation before the verdict exists.
-# Released on purpose: fwd-20261128-cand_b_v1 read UNDETERMINED on 512 windows
-# (docs/forward-verdict-512w/README.md, 2026-12-02), so its 513 windows carry no
-# pending claim (PROJECT_STATE.md section 5).
-function Get-PendingEvaluationPristineFilenames {
-    param([string]$PristineDir)
-    $pendingOrigins = @(
-        "track1-dec07-oos"   # docs/experiments/track1-dec07-oos-prereg.md, no verdict yet
-    )
-    $frozen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    $manifestPath = Join-Path $PristineDir "manifest.json"
-    if (-not (Test-Path -LiteralPath $manifestPath)) {
-        return ,$frozen
-    }
-    try {
-        $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-    } catch {
-        return ,$frozen
-    }
-    if ($null -eq $manifest -or $null -eq $manifest.windows_by_slug) {
-        return ,$frozen
-    }
-    foreach ($prop in $manifest.windows_by_slug.PSObject.Properties) {
-        $entry = $prop.Value
-        if ($null -eq $entry) { continue }
-        $origin = [string]$entry.source_origin
-        if ($origin -and ($pendingOrigins -contains $origin)) {
-            $fname = [string]$entry.filename
-            if (-not [string]::IsNullOrWhiteSpace($fname)) {
-                [void]$frozen.Add($fname)
-            }
-        }
-    }
-    return ,$frozen
-}
-
 $samplingApplied = $false
 try {
     if ($resolvedInputs.Count -eq 0) {
         if (-not (Test-Path -LiteralPath $pristineDir)) {
             throw "Pristine directory not found: $pristineDir (pass -InputPath or run scripts/data_export_pristine.py)"
-        }
-        # Assign directly. An `if`-expression that yields an empty collection
-        # unrolls to $null in PowerShell, which broke -IncludePendingEvaluation.
-        if ($IncludePendingEvaluation) {
-            $pendingFiles = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        } else {
-            $pendingFiles = Get-PendingEvaluationPristineFilenames -PristineDir $pristineDir
         }
         if ($Quick -or $AllCaptures) {
             $allFinalized = @(Get-ChildItem -LiteralPath $pristineDir -Filter "*.jsonl" -File |
@@ -2473,9 +2427,7 @@ try {
                     $_.Name -match '_(\d+)w\.jsonl$' -and
                     [int]$Matches[1] -ge $MinWindows
                 })
-            $matchedFiles = @($allFinalized |
-                Where-Object { -not $pendingFiles.Contains($_.Name) } |
-                Sort-Object -Property Name, LastWriteTimeUtc)
+            $matchedFiles = @($allFinalized | Sort-Object -Property Name, LastWriteTimeUtc)
             if ($Quick) {
                 $matchedFiles = @($matchedFiles | Select-Object -First 10)
                 Write-Host ("⚡ [QUICK] Captures ({0}): {1}" -f $matchedFiles.Count, (($matchedFiles | ForEach-Object { $_.Name }) -join ", "))
@@ -2486,9 +2438,6 @@ try {
                 Write-Host (Format-ColorText -Text ("🎲 [SAMPLE] Mode={0} | Split={1} ({2}/{3} captures) | Seed={4} | Order gates G1-G4 DEFERRED" -f $SampleMode, $SampleSplit, $matchedFiles.Count, $poolCount, $SampleSeed) -Code $AnsiBoldCyan)
             }
             if ($matchedFiles.Count -eq 0) {
-                if ($allFinalized.Count -gt 0 -and $pendingFiles.Count -gt 0 -and -not $IncludeForwardCampaign) {
-                    throw "All finalized pristine windows in $pristineDir belong to pending-evaluation origins (no verdict yet: track1-dec07-oos); pass -InputPath for explicit evaluation or -IncludePendingEvaluation to override."
-                }
                 throw "No finalized .jsonl captures matching _<N>w.jsonl with N >= $MinWindows found in $pristineDir"
             }
             foreach ($f in $matchedFiles) {
@@ -2498,13 +2447,9 @@ try {
             $allFinalized = @(Get-ChildItem -LiteralPath $pristineDir -Filter "*.jsonl" -File |
                 Where-Object { -not $_.Name.EndsWith(".inprogress.jsonl", [System.StringComparison]::OrdinalIgnoreCase) })
             $latestFile = $allFinalized |
-                Where-Object { -not $pendingFiles.Contains($_.Name) } |
                 Sort-Object -Property LastWriteTimeUtc -Descending |
                 Select-Object -First 1
             if ($null -eq $latestFile) {
-                if ($allFinalized.Count -gt 0 -and $pendingFiles.Count -gt 0 -and -not $IncludeForwardCampaign) {
-                    throw "All finalized pristine windows in $pristineDir belong to pending-evaluation origins (no verdict yet: track1-dec07-oos); pass -InputPath for explicit evaluation or -IncludePendingEvaluation to override."
-                }
                 throw "No finalized .jsonl captures found in $pristineDir (pass -InputPath or run scripts/data_export_pristine.py)"
             }
             $resolvedInputs.Add($latestFile.FullName)
