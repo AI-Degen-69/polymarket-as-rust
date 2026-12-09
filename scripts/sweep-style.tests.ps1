@@ -398,18 +398,82 @@ try {
     }
     $p1 = @(Select-SampledCaptures -Files $fakePool.ToArray() -SampleWindows 12 -Seed 42 -Mode "stratified" -Split "primary")
     $p2 = @(Select-SampledCaptures -Files $fakePool.ToArray() -SampleWindows 12 -Seed 42 -Mode "stratified" -Split "primary")
-    $hb = @(Select-SampledCaptures -Files $fakePool.ToArray() -SampleWindows 12 -Seed 42 -Mode "stratified" -Split "holdback")
-    Assert-True ($p1.Count -eq 12 -and $hb.Count -eq 18) "stratified split partitions 30 into 12 primary + 18 holdback"
+    Assert-True ($p1.Count -eq 12) "stratified primary split selects 12 of 30 captures"
     Assert-True ((@($p1 | ForEach-Object { $_.Name }) -join ",") -eq (@($p2 | ForEach-Object { $_.Name }) -join ",")) "same seed produces identical primary sample"
-    $overlap = @($p1 | Where-Object { $n = $_.Name; @($hb | Where-Object { $_.Name -eq $n }).Count -gt 0 })
-    Assert-True ($overlap.Count -eq 0) "primary and holdback splits have zero overlap"
     $pNames = @($p1 | ForEach-Object { $_.Name })
     $pSorted = @($pNames | Sort-Object)
     Assert-True (($pNames -join ",") -eq ($pSorted -join ",")) "sampled primary captures are re-sorted chronologically"
 
+    $holdbackThrew = $false
+    try {
+        $null = Select-SampledCaptures -Files $fakePool.ToArray() -SampleWindows 12 -Seed 42 -Mode "stratified" -Split "holdback"
+    } catch {
+        $holdbackThrew = $_.Exception.Message.Contains("-InputList")
+    }
+    Assert-True $holdbackThrew "Select-SampledCaptures rejects holdback and points to -InputList"
+
     # Early-return shape consistency (no nested array wrapping)
     $earlyZero = Select-SampledCaptures -Files $fakePool.ToArray() -SampleWindows 0 -Seed 42 -Mode "stratified" -Split "primary"
     Assert-True ($earlyZero.Count -eq 30 -and ($earlyZero[0].Name -like "*.jsonl")) "Select-SampledCaptures early return yields flat capture array"
+
+    # --- Resolve-InputListCaptures (-InputList) --------------------------
+    $tmpListRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("input-list-test-" + [Guid]::NewGuid().ToString("N"))
+    $tmpPristine = Join-Path $tmpListRoot "pristine"
+    New-Item -ItemType Directory -Path $tmpPristine -Force | Out-Null
+    try {
+        $fB = Join-Path $tmpPristine "2026-11-29_btc-updown-5m-1795900200_1w.jsonl"
+        $fA = Join-Path $tmpPristine "2026-11-28_btc-updown-5m-1795839900_1w.jsonl"
+        "" | Set-Content -LiteralPath $fB -Encoding UTF8
+        "" | Set-Content -LiteralPath $fA -Encoding UTF8
+
+        $listSlug = Join-Path $tmpListRoot "slugs.txt"
+        @(
+            "# comment line",
+            "",
+            "2026-11-29 btc-updown-5m-1795900200 forward-campaign",
+            "2026-11-28 btc-updown-5m-1795839900 forward-campaign"
+        ) | Set-Content -LiteralPath $listSlug -Encoding UTF8
+        $resolvedSlugs = @(Resolve-InputListCaptures -ListPath $listSlug -PristineDir $tmpPristine -OrigPwd $tmpListRoot -RepoRoot $tmpListRoot)
+        Assert-True ($resolvedSlugs.Count -eq 2 -and [System.IO.Path]::GetFileName($resolvedSlugs[0]) -eq "2026-11-28_btc-updown-5m-1795839900_1w.jsonl") "Resolve-InputListCaptures parses date+slug+origin lines and sorts chronologically"
+
+        $listPaths = Join-Path $tmpListRoot "paths.txt"
+        @($fB, $fA) | Set-Content -LiteralPath $listPaths -Encoding UTF8
+        $resolvedPaths = @(Resolve-InputListCaptures -ListPath $listPaths -PristineDir $tmpPristine -OrigPwd $tmpListRoot -RepoRoot $tmpListRoot)
+        Assert-True ($resolvedPaths.Count -eq 2 -and [System.IO.Path]::GetFileName($resolvedPaths[0]) -eq "2026-11-28_btc-updown-5m-1795839900_1w.jsonl") "Resolve-InputListCaptures parses direct file paths"
+
+        $listMissing = Join-Path $tmpListRoot "missing.txt"
+        @("2026-11-28 btc-updown-5m-9999999999 origin") | Set-Content -LiteralPath $listMissing -Encoding UTF8
+        $missingThrew = $false
+        try { $null = Resolve-InputListCaptures -ListPath $listMissing -PristineDir $tmpPristine -OrigPwd $tmpListRoot -RepoRoot $tmpListRoot } catch { $missingThrew = $true }
+        Assert-True $missingThrew "Resolve-InputListCaptures fails closed on missing capture"
+
+        $listDup = Join-Path $tmpListRoot "dup.txt"
+        @("2026-11-28 btc-updown-5m-1795839900 a", "2026-11-28 btc-updown-5m-1795839900 b") | Set-Content -LiteralPath $listDup -Encoding UTF8
+        $dupThrew = $false
+        try { $null = Resolve-InputListCaptures -ListPath $listDup -PristineDir $tmpPristine -OrigPwd $tmpListRoot -RepoRoot $tmpListRoot } catch { $dupThrew = $true }
+        Assert-True $dupThrew "Resolve-InputListCaptures fails closed on duplicate capture stem"
+
+        # Relative list and relative capture paths must prefer $OrigPwd over $RepoRoot even when pwd == $RepoRoot
+        $callerDir = Join-Path $tmpListRoot "caller"
+        $repoDir = Join-Path $tmpListRoot "repo"
+        $null = New-Item -ItemType Directory -Force -Path $callerDir, $repoDir
+        $callerCap = Join-Path $callerDir "2026-12-01_btc-updown-5m-111_1w.jsonl"
+        $repoCap = Join-Path $repoDir "2026-12-01_btc-updown-5m-111_1w.jsonl"
+        Set-Content -LiteralPath $callerCap -Value "{}" -Encoding UTF8
+        Set-Content -LiteralPath $repoCap -Value "{}" -Encoding UTF8
+        $relCapName = "2026-12-01_btc-updown-5m-111_1w.jsonl"
+        Set-Content -LiteralPath (Join-Path $callerDir "rel.txt") -Value $relCapName -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path $repoDir "rel.txt") -Value $relCapName -Encoding UTF8
+        Push-Location $repoDir
+        try {
+            $relResolved = @(Resolve-InputListCaptures -ListPath "rel.txt" -PristineDir (Join-Path $tmpListRoot "missing_pristine") -OrigPwd $callerDir -RepoRoot $repoDir)
+            Assert-True ($relResolved.Count -eq 1 -and $relResolved[0] -eq $callerCap) "Resolve-InputListCaptures resolves relative paths from OrigPwd before RepoRoot and works without PristineDir"
+        } finally {
+            Pop-Location
+        }
+    } finally {
+        if (Test-Path -LiteralPath $tmpListRoot) { Remove-Item -LiteralPath $tmpListRoot -Recurse -Force -ErrorAction SilentlyContinue }
+    }
 
     # Raw-value disambiguation in Update-SurvivalVerdicts
     $rawRows = @(
@@ -419,8 +483,9 @@ try {
     Update-SurvivalVerdicts -Sorted $rawRows -DeferOrderGates $false
     Assert-True ($rawRows[0].NbrNum -eq 100.0 -and $rawRows[1].NbrNum -eq 100.0) "Update-SurvivalVerdicts uses *Raw properties when display strings collide"
 
-    # -SampleWindows requires -AllCaptures
+    # -SampleWindows requires -AllCaptures, and -SampleSplit holdback is rejected
     Assert-True ($scriptText -match '\$SampleWindows -gt 0 -and -not \$AllCaptures') "sweep-params rejects -SampleWindows without -AllCaptures"
+    Assert-True ($scriptText -match '\$SampleSplit -eq "holdback"' -and $scriptText -match '-InputList') "sweep-params rejects -SampleSplit holdback and supports -InputList"
     Assert-True ($scriptText -match '\$effectiveDeferOrderGates = \$DeferOrderGates\.IsPresent -or \$samplingApplied') "order-gate deferral is gated on actual sampling"
     $pDates = @($pNames | ForEach-Object { $_.Substring(0, 10) } | Select-Object -Unique)
     Assert-True ($pDates.Count -eq 3) "stratified sampling covers all 3 UTC dates proportionally"

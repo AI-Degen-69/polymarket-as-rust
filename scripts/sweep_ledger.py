@@ -292,9 +292,10 @@ def _record_from_sweep_dir(sweep_dir: Path) -> dict[str, Any] | None:
     )
     sample_win = int(manifest.get("sample_windows", 0) or 0)
     sample_split = str(manifest.get("sample_split", "primary") or "primary")
+    input_list = manifest.get("input_list")
     stage_hint = (
         "stage2-holdback"
-        if sample_win > 0 and sample_split == "holdback"
+        if bool(input_list) or (sample_win > 0 and sample_split == "holdback")
         else ("stage1-primary" if sample_win > 0 else ("stage3-full-chrono" if len(cap_stems) > 1 else "single-capture"))
     )
 
