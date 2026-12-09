@@ -24,9 +24,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 LEDGER_DIR = os.environ.get("STAGE1_LEDGER_DIR") or next(
-    (d for d in (os.path.join(BASE, ".."),
-                 os.path.join(BASE, "..", "..", "..", "logs", "sweeps", "stage1"),
-                 os.path.join(BASE, "..", "..", "logs", "sweeps", "stage1"))
+    (d for d in (os.path.join(BASE, "..", "..", "..", "logs", "sweeps", "stage1"),
+                 os.path.join(BASE, "..", "..", "logs", "sweeps", "stage1"),
+                 os.path.join(BASE, ".."))
      if os.path.exists(os.path.join(d, "stage1-directional-ledger.jsonl"))), "")
 LEDGER = os.path.join(LEDGER_DIR, "stage1-directional-ledger.jsonl")
 SWEEP_GLOB = os.path.join(LEDGER_DIR, "stage1_S1-*")

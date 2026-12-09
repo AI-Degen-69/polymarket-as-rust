@@ -11,8 +11,8 @@ The page opens at [index.html](index.html). It needs no server, no network, and 
 Run from the repository root. `drawdown.py` runs first, because `build_data.py` reads its output.
 
 ```powershell
-py -3 docs/explanations/stage1-dashboard/drawdown.py
-py -3 docs/explanations/stage1-dashboard/build_data.py
+py -3 tournament/stage-1/dashboard/drawdown.py
+py -3 tournament/stage-1/dashboard/build_data.py
 ```
 
 `drawdown.py` reads the `summary` event at the tail of every replay jsonl and prints `sweeps N | matched N | unmatched N`. It takes about four minutes, because it reads every replay file under the sweep root.

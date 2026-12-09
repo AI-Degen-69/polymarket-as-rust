@@ -2,9 +2,9 @@
 
 > **Epistemic labels:** **[Verified Fact]** checked against repository state, Rust code, and measured manifests; **[Decision]** binding operational rule; **[Plan]** locked Stage 2 execution specification; **[Draft]** broad Stages 3–8 blueprint subject to refinement after Stage 2–3 results.
 >
-> **Terminology:** Qualified ordinal terms follow [GLOSSARY.md](../GLOSSARY.md): `survival gate G1–G6`, `verification filter 4`, `protocol stage 2`, `risk tier 1`, and `live-readiness tier 2`.
+> **Terminology:** Qualified ordinal terms follow [GLOSSARY.md](../../GLOSSARY.md): `survival gate G1–G6`, `verification filter 4`, `protocol stage 2`, `risk tier 1`, and `live-readiness tier 2`.
 >
-> **References:** [PROJECT_STATE.md](../PROJECT_STATE.md) · [stage1-unseen-553w.txt](stage1-unseen-553w.txt) · [Stage 1 Split A Dashboard](explanations/stage1-dashboard/index.html) · [sweep-param-reference.md](sweep-param-reference.md) · [sweep-params.ps1](../scripts/sweep-params.ps1) · [kelly.rs](../crates/risk-lifecycle/src/kelly.rs) · [exec_cmd.rs](../crates/cli/src/exec_cmd.rs)
+> **References:** [PROJECT_STATE.md](../../PROJECT_STATE.md) · [stage1-unseen-553w.txt](inputs/stage1-unseen-553w.txt) · [Stage 1 Split A Dashboard](../stage-1/dashboard/index.html) · [sweep-param-reference.md](../../docs/sweep-param-reference.md) · [sweep-params.ps1](../../scripts/sweep-params.ps1) · [kelly.rs](../../crates/risk-lifecycle/src/kelly.rs) · [exec_cmd.rs](../../crates/cli/src/exec_cmd.rs)
 
 ---
 
@@ -14,7 +14,7 @@
 
 **[Verified Fact]** `data/pristine/` holds `903` gate-verified 300-second windows across `11` UTC dates (`2026-11-28` through `2026-12-08`). Across all `43` Stage 1 sweeps (`S1-01..S1-43`, `425` configuration rows), Stage 1 replayed `7` distinct capture sets (`285w`, `295w`, and five `300w` sets as new `Dec 07–08` captures entered `data/pristine/`). Their union is `350` unique windows across `5` UTC dates.
 
-The exact complement listed in [stage1-unseen-553w.txt](stage1-unseen-553w.txt) contains `553` windows strictly sorted chronologically across `7` UTC dates:
+The exact complement listed in [stage1-unseen-553w.txt](inputs/stage1-unseen-553w.txt) contains `553` windows strictly sorted chronologically across `7` UTC dates:
 
 | UTC Date | Total Pristine | Stage 1 Union | Stage 2 Unseen | Notes |
 | :--- | ---: | ---: | ---: | :--- |
@@ -37,7 +37,7 @@ The exact complement listed in [stage1-unseen-553w.txt](stage1-unseen-553w.txt) 
 
 ### 1.2 Why `-AllCaptures -SampleSplit holdback` Was Removed
 
-**[Verified Fact]** Inspection of `Select-SampledCaptures` in [sweep-params.ps1](../scripts/sweep-params.ps1) showed why `-SampleSplit holdback` broke after PR #200:
+**[Verified Fact]** Inspection of `Select-SampledCaptures` in [sweep-params.ps1](../../scripts/sweep-params.ps1) showed why `-SampleSplit holdback` broke after PR #200:
 
 1. `-AllCaptures` loads every finalized `*_Nw.jsonl` file in `data/pristine/` (`903` files across `11` UTC dates after PR #200 removed the forward-campaign origin filter).
 2. The old `holdback` branch computed the complement of `primary` inside that `903`-file pool (`603` files), **not** the complement of Stage 1's `350`-window union.
@@ -45,7 +45,7 @@ The exact complement listed in [stage1-unseen-553w.txt](stage1-unseen-553w.txt) 
    - `Select-SampledCaptures(903, 300, 42, stratified, primary)` selected `300` files (`117` in Stage 1 union + `183` in `553w` unseen).
    - The old `holdback` branch selected `603` files, of which **`233` (`38.64%`) overlapped the `350`-window Stage 1 union** (only `370` were unseen).
 
-**[Decision]** `-SampleSplit holdback` has been **removed** from [sweep-params.ps1](../scripts/sweep-params.ps1) (it now fails closed with an explicit error). For Stage 2, **"holdback"** means the exact `553`-window complement listed in [stage1-unseen-553w.txt](stage1-unseen-553w.txt), passed via **`-InputList docs/stage1-unseen-553w.txt`**.
+**[Decision]** `-SampleSplit holdback` has been **removed** from [sweep-params.ps1](../../scripts/sweep-params.ps1) (it now fails closed with an explicit error). For Stage 2, **"holdback"** means the exact `553`-window complement listed in [stage1-unseen-553w.txt](inputs/stage1-unseen-553w.txt), passed via **`-InputList tournament/stage-2/inputs/stage1-unseen-553w.txt`**.
 
 ### 1.3 Reproducible Zero-Overlap Verification Output
 
@@ -66,10 +66,10 @@ Measured directly against `data/pristine/` (`903w`) and all `43` Stage 1 `sweep-
 
 ### 2.1 Execution Setup (`-InputList` Eliminates Both Overlap and Win32 CLI Limits)
 
-**[Plan]** Run all Stage 2 blocks via `-InputList docs/stage1-unseen-553w.txt` after confirming zero active `poly-as.exe` processes (`Get-CimInstance Win32_Process -Filter "Name = 'poly-as.exe'"`). `Resolve-InputListCaptures` in [sweep-params.ps1](../scripts/sweep-params.ps1) reads `docs/stage1-unseen-553w.txt` in memory, verifies all `553` files exist in `data/pristine/` with zero duplicates, sorts them chronologically, bypasses the `32,767`-char Win32 `CreateProcessW` limit, and tags `stage_hint = "stage2-holdback"` in `sweep-run-record.json`.
+**[Plan]** Run all Stage 2 blocks via `-InputList tournament/stage-2/inputs/stage1-unseen-553w.txt` after confirming zero active `poly-as.exe` processes (`Get-CimInstance Win32_Process -Filter "Name = 'poly-as.exe'"`). `Resolve-InputListCaptures` in [sweep-params.ps1](../../scripts/sweep-params.ps1) reads `tournament/stage-2/inputs/stage1-unseen-553w.txt` in memory, verifies all `553` files exist in `data/pristine/` with zero duplicates, sorts them chronologically, bypasses the `32,767`-char Win32 `CreateProcessW` limit, and tags `stage_hint = "stage2-holdback"` in `sweep-run-record.json`.
 
 **Mandatory Stage 2 Flags:**
-- `pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt ...`
+- `pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt ...`
 - `-QueueDecay conservative` — mandatory for promotion (`40ms` wire delay, `0%` maker rebate floor).
 - **Omit `-DeferOrderGates`** — passing `-DeferOrderGates` masks `IS`, `OOS`, `Retain`, and `MaxDD` as `"deferred"` in `summary.txt` (`scripts/sweep-params.ps1` lines `3540–3543`). Omitting it on `553w` (`>= 400w` `verification filter 4` floor) computes live `G1–G6`, `IS/OOS` (`387w / 166w`), `Retain%`, and `MaxDD%`.
 - `-Workers 12` (or `8`) and `-SkipBuild` once the release binary is built from `main`.
@@ -77,7 +77,7 @@ Measured directly against `data/pristine/` (`903w`) and all `43` Stage 1 `sweep-
 
 ### 2.2 Critical Risk & Simulation Mechanics Verified in Code
 
-1. **Kelly Warmup-vs-Active Regime ([kelly.rs](../crates/risk-lifecycle/src/kelly.rs)):**
+1. **Kelly Warmup-vs-Active Regime ([kelly.rs](../../crates/risk-lifecycle/src/kelly.rs)):**
    - `KellyConfig` requires `min_sample_windows = 100` *filled* windows before empirical Kelly activates. During `Warmup`, `warmup_f_eff = 0.50`, capping `V_max` at `c * 0.50 * Bankroll` (`$125` on `$1000`). Once `Active` triggers, `V_max` jumps up to `hard_cap_micro = $300`.
    - Measured Stage 1 JSONL audit: `S1-42` champions (`Kelly L c=0.25 EP=0.7`) spent `246–252 / 300w` in `Warmup` (`$125`) and only `48–54w` in `Active` (`$300`). Top 5 windows supplied `69%` of Net0 (`BestW = +$84.88`), though `99.8%–100.0%` of top-5 gains came from genuine pair merges (`ExTop5 = +$61.70..+$77.16`, `DayCI95_Lo = +$0.28..+$0.43`). Conversely, `Kelly EP=0.8` (`S1-41 #13`, `S1-33 #14`) had **negative `ExTop5` (`-$2.97`, `-$8.15`)** and **negative `DayCI95_Lo` (`-$0.205`, `-$0.290`)**.
    - On Stage 2 (`553w`), depending on the empirical `f_eff*`, bankroll, and capture fill frequency, Kelly could cross into `Active` (for example around window `~250` if Stage 1 fill rates hold) and scale up as high as `hard_cap_micro = $300` right before `Dec 01–02`'s adverse-trend cluster (`6x` `DEFAULTS`'s notional at cap). `S2-02a` (`-KellyHardCap 100`, promoted from `S1-43` where all `4` configs earned `+$112.63..+$146.20` with `6%/19%..10%/26%` drag/tail and `MaxDD $15.80`) explicitly tests whether the edge holds on `553w` when active sizing is capped at `$100`.
@@ -97,7 +97,7 @@ Measured directly against `data/pristine/` (`903w`) and all `43` Stage 1 `sweep-
 1. `Net0`, `Net0/w`, `Δ/w vs 553w DEFAULTS`, `ROI%`, `G5 Drag/Tail` (`<= 30% / <= 50%`), `MaxDD$`, `MaxDD%`, `ROMAD`.
 2. **Concentration & Tail:** `ExTop5` (Net0 excluding top 5 windows), `Top5Merge%` (pair-merge share of top-5 gains), `WorstWin`, `StrandedW` (windows with `residual_stranded_shares_micro > 0`), and `Settle Loss`.
 3. **Kelly Regime Split:** Separate Net0, WorstWin, and window counts for `Warmup` vs `Active` (`kelly_regime`).
-4. **Fill Realism:** `fill_ratio` and `posted_shares / filled_shares` (guarding against `paper-fill-print-test.md`'s `20.23%` zero-print trade-through bias).
+4. **Fill Realism:** `fill_ratio` and `posted_shares / filled_shares` (guarding against `paper-fill-print-test.md`'s `20.23%` observed zero-print trade-through fill share).
 5. **Temporal & Regime Consistency:** **Window-weighted cluster-robust `DayCI95`** across the `7` uneven UTC days (`117, 70, 90, 147, 89, 16, 24`) plus 3 sub-cohort totals: `Nov 28–30` (`277w` calm), `Dec 01–02` (`236w` adverse stress), and `Dec 07–08` (`40w` recent).
 
 **Multiple-Testing Discipline (Pre-Registered Promotion Rules):**
@@ -119,7 +119,7 @@ Measured directly against `data/pristine/` (`903w`) and all `43` Stage 1 `sweep-
 
 #### Block `S2-01a-anchor-and-kelly-prob` (`4` configs)
 ```powershell
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -Bankrolls off,large -KellyFractions 0.25 -MaxEntryProbs 0.7,0.8 `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-01a-anchor-and-kelly-prob
@@ -131,7 +131,7 @@ pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
 
 #### Block `S2-01b-kelly-ep07-toxic-plateau` (`5` configs)
 ```powershell
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -Bankrolls large -KellyFractions 0.25 -MaxEntryProbs 0.7 `
   -ToxicEntrySpreads off,20000,30000,40000,50000 -AdmitCancelOrders false `
   -QueueDecay conservative -Workers 12 -SkipBuild `
@@ -141,7 +141,7 @@ pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
 
 #### Block `S2-03a-nonkelly-price-cutoff-core` (`6` configs)
 ```powershell
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -MaxEntryPrices 0.75,off -EntryCutoffs 120,180,off `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-03a-nonkelly-price-cutoff-core
@@ -150,7 +150,7 @@ pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
 
 #### Block `S2-04a-small-safe-canary` (`2` configs — **Track A Canary Hero**)
 ```powershell
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -VMax 25 -BaseSize 10 -MaxEntryPrices 0.75,off -EntryCutoffs off `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-04a-small-safe-canary
@@ -159,7 +159,7 @@ pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
 
 #### Block `S2-02a-kelly-ep07-cap100` (`4` configs — Promoted from `S1-43`)
 ```powershell
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -Bankrolls large -KellyFractions 0.25 -MaxEntryProbs 0.7 -KellyHardCap 100 `
   -ToxicEntrySpreads off,20000,30000,40000 -AdmitCancelOrders false `
   -QueueDecay conservative -Workers 12 -SkipBuild `
@@ -174,13 +174,13 @@ pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
 #### Block `S2-02b` & `S2-02c` — Kelly Scale & Medium-Bankroll Challengers (`7` configs)
 ```powershell
 # S2-02b: Focused Kelly scale grid ($500/$750/$1000 x 0.25/0.30, 6 configs; $1000/0.25 = parity)
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -Bankrolls 500,750,1000 -KellyFractions 0.25,0.30 `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-02b-kelly-scale-grid
 
 # S2-02c: Small-Kelly $250 c=0.35 (1 config: S1-31 #9/12 — +$85.37, WorstW -$10.70, DayCI95_Lo +$0.1786)
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -Bankrolls 250 -KellyFractions 0.35 `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-02c-kelly-250-c35
@@ -189,19 +189,19 @@ pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
 #### Block `S2-03b` — Non-Kelly Gamma & Variance Challengers (`7` configs across 3 commands)
 ```powershell
 # S2-03b1: Gamma 0.04, 0.08 on EntryPrice {0.75, off} x EntryCutoff off (4 configs: S1-37 #4,#6,#10,#12)
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -Gammas 0.04,0.08 -MaxEntryPrices 0.75,off -EntryCutoffs off `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-03b1-nonkelly-gamma
 
 # S2-03b2: VarianceSpreads false on EntryPrice {0.75, off} x EntryCutoff off (2 configs: S1-36 #6,#8)
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -VarianceSpreads false -MaxEntryPrices 0.75,off -EntryCutoffs off `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-03b2-nonkelly-varfalse
 
 # S2-03b3: Gamma 0.25 + VarianceSpreads false (1 config: S1-06 #9/10 — +$127.42, 5/5 days, ExTop5 +$84.33)
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -Gammas 0.25 -VarianceSpreads false `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-03b3-nonkelly-g25-varfalse
@@ -210,25 +210,25 @@ pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
 #### Block `S2-04b..e` — Alternative Non-Kelly Sizing (`8` configs across 4 commands)
 ```powershell
 # S2-04b: Large-Flat VMax=$100, BaseSize=50sh (1 config: S1-23 #6 — +$148.68, +6.64%, 27%/37%)
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -VMax 100 -BaseSize 50 `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-04b-large-flat-50sh
 
 # S2-04c: VMax=$100, BaseSize=20sh (2 configs: S1-25 #4,#6 — +$185.06, +6.21%, 11%/33%)
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -VMax 100 -BaseSize 20 -MaxEntryPrices 0.75,off -EntryCutoffs off `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-04c-vmax100-20sh
 
 # S2-04d: Leg-1 Constant Notional $18/$25 inside VMax=$100, BaseSize=100sh (4 configs: S1-30 #4,#5,#14,#15)
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -VMax 100 -BaseSize 100 -Leg1MaxNotionals 18000000,25000000 -EntryCutoffs 120,off `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-04d-leg1-const-notional
 
 # S2-04e: Mid-Size VMax=$50, BaseSize=35sh, Gamma=0.08 (1 config: S1-22 #4/6 — +$125.39, DayCI95_Lo +$0.0269)
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -VMax 50 -BaseSize 35 -Gammas 0.08 `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-04e-base35-gamma08
@@ -237,25 +237,25 @@ pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
 #### Block `S2-05a..d` — Uncertain Standalone Mechanisms (`6` configs across 4 commands)
 ```powershell
 # S2-05a: Asymmetric HedgeSkewMults 0.25, 0.50 (2 configs: S1-13 #4,#6 — +$61.42 vs $45.99, -13pp tail)
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -HedgeSkewMults 0.25,0.50 `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-05a-hedge-skew
 
 # S2-05b: EntryProb=0.7 + EntryOpenDelay=0s (1 config: S1-09 #1 — +$69.14, +7.25%, 14%/21%)
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -MaxEntryProbs 0.7 -EntryOpenDelays 0 `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-05b-ep07-delay0
 
 # S2-05c: Non-Kelly ToxicEntrySpreads $0.02, $0.04 w/ AdmitCancel=false (2 configs: S1-15 #2,#6)
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -ToxicEntrySpreads 20000,40000 -AdmitCancelOrders false `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-05c-nonkelly-toxic
 
 # S2-05d: MaxCombinedBidMicro=970000 ($0.97) on off/off (1 config: S1-39 #6 — +$180.22, ExTop5 +$134.21)
-pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
+pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt `
   -MaxCombinedBidMicro 970000 -MaxEntryPrices off -EntryCutoffs off `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-05d-maxpair-970k
@@ -284,12 +284,12 @@ pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
 | Stage | Name | Status | Scope, Dataset & Key Gate |
 | :--- | :--- | :--- | :--- |
 | **Stage 0** | Code & Clean Data | **Done** | `cargo test --workspace`, `data_guard.py --verify-pristine`, `data_verify_gates.py`. `903w` pristine verified; `data/holdout-sealed/` (`60w`, `1` UTC day) stays permanently sealed as a historical regression vault. |
-| **Stage 1** | Split A Tournament | **Done** | `43` sweeps (`425` configs) across `350w` union (`5` UTC dates), `QueueDecay=conservative`, `G1–G4=DEFERRED`. Dashboard at [index.html](explanations/stage1-dashboard/index.html). |
-| **Stage 2** | **Holdback Validation** | **Next (Locked)** | Run `49` configs (`21` Tier A + `28` Tier B) on all `553` unseen windows ([stage1-unseen-553w.txt](stage1-unseen-553w.txt), `7` UTC dates, `0%` overlap) via `pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt`. Narrow to `2–5` finalists across Track A & Track B. |
+| **Stage 1** | Split A Tournament | **Done** | `43` sweeps (`425` configs) across `350w` union (`5` UTC dates), `QueueDecay=conservative`, `G1–G4=DEFERRED`. Dashboard at [index.html](../stage-1/dashboard/index.html). |
+| **Stage 2** | **Holdback Validation** | **Next (Locked)** | Run `49` configs (`21` Tier A + `28` Tier B) on all `553` unseen windows ([stage1-unseen-553w.txt](inputs/stage1-unseen-553w.txt), `7` UTC dates, `0%` overlap) by running the `S2-01..S2-05` commands in §3 with `-InputList tournament/stage-2/inputs/stage1-unseen-553w.txt`. Narrow to `2–5` finalists across Track A & Track B. |
 | **Stage 3** | Full Chronological Confirmation | **Broad Plan (`0` new OOS)** | Replay `2–5` Stage 2 finalists across all `903` pristine windows (`11` contiguous UTC dates `Nov 28–Dec 08`). **Supplies `0` new OOS windows** — tests unbroken chronological path (`MaxDD <= 25%`, `70/30 >= 50%`, continuous Kelly `Warmup -> Active` curve, `score_sweep.py`) and selects `1` Track A + `1` Track B candidate. |
 | **Stage 4** | Targeted Mechanism Ablation | **Broad Plan** | Single-variable ablation vs the Stage 3 winners (only unresolved high-value interactions: e.g., `HedgeSkew=0.25`, `EP=0.7` on `$500/$750` Kelly, or standalone `--order-notional-usd` if needed) under pre-registered rules. |
 | **Stage 5** | Candidate Freeze & Dual-Track `Twin 2` | **Broad Plan** | Freeze Track A & Track B candidates + commit hash. Replay **both** at `40ms / 100ms / 250ms` (`--latency-ms`) across `903w` (explicitly testing if `EntryCutoff=off` collapses at `100ms`); require `100ms` net `> $0` and retention `>= 50%`. |
 | **Stage 6** | Pre-Registered Clean OOS (`Protocol Stage 2`) | **Broad Plan (Needs Fresh Data)** | Capture `>= 300` **newly recorded** pristine windows across `>= 3` new UTC dates **after** Stage 5 freeze (because Stage 2 consumes all `553w`). Single-shot evaluation (`Net > $0`, `Day CI95 lower > $0`, `100ms` retention `>= 50%`, `MaxDD < 25%`, Track A `WorstWin >= -$12.50` / Track B `WorstWin >= -3.5%` bankroll, `0` failed flattens / diffs). |
 | **Stage 7** | `Live-Readiness Tier 2`, Fill-Rate Audit & Relayer | **Broad Plan** | Live paper (`poly-as lifecycle --source live`) + `exec --mode dry-run` (`wire <= 100ms`, `0` clock-drift/signing/diff errors). Audit live-vs-simulated maker `fill_ratio` (addressing `paper-fill-print-test.md`'s `20.23%` zero-print fills) and replace `RelayerClient::submit_merge` `"calldataPreview"` with signed ABI-encoded relayer transactions. |
-| **Stage 8a** | Operator Approval & `Canary Live` (Track A) | **Broad Plan (Hard-Gated)** | Sync `DEFAULTS.json` (`AGENTS.md` §10), obtain explicit human sign-off, lift the latch in [exec_cmd.rs](../crates/cli/src/exec_cmd.rs), and run **Track A Non-Kelly (`VMax <= $25`)** live to verify real-money fills, merges, and latency. |
+| **Stage 8a** | Operator Approval & `Canary Live` (Track A) | **Broad Plan (Hard-Gated)** | Sync `DEFAULTS.json` (`AGENTS.md` §10), obtain explicit human sign-off, lift the latch in [exec_cmd.rs](../../crates/cli/src/exec_cmd.rs), and run **Track A Non-Kelly (`VMax <= $25`)** live to verify real-money fills, merges, and latency. |
 | **Stage 8b** | Scaled Capital Rollout (Track B Kelly) | **Broad Plan (Post-8a Gate)** | Only after Stage 8a proves live execution and fill-rate parity, enable **Track B Kelly (`Bankroll >= $500`)** under explicit capital-tier sign-off and live drawdown monitoring. |

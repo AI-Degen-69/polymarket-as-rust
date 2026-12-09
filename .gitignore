@@ -10,5 +10,5 @@ __pycache__/
 *.pyc
 /temp/
 /topology-snapshot.*
-docs/explanations/stage1-dashboard/data.json
-docs/explanations/stage1-dashboard/drawdown.json
+tournament/stage-1/dashboard/data.json
+tournament/stage-1/dashboard/drawdown.json
