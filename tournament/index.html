@@ -171,7 +171,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       <div class="kpi"><div class="k">סריקות <code>Stage 1</code></div><div class="v up num">43 (425 שורות)</div><div class="s"><code>377</code> ייחודיים על <code>350w</code></div></div>
       <div class="kpi"><div class="k">הודחו לגמרי</div><div class="v dn num">21 סריקות</div><div class="s"><code>NO_GO</code> או רעש <code>&lt; +$0.03/w</code></div></div>
       <div class="kpi"><div class="k">עלו ל-<code>Stage 2</code></div><div class="v warn num">22 סריקות -> 49 הרצות</div><div class="s"><code>21</code> Tier A + <code>28</code> Tier B</div></div>
-      <div class="kpi"><div class="k">יעד <code>Stage 3</code> (<code>903w</code>)</div><div class="v purp num">2–5 פיינליסטים</div><div class="s">נחתכים ל-<code>1</code> Track A + <code>1</code> Track B</div></div>
+      <div class="kpi"><div class="k">יעד <code>Stage 3</code> (<code>903w</code>)</div><div class="v purp num">כל העומדים בתנאים</div><div class="s">ללא מגבלת כמות -> נחתכים ב-<code>Stage 3</code></div></div>
       <div class="kpi"><div class="k">הגמר (<code>Stage 6–8</code>)</div><div class="v info num">1 מנצח לכל מסלול</div><div class="s"><code>8a</code> (<code>&lt;= $25</code>) פותח את <code>8b</code> (<code>Kelly</code>)</div></div>
     </div>
 
@@ -402,7 +402,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
         <div class="stage-card">
           <div class="hdr"><h3>Stage 3 — אישור כרונולוגי</h3><span class="badge b-purp">תוכנית על</span></div>
           <div class="meta"><code>903w</code> רצופים (<code>11</code> ימי <code>UTC</code>, <code>0</code> חלונות <code>OOS</code> חדשים)</div>
-          <div>מריץ <code>2–5</code> פיינליסטים על כל <code>903w</code>: <code>G1–G6</code> מלאים, <code>MaxDD &lt;= 25%</code>, שימור <code>70/30 &gt;= 50%</code>, ורצף <code>Warmup-&gt;Active</code>. בוחר <code>1</code> לכל מסלול.</div>
+          <div>מריץ את <strong>כל</strong> העולים מ-<code>Stage 2</code> (ללא מגבלת כמות) על כל <code>903w</code>: <code>G1–G6</code> מלאים, <code>MaxDD &lt;= 25%</code>, שימור <code>70/30 &gt;= 50%</code>, ורצף <code>Warmup-&gt;Active</code>. בוחר <code>1</code> לכל מסלול.</div>
         </div>
         <div class="stage-card">
           <div class="hdr"><h3>Stage 4 — אבלציה ממוקדת</h3><span class="badge b-purp">תוכנית על</span></div>
@@ -492,16 +492,16 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     {
       id: 2, width: "86%", cls: "t-now", pill: "b-risk", badge: "אנחנו כאן",
       title: "Stage 2 — שמינית הגמר (553w Holdback, 0% חפיפה)",
-      nums: "49 הרצות / 47 ייחודיים (21 Tier A + 28 Tier B) -> 2–5 עולים",
+      nums: "49 הרצות / 47 ייחודיים (21 Tier A + 28 Tier B) -> כל העומדים בתנאים (ללא תקרה)",
       sub: "המועמדים משובצים בשני מסלולים: Track A (Canary <= $25–$50) ו-Track B (Kelly $250–$1000).",
       goal: "הרצת 49 ההרצות על 553 חלונות נקיים דרך -InputList ללא שינוי פרמטרים.",
       gate: "ספי Tier A ו-Tier B הנעולים (Net0/w, ExTop5 > $0, G5 <= 30%/50%, WorstWin, >= 4/7 ימים).",
-      outcome: "מוכן להרצה כעת. בסיום יישארו 2–5 פיינליסטים על פני Track A ו-Track B."
+      outcome: "מוכן להרצה כעת. בסיום יעלו כל המועמדים שיעברו את שערי Tier A / Tier B (ללא מגבלת כמות)."
     },
     {
       id: 3, width: "72%", cls: "t-wait", pill: "b-purp", badge: "תוכנית על",
       title: "Stage 3 — רבע הגמר (903w כרונולוגי רצוף)",
-      nums: "2–5 פיינליסטים -> 1 Track A + 1 Track B",
+      nums: "כל העולים מ-Stage 2 (ללא תקרה) -> 1 Track A + 1 Track B",
       sub: "איחוד 11 ימי UTC רצופים (0 חלונות OOS חדשים) לבחירת מרכז הפלטו בכל מסלול.",
       goal: "אישור רצף כרונולוגי שלם על כל 903w ובחירת מועמד מוביל לכל מסלול.",
       gate: "G1–G6 מלאים, MaxDD <= 25%, שימור 70/30 >= 50%, רצף Warmup->Active תקין.",
@@ -539,7 +539,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
   const COLS = [
     { x: 12,  cls: "h-done", txt: "Stage 1 · בתים (425->47 ייחודיים)" },
     { x: 200, cls: "h-now",  txt: "Stage 2 · 553w (49 הרצות) ★" },
-    { x: 388, cls: "h-wait", txt: "Stage 3 · 903w (2–5->2)" },
+    { x: 388, cls: "h-wait", txt: "Stage 3 · 903w (כל העולים->2)" },
     { x: 576, cls: "h-wait", txt: "Stage 4–5 · אבלציה + Twin 2" },
     { x: 764, cls: "h-wait", txt: "Stage 6 · Clean OOS חדש" },
     { x: 952, cls: "h-cup",  txt: "Stage 7–8 · הגביע 🏆" }
