@@ -19,7 +19,7 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 
 ## Tournament
 
-- [../tournament/README.md](../tournament/README.md) — unified `Stage 1`–`Stage 8` tournament directory (`general/`, `stage-1/`, `stage-2/`, ...), [tournament-bracket.html](../tournament/general/tournament-bracket.html), and [roadmap.md](../tournament/general/roadmap.md).
+- [../tournament/README.md](../tournament/README.md) — unified `Stage 1`–`Stage 8` tournament directory (`general/`, `stage-1/`, `stage-2/`, ...), [index.html](../tournament/index.html) (single combined Tournament Hub), and [roadmap.md](../tournament/general/roadmap.md).
 
 ## Strategy research
 

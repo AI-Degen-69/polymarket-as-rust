@@ -2,7 +2,7 @@
 
 > **Epistemic labels:** **[Verified Fact]** checked against repository state; **[Decision]** binding rule; **[Draft]** Stages 3–8 blueprint subject to refinement after Stage 2–3 results.
 >
-> **Visual companion:** [tournament-bracket.html](tournament-bracket.html)
+> **Visual companion:** [index.html](../index.html)
 
 ## Dual-Track Architecture
 

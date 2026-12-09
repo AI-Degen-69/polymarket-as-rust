@@ -36,6 +36,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Heebo",system-u
 bdi,.num{unicode-bidi:isolate;font-variant-numeric:tabular-nums}
 .mono{font-family:var(--mono);font-size:.86em;unicode-bidi:isolate}
 .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 80px}
+html.embedded .wrap{padding-top:16px}
+html.embedded header.top{display:none}
 header.top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between;padding-bottom:18px;border-bottom:1px solid var(--line)}
 h1{font-size:26px;line-height:1.25;margin:0 0 6px;font-weight:700;letter-spacing:-.2px}
 .sub{color:var(--muted);font-size:13.5px;margin:0;max-width:70ch}
@@ -141,7 +143,7 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:v
 <header class="top">
   <div>
     <h1>Stage 1 Split A — מה הנתונים אומרים</h1>
-    <p class="sub"><bdi dir="ltr" id="metaSw">43</bdi> סוויפים, <bdi dir="ltr" id="metaCfg">425</bdi> קונפיגים, חלונות <bdi dir="ltr">285–300w</bdi>, seed <bdi dir="ltr">42</bdi>. כל מספר בעמוד מחושב מהקובץ <span class="mono">stage1-directional-ledger.jsonl</span> · <a href="../../general/tournament-bracket.html" style="color:var(--accent);text-decoration:none;font-weight:500">ללוח הטורניר המלא ↗</a></p>
+    <p class="sub"><bdi dir="ltr" id="metaSw">43</bdi> סוויפים, <bdi dir="ltr" id="metaCfg">425</bdi> קונפיגים, חלונות <bdi dir="ltr">285–300w</bdi>, seed <bdi dir="ltr">42</bdi>. כל מספר בעמוד מחושב מהקובץ <span class="mono">stage1-directional-ledger.jsonl</span> · <a href="../../index.html" style="color:var(--accent);text-decoration:none;font-weight:500">ללוח הטורניר המלא ↗</a></p>
   </div>
   <button class="themebtn" id="theme">◐ מצב כהה</button>
 </header>
@@ -357,6 +359,16 @@ const applyTheme = t => {document.documentElement.dataset.theme = t; tbtn.textCo
 let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark':'light';
 applyTheme(theme);
 tbtn.onclick = () => {theme = theme==='dark'?'light':'dark'; applyTheme(theme); drawAll();};
+if (window.self !== window.top) {
+  document.documentElement.classList.add('embedded');
+}
+window.addEventListener('message', e => {
+  if (e.data && e.data.type === 'set-theme' && (e.data.theme === 'dark' || e.data.theme === 'light')) {
+    theme = e.data.theme;
+    applyTheme(theme);
+    drawAll();
+  }
+});
 
 /* ---------- KPIs ---------- */
 (function kpis(){
