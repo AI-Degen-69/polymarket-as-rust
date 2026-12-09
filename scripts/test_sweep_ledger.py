@@ -120,3 +120,29 @@ def test_kelly_axes_stay_untested_when_off_and_mark_tested_when_swept() -> None:
     cov_on = sl.recompute_coverage(kelly_run)["coverage"]
     assert "bankrolls" in cov_on["tested_axes"]
     assert "kelly_fractions" in cov_on["tested_axes"]
+
+
+def test_backfill_input_list_sets_stage2_holdback(tmp_path: Path) -> None:
+    sweeps_dir = tmp_path / "sweeps"
+    run_dir = sweeps_dir / "stage2_S2-01a"
+    run_dir.mkdir(parents=True)
+    (run_dir / "sweep-manifest.json").write_text(
+        json.dumps(
+            {
+                "base_size": 20,
+                "v_max": 50,
+                "queue_decay": "conservative",
+                "sample_windows": 0,
+                "sample_seed": 42,
+                "sample_mode": "stratified",
+                "sample_split": "primary",
+                "input_list": "docs/stage1-unseen-553w.txt",
+                "capture_stems": ["c1", "c2"],
+                "axes": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+    ledger, added = sl.backfill_directory(sweeps_dir, sl.recompute_coverage([]))
+    assert added == 1
+    assert ledger["runs"][0]["stage_hint"] == "stage2-holdback"

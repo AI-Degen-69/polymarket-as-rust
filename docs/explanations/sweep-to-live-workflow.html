@@ -556,7 +556,7 @@
         <div class="funnel-step">
           <div>
             <div class="f-title">שלב 2 — אימות מנותק על <span class="num">553w</span> (<span class="num">0%</span> חפיפה)</div>
-            <div class="f-sub">מריצים את <code>S2-01..S2-05</code> דרך <code>-InputPath</code> מ-<code>docs/stage1-unseen-553w.txt</code> (ולא <code>-SampleSplit holdback</code> שדולף <span class="num">233w</span>). בודקים תוחלת, <code>G5</code>, <code>ROMAD</code> ויציבות על <span class="num">7</span> ימי UTC.</div>
+            <div class="f-sub">מריצים את <code>S2-01..S2-05</code> דרך <code>-InputList docs/stage1-unseen-553w.txt</code> (<code>-SampleSplit holdback</code> הוסר כי דלף <span class="num">233w</span>). בודקים תוחלת, <code>G5</code>, <code>ROMAD</code> ויציבות על <span class="num">7</span> ימי UTC.</div>
           </div>
           <span class="funnel-tag">אנחנו כאן</span>
         </div>
@@ -688,7 +688,7 @@
       <div class="zone z-pool">
         <h4><code>Stage 2 Holdback</code> (פעיל)</h4>
         <div class="z-meta"><span class="num">553w</span> · <span class="num">7</span> ימי UTC (<span class="num">Nov 28–Dec 08</span>)</div>
-        <div class="z-rule">מוגדר ב-<code>docs/stage1-unseen-553w.txt</code> עם <span class="num">0%</span> חפיפה ל-Stage 1. רץ דרך <code>-InputPath</code> בלבד. שלב 3 מאחד את כל <span class="num">903w</span>.</div>
+        <div class="z-rule">מוגדר ב-<code>docs/stage1-unseen-553w.txt</code> עם <span class="num">0%</span> חפיפה ל-Stage 1. רץ דרך <code>-InputList</code> בלבד. שלב 3 מאחד את כל <span class="num">903w</span>.</div>
       </div>
       <div class="zone z-oos">
         <h4><code>Stage 6</code> OOS חדש (עתידי)</h4>
@@ -727,7 +727,7 @@
         </tr>
         <tr>
           <td><strong>2. אימות <span class="num">553w</span> Holdback (<span class="num">0%</span> חפיפה)</strong></td>
-          <td>הרצת <span class="num">47</span> הרצות (<code>17</code> Tier A + <code>2</code> Diag + <code>28</code> Tier B) בהרצה פנימית <code>&amp; ./scripts/sweep-params.ps1 -InputPath $stage2Files</code></td>
+          <td>הרצת <span class="num">47</span> הרצות (<code>17</code> Tier A + <code>2</code> Diag + <code>28</code> Tier B) דרך <code>-InputList docs/stage1-unseen-553w.txt</code></td>
           <td><code>docs/stage2-plan.md</code> · מסלול <code>Track A</code> (Canary) + <code>Track B</code> (Kelly)</td>
           <td><span class="warn">שלב נוכחי — מוכן להרצה</span></td>
         </tr>
@@ -804,7 +804,7 @@
       title: "אימות 553w Holdback",
       short: "553w נקיים · 0% חפיפה",
       goal: "מריצים 47 הרצות (17 Tier A + 2 Diag + 28 Tier B) על החלונות ש-Stage 1 לא ראה ומסננים ל-2–5 פיינליסטים.",
-      commands: "& ./scripts/sweep-params.ps1 -InputPath $stage2Files -QueueDecay conservative -Workers 12 -SkipBuild",
+      commands: "pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt -QueueDecay conservative -Workers 12 -SkipBuild",
       dataset: "553w ב-docs/stage1-unseen-553w.txt (7 ימי UTC: Nov 28–Dec 02, Dec 07–08). אסור להשתמש ב--SampleSplit holdback (דולף 233w).",
       gate: "G1–G6 פעילים (ללא -DeferOrderGates). נדרש יתרון מהותי מול DEFAULTS, עמידה ב-G5/ROMAD ויציבות על פני ימי UTC.",
       history: "מוגדר במלואו ב-docs/stage2-plan.md."

@@ -81,6 +81,7 @@ These take one value per run and apply to every config in the sweep.
 | Parameter | Options | Default | Effect |
 | :--- | :--- | :--- | :--- |
 | `-InputPath` | one or more `.jsonl` files | `@()` | Explicit captures. |
+| `-InputList` | path to list file | empty | Reads `<YYYY-MM-DD> <slug> [<origin>]` or capture paths chronologically from a manifest list (e.g. [stage1-unseen-553w.txt](stage1-unseen-553w.txt)), tagging `stage_hint = "stage2-holdback"`. |
 | `-Latest` | switch | off | Newest pristine capture. |
 | `-AllCaptures` | switch | off | Every pristine capture above `-MinWindows`. |
 | `-Quick` | switch | off | First `10` captures, full grid. |
@@ -88,7 +89,7 @@ These take one value per run and apply to every config in the sweep.
 | `-SampleWindows` | integer `>= 0` (`0` = full set) | `0` | Disjoint tournament subsample size (e.g. `300` for Split A). Automatically defers order-dependent gates `G1–G4`. Cannot combine with `-Quick` or `-Latest`. |
 | `-SampleSeed` | integer | `42` | Deterministic seed shared between `primary` and `holdback` splits. |
 | `-SampleMode` | `stratified`, `uniform` | `stratified` | `stratified` allocates proportionally across `YYYY-MM-DD_` UTC dates; `uniform` shuffles across all files. Selected captures are always re-sorted chronologically. |
-| `-SampleSplit` | `primary`, `holdback` | `primary` | `primary` selects `N` windows (Stage 1); `holdback` selects `Total - N` inside `-AllCaptures` (`0%` overlap only on a static pool). When the pool grew across Stage 1 runs, pass explicit `-InputPath` from [stage1-unseen-553w.txt](stage1-unseen-553w.txt) instead (see [stage2-plan.md](stage2-plan.md)). |
+| `-SampleSplit` | `primary` | `primary` | `primary` selects `N` windows (Stage 1). `holdback` was removed after PR #200 (fails closed) because `-AllCaptures` overlaps Stage 1; use `-InputList` with [stage1-unseen-553w.txt](stage1-unseen-553w.txt) for Stage 2 (see [stage2-plan.md](stage2-plan.md)). |
 | `-DeferOrderGates` | switch | auto on `-SampleWindows > 0` | Marks `G1–G4` (`IS/OOS/Retention/MaxDD`) as `DEFERRED` and keeps `G5`/`G6` active. |
 | `-LedgerPath` | path | `logs/sweeps/sweep-ledger.json` | Shared JSON ledger tracking all runs and tested vs untested parameters. |
 | `-NoLedger` | switch | off | Skip updating the shared ledger (`<sweepDir>/sweep-run-record.json` is still written). |

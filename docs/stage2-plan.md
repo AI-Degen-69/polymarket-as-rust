@@ -35,18 +35,17 @@ The exact complement listed in [stage1-unseen-553w.txt](stage1-unseen-553w.txt) 
 
 **Researcher Regime-Awareness Caveat:** Although mechanical overlap with Stage 1 is `0%`, `513 / 553` (`92.8%`) of Stage 2 windows (`Nov 28–Dec 02`) were previously inspected in closed campaigns (`fwd-20261128-cand_b_v1`, `654w` ablations, `769w` sweeps). True virgin out-of-sample evidence exists only in **Stage 6** on freshly captured post-freeze recordings.
 
-### 1.2 Why `-AllCaptures -SampleSplit holdback` Cannot Be Used
+### 1.2 Why `-AllCaptures -SampleSplit holdback` Was Removed
 
-**[Verified Fact]** Inspection of `Select-SampledCaptures` in [sweep-params.ps1](../scripts/sweep-params.ps1) (lines `544–620`, call site lines `2423–2439`, `-SampleWindows` guard at line `2379`) shows:
+**[Verified Fact]** Inspection of `Select-SampledCaptures` in [sweep-params.ps1](../scripts/sweep-params.ps1) showed why `-SampleSplit holdback` broke after PR #200:
 
 1. `-AllCaptures` loads every finalized `*_Nw.jsonl` file in `data/pristine/` (`903` files across `11` UTC dates after PR #200 removed the forward-campaign origin filter).
-2. `Select-SampledCaptures -SampleWindows 300 -SampleSeed 42 -SampleMode stratified -SampleSplit holdback` computes the complement of `primary` inside that `903`-file pool (`603` files), **not** the complement of Stage 1's `350`-window union.
+2. The old `holdback` branch computed the complement of `primary` inside that `903`-file pool (`603` files), **not** the complement of Stage 1's `350`-window union.
 3. Measured directly against all `42` Stage 1 `sweep-manifest.json` files:
-   - `Select-SampledCaptures(903, 300, 42, stratified, primary)` selects `300` files (`117` in Stage 1 union + `183` in `553w` unseen).
-   - `Select-SampledCaptures(903, 300, 42, stratified, holdback)` selects `603` files, of which **`233` (`38.64%`) overlap the `350`-window Stage 1 union** (only `370` are unseen).
-4. Line `2379` forbids combining `-SampleWindows > 0` with `-InputPath`.
+   - `Select-SampledCaptures(903, 300, 42, stratified, primary)` selected `300` files (`117` in Stage 1 union + `183` in `553w` unseen).
+   - The old `holdback` branch selected `603` files, of which **`233` (`38.64%`) overlapped the `350`-window Stage 1 union** (only `370` were unseen).
 
-**[Decision]** For Stage 2, **"holdback"** means the exact `553`-window complement listed in [stage1-unseen-553w.txt](stage1-unseen-553w.txt), passed explicitly via `-InputPath` in chronological order. Do **not** use `-AllCaptures -SampleSplit holdback`.
+**[Decision]** `-SampleSplit holdback` has been **removed** from [sweep-params.ps1](../scripts/sweep-params.ps1) (it now fails closed with an explicit error). For Stage 2, **"holdback"** means the exact `553`-window complement listed in [stage1-unseen-553w.txt](stage1-unseen-553w.txt), passed via **`-InputList docs/stage1-unseen-553w.txt`**.
 
 ### 1.3 Reproducible Zero-Overlap Verification Output
 
@@ -65,32 +64,16 @@ Measured directly against `data/pristine/` (`903w`) and all `42` Stage 1 `sweep-
 
 ## 2. Stage 2 Execution Properties, Risk Mechanics & Evaluation Contract
 
-### 2.1 Execution Setup & Critical Win32 CLI Length Fix
+### 2.1 Execution Setup (`-InputList` Eliminates Both Overlap and Win32 CLI Limits)
 
-> **CRITICAL — DO NOT USE `pwsh -File` WITH `$stage2Files`:**
-> Measured length of the `553` `data/pristine/...` paths is **`33,732` characters** space-quoted (`32,626` chars comma-joined), which **exceeds Windows `CreateProcessW`'s `32,767`-character command-line limit** and crashes on launch. Always invoke `sweep-params.ps1` **in-process** using `& ./scripts/sweep-params.ps1 -InputPath $stage2Files ...` so PowerShell passes `string[]` in memory (each child `poly-as.exe` call receives only a single file path).
-
-**[Plan]** Run all Stage 2 blocks from the repository checkout that holds `data/pristine/` after confirming zero active `poly-as.exe` processes (`Get-CimInstance Win32_Process -Filter "Name = 'poly-as.exe'"`):
-
-```powershell
-# Build the chronological 553-file Stage 2 input array in memory
-$stage2Files = @(
-    Get-Content -LiteralPath "docs/stage1-unseen-553w.txt" |
-    Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
-    ForEach-Object {
-        $p = $_.Trim() -split "\s+"
-        "data/pristine/$($p[0])_$($p[1])_1w.jsonl"
-    }
-)
-if ($stage2Files.Count -ne 553) { throw "Expected 553 Stage 2 files, got $($stage2Files.Count)" }
-```
+**[Plan]** Run all Stage 2 blocks via `-InputList docs/stage1-unseen-553w.txt` after confirming zero active `poly-as.exe` processes (`Get-CimInstance Win32_Process -Filter "Name = 'poly-as.exe'"`). `Resolve-InputListCaptures` in [sweep-params.ps1](../scripts/sweep-params.ps1) reads `docs/stage1-unseen-553w.txt` in memory, verifies all `553` files exist in `data/pristine/` with zero duplicates, sorts them chronologically, bypasses the `32,767`-char Win32 `CreateProcessW` limit, and tags `stage_hint = "stage2-holdback"` in `sweep-run-record.json`.
 
 **Mandatory Stage 2 Flags:**
-- **In-process invocation:** `& ./scripts/sweep-params.ps1 -InputPath $stage2Files ...`
+- `pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt ...`
 - `-QueueDecay conservative` — mandatory for promotion (`40ms` wire delay, `0%` maker rebate floor).
 - **Omit `-DeferOrderGates`** — passing `-DeferOrderGates` masks `IS`, `OOS`, `Retain`, and `MaxDD` as `"deferred"` in `summary.txt` (lines `3443–3446`). Omitting it on `553w` (`>= 400w` `verification filter 4` floor) computes live `G1–G6`, `IS/OOS` (`387w / 166w`), `Retain%`, and `MaxDD%`.
 - `-Workers 12` (or `8`) and `-SkipBuild` once the release binary is built from `main`.
-- `-OutputDir logs/sweeps/stage2/<block-id>` — isolates Stage 2 outputs cleanly from Stage 1 and Stage 3 (`sweep-run-record.json` line `3505` labels multi-capture `-InputPath` runs `"stage3-full-chrono"`, so directory separation is essential).
+- `-OutputDir logs/sweeps/stage2/<block-id>` — isolates Stage 2 outputs cleanly from Stage 1 and Stage 3.
 
 ### 2.2 Critical Risk & Simulation Mechanics Verified in Code
 
@@ -127,7 +110,7 @@ if ($stage2Files.Count -ne 553) { throw "Expected 553 Stage 2 files, got $($stag
 
 #### Block `S2-01a-anchor-and-kelly-prob` (`4` configs)
 ```powershell
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -Bankrolls off,large -KellyFractions 0.25 -MaxEntryProbs 0.7,0.8 `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-01a-anchor-and-kelly-prob
@@ -139,7 +122,7 @@ if ($stage2Files.Count -ne 553) { throw "Expected 553 Stage 2 files, got $($stag
 
 #### Block `S2-01b-kelly-ep07-toxic-plateau` (`5` configs)
 ```powershell
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -Bankrolls large -KellyFractions 0.25 -MaxEntryProbs 0.7 `
   -ToxicEntrySpreads off,20000,30000,40000,50000 -AdmitCancelOrders false `
   -QueueDecay conservative -Workers 12 -SkipBuild `
@@ -149,7 +132,7 @@ if ($stage2Files.Count -ne 553) { throw "Expected 553 Stage 2 files, got $($stag
 
 #### Block `S2-03a-nonkelly-price-cutoff-core` (`6` configs)
 ```powershell
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -MaxEntryPrices 0.75,off -EntryCutoffs 120,180,off `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-03a-nonkelly-price-cutoff-core
@@ -158,7 +141,7 @@ if ($stage2Files.Count -ne 553) { throw "Expected 553 Stage 2 files, got $($stag
 
 #### Block `S2-04a-small-safe-canary` (`2` configs — **Track A Canary Hero**)
 ```powershell
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -VMax 25 -BaseSize 10 -MaxEntryPrices 0.75,off -EntryCutoffs off `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-04a-small-safe-canary
@@ -171,7 +154,7 @@ if ($stage2Files.Count -ne 553) { throw "Expected 553 Stage 2 files, got $($stag
 
 #### Block `S2-02a-kelly-ep07-cap100-diag` (`2` configs — NOT a Stage 1 promotion)
 ```powershell
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -Bankrolls large -KellyFractions 0.25 -MaxEntryProbs 0.7 -KellyHardCap 100 `
   -ToxicEntrySpreads off,30000 -AdmitCancelOrders false `
   -QueueDecay conservative -Workers 12 -SkipBuild `
@@ -186,13 +169,13 @@ if ($stage2Files.Count -ne 553) { throw "Expected 553 Stage 2 files, got $($stag
 #### Block `S2-02b` & `S2-02c` — Kelly Scale & Medium-Bankroll Challengers (`7` configs)
 ```powershell
 # S2-02b: Focused Kelly scale grid ($500/$750/$1000 x 0.25/0.30, 6 configs; $1000/0.25 = parity)
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -Bankrolls 500,750,1000 -KellyFractions 0.25,0.30 `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-02b-kelly-scale-grid
 
 # S2-02c: Small-Kelly $250 c=0.35 (1 config: S1-31 #9/12 — +$85.37, WorstW -$10.70, DayCI95_Lo +$0.1786)
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -Bankrolls 250 -KellyFractions 0.35 `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-02c-kelly-250-c35
@@ -201,19 +184,19 @@ if ($stage2Files.Count -ne 553) { throw "Expected 553 Stage 2 files, got $($stag
 #### Block `S2-03b` — Non-Kelly Gamma & Variance Challengers (`7` configs across 3 commands)
 ```powershell
 # S2-03b1: Gamma 0.04, 0.08 on EntryPrice {0.75, off} x EntryCutoff off (4 configs: S1-37 #4,#6,#10,#12)
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -Gammas 0.04,0.08 -MaxEntryPrices 0.75,off -EntryCutoffs off `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-03b1-nonkelly-gamma
 
 # S2-03b2: VarianceSpreads false on EntryPrice {0.75, off} x EntryCutoff off (2 configs: S1-36 #6,#8)
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -VarianceSpreads false -MaxEntryPrices 0.75,off -EntryCutoffs off `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-03b2-nonkelly-varfalse
 
 # S2-03b3: Gamma 0.25 + VarianceSpreads false (1 config: S1-06 #9/10 — +$127.42, 5/5 days, ExTop5 +$84.33)
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -Gammas 0.25 -VarianceSpreads false `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-03b3-nonkelly-g25-varfalse
@@ -222,25 +205,25 @@ if ($stage2Files.Count -ne 553) { throw "Expected 553 Stage 2 files, got $($stag
 #### Block `S2-04b..e` — Alternative Non-Kelly Sizing (`8` configs across 4 commands)
 ```powershell
 # S2-04b: Large-Flat VMax=$100, BaseSize=50sh (1 config: S1-23 #6 — +$148.68, +6.64%, 27%/37%)
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -VMax 100 -BaseSize 50 `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-04b-large-flat-50sh
 
 # S2-04c: VMax=$100, BaseSize=20sh (2 configs: S1-25 #4,#6 — +$185.06, +6.21%, 11%/33%)
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -VMax 100 -BaseSize 20 -MaxEntryPrices 0.75,off -EntryCutoffs off `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-04c-vmax100-20sh
 
 # S2-04d: Leg-1 Constant Notional $18/$25 inside VMax=$100, BaseSize=100sh (4 configs: S1-30 #4,#5,#14,#15)
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -VMax 100 -BaseSize 100 -Leg1MaxNotionals 18000000,25000000 -EntryCutoffs 120,off `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-04d-leg1-const-notional
 
 # S2-04e: Mid-Size VMax=$50, BaseSize=35sh, Gamma=0.08 (1 config: S1-22 #4/6 — +$125.39, DayCI95_Lo +$0.0269)
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -VMax 50 -BaseSize 35 -Gammas 0.08 `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-04e-base35-gamma08
@@ -249,25 +232,25 @@ if ($stage2Files.Count -ne 553) { throw "Expected 553 Stage 2 files, got $($stag
 #### Block `S2-05a..d` — Uncertain Standalone Mechanisms (`6` configs across 4 commands)
 ```powershell
 # S2-05a: Asymmetric HedgeSkewMults 0.25, 0.50 (2 configs: S1-13 #4,#6 — +$61.42 vs $45.99, -13pp tail)
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -HedgeSkewMults 0.25,0.50 `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-05a-hedge-skew
 
 # S2-05b: EntryProb=0.7 + EntryOpenDelay=0s (1 config: S1-09 #1 — +$69.14, +7.25%, 14%/21%)
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -MaxEntryProbs 0.7 -EntryOpenDelays 0 `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-05b-ep07-delay0
 
 # S2-05c: Non-Kelly ToxicEntrySpreads $0.02, $0.04 w/ AdmitCancel=false (2 configs: S1-15 #2,#6)
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -ToxicEntrySpreads 20000,40000 -AdmitCancelOrders false `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-05c-nonkelly-toxic
 
 # S2-05d: MaxCombinedBidMicro=970000 ($0.97) on off/off (1 config: S1-39 #6 — +$180.22, ExTop5 +$134.21)
-& ./scripts/sweep-params.ps1 -InputPath $stage2Files `
+pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -MaxCombinedBidMicro 970000 -MaxEntryPrices off -EntryCutoffs off `
   -QueueDecay conservative -Workers 12 -SkipBuild `
   -OutputDir logs/sweeps/stage2/S2-05d-maxpair-970k
@@ -297,7 +280,7 @@ if ($stage2Files.Count -ne 553) { throw "Expected 553 Stage 2 files, got $($stag
 | :--- | :--- | :--- | :--- |
 | **Stage 0** | Code & Clean Data | **Done** | `cargo test --workspace`, `data_guard.py --verify-pristine`, `data_verify_gates.py`. `903w` pristine verified; `data/holdout-sealed/` (`60w`, `1` UTC day) stays permanently sealed as a historical regression vault. |
 | **Stage 1** | Split A Tournament | **Done** | `42` sweeps (`421` configs) across `350w` union (`5` UTC dates), `QueueDecay=conservative`, `G1–G4=DEFERRED`. Dashboard at [index.html](explanations/stage1-dashboard/index.html). |
-| **Stage 2** | **Holdback Validation** | **Next (Locked)** | Run `47` configs (`17` Tier A + `2` Cap-100 Diag + `28` Tier B) on all `553` unseen windows ([stage1-unseen-553w.txt](stage1-unseen-553w.txt), `7` UTC dates, `0%` overlap) via in-process `& ./scripts/sweep-params.ps1 -InputPath $stage2Files`. Narrow to `2–5` finalists across Track A & Track B. |
+| **Stage 2** | **Holdback Validation** | **Next (Locked)** | Run `47` configs (`17` Tier A + `2` Cap-100 Diag + `28` Tier B) on all `553` unseen windows ([stage1-unseen-553w.txt](stage1-unseen-553w.txt), `7` UTC dates, `0%` overlap) via `pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt`. Narrow to `2–5` finalists across Track A & Track B. |
 | **Stage 3** | Full Chronological Confirmation | **Broad Plan (`0` new OOS)** | Replay `2–5` Stage 2 finalists across all `903` pristine windows (`11` contiguous UTC dates `Nov 28–Dec 08`). **Supplies `0` new OOS windows** — tests unbroken chronological path (`MaxDD <= 25%`, `70/30 >= 50%`, continuous Kelly `Warmup -> Active` curve, `score_sweep.py`) and selects `1` Track A + `1` Track B candidate. |
 | **Stage 4** | Targeted Mechanism Ablation | **Broad Plan** | Single-variable ablation vs the Stage 3 winners (only unresolved high-value interactions: e.g., `HedgeSkew=0.25`, `EP=0.7` on `$500/$750` Kelly, or standalone `--order-notional-usd` if needed) under pre-registered rules. |
 | **Stage 5** | Candidate Freeze & Dual-Track `Twin 2` | **Broad Plan** | Freeze Track A & Track B candidates + commit hash. Replay **both** at `40ms / 100ms / 250ms` (`--latency-ms`) across `903w` (explicitly testing if `EntryCutoff=off` collapses at `100ms`); require `100ms` net `> $0` and retention `>= 50%`. |

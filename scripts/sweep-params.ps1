@@ -27,6 +27,8 @@ param(
     [Parameter(Mandatory = $false)]
     [string[]]$InputPath = @(),
 
+    [string]$InputList = "",
+
     [switch]$Latest,
 
     [switch]$AllCaptures,
@@ -43,7 +45,6 @@ param(
     [ValidateSet("stratified", "uniform")]
     [string]$SampleMode = "stratified",
 
-    [ValidateSet("primary", "holdback")]
     [string]$SampleSplit = "primary",
 
     [switch]$DeferOrderGates,
@@ -549,25 +550,24 @@ function Select-SampledCaptures {
         [string]$Mode = "stratified",
         [string]$Split = "primary"
     )
+    if ($Split -eq "holdback") {
+        throw "SampleSplit 'holdback' was removed after PR #200: -AllCaptures loads all pristine windows and overlaps Stage 1. Use -InputList docs/stage1-unseen-553w.txt for zero-overlap Stage 2 holdback."
+    }
+    if ($Split -ne "primary") {
+        throw "Invalid SampleSplit '$Split' (only 'primary' is supported; use -InputList for holdback)."
+    }
     $ordered = @($Files | Sort-Object -Property Name, LastWriteTimeUtc)
     $total = $ordered.Count
-    if ($SampleWindows -le 0) {
-        return $ordered
-    }
-    if ($SampleWindows -ge $total) {
-        if ($Split -eq "holdback") {
-            throw "SampleWindows ($SampleWindows) >= total available captures ($total); holdback split would be empty."
-        }
+    if ($SampleWindows -le 0 -or $SampleWindows -ge $total) {
         return $ordered
     }
 
     $primaryList = [System.Collections.Generic.List[object]]::new()
-    $holdbackList = [System.Collections.Generic.List[object]]::new()
 
     if ($Mode -eq "uniform") {
         $shuffled = Invoke-DeterministicShuffle -Items $ordered -Seed $Seed
-        for ($i = 0; $i -lt $shuffled.Count; $i++) {
-            if ($i -lt $SampleWindows) { $primaryList.Add($shuffled[$i]) } else { $holdbackList.Add($shuffled[$i]) }
+        for ($i = 0; $i -lt $SampleWindows; $i++) {
+            $primaryList.Add($shuffled[$i])
         }
     } else {
         $buckets = @{}
@@ -607,16 +607,90 @@ function Select-SampledCaptures {
             $k = [int]$allocs[$dk]
             $bucketSeed = [int](([int64]$Seed + (($di + 1) * 1000003L)) -band 0x7FFFFFFFL)
             $shuffledBucket = Invoke-DeterministicShuffle -Items $buckets[$dk].ToArray() -Seed $bucketSeed
-            for ($bi = 0; $bi -lt $shuffledBucket.Count; $bi++) {
-                if ($bi -lt $k) { $primaryList.Add($shuffledBucket[$bi]) } else { $holdbackList.Add($shuffledBucket[$bi]) }
+            for ($bi = 0; $bi -lt $k; $bi++) {
+                $primaryList.Add($shuffledBucket[$bi])
             }
         }
     }
 
-    $chosen = if ($Split -eq "holdback") { $holdbackList.ToArray() } else { $primaryList.ToArray() }
     # Always re-sort selected captures chronologically by filename before replay.
-    $sortedChosen = @($chosen | Sort-Object -Property Name, LastWriteTimeUtc)
+    $sortedChosen = @($primaryList.ToArray() | Sort-Object -Property Name, LastWriteTimeUtc)
     return $sortedChosen
+}
+
+function Resolve-InputListCaptures {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ListPath,
+        [Parameter(Mandatory = $true)]
+        [string]$PristineDir,
+        [string]$OrigPwd = (Get-Location).Path,
+        [string]$RepoRoot = ""
+    )
+    $listCandidates = [System.Collections.Generic.List[string]]::new()
+    $listCandidates.Add($ListPath)
+    if (-not [System.IO.Path]::IsPathRooted($ListPath)) {
+        if (-not [string]::IsNullOrWhiteSpace($OrigPwd)) { $listCandidates.Add((Join-Path $OrigPwd $ListPath)) }
+        if (-not [string]::IsNullOrWhiteSpace($RepoRoot)) { $listCandidates.Add((Join-Path $RepoRoot $ListPath)) }
+    }
+    $resolvedList = $null
+    foreach ($lc in $listCandidates) {
+        if (Test-Path -LiteralPath $lc -PathType Leaf) {
+            $resolvedList = (Resolve-Path -LiteralPath $lc).Path
+            break
+        }
+    }
+    if ($null -eq $resolvedList) {
+        throw "Input list file not found: $ListPath"
+    }
+
+    $items = [System.Collections.Generic.List[object]]::new()
+    $seenListStems = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($rawLine in (Get-Content -LiteralPath $resolvedList)) {
+        $line = $rawLine.Trim()
+        if ([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith("#")) { continue }
+
+        $resolvedFile = $null
+        if ($line -match '^(\d{4}-\d{2}-\d{2})\s+(\S+)(?:\s+.*)?$') {
+            $d = $Matches[1]
+            $slug = $Matches[2]
+            $fileName = if ($slug.EndsWith(".jsonl", [System.StringComparison]::OrdinalIgnoreCase)) { $slug } else { "${d}_${slug}_1w.jsonl" }
+            $cand = Join-Path $PristineDir $fileName
+            if (-not (Test-Path -LiteralPath $cand -PathType Leaf)) {
+                throw "Input list entry not found: $cand (from line '$line' in $resolvedList)"
+            }
+            $resolvedFile = Get-Item -LiteralPath $cand
+        } else {
+            $fileCandidates = [System.Collections.Generic.List[string]]::new()
+            $fileCandidates.Add($line)
+            if (-not [System.IO.Path]::IsPathRooted($line)) {
+                if (-not [string]::IsNullOrWhiteSpace($OrigPwd)) { $fileCandidates.Add((Join-Path $OrigPwd $line)) }
+                if (-not [string]::IsNullOrWhiteSpace($RepoRoot)) { $fileCandidates.Add((Join-Path $RepoRoot $line)) }
+                $fileCandidates.Add((Join-Path $PristineDir $line))
+            }
+            foreach ($fc in $fileCandidates) {
+                if (Test-Path -LiteralPath $fc -PathType Leaf) {
+                    $resolvedFile = Get-Item -LiteralPath $fc
+                    break
+                }
+            }
+            if ($null -eq $resolvedFile) {
+                throw "Input list entry not found: $line (in $resolvedList)"
+            }
+        }
+
+        $stem = [System.IO.Path]::GetFileNameWithoutExtension($resolvedFile.Name)
+        if (-not $seenListStems.Add($stem)) {
+            throw "Duplicate capture stem '$stem' in -InputList: $($resolvedFile.FullName)"
+        }
+        $items.Add($resolvedFile)
+    }
+
+    if ($items.Count -eq 0) {
+        throw "Input list '$resolvedList' resolved zero captures."
+    }
+    $sortedItems = @($items.ToArray() | Sort-Object -Property Name, LastWriteTimeUtc)
+    return @($sortedItems | ForEach-Object { $_.FullName })
 }
 
 function Build-SweepCliArgs {
@@ -2343,8 +2417,11 @@ if ($SampleWindows -lt 0) {
 if ($SampleWindows -gt 0 -and ($Quick -or $Latest)) {
     throw "SampleWindows cannot be combined with -Quick or -Latest"
 }
-if ($SampleSplit -eq "holdback" -and $SampleWindows -le 0) {
-    throw "SampleSplit 'holdback' requires -SampleWindows > 0"
+if ($SampleSplit -eq "holdback") {
+    throw "SampleSplit 'holdback' was removed after PR #200: -AllCaptures loads all pristine windows and overlaps Stage 1 (233/603 windows). Use -InputList docs/stage1-unseen-553w.txt instead for zero-overlap Stage 2 holdback."
+}
+if ($SampleSplit -ne "primary") {
+    throw "Invalid -SampleSplit '$SampleSplit' (only 'primary' is supported; for Stage 2 holdback use -InputList docs/stage1-unseen-553w.txt)."
 }
 
 foreach ($v in $parsedVarSpreads) {
@@ -2367,9 +2444,10 @@ foreach ($minTicks in $parsedMinTicks) {
 
 $parsedInputPaths = @($InputPath | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
 
-# -InputPath, -Latest, -AllCaptures and -Quick all choose the input set: at most one may be given.
+# -InputPath, -InputList, -Latest, -AllCaptures and -Quick all choose the input set: at most one may be given.
 $inputSelectors = @()
 if ($parsedInputPaths.Count -gt 0) { $inputSelectors += "-InputPath" }
+if (-not [string]::IsNullOrWhiteSpace($InputList)) { $inputSelectors += "-InputList" }
 if ($Latest) { $inputSelectors += "-Latest" }
 if ($AllCaptures) { $inputSelectors += "-AllCaptures" }
 if ($Quick) { $inputSelectors += "-Quick" }
@@ -2377,7 +2455,7 @@ if ($inputSelectors.Count -gt 1) {
     throw "Pass at most one input selector (got $($inputSelectors -join ' + '))"
 }
 if ($SampleWindows -gt 0 -and -not $AllCaptures) {
-    throw "-SampleWindows requires -AllCaptures (cannot combine with -Quick, -Latest, or -InputPath)."
+    throw "-SampleWindows requires -AllCaptures (cannot combine with -Quick, -Latest, -InputPath, or -InputList)."
 }
 
 $resolvedInputs = [System.Collections.Generic.List[string]]::new()
@@ -2420,7 +2498,13 @@ try {
         if (-not (Test-Path -LiteralPath $pristineDir)) {
             throw "Pristine directory not found: $pristineDir (pass -InputPath or run scripts/data_export_pristine.py)"
         }
-        if ($Quick -or $AllCaptures) {
+        if (-not [string]::IsNullOrWhiteSpace($InputList)) {
+            $listResolved = @(Resolve-InputListCaptures -ListPath $InputList -PristineDir $pristineDir -OrigPwd $origPwd -RepoRoot $repoRoot)
+            foreach ($lp in $listResolved) {
+                $resolvedInputs.Add($lp)
+            }
+            Write-Host (Format-ColorText -Text ("📋 [LIST] Loaded {0} captures chronologically from {1}" -f $listResolved.Count, $InputList) -Code $AnsiBoldCyan)
+        } elseif ($Quick -or $AllCaptures) {
             $allFinalized = @(Get-ChildItem -LiteralPath $pristineDir -Filter "*.jsonl" -File |
                 Where-Object {
                     -not $_.Name.EndsWith(".inprogress.jsonl", [System.StringComparison]::OrdinalIgnoreCase) -and
@@ -2557,7 +2641,7 @@ try {
     }
 
     $effectiveDeferOrderGates = $DeferOrderGates.IsPresent -or $samplingApplied
-    $deferredVerdictLabel = if ($samplingApplied -and $SampleSplit -eq "holdback") { "HOLDBACK" } else { "SCREENING" }
+    $deferredVerdictLabel = "SCREENING"
 
     # -----------------------------------------------------------------------
     # Flatten Parameter Grid Into Deterministic Config Specs
@@ -2837,6 +2921,9 @@ try {
         defer_order_gates = [bool]$effectiveDeferOrderGates
         capture_stems     = @($captures | ForEach-Object { [string]$_.Stem })
         axes              = $axisMap
+    }
+    if (-not [string]::IsNullOrWhiteSpace($InputList)) {
+        $manifest["input_list"] = [string]$InputList
     }
     if ($showKelly) {
         $manifest["kelly_hard_cap"] = [uint64]$kellyHardCapVal
@@ -3395,6 +3482,9 @@ try {
     } else {
         $plainSummary.Add(("Input: {0}" -f $captures[0].Path))
     }
+    if (-not [string]::IsNullOrWhiteSpace($InputList)) {
+        $plainSummary.Add(("InputList: {0} ({1}w, chronological)" -f $InputList, $totalWindows))
+    }
     if ($SampleWindows -gt 0) {
         $plainSummary.Add(("Sample   : Mode={0} | Split={1} ({2}w) | Seed={3} | Order gates G1-G4 DEFERRED" -f $SampleMode, $SampleSplit, $totalWindows, $SampleSeed))
     } elseif ($effectiveDeferOrderGates) {
@@ -3499,7 +3589,7 @@ try {
             $fixedAxesRecord[$an] = $vals
         }
     }
-    $stageHint = if ($SampleWindows -gt 0 -and $SampleSplit -eq "holdback") { "stage2-holdback" }
+    $stageHint = if (-not [string]::IsNullOrWhiteSpace($InputList)) { "stage2-holdback" }
         elseif ($SampleWindows -gt 0) { "stage1-primary" }
         elseif ($Quick) { "quick" }
         elseif ($isMultiCapture) { "stage3-full-chrono" }
@@ -3529,6 +3619,7 @@ try {
             seed              = [int]$SampleSeed
             mode              = [string]$SampleMode
             split             = [string]$SampleSplit
+            input_list        = $(if ([string]::IsNullOrWhiteSpace($InputList)) { $null } else { [string]$InputList })
             defer_order_gates = [bool]$effectiveDeferOrderGates
         }
         session        = [ordered]@{
