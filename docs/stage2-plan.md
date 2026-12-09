@@ -12,7 +12,7 @@
 
 ### 1.1 Exact Pristine Pool Breakdown (`903 = 350 + 553`)
 
-**[Verified Fact]** `data/pristine/` holds `903` gate-verified 300-second windows across `11` UTC dates (`2026-11-28` through `2026-12-08`). Across all `42` Stage 1 sweeps (`S1-01..S1-42`, `421` configuration rows), Stage 1 replayed `7` distinct capture sets (`285w`, `295w`, and five `300w` sets as new `Dec 07–08` captures entered `data/pristine/`). Their union is `350` unique windows across `5` UTC dates.
+**[Verified Fact]** `data/pristine/` holds `903` gate-verified 300-second windows across `11` UTC dates (`2026-11-28` through `2026-12-08`). Across all `43` Stage 1 sweeps (`S1-01..S1-43`, `425` configuration rows), Stage 1 replayed `7` distinct capture sets (`285w`, `295w`, and five `300w` sets as new `Dec 07–08` captures entered `data/pristine/`). Their union is `350` unique windows across `5` UTC dates.
 
 The exact complement listed in [stage1-unseen-553w.txt](stage1-unseen-553w.txt) contains `553` windows strictly sorted chronologically across `7` UTC dates:
 
@@ -41,7 +41,7 @@ The exact complement listed in [stage1-unseen-553w.txt](stage1-unseen-553w.txt) 
 
 1. `-AllCaptures` loads every finalized `*_Nw.jsonl` file in `data/pristine/` (`903` files across `11` UTC dates after PR #200 removed the forward-campaign origin filter).
 2. The old `holdback` branch computed the complement of `primary` inside that `903`-file pool (`603` files), **not** the complement of Stage 1's `350`-window union.
-3. Measured directly against all `42` Stage 1 `sweep-manifest.json` files:
+3. Measured directly against all `43` Stage 1 `sweep-manifest.json` files:
    - `Select-SampledCaptures(903, 300, 42, stratified, primary)` selected `300` files (`117` in Stage 1 union + `183` in `553w` unseen).
    - The old `holdback` branch selected `603` files, of which **`233` (`38.64%`) overlapped the `350`-window Stage 1 union** (only `370` were unseen).
 
@@ -49,8 +49,8 @@ The exact complement listed in [stage1-unseen-553w.txt](stage1-unseen-553w.txt) 
 
 ### 1.3 Reproducible Zero-Overlap Verification Output
 
-Measured directly against `data/pristine/` (`903w`) and all `42` Stage 1 `sweep-manifest.json` files (`7` distinct sets):
-`Manifests=42 Pristine=903 Stage1Union=350 Stage2Pool=553 Missing=0 Overlap=0 ExactComplement=True Holdback603Overlap=233`
+Measured directly against `data/pristine/` (`903w`) and all `43` Stage 1 `sweep-manifest.json` files (`7` distinct sets):
+`Manifests=43 Pristine=903 Stage1Union=350 Stage2Pool=553 Missing=0 Overlap=0 ExactComplement=True Holdback603Overlap=233`
 
 ### 1.4 Why the `553w` Pool Is Not Sub-Split with Stage 6
 
@@ -80,7 +80,7 @@ Measured directly against `data/pristine/` (`903w`) and all `42` Stage 1 `sweep-
 1. **Kelly Warmup-vs-Active Regime ([kelly.rs](../crates/risk-lifecycle/src/kelly.rs)):**
    - `KellyConfig` requires `min_sample_windows = 100` *filled* windows before empirical Kelly activates. During `Warmup`, `warmup_f_eff = 0.50`, capping `V_max` at `c * 0.50 * Bankroll` (`$125` on `$1000`). Once `Active` triggers, `V_max` jumps up to `hard_cap_micro = $300`.
    - Measured Stage 1 JSONL audit: `S1-42` champions (`Kelly L c=0.25 EP=0.7`) spent `246–252 / 300w` in `Warmup` (`$125`) and only `48–54w` in `Active` (`$300`). Top 5 windows supplied `69%` of Net0 (`BestW = +$84.88`), though `99.8%–100.0%` of top-5 gains came from genuine pair merges (`ExTop5 = +$61.70..+$77.16`, `DayCI95_Lo = +$0.28..+$0.43`). Conversely, `Kelly EP=0.8` (`S1-41 #13`, `S1-33 #14`) had **negative `ExTop5` (`-$2.97`, `-$8.15`)** and **negative `DayCI95_Lo` (`-$0.205`, `-$0.290`)**.
-   - On Stage 2 (`553w`), depending on the empirical `f_eff*`, bankroll, and capture fill frequency, Kelly could cross into `Active` (for example around window `~250` if Stage 1 fill rates hold) and scale up as high as `hard_cap_micro = $300` right before `Dec 01–02`'s adverse-trend cluster (`6x` `DEFAULTS`'s notional at cap). `S2-02a` (`-KellyHardCap 100`, tagged `[Diagnostic]`) explicitly tests whether the edge holds if active sizing is capped at `$100`.
+   - On Stage 2 (`553w`), depending on the empirical `f_eff*`, bankroll, and capture fill frequency, Kelly could cross into `Active` (for example around window `~250` if Stage 1 fill rates hold) and scale up as high as `hard_cap_micro = $300` right before `Dec 01–02`'s adverse-trend cluster (`6x` `DEFAULTS`'s notional at cap). `S2-02a` (`-KellyHardCap 100`, promoted from `S1-43` where all `4` configs earned `+$112.63..+$146.20` with `6%/19%..10%/26%` drag/tail and `MaxDD $15.80`) explicitly tests whether the edge holds on `553w` when active sizing is capped at `$100`.
 2. **Two Parallel Promotion Tracks (Resolving `Canary <= $25` vs `Kelly $1000`):**
    - `exec_cmd.rs` line `126` rejects `--canary-max-usd > 25` on the CLI latch while live dispatch is disabled (`exec_cmd.rs` does not enforce runtime order or position exposure limits yet — real exposure limits must be implemented before lifting the latch in Stage 8a). At a `$25` bankroll (`V_max = $3.125` during warmup), `price_adjusted_base_shares` (`kelly.rs:365–380`) blocks entries above `$0.62` (`< 5sh` minimum order) and caps `<= $0.62` quotes at `5–6sh`, and Stage 1 (`S1-31`) already showed `$50–$100` bankrolls degrade to `+$0.012–$0.055/w`, excluding Kelly from Track A.
    - **Track A (Canary-Compatible Non-Kelly, `VMax <= $25–$50`):** Eligible for **Stage 8a Canary Live (`<= $25`)** to prove real-money order execution, fills, and signed relayer merges. (`S2-04a` `VMax=$25, BaseSize=10sh` is promoted to Tier A as the Track A Canary Hero.)
@@ -91,7 +91,7 @@ Measured directly against `data/pristine/` (`903w`) and all `42` Stage 1 `sweep-
 
 ### 2.3 Expanded Stage 2 Scorecard & Zero-Tuning Contract
 
-**[Decision]** Stage 2 is **evaluation-only on frozen Stage 1 configurations** (except the 2-run `[Diagnostic]` `S2-02a` cap-100 risk check). Do **not** tune parameters on `553w`.
+**[Decision]** Stage 2 is **evaluation-only on frozen Stage 1 configurations** (`49` promoted Stage 1 runs, `100%` Stage 1 survivors). Do **not** tune parameters on `553w`.
 
 **Mandatory Metrics Computed from `window_end` JSONL Logs:**
 1. `Net0`, `Net0/w`, `Δ/w vs 553w DEFAULTS`, `ROI%`, `G5 Drag/Tail` (`<= 30% / <= 50%`), `MaxDD$`, `MaxDD%`, `ROMAD`.
@@ -101,7 +101,7 @@ Measured directly against `data/pristine/` (`903w`) and all `42` Stage 1 `sweep-
 5. **Temporal & Regime Consistency:** **Window-weighted cluster-robust `DayCI95`** across the `7` uneven UTC days (`117, 70, 90, 147, 89, 16, 24`) plus 3 sub-cohort totals: `Nov 28–30` (`277w` calm), `Dec 01–02` (`236w` adverse stress), and `Dec 07–08` (`40w` recent).
 
 **Multiple-Testing Discipline (Pre-Registered Promotion Rules):**
-- **Tier A (`17` confirmatory runs) advances to Stage 3 if it meets all 5 gates:**
+- **Tier A (`21` confirmatory runs) advances to Stage 3 if it meets all 5 gates:**
   1. `Net0/w` beats `553w` `DEFAULTS` by `>= +$0.03/w` (or cuts `Drag`/`Tail` by `>= 5pp` with `Δ/w >= $0.00/w`).
   2. `ExTop5 > $0.00`.
   3. `G5` passes (`Drag <= 30%`, `Tail <= 50%`).
@@ -113,9 +113,9 @@ Measured directly against `data/pristine/` (`903w`) and all `42` Stage 1 `sweep-
 
 ---
 
-## 3. Promoted Stage 1 Configs & Exact Stage 2 Sweep Blocks (`47` Runs / `45` Unique Configs)
+## 3. Promoted Stage 1 Configs & Exact Stage 2 Sweep Blocks (`49` Runs / `47` Unique Configs)
 
-### Priority Tier A — Confirmatory Primary Hypotheses (`17` runs, ~`40 min` at `-Workers 12`)
+### Priority Tier A — Confirmatory Primary Hypotheses (`21` runs, ~`50 min` at `-Workers 12`)
 
 #### Block `S2-01a-anchor-and-kelly-prob` (`4` configs)
 ```powershell
@@ -157,19 +157,15 @@ pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
 ```
 - Directly matches Stage 8a's `$25` cap (`S1-24 #4,#6`): `$0.75/off` earned `+$111.52`, `3%/27%`, `WorstW -$5.61`, `ExTop5 +$80.36`, `DayCI95_Lo +$0.0178`, `5/5` days, `ROMAD 12.82`.
 
----
-
-### Priority Tier A-Diag — Risk-Cap Diagnostic (`2` runs, `[Diagnostic]` Only)
-
-#### Block `S2-02a-kelly-ep07-cap100-diag` (`2` configs — NOT a Stage 1 promotion)
+#### Block `S2-02a-kelly-ep07-cap100` (`4` configs — Promoted from `S1-43`)
 ```powershell
 pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
   -Bankrolls large -KellyFractions 0.25 -MaxEntryProbs 0.7 -KellyHardCap 100 `
-  -ToxicEntrySpreads off,30000 -AdmitCancelOrders false `
+  -ToxicEntrySpreads off,20000,30000,40000 -AdmitCancelOrders false `
   -QueueDecay conservative -Workers 12 -SkipBuild `
-  -OutputDir logs/sweeps/stage2/S2-02a-kelly-ep07-cap100-diag
+  -OutputDir logs/sweeps/stage2/S2-02a-kelly-ep07-cap100
 ```
-- Tests whether `S1-42` retains strong `ROMAD` and `ExTop5` when `Active`-mode `V_max` is capped at `$100` instead of jumping to `$300` before `Dec 01–02`.
+- Promoted from `S1-43-kelly-ep07-hardcap-100` (`300w` Set 7, `0` Stage 2 overlap): `#2/4` (`$0.02`) earned `+$146.20` (`+9.60%` ROI, `6%/19%`, `MaxDD $15.80`, `ROMAD 9.25`, `ExTop5 +$64.08`, `5/5` days), `#4/4` (`$0.04`) `+$134.24` (`9%/23%`), `#3/4` (`$0.03`) `+$121.35` (`9%/24%`), `#1/4` (`off`) `+$112.63` (`10%/26%`) — testing whether active sizing capped at `$100` holds on `553w` across `Dec 01–02`.
 
 ---
 
@@ -288,8 +284,8 @@ pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt `
 | Stage | Name | Status | Scope, Dataset & Key Gate |
 | :--- | :--- | :--- | :--- |
 | **Stage 0** | Code & Clean Data | **Done** | `cargo test --workspace`, `data_guard.py --verify-pristine`, `data_verify_gates.py`. `903w` pristine verified; `data/holdout-sealed/` (`60w`, `1` UTC day) stays permanently sealed as a historical regression vault. |
-| **Stage 1** | Split A Tournament | **Done** | `42` sweeps (`421` configs) across `350w` union (`5` UTC dates), `QueueDecay=conservative`, `G1–G4=DEFERRED`. Dashboard at [index.html](explanations/stage1-dashboard/index.html). |
-| **Stage 2** | **Holdback Validation** | **Next (Locked)** | Run `47` configs (`17` Tier A + `2` Cap-100 Diag + `28` Tier B) on all `553` unseen windows ([stage1-unseen-553w.txt](stage1-unseen-553w.txt), `7` UTC dates, `0%` overlap) via `pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt`. Narrow to `2–5` finalists across Track A & Track B. |
+| **Stage 1** | Split A Tournament | **Done** | `43` sweeps (`425` configs) across `350w` union (`5` UTC dates), `QueueDecay=conservative`, `G1–G4=DEFERRED`. Dashboard at [index.html](explanations/stage1-dashboard/index.html). |
+| **Stage 2** | **Holdback Validation** | **Next (Locked)** | Run `49` configs (`21` Tier A + `28` Tier B) on all `553` unseen windows ([stage1-unseen-553w.txt](stage1-unseen-553w.txt), `7` UTC dates, `0%` overlap) via `pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt`. Narrow to `2–5` finalists across Track A & Track B. |
 | **Stage 3** | Full Chronological Confirmation | **Broad Plan (`0` new OOS)** | Replay `2–5` Stage 2 finalists across all `903` pristine windows (`11` contiguous UTC dates `Nov 28–Dec 08`). **Supplies `0` new OOS windows** — tests unbroken chronological path (`MaxDD <= 25%`, `70/30 >= 50%`, continuous Kelly `Warmup -> Active` curve, `score_sweep.py`) and selects `1` Track A + `1` Track B candidate. |
 | **Stage 4** | Targeted Mechanism Ablation | **Broad Plan** | Single-variable ablation vs the Stage 3 winners (only unresolved high-value interactions: e.g., `HedgeSkew=0.25`, `EP=0.7` on `$500/$750` Kelly, or standalone `--order-notional-usd` if needed) under pre-registered rules. |
 | **Stage 5** | Candidate Freeze & Dual-Track `Twin 2` | **Broad Plan** | Freeze Track A & Track B candidates + commit hash. Replay **both** at `40ms / 100ms / 250ms` (`--latency-ms`) across `903w` (explicitly testing if `EntryCutoff=off` collapses at `100ms`); require `100ms` net `> $0` and retention `>= 50%`. |
