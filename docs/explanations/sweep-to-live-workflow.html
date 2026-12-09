@@ -563,7 +563,7 @@
         <div class="funnel-step">
           <div>
             <div class="f-title">שלב 3 — אישור כרונולוגי מלא (<span class="num">903w</span> ברצף)</div>
-            <div class="f-sub">מריצים את <span class="num">2–5</span> הפיינליסטים על כל <span class="num">903</span> החלונות (<span class="num">11</span> ימי UTC רצופים) עם <code>score_sweep.py</code>, <code>MaxDD (G4)</code>, <code>70/30 (G1–G3)</code> ובחירת מרכז פלטו.</div>
+            <div class="f-sub">מריצים את כל העולים מ-<code>Stage 2</code> (ללא מגבלת כמות) על כל <span class="num">903</span> החלונות (<span class="num">11</span> ימי UTC רצופים) עם <code>score_sweep.py</code>, <code>MaxDD (G4)</code>, <code>70/30 (G1–G3)</code> ובחירת מרכז פלטו.</div>
           </div>
           <span class="funnel-tag">FULL 903w</span>
         </div>
@@ -803,7 +803,7 @@
       cardCls: "is-current",
       title: "אימות 553w Holdback",
       short: "553w נקיים · 0% חפיפה",
-      goal: "מריצים 47 הרצות (17 Tier A + 2 Diag + 28 Tier B) על החלונות ש-Stage 1 לא ראה ומסננים ל-2–5 פיינליסטים.",
+      goal: "מריצים 49 הרצות (21 Tier A + 28 Tier B) על החלונות ש-Stage 1 לא ראה ומקדמים כל מועמד שעומד בשערי הקידום הנעולים (ללא מגבלת כמות).",
       commands: "pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt -QueueDecay conservative -Workers 12 -SkipBuild",
       dataset: "553w ב-tournament/stage-2/inputs/stage1-unseen-553w.txt (7 ימי UTC: Nov 28–Dec 02, Dec 07–08). אסור להשתמש ב--SampleSplit holdback (דולף 233w).",
       gate: "G1–G6 פעילים (ללא -DeferOrderGates). נדרש יתרון מהותי מול DEFAULTS, עמידה ב-G5/ROMAD ויציבות על פני ימי UTC.",

@@ -39,7 +39,7 @@ tournament/
 | :--- | :--- | :--- | :--- |
 | **Stage 1** | Split A Tournament | **Done** | `43` sweeps (`425` configs) across `350w` union. [Dashboard](stage-1/dashboard/index.html) · [Ledger](stage-1/ledger/stage1-directional-ledger.md) |
 | **Stage 2** | Holdback Validation | **Next (Locked)** | `49` runs (`21` Tier A + `28` Tier B) on `553w` (`0%` overlap). [Plan](stage-2/plan.md) · [553w List](stage-2/inputs/stage1-unseen-553w.txt) |
-| **Stage 3** | Full Chronological Confirmation | **Planned** | `2–5` finalists across `903w` (`11` UTC dates). [Stage 3](stage-3/README.md) |
+| **Stage 3** | Full Chronological Confirmation | **Planned** | All Stage 2 gate qualifiers (uncapped) across `903w` (`11` UTC dates). [Stage 3](stage-3/README.md) |
 | **Stage 4** | Targeted Mechanism Ablation | **Planned** | Single-variable ablation vs Stage 3 winners. [Stage 4](stage-4/README.md) |
 | **Stage 5** | Candidate Freeze & `Twin 2` | **Planned** | Freeze Track A & B + `40 / 100 / 250 ms` latency replay. [Stage 5](stage-5/README.md) |
 | **Stage 6** | Pre-Registered Clean OOS | **Planned** | `>= 300` fresh post-freeze windows (`>= 3` UTC dates). [Stage 6](stage-6/README.md) |
