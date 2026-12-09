@@ -15,8 +15,8 @@ tournament/
 ├── stage-1/                           # Split A Tournament (350w union, 43 sweeps, 425 configs) — DONE
 │   ├── README.md                      # Stage 1 summary & changelog
 │   ├── dashboard/                     # Interactive Stage 1 Split A dashboard (index.html, template.html, build_data.py, drawdown.py)
-│   ├── ledger/                        # Persistent directional ledger (md, jsonl), baseline.json, checklist
-│   ├── scripts/                       # Stage 1 queue & analyzer helpers
+│   ├── ledger/                        # Persistent directional ledger (stage1-directional-ledger.md), stage1-baseline.json, checklist (JSONL stays local under logs/sweeps/stage1/)
+│   ├── scripts/                       # Stage 1 directional analyzer (analyze_stage1_sweep.py)
 │   └── inputs/                        # Input lists placeholder
 ├── stage-2/                           # Holdback Validation (553w unseen, 0% overlap, 49 runs) — NEXT (LOCKED)
 │   ├── README.md                      # Stage 2 status & quickstart

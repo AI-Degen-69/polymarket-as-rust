@@ -241,6 +241,11 @@ def normalize_table_val(axis_name: str, raw: str) -> str:
         return s[:-1]
     if s.endswith("ms") and axis_name in {"toxic_entry_flow_windows"}:
         return s[:-2]
+    if s.endswith("sh") and axis_name == "toxic_entry_flat_tols":
+        try:
+            return str(int(round(float(s[:-2]) * 1_000_000)))
+        except ValueError:
+            return s
     return s
 
 
@@ -366,9 +371,10 @@ def analyze_axes(
         elif default_entry and default_entry["mean_tail_pct"] is not None and best_by_mean["mean_tail_pct"] is not None:
             tail_drop = default_entry["mean_tail_pct"] - best_by_mean["mean_tail_pct"]
 
-        if delta_vs_ref >= NOISE_BAR_PER_W or (
-            base_net0_w is not None and peak_delta_vs_base >= NOISE_BAR_PER_W and len(curve) == 1
-        ):
+        if len(curve) == 1:
+            materiality = "FIXED (single-value)"
+            sweet_spot = ", ".join(plateau_vals)
+        elif delta_vs_ref >= NOISE_BAR_PER_W:
             materiality = "MATERIAL (>= +$0.03/w)"
             sweet_spot = ", ".join(plateau_vals)
         elif (drag_drop >= RISK_CONTROL_DRAG_IMPROVEMENT_PP or tail_drop >= RISK_CONTROL_DRAG_IMPROVEMENT_PP) and delta_vs_ref >= -NOISE_BAR_PER_W:
@@ -536,6 +542,19 @@ def main() -> int:
             try:
                 existing = json.loads(raw_line)
                 if existing.get("sweep_id") == args.sweep_id:
+                    md_header = f"## {args.sweep_id}"
+                    md_text = ledger_md_path.read_text(encoding="utf-8") if ledger_md_path.exists() else ""
+                    if md_header not in md_text:
+                        if not ledger_md_path.exists():
+                            ledger_md_path.write_text(
+                                "# Stage 1 Split A Tournament — Persistent Directional Ledger\n\n"
+                                "Append-only log of `300w` stratified Split A sweeps (`seed=42`, `primary`, chronological order, forward windows omitted, `G1-G4=DEFERRED`, `QueueDecay=conservative`).\n"
+                                f"Materiality bar: `>= +$0.03/w` (`~$9.00` on `300w`) unless reducing `G5` Drag/Tail by `>= 5pp` without hurting Net0.\n\n",
+                                encoding="utf-8",
+                            )
+                        with ledger_md_path.open("a", encoding="utf-8") as fh:
+                            fh.write(format_md_entry(existing))
+                        print(f"[REPAIRED] Appended missing Markdown section for '{args.sweep_id}'")
                     print(f"[SKIP] sweep_id '{args.sweep_id}' already logged in {ledger_jsonl_path}")
                     return 0
             except json.JSONDecodeError:

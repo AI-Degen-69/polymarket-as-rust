@@ -7,12 +7,14 @@
 ## Contents
 
 - [`dashboard/index.html`](dashboard/index.html) — Self-contained interactive Stage 1 Split A dashboard (`43` sweeps, `425` configs, MaxDD & ROMAD). Rebuild guide: [`dashboard/README.md`](dashboard/README.md).
-- [`ledger/stage1-directional-ledger.md`](ledger/stage1-directional-ledger.md) & [`ledger/stage1-directional-ledger.jsonl`](ledger/stage1-directional-ledger.jsonl) — Persistent append-only Stage 1 ledger (`S1-01`..`S1-43`).
+- [`ledger/stage1-directional-ledger.md`](ledger/stage1-directional-ledger.md) — Persistent append-only Stage 1 ledger (`S1-01`..`S1-43`). (`stage1-directional-ledger.jsonl` is a local git-ignored artifact under `logs/sweeps/stage1/`.)
 - [`ledger/stage1-baseline.json`](ledger/stage1-baseline.json) — `DEFAULTS` reference (`+$62.21` / `+$0.2074/w`, `ROI +5.77%`, `Drag/Tail 21%/33%` on `300w` Set 7).
 - [`ledger/sweep-roadmap-checklist.md`](ledger/sweep-roadmap-checklist.md) — Stage 1 sweep execution checklist.
-- [`scripts/`](scripts/) — `analyze_stage1_sweep.py`, `run-stage1-queue.ps1`, `launch-wave2-after-wave1.ps1`.
+- [`scripts/`](scripts/) — `analyze_stage1_sweep.py` (Wave 1/Wave 2 queue scripts and `*.json` queue files remain local under `logs/sweeps/stage1/`).
 
-> **Note:** Raw per-window sweep logs (`logs/sweeps/stage1/stage1_S1-*` and `*.log`) stay in `logs/sweeps/stage1/` (git-ignored) and are not duplicated here.
+> **Notes:**
+> - Raw per-window sweep logs (`logs/sweeps/stage1/stage1_S1-*` and `*.log`) stay in `logs/sweeps/stage1/` (git-ignored) and are not duplicated here.
+> - **Historical `S1-11` ledger footnote:** In the frozen append-only ledger, `S1-11` carried forward `$64.04` from an earlier `500ms` lead-lag run instead of `#11/16` (`$45.99`, `1000ms` default). Because `S1-11` was eliminated `NO_GO` and `DEFAULTS` (`#11/16`) was already `$45.99`, zero Stage 2 promotions were affected; the historical ledger record is preserved verbatim.
 
 ## Recent Stage 1 Changelog
 

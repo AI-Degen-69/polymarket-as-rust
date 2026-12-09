@@ -88,8 +88,9 @@ h2 .n{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px sol
 .col-hdr.h-now{border-top:3px solid var(--amber);color:var(--amber)}
 .col-hdr.h-wait{border-top:3px solid var(--purple);color:var(--purple)}
 .col-hdr.h-cup{border-top:3px solid var(--red);color:var(--red)}
-.b-node{position:absolute;width:170px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:6px 8px;direction:rtl;text-align:right;cursor:pointer;transition:border-color .15s,transform .12s;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.b-node{position:absolute;width:170px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:6px 8px;direction:rtl;text-align:right;cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,transform .12s;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .b-node:hover,.b-node.active{border-color:var(--accent);transform:translateY(-1px)}
+.b-node:focus-visible,.f-tier:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .b-node.n-done{border-right:3px solid var(--green)}
 .b-node.n-now{border-right:3px solid var(--amber);background:color-mix(in srgb,var(--amber-bg) 45%,var(--surface))}
 .b-node.n-diag{border-right:3px solid var(--accent)}
@@ -101,7 +102,7 @@ h2 .n{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px sol
 
 /* Inverted Funnel */
 .funnel-wrap{display:flex;flex-direction:column;align-items:center;gap:9px;padding:6px 0}
-.f-tier{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-align:center;cursor:pointer;transition:border-color .15s,transform .15s}
+.f-tier{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-align:center;cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,transform .15s}
 .f-tier:hover,.f-tier.active{border-color:var(--accent);transform:scale(1.01)}
 .f-tier.t-done{border-top:3px solid var(--green)}
 .f-tier.t-now{border-top:3px solid var(--amber);background:color-mix(in srgb,var(--amber-bg) 45%,var(--surface))}
@@ -250,7 +251,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
           <div class="crit-card">
             <h3 class="warn">התנאים הנעולים ל-<code>Stage 2</code> -> <code>Stage 3</code> (<code>903w</code>)</h3>
             <ul>
-              <li><strong><code>Tier A</code> (<code>21</code> הרצות) עולה אם:</strong> (1) <code>Δ/w &gt;= +$0.03/w</code> מול <code>DEFAULTS</code> (או <code>-5pp</code> ב-<code>Drag/Tail</code>), (2) <code>ExTop5 &gt; $0</code>, (3) <code>G5 Drag &lt;= 30%</code> ו-<code>Tail &lt;= 50%</code>, (4) <code>WorstWin &gt;= -$12.50</code> (<code>Track A</code>) או <code>&gt;= -3.5%</code> מההון (<code>Track B</code>), (5) חיובי ב-<code>&gt;= 4/7</code> ימי <code>UTC</code> (ועמידה ב-<code>Dec 01–02</code>).</li>
+              <li><strong><code>Tier A</code> (<code>21</code> הרצות) עולה אם:</strong> (1) <code>Δ/w &gt;= +$0.03/w</code> מול <code>DEFAULTS</code> (או <code>-5pp</code> ב-<code>Drag/Tail</code> עם <code>Δ/w &gt;= $0.00/w</code>), (2) <code>ExTop5 &gt; $0</code>, (3) <code>G5 Drag &lt;= 30%</code> ו-<code>Tail &lt;= 50%</code>, (4) <code>WorstWin &gt;= -$12.50</code> (<code>Track A</code>) או <code>&gt;= -3.5%</code> מההון (<code>Track B</code>), (5) חיובי ב-<code>&gt;= 4/7</code> ימי <code>UTC</code> (ועמידה ב-<code>Dec 01–02</code>).</li>
               <li><strong><code>Tier B</code> (<code>28</code> הרצות) עולה רק אם עברה את כל תנאי <code>Tier A</code> + אחד משניים:</strong> <em>ניצחון פלטו</em> (עוקפת את מוביל <code>Tier A</code> באותו מסלול ב-<code>&gt;= +$0.03/w</code> ו-<code>ROMAD &gt;= +1.0</code> עם שכן תקין) <strong>או</strong> <em>רף עקביות</em> (<code>&gt;= 5/7</code> ימים, <code>DayCI95_Lo &gt; $0</code>, <code>ExTop5 &gt;= 50%</code> מ-<code>Net0</code>, ו-<code>G5 &lt;= 25%/40%</code>).</li>
             </ul>
           </div>
@@ -421,7 +422,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
         <div class="stage-card">
           <div class="hdr"><h3>Stage 7 — <code>Tier 2</code> וביקורת <code>Relayer</code></h3><span class="badge b-purp">תוכנית על</span></div>
           <div class="meta">Live paper + <code>exec --mode dry-run</code></div>
-          <div>בדיקת <code>wire &lt;= 100ms</code>, השוואת <code>fill_ratio</code> חי מול סימולציה (מענה ל-<code>20.23%</code> ב-<code>paper-fill-print-test</code>), והטמעת חתימת ABI ל-<code>RelayerClient::submit_merge</code>.</div>
+          <div>בדיקת <code>wire &lt;= 100ms</code>, השוואת <code>fill_ratio</code> חי מול סימולציה (בחינת התצפית של <code>20.23%</code> מילויים ללא הדפסה במחיר המדויק ב-<code>paper-fill-print-test</code>), והטמעת חתימת ABI ל-<code>RelayerClient::submit_merge</code>.</div>
         </div>
         <div class="stage-card">
           <div class="hdr"><h3>Stage 8a -> 8b — כסף אמיתי</h3><span class="badge b-below">נדרש אישור אנושי</span></div>
@@ -482,16 +483,16 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     {
       id: 1, width: "100%", cls: "t-done", pill: "b-mat", badge: "הושלם",
       title: "Stage 1 — שלב הבתים (Split A, 350w)",
-      nums: "43 סריקות · 425 שורות · 377 ייחודיים -> 49 עלו",
-      sub: "מתוך 377 קונפיגים ייחודיים הודחו 328 (NO_GO או רעש < +$0.03/w) ו-49 עלו לשלב 2.",
+      nums: "43 סריקות · 425 שורות · 377 ייחודיים -> 47 ייחודיים (49 הרצות)",
+      sub: "מתוך 377 קונפיגים ייחודיים הודחו 330 (NO_GO או רעש < +$0.03/w) ו-47 קונפיגים ייחודיים (49 הרצות) עלו לשלב 2.",
       goal: "סינון רחב של 28 צירי פרמטרים על איחוד של 350w כדי לאתר פלטו רווחי ולפסול משפחות מתות.",
-      gate: "יתרון >= +$0.03/w או שיפור סיכון >= 5pp ב-Drag/Tail, פלטו יציב ו-ExTop5 > $0.",
-      outcome: "49 קונפיגים ייחודיים (כולל 4 מנצחי S1-43 Cap-100) עלו בזכות ל-Stage 2."
+      gate: "יתרון >= +$0.03/w או שיפור סיכון >= 5pp ב-Drag/Tail (עם Δ/w >= $0.00/w), פלטו יציב ו-ExTop5 > $0.",
+      outcome: "47 קונפיגים ייחודיים (49 הרצות, כולל 4 מנצחי S1-43 Cap-100) עלו בזכות ל-Stage 2."
     },
     {
       id: 2, width: "86%", cls: "t-now", pill: "b-risk", badge: "אנחנו כאן",
       title: "Stage 2 — שמינית הגמר (553w Holdback, 0% חפיפה)",
-      nums: "49 הרצות (21 Tier A + 28 Tier B) -> 2–5 עולים",
+      nums: "49 הרצות / 47 ייחודיים (21 Tier A + 28 Tier B) -> 2–5 עולים",
       sub: "המועמדים משובצים בשני מסלולים: Track A (Canary <= $25–$50) ו-Track B (Kelly $250–$1000).",
       goal: "הרצת 49 ההרצות על 553 חלונות נקיים דרך -InputList ללא שינוי פרמטרים.",
       gate: "ספי Tier A ו-Tier B הנעולים (Net0/w, ExTop5 > $0, G5 <= 30%/50%, WorstWin, >= 4/7 ימים).",
@@ -536,7 +537,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
   ];
 
   const COLS = [
-    { x: 12,  cls: "h-done", txt: "Stage 1 · בתים (425->49)" },
+    { x: 12,  cls: "h-done", txt: "Stage 1 · בתים (425->47 ייחודיים)" },
     { x: 200, cls: "h-now",  txt: "Stage 2 · 553w (49 הרצות) ★" },
     { x: 388, cls: "h-wait", txt: "Stage 3 · 903w (2–5->2)" },
     { x: 576, cls: "h-wait", txt: "Stage 4–5 · אבלציה + Twin 2" },
@@ -552,11 +553,11 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     { id: "c1_5", rid: 1, x: 12, y: 306, h: 54, cls: "n-done", t: "S1-24 Canary V25/B10", s: "+$111.52 · 3%/27% · ROMAD 12.8" },
     { id: "c1_6", rid: 1, x: 12, y: 370, h: 54, cls: "n-done", t: "S1-22/23/25/30 מידות", s: "V100 / Leg1Cap · עד +$196" },
     { id: "c1_7", rid: 1, x: 12, y: 434, h: 54, cls: "n-done", t: "S1-06/09/13/15/39", s: "Gamma/Skew/Toxic/970k" },
-    { id: "c1_8", rid: 1, x: 12, y: 506, h: 54, cls: "n-out",  t: "הודחו (328 ייחודיים)", s: "Leg2, AdmitCxl, LeadLag, USD" },
+    { id: "c1_8", rid: 1, x: 12, y: 506, h: 54, cls: "n-out",  t: "הודחו (330 ייחודיים)", s: "Leg2, AdmitCxl, LeadLag, USD" },
 
-    { id: "c2_1", rid: 2, x: 200, y: 78,  h: 64, cls: "n-now",  t: "S2-01a/b (Tier A · 9)", s: "Track B אלופי Kelly EP0.7" },
+    { id: "c2_1", rid: 2, x: 200, y: 78,  h: 64, cls: "n-now",  t: "S2-01a/b (Tier A · 7)", s: "Track B אלופי Kelly EP0.7" },
     { id: "c2_2", rid: 2, x: 200, y: 172, h: 64, cls: "n-now",  t: "S2-02a/b/c (A+B · 11)", s: "Track B Cap-100 + $250..$1k" },
-    { id: "c2_3", rid: 2, x: 200, y: 274, h: 64, cls: "n-now",  t: "S2-03a + S2-04a (Tier A · 8)", s: "Track A ליבה + Canary Hero" },
+    { id: "c2_3", rid: 2, x: 200, y: 274, h: 64, cls: "n-now",  t: "S2-01a(2)+03a+04a (A · 10)", s: "Track A ליבה + Canary Hero" },
     { id: "c2_4", rid: 2, x: 200, y: 374, h: 64, cls: "n-now",  t: "S2-03b + S2-04b..e (B · 15)", s: "Track A Gamma/Var/מידות" },
     { id: "c2_5", rid: 2, x: 200, y: 462, h: 58, cls: "n-now",  t: "S2-05a..d (Tier B · 6)", s: "Track A מנגנונים משלימים" },
 
@@ -591,7 +592,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
   const rDetail = document.getElementById("roundDetail");
   let activeRound = 2;
 
-  function renderBracket() {
+  function renderBracket(focusId) {
     const nodeMap = {};
     NODES.forEach(n => { nodeMap[n.id] = n; });
     let paths = "";
@@ -609,38 +610,46 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     });
     const hdrsHtml = COLS.map(c => `<div class="col-hdr ${c.cls}" style="left:${c.x}px;">${c.txt}</div>`).join("");
     const nodesHtml = NODES.map(n => `
-      <div class="b-node ${n.cls} ${n.rid === activeRound ? 'active' : ''}" data-rid="${n.rid}" style="left:${n.x}px; top:${n.y}px; height:${n.h}px;">
+      <button type="button" class="b-node ${n.cls} ${n.rid === activeRound ? 'active' : ''}" data-id="${n.id}" data-rid="${n.rid}" style="left:${n.x}px; top:${n.y}px; height:${n.h}px;">
         <b>${n.t}</b>
         <span>${n.s}</span>
-      </div>
+      </button>
     `).join("");
     bCanvas.innerHTML = `<svg class="bracket-svg" viewBox="0 0 1136 600">${paths}</svg>${hdrsHtml}${nodesHtml}`;
     bCanvas.querySelectorAll(".b-node").forEach(el => {
       el.addEventListener("click", () => {
         activeRound = +el.dataset.rid;
-        renderBracket(); renderFunnel(); renderDetail();
+        renderBracket(el.dataset.id); renderFunnel(); renderDetail();
       });
     });
+    if (focusId) {
+      const target = bCanvas.querySelector(`.b-node[data-id="${focusId}"]`);
+      if (target) target.focus({ preventScroll: true });
+    }
   }
 
-  function renderFunnel() {
+  function renderFunnel(focusRid) {
     fView.innerHTML = ROUNDS.map((r, idx) => `
-      <div class="f-tier ${r.cls} ${r.id === activeRound ? 'active' : ''}" data-rid="${r.id}" style="width:${r.width};">
+      <button type="button" class="f-tier ${r.cls} ${r.id === activeRound ? 'active' : ''}" data-rid="${r.id}" style="width:${r.width};">
         <div class="f-top">
           <span class="f-title">${r.title}</span>
           <span class="f-nums num">${r.nums}</span>
           <span class="badge ${r.pill}">${r.badge}</span>
         </div>
         <div class="f-sub">${r.sub}</div>
-      </div>
+      </button>
       ${idx < ROUNDS.length - 1 ? '<div class="f-arrow">▼</div>' : ''}
     `).join("");
     fView.querySelectorAll(".f-tier").forEach(el => {
       el.addEventListener("click", () => {
         activeRound = +el.dataset.rid;
-        renderBracket(); renderFunnel(); renderDetail();
+        renderBracket(); renderFunnel(el.dataset.rid); renderDetail();
       });
     });
+    if (focusRid) {
+      const target = fView.querySelector(`.f-tier[data-rid="${focusRid}"]`);
+      if (target) target.focus({ preventScroll: true });
+    }
   }
 
   function renderDetail() {
@@ -665,7 +674,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
   const ROSTER = [
     { block: "S2-01a", tier: "Tier A", track: "Track A", runs: 2, cmd: "-Bankrolls off -MaxEntryProbs 0.7,0.8", res: "DEFAULTS: +$62.21 (Worst -$6.07, ExTop5 +$30.74, CI_Lo +$0.080) | EP0.7: +$65.18 (ROI +7.40%, 5%/18%, ROMAD 10.73)", why: "קבוצת הבקרה (0.8) ומגביל הסיכון (0.7) שהוריד Tail ב-15pp." },
     { block: "S2-01a", tier: "Tier A", track: "Track B", runs: 2, cmd: "-Bankrolls large -KellyFractions 0.25 -MaxEntryProbs 0.7,0.8", res: "EP0.7: +$216.13 (ExTop5 +$50.85, CI_Lo +$0.195, ROMAD 9.18) | EP0.8: +$208.15 (ExTop5 -$2.97, CI_Lo -$0.205)", why: "משווה ישירות EP=0.7 מול EP=0.8 תחת Kelly $1000." },
-    { block: "S2-01b", tier: "Tier A", track: "Track B", runs: 5, cmd: "-Bankrolls large -KellyFractions 0.25 -MaxEntryProbs 0.7 -ToxicEntrySpreads off,20000..50000 -AdmitCancelOrders false", res: "+$190.96..+$247.30 | ROI +10.68%..+13.47% | 9%/19%..11%/23% | ExTop5 +$61.70..+$77.16 | CI_Lo +$0.28..+$0.43 | ROMAD 9.09..11.06", why: "פלטו האלופים של Stage 1 (S1-42): ביצועי שיא, פיזור יציב ו-99.8%+ רווחי מיזוג ב-Top 5." },
+    { block: "S2-01b", tier: "Tier A", track: "Track B", runs: 5, cmd: "-Bankrolls large -KellyFractions 0.25 -MaxEntryProbs 0.7 -ToxicEntrySpreads off,20000,30000,40000,50000 -AdmitCancelOrders false", res: "+$190.96..+$247.30 | ROI +10.68%..+13.47% | 9%/19%..11%/23% | ExTop5 +$61.70..+$77.16 | CI_Lo +$0.28..+$0.43 | ROMAD 9.09..11.06", why: "פלטו האלופים של Stage 1 (S1-42): ביצועי שיא, פיזור יציב ו-99.8%+ רווחי מיזוג ב-Top 5." },
     { block: "S2-03a", tier: "Tier A", track: "Track A", runs: 6, cmd: "-MaxEntryPrices 0.75,off -EntryCutoffs 120,180,off", res: "מ-$0.75/120s (+$83.48, ROMAD 13.74, CI_Lo +$0.063) ו-off/120s (+$88.13, ROMAD 14.51) עד off/off (+$192.02, 9%/34%, ExTop5 +$144.89)", why: "פלטו הליבה של Non-Kelly ($50 / 20sh): מאזן בין ROMAD שיא ב-120s לרווח מקסימלי ב-off." },
     { block: "S2-04a", tier: "Tier A", track: "Track A", runs: 2, cmd: "-VMax 25 -BaseSize 10 -MaxEntryPrices 0.75,off -EntryCutoffs off", res: "$0.75/off: +$111.52 | 3%/27% | WorstW -$5.61 | ExTop5 +$80.36 | CI_Lo +$0.018 | ROMAD 12.82 (S1-24)", why: "גיבור Track A Canary: תואם תקרת $25 ב-Stage 8a עם הזנב הכי נמוך בטורניר." },
     { block: "S2-02a", tier: "Tier A", track: "Track B", runs: 4, cmd: "-Bankrolls large -KellyFractions 0.25 -MaxEntryProbs 0.7 -KellyHardCap 100 -ToxicEntrySpreads off,20000,30000,40000 -AdmitCancelOrders false", res: "S1-43 (300w): +$112.63..+$146.20 | 6%/19%..10%/26% | MaxDD $15.80 | ROMAD 7.12..9.25 | ExTop5 +$31.04..+$64.08 | 5/5 ימים", why: "הוכיח עצמו ב-S1-43! ניצח את DEFAULTS פי 2.3 עם הזנב הכי נקי ב-Kelly." },
