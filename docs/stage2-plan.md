@@ -71,7 +71,7 @@ Measured directly against `data/pristine/` (`903w`) and all `42` Stage 1 `sweep-
 **Mandatory Stage 2 Flags:**
 - `pwsh -File scripts/sweep-params.ps1 -InputList docs/stage1-unseen-553w.txt ...`
 - `-QueueDecay conservative` — mandatory for promotion (`40ms` wire delay, `0%` maker rebate floor).
-- **Omit `-DeferOrderGates`** — passing `-DeferOrderGates` masks `IS`, `OOS`, `Retain`, and `MaxDD` as `"deferred"` in `summary.txt` (lines `3443–3446`). Omitting it on `553w` (`>= 400w` `verification filter 4` floor) computes live `G1–G6`, `IS/OOS` (`387w / 166w`), `Retain%`, and `MaxDD%`.
+- **Omit `-DeferOrderGates`** — passing `-DeferOrderGates` masks `IS`, `OOS`, `Retain`, and `MaxDD` as `"deferred"` in `summary.txt` (`scripts/sweep-params.ps1` lines `3540–3543`). Omitting it on `553w` (`>= 400w` `verification filter 4` floor) computes live `G1–G6`, `IS/OOS` (`387w / 166w`), `Retain%`, and `MaxDD%`.
 - `-Workers 12` (or `8`) and `-SkipBuild` once the release binary is built from `main`.
 - `-OutputDir logs/sweeps/stage2/<block-id>` — isolates Stage 2 outputs cleanly from Stage 1 and Stage 3.
 
@@ -80,13 +80,13 @@ Measured directly against `data/pristine/` (`903w`) and all `42` Stage 1 `sweep-
 1. **Kelly Warmup-vs-Active Regime ([kelly.rs](../crates/risk-lifecycle/src/kelly.rs)):**
    - `KellyConfig` requires `min_sample_windows = 100` *filled* windows before empirical Kelly activates. During `Warmup`, `warmup_f_eff = 0.50`, capping `V_max` at `c * 0.50 * Bankroll` (`$125` on `$1000`). Once `Active` triggers, `V_max` jumps up to `hard_cap_micro = $300`.
    - Measured Stage 1 JSONL audit: `S1-42` champions (`Kelly L c=0.25 EP=0.7`) spent `246–252 / 300w` in `Warmup` (`$125`) and only `48–54w` in `Active` (`$300`). Top 5 windows supplied `69%` of Net0 (`BestW = +$84.88`), though `99.8%–100.0%` of top-5 gains came from genuine pair merges (`ExTop5 = +$61.70..+$77.16`, `DayCI95_Lo = +$0.28..+$0.43`). Conversely, `Kelly EP=0.8` (`S1-41 #13`, `S1-33 #14`) had **negative `ExTop5` (`-$2.97`, `-$8.15`)** and **negative `DayCI95_Lo` (`-$0.205`, `-$0.290`)**.
-   - On Stage 2 (`553w`), Kelly will enter `Active` (`$300`) around window `~250`, hitting `Dec 01–02`'s adverse-trend cluster at `6x` `DEFAULTS`'s notional. `S2-02a` (`-KellyHardCap 100`, tagged `[Diagnostic]`) explicitly tests whether the edge holds without `$300` active spikes.
+   - On Stage 2 (`553w`), depending on the empirical `f_eff*`, bankroll, and capture fill frequency, Kelly could cross into `Active` (for example around window `~250` if Stage 1 fill rates hold) and scale up as high as `hard_cap_micro = $300` right before `Dec 01–02`'s adverse-trend cluster (`6x` `DEFAULTS`'s notional at cap). `S2-02a` (`-KellyHardCap 100`, tagged `[Diagnostic]`) explicitly tests whether the edge holds if active sizing is capped at `$100`.
 2. **Two Parallel Promotion Tracks (Resolving `Canary <= $25` vs `Kelly $1000`):**
-   - `exec_cmd.rs` line `126` hard-caps `canary-live` at `--canary-max-usd <= 25`. At `$25` bankroll, Kelly yields `V_max = $3.125` (`< 5sh` minimum order -> **zero trading**).
+   - `exec_cmd.rs` line `126` rejects `--canary-max-usd > 25` on the CLI latch while live dispatch is disabled (`exec_cmd.rs` does not enforce runtime order or position exposure limits yet — real exposure limits must be implemented before lifting the latch in Stage 8a). At a `$25` bankroll (`V_max = $3.125` during warmup), `price_adjusted_base_shares` (`kelly.rs:365–380`) blocks entries above `$0.62` (`< 5sh` minimum order) and caps `<= $0.62` quotes at `5–6sh`, and Stage 1 (`S1-31`) already showed `$50–$100` bankrolls degrade to `+$0.012–$0.055/w`, excluding Kelly from Track A.
    - **Track A (Canary-Compatible Non-Kelly, `VMax <= $25–$50`):** Eligible for **Stage 8a Canary Live (`<= $25`)** to prove real-money order execution, fills, and signed relayer merges. (`S2-04a` `VMax=$25, BaseSize=10sh` is promoted to Tier A as the Track A Canary Hero.)
    - **Track B (Scaled Capital Kelly, `Bankroll $250–$1000`):** Eligible for **Stage 8b Scale-Up (`Bankroll >= $500`)** only *after* Stage 8a proves live plumbing, governed by a **bankroll-relative tail gate** (`WorstWin >= -3.5%` of bankroll, e.g. `-$35` on `$1000`) instead of the fixed `-$12.50` cap.
 3. **`MaxDD%` Denominator Asymmetry & Single-Config `G6 = N/A`:**
-   - `sweep-params.ps1` lines `863–892` divide `MaxDD$` by `Bankroll` (`$500–$1000`) for Kelly vs `VMax` (`$25–$100`) for Non-Kelly. Evaluate both `MaxDD$` and `ROMAD` (`Net0 / MaxDD$`) alongside `MaxDD%`.
+   - `sweep-params.ps1` lines `941–970` divide `MaxDD$` by `Bankroll` (`$500–$1000`) for Kelly vs `VMax` (`$25–$100`) for Non-Kelly. Evaluate both `MaxDD$` and `ROMAD` (`Net0 / MaxDD$`) alongside `MaxDD%`.
    - 1-config invocations (`S2-02c`, `S2-03b3`, `S2-04b`, `S2-04e`, `S2-05b`, `S2-05d`) emit `G6 = N/A` (`Verdict = N/A`) by design and are scored on the unified cross-block Stage 2 scorecard against `S2-01a`'s `DEFAULTS` control.
 
 ### 2.3 Expanded Stage 2 Scorecard & Zero-Tuning Contract
@@ -100,7 +100,16 @@ Measured directly against `data/pristine/` (`903w`) and all `42` Stage 1 `sweep-
 4. **Fill Realism:** `fill_ratio` and `posted_shares / filled_shares` (guarding against `paper-fill-print-test.md`'s `20.23%` zero-print trade-through bias).
 5. **Temporal & Regime Consistency:** **Window-weighted cluster-robust `DayCI95`** across the `7` uneven UTC days (`117, 70, 90, 147, 89, 16, 24`) plus 3 sub-cohort totals: `Nov 28–30` (`277w` calm), `Dec 01–02` (`236w` adverse stress), and `Dec 07–08` (`40w` recent).
 
-**Multiple-Testing Discipline:** Tier A (`17` confirmatory runs) tests primary hypotheses; Tier B (`28` secondary/uncertain runs) must either beat Tier A with contiguous plateau support or clear a higher consistency bar to limit Winner's Curse.
+**Multiple-Testing Discipline (Pre-Registered Promotion Rules):**
+- **Tier A (`17` confirmatory runs) advances to Stage 3 if it meets all 5 gates:**
+  1. `Net0/w` beats `553w` `DEFAULTS` by `>= +$0.03/w` (or cuts `Drag`/`Tail` by `>= 5pp` with `Δ/w >= $0.00/w`).
+  2. `ExTop5 > $0.00`.
+  3. `G5` passes (`Drag <= 30%`, `Tail <= 50%`).
+  4. `WorstWin` clears track bound (`>= -$12.50` Track A / `>= -3.5%` bankroll Track B).
+  5. Positive `Net0` on `>= 4 / 7` UTC days (with combined `Dec 01–02` `>= $0` or `>= 1` of those two stress days positive).
+- **Tier B (`28` secondary/uncertain runs) advances to Stage 3 ONLY if it clears ALL Tier A gates AND meets EITHER:**
+  - **(a) Plateau beat:** exceeds the best same-track Tier A finalist on both `Net0/w` (`>= +$0.03/w`) and `ROMAD` (`>= +1.0`), with at least one adjacent swept neighbor (`±1` step) also clearing all Tier A gates; **OR**
+  - **(b) Higher consistency bar:** positive on `>= 5 / 7` UTC days, window-weighted `DayCI95_Lo > $0.00/w`, `ExTop5 >= 50%` of `Net0`, and tighter `G5` margin (`Drag <= 25%`, `Tail <= 40%`).
 
 ---
 

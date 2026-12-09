@@ -81,7 +81,7 @@ These take one value per run and apply to every config in the sweep.
 | Parameter | Options | Default | Effect |
 | :--- | :--- | :--- | :--- |
 | `-InputPath` | one or more `.jsonl` files | `@()` | Explicit captures. |
-| `-InputList` | path to list file | empty | Reads `<YYYY-MM-DD> <slug> [<origin>]` or capture paths chronologically from a manifest list (e.g. [stage1-unseen-553w.txt](stage1-unseen-553w.txt)), tagging `stage_hint = "stage2-holdback"`. |
+| `-InputList` | path to list file | empty | Reads `<YYYY-MM-DD> <slug> [<origin>]` or capture paths from a manifest list (e.g. [stage1-unseen-553w.txt](stage1-unseen-553w.txt)), sorts entries by filename (`YYYY-MM-DD_` prefix required for chronological ordering), and tags `stage_hint = "stage2-holdback"`. |
 | `-Latest` | switch | off | Newest pristine capture. |
 | `-AllCaptures` | switch | off | Every pristine capture above `-MinWindows`. |
 | `-Quick` | switch | off | First `10` captures, full grid. |

@@ -452,6 +452,25 @@ try {
         $dupThrew = $false
         try { $null = Resolve-InputListCaptures -ListPath $listDup -PristineDir $tmpPristine -OrigPwd $tmpListRoot -RepoRoot $tmpListRoot } catch { $dupThrew = $true }
         Assert-True $dupThrew "Resolve-InputListCaptures fails closed on duplicate capture stem"
+
+        # Relative list and relative capture paths must prefer $OrigPwd over $RepoRoot even when pwd == $RepoRoot
+        $callerDir = Join-Path $tmpListRoot "caller"
+        $repoDir = Join-Path $tmpListRoot "repo"
+        $null = New-Item -ItemType Directory -Force -Path $callerDir, $repoDir
+        $callerCap = Join-Path $callerDir "2026-12-01_btc-updown-5m-111_1w.jsonl"
+        $repoCap = Join-Path $repoDir "2026-12-01_btc-updown-5m-111_1w.jsonl"
+        Set-Content -LiteralPath $callerCap -Value "{}" -Encoding UTF8
+        Set-Content -LiteralPath $repoCap -Value "{}" -Encoding UTF8
+        $relCapName = "2026-12-01_btc-updown-5m-111_1w.jsonl"
+        Set-Content -LiteralPath (Join-Path $callerDir "rel.txt") -Value $relCapName -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path $repoDir "rel.txt") -Value $relCapName -Encoding UTF8
+        Push-Location $repoDir
+        try {
+            $relResolved = @(Resolve-InputListCaptures -ListPath "rel.txt" -PristineDir (Join-Path $tmpListRoot "missing_pristine") -OrigPwd $callerDir -RepoRoot $repoDir)
+            Assert-True ($relResolved.Count -eq 1 -and $relResolved[0] -eq $callerCap) "Resolve-InputListCaptures resolves relative paths from OrigPwd before RepoRoot and works without PristineDir"
+        } finally {
+            Pop-Location
+        }
     } finally {
         if (Test-Path -LiteralPath $tmpListRoot) { Remove-Item -LiteralPath $tmpListRoot -Recurse -Force -ErrorAction SilentlyContinue }
     }

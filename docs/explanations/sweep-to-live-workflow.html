@@ -856,7 +856,7 @@
       title: "OOS חדש חתום מראש",
       short: "Protocol stage 2 (>= 300w)",
       goal: "הרצה חד-פעמית על >= 300w חדשים שיוקלטו אחרי הקפאת שלב 5, לפי חוזה חתום מראש.",
-      commands: "python scripts/exp_paired_replay.py paired-replay --experiment-id <id> --capture <path> --stream-output; python scripts/exp_window_verdict.py",
+      commands: "python scripts/exp_paired_replay.py paired-replay --experiment-id <id> --capture <path> --stream-output; python scripts/exp_window_verdict.py --windows <windows_paired.json> --campaign-dir <dir>",
       dataset: ">= 300w נקיים וחדשים על >= 3 ימי UTC חדשים (כי שלב 2 צורך את 553w).",
       gate: "Net > $0, Day CI95 lower > $0, שימור 100ms >= 50%, MaxDD < 25%, WorstWin מכויל, 0 diffs.",
       history: "data/holdout-sealed/ (60w) נשאר חתום אלא אם יוחלט פורמלית על פתיחה."
@@ -1046,34 +1046,38 @@
     `;
   }
 
+  function applyPreset(presetName) {
+    document.querySelectorAll(".preset-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.preset === presetName);
+    });
+    const p = PRESETS[presetName];
+    if (!p) return;
+    el("sWindows").value = p.w;
+    el("sNet").value = p.net;
+    el("sRetain100").value = p.r100;
+    el("sCiLow").value = p.ci;
+    el("sMaxDD").value = p.dd;
+    el("sWorstWin").value = p.worst;
+    el("sWireMs").value = p.wire;
+    el("sDays").value = p.days;
+    el("cDefer").checked = p.defer;
+    el("cChrono769").checked = p.chrono769;
+    el("cHygiene").checked = p.hygiene;
+    el("cTier2").checked = p.t2;
+    el("cSignOff").checked = p.sign;
+    updateSim();
+  }
+
   controls.forEach(id => el(id).addEventListener("input", () => {
     document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
     updateSim();
   }));
 
   document.querySelectorAll(".preset-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      const p = PRESETS[btn.dataset.preset];
-      el("sWindows").value = p.w;
-      el("sNet").value = p.net;
-      el("sRetain100").value = p.r100;
-      el("sCiLow").value = p.ci;
-      el("sMaxDD").value = p.dd;
-      el("sWorstWin").value = p.worst;
-      el("sWireMs").value = p.wire;
-      el("sDays").value = p.days;
-      el("cDefer").checked = p.defer;
-      el("cChrono769").checked = p.chrono769;
-      el("cHygiene").checked = p.hygiene;
-      el("cTier2").checked = p.t2;
-      el("cSignOff").checked = p.sign;
-      updateSim();
-    });
+    btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
   });
 
-  updateSim();
+  applyPreset("splitB");
 })();
 </script>
 </body>

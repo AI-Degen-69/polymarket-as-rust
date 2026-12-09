@@ -628,10 +628,12 @@ function Resolve-InputListCaptures {
         [string]$RepoRoot = ""
     )
     $listCandidates = [System.Collections.Generic.List[string]]::new()
-    $listCandidates.Add($ListPath)
-    if (-not [System.IO.Path]::IsPathRooted($ListPath)) {
+    if ([System.IO.Path]::IsPathRooted($ListPath)) {
+        $listCandidates.Add($ListPath)
+    } else {
         if (-not [string]::IsNullOrWhiteSpace($OrigPwd)) { $listCandidates.Add((Join-Path $OrigPwd $ListPath)) }
         if (-not [string]::IsNullOrWhiteSpace($RepoRoot)) { $listCandidates.Add((Join-Path $RepoRoot $ListPath)) }
+        $listCandidates.Add($ListPath)
     }
     $resolvedList = $null
     foreach ($lc in $listCandidates) {
@@ -662,11 +664,13 @@ function Resolve-InputListCaptures {
             $resolvedFile = Get-Item -LiteralPath $cand
         } else {
             $fileCandidates = [System.Collections.Generic.List[string]]::new()
-            $fileCandidates.Add($line)
-            if (-not [System.IO.Path]::IsPathRooted($line)) {
+            if ([System.IO.Path]::IsPathRooted($line)) {
+                $fileCandidates.Add($line)
+            } else {
                 if (-not [string]::IsNullOrWhiteSpace($OrigPwd)) { $fileCandidates.Add((Join-Path $OrigPwd $line)) }
                 if (-not [string]::IsNullOrWhiteSpace($RepoRoot)) { $fileCandidates.Add((Join-Path $RepoRoot $line)) }
-                $fileCandidates.Add((Join-Path $PristineDir $line))
+                if (-not [string]::IsNullOrWhiteSpace($PristineDir)) { $fileCandidates.Add((Join-Path $PristineDir $line)) }
+                $fileCandidates.Add($line)
             }
             foreach ($fc in $fileCandidates) {
                 if (Test-Path -LiteralPath $fc -PathType Leaf) {
@@ -2495,9 +2499,6 @@ if (-not (Test-Path -LiteralPath $pristineDir)) {
 $samplingApplied = $false
 try {
     if ($resolvedInputs.Count -eq 0) {
-        if (-not (Test-Path -LiteralPath $pristineDir)) {
-            throw "Pristine directory not found: $pristineDir (pass -InputPath or run scripts/data_export_pristine.py)"
-        }
         if (-not [string]::IsNullOrWhiteSpace($InputList)) {
             $listResolved = @(Resolve-InputListCaptures -ListPath $InputList -PristineDir $pristineDir -OrigPwd $origPwd -RepoRoot $repoRoot)
             foreach ($lp in $listResolved) {
@@ -2505,6 +2506,9 @@ try {
             }
             Write-Host (Format-ColorText -Text ("📋 [LIST] Loaded {0} captures chronologically from {1}" -f $listResolved.Count, $InputList) -Code $AnsiBoldCyan)
         } elseif ($Quick -or $AllCaptures) {
+            if (-not (Test-Path -LiteralPath $pristineDir)) {
+                throw "Pristine directory not found: $pristineDir (pass -InputPath, -InputList with explicit paths, or run scripts/data_export_pristine.py)"
+            }
             $allFinalized = @(Get-ChildItem -LiteralPath $pristineDir -Filter "*.jsonl" -File |
                 Where-Object {
                     -not $_.Name.EndsWith(".inprogress.jsonl", [System.StringComparison]::OrdinalIgnoreCase) -and
@@ -2528,6 +2532,9 @@ try {
                 $resolvedInputs.Add($f.FullName)
             }
         } else {
+            if (-not (Test-Path -LiteralPath $pristineDir)) {
+                throw "Pristine directory not found: $pristineDir (pass -InputPath, -InputList with explicit paths, or run scripts/data_export_pristine.py)"
+            }
             $allFinalized = @(Get-ChildItem -LiteralPath $pristineDir -Filter "*.jsonl" -File |
                 Where-Object { -not $_.Name.EndsWith(".inprogress.jsonl", [System.StringComparison]::OrdinalIgnoreCase) })
             $latestFile = $allFinalized |
