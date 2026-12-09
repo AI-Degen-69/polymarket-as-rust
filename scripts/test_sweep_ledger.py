@@ -136,7 +136,7 @@ def test_backfill_input_list_sets_stage2_holdback(tmp_path: Path) -> None:
                 "sample_seed": 42,
                 "sample_mode": "stratified",
                 "sample_split": "primary",
-                "input_list": "docs/stage1-unseen-553w.txt",
+                "input_list": "tournament/stage-2/inputs/stage1-unseen-553w.txt",
                 "capture_stems": ["c1", "c2"],
                 "axes": {},
             }

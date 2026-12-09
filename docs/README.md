@@ -17,9 +17,13 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 - [experiments/dust-tolerance-and-leg1-cap-ablation.md](experiments/dust-tolerance-and-leg1-cap-ablation.md) — four-arm ablation of `< 1sh` dust tolerance and an `$8` Leg-1 notional cap. Protocol stage 1 `NO_GO` (`0/3` arms).
 - [experiments/leg1-constant-notional-sizing-prereg.md](experiments/leg1-constant-notional-sizing-prereg.md) — `$10` vs `$12` Leg-1 notional caps. Protocol stage 1 `NO_GO` (`0/2` arms); family closed.
 
+## Tournament
+
+- [../tournament/README.md](../tournament/README.md) — unified `Stage 1`–`Stage 8` tournament directory (`general/`, `stage-1/`, `stage-2/`, ...), [tournament-bracket.html](../tournament/general/tournament-bracket.html), and [roadmap.md](../tournament/general/roadmap.md).
+
 ## Strategy research
 
-- [stage2-plan.md](stage2-plan.md) — Stage 2 holdback pool zero-overlap proof (`553w`), `-InputList` execution rules (`-SampleSplit holdback` removed), promoted roster (`47` runs across `S2-01..S2-05`), and the dual-track Stages `0–8a/8b` roadmap.
+- [tournament/stage-2/plan.md](../tournament/stage-2/plan.md) — Stage 2 holdback pool zero-overlap proof (`553w`), `-InputList` execution rules (`-SampleSplit holdback` removed), promoted roster (`47` runs across `S2-01..S2-05`), and the dual-track Stages `0–8a/8b` roadmap.
 - [arm-lineage.md](arm-lineage.md) — parentage of every arm and candidate, one name per cell, and which setting is live. Start here when two arm names look like the same thing.
 - [boundary-sweep-selection-report.md](boundary-sweep-selection-report.md) — current baseline: the `9`-configuration boundary sweep and why Config `#6/9` (`$0.65`, `120s`) was promoted as a provisional research baseline. Authoritative for the shipped defaults.
 - [sweep-results-investigation.md](sweep-results-investigation.md) — Part I: accounting telemetry validation and runtime default-resolution audit; Part II: `21`-capture G3/G5 failure investigation (`25-11_21-55-50Z` vs. `26-11_07-55-07Z`); Part III: what that failure means for the shipped defaults (under-powered sample, values unchanged) and the `UNDERPOWERED` gate verdict.
@@ -54,7 +58,7 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 - [explanations/phase-3-paper-sim.html](explanations/phase-3-paper-sim.html) — FIFO paper simulation and accounting.
 - [explanations/verification-and-survival-gates.html](explanations/verification-and-survival-gates.html) — how strategy verification and the survival gates work.
 - [explanations/risk-lifecycle-refactor.html](explanations/risk-lifecycle-refactor.html) — what splitting `RiskActor::step` into stages changed, and what the actor-level equivalence driver proves.
-- [explanations/stage1-dashboard/index.html](explanations/stage1-dashboard/index.html) — Stage 1 Split A sweep results: per-config Net0/w, ROI, max drawdown and ROMAD. Rebuild steps: [README.md](explanations/stage1-dashboard/README.md).
+- [../tournament/stage-1/dashboard/index.html](../tournament/stage-1/dashboard/index.html) — Stage 1 Split A sweep results: per-config Net0/w, ROI, max drawdown and ROMAD. Rebuild steps: [README.md](../tournament/stage-1/dashboard/README.md).
 - [pr-presentations/5-presentation-risk-and-300s-lifecycle.html](pr-presentations/5-presentation-risk-and-300s-lifecycle.html) — visual showcase for the risk and 300s lifecycle work.
 - [pr-presentations/16-presentation-offline-replay-and-sweep.html](pr-presentations/16-presentation-offline-replay-and-sweep.html) — visual showcase for offline replay and sweeping.
 - [pr-presentations/58-presentation-winner-config.html](pr-presentations/58-presentation-winner-config.html) — interactive explainer of the promoted `$0.65` / `120s` configuration.

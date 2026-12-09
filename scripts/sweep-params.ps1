@@ -551,7 +551,7 @@ function Select-SampledCaptures {
         [string]$Split = "primary"
     )
     if ($Split -eq "holdback") {
-        throw "SampleSplit 'holdback' was removed after PR #200: -AllCaptures loads all pristine windows and overlaps Stage 1. Use -InputList docs/stage1-unseen-553w.txt for zero-overlap Stage 2 holdback."
+        throw "SampleSplit 'holdback' was removed after PR #200: -AllCaptures loads all pristine windows and overlaps Stage 1. Use -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt for zero-overlap Stage 2 holdback."
     }
     if ($Split -ne "primary") {
         throw "Invalid SampleSplit '$Split' (only 'primary' is supported; use -InputList for holdback)."
@@ -2422,10 +2422,10 @@ if ($SampleWindows -gt 0 -and ($Quick -or $Latest)) {
     throw "SampleWindows cannot be combined with -Quick or -Latest"
 }
 if ($SampleSplit -eq "holdback") {
-    throw "SampleSplit 'holdback' was removed after PR #200: -AllCaptures loads all pristine windows and overlaps Stage 1 (233/603 windows). Use -InputList docs/stage1-unseen-553w.txt instead for zero-overlap Stage 2 holdback."
+    throw "SampleSplit 'holdback' was removed after PR #200: -AllCaptures loads all pristine windows and overlaps Stage 1 (233/603 windows). Use -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt instead for zero-overlap Stage 2 holdback."
 }
 if ($SampleSplit -ne "primary") {
-    throw "Invalid -SampleSplit '$SampleSplit' (only 'primary' is supported; for Stage 2 holdback use -InputList docs/stage1-unseen-553w.txt)."
+    throw "Invalid -SampleSplit '$SampleSplit' (only 'primary' is supported; for Stage 2 holdback use -InputList tournament/stage-2/inputs/stage1-unseen-553w.txt)."
 }
 
 foreach ($v in $parsedVarSpreads) {
