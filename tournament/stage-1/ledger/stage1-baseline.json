@@ -1,0 +1,11 @@
+{
+  "sweep_id": "S1-41-kelly-x-toxic-x-leg2",
+  "windows": 300,
+  "seed": 42,
+  "net0_usd": 62.21,
+  "net0_per_w": 0.207367,
+  "roi0_pct": 5.77,
+  "drag_pct": 21.0,
+  "tail_drag_pct": 33.0,
+  "win_pct": 29.0
+}

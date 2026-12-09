@@ -1,0 +1,265 @@
+# Sweep Coverage & Parameter Checklist (`sweep-params.ps1`)
+
+`[x]` = swept, `[ ]` = not swept yet.
+Common Stage 1 settings for every block below unless overridden on the row: `-AllCaptures -SampleWindows 300 -SampleSeed 42 -SampleMode stratified -SampleSplit primary -QueueDecay conservative -Workers 8` (all other axes held at [DEFAULTS.json](../../../DEFAULTS.json): `VMax=$50`, `BaseSize=20`, `MaxCombinedBidMicro=980000`, `KellyHardCap=$300`, `KellySliceAlpha=0.20`).
+
+## Related Documentation & Data Files
+- **Official Parameter Reference:** [docs/sweep-param-reference.md](../../../docs/sweep-param-reference.md) | **Baseline Defaults:** [DEFAULTS.json](../../../DEFAULTS.json) | **Sweep Runner:** [scripts/sweep-params.ps1](../../../scripts/sweep-params.ps1)
+- **Wave 1 Queue & Status:** [stage1-queue-wave1.json](stage1-queue-wave1.json) | [stage1-queue-wave1-status.json](stage1-queue-wave1-status.json)
+- **Wave 2 Queue & Status:** [stage1-queue-wave2.json](stage1-queue-wave2.json) | [stage1-queue-wave2-status.json](stage1-queue-wave2-status.json)
+- **Results & Directional Analysis:** [stage1-directional-ledger.md](stage1-directional-ledger.md) | [stage1-directional-ledger.jsonl](stage1-directional-ledger.jsonl) | [sweep-ledger.json](../sweep-ledger.json)
+- **Per-Sweep Ground Truth:** Each completed `logs/sweeps/stage1/stage1_<id>_*/` folder stores `sweep-manifest.json`, `sweep-run-record.json`, and `summary.txt`.
+
+## 1. Pre-Staged Sweep Blocks
+
+- [x] **Wave 1 — Baseline, Kelly Core & Parameter Coverage**
+  - [x] `S1-01-kelly-bankroll-x-fraction` — `Bankrolls=[off,small,medium,large]`, `KellyFractions=[0.15,0.25,0.35,0.50]`
+  - [x] `S1-02-kelly-slice-alpha-010` — `Bankrolls=[small,medium,large]`, `KellyFractions=[0.25,0.35]`, `KellySliceAlpha=0.10`
+  - [x] `S1-03-kelly-slice-alpha-035` — `Bankrolls=[small,medium,large]`, `KellyFractions=[0.25,0.35]`, `KellySliceAlpha=0.35`
+  - [x] `S1-04-kelly-hardcap-100` — `Bankrolls=[medium,large]`, `KellyFractions=[0.25,0.35,0.50]`, `KellyHardCap=100`
+  - [x] `S1-05-kelly-hardcap-600` — `Bankrolls=[medium,large]`, `KellyFractions=[0.25,0.35,0.50]`, `KellyHardCap=600`
+  - [x] `S1-06-gamma-x-variance` — `Gammas=[0.04,0.08,0.12,0.18,0.25]`, `VarianceSpreads=[false,true]`
+  - [x] `S1-07-spread-floor-hysteresis` — `MinSpreadTicks=[1,2]`, `FeeSpreadFloors=[false,true]`, `HysteresisTickBuffers=[0.10,0.25,0.50,1.0]`
+  - [x] `S1-08-entry-price-x-cutoff` — `MaxEntryPrices=[0.45,0.55,0.65,0.75,off]`, `EntryCutoffs=[60,120,180,off]`
+  - [x] `S1-09-entry-prob-x-delay` — `MaxEntryProbs=[0.70,0.80,0.90,off]`, `EntryOpenDelays=[0,15,30,45]`
+  - [x] `S1-10-cross-loss-1d` — `MaxCrossTickLossMicros=[off,0,40000,80000,120000]`
+  - [x] `S1-11-lead-lag-thresh-x-window` — `LeadLagThresholds=[0.008,0.012,0.015,0.025]`, `LeadLagWindows=[0,500,1000,2000]`
+  - [x] `S1-12-lead-lag-cooldown-x-dir` — `LeadLagCooldowns=[0,500,1000,2000]`, `LeadLagDirectionals=[false,true]`
+  - [x] `S1-13-hedge-skew-x-cap-t1` — `HedgeSkewMults=[0.0,0.25,0.50,0.75,1.0]`, `CapTier1Hedges=[false,true]`
+  - [x] `S1-14-tier1-trigger-1d` — `Tier1HedgeTriggers=[off,0.55,0.65,0.75]`
+  - [x] `S1-15-toxic-spread-x-admit` — `ToxicEntrySpreads=[off,20000,30000,40000]`, `AdmitCancelOrders=[false,true]`
+  - [x] `S1-16-toxic-usdflow-x-window` — `ToxicEntryUsdFlows=[off,50000000,100000000,150000000]`, `ToxicEntryFlowWindows=[2000,5000,10000]`
+  - [x] `S1-17-toxic-flattol-x-leg1cap` — `ToxicEntrySpreads=[off,30000]`, `ToxicEntryFlatTols=[0,1000000]`, `Leg1MaxNotionals=[off,8000000,10000000,12000000]`
+  - [x] `S1-18-leg2-profit-cross` — `Leg2ProfitCrossEdges=[off,10000,20000,40000]`, `Leg2ProfitCrossModes=[on-crosses-book,always]`, `Leg2ProfitCrossMaxTaus=[off,60,120]`
+  - [x] `S1-19-kelly-x-gamma` — `Bankrolls=[medium]`, `KellyFractions=[0.25,0.35]`, `Gammas=[0.04,0.08,0.12,0.18,0.25]`
+
+- [x] **Wave 2 — Non-Kelly Sizing, Custom Kelly Bankrolls & Winner Synergies**
+  - [x] `S1-20-nonkelly-shares-5-vmax50` — `BaseSize=5`, `VMax=50`, `Gammas=[0.04,0.08,0.12]`, `VarianceSpreads=[false,true]`
+  - [x] `S1-21-nonkelly-shares-10-vmax50` — `BaseSize=10`, `VMax=50`, `Gammas=[0.04,0.08,0.12]`, `VarianceSpreads=[false,true]`
+  - [x] `S1-22-nonkelly-shares-35-vmax50` — `BaseSize=35`, `VMax=50`, `Gammas=[0.04,0.08,0.12]`, `VarianceSpreads=[false,true]`
+  - [x] `S1-23-nonkelly-shares-50-vmax100` — `BaseSize=50`, `VMax=100`, `Gammas=[0.04,0.08,0.12]`, `VarianceSpreads=[false,true]`
+  - [x] `S1-24-nonkelly-shares-10-vmax25` — `BaseSize=10`, `VMax=25`, `MaxEntryPrices=[0.65,0.75,off]`, `EntryCutoffs=[120,off]`
+  - [x] `S1-25-nonkelly-shares-20-vmax100` — `BaseSize=20`, `VMax=100`, `MaxEntryPrices=[0.65,0.75,off]`, `EntryCutoffs=[120,off]`
+  - [x] `S1-26-const-notional-10usd` — `VMax=10`, `BaseSize=500`, `MaxEntryPrices=[0.55,0.65,0.75]`, `EntryCutoffs=[120,off]`
+  - [x] `S1-27-const-notional-20usd` — `VMax=20`, `BaseSize=500`, `MaxEntryPrices=[0.55,0.65,0.75]`, `EntryCutoffs=[120,off]`
+  - [x] `S1-28-const-notional-35usd` — `VMax=35`, `BaseSize=500`, `MaxEntryPrices=[0.55,0.65,0.75]`, `EntryCutoffs=[120,off]`
+  - [x] `S1-29-const-notional-50usd` — `VMax=50`, `BaseSize=500`, `MaxEntryPrices=[0.55,0.65,0.75]`, `EntryCutoffs=[120,off]`
+  - [x] `S1-30-const-notional-leg1-grid` — `VMax=100`, `BaseSize=100`, `Leg1MaxNotionals=[5000000,8000000,12000000,18000000,25000000]`, `EntryCutoffs=[120,180,off]`
+  - [x] `S1-31-kelly-custom-bankrolls-low` — `Bankrolls=[50,100,250,500]`, `KellyFractions=[0.15,0.25,0.35]`
+  - [x] `S1-32-kelly-custom-bankrolls-high` — `Bankrolls=[750,1000,2500,5000]`, `KellyFractions=[0.15,0.25,0.35]`, `KellyHardCap=1000`
+  - [x] `S1-33-kelly-fine-fractions` — `Bankrolls=[small,medium,large]`, `KellyFractions=[0.05,0.10,0.20,0.30,0.45]`
+  - [x] `S1-34-kelly-x-entry-price-cutoff` — `Bankrolls=[off,medium,large]`, `KellyFractions=[0.25]`, `MaxEntryPrices=[0.65,0.75,off]`, `EntryCutoffs=[120,off]`
+  - [x] `S1-35-kelly-x-variance-prob` — `Bankrolls=[off,medium,large]`, `KellyFractions=[0.25]`, `VarianceSpreads=[false,true]`, `MaxEntryProbs=[0.70,0.80]`
+  - [x] `S1-36-synergy-price-cutoff-var-prob` — `MaxEntryPrices=[0.75,off]`, `EntryCutoffs=[180,off]`, `VarianceSpreads=[false,true]`, `MaxEntryProbs=[0.70,0.80]`
+  - [x] `S1-37-synergy-gamma-price-cutoff` — `Gammas=[0.04,0.08,0.12]`, `MaxEntryPrices=[0.65,0.75,off]`, `EntryCutoffs=[180,off]`
+  - [x] `S1-38-maxpair-960k` — `MaxCombinedBidMicro=960000`, `MaxEntryPrices=[0.65,0.75,off]`, `EntryCutoffs=[120,off]`
+  - [x] `S1-39-maxpair-970k` — `MaxCombinedBidMicro=970000`, `MaxEntryPrices=[0.65,0.75,off]`, `EntryCutoffs=[120,off]`
+  - [x] `S1-40-maxpair-990k` — `MaxCombinedBidMicro=990000`, `MaxEntryPrices=[0.65,0.75,off]`, `EntryCutoffs=[120,off]`
+  - [x] `S1-41-kelly-x-toxic-x-leg2` — `Bankrolls=[off,large]`, `KellyFractions=[0.25]`, `ToxicEntrySpreads=[off,30000]`, `Leg2ProfitCrossEdges=[off,20000]`, `MaxEntryProbs=[0.70,0.80]`
+  - [x] `S1-42-kelly-ep07-toxic-grid` — `Bankrolls=[large]`, `KellyFractions=[0.25]`, `MaxEntryProbs=[0.70]`, `ToxicEntrySpreads=[off,20000,30000,40000,50000]`, `AdmitCancelOrders=[false,true]` (Set 7, `300w`)
+
+---
+
+## 2. Gridded Axes & Swept Values (`sweep-ledger.json`)
+
+Each `[x]` value below was tested against `DEFAULTS.json` (plus any coupled axes in its Section 1 block — see the block name in parentheses).
+
+- [x] **Core Engine (17 axes)**
+  - [x] `gamma` (`S1-06` w/ `var_spreads`; `S1-19` w/ Kelly; `S1-20..23` w/ `BaseSize`/`VMax`; `S1-37` w/ `MaxEntryPrices`+`EntryCutoffs`)
+    - [x] `0.04`
+    - [x] `0.08`
+    - [x] `0.12`
+    - [x] `0.18`
+    - [x] `0.25`
+    - [x] historical values (`0.00075..0.02`, `0.1..0.15`, `0.5..100`)
+  - [x] `var_spreads` (`S1-06` w/ `gamma`; `S1-20..23` w/ `BaseSize`/`VMax`; `S1-35..36` w/ Kelly & winners)
+    - [x] `false`
+    - [x] `true`
+  - [x] `min_ticks` (`S1-07` w/ `fee_spread_floors` + `hysteresis_tick_buffers`)
+    - [x] `1`
+    - [x] `2`
+  - [x] `cross_losses` (`S1-10` vs `DEFAULTS.json`)
+    - [x] `off`
+    - [x] `0`
+    - [x] `40000`
+    - [x] `80000`
+    - [x] `120000`
+  - [x] `max_entry_probs` (`S1-09` w/ `entry_delays`; `S1-35..36, S1-41` w/ winners & Kelly)
+    - [x] `off`
+    - [x] `0.7`
+    - [x] `0.8`
+    - [x] `0.9`
+  - [x] `max_entry_prices` (`S1-08` w/ `entry_cutoffs`; `S1-24..29` w/ sizing; `S1-34, S1-36..40` w/ winners)
+    - [x] `off`
+    - [x] `0.45`
+    - [x] `0.55`
+    - [x] `0.65`
+    - [x] `0.75`
+    - [x] historical values (`0.5`, `0.6`, `0.7`, `0.85`)
+  - [x] `ll_thresholds` (`S1-11` w/ `ll_windows`)
+    - [x] `0.008`
+    - [x] `0.012`
+    - [x] `0.015`
+    - [x] `0.025`
+  - [x] `ll_windows` (`S1-11` w/ `ll_thresholds`)
+    - [x] `0`
+    - [x] `500`
+    - [x] `1000`
+    - [x] `2000`
+  - [x] `ll_cooldowns` (`S1-12` w/ `ll_directionals`)
+    - [x] `0`
+    - [x] `500`
+    - [x] `1000`
+    - [x] `2000`
+  - [x] `ll_directionals` (`S1-12` w/ `ll_cooldowns`)
+    - [x] `false`
+    - [x] `true`
+  - [x] `hedge_skews` (`S1-13` w/ `cap_tier1`)
+    - [x] `0`
+    - [x] `0.25`
+    - [x] `0.5`
+    - [x] `0.75`
+    - [x] `1`
+  - [x] `cap_tier1` (`S1-13` w/ `hedge_skews`)
+    - [x] `false`
+    - [x] `true`
+  - [x] `t1_triggers` (`S1-14` vs `DEFAULTS.json`)
+    - [x] `off`
+    - [x] `0.55`
+    - [x] `0.65`
+    - [x] `0.75`
+  - [x] `entry_delays` (`S1-09` w/ `max_entry_probs`)
+    - [x] `0`
+    - [x] `15`
+    - [x] `30`
+    - [x] `45`
+  - [x] `entry_cutoffs` (`S1-08` w/ `max_entry_prices`; `S1-24..30, S1-34, S1-36..40`)
+    - [x] `off`
+    - [x] `60`
+    - [x] `120`
+    - [x] `180`
+    - [x] historical values (`90`, `105`, `270`)
+  - [x] `fee_spread_floors` (`S1-07` w/ `min_ticks` + `hysteresis_tick_buffers`)
+    - [x] `false`
+    - [x] `true`
+  - [x] `hysteresis_tick_buffers` (`S1-07` w/ `min_ticks` + `fee_spread_floors`)
+    - [x] `0.1`
+    - [x] `0.25`
+    - [x] `0.5`
+    - [x] `1`
+
+- [x] **Optional Behaviors (9 axes)**
+  - [x] `toxic_entry_spreads` (`S1-15` w/ `admit_cancel_orders`; `S1-17`; `S1-41`; `S1-42`)
+    - [x] `off`
+    - [x] `20000`
+    - [x] `30000`
+    - [x] `40000`
+    - [x] `50000`
+  - [x] `toxic_entry_usd_flows` (`S1-16` w/ `toxic_entry_flow_windows`)
+    - [x] `off`
+    - [x] `50000000`
+    - [x] `100000000`
+    - [x] `150000000`
+  - [x] `toxic_entry_flow_windows` (`S1-16` w/ `toxic_entry_usd_flows`)
+    - [x] `2000`
+    - [x] `5000`
+    - [x] `10000`
+  - [x] `admit_cancel_orders` (`S1-15` w/ `toxic_entry_spreads`; `S1-42`)
+    - [x] `false`
+    - [x] `true`
+  - [x] `toxic_entry_flat_tols` (`S1-17` w/ `toxic_entry_spreads` + `leg1_max_notionals`)
+    - [x] `0`
+    - [x] `1000000`
+  - [x] `leg1_max_notionals` (`S1-17` vs `DEFAULTS.json`; `S1-30` w/ `VMax=$100, BaseSize=100`)
+    - [x] `off`
+    - [x] `5000000`
+    - [x] `8000000`
+    - [x] `10000000`
+    - [x] `12000000`
+    - [x] `18000000`
+    - [x] `25000000`
+  - [x] `leg2_profit_cross_edges` (`S1-18` w/ `modes` + `max_taus`; `S1-41`)
+    - [x] `off`
+    - [x] `10000`
+    - [x] `20000`
+    - [x] `40000`
+  - [x] `leg2_profit_cross_modes` (`S1-18` w/ `edges` + `max_taus`)
+    - [x] `on-crosses-book`
+    - [x] `always`
+  - [ ] `leg2_profit_cross_max_taus` (`S1-18` w/ `edges` + `modes`)
+    - [x] `off`
+    - [x] `60`
+    - [ ] `90`
+    - [x] `120`
+
+- [x] **Kelly Sizing (2 axes)** (`S1-01..05, S1-19, S1-31..35, S1-41`)
+  - [x] `bankrolls`
+    - [x] `off`
+    - [x] `small` (`$100`)
+    - [x] `medium` (`$500`)
+    - [x] `large` (`$1000`)
+    - [x] `50`
+    - [x] `100`
+    - [x] `250`
+    - [x] `500`
+    - [x] `750`
+    - [x] `1000`
+    - [x] `2500`
+    - [x] `5000`
+  - [x] `kelly_fractions`
+    - [x] `0.05`
+    - [x] `0.10`
+    - [x] `0.15`
+    - [x] `0.20`
+    - [x] `0.25`
+    - [x] `0.30`
+    - [x] `0.35`
+    - [x] `0.45`
+    - [x] `0.50`
+
+---
+
+## 3. High-Level Session Knobs
+
+- [x] `VMax` (`S1-01..19` at `$50`; `S1-20..30` across `$10..$100`)
+  - [x] `$10`
+  - [x] `$20`
+  - [x] `$25`
+  - [x] `$35`
+  - [x] `$50`
+  - [x] `$100`
+- [x] `BaseSize` (`S1-20..30` across `5..500sh`; `20sh` in all other blocks)
+  - [x] `5`
+  - [x] `10`
+  - [x] `20`
+  - [x] `35`
+  - [x] `50`
+  - [x] `100`
+  - [x] `500`
+- [x] `KellyHardCap` (`S1-04`, `S1-05`, `S1-32`, default `$300`)
+  - [x] `$100`
+  - [x] `$300`
+  - [x] `$600`
+  - [x] `$1000`
+- [x] `KellySliceAlpha` (`S1-02`, `S1-03`, default `0.20`)
+  - [x] `0.10`
+  - [x] `0.20`
+  - [x] `0.35`
+- [x] `MaxCombinedBidMicro` (`S1-38..40`, default `980000`)
+  - [x] `960000` (`$0.96`)
+  - [x] `970000` (`$0.97`)
+  - [x] `980000` (`$0.98`)
+  - [x] `990000` (`$0.99`)
+- [ ] `QueueDecay`
+  - [x] `conservative`
+  - [ ] `optimistic`
+
+---
+
+## 4. Future
+
+- [ ] future:
+  - [ ] standalone `--order-notional-usd` (`USD / Price` per quote on both legs with separate `VMax` inventory cap)
+    - [x] `USD / Price` via `VMax` (`$10`, `$20`, `$35`, `$50` — `S1-26..29`)
+    - [x] `USD / Price` on Leg 1 via `Leg1MaxNotionals` (`$5`, `$8`, `$10`, `$12`, `$18`, `$25` — `S1-17, S1-30`)
+    - [ ] `USD / Price` via `--order-notional-usd` (`$5`, `$10`, `$15`, `$20`, `$25` inside `VMax=$100`)
