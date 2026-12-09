@@ -16,6 +16,25 @@ const DEFAULT_CONSERVATIVE_LOSS_FLOOR: f64 = 0.20;
 pub const KELLY_STATE_SCHEMA_VERSION: u32 = 1;
 /// Upper bound on rolling cycle history length to prevent unbounded allocations.
 pub const MAX_ROLLING_WINDOW_LEN: usize = 100_000;
+/// Default floor for the empirical `f_eff*` estimate. A zero edge quotes a small probe instead of halting,
+/// so the sizer keeps collecting windows and can recover.
+const DEFAULT_MIN_F_EFF: f64 = 0.05;
+/// Default prior weight (in decided windows) used to shrink `f_eff*` toward `warmup_f_eff`.
+const DEFAULT_F_EFF_PRIOR_WINDOWS: usize = 100;
+/// Default maximum change of `f_eff*` at one recalibration.
+const DEFAULT_F_EFF_MAX_STEP: f64 = 0.25;
+
+const fn default_min_f_eff() -> f64 {
+    DEFAULT_MIN_F_EFF
+}
+
+const fn default_f_eff_prior_windows() -> usize {
+    DEFAULT_F_EFF_PRIOR_WINDOWS
+}
+
+const fn default_f_eff_max_step() -> f64 {
+    DEFAULT_F_EFF_MAX_STEP
+}
 
 /// Predefined starting bankroll tiers for Kelly-calibrated sizing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -136,6 +155,20 @@ pub struct KellyConfig {
     pub dd_stepdown_pct: f64,
     /// Trailing equity drawdown threshold triggering full quoting halt (default `0.25`).
     pub dd_halt_pct: f64,
+    /// Lower floor of the empirical `f_eff*` in `(0, 1]` (default `0.05`).
+    ///
+    /// A zero or negative empirical edge sizes at this probe fraction instead of halting. A halt would
+    /// stop fills, and a sizer without new fills can never recalibrate, so it would stay halted forever.
+    #[serde(default = "default_min_f_eff")]
+    pub min_f_eff: f64,
+    /// Prior weight in decided windows for shrinking `f_eff*` toward `warmup_f_eff` (default `100`).
+    ///
+    /// Shrinkage keeps a small sample from moving `f_eff*` straight to `0.0` or `1.0`. Set to `0` to disable.
+    #[serde(default = "default_f_eff_prior_windows")]
+    pub f_eff_prior_windows: usize,
+    /// Maximum change of `f_eff*` at one recalibration in `(0, 1]` (default `0.25`).
+    #[serde(default = "default_f_eff_max_step")]
+    pub f_eff_max_step: f64,
 }
 
 impl KellyConfig {
@@ -154,6 +187,9 @@ impl KellyConfig {
             confidence_z: 1.0,
             dd_stepdown_pct: 0.15,
             dd_halt_pct: 0.25,
+            min_f_eff: DEFAULT_MIN_F_EFF,
+            f_eff_prior_windows: DEFAULT_F_EFF_PRIOR_WINDOWS,
+            f_eff_max_step: DEFAULT_F_EFF_MAX_STEP,
         }
     }
 
@@ -235,6 +271,24 @@ impl KellyConfig {
                 "dd_halt_pct must be finite in (dd_stepdown_pct, 1.0]".to_string(),
             ));
         }
+        if !self.min_f_eff.is_finite() || self.min_f_eff <= 0.0 || self.min_f_eff > 1.0 {
+            return Err(RiskLifecycleError::InvalidConfig(
+                "min_f_eff must be finite in (0.0, 1.0]".to_string(),
+            ));
+        }
+        if self.f_eff_prior_windows > MAX_ROLLING_WINDOW_LEN {
+            return Err(RiskLifecycleError::InvalidConfig(format!(
+                "f_eff_prior_windows must be <= {MAX_ROLLING_WINDOW_LEN}"
+            )));
+        }
+        if !self.f_eff_max_step.is_finite()
+            || self.f_eff_max_step <= 0.0
+            || self.f_eff_max_step > 1.0
+        {
+            return Err(RiskLifecycleError::InvalidConfig(
+                "f_eff_max_step must be finite in (0.0, 1.0]".to_string(),
+            ));
+        }
         Ok(())
     }
 }
@@ -250,8 +304,6 @@ pub enum KellyRegime {
     SteppedDown,
     /// Trailing drawdown `>= dd_halt_pct` or zero equity; fresh quoting halted.
     HaltedDrawdown,
-    /// Empirical Kelly `f_eff* <= 0`; fresh quoting halted on zero/negative edge.
-    HaltedZeroEdge,
 }
 
 impl KellyRegime {
@@ -263,7 +315,6 @@ impl KellyRegime {
             Self::Active => "active",
             Self::SteppedDown => "stepped_down",
             Self::HaltedDrawdown => "halted_drawdown",
-            Self::HaltedZeroEdge => "halted_zero_edge",
         }
     }
 }
@@ -296,7 +347,7 @@ pub struct KellySizingSnapshot {
     pub exposure_v_max_micro: MicroUsdc,
     /// Derived per-quote risk budget $\lfloor \alpha_{\text{slice}} \cdot V_{\max, t} \rfloor$ in micro-USDC.
     pub slice_notional_micro: MicroUsdc,
-    /// `true` when fresh quoting must halt (drawdown or zero-edge cutoff).
+    /// `true` when fresh quoting must halt (trailing drawdown).
     pub halted: bool,
     /// Active Kelly regime.
     pub regime: KellyRegime,
@@ -495,13 +546,6 @@ impl KellySizer {
         let (regime, halted, effective_c, f_eff) =
             if self.bankroll_micro == 0 || drawdown_pct >= self.config.dd_halt_pct {
                 (KellyRegime::HaltedDrawdown, true, 0.0, 0.0)
-            } else if self.empirical_active && self.f_eff_star <= 0.0 {
-                (
-                    KellyRegime::HaltedZeroEdge,
-                    true,
-                    self.config.kelly_fraction_c,
-                    0.0,
-                )
             } else if drawdown_pct >= self.config.dd_stepdown_pct {
                 let stepped_c = (self.config.kelly_fraction_c * 0.5).min(0.25);
                 let f = if self.empirical_active {
@@ -631,8 +675,7 @@ impl KellySizer {
     }
 
     fn recalibrate_empirical(&mut self) {
-        let total = self.recent_cycles.len();
-        if total == 0 {
+        if self.recent_cycles.is_empty() {
             return;
         }
 
@@ -653,37 +696,61 @@ impl KellySizer {
                 losses = losses.saturating_add(1);
                 loss_ret_sum += (sample.net_pnl_micro.unsigned_abs() as f64) / denom;
             }
+            // A flat window (net == 0) is a draw. It says nothing about the edge, so it stays out of the
+            // win rate. Counting it in the denominator biased p_pair down.
         }
 
-        let p_raw = (wins as f64 / total as f64).clamp(0.0, 1.0);
-        let p_lcb = wilson_lower_bound(wins, total, self.config.confidence_z);
+        self.last_recal_cycle = self.total_observed_cycles;
+        let decided = wins.saturating_add(losses);
+        if decided == 0 {
+            // Flat-only history carries no edge information. Keep the last estimate.
+            return;
+        }
+
+        let p_raw = (wins as f64 / decided as f64).clamp(0.0, 1.0);
+        let p_lcb = wilson_lower_bound(wins, decided, self.config.confidence_z);
+        let g_pair = if wins > 0 {
+            win_ret_sum / wins as f64
+        } else {
+            0.0
+        };
+        let l_unhedged = if losses > 0 {
+            (loss_ret_sum / losses as f64).max(1e-9)
+        } else {
+            DEFAULT_CONSERVATIVE_LOSS_FLOOR
+        };
 
         self.last_p_pair_raw = Some(p_raw);
         self.last_p_pair_lcb = Some(p_lcb);
+        self.last_g_pair = Some(g_pair);
+        self.last_l_unhedged = Some(l_unhedged);
 
-        if wins == 0 {
-            self.last_g_pair = Some(0.0);
-            self.last_l_unhedged = if losses > 0 {
-                Some(loss_ret_sum / losses as f64)
-            } else {
-                Some(DEFAULT_CONSERVATIVE_LOSS_FLOOR)
-            };
-            self.f_eff_star = 0.0;
+        let target = if wins == 0 {
+            0.0
         } else {
-            let g_pair = win_ret_sum / wins as f64;
-            let l_unhedged = if losses > 0 {
-                (loss_ret_sum / losses as f64).max(1e-9)
-            } else {
-                DEFAULT_CONSERVATIVE_LOSS_FLOOR
-            };
-            let raw_f = pair_cycle_kelly(p_lcb, g_pair, l_unhedged);
-            self.last_g_pair = Some(g_pair);
-            self.last_l_unhedged = Some(l_unhedged);
-            self.f_eff_star = raw_f.clamp(0.0, 1.0);
-        }
+            pair_cycle_kelly(p_lcb, g_pair, l_unhedged).clamp(0.0, 1.0)
+        };
+
+        // Shrink toward the warmup prior, then cap the step. Without both, one sample moves f_eff*
+        // straight to 0.0 or 1.0 and the size flips between nothing and the hard cap.
+        let prior_w = self.config.f_eff_prior_windows as f64;
+        let prior = self.config.warmup_f_eff;
+        let n = decided as f64;
+        let shrunk = if prior_w > 0.0 && n + prior_w > 0.0 {
+            ((n * target) + (prior_w * prior)) / (n + prior_w)
+        } else {
+            target
+        };
+        let prev = self.f_eff_star;
+        let step = self.config.f_eff_max_step;
+        let smoothed = prev + (shrunk - prev).clamp(-step, step);
+        self.f_eff_star = if smoothed.is_finite() {
+            smoothed.clamp(self.config.min_f_eff, 1.0)
+        } else {
+            prev.clamp(self.config.min_f_eff, 1.0)
+        };
 
         self.empirical_active = true;
-        self.last_recal_cycle = self.total_observed_cycles;
     }
 
     /// Loads persisted state from `path` if it exists (verifying config match), or initializes fresh.
@@ -751,6 +818,14 @@ impl KellySizer {
                 path.display()
             )));
         }
+        // Heal states written by older builds that froze at f_eff* = 0.0 with empirical mode on.
+        // A zero fraction halts quoting, and a halted sizer records no cycles, so it never recovered.
+        let f_eff_star = if state.empirical_active && state.f_eff_star < expected_config.min_f_eff {
+            expected_config.min_f_eff
+        } else {
+            state.f_eff_star
+        };
+
         let bad_unit_prob =
             |v: Option<f64>| v.is_some_and(|x| !x.is_finite() || !(0.0..=1.0).contains(&x));
         let bad_nonneg = |v: Option<f64>| v.is_some_and(|x| !x.is_finite() || x < 0.0);
@@ -778,7 +853,7 @@ impl KellySizer {
             total_observed_cycles: state.total_observed_cycles,
             last_recal_cycle: state.last_recal_cycle,
             empirical_active: state.empirical_active,
-            f_eff_star: state.f_eff_star,
+            f_eff_star,
             last_p_pair_raw: state.last_p_pair_raw,
             last_p_pair_lcb: state.last_p_pair_lcb,
             last_g_pair: state.last_g_pair,
@@ -926,6 +1001,14 @@ mod tests {
         let mut bad_cap = base;
         bad_cap.hard_cap_micro = MicroUsdc(4 * ONE_DOLLAR_MICRO);
         assert!(bad_cap.validate().is_err());
+
+        let mut bad_floor = base;
+        bad_floor.min_f_eff = 0.0;
+        assert!(bad_floor.validate().is_err());
+
+        let mut bad_step = base;
+        bad_step.f_eff_max_step = 0.0;
+        assert!(bad_step.validate().is_err());
     }
 
     #[test]
@@ -1040,7 +1123,7 @@ mod tests {
     }
 
     #[test]
-    fn zero_edge_cutoff_halts_quoting() {
+    fn zero_edge_sizes_at_probe_instead_of_halting_forever() {
         let cfg = KellyConfig {
             min_sample_windows: 4,
             recalibration_interval: 2,
@@ -1050,14 +1133,121 @@ mod tests {
         let mut sizer = KellySizer::new(cfg).unwrap();
         let v_max = sizer.snapshot().v_max_micro;
 
-        // All losing windows -> f_eff* = 0.0 -> HaltedZeroEdge
+        // All losing windows -> target edge is zero, but the sizer must keep a probe size.
+        // Losses are small so that only the zero-edge path, not the drawdown halt, is under test.
+        let loss = -100_000;
         for _ in 0..3 {
-            sizer.record_window_outcome(-1_000_000, 1, v_max);
+            let s = sizer.record_window_outcome(loss, 1, v_max);
+            assert!(!s.halted);
         }
-        let s4 = sizer.record_window_outcome(-1_000_000, 1, v_max);
-        assert_eq!(s4.regime, KellyRegime::HaltedZeroEdge);
-        assert!(s4.halted);
-        assert_eq!(s4.v_max_micro, MicroUsdc::ZERO);
+        let s4 = sizer.record_window_outcome(loss, 1, v_max);
+        assert!(s4.empirical_active);
+        assert!(!s4.halted);
+        assert_eq!(s4.regime, KellyRegime::Active);
+        assert!(s4.f_eff >= cfg.min_f_eff);
+        assert!(s4.v_max_micro.0 > 0);
+
+        // 150 more losing windows: still open, and the fraction never falls under the probe floor.
+        for _ in 0..150 {
+            let s = sizer.record_window_outcome(loss, 1, v_max);
+            assert!(!s.halted);
+            assert!(s.f_eff >= cfg.min_f_eff);
+            assert!(s.v_max_micro.0 > 0);
+        }
+    }
+
+    #[test]
+    fn f_eff_moves_in_bounded_steps_and_never_hits_zero_or_one() {
+        // Large bankroll: V_max sits on the $300 hard cap, so the test cycles do not move drawdown.
+        let cfg = KellyConfig {
+            min_sample_windows: 4,
+            recalibration_interval: 1,
+            rolling_window_len: 200,
+            ..KellyConfig::for_bankroll(MicroUsdc(1_000_000 * ONE_DOLLAR_MICRO))
+        };
+        let mut sizer = KellySizer::new(cfg).unwrap();
+        let v_max = sizer.snapshot().v_max_micro;
+        let win = (v_max.0 / 5) as i64; // +20% of V_max -> pair-cycle Kelly saturates at 1.0
+
+        let mut prev = sizer.snapshot().f_eff;
+        let check = |s: &KellySizingSnapshot, prev: f64| {
+            assert!((s.f_eff - prev).abs() <= cfg.f_eff_max_step + 1e-12);
+            assert!(s.f_eff >= cfg.min_f_eff);
+            assert!(s.f_eff < 1.0);
+            assert!(!s.halted);
+        };
+
+        for _ in 0..20 {
+            let s = sizer.record_window_outcome(win, 1, v_max);
+            check(&s, prev);
+            prev = s.f_eff;
+        }
+        assert!(prev > 0.5);
+
+        // Losing windows four times as large as wins -> the target edge turns negative.
+        for _ in 0..40 {
+            let s = sizer.record_window_outcome(-4 * win, 1, v_max);
+            check(&s, prev);
+            prev = s.f_eff;
+        }
+        assert!(prev < cfg.min_f_eff + 1e-9 || prev < 0.5);
+    }
+
+    #[test]
+    fn flat_windows_do_not_lower_the_measured_win_rate() {
+        let cfg = KellyConfig {
+            min_sample_windows: 4,
+            recalibration_interval: 1,
+            rolling_window_len: 20,
+            ..KellyConfig::for_bankroll(MicroUsdc(1_000 * ONE_DOLLAR_MICRO))
+        };
+        let mut sizer = KellySizer::new(cfg).unwrap();
+        let v_max = sizer.snapshot().v_max_micro;
+        let win = (v_max.0 / 5) as i64;
+
+        sizer.record_window_outcome(win, 1, v_max);
+        sizer.record_window_outcome(win, 1, v_max);
+        sizer.record_window_outcome(-win, 1, v_max);
+        sizer.record_window_outcome(-win, 1, v_max);
+        let s4 = sizer.record_window_outcome(0, 1, v_max);
+        let s5 = sizer.record_window_outcome(0, 1, v_max);
+
+        assert_eq!(s5.cycles_observed, 6);
+        // 2 wins / 4 decided windows; the 2 flat windows must not pull this down to 2/6.
+        assert!((s5.p_pair_raw.unwrap() - 0.5).abs() < 1e-12);
+        assert!((s4.p_pair_raw.unwrap() - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn legacy_frozen_state_is_healed_on_load() {
+        let dir = std::env::temp_dir().join(format!("poly_as_kelly_heal_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let state_path = dir.join("kelly_state_frozen.json");
+        let _ = std::fs::remove_file(&state_path);
+
+        let cfg = KellyConfig::for_bankroll(MicroUsdc(500 * ONE_DOLLAR_MICRO));
+        let mut sizer = KellySizer::new(cfg).unwrap();
+        let v_max = sizer.snapshot().v_max_micro;
+        for _ in 0..2 {
+            sizer.record_window_outcome(1_000_000, 1, v_max);
+        }
+        sizer.save_to_path(&state_path).unwrap();
+
+        // Simulate a state file frozen by the old zero-edge halt.
+        let mut raw: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&state_path).unwrap()).unwrap();
+        raw["empirical_active"] = serde_json::json!(true);
+        raw["f_eff_star"] = serde_json::json!(0.0);
+        std::fs::write(&state_path, raw.to_string()).unwrap();
+
+        let healed = KellySizer::load_or_init(&state_path, cfg).unwrap();
+        let snap = healed.snapshot();
+        assert_eq!(snap.f_eff, cfg.min_f_eff);
+        assert!(!snap.halted);
+        assert!(snap.v_max_micro.0 > 0);
+
+        let _ = std::fs::remove_file(&state_path);
+        let _ = std::fs::remove_dir(&dir);
     }
 
     #[test]
