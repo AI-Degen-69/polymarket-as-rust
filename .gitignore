@@ -12,3 +12,4 @@ __pycache__/
 /topology-snapshot.*
 tournament/stage-1/dashboard/data.json
 tournament/stage-1/dashboard/drawdown.json
+tournament/stage-2/dashboard/data.json

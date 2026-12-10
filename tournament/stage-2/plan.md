@@ -280,13 +280,57 @@ pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-
 
 ---
 
+### 3.2 Measured results (`2026-12-10`)
+
+**[Verified Fact]** All `18` blocks ran on the `553` windows with `-QueueDecay conservative` and no `-DeferOrderGates`. `49 / 49` configurations completed at least `400` windows and carry live `G1–G6` rows.
+
+| Measure | Value |
+| :--- | :--- |
+| Configurations | `49` (`20` Kelly, `29` non-Kelly) |
+| Net > `$0` | `45 / 49` |
+| Out-of-sample Net > `$0` | `31 / 49` |
+| Approved at `0%` rebate | `0 / 49` |
+| Approved at `3%` rebate | `0 / 49` |
+| Best Net | `+$291.62` (`S2-01b` `#2/5`) |
+
+**First failed gate (`0%`):** `G2` `17`, `G4` `17`, `G5` `6`, `G3` `5`, `G1` `4`.
+
+**Best configuration per block (`Net @ 0%`):**
+
+| Block | Best config | Net | Win | Verdict |
+| :--- | :--- | ---: | ---: | :--- |
+| `S2-01a` | `#2/4` | `+$47.53` | `54%` | `FAIL(G5)` |
+| `S2-01b` | `#2/5` | `+$291.62` | `58%` | `FAIL(G5)` |
+| `S2-02a` | `#2/4` | `+$103.41` | `55%` | `FAIL(G5)` |
+| `S2-02b` | `#5/6` | `+$33.03` | `52%` | `FAIL(G2)` |
+| `S2-02c` | `#1/1` | `+$11.85` | `51%` | `FAIL(G2)` |
+| `S2-03a` | `#3/6` | `+$72.94` | `54%` | `FAIL(G4)` |
+| `S2-03b1` | `#2/4` | `+$167.13` | `57%` | `FAIL(G4)` |
+| `S2-03b2` | `#2/2` | `+$154.26` | `56%` | `FAIL(G4)` |
+| `S2-03b3` | `#1/1` | `+$98.24` | `54%` | `FAIL(G4)` |
+| `S2-04a` | `#2/2` | `+$56.16` | `55%` | `FAIL(G3)` |
+| `S2-04b` | `#1/1` | `+$15.76` | `55%` | `FAIL(G2)` |
+| `S2-04c` | `#1/2` | `+$78.11` | `54%` | `FAIL(G4)` |
+| `S2-04d` | `#4/4` | `+$288.67` | `53%` | `FAIL(G2)` |
+| `S2-04e` | `#1/1` | `+$128.63` | `52%` | `FAIL(G3)` |
+| `S2-05a` | `#1/2` | `+$36.96` | `53%` | `FAIL(G2)` |
+| `S2-05b` | `#1/1` | `+$29.98` | `53%` | `FAIL(G4)` |
+| `S2-05c` | `#1/2` | `+$55.58` | `53%` | `FAIL(G4)` |
+| `S2-05d` | `#1/1` | `+$42.04` | `53%` | `FAIL(G4)` |
+
+All `Win` values use the PR #213 rule: windows won over windows with results. The `13` non-Kelly blocks reran into `logs/sweeps/stage2-win-fix/`; Net, gates and verdicts did not move.
+
+**[Verified Fact] Kelly freeze closed.** The first Kelly run stopped `17 / 18` configurations at `total_observed_cycles = 100` with `f_eff_star = 0.0`: zero edge gave `V_max = 0`, so no quote filled and the estimator never recalibrated. After PR #212 (probe floor `min_f_eff = 0.05`, shrink toward `warmup_f_eff` with a `100`-window prior, `0.25` step cap) all `18` configurations pass `100` observed cycles and hold `f_eff` between `0.167` and `0.832`. New against old best: `S2-01a` `+$47.53` vs `-$28.19`, `S2-02a` `+$103.41` vs `+$18.54`, `S2-01b` `+$291.62` vs `+$387.55`, `S2-02b` `+$33.03` vs `+$32.42`. `S2-01b` is lower because the one configuration that escaped the old freeze traded larger before the shrink and step cap took effect.
+
+**[Decision]** Stage 2 promotes nothing, so Stage 3 has no input. The negative out-of-sample Net (`G2`) and the drag/tail gate (`G5`) are the binding failures; Kelly sizing is not the cause, because non-Kelly blocks fail the same gates with flat sizing.
+
 ## 4. Broad End-to-End Roadmap (`Stages 0–8a/8b`)
 
 | Stage | Name | Status | Scope, Dataset & Key Gate |
 | :--- | :--- | :--- | :--- |
 | **Stage 0** | Code & Clean Data | **Done** | `cargo test --workspace`, `data_guard.py --verify-pristine`, `data_verify_gates.py`. `903w` pristine verified; `data/holdout-sealed/` (`60w`, `1` UTC day) stays permanently sealed as a historical regression vault. |
 | **Stage 1** | Split A Tournament | **Done** | `43` sweeps (`425` configs) across `350w` union (`5` UTC dates), `QueueDecay=conservative`, `G1–G4=DEFERRED`. Dashboard at [index.html](../stage-1/dashboard/index.html). |
-| **Stage 2** | **Holdback Validation** | **Next (Locked)** | Run `49` configs (`21` Tier A + `28` Tier B) on all `553` unseen windows ([stage1-unseen-553w.txt](inputs/stage1-unseen-553w.txt), `7` UTC dates, `0%` overlap) by running the `S2-01..S2-05` commands in §3 with `-InputList tournament/stage-2/inputs/stage1-unseen-553w.txt`. Promote **all** qualifying configs that clear the locked Tier A / Tier B gates (no headcount cap) across Track A & Track B. |
+| **Stage 2** | **Holdback Validation** | **Done — no promotions** | All `18` blocks (`49` configs: `21` Tier A + `28` Tier B) ran on the `553` unseen windows ([stage1-unseen-553w.txt](inputs/stage1-unseen-553w.txt), `7` UTC dates, `0%` overlap). Result: `0 / 49` approved at `0%` and `3%` rebate, so nothing advances. The five Kelly blocks reran after the PR #212 freeze fix. See §3.2 and [dashboard/index.html](dashboard/index.html). One reporting rerun is open: the `13` non-Kelly blocks predate the PR #213 `Win` column fix. |
 | **Stage 3** | Full Chronological Confirmation | **Broad Plan (`0` new OOS)** | Replay **all** Stage 2 qualifiers (uncapped) across all `903` pristine windows (`11` contiguous UTC dates `Nov 28–Dec 08`). **Supplies `0` new OOS windows** — tests unbroken chronological path (`MaxDD <= 25%`, `70/30 >= 50%`, continuous Kelly `Warmup -> Active` curve, `score_sweep.py`) and selects `1` Track A + `1` Track B candidate. |
 | **Stage 4** | Targeted Mechanism Ablation | **Broad Plan** | Single-variable ablation vs the Stage 3 winners (only unresolved high-value interactions: e.g., `HedgeSkew=0.25`, `EP=0.7` on `$500/$750` Kelly, or standalone `--order-notional-usd` if needed) under pre-registered rules. |
 | **Stage 5** | Candidate Freeze & Dual-Track `Twin 2` | **Broad Plan** | Freeze Track A & Track B candidates + commit hash. Replay **both** at `40ms / 100ms / 250ms` (`--latency-ms`) across `903w` (explicitly testing if `EntryCutoff=off` collapses at `100ms`); require `100ms` net `> $0` and retention `>= 50%`. |
