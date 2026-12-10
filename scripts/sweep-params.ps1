@@ -1015,7 +1015,9 @@ function Get-SurvivalInputs {
         [int]$SplitSeed = 0,
         [int]$SplitRepeats = 0
     )
-    $out = @{ IS = [double]::NaN; OOS = [double]::NaN; Retain = [double]::NaN; MaxDD = [double]::NaN; Drag = 0.0; TailDrag = [double]::NaN; ISWin = 0; OOSWin = 0; OOSP10 = [double]::NaN; ChronOOS = [double]::NaN; ChronIS = [double]::NaN; ChronRetain = [double]::NaN }
+    # SplitMethod names the split actually used: random-median when the window series is complete,
+    # chronological when only capture-level totals exist. The summary prints it per row.
+    $out = @{ IS = [double]::NaN; OOS = [double]::NaN; Retain = [double]::NaN; MaxDD = [double]::NaN; Drag = 0.0; TailDrag = [double]::NaN; ISWin = 0; OOSWin = 0; OOSP10 = [double]::NaN; ChronOOS = [double]::NaN; ChronIS = [double]::NaN; ChronRetain = [double]::NaN; SplitMethod = "none" }
     $ddDenom = if (-not [double]::IsNaN($AllocatedCapital) -and $AllocatedCapital -gt 0.0) {
         [Math]::Max($AllocatedCapital, 1.0)
     } else {
@@ -1047,6 +1049,7 @@ function Get-SurvivalInputs {
                 elseif ($chronOosMean -gt 1e-9) { [double]::PositiveInfinity }
                 else { 0.0 }
             $out.ISWin = $isTarget; $out.OOSWin = $oosWin
+            $out.SplitMethod = "random-median"
         }
         # Max drawdown: largest peak-to-trough fall of account equity, in percent of the
         # equity at that peak (IBKR VAMI / standard MDD). Equity starts at allocated capital.
@@ -1060,7 +1063,7 @@ function Get-SurvivalInputs {
                 if ($ddPct -gt $maxDDPct) { $maxDDPct = $ddPct }
             }
         }
-        $out.MaxDD = [Math]::Min(100.0, $maxDDPct)
+        $out.MaxDD = $maxDDPct
     }
     elseif ($IsMultiCapture -and $CaptureCount -ge 2 -and $TotalWindows -ge 4) {
         $isTarget = [int][Math]::Floor($TotalWindows * 0.7)
@@ -1083,8 +1086,9 @@ function Get-SurvivalInputs {
         $oosAvg = $oosAcc / $oosWin
         if ($isAvg -gt 1e-9) { $out.Retain = ($oosAvg / $isAvg) * 100.0 }
         elseif ($oosAvg -gt 1e-9) { $out.Retain = [double]::PositiveInfinity }
-        # Prorated fallback is already per window, so it serves G3 unchanged.
+        # Prorated fallback is already per window, so it serves G3 unchanged. The split is chronological, not a shuffle.
         $out.ChronRetain = $out.Retain; $out.ChronIS = $isAcc
+        $out.SplitMethod = "chronological"
     }
     # Capture-level fallback only: keeps MaxDD at n/a on a single capture with no window nets.
     if ($CapRuns.Count -ge 2 -and [double]::IsNaN($out.MaxDD)) {
@@ -1097,7 +1101,7 @@ function Get-SurvivalInputs {
                 if ($ddPct -gt $maxDDPct) { $maxDDPct = $ddPct }
             }
         }
-        $out.MaxDD = [Math]::Min(100.0, $maxDDPct)
+        $out.MaxDD = $maxDDPct
     }
     $settleLoss = [Math]::Max(0.0, -($SumSettle + [Math]::Min($SumUnreal, 0.0)))
     $dragDenom = if (-not [double]::IsNaN($SumMergePos)) {
@@ -2114,6 +2118,7 @@ function Complete-ConfigRunAggregation {
         ChronOOSNum    = $surv0.ChronOOS
         ChronISNum     = $surv0.ChronIS
         ChronRetainNum = $surv0.ChronRetain
+        SplitMethod    = $surv0.SplitMethod
         DragNum        = $dragPct
         TailDragNum    = $tailDragPct
         NbrNum         = [double]::NaN
@@ -3658,13 +3663,13 @@ try {
     }
     $plainSummary.Add((Format-TableDashLine -Columns $metricCols -Colorize $false))
     $plainSummary.Add("  Win = windows won / windows with results at 0% floor; n/a = no window results")
-    $plainSummary.Add("  Split = seeded random 70/30 over window order; Out Sample is the median of repeated shuffles, not the last 30% of the file. Max Drawdown is peak-to-trough on the chronological equity curve.")
+    $plainSummary.Add("  Split = seeded random 70/30 over window order; Out Sample is the median of repeated shuffles, not the last 30% of the file. Max Drawdown is peak-to-trough on the chronological equity curve. The Method column names the split each row used: random-median, chronological when only capture totals existed, or none when the series was too short.")
     $plainSummary.Add("  Retain C/R = chronological tail retention, per window (G3) / random-split median retention (diagnostic). G2 uses the random median. Two splits answer two questions: stability vs decay over time.")
     $plainSummary.Add("")
     $plainSummary.Add("  STRATEGY VERIFICATION - G1-G6 SURVIVAL GATES (Dual 0% Floor vs. 3% Tier-1)")
     $g5ModeText = if ($script:G5GateReportOnly) { "REPORT-ONLY (Stage 2 amendment)" } else { "enforced" }
     $plainSummary.Add("  G1 In Sample>0 | G2 Out Sample>0 | G3 Chron Retain>=50% (per window) | G4 Max Drawdown<=25% (needs G1) | G5 Drag<=30%/50% [$g5ModeText] | G6 Neighbors>=60% | QueueDecay=$QueueDecay (promotion requires conservative)")
-    $plainSummary.Add(("  Split: seeded random 70/30 over window order (seed {0}, {1} repeats) | In/Out Sample = median repeat | G3 retention = chronological tail, per window | Max Drawdown = peak-to-trough of chronological equity, percent of peak equity (see docs/survival-gate-audit.md)" -f $script:OosSplitSeed, $script:OosSplitRepeats))
+    $plainSummary.Add(("  Split: seeded random 70/30 over window order (seed {0}, {1} repeats) | In/Out Sample = median repeat unless Method reads chronological | G3 retention = chronological tail, per window | Max Drawdown = peak-to-trough of chronological equity, percent of peak equity (see docs/survival-gate-audit.md)" -f $script:OosSplitSeed, $script:OosSplitRepeats))
     $plainSummary.Add("  Filter 4 (minimum sample size): a config needs >= $($script:MinValidationWindows) completed windows across the sample; below that its Verdict reads UNDERPOWERED and is neither a pass nor a failure. Fill count is a diagnostic, not a gate.")
     if (-not $isMultiCapture) {
         $plainSummary.Add("  NOTE: single-capture run - In Sample / Out Sample + Max Drawdown report N/A. Re-run with -AllCaptures (or multi -InputPath) for full walk-forward verdicts.")
@@ -3697,6 +3702,30 @@ try {
     $approved3Count = @($sorted | Where-Object { $_.Verdict3 -eq "APPROVED" }).Count
     $underpoweredCount = @($sorted | Where-Object { $_.Verdict -eq "UNDERPOWERED" -or $_.Verdict3 -eq "UNDERPOWERED" }).Count
     $plainSummary.Add(("  Verdicts: @0% {0}/{3} APPROVED | @3% {1}/{3} APPROVED | {2} UNDERPOWERED (<{4} windows) | FAIL(Gx) = first failed gate | NEEDS-OOS = re-run multi-capture | N/A = inputs incomplete" -f $approved0Count, $approved3Count, $underpoweredCount, $sorted.Count, $script:MinValidationWindows))
+    # Split diagnostics: the inputs behind G2 (random median) and G3 (chronological tail).
+    # Saved so a reader can reproduce Retain C/R after the run ends.
+    $plainSummary.Add("")
+    $plainSummary.Add("  SPLIT DIAGNOSTICS - G2 random-median and G3 chronological-tail inputs, per config and tier")
+    $diagCell = { param($v, $w) if ($null -eq $v -or [double]::IsNaN([double]$v) -or [double]::IsInfinity([double]$v)) { 'n/a'.PadLeft($w) } else { (Format-GateMoneyText -Value ([double]$v) -Culture $inv).PadLeft($w) } }
+    $diagWidths = @(4, 5, 8, 8, 13, 13, 13, 14)
+    $diagHeaderCells = @("Rank", "Tier", "IS-Win", "OOS-Win", "OOS p10", "ChronOOS", "ChronIS", "Method")
+    $diagHeaderLine = for ($ci = 0; $ci -lt $diagWidths.Count; $ci++) { $diagHeaderCells[$ci].PadLeft($diagWidths[$ci]) }
+    $plainSummary.Add(("  " + ($diagHeaderLine -join " ")))
+    $plainSummary.Add(("  " + (($diagWidths | ForEach-Object { '-' * $_ }) -join " ")))
+    for ($ri = 0; $ri -lt $sorted.Count; $ri++) {
+        $r = $sorted[$ri]
+        $isWinText = if ([double]::IsNaN([double]$r.ISWindows) -or [double]$r.ISWindows -le 0) { 'n/a' } else { [string]$r.ISWindows }
+        $oosWinText = if ([double]::IsNaN([double]$r.OOSWindows) -or [double]$r.OOSWindows -le 0) { 'n/a' } else { [string]$r.OOSWindows }
+        foreach ($diagTier in @(
+            @{ Tag = "0%"; P10 = $r.OOSP10Num; COOS = $r.ChronOOSNum; CIS = $r.ChronISNum },
+            @{ Tag = "3%"; P10 = $r.OOSP10Num3; COOS = $r.ChronOOSNum3; CIS = $r.ChronISNum3 }
+        )) {
+            $plainSummary.Add(("  " + ((
+                ($ri + 1).ToString($inv).PadLeft(4), $diagTier.Tag.PadLeft(5), $isWinText.PadLeft(8), $oosWinText.PadLeft(8),
+                (& $diagCell $diagTier.P10 13), (& $diagCell $diagTier.COOS 13), (& $diagCell $diagTier.CIS 13),
+                ([string]$r.SplitMethod).PadLeft(14)) -join " "))) 
+        }
+    }
     # Write the leaderboard before printing, so an interrupted console dump still leaves the ranked artifact.
     $plainSummary | Set-Content -LiteralPath $summaryPath -Encoding utf8
 
@@ -3758,6 +3787,21 @@ try {
             tail_drag_pct = if ([double]::IsNaN([double]$topRow.TailDragNum)) { $null } else { [Math]::Round([double]$topRow.TailDragNum, 2) }
         }
     } else { $null }
+    # Split diagnostics per configuration and tier. NaN and infinity become null so the JSON stays valid.
+    $diagNum = { param($v) if ($null -eq $v -or [double]::IsNaN([double]$v) -or [double]::IsInfinity([double]$v)) { $null } else { [Math]::Round([double]$v, 4) } }
+    $splitDiagRecords = @(foreach ($r in $sorted) {
+        [ordered]@{
+            config_id          = [string]$r.ConfigId
+            split_method       = [string]$r.SplitMethod
+            # 0 windows means no split was computed, which the summary prints as n/a. Store null, not 0.
+            is_windows         = if ($r.ISWindows -gt 0) { [int]$r.ISWindows } else { $null }
+            oos_windows        = if ($r.OOSWindows -gt 0) { [int]$r.OOSWindows } else { $null }
+            random             = [ordered]@{ is = (& $diagNum $r.ISNum); oos = (& $diagNum $r.OOSNum); oos_p10 = (& $diagNum $r.OOSP10Num) }
+            chronological      = [ordered]@{ is = (& $diagNum $r.ChronISNum); oos = (& $diagNum $r.ChronOOSNum) }
+            random_3pct        = [ordered]@{ is = (& $diagNum $r.ISNum3); oos = (& $diagNum $r.OOSNum3); oos_p10 = (& $diagNum $r.OOSP10Num3) }
+            chronological_3pct = [ordered]@{ is = (& $diagNum $r.ChronISNum3); oos = (& $diagNum $r.ChronOOSNum3) }
+        }
+    })
     $runRecordObj = [PSCustomObject]@{
         schema_version = 1
         run_id         = [System.IO.Path]::GetFileName($sweepDir)
@@ -3784,6 +3828,7 @@ try {
         swept_axes     = $sweptAxesRecord
         fixed_axes     = $fixedAxesRecord
         top_result     = $topResultObj
+        split_diagnostics = $splitDiagRecords
     }
     $runRecordPath = Join-Path $sweepDir "sweep-run-record.json"
     ($runRecordObj | ConvertTo-Json -Depth 10) | Set-Content -LiteralPath $runRecordPath -Encoding utf8
