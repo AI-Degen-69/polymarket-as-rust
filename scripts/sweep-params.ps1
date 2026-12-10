@@ -3789,9 +3789,9 @@ try {
             is_windows         = [int]$r.ISWindows
             oos_windows        = [int]$r.OOSWindows
             random             = [ordered]@{ is = (& $diagNum $r.ISNum); oos = (& $diagNum $r.OOSNum); oos_p10 = (& $diagNum $r.OOSP10Num) }
-            chronological      = [ordered]@{ is = (& $diagNum $r.ChronISNum); oos = (& $diagNum $r.ChronOOSNum); retain_pct = (& $diagNum $r.ChronRetainNum) }
+            chronological      = [ordered]@{ is = (& $diagNum $r.ChronISNum); oos = (& $diagNum $r.ChronOOSNum) }
             random_3pct        = [ordered]@{ is = (& $diagNum $r.ISNum3); oos = (& $diagNum $r.OOSNum3); oos_p10 = (& $diagNum $r.OOSP10Num3) }
-            chronological_3pct = [ordered]@{ is = (& $diagNum $r.ChronISNum3); oos = (& $diagNum $r.ChronOOSNum3); retain_pct = (& $diagNum $r.ChronRetainNum3) }
+            chronological_3pct = [ordered]@{ is = (& $diagNum $r.ChronISNum3); oos = (& $diagNum $r.ChronOOSNum3) }
         }
     })
     $runRecordObj = [PSCustomObject]@{
