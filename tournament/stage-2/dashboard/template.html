@@ -52,6 +52,8 @@ th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #1d2634;vertical-
 th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600;
   position:sticky;top:0;background:var(--panel2);z-index:2;cursor:pointer;white-space:nowrap}
 th:hover{color:var(--ink)}
+.sortbtn{all:unset;cursor:pointer;display:block}
+.sortbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 th.num,td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12.5px}
 tbody tr:hover{background:#161d28}
 .tblwrap{border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:720px;background:var(--panel)}
@@ -137,12 +139,12 @@ code{font-family:var(--mono);font-size:12px;background:#0e131a;border:1px solid 
   <div class="tblwrap">
     <table id="cfg">
       <thead><tr>
-        <th data-k="block">Block</th><th data-k="id">Config</th><th data-k="label">Parameters</th>
-        <th class="num" data-k="net0">Net 0%</th><th class="num" data-k="net3">Net 3%</th>
-        <th class="num" data-k="roi">ROI</th><th class="num" data-k="win">Win</th>
-        <th class="num" data-k="is">In sample</th><th class="num" data-k="oos">Out sample</th>
-        <th class="num" data-k="retention">Retention</th><th class="num" data-k="maxdd">MaxDD</th>
-        <th data-k="drag_tail">Drag / Tail</th><th data-k="neighbors">Nbr</th><th data-k="verdict">Verdict</th>
+        <th data-k="block" aria-sort="none"><button class="sortbtn" type="button">Block</button></th><th data-k="id" aria-sort="none"><button class="sortbtn" type="button">Config</button></th><th data-k="label" aria-sort="none"><button class="sortbtn" type="button">Parameters</button></th>
+        <th class="num" data-k="net0" aria-sort="none"><button class="sortbtn" type="button">Net 0%</button></th><th class="num" data-k="net3" aria-sort="none"><button class="sortbtn" type="button">Net 3%</button></th>
+        <th class="num" data-k="roi" aria-sort="none"><button class="sortbtn" type="button">ROI</button></th><th class="num" data-k="win" aria-sort="none"><button class="sortbtn" type="button">Win</button></th>
+        <th class="num" data-k="is" aria-sort="none"><button class="sortbtn" type="button">In sample</button></th><th class="num" data-k="oos" aria-sort="none"><button class="sortbtn" type="button">Out sample</button></th>
+        <th class="num" data-k="retention" aria-sort="none"><button class="sortbtn" type="button">Retention</button></th><th class="num" data-k="maxdd" aria-sort="none"><button class="sortbtn" type="button">MaxDD</button></th>
+        <th data-k="drag_tail" aria-sort="none"><button class="sortbtn" type="button">Drag / Tail</button></th><th data-k="neighbors" aria-sort="none"><button class="sortbtn" type="button">Nbr</button></th><th data-k="verdict" aria-sort="none"><button class="sortbtn" type="button">Verdict</button></th>
       </tr></thead>
       <tbody></tbody>
     </table>
@@ -193,12 +195,14 @@ document.getElementById("kpis").innerHTML = [
 const blocks = [...new Set(ROWS.map(r=>r.block))];
 const bestPer = blocks.map(b => ROWS.filter(r=>r.block===b).sort((a,b2)=>(b2.net0??-9e9)-(a.net0??-9e9))[0]);
 const maxAbs = Math.max(...bestPer.map(r=>Math.abs(r.net0||0)),1);
+// Color by block family, as the legend states: teal = Kelly block, blue = non-Kelly.
+const KELLY = new Set(["S2-01a", "S2-01b", "S2-02a", "S2-02b", "S2-02c"]);
 document.getElementById("blockbars").innerHTML = bestPer
   .sort((a,b)=> (b.net0??-9e9)-(a.net0??-9e9))
   .map(r => {
     const w = Math.abs(r.net0||0)/maxAbs*100;
     return `<div class="bar"><span class="lbl" title="${esc(r.blockName)}">${r.block.replace(/^S2-/,"")} <span class="src">${r.id}</span></span>
-      <span class="track"><span class="fill ${r.source==='kellyfix'?'':'old'}" style="width:${w}%"></span></span>
+      <span class="track"><span class="fill ${KELLY.has(r.block.slice(0,6))?'':'old'}" style="width:${w}%"></span></span>
       <span class="num ${cls(r.net0)}">${money(r.net0)}</span></div>`;
   }).join("");
 
@@ -240,16 +244,23 @@ function render(){
   const rows = ROWS.filter(r => (!b || r.block===b) &&
     (!v || ((r.gate||{}).verdict||"n/a").includes(v)) &&
     (!q || (r.id+" "+r.block+" "+r.blockName+" "+(r.label||"")).toLowerCase().includes(q)));
-  const val = r => { const g=r.gate||{}; return r[sortK] ?? g[sortK]; };
+  const val = r => {
+    const g = r.gate || {};
+    let v = r[sortK]; if (v == null) v = g[sortK];
+    if (sortK === "neighbors") { const n = v == null ? NaN : parseFloat(String(v)); return Number.isFinite(n) ? n : null; }
+    return v;
+  };
   rows.sort((a,b2)=>{ const x=val(a), y=val(b2);
     if(x==null) return 1; if(y==null) return -1;
     return (typeof x==="string" ? String(x).localeCompare(y) : x-y)*sortDir; });
   tbl.innerHTML = rows.map(rowHTML).join("");
+  document.querySelectorAll("#cfg th").forEach(th =>
+    th.setAttribute("aria-sort", th.dataset.k===sortK ? (sortDir===1?"ascending":"descending") : "none"));
   document.getElementById("count").textContent = rows.length + " of " + ROWS.length + " configs";
 }
 bf.onchange = vf.onchange = render;
 document.getElementById("search").oninput = render;
-document.querySelectorAll("#cfg th").forEach(th => th.onclick = () => {
+document.querySelectorAll("#cfg th").forEach(th => th.querySelector("button").onclick = () => {
   const k = th.dataset.k; sortDir = (k===sortK) ? -sortDir : 1; sortK = k; render();
 });
 render();
