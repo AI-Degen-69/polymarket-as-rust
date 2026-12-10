@@ -300,16 +300,16 @@ pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-
 
 | Block | Best config | Net | Win | Verdict |
 | :--- | :--- | ---: | ---: | :--- |
-| `S2-01a` | `#2/4` | `+$47.53` | `54%` | `FAIL(G5)` |
-| `S2-01b` | `#2/5` | `+$291.62` | `58%` | `FAIL(G5)` |
+| `S2-01a` | `#2/4` | `+$47.53` | `54%` | `FAIL(G2)` |
+| `S2-01b` | `#2/5` | `+$291.62` | `58%` | `FAIL(G3)` |
 | `S2-02a` | `#2/4` | `+$103.41` | `55%` | `FAIL(G5)` |
-| `S2-02b` | `#5/6` | `+$33.03` | `52%` | `FAIL(G2)` |
+| `S2-02b` | `#5/6` | `+$33.03` | `52%` | `FAIL(G5)` |
 | `S2-02c` | `#1/1` | `+$11.85` | `51%` | `FAIL(G2)` |
 | `S2-03a` | `#3/6` | `+$72.94` | `54%` | `FAIL(G4)` |
 | `S2-03b1` | `#2/4` | `+$167.13` | `57%` | `FAIL(G4)` |
 | `S2-03b2` | `#2/2` | `+$154.26` | `56%` | `FAIL(G4)` |
 | `S2-03b3` | `#1/1` | `+$98.24` | `54%` | `FAIL(G4)` |
-| `S2-04a` | `#2/2` | `+$56.16` | `55%` | `FAIL(G3)` |
+| `S2-04a` | `#2/2` | `+$56.16` | `55%` | `FAIL(G4)` |
 | `S2-04b` | `#1/1` | `+$15.76` | `55%` | `FAIL(G2)` |
 | `S2-04c` | `#1/2` | `+$78.11` | `54%` | `FAIL(G4)` |
 | `S2-04d` | `#4/4` | `+$288.67` | `53%` | `FAIL(G2)` |
@@ -319,7 +319,7 @@ pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-2/inputs/stage1-
 | `S2-05c` | `#1/2` | `+$55.58` | `53%` | `FAIL(G4)` |
 | `S2-05d` | `#1/1` | `+$42.04` | `53%` | `FAIL(G4)` |
 
-All `Win` values use the PR #213 rule: windows won over windows with results. The `13` non-Kelly blocks reran into `logs/sweeps/stage2-win-fix/`; Net, gates and verdicts did not move.
+All `Win` values use the PR #213 rule: windows won over windows with results. The `13` non-Kelly blocks reran into `logs/sweeps/stage2-win-fix/`; Net, gates and verdicts did not move. Verdicts in this table are read from each block's `summary.txt` and match [dashboard/index.html](dashboard/index.html). They were produced before the §3.3 amendment, so a rerun under the amended gates will replace them.
 
 **[Verified Fact] Kelly freeze closed.** The first Kelly run stopped `17 / 18` configurations at `total_observed_cycles = 100` with `f_eff_star = 0.0`: zero edge gave `V_max = 0`, so no quote filled and the estimator never recalibrated. After PR #212 (probe floor `min_f_eff = 0.05`, shrink toward `warmup_f_eff` with a `100`-window prior, `0.25` step cap) all `18` configurations pass `100` observed cycles and hold `f_eff` between `0.167` and `0.832`. New against old best: `S2-01a` `+$47.53` vs `-$28.19`, `S2-02a` `+$103.41` vs `+$18.54`, `S2-01b` `+$291.62` vs `+$387.55`, `S2-02b` `+$33.03` vs `+$32.42`. `S2-01b` is lower because the one configuration that escaped the old freeze traded larger before the shrink and step cap took effect.
 

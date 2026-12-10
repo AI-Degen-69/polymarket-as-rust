@@ -14,7 +14,7 @@
 | Out-of-sample Net > `$0` | `31 / 49` |
 | Approved at `0%` rebate | `0 / 49` |
 | Approved at `3%` rebate | `0 / 49` |
-| Best Net | `+$291.62` (`S2-01b` `#2/5`, Kelly `$1000`, c `0.25`, EP `0.7`, toxic spread `$0.03`) |
+| Best Net | `+$291.62` (`S2-01b` `#2/5`, Kelly `$1000`, c `0.25`, EP `0.7`, toxic spread `$0.02`) |
 
 First failed gate across the `49`: `G2` out-of-sample Net `17`, `G4` max drawdown `17`, `G5` drag/tail `6`, `G3` retention `5`, `G1` in-sample Net `4`.
 

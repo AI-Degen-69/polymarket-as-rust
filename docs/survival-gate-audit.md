@@ -84,7 +84,7 @@ Tests: `scripts/sweep-style.tests.ps1` covers the `33.3%` peak-fall case, the `1
 ## 5. What this does not fix
 
 - G5 is still unreachable. Stage 2 stays at `0` promotions until the cap is calibrated or demoted.
-- G3 still binds while the spec calls it planned.
+- G3 still binds, but only on the chronological tail. The spec now says so: the tail is not a locked holdout, because Stage 2 already spent that data.
 - A random split is not new evidence. `92.8%` of the `553` windows were inspected in earlier campaigns, so only Stage 6 fresh captures supply untouched data.
 - The threshold set still has no calibration study. That is the largest remaining weakness.
 
@@ -94,12 +94,12 @@ Pre-register one amendment before any Stage 2 rerun:
 
 1. G4 = peak-equity drawdown (done).
 2. G2 = median of the seeded random `70/30` split (done).
-3. G5 = drop the gate to a reported risk measure for this sample, or set caps from Stage 1 only.
-4. G3 = report only until a locked holdout exists.
-5. G6 = report only until a `±1` collapse test exists.
+3. G5 = report-only for this sample (`-G5ReportOnly`, the cell reads `REPORT`). Done; see `tournament/stage-2/plan.md` §3.3.
+4. G3 = read the chronological tail, normalized per window, so `50%` means the same edge per window on both sides. Done; `G3` stays a gate.
+5. G6 = report only until a `±1` collapse test exists. Not done; `G6` still gates.
 
 Then rerun the `18` blocks once and read the new verdict counts.
-If promotions still read `0` with G5 and G3 demoted, the strategy failed on Net and OOS retention, and the parameter families should retire.
+Read the new counts before you retire a family. A `0` promotion count is not evidence on its own: several gates can block the same row, and missing measurements read `UNDERPOWERED`. Inspect each row's first failed gate in the rerun, then attribute the outcome to Net, OOS retention or another measure before any parameter family retires.
 
 ## References
 
