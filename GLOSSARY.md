@@ -109,7 +109,8 @@ Five verdict words exist. Each answers a different question.
 | **`SharesMicro`** | One millionth of a share. `1000000` = `1.00sh`. | `core-types`, `--exp-entry-toxic-flat-tol-micro` | micro-USDC. Shares, not dollars. |
 | **Leg 1** | The first fill that opens a position. | `lifecycle_cmd.rs`, experiment docs | Leg 2. Leg 2 hedges or closes Leg 1. |
 | **Leg 2** | The opposing fill that hedges or completes a pair. | same | Leg 1. |
-| **Dust** | Residual inventory below one share. | `residual_dust_shares`, flat tolerance | Stranded. Dust is small, stranded is costly. |
+| **Dust** | Residual inventory below the `5sh` minimum order size, so it cannot be flattened. | `residual_dust_shares`, flat tolerance | Stranded. Dust is small, stranded is costly. |
+| **Informative window** | A window that filled at least `0.5` shares. Lower fills count in dollars but not in win rate or active-window metrics. | `Win` column, `score_sweep.py` `ACTIVE_MIN_SHARES` | A dust window. A dust window may still be informative if it filled `0.5` shares or more. |
 | **Stranded** | Residual of at least `5sh` carried into settlement. | `stranded_shares`, gate tables | Dust. |
 | **Pair merge** | Redeeming one UP and one DN share for `$1.00`. | `paper-sim`, every PnL table | Settlement. A merge locks a gain, settlement resolves a residual. |
 | **Merge gain** | Realized profit from pair merges in a window. | `WindowEndEvent.merge_gain_micro` | Net PnL. Net PnL includes fees and settlement. |

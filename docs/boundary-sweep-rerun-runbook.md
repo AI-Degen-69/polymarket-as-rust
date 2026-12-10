@@ -105,5 +105,6 @@ Write the scored table and the seven readings into `PROJECT_STATE.md` §3 under 
 
 - Independence rests on the disjoint pool above. It does not hold for a pool that backfills the November captures.
 - The score normalises inside the run, so absolute values shift between runs. Rank and gaps survive, values do not.
-- The scorer reproduces the published run to `0.13` on the winner and `0.34` on the runner-up, but `1.06` on third place. The residual comes from counting active windows in `.log` files instead of pruned telemetry. Below the top two, small gaps are method noise.
+- The scorer reproduced the published run to `0.13` on the winner and `0.34` on the runner-up, but `1.06` on third place. The residual came from counting active windows in `.log` files instead of pruned telemetry. Below the top two, small gaps are method noise.
+- **Active window definition changed.** `score_sweep.py` now counts only windows with at least `0.5` filled shares (`ACTIVE_MIN_SHARES`). Figures quoted above and in older reports predate this rule, so `active_win_pct`, `oos_active_win_pct`, `profit_per_active_window`, and `avg_losing_active_window` will not match them. Re-score an old run before comparing it to a new one.
 - The markout reject dropped in PR #168 is not in these scores. Do not read dimension B as a markout result.
