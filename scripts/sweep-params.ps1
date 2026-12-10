@@ -3786,8 +3786,9 @@ try {
     $splitDiagRecords = @(foreach ($r in $sorted) {
         [ordered]@{
             config_id          = [string]$r.ConfigId
-            is_windows         = [int]$r.ISWindows
-            oos_windows        = [int]$r.OOSWindows
+            # 0 windows means no split was computed, which the summary prints as n/a. Store null, not 0.
+            is_windows         = if ($r.ISWindows -gt 0) { [int]$r.ISWindows } else { $null }
+            oos_windows        = if ($r.OOSWindows -gt 0) { [int]$r.OOSWindows } else { $null }
             random             = [ordered]@{ is = (& $diagNum $r.ISNum); oos = (& $diagNum $r.OOSNum); oos_p10 = (& $diagNum $r.OOSP10Num) }
             chronological      = [ordered]@{ is = (& $diagNum $r.ChronISNum); oos = (& $diagNum $r.ChronOOSNum) }
             random_3pct        = [ordered]@{ is = (& $diagNum $r.ISNum3); oos = (& $diagNum $r.OOSNum3); oos_p10 = (& $diagNum $r.OOSP10Num3) }
