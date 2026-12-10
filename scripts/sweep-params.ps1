@@ -1603,6 +1603,7 @@ function Read-CaptureJsonlMetrics {
     # Win rate divides by informative windows only. A window that filled less than
     # 0.5 shares has a cent-sized P&L, so its win/loss flag is noise.
     $winActivePnls0 = [System.Collections.Generic.List[double]]::new()
+    $winBuyEvents = 0
     $winSharesBySlug = @{}
     $winSeenSlugs = @{}
     $winPrevRealized = 0.0
@@ -1616,6 +1617,7 @@ function Read-CaptureJsonlMetrics {
                 if ($bObj.event -in @("fill", "flatten")) {
                     $bP = $bObj.payload
                     if ($null -ne $bP -and [string]$bP.side -eq "BUY") {
+                        $winBuyEvents++
                         $szRaw = Get-OptionalPayloadDouble -Payload $bP -CandidateKeys @("filled_shares_micro", "size_micro") -Scale 1.0
                         $pxRaw = Get-OptionalPayloadDouble -Payload $bP -CandidateKeys @("price_micro") -Scale 1.0
                         $bSlug = if ($null -ne $bP.PSObject.Properties["market_slug"]) { ([string]$bP.market_slug).ToLowerInvariant() } else { "" }
@@ -1719,9 +1721,13 @@ function Read-CaptureJsonlMetrics {
     $winTotalCap = 0
     $winWindowsCount = Get-OptionalPayloadDouble -Payload $payload -CandidateKeys @("winning_windows", "positive_windows") -Scale 1.0
     $totWindowsPayload = Get-OptionalPayloadDouble -Payload $payload -CandidateKeys @("windows_count", "total_windows") -Scale 1.0 -DefaultValue ([double]$Cap.Windows)
-    # Prefer the informative-window series. Legacy captures with no slug-tagged fills
-    # keep the old all-windows denominator.
-    if ($winSharesBySlug.Count -gt 0) {
+    # Prefer the informative-window series. A capture with no BUY fills at all is
+    # still linkable: every window is simply inactive, so its win rate is a dash.
+    # Legacy captures whose fills carry no market slug keep the old all-windows
+    # denominator, because their shares cannot be split per window.
+    $winSharesLinkable = ($winSharesBySlug.Count -gt 0) -or
+        ($winBuyEvents -eq 0 -and $winEventPnls0.Count -gt 0)
+    if ($winSharesLinkable) {
         $winTotalCap = $winActivePnls0.Count
         $winWonCap = @($winActivePnls0 | Where-Object { $_ -gt 0.0 }).Count
         if ($winTotalCap -gt 0) { $winPctCap = ($winWonCap / $winTotalCap) * 100.0 }

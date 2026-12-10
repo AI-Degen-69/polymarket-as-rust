@@ -297,6 +297,19 @@ try {
         Assert-True ($mDust.WinTotalNum -eq 1 -and $mDust.WinWonNum -eq 1) "win rate counts only the >=0.5sh window"
         Assert-True ([Math]::Abs($mDust.WinPctNum - 100.0) -lt 1e-9) "dust loss no longer drags win rate to 50%"
         Assert-True ([Math]::Abs($mDust.VolumeInNum - 1.0065) -lt 1e-6) "deployed still includes the dust notional"
+
+        # A capture with no fills must not fall back to the legacy all-window
+        # denominator. Zero qualifying windows means a dash, not 0%.
+        $noTradePath = Join-Path $tmpMetricDir "no_trade.jsonl"
+        @(
+            '{"event":"window_end","payload":{"market_slug":"btc-updown-5m-1","complete":true,"net_pnl_micro":0,"estimated_rebate_micro":0}}',
+            '{"event":"window_end","payload":{"market_slug":"btc-updown-5m-2","complete":true,"net_pnl_micro":0,"estimated_rebate_micro":0}}',
+            '{"event":"summary","payload":{"realized_pnl_micro":0,"unrealized_pnl_micro":0,"net_pnl_micro":0,"estimated_rebate_micro":0,"total_pairs_merged_micro":0,"fills_count":0,"merges_count":0,"rpm_60s":0,"markout_1s_bps":0,"markout_5s_bps":0,"settlement_pnl_micro":0}}'
+        ) | Set-Content -LiteralPath $noTradePath -Encoding utf8
+        $mNoTrade = (Read-CaptureJsonlMetrics -OutJsonl $noTradePath -Cap $fakeCap -CapIdx 0 -BaseSize 20 -MaxCombinedBidMicro 980000 -WinColW 12 -TblSep " | ").CapRun
+        Assert-True ($mNoTrade.WindowNets.Count -eq 2) "zero-trade windows stay in the equity series"
+        Assert-True ($mNoTrade.WinTotalNum -eq 0) "zero-trade capture counts no qualifying windows"
+        Assert-True ([double]::IsNaN($mNoTrade.WinPctNum)) "zero-trade capture reports a dash, not 0%"
     } finally {
         if (Test-Path -LiteralPath $tmpMetricDir) { Remove-Item -LiteralPath $tmpMetricDir -Recurse -Force -ErrorAction SilentlyContinue }
     }

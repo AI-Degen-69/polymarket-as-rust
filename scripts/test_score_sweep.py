@@ -9,6 +9,7 @@ integrity check. These tests pin both vintages on synthetic files.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -87,6 +88,47 @@ def test_sub_half_share_window_is_not_active(tmp_path: Path) -> None:
     assert len([w for w in cfg.windows if w.notional > 0.0]) == 2
     assert cfg.metrics["profit_per_active_window"] == 1.00
     assert cfg.metrics["active_win_pct"] == 100.0
+
+
+ORDER_LOG = """\
+04:46:10Z T-209s [FILL]   [MAKER]    [T1] #1 BUY UP 0.015 @ 50c | Notional: $0.01           | Holding: 0.015/0
+04:46:20Z T-209s [FILL]   [MAKER]    [T1] #2 BUY DN 0.141 @ 50c | Notional: $0.07           | Holding: 0/0.141
+04:46:30Z T-209s [FILL]   [MAKER]    [T1] #3 BUY UP 0.344 @ 50c | Notional: $0.17           | Holding: 0.344/0
+  EPOCH ROLLOVER   | btc-updown-5m-1 -> awaiting-next | CumPnL: -$0.25
+    Unrealized (MTM)              +$0.00 | Net P&L (no reb)              -$0.25 | Net + est rebate              -$0.24
+"""
+
+
+def test_half_share_total_is_independent_of_fill_order(tmp_path: Path) -> None:
+    """0.015 + 0.141 + 0.344 must count as exactly 0.5 shares."""
+    run = scorer.parse_capture_log(_capture(tmp_path, ORDER_LOG))
+    assert run.windows[0].shares_micro == 500_000
+    assert run.windows[0].shares == 0.5
+
+
+TRUNCATED_LOG = """\
+04:46:10Z T-209s [FILL]   [MAKER]    [T1] #1 BUY UP 0.249 @ 50c | Notional: $0.12           | Holding: 0.249/0
+04:46:20Z T-209s [FILL]   [MAKER]    [T1] #2 BUY DN 0.25 @ 50c | Notional: $0.13           | Holding: 0/0.25
+  EPOCH ROLLOVER   | btc-updown-5m-1 -> awaiting-next | CumPnL: -$0.25
+    Unrealized (MTM)              +$0.00 | Net P&L (no reb)              -$0.25 | Net + est rebate              -$0.24
+"""
+
+
+def test_jsonl_micro_shares_override_truncated_log(tmp_path: Path) -> None:
+    """Two fills that print as 0.249 + 0.25 are 0.500 in the JSONL."""
+    log_path = _capture(tmp_path, TRUNCATED_LOG)
+    slug = "btc-updown-5m-1"
+    fills = [
+        {"event": "fill", "payload": {"market_slug": slug, "side": "BUY", "filled_shares_micro": 249_999}},
+        {"event": "fill", "payload": {"market_slug": slug, "side": "BUY", "filled_shares_micro": 250_001}},
+        {"event": "window_end", "payload": {"market_slug": slug, "window_index": 1}},
+    ]
+    log_path.with_suffix(".jsonl").write_text(
+        "\n".join(json.dumps(f) for f in fills), encoding="utf-8"
+    )
+
+    run = scorer.parse_capture_log(log_path)
+    assert run.windows[0].shares_micro == 500_000
 
 
 def _uniform_configs(retains: list[float]) -> dict[int, scorer.ConfigRun]:
