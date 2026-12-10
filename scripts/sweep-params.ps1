@@ -1086,9 +1086,7 @@ function Get-SurvivalInputs {
         $oosAvg = $oosAcc / $oosWin
         if ($isAvg -gt 1e-9) { $out.Retain = ($oosAvg / $isAvg) * 100.0 }
         elseif ($oosAvg -gt 1e-9) { $out.Retain = [double]::PositiveInfinity }
-        # Prorated fallback is already per window, so it serves G3 unchanged.
-        # The split here is the chronological one, not a shuffle: label it so the summary cannot
-        # call this row a median of repeated shuffles.
+        # Prorated fallback is already per window, so it serves G3 unchanged. The split is chronological, not a shuffle.
         $out.ChronRetain = $out.Retain; $out.ChronIS = $isAcc
         $out.SplitMethod = "chronological"
     }
@@ -3665,13 +3663,13 @@ try {
     }
     $plainSummary.Add((Format-TableDashLine -Columns $metricCols -Colorize $false))
     $plainSummary.Add("  Win = windows won / windows with results at 0% floor; n/a = no window results")
-    $plainSummary.Add("  Split = seeded random 70/30 over window order; Out Sample is the median of repeated shuffles, not the last 30% of the file. Max Drawdown is peak-to-trough on the chronological equity curve. The Method column of SPLIT DIAGNOSTICS names the split each row used: random-median, or chronological when only capture totals existed.")
+    $plainSummary.Add("  Split = seeded random 70/30 over window order; Out Sample is the median of repeated shuffles, not the last 30% of the file. Max Drawdown is peak-to-trough on the chronological equity curve. The Method column names the split each row used: random-median, chronological when only capture totals existed, or none when the series was too short.")
     $plainSummary.Add("  Retain C/R = chronological tail retention, per window (G3) / random-split median retention (diagnostic). G2 uses the random median. Two splits answer two questions: stability vs decay over time.")
     $plainSummary.Add("")
     $plainSummary.Add("  STRATEGY VERIFICATION - G1-G6 SURVIVAL GATES (Dual 0% Floor vs. 3% Tier-1)")
     $g5ModeText = if ($script:G5GateReportOnly) { "REPORT-ONLY (Stage 2 amendment)" } else { "enforced" }
     $plainSummary.Add("  G1 In Sample>0 | G2 Out Sample>0 | G3 Chron Retain>=50% (per window) | G4 Max Drawdown<=25% (needs G1) | G5 Drag<=30%/50% [$g5ModeText] | G6 Neighbors>=60% | QueueDecay=$QueueDecay (promotion requires conservative)")
-    $plainSummary.Add(("  Split: seeded random 70/30 over window order (seed {0}, {1} repeats) | In/Out Sample = median repeat | G3 retention = chronological tail, per window | Max Drawdown = peak-to-trough of chronological equity, percent of peak equity (see docs/survival-gate-audit.md)" -f $script:OosSplitSeed, $script:OosSplitRepeats))
+    $plainSummary.Add(("  Split: seeded random 70/30 over window order (seed {0}, {1} repeats) | In/Out Sample = median repeat unless Method reads chronological | G3 retention = chronological tail, per window | Max Drawdown = peak-to-trough of chronological equity, percent of peak equity (see docs/survival-gate-audit.md)" -f $script:OosSplitSeed, $script:OosSplitRepeats))
     $plainSummary.Add("  Filter 4 (minimum sample size): a config needs >= $($script:MinValidationWindows) completed windows across the sample; below that its Verdict reads UNDERPOWERED and is neither a pass nor a failure. Fill count is a diagnostic, not a gate.")
     if (-not $isMultiCapture) {
         $plainSummary.Add("  NOTE: single-capture run - In Sample / Out Sample + Max Drawdown report N/A. Re-run with -AllCaptures (or multi -InputPath) for full walk-forward verdicts.")
@@ -3725,7 +3723,7 @@ try {
             $plainSummary.Add(("  " + ((
                 ($ri + 1).ToString($inv).PadLeft(4), $diagTier.Tag.PadLeft(5), $isWinText.PadLeft(8), $oosWinText.PadLeft(8),
                 (& $diagCell $diagTier.P10 13), (& $diagCell $diagTier.COOS 13), (& $diagCell $diagTier.CIS 13),
-                $(if ($r.SplitMethod -eq "none") { "n/a" } else { [string]$r.SplitMethod }).PadLeft(14)) -join " "))) 
+                ([string]$r.SplitMethod).PadLeft(14)) -join " "))) 
         }
     }
     # Write the leaderboard before printing, so an interrupted console dump still leaves the ranked artifact.
