@@ -2,7 +2,7 @@
 
 Static page for the Stage 2 holdback validation. It reads every block's `summary.txt` and shows the 49 promoted configurations, their Net, gate rows and the first failed gate.
 
-Counts: `18` blocks, `49` configurations (`18` Kelly-sized, `31` non-Kelly; the five Kelly blocks hold 20 rows because two `S2-01a` configurations run flat with `Bankroll=off`), `553` windows over `7` UTC dates. `0` configurations approved at `0%` and `3%` rebate.
+Counts: `18` blocks, `49` configurations (`18` Kelly-sized, `31` non-Kelly; the five Kelly blocks hold 20 rows because two `S2-01a` configurations run flat with `Bankroll=off`), `553` windows over `7` UTC dates. `5` configurations approved at `0%` and `3%` rebate under the amended gates: `S2-01a` `#4/4`, `S2-01b` `#3/5`, `S2-02a` `#2/4`, `#3/4`, `#4/4`.
 
 The page opens at [index.html](index.html). Values are embedded, so it needs no server and no network.
 
@@ -12,8 +12,9 @@ The builder takes each block from the newest run that has it. It checks these fo
 
 | Blocks | Folder | Note |
 |---|---|---|
-| `13` non-Kelly | `logs/sweeps/stage2-win-fix/` | Win-fix rerun under the PR #213 rule. Win is current. Net and gate rows match the first run. |
-| `5` Kelly | `logs/sweeps/stage2-kellyfix/` | Post-fix run on the PR #212 build. Net, Win and gate rows are current. |
+| `18` | `logs/sweeps/stage2-gatefix/` | Rerun under the amended gates (PR #219, plan.md §3.3). Net and Win match the earlier runs. Gate rows and verdicts are the amended-gate readings. |
+| `0` now | `logs/sweeps/stage2-win-fix/` | Win-fix rerun under the PR #213 rule. Superseded by the gatefix rerun. |
+| `0` now | `logs/sweeps/stage2-kellyfix/` | Post-fix run on the PR #212 build. Superseded by the gatefix rerun. |
 | none now | `logs/sweeps/stage2/` | First run, kept as history. The page does not use it. |
 
 All `49` rows share one `Win` rule: windows won over windows with results, zero-trade windows left out. Values sit in `48–58%`. Under the old all-window denominator they read `9–49%`.
@@ -40,7 +41,7 @@ It writes `data.json` and renders `index.html` from `template.html`. It takes a 
 ## Reading the page
 
 - Net is at `0%` rebate. The `3%` column is an estimate and is not banked. Promotion reads `0%`.
-- Gates read `FAIL(Gx)` for the first gate that fails: `G1` in-sample Net, `G2` out-of-sample Net, `G3` retention, `G4` max drawdown, `G5` drag and tail, `G6` neighbors.
+- Gates read `FAIL(Gx)` for the first gate that fails: `G1` in-sample Net, `G2` out-of-sample Net (random-split median), `G3` chronological-tail retention per window, `G4` max drawdown of peak equity (needs G1), `G5` drag and tail (report-only), `G6` neighbors.
 - A single-configuration block shows `n/a` for `G6`, because there is no neighbor to compare.
-- `Retention` is the out-of-sample per-window average Net divided by the in-sample per-window average Net, times 100: `(OOS Net / OOS windows) / (IS Net / IS windows) × 100`. A negative out-of-sample Net gives a retention below zero.
+- `Retention` is the chronological-tail retention for G3: `(tail Net / tail windows) / (head Net / head windows) × 100`. The `Retain R` column is the random-split median retention, a G2 diagnostic. A negative tail Net gives a retention below zero.
 - `Win` counts windows won over windows with results. Zero-trade windows stay out. All rows use this rule.

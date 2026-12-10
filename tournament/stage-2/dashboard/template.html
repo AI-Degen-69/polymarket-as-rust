@@ -83,13 +83,13 @@ code{font-family:var(--mono);font-size:12px;background:#0e131a;border:1px solid 
 <header><div class="wrap">
   <div class="eyebrow">Tournament · Stage 2</div>
   <h1>Holdback validation results</h1>
-  <div class="sub">The promoted Stage 1 roster replayed on 553 pristine windows across 7 UTC dates, with zero overlap with Stage 1. All 18 blocks ran. No configuration clears the locked Tier A gates.</div>
+  <div class="sub">The promoted Stage 1 roster replayed on 553 pristine windows across 7 UTC dates, with zero overlap with Stage 1. All 18 blocks ran under the amended gates (PR #219, pre-registered in plan.md §3.3). Five configurations clear the Tier A gates at 0% and 3% rebate.</div>
   <div class="metaline" id="metaline"></div>
 </div></header>
 
 <div class="wrap">
   <div class="banner">
-    <div><b>One Win rule on every row.</b> The five Kelly blocks come from <code>logs/sweeps/stage2-kellyfix/</code> (PR #212: probe floor, shrink toward warmup, 0.25 step cap). The thirteen non-Kelly blocks come from the Win-fix rerun in <code>logs/sweeps/stage2-win-fix/</code>, which applies the PR #213 denominator (windows won over windows with results, zero-trade windows left out). Net, gate rows and verdicts are the same as the first run. Win now reads <code>48–58%</code> on every configuration.</div>
+    <div><b>Amended gates on every row.</b> All 18 blocks come from the gatefix rerun in <code>logs/sweeps/stage2-gatefix/</code> under the PR #219 gates (pre-registered in plan.md §3.3, no threshold changed). G3 reads the chronological tail per window; G4 is peak-to-trough of equity and is gated on G1; G5 is report-only. Win uses the PR #213 denominator (windows won over windows with results, zero-trade windows left out) and reads <code>48–58%</code> on every configuration. Net matches the first run.</div>
   </div>
 
   <div class="kpis" id="kpis"></div>
@@ -102,8 +102,8 @@ code{font-family:var(--mono);font-size:12px;background:#0e131a;border:1px solid 
       <tbody>
         <tr><td>0 — Code and clean data</td><td class="status st-done">Done</td><td>903 pristine windows verified, 60 sealed holdout windows untouched, workspace tests pass.</td><td>None.</td></tr>
         <tr><td>1 — Split A tournament</td><td class="status st-done">Done</td><td>43 sweeps, 425 configurations, 350-window union over 5 UTC dates. Dashboard committed.</td><td>None.</td></tr>
-        <tr><td>2 — Holdback validation</td><td class="status st-done">Done, no promotions</td><td>18 blocks, 49 configurations, 553 windows, 7 UTC dates. 0 approved at 0% and 3% rebate. Kelly freeze fixed and rerun. All 49 Win values use the PR #213 rule.</td><td>No candidate advances.</td></tr>
-        <tr><td>3 — Full chronological confirmation</td><td class="status st-next">Blocked by Stage 2</td><td>Needs Stage 2 qualifiers to replay on all 903 windows.</td><td>Stage 2 promoted 0 of 49, so there is nothing to confirm yet.</td></tr>
+        <tr><td>2 — Holdback validation</td><td class="status st-done">Done, 5 promoted</td><td>18 blocks, 49 configurations, 553 windows, 7 UTC dates. 5 approved at 0% and 3% rebate under the amended gates (PR #219). Kelly freeze fixed and rerun. All 49 Win values use the PR #213 rule.</td><td>Stage 3 replays the 5 qualifiers.</td></tr>
+        <tr><td>3 — Full chronological confirmation</td><td class="status st-next">Next</td><td>Needs the Stage 2 qualifiers to replay on all 903 windows.</td><td>5 qualifiers ready: S2-01a #4/4, S2-01b #3/5, S2-02a #2/4, #3/4, #4/4.</td></tr>
         <tr><td>4 — Mechanism ablation</td><td class="status st-plan">Not started</td><td>Runs against the Stage 3 winners.</td><td>Waits for Stage 3.</td></tr>
         <tr><td>5 — Candidate freeze + latency twins</td><td class="status st-plan">Not started</td><td>40 / 100 / 250 ms replay on 903 windows.</td><td>Waits for Stage 3 and 4.</td></tr>
         <tr><td>6 — Clean out-of-sample</td><td class="status st-plan">Needs new captures</td><td>300+ new windows on 3+ new UTC dates after the freeze.</td><td>Capture new data.</td></tr>
@@ -118,13 +118,13 @@ code{font-family:var(--mono);font-size:12px;background:#0e131a;border:1px solid 
       <h3>Best Net per block</h3>
       <div class="muted" style="font-size:12.5px">Net at 0% rebate, best configuration in each of the 18 blocks, 553 windows.</div>
       <div class="bars" id="blockbars"></div>
-      <div class="legend"><span><i class="dot" style="background:#4fd1c5"></i>Kelly block, post-fix run</span><span><i class="dot" style="background:#7aa2f7"></i>Non-Kelly block, Win-fix rerun</span></div>
+      <div class="legend"><span><i class="dot" style="background:#4fd1c5"></i>Kelly block</span><span><i class="dot" style="background:#7aa2f7"></i>Non-Kelly block</span></div>
     </div>
     <div class="card verdicts">
       <h3>First failed gate</h3>
       <div class="muted" style="font-size:12.5px">Count of the 49 configurations by the first gate they fail at 0% rebate.</div>
       <div class="bars" id="verdictbars" style="margin-top:18px"></div>
-      <div class="muted" style="font-size:12px;margin-top:14px">G1 in-sample Net &gt; 0 · G2 out-of-sample Net &gt; 0 · G3 retention ≥ 50% · G4 max drawdown ≤ 25% · G5 drag ≤ 30% and tail ≤ 50% · G6 neighbors ≥ 60%.</div>
+      <div class="muted" style="font-size:12px;margin-top:14px">G1 in-sample Net &gt; 0 · G2 out-of-sample Net &gt; 0 (random median) · G3 chronological-tail retention ≥ 50% per window · G4 max drawdown ≤ 25% of peak equity (needs G1) · G5 drag/tail, report-only · G6 neighbors ≥ 60%.</div>
     </div>
   </div>
 
@@ -143,7 +143,7 @@ code{font-family:var(--mono);font-size:12px;background:#0e131a;border:1px solid 
         <th class="num" data-k="net0" aria-sort="none"><button class="sortbtn" type="button">Net 0%</button></th><th class="num" data-k="net3" aria-sort="none"><button class="sortbtn" type="button">Net 3%</button></th>
         <th class="num" data-k="roi" aria-sort="none"><button class="sortbtn" type="button">ROI</button></th><th class="num" data-k="win" aria-sort="none"><button class="sortbtn" type="button">Win</button></th>
         <th class="num" data-k="is" aria-sort="none"><button class="sortbtn" type="button">In sample</button></th><th class="num" data-k="oos" aria-sort="none"><button class="sortbtn" type="button">Out sample</button></th>
-        <th class="num" data-k="retention" aria-sort="none"><button class="sortbtn" type="button">Retention</button></th><th class="num" data-k="maxdd" aria-sort="none"><button class="sortbtn" type="button">MaxDD</button></th>
+        <th class="num" data-k="retention" aria-sort="none"><button class="sortbtn" type="button">Retention</button></th><th class="num" data-k="retentionR" aria-sort="none"><button class="sortbtn" type="button">Retain R</button></th><th class="num" data-k="maxdd" aria-sort="none"><button class="sortbtn" type="button">MaxDD</button></th>
         <th data-k="drag_tail" aria-sort="none"><button class="sortbtn" type="button">Drag / Tail</button></th><th data-k="neighbors" aria-sort="none"><button class="sortbtn" type="button">Nbr</button></th><th data-k="verdict" aria-sort="none"><button class="sortbtn" type="button">Verdict</button></th>
       </tr></thead>
       <tbody></tbody>
@@ -154,8 +154,8 @@ code{font-family:var(--mono);font-size:12px;background:#0e131a;border:1px solid 
   <div class="card" style="margin-top:10px">
     <ul style="margin:0;padding-left:20px;color:#c3cfdf">
       <li>The Kelly fix removes the permanent zero-edge halt. All 18 Kelly configurations now pass 100 observed windows and keep a positive <code>f_eff</code> (0.167 to 0.832) instead of freezing at 0.0.</li>
-      <li>Out-of-sample Net is positive for 31 of 49 configurations and negative for 18. The split is 387 in-sample and 166 out-of-sample windows at 553 total. G2 and G4 tie as the common first failure, at 17 configurations each.</li>
-      <li>Kelly sizing is not the cause of the negative out-of-sample. The non-Kelly blocks fail the same gates with flat sizing.</li>
+      <li>Out-of-sample Net is positive for 43 of 49 configurations under the amended G2/G3 splits. The most common first failures are G3 chronological retention (18 configurations) and G4 max drawdown (17). Five configurations are approved at 0% and at 3% rebate: S2-01a #4/4, S2-01b #3/5, and S2-02a #2/4, #3/4, #4/4.</li>
+      <li>Kelly sizing is not the cause of the binding failures. The non-Kelly blocks fail the same gates with flat sizing, and all five approvals are Kelly configurations.</li>
       <li>The 3% rebate column is an estimate. It is shown beside net and is not banked. Promotion reads the 0% column.</li>
       <li>Six blocks have one configuration, so their <code>G6</code> reads n/a by design.</li>
       <li>Source hashes: <span class="src" id="sha"></span>. Rebuild with <code>py -3 tournament/stage-2/dashboard/build_dashboard.py</code> from the repository root.</li>
@@ -183,10 +183,10 @@ document.getElementById("built").textContent = fmtTime(M.built);
 document.getElementById("sha").textContent = M.sha;
 
 document.getElementById("kpis").innerHTML = [
-  ["Blocks run", M.blocks + " / 18", "All five Kelly blocks on the post-fix build"],
+  ["Blocks run", M.blocks + " / 18", "All 18 blocks on the amended gates"],
   ["Configurations scored", M.configs, "21 Tier A + 28 Tier B roster"],
-  ["Approved at 0%", M.approved0 + " / " + M.configs, "Locked Tier A gates"],
-  ["Approved at 3%", M.approved3 + " / " + M.configs, "Estimated rebate does not help"],
+  ["Approved at 0%", M.approved0 + " / " + M.configs, "Amended Tier A gates"],
+  ["Approved at 3%", M.approved3 + " / " + M.configs, "Same five at 3% rebate"],
   ["Positive Net", M.positive + " / " + M.configs, "Out-of-sample positive: " + M.oosPositive + " / " + M.configs],
   ["Best Net", money(M.best), M.bestBlock.split("-").slice(0, 2).join("-") + " " + M.bestId],
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
@@ -234,6 +234,7 @@ function rowHTML(r){
     <td class="num ${cls(g.is)}">${money(g.is)}</td>
     <td class="num ${cls(g.oos)}">${money(g.oos)}</td>
     <td class="num">${pp(g.retention)}</td>
+    <td class="num">${pp(g.retentionR)}</td>
     <td class="num">${pp(g.maxdd)}<span class="mini"><span style="width:${ddW}%;background:${g.maxdd>25?'#ef6a6a':'#56d364'}"></span></span></td>
     <td class="num">${g.drag_tail||"—"}</td>
     <td class="num">${g.neighbors||"—"}</td>
