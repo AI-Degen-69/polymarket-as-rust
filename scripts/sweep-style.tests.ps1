@@ -152,21 +152,42 @@ try {
     # --- Window-level survival inputs (IS/OOS split, MaxDD) ---------------
     $survSmall = Get-SurvivalInputs -CapRuns @() -TotalWindows 3 -IsMultiCapture $false -CaptureCount 1 `
         -SumVolIn 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(10.0, -20.0, 10.0)
-    Assert-True ([Math]::Abs($survSmall.MaxDD - 20.0) -lt 1e-9) "3-window series reports 20% MaxDD"
+    # equity 100 -> 110 -> 90 -> 100: peak 110, trough 90 => (110-90)/110 = 18.18%
+    Assert-True ([Math]::Abs($survSmall.MaxDD - 18.18181818) -lt 1e-6) "3-window series reports 18.18% MaxDD from peak equity"
     Assert-True ([double]::IsNaN($survSmall.IS) -and [double]::IsNaN($survSmall.OOS)) "under 4 windows skips the IS/OOS split"
 
     $survSplit = Get-SurvivalInputs -CapRuns @() -TotalWindows 10 -IsMultiCapture $true -CaptureCount 2 `
         -SumVolIn 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(-1.0, 2.0, 2.0, 2.0, 2.0, 2.0, 1.0, 1.0, 1.0, 1.0)
     Assert-True ($survSplit.ISWin -eq 7 -and $survSplit.OOSWin -eq 3) "10 windows split 7 IS / 3 OOS"
-    Assert-True ([Math]::Abs($survSplit.IS - 10.0) -lt 1e-9) "IS sums the first 7 window nets"
-    Assert-True ([Math]::Abs($survSplit.OOS - 3.0) -lt 1e-9) "OOS sums the final 3 window nets"
-    Assert-True ([Math]::Abs($survSplit.Retain - 70.0) -lt 1e-9) "OOS per-window retention is 70% of IS (1.0/win vs 1.4286/win)"
+    Assert-True ([Math]::Abs(($survSplit.IS + $survSplit.OOS) - 13.0) -lt 1e-9) "random split assigns every window to exactly one side"
+    Assert-True ($survSplit.OOS -le 6.0 -and $survSplit.OOS -ge -3.0) "OOS median stays inside the sample range"
+    $survSplitAgain = Get-SurvivalInputs -CapRuns @() -TotalWindows 10 -IsMultiCapture $true -CaptureCount 2 `
+        -SumVolIn 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(-1.0, 2.0, 2.0, 2.0, 2.0, 2.0, 1.0, 1.0, 1.0, 1.0)
+    Assert-True ([Math]::Abs($survSplitAgain.OOS - $survSplit.OOS) -lt 1e-12 -and [Math]::Abs($survSplitAgain.Retain - $survSplit.Retain) -lt 1e-12) "same seed reproduces the same split"
+
+    $survEven = Get-SurvivalInputs -CapRuns @() -TotalWindows 10 -IsMultiCapture $true -CaptureCount 2 `
+        -SumVolIn 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0)
+    Assert-True ([Math]::Abs($survEven.OOS - 6.0) -lt 1e-9 -and [Math]::Abs($survEven.IS - 14.0) -lt 1e-9) "equal window nets split 6 OOS / 14 IS"
+    Assert-True ([Math]::Abs($survEven.Retain - 100.0) -lt 1e-9) "equal window nets read 100% retention"
+
+    # --- G3 chronological per-window retention ----------------------------
+    $survChron = Get-SurvivalInputs -CapRuns @() -TotalWindows 10 -IsMultiCapture $true -CaptureCount 2 `
+        -SumVolIn 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 1.0, 1.0, 1.0)
+    # By index the last 3 windows are OOS: OOS sum 3.0, IS sum 21.0.
+    # Per window: (3/3) / (21/7) = 33.33%, not the raw 3/21 = 14.3%.
+    Assert-True ([Math]::Abs($survChron.ChronIS - 21.0) -lt 1e-9) "chronological split keeps the last 30% of the window order as OOS"
+    Assert-True ([Math]::Abs($survChron.ChronRetain - 33.33333333) -lt 1e-6) "G3 retention normalizes per window so the 166/387 count gap does not penalize OOS"
 
     # --- G4 AllocatedCapital & G5 MergePos / TailDrag ----------------------
     $survG45 = Get-SurvivalInputs -CapRuns @() -TotalWindows 4 -IsMultiCapture $true -CaptureCount 2 `
         -SumVolIn 1000.0 -AllocatedCapital 50.0 -SumGross 55.0 -SumSettle -23.62 -SumUnreal 0.0 `
         -SumMergeNet 78.61 -SumMergePos 89.03 -SumMergeNegLoss 10.42 -WindowNets @(15.0, -9.71, 25.0, 26.30)
-    Assert-True ([Math]::Abs($survG45.MaxDD - 19.42) -lt 1e-6) 'MaxDD uses AllocatedCapital ($9.71 / $50 = 19.42%), not SumVolIn'
+    # equity 50 -> 65 -> 55.29 -> 80.29 -> 106.59: peak 65, trough 55.29 => 14.94%
+    Assert-True ([Math]::Abs($survG45.MaxDD - 14.93846154) -lt 1e-6) 'MaxDD is the peak-to-trough fraction of peak equity (14.94%), not the dip over one-window capital'
+
+    $survUserDD = Get-SurvivalInputs -CapRuns @() -TotalWindows 2 -IsMultiCapture $true -CaptureCount 2 `
+        -SumVolIn 1000.0 -AllocatedCapital 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(50.0, -50.0)
+    Assert-True ([Math]::Abs($survUserDD.MaxDD - 33.33333333) -lt 1e-6) "peak 150 back to 100 reads as a 33.3% drawdown"
     Assert-True ([Math]::Abs($survG45.Drag - (23.62 / 89.03 * 100.0)) -lt 1e-6) "Expiry drag divides settlement loss by positive merge gains"
     Assert-True ([Math]::Abs($survG45.TailDrag - (34.04 / 89.03 * 100.0)) -lt 1e-6) "Tail drag adds negative merge losses to settlement losses"
     $survPartialWindows = Get-SurvivalInputs -CapRuns @() -TotalWindows 6 -IsMultiCapture $false -CaptureCount 1 `
@@ -181,6 +202,14 @@ try {
     Assert-True ($evalUnknownTail.G5 -eq "N/A" -and $evalUnknownTail.Verdict -eq "N/A") "Unknown TailDrag reports G5 N/A and is ineligible for APPROVED"
     $evalZeroTail = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 19.4 -DragVal 12.1 -NbrVal 100.0 -TailDragVal 0.0
     Assert-True ($evalZeroTail.G5 -eq "PASS" -and $evalZeroTail.Verdict -eq "APPROVED") "Measured zero TailDrag still passes G5"
+    $evalG4Gated = Evaluate-SurvivalGateRow -ISVal -1.0 -OOSVal 5.0 -RetainVal 90.0 -MaxDDVal 1.0 -DragVal 12.1 -NbrVal 100.0 -TailDragVal 0.0
+    Assert-True ($evalG4Gated.G4 -eq "GATED" -and $evalG4Gated.Verdict -eq "FAIL(G1)") "G4 cannot read PASS when G1 fails, so no config passes on drawdown alone"
+    $script:G5GateReportOnly = $true
+    $evalG5Report = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 20.9 -DragVal 34.0 -NbrVal 100.0 -TailDragVal 65.0
+    Assert-True ($evalG5Report.G5 -eq "REPORT" -and $evalG5Report.Verdict -eq "APPROVED") "G5 report-only shows REPORT and does not block an otherwise passing verdict"
+    $script:G5GateReportOnly = $false
+    $evalG5Enforced = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 20.9 -DragVal 34.0 -NbrVal 100.0 -TailDragVal 65.0
+    Assert-True ($evalG5Enforced.G5 -eq "FAIL" -and $evalG5Enforced.Verdict -eq "FAIL(G5)") "G5 still fails by default when report-only is off"
 
     # --- Filter 4: minimum sample size (UNDERPOWERED verdict, windows only) ---
     $evalUnder = Evaluate-SurvivalGateRow -ISVal 31.68 -OOSVal 1.61 -RetainVal 11.66 -MaxDDVal 24.49 -DragVal 39.11 -NbrVal 100.0 -TailDragVal 63.08 -TotalWindows 241
@@ -231,7 +260,8 @@ try {
     )
     $survFallback = Get-SurvivalInputs -CapRuns $capRuns -TotalWindows 4 -IsMultiCapture $true -CaptureCount 2 `
         -SumVolIn 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @()
-    Assert-True ([Math]::Abs($survFallback.MaxDD - 10.0) -lt 1e-9) "no window nets falls back to capture-level MaxDD"
+    # equity 100 -> 105 -> 95: peak 105, trough 95 => 9.52%
+    Assert-True ([Math]::Abs($survFallback.MaxDD - 9.52380952) -lt 1e-6) "no window nets falls back to capture-level MaxDD on peak equity"
     $survSingle = Get-SurvivalInputs -CapRuns @($capRuns[0]) -TotalWindows 2 -IsMultiCapture $false -CaptureCount 1 `
         -SumVolIn 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @()
     Assert-True ([double]::IsNaN($survSingle.MaxDD)) "single capture without window nets reports MaxDD n/a"

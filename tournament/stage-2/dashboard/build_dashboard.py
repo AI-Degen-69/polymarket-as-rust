@@ -40,9 +40,10 @@ BLOCKS = [
 ]
 
 SHOW = [("Bankroll", "BK"), ("Kelly c", "c"), ("Entry Prob", "EP"), ("Entry Price", "Px"),
-        ("Entry Cut", "Cut"), ("Gamma", "γ"), ("Variance", "Var"), ("Hedge Skew", "Skew")]
+        ("Entry Cut", "Cut"), ("Gamma", "γ"), ("Variance", "Var"), ("Hedge Skew", "Skew"),
+        ("Entry Delay", "Delay"), ("Toxic Spr", "Tox"), ("Leg1 Cap", "Leg1")]
 SKIP = {("Variance", "true"), ("Hedge Skew", "1"), ("Gamma", "0.12"), ("Entry Cut", "off"),
-        ("Entry Price", "$0.65")}
+        ("Entry Price", "$0.65"), ("Entry Delay", "15s")}
 
 
 def cells(line):
@@ -104,15 +105,19 @@ def parse(path):
                     "win": pct(c[5]), "roi": roi[1] if len(roi) > 1 else None,
                     "net0": money(c[8]), "net3": money(c[10]),
                     "equity": money(c[11]) if len(c) > 11 else None}
+    # CONFIG PARAMETERS and the gate rows are both ranked by Net at 0% rebate.
+    # params keeps that file order, so position + 1 is the gate rank for a config id.
+    ranks = {cid: i + 1 for i, cid in enumerate(params)}
     rows = []
     for cid, p in params.items():
         b = board.get(cid, {})
+        rank = ranks.get(cid, int(cid))
         rows.append({
             "id": f"#{cid}/{len(params)}", **b,
             "label": " · ".join(f"{short} {p[k].replace('large ($1000)', '$1000')[:9]}"
                                 for k, short in SHOW if k in p and (k, p[k]) not in SKIP),
-            "gate": next((g for g in gates if g["rank"] == int(cid) and g["tier"] == "0%"), None),
-            "gate3": next((g for g in gates if g["rank"] == int(cid) and g["tier"] == "3%"), None)})
+            "gate": next((g for g in gates if g["rank"] == rank and g["tier"] == "0%"), None),
+            "gate3": next((g for g in gates if g["rank"] == rank and g["tier"] == "3%"), None)})
     rows.sort(key=lambda r: (r.get("net0") is None, -(r.get("net0") or 0)))
     return rows
 
