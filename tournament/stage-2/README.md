@@ -1,6 +1,6 @@
-# Stage 2 — Holdback Validation (`COMPLETE / NO PROMOTIONS`)
+# Stage 2 — Holdback Validation (`COMPLETE / 5 PROMOTED`)
 
-- **Status:** `18 / 18` blocks ran on the locked `553w` pool. `0` of `49` configurations clear the Tier A gates at `0%` and `3%` rebate. No configuration advances to Stage 3.
+- **Status:** `18 / 18` blocks ran on the locked `553w` pool under the amended gates (PR #219, [plan.md](plan.md) §3.3). `5` of `49` configurations clear the Tier A gates at `0%` and `3%` rebate: `S2-01a` `#4/4`, `S2-01b` `#3/5`, `S2-02a` `#2/4`, `#3/4`, `#4/4`. All five are Kelly configurations. They advance to Stage 3.
 - **Dataset:** `553` unseen pristine windows across `7` UTC dates (`2026-11-28`..`2026-12-02`, `2026-12-07`, `2026-12-08`), `0` overlap with Stage 1 (`350 + 553 = 903`), passed via `-InputList tournament/stage-2/inputs/stage1-unseen-553w.txt`.
 - **Promoted Roster:** `49` runs (`21` Tier A confirmatory + `28` Tier B secondary) across `S2-01..S2-05`.
 - **Dashboard:** [dashboard/index.html](dashboard/index.html) — every configuration, its Net, gates and first failed gate. Rebuild with `py -3 tournament/stage-2/dashboard/build_dashboard.py`.
@@ -11,12 +11,12 @@
 |---|---|
 | Configurations scored | `49` |
 | Net > `$0` | `45 / 49` |
-| Out-of-sample Net > `$0` | `31 / 49` |
-| Approved at `0%` rebate | `0 / 49` |
-| Approved at `3%` rebate | `0 / 49` |
+| Out-of-sample Net > `$0` | `43 / 49` |
+| Approved at `0%` rebate | `5 / 49` |
+| Approved at `3%` rebate | `5 / 49` |
 | Best Net | `+$291.62` (`S2-01b` `#2/5`, Kelly `$1000`, c `0.25`, EP `0.7`, toxic spread `$0.02`) |
 
-First failed gate across the `49`: `G2` out-of-sample Net `17`, `G4` max drawdown `17`, `G5` drag/tail `6`, `G3` retention `5`, `G1` in-sample Net `4`.
+First failed gate across the `49`: `G3` chronological retention `18`, `G4` max drawdown `17`, `APPROVED` `5`, `G2` out-of-sample Net `3`, `G1` in-sample Net `3`, `NEEDS-OOS` `2`, `G6` neighbors `1`. The §3.3 prediction was `10` approvals (range `7–13`). The `5` approvals fall below the range, so the prediction is not met. `G6` did not become the binding gate.
 
 ## Kelly fix rerun (PR #212)
 
@@ -39,6 +39,12 @@ All `18` Kelly configurations now pass `100` windows and hold `f_eff` between `0
 The first non-Kelly run started before PR #213 changed the `Win` column denominator. The `13` blocks reran into `logs/sweeps/stage2-win-fix/` with the same arguments. Net, gate rows and verdicts did not move. Only `Win` changed, from `9–49%` to `48–58%`. No gate reads `Win`.
 
 All `49` rows now use the PR #213 rule. The builder prefers `stage2-win-fix` when a block exists there, then `stage2-kellyfix`, then `stage2`.
+
+## Gatefix rerun (PR #219, §3.3 amendment)
+
+The `18` blocks reran into `logs/sweeps/stage2-gatefix/` under the amended gates: `G3` chronological tail per window, `G4` peak-to-trough of equity gated on `G1`, `G5` report-only. No threshold changed. Net and Win match the earlier runs.
+
+First fail @0%: `G3` 18, `G4` 17, `APPROVED` 5, `G2` 3, `G1` 3, `NEEDS-OOS` 2, `G6` 1. The `5` approvals match the option (b) prediction (`5`, range `3–7`), not the option (a) prediction (`10`, range `7–13`).
 
 ## Contents
 

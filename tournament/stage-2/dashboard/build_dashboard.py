@@ -2,21 +2,23 @@
 
 Reads each block from the newest run that has it, in this order:
 
-1. logs/sweeps/stage2-win-fix/ - rerun under the PR #213 Win rule.
-2. logs/sweeps/stage2-kellyfix/ - the five Kelly blocks after PR #212.
-3. logs/sweeps/stage2/         - first run, kept as history.
+1. logs/sweeps/stage2-gatefix/ - rerun under the amended gates (PR #219).
+2. logs/sweeps/stage2-win-fix/ - rerun under the PR #213 Win rule.
+3. logs/sweeps/stage2-kellyfix/ - the five Kelly blocks after PR #212.
+4. logs/sweeps/stage2/         - first run, kept as history.
 """
 import json, pathlib, re, hashlib, datetime
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 BASE = pathlib.Path(__file__).resolve().parent
 SRC = {
+    "gatefix": ROOT / "logs/sweeps/stage2-gatefix",
     "winfix": ROOT / "logs/sweeps/stage2-win-fix",
     "kellyfix": ROOT / "logs/sweeps/stage2-kellyfix",
     "old": ROOT / "logs/sweeps/stage2",
 }
 # Search order. The first folder that holds a block wins.
-ORDER = ("winfix", "kellyfix", "old")
+ORDER = ("gatefix", "winfix", "kellyfix", "old")
 
 BLOCKS = [
     ("S2-01a-anchor-and-kelly-prob", "Kelly anchor + EP grid", "new"),
@@ -80,9 +82,14 @@ def parse(path):
         if mode == "g":
             fs = [x for x in re.split(r"\s{2,}", s) if x]
             if len(fs) == 9 and fs[0].isdigit() and fs[1] in ("0%", "3%"):
+                # Under the amended gates fs[4] is Retain C/R: chronological
+                # tail retention per window (G3) / random-split median retention.
+                retain = nums(fs[4])
                 gates.append({
                     "rank": int(fs[0]), "tier": fs[1], "is": money(fs[2]), "oos": money(fs[3]),
-                    "retention": pct(fs[4]), "maxdd": pct(fs[5]), "drag_tail": fs[6],
+                    "retention": retain[0] if retain else None,
+                    "retentionR": retain[1] if len(retain) > 1 else None,
+                    "maxdd": pct(fs[5]), "drag_tail": fs[6],
                     "neighbors": fs[7], "verdict": fs[8]})
             continue
         if "|" not in ln:
