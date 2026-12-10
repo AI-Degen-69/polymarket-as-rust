@@ -1060,7 +1060,7 @@ function Get-SurvivalInputs {
                 if ($ddPct -gt $maxDDPct) { $maxDDPct = $ddPct }
             }
         }
-        $out.MaxDD = [Math]::Min(100.0, $maxDDPct)
+        $out.MaxDD = $maxDDPct
     }
     elseif ($IsMultiCapture -and $CaptureCount -ge 2 -and $TotalWindows -ge 4) {
         $isTarget = [int][Math]::Floor($TotalWindows * 0.7)
@@ -1097,7 +1097,7 @@ function Get-SurvivalInputs {
                 if ($ddPct -gt $maxDDPct) { $maxDDPct = $ddPct }
             }
         }
-        $out.MaxDD = [Math]::Min(100.0, $maxDDPct)
+        $out.MaxDD = $maxDDPct
     }
     $settleLoss = [Math]::Max(0.0, -($SumSettle + [Math]::Min($SumUnreal, 0.0)))
     $dragDenom = if (-not [double]::IsNaN($SumMergePos)) {
@@ -3697,6 +3697,29 @@ try {
     $approved3Count = @($sorted | Where-Object { $_.Verdict3 -eq "APPROVED" }).Count
     $underpoweredCount = @($sorted | Where-Object { $_.Verdict -eq "UNDERPOWERED" -or $_.Verdict3 -eq "UNDERPOWERED" }).Count
     $plainSummary.Add(("  Verdicts: @0% {0}/{3} APPROVED | @3% {1}/{3} APPROVED | {2} UNDERPOWERED (<{4} windows) | FAIL(Gx) = first failed gate | NEEDS-OOS = re-run multi-capture | N/A = inputs incomplete" -f $approved0Count, $approved3Count, $underpoweredCount, $sorted.Count, $script:MinValidationWindows))
+    # Split diagnostics: the inputs behind G2 (random median) and G3 (chronological tail).
+    # Saved so a reader can reproduce Retain C/R after the run ends.
+    $plainSummary.Add("")
+    $plainSummary.Add("  SPLIT DIAGNOSTICS - G2 random-median and G3 chronological-tail inputs, per config and tier")
+    $diagCell = { param($v, $w) if ($null -eq $v -or [double]::IsNaN([double]$v) -or [double]::IsInfinity([double]$v)) { 'n/a'.PadLeft($w) } else { (Format-GateMoneyText -Value ([double]$v) -Culture $inv).PadLeft($w) } }
+    $diagWidths = @(4, 5, 8, 8, 13, 13, 13)
+    $diagHeaderCells = @("Rank", "Tier", "IS-Win", "OOS-Win", "OOS p10", "ChronOOS", "ChronIS")
+    $diagHeaderLine = for ($ci = 0; $ci -lt $diagWidths.Count; $ci++) { $diagHeaderCells[$ci].PadLeft($diagWidths[$ci]) }
+    $plainSummary.Add(("  " + ($diagHeaderLine -join " ")))
+    $plainSummary.Add(("  " + (($diagWidths | ForEach-Object { '-' * $_ }) -join " ")))
+    for ($ri = 0; $ri -lt $sorted.Count; $ri++) {
+        $r = $sorted[$ri]
+        $isWinText = if ([double]::IsNaN([double]$r.ISWindows) -or [double]$r.ISWindows -le 0) { 'n/a' } else { [string]$r.ISWindows }
+        $oosWinText = if ([double]::IsNaN([double]$r.OOSWindows) -or [double]$r.OOSWindows -le 0) { 'n/a' } else { [string]$r.OOSWindows }
+        foreach ($diagTier in @(
+            @{ Tag = "0%"; P10 = $r.OOSP10Num; COOS = $r.ChronOOSNum; CIS = $r.ChronISNum },
+            @{ Tag = "3%"; P10 = $r.OOSP10Num3; COOS = $r.ChronOOSNum3; CIS = $r.ChronISNum3 }
+        )) {
+            $plainSummary.Add(("  " + ((
+                ($ri + 1).ToString($inv).PadLeft(4), $diagTier.Tag.PadLeft(5), $isWinText.PadLeft(8), $oosWinText.PadLeft(8),
+                (& $diagCell $diagTier.P10 13), (& $diagCell $diagTier.COOS 13), (& $diagCell $diagTier.CIS 13)) -join " "))) 
+        }
+    }
     # Write the leaderboard before printing, so an interrupted console dump still leaves the ranked artifact.
     $plainSummary | Set-Content -LiteralPath $summaryPath -Encoding utf8
 
@@ -3758,6 +3781,19 @@ try {
             tail_drag_pct = if ([double]::IsNaN([double]$topRow.TailDragNum)) { $null } else { [Math]::Round([double]$topRow.TailDragNum, 2) }
         }
     } else { $null }
+    # Split diagnostics per configuration and tier. NaN and infinity become null so the JSON stays valid.
+    $diagNum = { param($v) if ($null -eq $v -or [double]::IsNaN([double]$v) -or [double]::IsInfinity([double]$v)) { $null } else { [Math]::Round([double]$v, 4) } }
+    $splitDiagRecords = @(foreach ($r in $sorted) {
+        [ordered]@{
+            config_id          = [string]$r.ConfigId
+            is_windows         = [int]$r.ISWindows
+            oos_windows        = [int]$r.OOSWindows
+            random             = [ordered]@{ is = (& $diagNum $r.ISNum); oos = (& $diagNum $r.OOSNum); oos_p10 = (& $diagNum $r.OOSP10Num) }
+            chronological      = [ordered]@{ is = (& $diagNum $r.ChronISNum); oos = (& $diagNum $r.ChronOOSNum); retain_pct = (& $diagNum $r.ChronRetainNum) }
+            random_3pct        = [ordered]@{ is = (& $diagNum $r.ISNum3); oos = (& $diagNum $r.OOSNum3); oos_p10 = (& $diagNum $r.OOSP10Num3) }
+            chronological_3pct = [ordered]@{ is = (& $diagNum $r.ChronISNum3); oos = (& $diagNum $r.ChronOOSNum3); retain_pct = (& $diagNum $r.ChronRetainNum3) }
+        }
+    })
     $runRecordObj = [PSCustomObject]@{
         schema_version = 1
         run_id         = [System.IO.Path]::GetFileName($sweepDir)
@@ -3784,6 +3820,7 @@ try {
         swept_axes     = $sweptAxesRecord
         fixed_axes     = $fixedAxesRecord
         top_result     = $topResultObj
+        split_diagnostics = $splitDiagRecords
     }
     $runRecordPath = Join-Path $sweepDir "sweep-run-record.json"
     ($runRecordObj | ConvertTo-Json -Depth 10) | Set-Content -LiteralPath $runRecordPath -Encoding utf8

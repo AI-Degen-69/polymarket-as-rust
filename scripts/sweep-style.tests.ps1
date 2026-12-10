@@ -188,6 +188,14 @@ try {
     $survUserDD = Get-SurvivalInputs -CapRuns @() -TotalWindows 2 -IsMultiCapture $true -CaptureCount 2 `
         -SumVolIn 1000.0 -AllocatedCapital 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(50.0, -50.0)
     Assert-True ([Math]::Abs($survUserDD.MaxDD - 33.33333333) -lt 1e-6) "peak 150 back to 100 reads as a 33.3% drawdown"
+
+    # Cumulative losses that exceed allocated capital give a drawdown above 100%. It must not be capped.
+    $survDeepDD = Get-SurvivalInputs -CapRuns @() -TotalWindows 3 -IsMultiCapture $false -CaptureCount 1 `
+        -SumVolIn 100.0 -AllocatedCapital 50.0 -SumGross -90.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(-30.0, -30.0, -30.0)
+    # equity 50 -> 20 -> -10 -> -40: peak 50, trough -40 => 180%, not 100%.
+    Assert-True ([Math]::Abs($survDeepDD.MaxDD - 180.0) -lt 1e-6) 'drawdown past zero equity is not capped at 100% (180% expected)'
+    $evalDeepDD = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal $survDeepDD.MaxDD -DragVal 12.1 -NbrVal 100.0 -TailDragVal 0.0
+    Assert-True ($evalDeepDD.G4 -eq "FAIL") 'G4 fails an uncapped drawdown above the 25% limit'
     Assert-True ([Math]::Abs($survG45.Drag - (23.62 / 89.03 * 100.0)) -lt 1e-6) "Expiry drag divides settlement loss by positive merge gains"
     Assert-True ([Math]::Abs($survG45.TailDrag - (34.04 / 89.03 * 100.0)) -lt 1e-6) "Tail drag adds negative merge losses to settlement losses"
     $survPartialWindows = Get-SurvivalInputs -CapRuns @() -TotalWindows 6 -IsMultiCapture $false -CaptureCount 1 `
