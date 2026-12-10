@@ -1,0 +1,169 @@
+"""Build the Stage 2 results dashboard (data.json + index.html).
+
+Reads each block from the newest run that has it, in this order:
+
+1. logs/sweeps/stage2-win-fix/ - rerun under the PR #213 Win rule.
+2. logs/sweeps/stage2-kellyfix/ - the five Kelly blocks after PR #212.
+3. logs/sweeps/stage2/         - first run, kept as history.
+"""
+import json, pathlib, re, hashlib, datetime
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+BASE = pathlib.Path(__file__).resolve().parent
+SRC = {
+    "winfix": ROOT / "logs/sweeps/stage2-win-fix",
+    "kellyfix": ROOT / "logs/sweeps/stage2-kellyfix",
+    "old": ROOT / "logs/sweeps/stage2",
+}
+# Search order. The first folder that holds a block wins.
+ORDER = ("winfix", "kellyfix", "old")
+
+BLOCKS = [
+    ("S2-01a-anchor-and-kelly-prob", "Kelly anchor + EP grid", "new"),
+    ("S2-01b-kelly-ep07-toxic-plateau", "Kelly EP 0.7 toxic plateau", "new"),
+    ("S2-02a-kelly-ep07-cap100", "Kelly EP 0.7 cap $100", "new"),
+    ("S2-02b-kelly-scale-grid", "Kelly scale grid", "new"),
+    ("S2-02c-kelly-250-c35", "Kelly $250 c=0.35", "new"),
+    ("S2-03a-nonkelly-price-cutoff-core", "Non-Kelly price / cutoff", "old"),
+    ("S2-03b1-nonkelly-gamma", "Non-Kelly gamma", "old"),
+    ("S2-03b2-nonkelly-varfalse", "Non-Kelly variance off", "old"),
+    ("S2-03b3-nonkelly-g25-varfalse", "Non-Kelly gamma .25 + var off", "old"),
+    ("S2-04a-small-safe-canary", "Canary VMax $25", "old"),
+    ("S2-04b-large-flat-50sh", "Flat VMax $100 50sh", "old"),
+    ("S2-04c-vmax100-20sh", "Flat VMax $100 20sh", "old"),
+    ("S2-04d-leg1-const-notional", "Leg-1 constant notional", "old"),
+    ("S2-04e-base35-gamma08", "Mid-size VMax $50", "old"),
+    ("S2-05a-hedge-skew", "Hedge skew", "old"),
+    ("S2-05b-ep07-delay0", "EP 0.7 delay 0s", "old"),
+    ("S2-05c-nonkelly-toxic", "Non-Kelly toxic spreads", "old"),
+    ("S2-05d-maxpair-970k", "Max pair $0.97", "old"),
+]
+
+SHOW = [("Bankroll", "BK"), ("Kelly c", "c"), ("Entry Prob", "EP"), ("Entry Price", "Px"),
+        ("Entry Cut", "Cut"), ("Gamma", "γ"), ("Variance", "Var"), ("Hedge Skew", "Skew")]
+SKIP = {("Variance", "true"), ("Hedge Skew", "1"), ("Gamma", "0.12"), ("Entry Cut", "off"),
+        ("Entry Price", "$0.65")}
+
+
+def cells(line):
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def money(s):
+    if not s:
+        return None
+    m = re.search(r"[-+]?\$[\d,]+\.?\d*", s.strip())
+    return float(m.group().replace("$", "").replace(",", "")) if m else None
+
+
+def nums(s):
+    return [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", s or "")]
+
+
+def pct(s):
+    v = nums(s)
+    return v[0] if v else None
+
+
+def parse(path):
+    params, board, gates, header = {}, {}, [], []
+    mode = None
+    for ln in path.read_text(errors="replace").splitlines():
+        s = ln.strip()
+        if s.startswith("CONFIG PARAMETERS"):
+            mode = "p"; continue
+        if s.startswith("CONFIG LEADERBOARD"):
+            mode = "b"; continue
+        if s.startswith("STRATEGY VERIFICATION"):
+            mode = "g"; continue
+        if mode == "g":
+            fs = [x for x in re.split(r"\s{2,}", s) if x]
+            if len(fs) == 9 and fs[0].isdigit() and fs[1] in ("0%", "3%"):
+                gates.append({
+                    "rank": int(fs[0]), "tier": fs[1], "is": money(fs[2]), "oos": money(fs[3]),
+                    "retention": pct(fs[4]), "maxdd": pct(fs[5]), "drag_tail": fs[6],
+                    "neighbors": fs[7], "verdict": fs[8]})
+            continue
+        if "|" not in ln:
+            continue
+        c = cells(ln)
+        if len(c) < 3 or set(c[0]) <= set("-+"):
+            continue
+        if mode == "p" and c[0] == "Rank":
+            header = c[2:]; continue
+        if mode == "p":
+            rid = re.search(r"#(\d+)/(\d+)", c[1])
+            if rid:
+                params[rid.group(1)] = dict(zip(header, c[2:]))
+        elif mode == "b" and len(c) >= 11:
+            rid = re.search(r"#(\d+)/(\d+)", c[1])
+            if rid:
+                roi = nums(c[6])
+                board[rid.group(1)] = {
+                    "deployed": money(c[2]), "pairs": money(c[3]), "returned": money(c[4]),
+                    "win": pct(c[5]), "roi": roi[1] if len(roi) > 1 else None,
+                    "net0": money(c[8]), "net3": money(c[10]),
+                    "equity": money(c[11]) if len(c) > 11 else None}
+    rows = []
+    for cid, p in params.items():
+        b = board.get(cid, {})
+        rows.append({
+            "id": f"#{cid}/{len(params)}", **b,
+            "label": " · ".join(f"{short} {p[k].replace('large ($1000)', '$1000')[:9]}"
+                                for k, short in SHOW if k in p and (k, p[k]) not in SKIP),
+            "gate": next((g for g in gates if g["rank"] == int(cid) and g["tier"] == "0%"), None),
+            "gate3": next((g for g in gates if g["rank"] == int(cid) and g["tier"] == "3%"), None)})
+    rows.sort(key=lambda r: (r.get("net0") is None, -(r.get("net0") or 0)))
+    return rows
+
+
+out, srcs, used = [], {}, {}
+for bid, name, _src in BLOCKS:
+    p = next((SRC[s] / bid / "summary.txt" for s in ORDER
+              if (SRC[s] / bid / "summary.txt").exists()), None)
+    if p is None:
+        raise SystemExit(f"missing summary.txt for {bid} in {list(SRC)}")
+    src = next(s for s in ORDER if SRC[s] / bid / "summary.txt" == p)
+    used[src] = used.get(src, 0) + 1
+    rows = parse(p)
+    srcs[str(p)] = hashlib.sha256(p.read_bytes()).hexdigest()
+    for r in rows:
+        r["block"] = bid
+        r["blockName"] = name
+        r["source"] = src
+    out.extend(rows)
+
+verdicts = {}
+for r in out:
+    v = (r["gate"] or {}).get("verdict") or "n/a"
+    m = re.match(r"FAIL\((\w+)\)", v)
+    key = m.group(1) if m else v
+    verdicts[key] = verdicts.get(key, 0) + 1
+
+new_rows = [r for r in out if r["source"] != "old"]
+old_rows = [r for r in out if r["source"] == "old"]
+meta = {
+    "windows": 553, "dates": 7, "blocks": len(BLOCKS), "configs": len(out),
+    "kellyBlocks": 5, "nonKellyBlocks": 13,
+    "approved0": sum(1 for r in out if (r["gate"] or {}).get("verdict") == "APPROVED"),
+    "approved3": sum(1 for r in out if (r["gate3"] or {}).get("verdict") == "APPROVED"),
+    "positive": sum(1 for r in out if (r.get("net0") or 0) > 0),
+    "best": max(out, key=lambda r: r.get("net0") or -1e9)["net0"],
+    "bestBlock": max(out, key=lambda r: r.get("net0") or -1e9)["block"],
+    "bestId": max(out, key=lambda r: r.get("net0") or -1e9)["id"],
+    "oosPositive": sum(1 for r in out if ((r["gate"] or {}).get("oos") or -1) > 0),
+    "verdicts": verdicts,
+    "sources": {"new": len(new_rows), "old": len(old_rows), "blocks": used},
+    "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
+    "sha": hashlib.sha256(json.dumps(srcs, sort_keys=True).encode()).hexdigest()[:16],
+}
+payload = {"meta": meta, "rows": out}
+js = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+(BASE / "data.json").write_text(js, encoding="utf-8")
+tpl = (BASE / "template.html").read_text(encoding="utf-8")
+(BASE / "index.html").write_text(tpl.replace("__DATA__", js.replace("<", "\\u003c")), encoding="utf-8")
+print(f"blocks={len(BLOCKS)} configs={len(out)} new={len(new_rows)} old={len(old_rows)} used={used}")
+print(f"best={meta['best']} {meta['bestBlock']} {meta['bestId']} positive={meta['positive']}")
+print(f"approved0={meta['approved0']} approved3={meta['approved3']} oosPositive={meta['oosPositive']}")
+print("verdicts", dict(sorted(verdicts.items(), key=lambda x: -x[1])))
+print("index.html bytes", (BASE / "index.html").stat().st_size)
