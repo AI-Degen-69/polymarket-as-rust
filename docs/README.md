@@ -48,6 +48,7 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 - [boundary-sweep-rerun-runbook.md](boundary-sweep-rerun-runbook.md) — exact scoring and comparison steps for a finished `9`-config sweep. Fixes the published margin and the dimension baselines in one table.
 - [sweep-param-reference.md](sweep-param-reference.md) — every sweep knob in one table (26 grid axes, behaviors, disjoint sampling, and JSON coverage ledger).
 - [../scripts/sweep_ledger.py](../scripts/sweep_ledger.py) — inspects `logs/sweeps/sweep-ledger.json` for tested vs untested parameters, exports Markdown reports, and backfills existing runs.
+- [../scripts/stage2-gate-report.py](../scripts/stage2-gate-report.py) — builds the Stage 2 gate table from the `summary.txt` files in `logs/sweeps/stage2-gatefix/`, paired with the earlier runs. It shows Net, both retentions, drawdown new vs old, drag, tail, the first failed gate, and the `0%` and `3%` verdicts. Run it with `python scripts/stage2-gate-report.py`.
 - [poly-as-cheatsheet.md](poly-as-cheatsheet.md) — every `poly-as` subcommand, flag, env override, and `data/raw` → `data/pristine` pipeline command in one page.
 - [../scripts/data_verify_gates.py](../scripts/data_verify_gates.py) — recomputes the six pristine gate values from every tape and diffs them against `manifest.json`. Run it after `data_guard.py --verify-pristine` when the question is whether the recorded gate summaries are true, not only in bounds.
 
