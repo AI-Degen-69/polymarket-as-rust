@@ -87,6 +87,13 @@ SUB_WEIGHTS = {
 
 RETAIN_CAP_PCT = 150.0
 
+# A window whose only fills are a fraction of a share carries no signal: its P&L is
+# cents, so its win/loss flag and return are noise. Treat it as inactive. The 0.5sh
+# line keeps every window that traded at least one half share. Windows below it
+# held 0.009% of deployed dollars in a 553-window sample, but 35% of the window
+# count (see the win-rate note in docs/strategy-verification-spec.md).
+ACTIVE_MIN_SHARES = 0.5
+
 # A sub-metric whose spread is tiny relative to its level carries no signal.
 # Min-max turns rounding into a full 100-point swing: the retention cap pins
 # eight configs to exactly 150 while the ninth sits at 149, and that decided
@@ -120,6 +127,8 @@ MEDAL_RANK = {"\U0001f947": 1, "\U0001f948": 2, "\U0001f949": 3}
 
 MONEY_RE = re.compile(r"([-+]?)\$([\d,]+\.\d+)")
 PCT_RE = re.compile(r"([-+]?[\d.]+)%")
+# `[FILL] ... #30 BUY UP 0.01 @ 65c` -> filled shares.
+SHARES_RE = re.compile(r"\[FILL\].*?\bBUY\s+\w+\s+([\d.]+)\s+@")
 # Engine log wording drifts between versions. Accept both vintages:
 # `EPOCH ROLLOVER   |` (padded) and `Net P&L (no reb)` (current), alongside
 # `Net (0% reb)` and `Notional $` without a colon (pre-2026-12 runs).
@@ -138,6 +147,7 @@ class WindowRow:
     index: int
     net: float
     notional: float
+    shares: float = 0.0
 
 
 @dataclass
@@ -298,15 +308,20 @@ def parse_capture_log(log_path: Path) -> CaptureRun:
 
     cums: list[float] = []
     notionals: list[float] = [0.0]
+    shares: list[float] = [0.0]
     for line in text.splitlines():
         fill = FILL_NOTIONAL_RE.search(line)
         if fill:
             notionals[-1] += float(fill.group(1))
+            sh = SHARES_RE.search(line)
+            if sh:
+                shares[-1] += float(sh.group(1))
             continue
         roll = ROLLOVER_RE.search(line)
         if roll:
             cums.append(_money(roll.group(1)) or 0.0)
             notionals.append(0.0)
+            shares.append(0.0)
 
     net_match = NET0_RE.search(text)
     net0 = _money(net_match.group(1)) if net_match else None
@@ -331,6 +346,7 @@ def parse_capture_log(log_path: Path) -> CaptureRun:
             index=i,
             net=n,
             notional=notionals[i] if i < len(notionals) else 0.0,
+            shares=shares[i] if i < len(shares) else 0.0,
         )
         for i, n in enumerate(nets)
     ]
@@ -365,7 +381,7 @@ def collect(sweep_dir: Path, configs: dict[int, ConfigRun]) -> None:
 
 def compute_metrics(cfg: ConfigRun) -> None:
     windows = cfg.windows
-    active = [w for w in windows if w.notional > 0.0]
+    active = [w for w in windows if w.shares >= ACTIVE_MIN_SHARES]
     n = len(windows)
     nets = [w.net for w in windows]
 
@@ -381,7 +397,7 @@ def compute_metrics(cfg: ConfigRun) -> None:
     cfg.metrics["oos0"] = cfg.oos0
     is_target = math.floor(n * 0.7) if n >= 4 else n
     oos_windows = windows[is_target:]
-    oos_active = [w for w in oos_windows if w.notional > 0.0]
+    oos_active = [w for w in oos_windows if w.shares >= ACTIVE_MIN_SHARES]
     oos_notional = sum(w.notional for w in oos_windows)
     cfg.metrics["oos_roi0"] = (
         (cfg.oos0 / oos_notional * 100.0) if oos_notional > 0 else 0.0

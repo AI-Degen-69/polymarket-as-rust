@@ -281,6 +281,22 @@ try {
         ) | Set-Content -LiteralPath $incompleteWinPath -Encoding utf8
         $mInc = (Read-CaptureJsonlMetrics -OutJsonl $incompleteWinPath -Cap $fakeCap -CapIdx 0 -BaseSize 20 -MaxCombinedBidMicro 980000 -WinColW 12 -TblSep " | ").CapRun
         Assert-True ($mInc.WindowNets.Count -eq 1 -and [Math]::Abs($mInc.WindowNets[0] - 1.0) -lt 1e-6) "Read-CaptureJsonlMetrics excludes complete=false window_end events from WindowNets"
+
+        # A window with a 0.01sh fill is not informative for win rate. Its net still joins
+        # the equity series, so drawdown keeps the full window set.
+        $dustWinPath = Join-Path $tmpMetricDir "dust_window.jsonl"
+        @(
+            '{"event":"fill","payload":{"market_slug":"btc-updown-5m-1","side":"BUY","filled_shares_micro":10000,"price_micro":650000}}',
+            '{"event":"window_end","payload":{"market_slug":"btc-updown-5m-1","complete":true,"net_pnl_micro":-6500,"estimated_rebate_micro":3}}',
+            '{"event":"fill","payload":{"market_slug":"btc-updown-5m-2","side":"BUY","filled_shares_micro":2500000,"price_micro":400000}}',
+            '{"event":"window_end","payload":{"market_slug":"btc-updown-5m-2","complete":true,"net_pnl_micro":1000000,"estimated_rebate_micro":0}}',
+            '{"event":"summary","payload":{"realized_pnl_micro":993500,"unrealized_pnl_micro":0,"net_pnl_micro":993500,"estimated_rebate_micro":3,"total_pairs_merged_micro":0,"fills_count":2,"merges_count":0,"rpm_60s":1,"markout_1s_bps":0,"markout_5s_bps":0,"settlement_pnl_micro":-6500}}'
+        ) | Set-Content -LiteralPath $dustWinPath -Encoding utf8
+        $mDust = (Read-CaptureJsonlMetrics -OutJsonl $dustWinPath -Cap $fakeCap -CapIdx 0 -BaseSize 20 -MaxCombinedBidMicro 980000 -WinColW 12 -TblSep " | ").CapRun
+        Assert-True ($mDust.WindowNets.Count -eq 2) "dust window stays in the equity series for drawdown"
+        Assert-True ($mDust.WinTotalNum -eq 1 -and $mDust.WinWonNum -eq 1) "win rate counts only the >=0.5sh window"
+        Assert-True ([Math]::Abs($mDust.WinPctNum - 100.0) -lt 1e-9) "dust loss no longer drags win rate to 50%"
+        Assert-True ([Math]::Abs($mDust.VolumeInNum - 1.0065) -lt 1e-6) "deployed still includes the dust notional"
     } finally {
         if (Test-Path -LiteralPath $tmpMetricDir) { Remove-Item -LiteralPath $tmpMetricDir -Recurse -Force -ErrorAction SilentlyContinue }
     }

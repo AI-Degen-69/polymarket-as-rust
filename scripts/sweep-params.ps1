@@ -1600,13 +1600,17 @@ function Read-CaptureJsonlMetrics {
     $scannedMergeEvents = 0; $scannedMergeNet = 0.0; $scannedMergePos = 0.0; $scannedMergeNegLoss = 0.0
     $winEventPnls0 = [System.Collections.Generic.List[double]]::new()
     $winEventPnls3 = [System.Collections.Generic.List[double]]::new()
+    # Win rate divides by informative windows only. A window that filled less than
+    # 0.5 shares has a cent-sized P&L, so its win/loss flag is noise.
+    $winActivePnls0 = [System.Collections.Generic.List[double]]::new()
+    $winSharesBySlug = @{}
     $winSeenSlugs = @{}
     $winPrevRealized = 0.0
     $winPrevRebate = 0.0
 
     for ($li = 0; $li -lt ($allLines.Count - 1); $li++) {
         $evLine = $allLines[$li]
-        if ($needBuyScan -and ($evLine -match '"event"\s*:\s*"(fill|flatten)"')) {
+        if ($evLine -match '"event"\s*:\s*"(fill|flatten)"') {
             try {
                 $bObj = $evLine | ConvertFrom-Json
                 if ($bObj.event -in @("fill", "flatten")) {
@@ -1614,7 +1618,12 @@ function Read-CaptureJsonlMetrics {
                     if ($null -ne $bP -and [string]$bP.side -eq "BUY") {
                         $szRaw = Get-OptionalPayloadDouble -Payload $bP -CandidateKeys @("filled_shares_micro", "size_micro") -Scale 1.0
                         $pxRaw = Get-OptionalPayloadDouble -Payload $bP -CandidateKeys @("price_micro") -Scale 1.0
-                        if (-not [double]::IsNaN($szRaw) -and -not [double]::IsNaN($pxRaw)) {
+                        $bSlug = if ($null -ne $bP.PSObject.Properties["market_slug"]) { ([string]$bP.market_slug).ToLowerInvariant() } else { "" }
+                        if ($bSlug -ne "" -and -not [double]::IsNaN($szRaw)) {
+                            $prevSh = if ($winSharesBySlug.ContainsKey($bSlug)) { [double]$winSharesBySlug[$bSlug] } else { 0.0 }
+                            $winSharesBySlug[$bSlug] = $prevSh + $szRaw
+                        }
+                        if ($needBuyScan -and -not [double]::IsNaN($szRaw) -and -not [double]::IsNaN($pxRaw)) {
                             $scannedBuyEvents++
                             $szMicro = [decimal][Math]::Round($szRaw)
                             $pxMicro = [decimal][Math]::Round($pxRaw)
@@ -1663,6 +1672,9 @@ function Read-CaptureJsonlMetrics {
                     }
                     $winEventPnls0.Add($wNet)
                     $winEventPnls3.Add($wNet + $wReb)
+                    # $winSharesBySlug holds micro-shares. 500000 micro = 0.5 shares.
+                    $wSharesMicro = if ($null -ne $wSlug -and $winSharesBySlug.ContainsKey($wSlug)) { [double]$winSharesBySlug[$wSlug] } else { 0.0 }
+                    if (($wSharesMicro / 1e6) -ge 0.5) { $winActivePnls0.Add($wNet) }
                     if ($null -ne $wSlug) { $winSeenSlugs[$wSlug] = $true }
                 }
             } catch {}
@@ -1707,7 +1719,13 @@ function Read-CaptureJsonlMetrics {
     $winTotalCap = 0
     $winWindowsCount = Get-OptionalPayloadDouble -Payload $payload -CandidateKeys @("winning_windows", "positive_windows") -Scale 1.0
     $totWindowsPayload = Get-OptionalPayloadDouble -Payload $payload -CandidateKeys @("windows_count", "total_windows") -Scale 1.0 -DefaultValue ([double]$Cap.Windows)
-    if ($winEventPnls0.Count -gt 0) {
+    # Prefer the informative-window series. Legacy captures with no slug-tagged fills
+    # keep the old all-windows denominator.
+    if ($winSharesBySlug.Count -gt 0) {
+        $winTotalCap = $winActivePnls0.Count
+        $winWonCap = @($winActivePnls0 | Where-Object { $_ -gt 0.0 }).Count
+        if ($winTotalCap -gt 0) { $winPctCap = ($winWonCap / $winTotalCap) * 100.0 }
+    } elseif ($winEventPnls0.Count -gt 0) {
         $winTotalCap = $winEventPnls0.Count
         $winWonCap = @($winEventPnls0 | Where-Object { $_ -gt 0.0 }).Count
         $winPctCap = ($winWonCap / $winTotalCap) * 100.0

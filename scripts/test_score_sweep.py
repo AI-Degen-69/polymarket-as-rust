@@ -51,6 +51,44 @@ def test_legacy_labels_still_parse(tmp_path: Path) -> None:
     assert run.windows[0].notional == 2.64
 
 
+TWO_WINDOW_LOG = """\
+04:46:30Z T-209s [FILL]   [MAKER]    [T1] #30 BUY UP 0.01 @ 65c | Notional: $0.01           | Holding: 0.01/0
+  EPOCH ROLLOVER   | btc-updown-5m-1 -> btc-updown-5m-2 | CumPnL: -$0.01
+04:51:30Z T-209s [FILL]   [MAKER]    [T1] #31 BUY DN 2.50 @ 40c | Notional: $1.00           | Holding: 0/2.50
+  EPOCH ROLLOVER   | btc-updown-5m-2 -> awaiting-next | CumPnL: +$1.00
+    Unrealized (MTM)              +$0.00 | Net P&L (no reb)              +$1.00 | Net + est rebate              +$1.00
+"""
+
+
+def test_sub_half_share_window_is_not_active(tmp_path: Path) -> None:
+    """A 0.01-share fill must not count as an active window."""
+    run = scorer.parse_capture_log(_capture(tmp_path, TWO_WINDOW_LOG))
+    assert [w.shares for w in run.windows] == [0.01, 2.50]
+    assert [w.notional for w in run.windows] == [0.01, 1.00]
+
+    cfg = scorer.ConfigRun(
+        key="0.65/120",
+        label="#1/1",
+        rank=1,
+        deployed=1.01,
+        net0=1.00,
+        net3=1.00,
+        roi0_pct=99.0,
+        is0=1.00,
+        oos0=0.0,
+        retain_pct=0.0,
+        max_dd_pct=0.0,
+        drag_pct=0.0,
+        tail_pct=0.0,
+        neighbor_pct=0.0,
+        captures=[run],
+    )
+    scorer.compute_metrics(cfg)
+    assert len([w for w in cfg.windows if w.notional > 0.0]) == 2
+    assert cfg.metrics["profit_per_active_window"] == 1.00
+    assert cfg.metrics["active_win_pct"] == 100.0
+
+
 def _uniform_configs(retains: list[float]) -> dict[int, scorer.ConfigRun]:
     """Nine configs whose every sub-metric sits at the same level."""
     keys = [k for dim in scorer.SUB_WEIGHTS.values() for k in dim]
