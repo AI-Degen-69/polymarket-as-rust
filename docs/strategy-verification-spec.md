@@ -85,9 +85,11 @@ Agents use `scripts/sweep-params.ps1` (driving `poly-as lifecycle --source repla
 
 ### 2.2 Rolling Walk-Forward Splitting `[Partial — G3 scoreboard only]`
 * **Multi-Regime Partitioning:** Collect chunked captures across multiple UTC regimes (Asia/London/US sessions; low-vol chop, trend breakouts, news spikes).
-* **70 / 30 Window Split:** Split 300-second windows sequentially:
-  * First **70%** of windows: In-Sample tuning for $\gamma$, entry guards, lead-lag thresholds, and expiry cutoffs.
-  * Final **30%** of windows: Out-of-Sample holdout. Promotion scoring evaluates frozen parameters on this hidden 30% segment.
+* **70 / 30 Window Split (`[Implemented — seeded random, 2026-12-10]`):** Draw the 70/30 split from a fixed-seed shuffle of the window order, repeat the shuffle 200 times, and report the median out-of-sample result. `scripts/sweep-params.ps1` uses seed `20261210` (`$script:OosSplitSeed`). The chronological last-30% figure stays in the run record as `ChronOOSNum`, as a diagnostic only.
+  * **First reason.** A single sequential tail split gives the whole sample one regime mix. Stage 2's tail held `37` Dec 01 + `89` Dec 02 + `16` Dec 07 + `24` Dec 08 windows and no calm day, so every config inherited the same stress days.
+  * **Second reason.** Repeated random splits report a distribution, not one path. The gate reads the median. The lower decile is stored as `OOSP10Num` and is reported, not gated.
+  * **Limit.** Random splitting is not a clean holdout for serially dependent data ([López de Prado](https://www.ml4trading.io/docs/diagnostic/user-guide/cross-validation)). Five-minute windows here do not overlap and the strategy carries no cross-window position, so a shuffled split measures typical performance. It does not create new evidence. Only Stage 6 fresh captures do that.
+  * **Drawdown stays chronological.** Shuffling the equity path would erase the drawdown, so `MaxDD` always uses the real window order.
 
 ---
 
@@ -150,7 +152,7 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
 1. **Zero-Edge & Conservative Queue Baseline:**
    * Under `-QueueDecay conservative`, `Net PnL` at the `0%` maker rebate floor must strictly exceed `$0`. The `3%` Tier-1 rebate estimate is a memo reading, so it cannot turn a negative result positive. The `AlphaEdge` half of this filter is unmeasurable until Twin 1 is reinstated (§3.1).
 2. **Binary Expiry Drag, `V_max` & Drawdown Cap:**
-   * Maximum Drawdown across a session must stay below **25%** of allocated working capital.
+   * **G4 — maximum drawdown `<= 25%` of peak equity.** Build account equity from the allocated capital (bankroll when Kelly is on, else `V_max`) plus realized window PnL, in chronological order. Drawdown at each window is `(peak equity − equity) / peak equity × 100`. `MaxDD` is the largest value. A fall from `$1,500` to `$1,000` reads as `33%`. The old code divided the peak-to-trough dollar dip by one window's capital, so a `$30` dip after `$250` of gains read as `60%` and the gate was unreachable (median `71%`, max `159%`). Fixed 2026-12-10; see [survival-gate-audit.md](survival-gate-audit.md).
    * Unhedged notional and final-minute risk must stay strictly within `V_max` (`max_notional_per_leg_micro`) and `LifecycleConfig` bounds enforced by `crates/risk-lifecycle/src/station7_risk.rs`, `lifecycle.rs`, and `breakers.rs`.
    * **G5a — unhedged expiry drag `<= 30%`:** net unhedged settlement losses must erase at most **30%** of gross positive pair-merge gains (`Drag = unhedged settlement loss / positive merge gains`). This is the rule the boundary sweep actually applied: Config `#1/9` is ineligible at `33.1%` and `#2/9` at `36.0%` ([boundary-sweep-selection-report.md](boundary-sweep-selection-report.md) §3.4).
    * **G5b — tail drag `<= 50%` (separate rule):** once negative merge losses are added to the settlement loss (`TailDrag`), at most **50%** of gross positive pair-merge gains may be erased. This is what disqualifies `#4/9` (`50.04%`) and `#5/9` (`51.0%`). `TailDrag` must be measured: an unknown value reports `G5 = N/A` and can never read as `PASS`.

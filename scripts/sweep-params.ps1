@@ -920,6 +920,75 @@ function Update-SweepLedger {
     return $ledgerObj
 }
 
+# Seeded random 70/30 split. The chronological tail split gives the whole sample one
+# arbitrary regime mix, so every config inherits the same stress days. A fixed-seed
+# shuffle gives each window an equal chance of being held out, and repeats report the
+# typical out-of-sample result plus its lower decile instead of one path.
+# See docs/survival-gate-audit.md and docs/strategy-verification-spec.md §2.2.
+$script:OosSplitSeed = 20261210
+$script:OosSplitRepeats = 200
+
+function Get-NearestRankValue {
+    param([double[]]$SortedValues, [double]$Pct)
+    if ($null -eq $SortedValues -or $SortedValues.Count -eq 0) { return [double]::NaN }
+    $rank = [int][Math]::Ceiling(($Pct / 100.0) * $SortedValues.Count)
+    if ($rank -lt 1) { $rank = 1 }
+    if ($rank -gt $SortedValues.Count) { $rank = $SortedValues.Count }
+    return $SortedValues[$rank - 1]
+}
+
+function Get-RandomSplitSummary {
+    param(
+        [double[]]$Nets,
+        [int]$OosCount,
+        [int]$Seed = 0,
+        [int]$Repeats = 0
+    )
+    $out = @{ IS = [double]::NaN; OOS = [double]::NaN; Retain = [double]::NaN; OOSP10 = [double]::NaN; OOSFirst = [double]::NaN }
+    if ($null -eq $Nets) { return $out }
+    $n = $Nets.Count
+    if ($Seed -le 0) { $Seed = $script:OosSplitSeed }
+    if ($Repeats -le 0) { $Repeats = $script:OosSplitRepeats }
+    if ($n -lt 2 -or $OosCount -le 0 -or $OosCount -ge $n) { return $out }
+    $total = 0.0
+    foreach ($v in $Nets) { $total += $v }
+    $isCount = $n - $OosCount
+    $idx = New-Object 'int[]' $n
+    $oosSums = New-Object 'double[]' $Repeats
+    $rets = New-Object 'double[]' $Repeats
+    # Park-Miller LCG: deterministic on every .NET version, unlike the seeded System.Random.
+    $state = [int64]($Seed % 2147483647)
+    if ($state -le 0) { $state += 2147483646 }
+    for ($r = 0; $r -lt $Repeats; $r++) {
+        for ($i = 0; $i -lt $n; $i++) { $idx[$i] = $i }
+        $sum = 0.0
+        for ($j = 0; $j -lt $OosCount; $j++) {
+            $state = (48271L * $state) % 2147483647L
+            $k = $j + [int]($state % ($n - $j))
+            $tmp = $idx[$j]; $idx[$j] = $idx[$k]; $idx[$k] = $tmp
+            $sum += $Nets[$idx[$j]]
+        }
+        $oosSums[$r] = $sum
+        if ($r -eq 0) { $out.OOSFirst = $sum }
+        $oosMean = $sum / $OosCount
+        $isMean = ($total - $sum) / $isCount
+        if ($isMean -gt 1e-9) { $rets[$r] = ($oosMean / $isMean) * 100.0 }
+        elseif ($oosMean -gt 1e-9) { $rets[$r] = [double]::PositiveInfinity }
+        else { $rets[$r] = 0.0 }
+    }
+    $sortedOos = New-Object 'double[]' $Repeats
+    [Array]::Copy($oosSums, $sortedOos, $Repeats)
+    [Array]::Sort($sortedOos)
+    $sortedRet = New-Object 'double[]' $Repeats
+    [Array]::Copy($rets, $sortedRet, $Repeats)
+    [Array]::Sort($sortedRet)
+    $out.OOS = Get-NearestRankValue -SortedValues $sortedOos -Pct 50.0
+    $out.OOSP10 = Get-NearestRankValue -SortedValues $sortedOos -Pct 10.0
+    $out.Retain = Get-NearestRankValue -SortedValues $sortedRet -Pct 50.0
+    $out.IS = $total - $out.OOS
+    return $out
+}
+
 function Get-SurvivalInputs {
     param(
         $CapRuns,
@@ -935,9 +1004,11 @@ function Get-SurvivalInputs {
         [double]$AllocatedCapital = [double]::NaN,
         [double]$SumMergeNet = [double]::NaN,
         [double]$SumMergePos = [double]::NaN,
-        [double]$SumMergeNegLoss = [double]::NaN
+        [double]$SumMergeNegLoss = [double]::NaN,
+        [int]$SplitSeed = 0,
+        [int]$SplitRepeats = 0
     )
-    $out = @{ IS = [double]::NaN; OOS = [double]::NaN; Retain = [double]::NaN; MaxDD = [double]::NaN; Drag = 0.0; TailDrag = [double]::NaN; ISWin = 0; OOSWin = 0 }
+    $out = @{ IS = [double]::NaN; OOS = [double]::NaN; Retain = [double]::NaN; MaxDD = [double]::NaN; Drag = 0.0; TailDrag = [double]::NaN; ISWin = 0; OOSWin = 0; OOSP10 = [double]::NaN; ChronOOS = [double]::NaN }
     $ddDenom = if (-not [double]::IsNaN($AllocatedCapital) -and $AllocatedCapital -gt 0.0) {
         [Math]::Max($AllocatedCapital, 1.0)
     } else {
@@ -954,20 +1025,26 @@ function Get-SurvivalInputs {
         if ($WindowNets.Count -ge 4) {
             $isTarget = [int][Math]::Floor($WindowNets.Count * 0.7)
             $oosWin = $WindowNets.Count - $isTarget
-            $isAcc = 0.0; $oosAcc = 0.0
-            for ($wi = 0; $wi -lt $WindowNets.Count; $wi++) {
-                if ($wi -lt $isTarget) { $isAcc += $WindowNets[$wi] } else { $oosAcc += $WindowNets[$wi] }
-            }
-            $out.IS = $isAcc; $out.OOS = $oosAcc; $out.ISWin = $isTarget; $out.OOSWin = $oosWin
-            $isAvg = $isAcc / $isTarget
-            $oosAvg = $oosAcc / $oosWin
-            if ($isAvg -gt 1e-9) { $out.Retain = ($oosAvg / $isAvg) * 100.0 }
-            elseif ($oosAvg -gt 1e-9) { $out.Retain = [double]::PositiveInfinity }
+            $chronOos = 0.0
+            for ($wi = $isTarget; $wi -lt $WindowNets.Count; $wi++) { $chronOos += $WindowNets[$wi] }
+            $split = Get-RandomSplitSummary -Nets $WindowNets -OosCount $oosWin -Seed $SplitSeed -Repeats $SplitRepeats
+            $out.IS = $split.IS; $out.OOS = $split.OOS; $out.Retain = $split.Retain
+            $out.OOSP10 = $split.OOSP10; $out.ChronOOS = $chronOos
+            $out.ISWin = $isTarget; $out.OOSWin = $oosWin
         }
-        # Drawdown on the actual per-window equity curve divided by allocated working capital.
-        $peak = 0.0; $wDD = 0.0; $wEq = 0.0
-        foreach ($wn in $WindowNets) { $wEq += $wn; if ($wEq -gt $peak) { $peak = $wEq }; $wDD = [Math]::Max($wDD, $peak - $wEq) }
-        $out.MaxDD = ($wDD / $ddDenom) * 100.0
+        # Max drawdown: largest peak-to-trough fall of account equity, in percent of the
+        # equity at that peak (IBKR VAMI / standard MDD). Equity starts at allocated capital.
+        # The equity path stays chronological: shuffling it would erase the drawdown.
+        $equity = $ddDenom; $peakEq = $ddDenom; $maxDDPct = 0.0
+        foreach ($wn in $WindowNets) {
+            $equity += $wn
+            if ($equity -gt $peakEq) { $peakEq = $equity }
+            if ($peakEq -gt 1e-9) {
+                $ddPct = (($peakEq - $equity) / $peakEq) * 100.0
+                if ($ddPct -gt $maxDDPct) { $maxDDPct = $ddPct }
+            }
+        }
+        $out.MaxDD = [Math]::Min(100.0, $maxDDPct)
     }
     elseif ($IsMultiCapture -and $CaptureCount -ge 2 -and $TotalWindows -ge 4) {
         $isTarget = [int][Math]::Floor($TotalWindows * 0.7)
@@ -985,6 +1062,7 @@ function Get-SurvivalInputs {
             $cumW += $w
         }
         $out.IS = $isAcc; $out.OOS = $oosAcc; $out.ISWin = $isTarget; $out.OOSWin = $oosWin
+        $out.ChronOOS = $oosAcc
         $isAvg = $isAcc / $isTarget
         $oosAvg = $oosAcc / $oosWin
         if ($isAvg -gt 1e-9) { $out.Retain = ($oosAvg / $isAvg) * 100.0 }
@@ -992,9 +1070,16 @@ function Get-SurvivalInputs {
     }
     # Capture-level fallback only: keeps MaxDD at n/a on a single capture with no window nets.
     if ($CapRuns.Count -ge 2 -and [double]::IsNaN($out.MaxDD)) {
-        $peak = 0.0; $maxDD = 0.0; $eq = 0.0
-        foreach ($c in $CapRuns) { $eq += [double]$c.$FallbackProp; if ($eq -gt $peak) { $peak = $eq }; $maxDD = [Math]::Max($maxDD, $peak - $eq) }
-        $out.MaxDD = ($maxDD / $ddDenom) * 100.0
+        $eq = $ddDenom; $peakEq = $ddDenom; $maxDDPct = 0.0
+        foreach ($c in $CapRuns) {
+            $eq += [double]$c.$FallbackProp
+            if ($eq -gt $peakEq) { $peakEq = $eq }
+            if ($peakEq -gt 1e-9) {
+                $ddPct = (($peakEq - $eq) / $peakEq) * 100.0
+                if ($ddPct -gt $maxDDPct) { $maxDDPct = $ddPct }
+            }
+        }
+        $out.MaxDD = [Math]::Min(100.0, $maxDDPct)
     }
     $settleLoss = [Math]::Max(0.0, -($SumSettle + [Math]::Min($SumUnreal, 0.0)))
     $dragDenom = if (-not [double]::IsNaN($SumMergePos)) {
@@ -2000,6 +2085,8 @@ function Complete-ConfigRunAggregation {
         OOSNum         = $oosNet
         RetainNum      = $retainPct
         MaxDDNum       = $maxDDPct
+        OOSP10Num      = $surv0.OOSP10
+        ChronOOSNum    = $surv0.ChronOOS
         DragNum        = $dragPct
         TailDragNum    = $tailDragPct
         NbrNum         = [double]::NaN
@@ -2014,6 +2101,8 @@ function Complete-ConfigRunAggregation {
         OOSNum3        = $surv3.OOS
         RetainNum3     = $surv3.Retain
         MaxDDNum3      = $surv3.MaxDD
+        OOSP10Num3     = $surv3.OOSP10
+        ChronOOSNum3   = $surv3.ChronOOS
         NbrNum3        = [double]::NaN
         G1_3           = "N/A"
         G2_3           = "N/A"
@@ -3540,9 +3629,11 @@ try {
     }
     $plainSummary.Add((Format-TableDashLine -Columns $metricCols -Colorize $false))
     $plainSummary.Add("  Win = windows won / windows with results at 0% floor; n/a = no window results")
+    $plainSummary.Add("  Split = seeded random 70/30 over window order; Out Sample is the median of repeated shuffles, not the last 30% of the file. Max Drawdown is peak-to-trough on the chronological equity curve.")
     $plainSummary.Add("")
     $plainSummary.Add("  STRATEGY VERIFICATION - G1-G6 SURVIVAL GATES (Dual 0% Floor vs. 3% Tier-1)")
     $plainSummary.Add("  G1 In Sample>0 | G2 Out Sample>0 | G3 Retention>=50% | G4 Max Drawdown<=25% | G5 Drag<=30%/50% | G6 Neighbors>=60% | QueueDecay=$QueueDecay (promotion requires conservative)")
+    $plainSummary.Add(("  Split: seeded random 70/30 over window order (seed {0}, {1} repeats) | In/Out Sample = median repeat | Max Drawdown = peak-to-trough of chronological equity, percent of peak equity (see docs/survival-gate-audit.md)" -f $script:OosSplitSeed, $script:OosSplitRepeats))
     $plainSummary.Add("  Filter 4 (minimum sample size): a config needs >= $($script:MinValidationWindows) completed windows across the sample; below that its Verdict reads UNDERPOWERED and is neither a pass nor a failure. Fill count is a diagnostic, not a gate.")
     if (-not $isMultiCapture) {
         $plainSummary.Add("  NOTE: single-capture run - In Sample / Out Sample + Max Drawdown report N/A. Re-run with -AllCaptures (or multi -InputPath) for full walk-forward verdicts.")

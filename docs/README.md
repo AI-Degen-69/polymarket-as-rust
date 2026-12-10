@@ -8,6 +8,7 @@ Parentage lives in [arm-lineage.md](arm-lineage.md). Read it before you compare 
 ## Specification & verification
 
 - [strategy-verification-spec.md](strategy-verification-spec.md) — the verification standard: sweep matrix, 70/30 in-sample / out-of-sample split, survival gates G1–G6, and the 400-window validation bar.
+- [survival-gate-audit.md](survival-gate-audit.md) — audit of the six survival gates against the 49 Stage 2 configs: which gates are sound, which are defective, the peak-equity drawdown fix, and the seeded random 70/30 split.
 
 ## Pre-registrations & experiments
 
