@@ -1015,7 +1015,9 @@ function Get-SurvivalInputs {
         [int]$SplitSeed = 0,
         [int]$SplitRepeats = 0
     )
-    $out = @{ IS = [double]::NaN; OOS = [double]::NaN; Retain = [double]::NaN; MaxDD = [double]::NaN; Drag = 0.0; TailDrag = [double]::NaN; ISWin = 0; OOSWin = 0; OOSP10 = [double]::NaN; ChronOOS = [double]::NaN; ChronIS = [double]::NaN; ChronRetain = [double]::NaN }
+    # SplitMethod names the split actually used: random-median when the window series is complete,
+    # chronological when only capture-level totals exist. The summary prints it per row.
+    $out = @{ IS = [double]::NaN; OOS = [double]::NaN; Retain = [double]::NaN; MaxDD = [double]::NaN; Drag = 0.0; TailDrag = [double]::NaN; ISWin = 0; OOSWin = 0; OOSP10 = [double]::NaN; ChronOOS = [double]::NaN; ChronIS = [double]::NaN; ChronRetain = [double]::NaN; SplitMethod = "none" }
     $ddDenom = if (-not [double]::IsNaN($AllocatedCapital) -and $AllocatedCapital -gt 0.0) {
         [Math]::Max($AllocatedCapital, 1.0)
     } else {
@@ -1047,6 +1049,7 @@ function Get-SurvivalInputs {
                 elseif ($chronOosMean -gt 1e-9) { [double]::PositiveInfinity }
                 else { 0.0 }
             $out.ISWin = $isTarget; $out.OOSWin = $oosWin
+            $out.SplitMethod = "random-median"
         }
         # Max drawdown: largest peak-to-trough fall of account equity, in percent of the
         # equity at that peak (IBKR VAMI / standard MDD). Equity starts at allocated capital.
@@ -1084,7 +1087,10 @@ function Get-SurvivalInputs {
         if ($isAvg -gt 1e-9) { $out.Retain = ($oosAvg / $isAvg) * 100.0 }
         elseif ($oosAvg -gt 1e-9) { $out.Retain = [double]::PositiveInfinity }
         # Prorated fallback is already per window, so it serves G3 unchanged.
+        # The split here is the chronological one, not a shuffle: label it so the summary cannot
+        # call this row a median of repeated shuffles.
         $out.ChronRetain = $out.Retain; $out.ChronIS = $isAcc
+        $out.SplitMethod = "chronological"
     }
     # Capture-level fallback only: keeps MaxDD at n/a on a single capture with no window nets.
     if ($CapRuns.Count -ge 2 -and [double]::IsNaN($out.MaxDD)) {
@@ -2114,6 +2120,7 @@ function Complete-ConfigRunAggregation {
         ChronOOSNum    = $surv0.ChronOOS
         ChronISNum     = $surv0.ChronIS
         ChronRetainNum = $surv0.ChronRetain
+        SplitMethod    = $surv0.SplitMethod
         DragNum        = $dragPct
         TailDragNum    = $tailDragPct
         NbrNum         = [double]::NaN
@@ -3658,7 +3665,7 @@ try {
     }
     $plainSummary.Add((Format-TableDashLine -Columns $metricCols -Colorize $false))
     $plainSummary.Add("  Win = windows won / windows with results at 0% floor; n/a = no window results")
-    $plainSummary.Add("  Split = seeded random 70/30 over window order; Out Sample is the median of repeated shuffles, not the last 30% of the file. Max Drawdown is peak-to-trough on the chronological equity curve.")
+    $plainSummary.Add("  Split = seeded random 70/30 over window order; Out Sample is the median of repeated shuffles, not the last 30% of the file. Max Drawdown is peak-to-trough on the chronological equity curve. The Method column of SPLIT DIAGNOSTICS names the split each row used: random-median, or chronological when only capture totals existed.")
     $plainSummary.Add("  Retain C/R = chronological tail retention, per window (G3) / random-split median retention (diagnostic). G2 uses the random median. Two splits answer two questions: stability vs decay over time.")
     $plainSummary.Add("")
     $plainSummary.Add("  STRATEGY VERIFICATION - G1-G6 SURVIVAL GATES (Dual 0% Floor vs. 3% Tier-1)")
@@ -3702,8 +3709,8 @@ try {
     $plainSummary.Add("")
     $plainSummary.Add("  SPLIT DIAGNOSTICS - G2 random-median and G3 chronological-tail inputs, per config and tier")
     $diagCell = { param($v, $w) if ($null -eq $v -or [double]::IsNaN([double]$v) -or [double]::IsInfinity([double]$v)) { 'n/a'.PadLeft($w) } else { (Format-GateMoneyText -Value ([double]$v) -Culture $inv).PadLeft($w) } }
-    $diagWidths = @(4, 5, 8, 8, 13, 13, 13)
-    $diagHeaderCells = @("Rank", "Tier", "IS-Win", "OOS-Win", "OOS p10", "ChronOOS", "ChronIS")
+    $diagWidths = @(4, 5, 8, 8, 13, 13, 13, 14)
+    $diagHeaderCells = @("Rank", "Tier", "IS-Win", "OOS-Win", "OOS p10", "ChronOOS", "ChronIS", "Method")
     $diagHeaderLine = for ($ci = 0; $ci -lt $diagWidths.Count; $ci++) { $diagHeaderCells[$ci].PadLeft($diagWidths[$ci]) }
     $plainSummary.Add(("  " + ($diagHeaderLine -join " ")))
     $plainSummary.Add(("  " + (($diagWidths | ForEach-Object { '-' * $_ }) -join " ")))
@@ -3717,7 +3724,8 @@ try {
         )) {
             $plainSummary.Add(("  " + ((
                 ($ri + 1).ToString($inv).PadLeft(4), $diagTier.Tag.PadLeft(5), $isWinText.PadLeft(8), $oosWinText.PadLeft(8),
-                (& $diagCell $diagTier.P10 13), (& $diagCell $diagTier.COOS 13), (& $diagCell $diagTier.CIS 13)) -join " "))) 
+                (& $diagCell $diagTier.P10 13), (& $diagCell $diagTier.COOS 13), (& $diagCell $diagTier.CIS 13),
+                $(if ($r.SplitMethod -eq "none") { "n/a" } else { [string]$r.SplitMethod }).PadLeft(14)) -join " "))) 
         }
     }
     # Write the leaderboard before printing, so an interrupted console dump still leaves the ranked artifact.
@@ -3786,6 +3794,7 @@ try {
     $splitDiagRecords = @(foreach ($r in $sorted) {
         [ordered]@{
             config_id          = [string]$r.ConfigId
+            split_method       = [string]$r.SplitMethod
             # 0 windows means no split was computed, which the summary prints as n/a. Store null, not 0.
             is_windows         = if ($r.ISWindows -gt 0) { [int]$r.ISWindows } else { $null }
             oos_windows        = if ($r.OOSWindows -gt 0) { [int]$r.OOSWindows } else { $null }

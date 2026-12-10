@@ -178,6 +178,20 @@ try {
     Assert-True ([Math]::Abs($survChron.ChronIS - 21.0) -lt 1e-9) "chronological split keeps the last 30% of the window order as OOS"
     Assert-True ([Math]::Abs($survChron.ChronRetain - 33.33333333) -lt 1e-6) "G3 retention normalizes per window so the 166/387 count gap does not penalize OOS"
 
+    # --- Split method label (G2/G3 inputs) --------------------------------
+    Assert-True ($survChron.SplitMethod -eq "random-median") 'a complete window series is labelled random-median'
+    $survFallback = Get-SurvivalInputs -CapRuns @(
+        [pscustomobject]@{ Windows = 5; NetPlusRebNum = 10.0 },
+        [pscustomobject]@{ Windows = 5; NetPlusRebNum = -2.0 }
+    ) -TotalWindows 10 -IsMultiCapture $true -CaptureCount 2 `
+        -SumVolIn 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @()
+    # No window series: the split falls back to the capture order, so the label must say so.
+    Assert-True ($survFallback.SplitMethod -eq "chronological") 'capture-level fallback is labelled chronological, not a random median'
+    Assert-True ([Math]::Abs($survFallback.IS - 9.2) -lt 1e-9 -and [Math]::Abs($survFallback.OOS + 1.2) -lt 1e-9) 'the fallback splits prorated capture totals along the chronological order'
+    $survNoSplit = Get-SurvivalInputs -CapRuns @() -TotalWindows 3 -IsMultiCapture $false -CaptureCount 1 `
+        -SumVolIn 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(1.0, 1.0, 1.0)
+    Assert-True ($survNoSplit.SplitMethod -eq "none") 'a series too short to split reports no method'
+
     # --- G4 AllocatedCapital & G5 MergePos / TailDrag ----------------------
     $survG45 = Get-SurvivalInputs -CapRuns @() -TotalWindows 4 -IsMultiCapture $true -CaptureCount 2 `
         -SumVolIn 1000.0 -AllocatedCapital 50.0 -SumGross 55.0 -SumSettle -23.62 -SumUnreal 0.0 `
