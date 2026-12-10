@@ -13,3 +13,6 @@ __pycache__/
 tournament/stage-1/dashboard/data.json
 tournament/stage-1/dashboard/drawdown.json
 tournament/stage-2/dashboard/data.json
+
+# Local git worktrees (agents and parallel checkouts)
+.worktrees/
