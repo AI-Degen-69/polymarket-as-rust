@@ -184,7 +184,7 @@ pub struct RiskConfig {
     pub cap_tier1_reducing_to_delta: bool,
     /// Optional dynamic per-quote risk budget (`alpha_slice * V_max_t`) for Kelly-calibrated sizing.
     pub dynamic_slice_notional_micro: Option<MicroUsdc>,
-    /// When `true`, Kelly drawdown or zero-edge cutoff halts fresh quoting while allowing unwinds.
+    /// When `true`, the Kelly drawdown halt blocks fresh quoting while allowing unwinds.
     pub kelly_halted: bool,
 }
 
