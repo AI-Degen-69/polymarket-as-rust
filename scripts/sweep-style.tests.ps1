@@ -170,6 +170,14 @@ try {
     Assert-True ([Math]::Abs($survEven.OOS - 6.0) -lt 1e-9 -and [Math]::Abs($survEven.IS - 14.0) -lt 1e-9) "equal window nets split 6 OOS / 14 IS"
     Assert-True ([Math]::Abs($survEven.Retain - 100.0) -lt 1e-9) "equal window nets read 100% retention"
 
+    # --- G3 chronological per-window retention ----------------------------
+    $survChron = Get-SurvivalInputs -CapRuns @() -TotalWindows 10 -IsMultiCapture $true -CaptureCount 2 `
+        -SumVolIn 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 1.0, 1.0, 1.0)
+    # By index the last 3 windows are OOS: OOS sum 3.0, IS sum 21.0.
+    # Per window: (3/3) / (21/7) = 33.33%, not the raw 3/21 = 14.3%.
+    Assert-True ([Math]::Abs($survChron.ChronIS - 21.0) -lt 1e-9) "chronological split keeps the last 30% of the window order as OOS"
+    Assert-True ([Math]::Abs($survChron.ChronRetain - 33.33333333) -lt 1e-6) "G3 retention normalizes per window so the 166/387 count gap does not penalize OOS"
+
     # --- G4 AllocatedCapital & G5 MergePos / TailDrag ----------------------
     $survG45 = Get-SurvivalInputs -CapRuns @() -TotalWindows 4 -IsMultiCapture $true -CaptureCount 2 `
         -SumVolIn 1000.0 -AllocatedCapital 50.0 -SumGross 55.0 -SumSettle -23.62 -SumUnreal 0.0 `
@@ -194,6 +202,14 @@ try {
     Assert-True ($evalUnknownTail.G5 -eq "N/A" -and $evalUnknownTail.Verdict -eq "N/A") "Unknown TailDrag reports G5 N/A and is ineligible for APPROVED"
     $evalZeroTail = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 19.4 -DragVal 12.1 -NbrVal 100.0 -TailDragVal 0.0
     Assert-True ($evalZeroTail.G5 -eq "PASS" -and $evalZeroTail.Verdict -eq "APPROVED") "Measured zero TailDrag still passes G5"
+    $evalG4Gated = Evaluate-SurvivalGateRow -ISVal -1.0 -OOSVal 5.0 -RetainVal 90.0 -MaxDDVal 1.0 -DragVal 12.1 -NbrVal 100.0 -TailDragVal 0.0
+    Assert-True ($evalG4Gated.G4 -eq "GATED" -and $evalG4Gated.Verdict -eq "FAIL(G1)") "G4 cannot read PASS when G1 fails, so no config passes on drawdown alone"
+    $script:G5GateReportOnly = $true
+    $evalG5Report = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 20.9 -DragVal 34.0 -NbrVal 100.0 -TailDragVal 65.0
+    Assert-True ($evalG5Report.G5 -eq "REPORT" -and $evalG5Report.Verdict -eq "APPROVED") "G5 report-only shows REPORT and does not block an otherwise passing verdict"
+    $script:G5GateReportOnly = $false
+    $evalG5Enforced = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 20.9 -DragVal 34.0 -NbrVal 100.0 -TailDragVal 65.0
+    Assert-True ($evalG5Enforced.G5 -eq "FAIL" -and $evalG5Enforced.Verdict -eq "FAIL(G5)") "G5 still fails by default when report-only is off"
 
     # --- Filter 4: minimum sample size (UNDERPOWERED verdict, windows only) ---
     $evalUnder = Evaluate-SurvivalGateRow -ISVal 31.68 -OOSVal 1.61 -RetainVal 11.66 -MaxDDVal 24.49 -DragVal 39.11 -NbrVal 100.0 -TailDragVal 63.08 -TotalWindows 241

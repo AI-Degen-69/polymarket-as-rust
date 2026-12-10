@@ -49,6 +49,8 @@ param(
 
     [switch]$DeferOrderGates,
 
+    [switch]$G5ReportOnly,
+
     [string[]]$Gammas = @(),
 
     [string[]]$VarianceSpreads = @(),
@@ -144,6 +146,11 @@ try {
 }
 
 # ---------------------------------------------------------------------------
+# G5 runs enforced unless -G5ReportOnly is set (Stage 2 amendment 2026-12-10). The default is set
+# here, not at the switch, so the extracted helper block (tests, parallel workers) also defines it
+# under StrictMode. -and short-circuits, so a host without the switch reads $false.
+$script:G5GateReportOnly = ($null -ne (Get-Variable -Name 'G5ReportOnly' -ValueOnly -ErrorAction SilentlyContinue)) -and [bool]$G5ReportOnly
+
 # Phase 1: Width-Safe ANSI Styling, Bottom-Right Status HUD & Formatting Helpers
 # ---------------------------------------------------------------------------
 $UseAnsi = ($null -eq $env:NO_COLOR) -and -not [Console]::IsOutputRedirected
@@ -1008,7 +1015,7 @@ function Get-SurvivalInputs {
         [int]$SplitSeed = 0,
         [int]$SplitRepeats = 0
     )
-    $out = @{ IS = [double]::NaN; OOS = [double]::NaN; Retain = [double]::NaN; MaxDD = [double]::NaN; Drag = 0.0; TailDrag = [double]::NaN; ISWin = 0; OOSWin = 0; OOSP10 = [double]::NaN; ChronOOS = [double]::NaN }
+    $out = @{ IS = [double]::NaN; OOS = [double]::NaN; Retain = [double]::NaN; MaxDD = [double]::NaN; Drag = 0.0; TailDrag = [double]::NaN; ISWin = 0; OOSWin = 0; OOSP10 = [double]::NaN; ChronOOS = [double]::NaN; ChronIS = [double]::NaN; ChronRetain = [double]::NaN }
     $ddDenom = if (-not [double]::IsNaN($AllocatedCapital) -and $AllocatedCapital -gt 0.0) {
         [Math]::Max($AllocatedCapital, 1.0)
     } else {
@@ -1025,11 +1032,20 @@ function Get-SurvivalInputs {
         if ($WindowNets.Count -ge 4) {
             $isTarget = [int][Math]::Floor($WindowNets.Count * 0.7)
             $oosWin = $WindowNets.Count - $isTarget
+            $total = 0.0; foreach ($wn in $WindowNets) { $total += $wn }
             $chronOos = 0.0
             for ($wi = $isTarget; $wi -lt $WindowNets.Count; $wi++) { $chronOos += $WindowNets[$wi] }
             $split = Get-RandomSplitSummary -Nets $WindowNets -OosCount $oosWin -Seed $SplitSeed -Repeats $SplitRepeats
             $out.IS = $split.IS; $out.OOS = $split.OOS; $out.Retain = $split.Retain
             $out.OOSP10 = $split.OOSP10; $out.ChronOOS = $chronOos
+            # G3 reads the chronological tail split, normalized per window: the OOS/IS window
+            # counts differ (166 vs 387), so a raw ratio would demand extra edge per window.
+            $out.ChronIS = $total - $chronOos
+            $chronIsMean = $out.ChronIS / $isTarget
+            $chronOosMean = $chronOos / $oosWin
+            $out.ChronRetain = if ($chronIsMean -gt 1e-9) { ($chronOosMean / $chronIsMean) * 100.0 }
+                elseif ($chronOosMean -gt 1e-9) { [double]::PositiveInfinity }
+                else { 0.0 }
             $out.ISWin = $isTarget; $out.OOSWin = $oosWin
         }
         # Max drawdown: largest peak-to-trough fall of account equity, in percent of the
@@ -1067,6 +1083,8 @@ function Get-SurvivalInputs {
         $oosAvg = $oosAcc / $oosWin
         if ($isAvg -gt 1e-9) { $out.Retain = ($oosAvg / $isAvg) * 100.0 }
         elseif ($oosAvg -gt 1e-9) { $out.Retain = [double]::PositiveInfinity }
+        # Prorated fallback is already per window, so it serves G3 unchanged.
+        $out.ChronRetain = $out.Retain; $out.ChronIS = $isAcc
     }
     # Capture-level fallback only: keeps MaxDD at n/a on a single capture with no window nets.
     if ($CapRuns.Count -ge 2 -and [double]::IsNaN($out.MaxDD)) {
@@ -1123,11 +1141,13 @@ function Evaluate-SurvivalGateRow {
         [bool]$DeferOrderGates = $false,
         [string]$DeferredVerdict = "SCREENING"
     )
-    $g5ExpiryOk = (-not [double]::IsNaN($DragVal)) -and ($DragVal -le 30.0)
-    $g5TailOk = (-not [double]::IsNaN($TailDragVal)) -and ($TailDragVal -le 50.0)
     # Unknown tail drag (legacy/asymmetric summaries) cannot verify G5 and must not read as PASS.
+    # Report-only mode (Stage 2 amendment 2026-12-10) keeps the measured value and the caps
+    # visible but never blocks the verdict.
     $g5 = if ([double]::IsNaN($DragVal) -or [double]::IsNaN($TailDragVal)) { "N/A" }
-        elseif ($g5ExpiryOk -and $g5TailOk) { "PASS" } else { "FAIL" }
+        elseif ($script:G5GateReportOnly) { "REPORT" }
+        elseif ($DragVal -le 30.0 -and $TailDragVal -le 50.0) { "PASS" }
+        else { "FAIL" }
     $g6 = if ([double]::IsNaN($NbrVal)) { "N/A" } elseif ($NbrVal -ge 60.0) { "PASS" } else { "FAIL" }
 
     if ($DeferOrderGates) {
@@ -1137,7 +1157,9 @@ function Evaluate-SurvivalGateRow {
     $g1 = if ([double]::IsNaN($ISVal)) { "N/A" } elseif ($ISVal -gt 0.0) { "PASS" } else { "FAIL" }
     $g2 = if ([double]::IsNaN($OOSVal)) { "N/A" } elseif ($OOSVal -gt 0.0) { "PASS" } else { "FAIL" }
     $g3 = if ([double]::IsNaN($RetainVal) -or [double]::IsInfinity($RetainVal)) { "N/A" } elseif ($RetainVal -ge 50.0) { "PASS" } else { "FAIL" }
-    $g4 = if ([double]::IsNaN($MaxDDVal)) { "N/A" } elseif ($MaxDDVal -le 25.0) { "PASS" } else { "FAIL" }
+    # G4 is conditional on G1. A config that earns nothing has a near-zero drawdown, so a G4
+    # reading alone is not a risk pass. G1 runs first; when it is not PASS, G4 reads GATED.
+    $g4 = if ($g1 -ne "PASS") { "GATED" } elseif ([double]::IsNaN($MaxDDVal)) { "N/A" } elseif ($MaxDDVal -le 25.0) { "PASS" } else { "FAIL" }
     $failGate = ""
     foreach ($kv in @(@("G1", $g1), @("G2", $g2), @("G3", $g3), @("G4", $g4), @("G5", $g5), @("G6", $g6))) {
         if ($kv[1] -eq "FAIL") { $failGate = $kv[0]; break }
@@ -1237,14 +1259,17 @@ function Update-SurvivalVerdicts {
         $tailDrag0 = if ($null -ne $grow.PSObject.Properties["TailDragNum"]) { [double]$grow.TailDragNum } else { [double]::NaN }
         $winProp = $grow.PSObject.Properties["WindowsNum"]
         $totalWindows = if ($null -ne $winProp -and $null -ne $winProp.Value) { [double]$winProp.Value } else { [double]::NaN }
-        $eval0 = Evaluate-SurvivalGateRow -ISVal $grow.ISNum -OOSVal $grow.OOSNum -RetainVal $grow.RetainNum -MaxDDVal $grow.MaxDDNum -DragVal $grow.DragNum -NbrVal $grow.NbrNum -TailDragVal $tailDrag0 -TotalWindows $totalWindows -DeferOrderGates $DeferOrderGates -DeferredVerdict $DeferredVerdict
+        # G3 reads the chronological per-window retention; legacy callers that only carry RetainNum fall back to it.
+        $retainChron0 = if ($null -ne $grow.PSObject.Properties["ChronRetainNum"]) { $grow.ChronRetainNum } else { $grow.RetainNum }
+        $eval0 = Evaluate-SurvivalGateRow -ISVal $grow.ISNum -OOSVal $grow.OOSNum -RetainVal $retainChron0 -MaxDDVal $grow.MaxDDNum -DragVal $grow.DragNum -NbrVal $grow.NbrNum -TailDragVal $tailDrag0 -TotalWindows $totalWindows -DeferOrderGates $DeferOrderGates -DeferredVerdict $DeferredVerdict
         $grow.G1 = $eval0.G1; $grow.G2 = $eval0.G2; $grow.G3 = $eval0.G3
         $grow.G4 = $eval0.G4; $grow.G5 = $eval0.G5; $grow.G6 = $eval0.G6
         $grow.Verdict = $eval0.Verdict
 
         if ($null -ne $grow.PSObject.Properties["ISNum3"]) {
             $grow.NbrNum3 = if ($tot -gt 0) { ($prof3 / $tot) * 100.0 } else { [double]::NaN }
-            $eval3 = Evaluate-SurvivalGateRow -ISVal $grow.ISNum3 -OOSVal $grow.OOSNum3 -RetainVal $grow.RetainNum3 -MaxDDVal $grow.MaxDDNum3 -DragVal $grow.DragNum -NbrVal $grow.NbrNum3 -TailDragVal $tailDrag0 -TotalWindows $totalWindows -DeferOrderGates $DeferOrderGates -DeferredVerdict $DeferredVerdict
+            $retainChron3 = if ($null -ne $grow.PSObject.Properties["ChronRetainNum3"]) { $grow.ChronRetainNum3 } else { $grow.RetainNum3 }
+            $eval3 = Evaluate-SurvivalGateRow -ISVal $grow.ISNum3 -OOSVal $grow.OOSNum3 -RetainVal $retainChron3 -MaxDDVal $grow.MaxDDNum3 -DragVal $grow.DragNum -NbrVal $grow.NbrNum3 -TailDragVal $tailDrag0 -TotalWindows $totalWindows -DeferOrderGates $DeferOrderGates -DeferredVerdict $DeferredVerdict
             $grow.G1_3 = $eval3.G1; $grow.G2_3 = $eval3.G2; $grow.G3_3 = $eval3.G3
             $grow.G4_3 = $eval3.G4; $grow.G5_3 = $eval3.G5; $grow.G6_3 = $eval3.G6
             $grow.Verdict3 = $eval3.Verdict
@@ -2087,6 +2112,8 @@ function Complete-ConfigRunAggregation {
         MaxDDNum       = $maxDDPct
         OOSP10Num      = $surv0.OOSP10
         ChronOOSNum    = $surv0.ChronOOS
+        ChronISNum     = $surv0.ChronIS
+        ChronRetainNum = $surv0.ChronRetain
         DragNum        = $dragPct
         TailDragNum    = $tailDragPct
         NbrNum         = [double]::NaN
@@ -2103,6 +2130,8 @@ function Complete-ConfigRunAggregation {
         MaxDDNum3      = $surv3.MaxDD
         OOSP10Num3     = $surv3.OOSP10
         ChronOOSNum3   = $surv3.ChronOOS
+        ChronISNum3    = $surv3.ChronIS
+        ChronRetainNum3 = $surv3.ChronRetain
         NbrNum3        = [double]::NaN
         G1_3           = "N/A"
         G2_3           = "N/A"
@@ -3630,18 +3659,20 @@ try {
     $plainSummary.Add((Format-TableDashLine -Columns $metricCols -Colorize $false))
     $plainSummary.Add("  Win = windows won / windows with results at 0% floor; n/a = no window results")
     $plainSummary.Add("  Split = seeded random 70/30 over window order; Out Sample is the median of repeated shuffles, not the last 30% of the file. Max Drawdown is peak-to-trough on the chronological equity curve.")
+    $plainSummary.Add("  Retain C/R = chronological tail retention, per window (G3) / random-split median retention (diagnostic). G2 uses the random median. Two splits answer two questions: stability vs decay over time.")
     $plainSummary.Add("")
     $plainSummary.Add("  STRATEGY VERIFICATION - G1-G6 SURVIVAL GATES (Dual 0% Floor vs. 3% Tier-1)")
-    $plainSummary.Add("  G1 In Sample>0 | G2 Out Sample>0 | G3 Retention>=50% | G4 Max Drawdown<=25% | G5 Drag<=30%/50% | G6 Neighbors>=60% | QueueDecay=$QueueDecay (promotion requires conservative)")
-    $plainSummary.Add(("  Split: seeded random 70/30 over window order (seed {0}, {1} repeats) | In/Out Sample = median repeat | Max Drawdown = peak-to-trough of chronological equity, percent of peak equity (see docs/survival-gate-audit.md)" -f $script:OosSplitSeed, $script:OosSplitRepeats))
+    $g5ModeText = if ($script:G5GateReportOnly) { "REPORT-ONLY (Stage 2 amendment)" } else { "enforced" }
+    $plainSummary.Add("  G1 In Sample>0 | G2 Out Sample>0 | G3 Chron Retain>=50% (per window) | G4 Max Drawdown<=25% (needs G1) | G5 Drag<=30%/50% [$g5ModeText] | G6 Neighbors>=60% | QueueDecay=$QueueDecay (promotion requires conservative)")
+    $plainSummary.Add(("  Split: seeded random 70/30 over window order (seed {0}, {1} repeats) | In/Out Sample = median repeat | G3 retention = chronological tail, per window | Max Drawdown = peak-to-trough of chronological equity, percent of peak equity (see docs/survival-gate-audit.md)" -f $script:OosSplitSeed, $script:OosSplitRepeats))
     $plainSummary.Add("  Filter 4 (minimum sample size): a config needs >= $($script:MinValidationWindows) completed windows across the sample; below that its Verdict reads UNDERPOWERED and is neither a pass nor a failure. Fill count is a diagnostic, not a gate.")
     if (-not $isMultiCapture) {
         $plainSummary.Add("  NOTE: single-capture run - In Sample / Out Sample + Max Drawdown report N/A. Re-run with -AllCaptures (or multi -InputPath) for full walk-forward verdicts.")
     }
-    $vWidths = @(4, 5, 10, 10, 9, 12, 11, 9, 12)
+    $vWidths = @(4, 5, 10, 10, 13, 12, 11, 9, 12)
     $vFmtParts = for ($vi = 0; $vi -lt $vWidths.Count; $vi++) { "{$vi,$($vWidths[$vi])}" }
     $vFmt = $vFmtParts -join " "
-    $vHeaders = @("Rank", "Tier", "In Sample", "Out Sample", "Retention", "Max Drawdown", "Drag / Tail", "Neighbors", "Verdict")
+    $vHeaders = @("Rank", "Tier", "In Sample", "Out Sample", "Retain C/R", "Max Drawdown", "Drag / Tail", "Neighbors", "Verdict")
     $vDashes = @($vWidths | ForEach-Object { "-" * $_ })
     $plainSummary.Add(("  " + ($vFmt -f $vHeaders)))
     $plainSummary.Add(("  " + ($vFmt -f $vDashes)))
@@ -3649,12 +3680,12 @@ try {
         $r = $sorted[$ri]
         $dragPlainText = if ([double]::IsNaN([double]$r.TailDragNum)) { "{0:F0}%" -f [double]$r.DragNum } else { "{0:F0}%/{1:F0}%" -f [double]$r.DragNum, [double]$r.TailDragNum }
         foreach ($tierSpec in @(
-            @{ Tag = "0%"; IS = $r.ISNum;  OOS = $r.OOSNum;  Ret = $r.RetainNum;  DD = $r.MaxDDNum;  Nbr = $r.NbrNum;  G1 = $r.G1;   G2 = $r.G2;   G3 = $r.G3;   G4 = $r.G4;   Ver = $r.Verdict  },
-            @{ Tag = "3%"; IS = $r.ISNum3; OOS = $r.OOSNum3; Ret = $r.RetainNum3; DD = $r.MaxDDNum3; Nbr = $r.NbrNum3; G1 = $r.G1_3; G2 = $r.G2_3; G3 = $r.G3_3; G4 = $r.G4_3; Ver = $r.Verdict3 }
+            @{ Tag = "0%"; IS = $r.ISNum;  OOS = $r.OOSNum;  Ret = $r.ChronRetainNum;  RetR = $r.RetainNum;  DD = $r.MaxDDNum;  Nbr = $r.NbrNum;  G1 = $r.G1;   G2 = $r.G2;   G3 = $r.G3;   G4 = $r.G4;   Ver = $r.Verdict  },
+            @{ Tag = "3%"; IS = $r.ISNum3; OOS = $r.OOSNum3; Ret = $r.ChronRetainNum3; RetR = $r.RetainNum3; DD = $r.MaxDDNum3; Nbr = $r.NbrNum3; G1 = $r.G1_3; G2 = $r.G2_3; G3 = $r.G3_3; G4 = $r.G4_3; Ver = $r.Verdict3 }
         )) {
             $isS = if ($tierSpec.G1 -eq "DEFERRED") { 'deferred'.PadLeft(10) } elseif ([double]::IsNaN($tierSpec.IS)) { 'n/a'.PadLeft(10) } else { (Format-GateMoneyText -Value ([double]$tierSpec.IS) -Culture $inv).PadLeft(10) }
             $oosS = if ($tierSpec.G2 -eq "DEFERRED") { 'deferred'.PadLeft(10) } elseif ([double]::IsNaN($tierSpec.OOS)) { 'n/a'.PadLeft(10) } else { (Format-GateMoneyText -Value ([double]$tierSpec.OOS) -Culture $inv).PadLeft(10) }
-            $retS = if ($tierSpec.G3 -eq "DEFERRED") { 'deferred'.PadLeft(9) } elseif ([double]::IsNaN($tierSpec.Ret) -or [double]::IsInfinity($tierSpec.Ret)) { 'n/a'.PadLeft(9) } else { (("{0:F0}%" -f $tierSpec.Ret).PadLeft(9)) }
+            $retS = if ($tierSpec.G3 -eq "DEFERRED") { 'deferred'.PadLeft(13) } elseif ([double]::IsNaN($tierSpec.Ret) -or [double]::IsInfinity($tierSpec.Ret)) { 'n/a'.PadLeft(13) } else { (("{0:F0}%/{1:F0}%" -f $tierSpec.Ret, $tierSpec.RetR).PadLeft(13)) }
             $ddS = if ($tierSpec.G4 -eq "DEFERRED") { 'deferred'.PadLeft(12) } elseif ([double]::IsNaN($tierSpec.DD)) { 'n/a'.PadLeft(12) } else { (("{0:F0}%" -f $tierSpec.DD).PadLeft(12)) }
             $dragS = $dragPlainText.PadLeft(11)
             $nbrS = if ([double]::IsNaN($tierSpec.Nbr)) { 'n/a'.PadLeft(9) } else { (("{0:F0}%" -f $tierSpec.Nbr).PadLeft(9)) }
@@ -3800,7 +3831,7 @@ try {
     # Print Strategy Verification table (same fixed-width contract: static columns, padded badges)
     Write-Host ""
     Write-Host (Format-ColorText -Text "🛡️  STRATEGY VERIFICATION - G1-G6 SURVIVAL GATES (Dual 0% Floor vs. 3% Tier-1)" -Code $AnsiBoldCyan)
-    Write-Host (Format-ColorText -Text "  G1 In Sample>0 | G2 Out Sample>0 | G3 Retention>=50% | G4 Max Drawdown<=25% | G5 Drag<=30%/50% | G6 Neighbors>=60%" -Code $AnsiGray)
+    Write-Host (Format-ColorText -Text ("  G1 In Sample>0 | G2 Out Sample>0 | G3 Chron Retain>=50% (per window) | G4 Max Drawdown<=25% (needs G1) | G5 Drag<=30%/50% [{0}] | G6 Neighbors>=60%" -f $(if ($script:G5GateReportOnly) { "REPORT-ONLY" } else { "enforced" })) -Code $AnsiGray)
     Write-Host (Format-ColorText -Text ("  Filter 4 minimum sample size: under {0} completed windows the Verdict reads UNDERPOWERED, not PASS or FAIL (gate cells stay measured)." -f $script:MinValidationWindows) -Code $AnsiGray)
     if ($QueueDecay -ne "conservative") {
         Write-Host (Format-ColorText -Text ("  NOTE: QueueDecay={0} (exploratory) - promotion requires -QueueDecay conservative." -f $QueueDecay) -Code $AnsiBoldYellow)
@@ -3814,14 +3845,14 @@ try {
         $r = $sorted[$ri]
         $dragConsoleText = if ([double]::IsNaN([double]$r.TailDragNum)) { "{0:F0}%" -f [double]$r.DragNum } else { "{0:F0}%/{1:F0}%" -f [double]$r.DragNum, [double]$r.TailDragNum }
         foreach ($tierSpec in @(
-            @{ Tag = "0%"; IS = $r.ISNum;  OOS = $r.OOSNum;  Ret = $r.RetainNum;  DD = $r.MaxDDNum;  Nbr = $r.NbrNum;  G1 = $r.G1;   G2 = $r.G2;   G3 = $r.G3;   G4 = $r.G4;   G5 = $r.G5;   G6 = $r.G6;   Ver = $r.Verdict  },
-            @{ Tag = "3%"; IS = $r.ISNum3; OOS = $r.OOSNum3; Ret = $r.RetainNum3; DD = $r.MaxDDNum3; Nbr = $r.NbrNum3; G1 = $r.G1_3; G2 = $r.G2_3; G3 = $r.G3_3; G4 = $r.G4_3; G5 = $r.G5_3; G6 = $r.G6_3; Ver = $r.Verdict3 }
+            @{ Tag = "0%"; IS = $r.ISNum;  OOS = $r.OOSNum;  Ret = $r.ChronRetainNum; RetR = $r.RetainNum;  DD = $r.MaxDDNum;  Nbr = $r.NbrNum;  G1 = $r.G1;   G2 = $r.G2;   G3 = $r.G3;   G4 = $r.G4;   G5 = $r.G5;   G6 = $r.G6;   Ver = $r.Verdict  },
+            @{ Tag = "3%"; IS = $r.ISNum3; OOS = $r.OOSNum3; Ret = $r.ChronRetainNum3; RetR = $r.RetainNum3; DD = $r.MaxDDNum3; Nbr = $r.NbrNum3; G1 = $r.G1_3; G2 = $r.G2_3; G3 = $r.G3_3; G4 = $r.G4_3; G5 = $r.G5_3; G6 = $r.G6_3; Ver = $r.Verdict3 }
         )) {
             $rkRaw = (($ri + 1).ToString($inv)).PadLeft(4)
             $tierCell = $tierSpec.Tag.PadLeft(5)
             $isCell = Format-GateCell -RawText (Format-GateMoneyText -Value ([double]$tierSpec.IS) -Culture $inv) -Pass ($tierSpec.G1 -eq "PASS") -IsNA ($tierSpec.G1 -eq "N/A") -Width 10 -IsDeferred ($tierSpec.G1 -eq "DEFERRED")
             $oosCell = Format-GateCell -RawText (Format-GateMoneyText -Value ([double]$tierSpec.OOS) -Culture $inv) -Pass ($tierSpec.G2 -eq "PASS") -IsNA ($tierSpec.G2 -eq "N/A") -Width 10 -IsDeferred ($tierSpec.G2 -eq "DEFERRED")
-            $retCell = Format-GateCell -RawText ("{0:F0}%" -f ([double]$tierSpec.Ret)) -Pass ($tierSpec.G3 -eq "PASS") -IsNA (($tierSpec.G3 -eq "N/A")) -Width 9 -IsDeferred ($tierSpec.G3 -eq "DEFERRED")
+            $retCell = Format-GateCell -RawText ("{0:F0}%/{1:F0}%" -f ([double]$tierSpec.Ret), ([double]$tierSpec.RetR)) -Pass ($tierSpec.G3 -eq "PASS") -IsNA (($tierSpec.G3 -eq "N/A")) -Width 13 -IsDeferred ($tierSpec.G3 -eq "DEFERRED")
             $ddCell = Format-GateCell -RawText ("{0:F0}%" -f ([double]$tierSpec.DD)) -Pass ($tierSpec.G4 -eq "PASS") -IsNA ($tierSpec.G4 -eq "N/A") -Width 12 -IsDeferred ($tierSpec.G4 -eq "DEFERRED")
             $dragCell = Format-GateCell -RawText $dragConsoleText -Pass ($tierSpec.G5 -eq "PASS") -IsNA $false -Width 11
             $nbrCell = Format-GateCell -RawText ("{0:F0}%" -f ([double]$tierSpec.Nbr)) -Pass ($tierSpec.G6 -eq "PASS") -IsNA ($tierSpec.G6 -eq "N/A") -Width 9
