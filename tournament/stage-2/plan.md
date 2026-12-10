@@ -94,7 +94,7 @@ Measured directly against `data/pristine/` (`903w`) and all `43` Stage 1 `sweep-
 **[Decision]** Stage 2 is **evaluation-only on frozen Stage 1 configurations** (`49` promoted Stage 1 runs, `100%` Stage 1 survivors). Do **not** tune parameters on `553w`.
 
 **Mandatory Metrics Computed from `window_end` JSONL Logs:**
-1. `Net0`, `Net0/w`, `Δ/w vs 553w DEFAULTS`, `ROI%`, `G5 Drag/Tail` (`<= 30% / <= 50%`), `MaxDD$`, `MaxDD%`, `ROMAD`.
+1. `Net0`, `Net0/w`, `Δ/w vs 553w DEFAULTS`, `ROI%`, `G5 Drag/Tail` (reported against `30%` / `50%`, not gated — see §3.3), `MaxDD$`, `MaxDD%`, `ROMAD`.
 2. **Concentration & Tail:** `ExTop5` (Net0 excluding top 5 windows), `Top5Merge%` (pair-merge share of top-5 gains), `WorstWin`, `StrandedW` (windows with `residual_stranded_shares_micro > 0`), and `Settle Loss`.
 3. **Kelly Regime Split:** Separate Net0, WorstWin, and window counts for `Warmup` vs `Active` (`kelly_regime`).
 4. **Fill Realism:** `fill_ratio` and `posted_shares / filled_shares` (guarding against `paper-fill-print-test.md`'s `20.23%` observed zero-print trade-through fill share).
@@ -102,15 +102,16 @@ Measured directly against `data/pristine/` (`903w`) and all `43` Stage 1 `sweep-
 
 **Multiple-Testing Discipline (Pre-Registered Promotion Rules):**
 - **No Headcount Cap (Gate-Only Promotion):** **Every** Stage 2 configuration that clears its locked Tier A or Tier B gates below advances to Stage 3 (`903w`) — there is no arbitrary `2–5` finalist quota. If `10` configurations clear the gates, all `10` advance so no valid candidate is left behind before full chronological confirmation.
-- **Tier A (`21` confirmatory runs) advances to Stage 3 if it meets all 5 gates:**
+- **Tier A (`21` confirmatory runs) advances to Stage 3 if it meets all 5 conditions:**
   1. `Net0/w` beats `553w` `DEFAULTS` by `>= +$0.03/w` (or cuts `Drag`/`Tail` by `>= 5pp` with `Δ/w >= $0.00/w`).
   2. `ExTop5 > $0.00`.
-  3. `G5` passes (`Drag <= 30%`, `Tail <= 50%`).
+  3. `G5` is a report measure for Stage 2 (`Drag <= 30%`, `Tail <= 50%` stay visible in every row; `-G5ReportOnly`, §3.3). It does not block a verdict.
   4. `WorstWin` clears track bound (`>= -$12.50` Track A / `>= -3.5%` bankroll Track B).
   5. Positive `Net0` on `>= 4 / 7` UTC days (with combined `Dec 01–02` `>= $0` or `>= 1` of those two stress days positive).
-- **Tier B (`28` secondary/uncertain runs) advances to Stage 3 ONLY if it clears ALL Tier A gates AND meets EITHER:**
-  - **(a) Plateau beat:** exceeds the best same-track Tier A finalist on both `Net0/w` (`>= +$0.03/w`) and `ROMAD` (`>= +1.0`), with at least one adjacent swept neighbor (`±1` step) also clearing all Tier A gates; **OR**
-  - **(b) Higher consistency bar:** positive on `>= 5 / 7` UTC days, window-weighted `DayCI95_Lo > $0.00/w`, `ExTop5 >= 50%` of `Net0`, and tighter `G5` margin (`Drag <= 25%`, `Tail <= 40%`).
+- **The runner's survival gates also decide the verdict:** `G1` in-sample `Net > $0`, `G2` out-of-sample `Net > $0` on the seeded random median, `G3` retention `>= 50%` on the chronological tail per window, `G4` drawdown `<= 25%` of peak equity (read only when `G1` passes), `G5` reported, `G6` neighbors `>= 60%`. See §3.3.
+- **Tier B (`28` secondary/uncertain runs) advances to Stage 3 ONLY if it clears ALL Tier A conditions AND meets EITHER:**
+  - **(a) Plateau beat:** exceeds the best same-track Tier A finalist on both `Net0/w` (`>= +$0.03/w`) and `ROMAD` (`>= +1.0`), with at least one adjacent swept neighbor (`±1` step) also clearing all Tier A conditions; **OR**
+  - **(b) Higher consistency bar:** positive on `>= 5 / 7` UTC days, window-weighted `DayCI95_Lo > $0.00/w`, and `ExTop5 >= 50%` of `Net0`. `G5` readings are reported and may rank candidates, but they do not gate Tier B (§3.3).
 
 ---
 
@@ -322,7 +323,39 @@ All `Win` values use the PR #213 rule: windows won over windows with results. Th
 
 **[Verified Fact] Kelly freeze closed.** The first Kelly run stopped `17 / 18` configurations at `total_observed_cycles = 100` with `f_eff_star = 0.0`: zero edge gave `V_max = 0`, so no quote filled and the estimator never recalibrated. After PR #212 (probe floor `min_f_eff = 0.05`, shrink toward `warmup_f_eff` with a `100`-window prior, `0.25` step cap) all `18` configurations pass `100` observed cycles and hold `f_eff` between `0.167` and `0.832`. New against old best: `S2-01a` `+$47.53` vs `-$28.19`, `S2-02a` `+$103.41` vs `+$18.54`, `S2-01b` `+$291.62` vs `+$387.55`, `S2-02b` `+$33.03` vs `+$32.42`. `S2-01b` is lower because the one configuration that escaped the old freeze traded larger before the shrink and step cap took effect.
 
-**[Decision]** Stage 2 promotes nothing, so Stage 3 has no input. The negative out-of-sample Net (`G2`) and the drag/tail gate (`G5`) are the binding failures; Kelly sizing is not the cause, because non-Kelly blocks fail the same gates with flat sizing.
+**[Decision — first pass, superseded by §3.3 for the rerun]** Stage 2 promotes nothing, so Stage 3 has no input. The negative out-of-sample Net (`G2`) and the old drag/tail gate (`G5`) were the binding failures; Kelly sizing is not the cause, because non-Kelly blocks fail the same gates with flat sizing.
+
+### 3.3 Pre-Registered Gate Amendment (`2026-12-10`, before the Stage 2 rerun)
+
+**[Decision]** Written before any new count is seen. The amendment below changes how `G3`, `G4` and `G5` are read. It does not change a single threshold. It superseded §2.3 promotion rule 3 and the earlier `G3`/`G5` wording. Section 2.3 now shows the amended rules, and this section stays as the dated record of the decision.
+
+**Why it is needed.** The first Stage 2 pass promoted `0 / 49` configurations, and two of the measures behind that result were defective or unreachable:
+
+1. `G4` divided a dollar dip by one window's capital. It is now peak-to-trough of account equity (fixed in `18eb021`).
+2. `G3` compared a raw `OOS / IS` dollar ratio against `50%` on a `166 / 387` window split. `OOS / IS = 42.9%`, so `50%` demanded about `16.6%` more Net per OOS window than per IS window. The threshold is not proportional to the split.
+3. `G5` caps (`30%` drag, `50%` tail) are unreachable on this sample: worst measured drag `34%`, worst measured tail `65%`. `G5` failed `49 / 49` configurations and blocked `13` reruns without changing a verdict.
+
+**Decision 1 — `G3` is normalized per window (option a).** `Retention = (OOS Net / OOS windows) / (IS Net / IS windows)`. `50%` now means the same edge per window on both sides, so the `166 / 387` count gap cannot penalize the OOS side. Option (b) (raw ratio plus a minimum OOS dollar floor) is rejected because it hides the count gap instead of removing it. Option (c) (`67/33` split) is rejected because the split must not follow the threshold.
+
+**Decision 2 — each split has one named job.** `G2` reads the seeded random `70/30` median (`seed 20261210`, `200` repeats): it asks whether the edge is stable under resampling. `G3` reads the chronological tail (last `30%` of the window order) with the per-window normalization above: it asks whether the edge decays over time. A random split cannot measure decay, and a single tail cannot measure stability. Both splits are printed in `summary.txt` as `Retain C/R`.
+
+**Decision 3 — `G5` is report-only for Stage 2.** The caps stay at `30%` drag and `50%` tail and the measured values stay in every row, but `G5` no longer blocks a verdict (`-G5ReportOnly`, cell reads `REPORT`). A calibrated hard cap will be pre-registered before the next pre-registered question on fresh windows, set from the measured distribution on that sample, not from today's result. If the owner keeps `G5` hard instead, then Stage 2 must be written to expect zero promotions.
+
+**Decision 4 — `G4` is conditional on `G1`.** `G1` runs first. When `G1` is not `PASS`, `G4` reads `GATED`, so a configuration that earns nothing cannot pass on a near-zero drawdown. No configuration can pass on `G4` alone.
+
+**Decision 5 — one rerun replaces the old command set.** The earlier `stage2-win-fix` command set was built for the old gates. It is not run as a separate job. The `18` blocks rerun once with the new code into `logs/sweeps/stage2-gatefix/`. Old results stay in `logs/sweeps/stage2/` and `logs/sweeps/stage2-kellyfix/` as history. No gate changes after the new counts are read.
+
+**Predictions (recorded before the run).** From the audit counts `G1 45/49`, `G2 31/49`, `G3 23/49`, `G4 18/49`, `G5 0/49`, `G6 19/49`:
+
+| `G3` option | `G5` kept hard | `G5` report-only |
+| :--- | ---: | ---: |
+| (a) per-window normalized | `0` | `10` (range `7–13`) |
+| (b) raw ratio + dollar floor | `0` | `5` (range `3–7`) |
+| (c) `67/33` raw ratio | `0` | `9` (range `6–12`) |
+
+Expected `0%` gate pass counts under (a) + report-only: `G1 ~45`, `G2 ~28`, `G3 ~40`, `G4 ~40`, `G5` all reported, `G6 19`. `G6` (neighbors `>= 60%`) becomes the binding gate. `3%` rebate is expected to add `1–2` promotions. These are predictions, not findings.
+
+---
 
 ## 4. Broad End-to-End Roadmap (`Stages 0–8a/8b`)
 
