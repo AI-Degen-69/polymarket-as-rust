@@ -289,6 +289,13 @@ impl KellyConfig {
                 "f_eff_max_step must be finite in (0.0, 1.0]".to_string(),
             ));
         }
+        // The probe floor must not sit above the warmup prior. Otherwise the first recalibration
+        // lifts f_eff* from warmup to the floor and breaks f_eff_max_step in one move.
+        if self.min_f_eff > self.warmup_f_eff {
+            return Err(RiskLifecycleError::InvalidConfig(
+                "min_f_eff must be <= warmup_f_eff".to_string(),
+            ));
+        }
         Ok(())
     }
 }
@@ -1009,6 +1016,13 @@ mod tests {
         let mut bad_step = base;
         bad_step.f_eff_max_step = 0.0;
         assert!(bad_step.validate().is_err());
+
+        // A floor above the warmup prior would jump past f_eff_max_step on the first recalibration.
+        let mut floor_above_warmup = base;
+        floor_above_warmup.warmup_f_eff = 0.10;
+        floor_above_warmup.min_f_eff = 0.50;
+        floor_above_warmup.f_eff_max_step = 0.01;
+        assert!(floor_above_warmup.validate().is_err());
     }
 
     #[test]
@@ -1245,6 +1259,58 @@ mod tests {
         assert_eq!(snap.f_eff, cfg.min_f_eff);
         assert!(!snap.halted);
         assert!(snap.v_max_micro.0 > 0);
+
+        let _ = std::fs::remove_file(&state_path);
+        let _ = std::fs::remove_dir(&dir);
+    }
+
+    #[test]
+    fn probe_floor_quotes_at_least_min_shares_on_1000_bankroll() {
+        // The healed probe must be able to place an order, not just report v_max > 0.
+        // $1,000 bankroll, c=0.25, f_eff*=0.05 -> V_max = $12.50, slice = $2.50.
+        let dir = std::env::temp_dir().join(format!("poly_as_kelly_probe_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let state_path = dir.join("kelly_state_probe.json");
+        let _ = std::fs::remove_file(&state_path);
+
+        let cfg = KellyConfig::for_bankroll(MicroUsdc(1_000 * ONE_DOLLAR_MICRO));
+        let sizer = KellySizer::new(cfg).unwrap();
+        sizer.save_to_path(&state_path).unwrap();
+
+        // Simulate a state file frozen by the old zero-edge halt.
+        let mut raw: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&state_path).unwrap()).unwrap();
+        raw["empirical_active"] = serde_json::json!(true);
+        raw["f_eff_star"] = serde_json::json!(0.0);
+        std::fs::write(&state_path, raw.to_string()).unwrap();
+
+        let healed = KellySizer::load_or_init(&state_path, cfg).unwrap();
+        let snap = healed.snapshot();
+        assert_eq!(snap.f_eff, cfg.min_f_eff);
+        assert_eq!(snap.v_max_micro, MicroUsdc(12_500_000));
+        assert_eq!(snap.slice_notional_micro, MicroUsdc(2_500_000));
+        assert!(!snap.halted);
+
+        // At $0.49: Q_max = floor($12.50 / $0.49) = 25 shares, slice = 5 shares.
+        assert_eq!(
+            price_adjusted_base_shares(
+                snap.v_max_micro,
+                snap.slice_notional_micro,
+                MicroUsdc(490_000),
+                5
+            ),
+            5
+        );
+        // At $0.70 the slice buys 3 shares, so the minimum-order floor must raise it to 5.
+        assert_eq!(
+            price_adjusted_base_shares(
+                snap.v_max_micro,
+                snap.slice_notional_micro,
+                MicroUsdc(700_000),
+                5
+            ),
+            5
+        );
 
         let _ = std::fs::remove_file(&state_path);
         let _ = std::fs::remove_dir(&dir);
