@@ -437,26 +437,35 @@ const CAND_STICKY = ["סבב/בלוק", "הגדרה", "מסלול/קבוצה"];
 
 /* cross-stage additions: verdict strip, result filters, charts */
 var resV3 = "";
+function vd3(r){ return r.stage3 ? (((r.gate||{}).verdict) || "n/a") : "PENDING"; }
 function okV3(r){
   if(!resV3) return true;
-  var v = ((r.gate||{}).verdict) || "";
-  return resV3 === "APPROVED" ? v === "APPROVED" : v !== "APPROVED";
+  var v = vd3(r);
+  if(resV3 === "APPROVED") return v === "APPROVED";
+  if(resV3 === "PENDING") return v === "PENDING";
+  if(resV3 === "FAIL") return v !== "APPROVED" && v !== "PENDING";
+  return true;
 }
-function failIdx3(v){ var m = /G(\d)/.exec(v || ""); return m ? +m[1] : 99; }
-function survived3(k){ return ROWS.filter(function(r){ return failIdx3(((r.gate||{}).verdict) || "") > k; }).length; }
-function vcol3(r){ return ((r.gate||{}).verdict) === "APPROVED" ? "var(--green)" : "var(--red)"; }
+function gateIdx3(v){
+  if(v === "APPROVED") return 99;
+  var m = /G(\d)/.exec(v || "");
+  return m ? +m[1] : 0;
+}
+function survived3(k){ return ROWS.filter(function(r){ return gateIdx3(vd3(r)) > k; }).length; }
+function vcol3(r){ var v = vd3(r); return v === "APPROVED" ? "var(--green)" : v === "PENDING" ? "var(--dim)" : "var(--red)"; }
 
 (function strip3(){
   var el = document.getElementById("verdictStrip");
   if(!el) return;
-  var approved = ROWS.filter(function(r){ return (r.gate||{}).verdict === "APPROVED"; }).length;
+  var approved = ROWS.filter(function(r){ return vd3(r) === "APPROVED"; }).length;
+  var pending = ROWS.filter(function(r){ return vd3(r) === "PENDING"; }).length;
   var fb = (M.finalists || {}).B, fa = (M.finalists || {}).A;
   var bestRow = ROWS.filter(function(r){ return r.net0 != null && r.block.split("-").slice(0,2).join("-") + " " + r.id === fb; })[0]
              || ROWS.filter(function(r){ return r.net0 != null; }).sort(function(a,b){ return b.net0 - a.net0; })[0];
   var cards = [
     { c:"ok", k:"פיינליסט מסלול B", v:fb || "אין", s:bestRow ? money(bestRow.net0) + " · MaxDD " + ((bestRow.gate||{}).maxdd||"—") + "% · Kelly מוגדל" : "אין שורה כשירה" },
     { c:"fail", k:"פיינליסט מסלול A", v:fa || "אין", s:"שתי שורות הקנרית נפסלו ב־G4 (MaxDD 33% ו־38%). לא מקדמים עתודה." },
-    { c:"info", k:"אושרו בשלב 3", v:approved + " מתוך " + M.rows, s:"G1–G6 על 903 חלונות. רובן מסלול B." },
+    { c:"info", k:"אושרו בשלב 3", v:approved + " מתוך " + M.rows, s:"G1–G6 על 903 חלונות. ממתינות ללא תוצאת שלב 3: " + pending + "." },
     { c:"warn", k:"מוביל הרווח", v:money(M.best), s:(M.bestId || "") + " · Net 0%" }
   ];
   el.innerHTML = cards.map(function(o){
@@ -467,8 +476,10 @@ function vcol3(r){ return ((r.gate||{}).verdict) === "APPROVED" ? "var(--green)"
 (function filters3(){
   var box = document.getElementById("resFilters3");
   if(!box) return;
-  var approved = ROWS.filter(function(r){ return (r.gate||{}).verdict === "APPROVED"; }).length;
-  var defs = [["","הכול",M.rows],["APPROVED","אושרו",approved],["FAIL","נפסלו",M.rows-approved]];
+  var approved = ROWS.filter(function(r){ return vd3(r) === "APPROVED"; }).length;
+  var pending = ROWS.filter(function(r){ return vd3(r) === "PENDING"; }).length;
+  var pending = ROWS.filter(function(r){ return vd3(r) === "PENDING"; }).length;
+  var defs = [["","הכול",M.rows],["APPROVED","אושרו",approved],["FAIL","נפסלו",M.rows-approved-pending],["PENDING","ממתינות",pending]];
   box.innerHTML = defs.map(function(d){
     return '<button type="button" class="f-btn' + (d[0] === "" ? " active" : "") + '" data-v="' + d[0] + '">' + d[1] + ' (<bdi dir="ltr">' + d[2] + '</bdi>)</button>';
   }).join("");
@@ -491,7 +502,7 @@ function vcol3(r){ return ((r.gate||{}).verdict) === "APPROVED" ? "var(--green)"
     el.addEventListener("mouseleave", function(){ tipEl.classList.remove("on"); });
   }
   var tag = document.getElementById("funnelTag3");
-  if(tag) tag.textContent = ROWS.filter(function(r){ return (r.gate||{}).verdict === "APPROVED"; }).length + " אושרו";
+  if(tag) tag.textContent = ROWS.filter(function(r){ return vd3(r) === "APPROVED"; }).length + " אושרו";
 
   // 1. funnel
   (function(){
@@ -503,7 +514,7 @@ function vcol3(r){ return ((r.gate||{}).verdict) === "APPROVED" ? "var(--green)"
       { label:"עברו שימור כרונולוגי (G3)", n:survived3(3), c:"var(--teal)", note:"נפסלו ב־G3: " + (survived3(2) - survived3(3)) },
       { label:"עברו ירידה מקסימלית (G4)", n:survived3(4), c:"var(--teal)", note:"נפסלו ב־G4: " + (survived3(3) - survived3(4)) },
       { label:"עברו שכנים (G6)", n:survived3(6), c:"var(--green)", note:"נפסלו ב־G6: " + (survived3(4) - survived3(6)) },
-      { label:"אושרו — מועמדים לפיינליסט", n:ROWS.filter(function(r){ return (r.gate||{}).verdict === "APPROVED"; }).length, c:"var(--amber)", note:"15 שורות עולות לשלב 4" }
+      { label:"אושרו — מועמדים לפיינליסט", n:ROWS.filter(function(r){ return vd3(r) === "APPROVED"; }).length, c:"var(--amber)", note:"מועמדות לפיינליסט · פיינליסט אחד לכל מסלול נקבע לפני שלב 6" }
     ];
     var W = 520, rowH = 36, H = 12 + steps.length * rowH;
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
@@ -520,48 +531,68 @@ function vcol3(r){ return ((r.gate||{}).verdict) === "APPROVED" ? "var(--green)"
     });
   })();
 
-  // 2. net0 vs net3
+  // 2. net0 vs net3 bars: zero baseline keeps losses on the negative side
   (function(){
     var box = document.getElementById("chartBars3");
     if(!box) return;
     var top = ROWS.filter(function(r){ return r.stage3 && r.net0 != null; }).sort(function(a,b){ return b.net0 - a.net0; });
-    var W = 540, rowH = 21, padL = 104, padR = 40, padT = 8, H = padT + top.length * rowH + 18;
-    var maxV = Math.max.apply(null, top.map(function(r){ return Math.max(r.net0, r.net3 || 0); })) || 1;
-    var X = function(v){ return padL + Math.max(0, v) / maxV * (W - padL - padR); };
+    var W = 540, rowH = 21, padL = 104, padR = 40, padT = 10, H = padT + top.length * rowH + 20;
+    var vals = [0];
+    top.forEach(function(r){ vals.push(r.net0, r.net3 || 0); });
+    var maxV = Math.max.apply(null, vals), minV = Math.min.apply(null, vals);
+    var span = (maxV - minV) || 1;
+    var X = function(v){ return padL + (v - minV) / span * (W - padL - padR); };
+    var x0 = X(0);
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
+    svg += '<line x1="' + x0.toFixed(1) + '" x2="' + x0.toFixed(1) + '" y1="' + padT + '" y2="' + (padT + top.length * rowH) + '" stroke="var(--line2)"/>';
+    var bar = function(v, color, op, y, h){
+      var x1 = Math.min(x0, X(v)), w = Math.abs(X(v) - x0);
+      return '<rect x="' + x1.toFixed(1) + '" y="' + y + '" width="' + Math.max(1, w).toFixed(1) + '" height="' + h + '" rx="2.5" fill="' + color + '" opacity="' + op + '"/>';
+    };
     top.forEach(function(r, i){
-      var y = padT + i * rowH, w0 = X(r.net0) - padL, w3 = X(r.net3 || 0) - padL;
+      var y = padT + i * rowH;
       svg += '<g class="brow3" data-i="' + i + '">';
       svg += '<text x="' + (padL - 8) + '" y="' + (y + 12) + '" text-anchor="end" font-size="9.5" fill="var(--ink)" font-family="var(--mono)">' + esc(r.block.split("-").slice(0,2).join("-") + " " + r.id) + '</text>';
-      svg += '<rect x="' + padL + '" y="' + (y + 2) + '" width="' + Math.max(1, w3).toFixed(1) + '" height="11" rx="2.5" fill="var(--blue)" opacity="0.3"/>';
-      svg += '<rect x="' + padL + '" y="' + (y + 2) + '" width="' + Math.max(1, w0).toFixed(1) + '" height="11" rx="2.5" fill="' + vcol3(r) + '" opacity="0.92"/>';
+      svg += bar(r.net3 || 0, "var(--blue)", "0.3", y + 2, 11);
+      svg += bar(r.net0, vcol3(r), "0.92", y + 2, 11);
       svg += '<text x="' + (W - 4) + '" y="' + (y + 12) + '" text-anchor="end" font-size="9" fill="var(--dim)" font-family="var(--mono)">' + r.net0.toFixed(0) + '</text></g>';
     });
     svg += '</svg>';
     box.innerHTML = svg;
     box.querySelectorAll(".brow3").forEach(function(g){
-      var r = top[+g.getAttribute("data-i")], v = (r.gate||{}).verdict || "—";
-      bindTip(g, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>Net 3%: " + (r.net3||0).toFixed(2) + "<br>" + v);
+      var r = top[+g.getAttribute("data-i")];
+      bindTip(g, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>Net 3%: " + (r.net3||0).toFixed(2) + "<br>" + vd3(r));
     });
   })();
 
-  // 3. scatter net0 vs maxdd
+  // 3. scatter net0 vs maxdd: full drawdown range and negative net preserved
   (function(){
     var box = document.getElementById("chartScatter3");
     if(!box) return;
     var W = 520, H = 290, padL = 52, padR = 18, padT = 20, padB = 40;
-    var maxX = 70, maxY = Math.max.apply(null, ROWS.map(function(r){ return Math.max(0, r.net0||0); })) || 1;
+    var dds = ROWS.map(function(r){ return (r.gate || {}).maxdd; }).filter(function(v){ return v != null; });
+    var maxX = Math.max(70, Math.max.apply(null, dds.concat([25])));
+    maxX = Math.ceil(maxX / 25) * 25;
+    var nets = ROWS.map(function(r){ return r.net0; }).filter(function(v){ return v != null; });
+    var maxY = Math.max.apply(null, nets.concat([0])) || 1;
+    var minY = Math.min.apply(null, nets.concat([0]));
+    var spanY = (maxY - minY) || 1;
     var X = function(v){ return padL + Math.min(maxX, Math.max(0, v)) / maxX * (W - padL - padR); };
-    var Y = function(v){ return H - padB - Math.max(0, v) / maxY * (H - padT - padB); };
+    var Y = function(v){ return H - padB - (Math.min(maxY, Math.max(minY, v)) - minY) / spanY * (H - padT - padB); };
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
-    [0, 25, 50, 70].forEach(function(v){
-      svg += '<line x1="' + X(v) + '" x2="' + X(v) + '" y1="' + padT + '" y2="' + (H-padB) + '" stroke="var(--line2)"/>';
-      svg += '<text x="' + X(v) + '" y="' + (H-padB+14) + '" text-anchor="middle" font-size="10" fill="var(--dim)" font-family="var(--mono)">' + v + '%</text>';
+    for(var t = 0; t <= maxX; t += 25){
+      svg += '<line x1="' + X(t) + '" x2="' + X(t) + '" y1="' + padT + '" y2="' + (H-padB) + '" stroke="var(--line2)"/>';
+      svg += '<text x="' + X(t) + '" y="' + (H-padB+14) + '" text-anchor="middle" font-size="10" fill="var(--dim)" font-family="var(--mono)">' + t + '%</text>';
+    }
+    [minY, 0, maxY].forEach(function(v, i, arr){
+      if(i > 0 && Math.abs(v - arr[i-1]) < 0.01) return;
+      svg += '<text x="' + (padL-6) + '" y="' + (Y(v)+3.5) + '" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">' + v.toFixed(0) + '</text>';
     });
     var x25 = X(25);
     svg += '<rect x="' + padL + '" y="' + padT + '" width="' + (x25-padL) + '" height="' + (H-padT-padB) + '" fill="var(--green)" opacity="0.05"/>';
     svg += '<line x1="' + x25 + '" x2="' + x25 + '" y1="' + padT + '" y2="' + (H-padB) + '" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="5 3"/>';
     svg += '<text x="' + (x25 + 5) + '" y="' + (padT + 11) + '" font-size="9.5" font-weight="700" fill="var(--amber)">G4 · 25%</text>';
+    svg += '<line x1="' + padL + '" x2="' + (W-padR) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="var(--line2)" stroke-dasharray="3 3"/>';
     svg += '<text x="' + ((padL + W - padR)/2) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="var(--dim)">MaxDD %</text>';
     svg += '<text transform="translate(12 ' + ((padT + H - padB)/2) + ') rotate(-90)" text-anchor="middle" font-size="10" fill="var(--dim)">Net 0% ($)</text>';
     ROWS.forEach(function(r, i){
@@ -573,26 +604,28 @@ function vcol3(r){ return ((r.gate||{}).verdict) === "APPROVED" ? "var(--green)"
     box.innerHTML = svg;
     box.querySelectorAll(".sp3").forEach(function(c){
       var r = ROWS[+c.getAttribute("data-i")], g = r.gate || {};
-      bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>MaxDD: " + g.maxdd + "%<br>שימור: " + (g.retention==null?"—":g.retention + "%") + "<br>" + (g.verdict || "—"));
+      bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>MaxDD: " + g.maxdd + "%<br>שימור: " + (g.retention==null?"—":g.retention + "%") + "<br>" + vd3(r));
     });
   })();
 
-  // 4. stability IS vs OOS
+  // 4. stability IS vs OOS: axes include negative values
   (function(){
     var box = document.getElementById("chartStability3");
     if(!box) return;
     var W = 520, H = 290, padL = 52, padR = 18, padT = 20, padB = 40;
     var pts = ROWS.filter(function(r){ return r.stage3 && (r.gate||{}).is != null && (r.gate||{}).oos != null; });
-    var maxX = Math.max.apply(null, pts.map(function(r){ return Math.max(0, r.gate.is); })) || 1;
-    var maxY = Math.max.apply(null, pts.map(function(r){ return Math.max(0, r.gate.oos); })) || 1;
-    var X = function(v){ return padL + Math.max(0, v) / maxX * (W - padL - padR); };
-    var Y = function(v){ return H - padB - Math.max(0, v) / maxY * (H - padT - padB); };
+    var xs = pts.map(function(r){ return r.gate.is; }), ys = pts.map(function(r){ return r.gate.oos; });
+    var minX = Math.min.apply(null, xs.concat([0])), maxX = Math.max.apply(null, xs.concat([0])) || 1;
+    var minY = Math.min.apply(null, ys.concat([0])), maxY = Math.max.apply(null, ys.concat([0])) || 1;
+    var spanX = (maxX - minX) || 1, spanY = (maxY - minY) || 1;
+    var X = function(v){ return padL + (v - minX) / spanX * (W - padL - padR); };
+    var Y = function(v){ return H - padB - (v - minY) / spanY * (H - padT - padB); };
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
     [0, .25, .5, .75, 1].forEach(function(t){
-      svg += '<line x1="' + X(maxX*t) + '" x2="' + X(maxX*t) + '" y1="' + padT + '" y2="' + (H-padB) + '" stroke="var(--line2)"/>';
-      svg += '<text x="' + X(maxX*t) + '" y="' + (H-padB+14) + '" text-anchor="middle" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">$' + Math.round(maxX*t) + '</text>';
-      svg += '<line x1="' + padL + '" x2="' + (W-padR) + '" y1="' + Y(maxY*t) + '" y2="' + Y(maxY*t) + '" stroke="var(--line2)"/>';
-      svg += '<text x="' + (padL-6) + '" y="' + (Y(maxY*t)+3.5) + '" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">$' + Math.round(maxY*t) + '</text>';
+      svg += '<line x1="' + X(minX + spanX*t) + '" x2="' + X(minX + spanX*t) + '" y1="' + padT + '" y2="' + (H-padB) + '" stroke="var(--line2)"/>';
+      svg += '<text x="' + X(minX + spanX*t) + '" y="' + (H-padB+14) + '" text-anchor="middle" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">$' + Math.round(minX + spanX*t) + '</text>';
+      svg += '<line x1="' + padL + '" x2="' + (W-padR) + '" y1="' + Y(minY + spanY*t) + '" y2="' + Y(minY + spanY*t) + '" stroke="var(--line2)"/>';
+      svg += '<text x="' + (padL-6) + '" y="' + (Y(minY + spanY*t)+3.5) + '" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">$' + Math.round(minY + spanY*t) + '</text>';
     });
     svg += '<line x1="' + X(0) + '" y1="' + Y(0) + '" x2="' + X(maxX) + '" y2="' + Y(maxX * 3/7) + '" stroke="var(--teal)" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.75"/>';
     svg += '<text x="' + X(maxX*0.62) + '" y="' + Y(maxX*0.62*3/7) + '" font-size="9" fill="var(--teal)" font-family="var(--mono)">30/70</text>';
@@ -606,7 +639,7 @@ function vcol3(r){ return ((r.gate||{}).verdict) === "APPROVED" ? "var(--green)"
     box.innerHTML = svg;
     box.querySelectorAll(".st3").forEach(function(c){
       var r = ROWS[+c.getAttribute("data-i")], g = r.gate || {};
-      bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>IS: " + g.is.toFixed(2) + "<br>OOS: " + g.oos.toFixed(2) + "<br>" + (g.verdict || "—"));
+      bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>IS: " + g.is.toFixed(2) + "<br>OOS: " + g.oos.toFixed(2) + "<br>" + vd3(r));
     });
   })();
 })();
