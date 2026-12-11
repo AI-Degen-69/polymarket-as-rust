@@ -240,6 +240,14 @@ def git(*args):
         return ""
 
 
+def sha256_of(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+
+
+HEAD_COMMIT = git("rev-parse", "--short", "HEAD")
+LAST_RUST = git("log", "-1", "--format=%h %cI", "--", "crates", "Cargo.toml", "Cargo.lock")
+
+
 plan_text = PLAN.read_text(errors="replace") if PLAN.exists() else ""
 cmd_count = len(re.findall(r"(?m)^\s+-QueueDecay conservative -G5ReportOnly", plan_text))
 
@@ -269,12 +277,13 @@ checklist = [
          ok=clean, detail="git status is empty" if clean else "git status shows changes"),
     dict(n=2, item="No poly-as.exe process is running",
          ok=no_proc, detail="no process found" if no_proc else "a process is running"),
-    dict(n=3, item="Release binary built from this HEAD, hash recorded",
+    dict(n=3, item="Release binary matches the current Rust source, hash recorded",
          ok=(bin_gap is False) if bin_gap is not None else None,
          detail=(f"{bin_hash[:16]}... from {bin_time:%Y-%m-%d %H:%M} UTC"
                  if bin_hash else "binary missing")
-         + ("" if bin_gap is None else ("; older than the last Rust commit" if bin_gap
-                                          else "; newer than the last Rust commit"))),
+         + (f"; last Rust change {LAST_RUST}" if LAST_RUST else "")
+         + ("" if bin_gap is None else ("; binary is OLDER than that change" if bin_gap
+                                          else "; binary is newer, cargo reports up to date"))),
     dict(n=4, item="Pool has 903 rows and every path resolves",
          ok=(pool_rows == 903 and pool_missing == 0),
          detail=f"{pool_rows} rows, {pool_missing} missing files"),
@@ -335,6 +344,11 @@ meta = {
     "blocksInfo": block_info,
     "checklist": checklist,
     "binary": {"hash": bin_hash, "time": bin_time.strftime("%Y-%m-%dT%H:%MZ") if bin_time else None},
+    "record": {
+        "head": HEAD_COMMIT, "lastRust": LAST_RUST,
+        "poolSha": sha256_of(POOL), "planSha": sha256_of(PLAN),
+        "poolRows": pool_rows, "manifest": manifest_n,
+    },
     "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
     "sha": hashlib.sha256(json.dumps(
         [str(p.stat().st_mtime) for p in (S3, S2) if p.exists()]
