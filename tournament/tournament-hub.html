@@ -185,54 +185,39 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
 
   <!-- TAB 1: TOURNAMENT BOARD -->
   <div class="tab-panel active" id="tab-board">
-    <div class="note">
-      <span>ⓘ</span>
-      <div><b>בקצרה — איך המספרים מתחברים:</b> ב-<code>Stage 1</code> נבדקו <strong><code>425</code> הגדרות</strong> (הנקראות כאן קונפיגים) ב-43 סריקות. מתוכן עלו <strong><code>49</code> הגדרות</strong> לבדיקה ב-<code>Stage 2</code> — זה המספר שמופיע כ-<code>5 מתוך 49</code>. ב-<code>Stage 3</code> נבדקו <strong><code>26</code> הגדרות</strong>: <code>10</code> הגדרות שנבחרו מראש + <code>16</code> “שכנות” (הגדרות קרובות באותו בלוק), שנדרשו כדי לבדוק שהתוצאה יציבה ולא קפיצה חד-פעמית. מתוך <code>26</code>: <strong><code>15</code> עברו את הבדיקות</strong>, אבל <code>11</code> מהן נכשלו בבדיקת החלון הגרוע ביותר, ונותרו <strong><code>4</code></strong>. הזוכה: <code>S2-02a #2/4</code> (<code>+$257.83</code>). <code>Track A</code>: אין זוכה. השלב הבא: <code>Stage 4</code>.</div>
-    </div>
-
-    <div class="kpis">
-      <div class="kpi"><div class="k">נבדקו ב-<code>Stage 1</code>: הגדרות</div><div class="v up num">425 הגדרות</div><div class="s">ב-43 סריקות · על <code>350</code> חלונות · 377 הגדרות שונות (חלקן נבדקו יותר מפעם אחת)</div></div>
-      <div class="kpi"><div class="k">עברו ב-<code>Stage 2</code> מתוך <code>49</code> הגדרות שנבדקו</div><div class="v up num">5 מתוך 49</div><div class="s">ה-<code>49</code> הן ההגדרות שעלו מ-<code>Stage 1</code> · נבדקו על <code>553</code> חלונות חדשים · כל <code>5</code> הן <code>Kelly</code></div></div>
-      <div class="kpi"><div class="k">עברו ב-<code>Stage 3</code> מתוך <code>26</code> הגדרות שנבדקו</div><div class="v up num">15 מתוך 26</div><div class="s">אבל <code>11</code> מהן נכשלו בבדיקת החלון הגרוע ביותר · נותרו רק <code>4</code></div></div>
-      <div class="kpi"><div class="k">זוכה <code>Track B</code></div><div class="v up num">+$257.83</div><div class="s"><code>S2-02a #2/4</code> · <code>MaxDD 6%</code> · <code>4.04%</code></div></div>
-      <div class="kpi"><div class="k">זוכה <code>Track A</code></div><div class="v dn num">אין</div><div class="s">שתי שורות ה-<code>Canary</code> נכשלו ב-<code>G4</code> (<code>33%</code>, <code>38%</code>)</div></div>
-    </div>
-
-
-    <div class="bigchain" aria-label="שרשרת המספרים">
-      <div class="step"><div class="n num up">425</div><div class="t">הגדרות נבדקו</div><div class="d">ב-43 סריקות ב-<code>Stage 1</code>, על 350 חלונות. זהו המספר הגדול ביותר — ממנו הכל מתחיל.</div></div>
-      <div class="arr">&#8592;</div>
-      <div class="step"><div class="n num up">49</div><div class="t">עלו ל-<code>Stage 2</code></div><div class="d">ההגדרות הטובות מהשלב הראשון (47 הגדרות שונות ב־49 בדיקות). נבדקו על 553 חלונות חדשים, שלא נראו קודם.</div></div>
-      <div class="arr">&#8592;</div>
-      <div class="step"><div class="n num up">5</div><div class="t">עברו את <code>Stage 2</code></div><div class="d">“5 מתוך 49”. כל ה-5 הן הגדרות <code>Kelly</code> (גודל הימור לפי גודל ההון).</div></div>
-      <div class="arr">&#8592;</div>
-      <div class="step"><div class="n num up">26 &#8592; 15 &#8592; 4</div><div class="t">ב-<code>Stage 3</code>: נבדקו, עברו, שרדו</div><div class="d">26 הגדרות שנבדקו = 10 שנבחרו מראש + 16 שכנות לבדיקת יציבות. 15 עברו את הבדיקות; 11 נכשלו בבדיקת החלון הגרוע ביותר; נשארו 4.</div></div>
-      <div class="arr">&#8592;</div>
-      <div class="step"><div class="n num up">1</div><div class="t">זוכה אחד</div><div class="d"><code>S2-02a #2/4</code> (מסלול <code>Track B</code>). ב-<code>Track A</code> אין זוכה.</div></div>
-    </div>
-
-    <div class="legend"><b>צבעים במסך זה:</b>
-      <span><span class="sw" style="background:var(--green)"></span>ירוק = עבר / הושלם בהצלחה</span>
-      <span><span class="sw" style="background:var(--amber)"></span>כתום = עבר, אבל עם אזהרה / עדיין פעיל</span>
-      <span><span class="sw" style="background:var(--purple)"></span>סגול = מתוכנן / מחכה</span>
-      <span><span class="sw" style="background:var(--red)"></span>אדום = נכשל / נעול / לא הושלם</span>
-    </div>
+  <section>
+      <h2>תוצאות לפי שלב <span class="n">00</span></h2>
+      <div class="tscroll">
+        <table>
+          <thead>
+            <tr><th>שלב</th><th>חלונות</th><th>הגדרות שנבדקו</th><th>קודמו הלאה</th><th>זוכה</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong><code>Stage 1</code></strong></td><td class="num">350</td><td class="num">425</td><td class="num up">49 &#8594; <code>Stage 2</code></td><td>—</td></tr>
+            <tr><td><strong><code>Stage 2</code></strong></td><td class="num">553</td><td class="num">49</td><td class="num up">5 &#8594; <code>Stage 3</code></td><td>—</td></tr>
+            <tr><td><strong><code>Stage 3</code></strong></td><td class="num">903</td><td class="num">26</td><td class="num up">1 &#8594; <code>Stage 4</code></td><td><code>S2-02a #2/4</code> (<code>Track B</code>, <code>+$257.83</code>) · <code>Track A</code>: אין</td></tr>
+            <tr><td><strong><code>Stage 4</code></strong></td><td class="num mut">—</td><td class="num mut">—</td><td class="num mut">—</td><td class="mut">הבא</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="lead" style="margin-top:8px"><span class="sw" style="background:var(--green)"></span>עבר/הושלם ·
+        <span class="sw" style="background:var(--amber)"></span>אזהרה/פעיל ·
+        <span class="sw" style="background:var(--purple)"></span>מתוכנן ·
+        <span class="sw" style="background:var(--red)"></span>נכשל/נעול</p>
+    </section>
 
     <section>
-      <h2>התקדמות החלונות <span class="n">00</span></h2>
-      <p class="lead"><strong>מהו “חלון”?</strong> תקופת מסחר אחת בת 5 דקות של BTC UP/DOWN, מתוך הקלטות נקיות. הסימון <code>350w</code> פירושו 350 חלונות. מתוך סך <code>903</code> החלונות (<code>11</code> ימים). <code>Stage 1</code> ו-<code>Stage 2</code> לא חולקים חלונות (<code>350 + 553 = 903</code>). <code>Stage 3</code> חוזר על כל <code>903</code> החלונות. <code>Stage 6</code> ידרוש חלונות חדשים.</p>
+      <h2>חלונות לפי שלב <span class="n">00</span></h2>
       <div class="card">
-        <div class="prog-row"><div><strong>Stage 1</strong> · סינון ראשוני (350 חלונות)</div><div class="prog-track"><div class="prog-fill" style="width:38.8%"></div></div><div class="num up">350 / 903</div></div>
-        <div class="prog-row"><div><strong>Stage 2</strong> · חלונות חדשים שלא נראו (553)</div><div class="prog-track"><div class="prog-fill" style="width:61.2%"></div></div><div class="num up">553 / 903</div></div>
-        <div class="prog-row"><div><strong>Stage 3</strong> · כל 903 החלונות, ברצף זמן מלא</div><div class="prog-track"><div class="prog-fill" style="width:100%"></div></div><div class="num up">903 / 903</div></div>
-        <div class="prog-row"><div><strong>Stage 6</strong> · חלונות חדשים לגמרי (עדיין לא קיימים)</div><div class="prog-track"><div class="prog-fill zero" style="width:0%"></div></div><div class="num dn">0 / 300</div></div>
+        <div class="prog-row"><div><strong>Stage 1</strong></div><div class="prog-track"><div class="prog-fill" style="width:38.8%"></div></div><div class="num up">350 / 903</div></div>
+        <div class="prog-row"><div><strong>Stage 2</strong></div><div class="prog-track"><div class="prog-fill" style="width:61.2%"></div></div><div class="num up">553 / 903</div></div>
+        <div class="prog-row"><div><strong>Stage 3</strong></div><div class="prog-track"><div class="prog-fill" style="width:100%"></div></div><div class="num up">903 / 903</div></div>
       </div>
     </section>
 
     <section>
       <h2>גישה לכל השלבים <span class="n">0A</span></h2>
-      <p class="lead">כל שלב במקום אחד — באותו סדר ובאותם שמות בכל כרטיס: <strong>חלונות</strong> (כמות הנתונים), <strong>הגדרות שנבדקו</strong>, ו-<strong>עברו / שרדו</strong>. הגדרה = סט פרמטרים מלא אחד. סריקה (רק ב-<code>Stage 1</code>) = קבוצה שבדקה נושא אחד, ובה כמה הגדרות. “הרצה” שמופיעה בדפים אחרים = בדיקה אחת של הגדרה אחת — כאן קוראים לזה “הגדרות שנבדקו”.</p>
-      <div class="stage-grid">
+            <div class="stage-grid">
         <div class="stage-card"><div class="hdr"><h3>שלב 1</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>350</code> חלונות · <code>425</code> הגדרות שנבדקו · <code>49</code> עלו ל-<code>Stage 2</code></div><div class="links"><a href="#stage-1">דשבורד</a><a href="stage-1/ledger/stage1-directional-ledger.md">לדג'ר</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 2</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>553</code> חלונות חדשים · <code>49</code> הגדרות שנבדקו (הגיעו מ-<code>Stage 1</code>) · <code>5</code> עברו</div><div class="links"><a href="#stage-2">דשבורד</a><a href="stage-2/plan.md">תוכנית</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 3</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>903</code> חלונות · <code>26</code> הגדרות שנבדקו (10 נבחרות + 16 שכנות) · 15 עברו, 4 שרדו, זוכה אחד</div><div class="links"><a href="#stage-3">דשבורד</a><a href="stage-3/ledger/results.md">תוצאות</a></div></div>
