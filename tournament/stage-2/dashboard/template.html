@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stage 2 — Holdback Validation</title>
 <style>
+/* Shared tournament stage design. Keep this block identical in stage 1, 2 and 3. */
 :root{
   --bg:#0b0e13; --panel:#12171f; --panel2:#171d27; --line:#253040; --ink:#e6ecf5;
   --dim:#8fa0b6; --teal:#4fd1c5; --green:#56d364; --red:#ef6a6a; --amber:#e3b341; --blue:#7aa2f7;
@@ -24,7 +25,7 @@ h1{font-size:34px;line-height:1.15;margin:10px 0 8px;letter-spacing:-.02em}
 .chip b{color:var(--ink);font-weight:600}
 h2{font-size:19px;margin:38px 0 6px;letter-spacing:-.01em}
 h2 .tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-left:10px}
-p.note{color:var(--dim);margin:6px 0 16px;max-width:980px}
+p.note{color:var(--dim);margin:6px 0 16px;max-width:1000px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:22px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .kpi .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600}
@@ -32,11 +33,15 @@ p.note{color:var(--dim);margin:6px 0 16px;max-width:980px}
 .kpi .s{font-size:12px;color:var(--dim);margin-top:2px}
 .banner{display:flex;gap:14px;align-items:flex-start;margin-top:22px;background:#121a22;border:1px solid #2b4b55;
   border-left:3px solid var(--teal);border-radius:10px;padding:14px 18px;color:#cfe2ea;font-size:13.5px}
+.banner.warn{background:#221d12;border-color:#5a4a22;border-left-color:var(--amber);color:#eadfc6}
 .banner b{color:#fff}
 .grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:20px;margin-top:14px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:14px}
 @media(max-width:980px){.grid2{grid-template-columns:1fr}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
 .card h3{margin:0 0 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.card .big{font-size:30px;font-weight:650;margin-top:8px;letter-spacing:-.02em}
+.card .small{color:var(--dim);font-size:12.5px;margin-top:4px}
 .bars{display:flex;flex-direction:column;gap:9px;margin-top:14px}
 .bar{display:grid;grid-template-columns:170px 1fr 78px;gap:10px;align-items:center;font-size:12.5px}
 .bar .lbl{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -100,24 +105,22 @@ th.grp{border-bottom:none;padding-bottom:0}
 </div></header>
 
 <div class="wrap">
-  <div class="banner">
-    <div><b>Amended gates on every row.</b> All 18 blocks come from the gatefix rerun in <code>logs/sweeps/stage2-gatefix/</code> under the PR #219 gates (pre-registered in plan.md §3.3, no threshold changed). G3 reads the chronological tail per window; G4 is peak-to-trough of equity and is gated on G1; G5 is report-only. Win uses the PR #213 denominator (windows won over windows with results, zero-trade windows left out) and reads <code>48–58%</code> on every configuration. Net matches the first run. <b>Read the splits by group:</b> the blue <b>Random 70/30</b> columns shuffle windows and feed G1/G2. The teal <b>Time order</b> columns use the first 387 then last 166 windows and feed G3. Retention never equals Out sample divided by In sample.</div>
-  </div>
+  <div class="banner" id="statusBanner"></div>
 
   <div class="kpis" id="kpis"></div>
 
-  <h2>Where the stage stands</h2>
-  <p class="note">Stage 2 is evaluation only: the 49 promoted Stage 1 configurations, parameters frozen, no tuning on the 553 windows. The table below shows the full path.</p>
-  <div class="tblwrap" style="max-height:none">
-    <table class="roadmap" id="roadmap">
-      <thead><tr><th>Stage</th><th>Status</th><th>Evidence</th><th>Next gate</th></tr></thead>
+  <h2>Stage overview <span class="tag">01</span></h2>
+  <p class="note">Stage 2 is evaluation only: the 49 promoted Stage 1 configurations, parameters frozen, no tuning on the 553 windows. The table shows the full path.</p>
+  <div class="tblwrap roadmap" style="max-height:none">
+    <table id="roadmap">
+      <thead><tr><th>Stage</th><th>Status</th><th>Evidence</th><th>Next step</th></tr></thead>
       <tbody>
         <tr><td>0 — Code and clean data</td><td class="status st-done">Done</td><td>903 pristine windows verified, 60 sealed holdout windows untouched, workspace tests pass.</td><td>None.</td></tr>
         <tr><td>1 — Split A tournament</td><td class="status st-done">Done</td><td>43 sweeps, 425 configurations, 350-window union over 5 UTC dates. Dashboard committed.</td><td>None.</td></tr>
-        <tr><td>2 — Holdback validation</td><td class="status st-done">Done, 5 promoted</td><td>18 blocks, 49 configurations, 553 windows, 7 UTC dates. 5 approved at 0% and 3% rebate under the amended gates (PR #219). Kelly freeze fixed and rerun. All 49 Win values use the PR #213 rule.</td><td>Stage 3 replays the 5 qualifiers.</td></tr>
-        <tr><td>3 — Full chronological confirmation</td><td class="status st-next">Next</td><td>Needs the Stage 2 qualifiers to replay on all 903 windows.</td><td>5 qualifiers ready: S2-01a #4/4, S2-01b #3/5, S2-02a #2/4, #3/4, #4/4.</td></tr>
-        <tr><td>4 — Mechanism ablation</td><td class="status st-plan">Not started</td><td>Runs against the Stage 3 winners.</td><td>Waits for Stage 3.</td></tr>
-        <tr><td>5 — Candidate freeze + latency twins</td><td class="status st-plan">Not started</td><td>40 / 100 / 250 ms replay on 903 windows.</td><td>Waits for Stage 3 and 4.</td></tr>
+        <tr><td>2 — Holdback validation</td><td class="status st-done">Done, 5 promoted</td><td>18 blocks, 49 configurations, 553 windows, 7 UTC dates. 5 approved at 0% and 3% rebate under the amended gates (PR #219). Kelly freeze fixed and rerun. All 49 Win values use the PR #213 rule.</td><td>Done.</td></tr>
+        <tr><td>3 — Full chronological confirmation</td><td class="status st-done">Done, 1 finalist</td><td>7 blocks, 26 rows, 903 windows, 11 UTC dates. Track B finalist <code>S2-02a #2/4</code>. Track A reads none.</td><td>Stage 4 ablation.</td></tr>
+        <tr><td>4 — Mechanism ablation</td><td class="status st-next">Next</td><td>Single-variable ablation against the Track B finalist.</td><td>Waits for the Stage 4 plan.</td></tr>
+        <tr><td>5 — Candidate freeze + latency twins</td><td class="status st-plan">Not started</td><td>40 / 100 / 250 ms replay on 903 windows.</td><td>Waits for Stage 4.</td></tr>
         <tr><td>6 — Clean out-of-sample</td><td class="status st-plan">Needs new captures</td><td>300+ new windows on 3+ new UTC dates after the freeze.</td><td>Capture new data.</td></tr>
         <tr><td>7 — Live-readiness tier 2</td><td class="status st-plan">Not started</td><td>Live paper, dry-run exec, fill-rate audit, signed relayer.</td><td>Waits for Stage 6.</td></tr>
         <tr><td>8a/8b — Canary live, scale-up</td><td class="status st-plan">Hard-gated</td><td>Operator sign-off and lift of the exec latch.</td><td>Waits for Stage 7.</td></tr>
@@ -125,25 +128,26 @@ th.grp{border-bottom:none;padding-bottom:0}
     </table>
   </div>
 
-  <div class="grid2">
-    <div class="card">
-      <h3>Best Net per block</h3>
-      <div class="muted" style="font-size:12.5px">Net at 0% rebate, best configuration in each of the 18 blocks, 553 windows.</div>
-      <div class="bars" id="blockbars"></div>
-      <div class="legend"><span><i class="dot" style="background:#4fd1c5"></i>Kelly block</span><span><i class="dot" style="background:#7aa2f7"></i>Non-Kelly block</span></div>
-    </div>
-    <div class="card verdicts">
-      <h3>First failed gate</h3>
-      <div class="muted" style="font-size:12.5px">Count of the 49 configurations by the first gate they fail at 0% rebate.</div>
-      <div class="bars" id="verdictbars" style="margin-top:18px"></div>
-      <div class="muted" style="font-size:12px;margin-top:14px">G1 random in-sample Net &gt; 0 · G2 random out-of-sample Net &gt; 0 · G3 time-order retention (late pw / early pw) ≥ 50% · G4 max drawdown ≤ 25% of peak equity (needs G1) · G5 drag/tail, report-only · G6 neighbors ≥ 60%.</div>
-    </div>
+  <h2>Gates and thresholds <span class="tag">02</span></h2>
+  <p class="note">The same six gates run on every row. The amended set comes from PR #219, pre-registered in <a href="../plan.md" style="color:var(--teal)">plan.md §3.3</a>, with no threshold changed after the read.</p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="gateTbl">
+      <thead><tr><th>Gate</th><th>Rule</th><th>Reading in this stage</th></tr></thead>
+      <tbody>
+        <tr><td><b>G1</b></td><td>Random in-sample Net &gt; $0</td><td>median of shuffled 70/30 splits</td></tr>
+        <tr><td><b>G2</b></td><td>Random out-of-sample Net &gt; $0</td><td>the same shuffled median</td></tr>
+        <tr><td><b>G3</b></td><td>Retention &ge; 50%</td><td>time order: first 387 windows, then last 166. Retention = late $/w ÷ early $/w</td></tr>
+        <tr><td><b>G4</b></td><td>Max drawdown &le; 25% of peak equity</td><td>read only when G1 passes, else GATED</td></tr>
+        <tr><td><b>G5</b></td><td>Drag &le; 30%, tail &le; 50%</td><td>report-only. Both values are recorded</td></tr>
+        <tr><td><b>G6</b></td><td>Profitable neighbours &ge; 60%</td><td>same-block axis neighbours, plus or minus one step. A proxy</td></tr>
+        <tr><td><b>Promotion</b></td><td>Tier A: G1–G4 pass, G5 reported, G6 pass</td><td>must hold at 0% and at 3% rebate. Promotion reads the 0% column</td></tr>
+      </tbody>
+    </table>
   </div>
 
-  <h2>All 49 configurations</h2>
+  <h2>Results <span class="tag">03</span></h2>
   <p class="note">Sorted by Net at 0% rebate. Gates use the dual 0% floor and 3% Tier-1 columns. A verdict reads FAIL(Gx) for the first gate that fails. Every configuration completed at least 400 windows, so none reads UNDERPOWERED. Colors: <span class="c-good">green = good</span>, <span class="c-ok">amber = ok</span>, <span class="c-bad">red = bad</span>. Retention and Retain R: good ≥100%, ok 50–99%, bad &lt;50%. Drag: good ≤30%, ok 31–50%, bad &gt;50%. Tail: good ≤50%, ok 51–80%, bad &gt;80%. Nbr: good ≥60%, ok 50–59%, bad &lt;50%.</p>
-  <p class="note"><b>Advancement groups.</b> <span class="pill g1">G1</span> Group 1 holds the five configurations that cleared the amended Tier A gates. <span class="pill g2">G2</span> Group 2 holds one leader per Stage 2 metric: Net 0%, Net 3%, ROI, Retention (G3), Retain R and Tail. Both groups advance to Stage 3 on the same <code>903w</code> pool. Group 2 is a separate set, so a Group 2 configuration never replaces a Group 1 approval. See <a href="../plan.md" style="color:var(--teal)">plan.md §3.4</a>. Neither group has run Stage 3 yet.</p>
-  <div class="banner" style="margin:0 0 14px"><div><b>Two splits, two questions.</b> <span style="color:var(--blue)"><b>Random 70/30</b></span> (G1, G2): windows are shuffled, median repeat shown. <span style="color:var(--teal)"><b>Time order 387 / 166</b></span> (G3): first 387 windows in time order, then last 166. Retention (G3) = (Late profit per window) / (Early profit per window). It is <b>not</b> Out sample / In sample. Example: In sample $114.79 and Out sample $52.35 are the random split. Retention 145% comes from time order: early $0.27 per window, late $0.39 per window.</div></div>
+  <p class="note"><b>Advancement groups.</b> <span class="pill g1">G1</span> Group 1 holds the five configurations that cleared the amended Tier A gates. <span class="pill g2">G2</span> Group 2 holds one leader per Stage 2 metric: Net 0%, Net 3%, ROI, Retention (G3), Retain R and Tail. Both groups advance to Stage 3 on the same <code>903w</code> pool. Group 2 is a separate set, so a Group 2 configuration never replaces a Group 1 approval. See <a href="../plan.md" style="color:var(--teal)">plan.md §3.4</a>.</p>
   <div class="toolbar">
     <select id="blockFilter"><option value="">All blocks</option></select>
     <select id="groupFilter"><option value="">All groups</option><option value="G1">Group 1 — approved (5)</option><option value="G2">Group 2 — metric leaders (5)</option></select>
@@ -170,7 +174,45 @@ th.grp{border-bottom:none;padding-bottom:0}
     </table>
   </div>
 
-  <h2>Read this with care</h2>
+  <h2>Stage analysis <span class="tag">04</span></h2>
+  <p class="note">Two views of the same 49 rows: the best row per block, and where the field fails first.</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>Best Net per block</h3>
+      <div class="muted" style="font-size:12.5px">Net at 0% rebate, best configuration in each of the 18 blocks, 553 windows.</div>
+      <div class="bars" id="blockbars"></div>
+      <div class="legend"><span><i class="dot" style="background:#4fd1c5"></i>Kelly block</span><span><i class="dot" style="background:#7aa2f7"></i>Non-Kelly block</span></div>
+    </div>
+    <div class="card verdicts">
+      <h3>First failed gate</h3>
+      <div class="muted" style="font-size:12.5px">Count of the 49 configurations by the first gate they fail at 0% rebate.</div>
+      <div class="bars" id="verdictbars" style="margin-top:18px"></div>
+      <div class="muted" style="font-size:12px;margin-top:14px">G1 random in-sample Net &gt; 0 · G2 random out-of-sample Net &gt; 0 · G3 time-order retention (late pw / early pw) ≥ 50% · G4 max drawdown ≤ 25% of peak equity (needs G1) · G5 drag/tail, report-only · G6 neighbors ≥ 60%.</div>
+    </div>
+  </div>
+
+  <h2>Method and selection rule <span class="tag">05</span></h2>
+  <p class="note">Stage 2 is a filter, not a ranking. It promotes every row that clears the gates, then adds one metric leader per metric as a separate group.</p>
+  <div class="card" style="margin-top:10px">
+    <ol class="steps" style="margin:8px 0 0;padding-left:22px;color:#c3cfdf">
+      <li>Run all 49 promoted configurations on the 553 untouched windows, parameters frozen.</li>
+      <li>Score every row on the six gates at <b>0%</b> and again at <b>3%</b> rebate.</li>
+      <li><b>Tier A promotion:</b> the row holds G1–G4, G5 is reported, and G6 passes, at both rebate levels. Group 1.</li>
+      <li><b>Group 2:</b> one leader per metric (Net 0%, Net 3%, ROI, Retention, Retain R, Tail). It advances too, and it never replaces a Group 1 row.</li>
+      <li>No threshold moves after the read. A row that fails a gate is recorded as a fail, not rerun.</li>
+    </ol>
+  </div>
+
+  <h2>Inputs and run record <span class="tag">06</span></h2>
+  <p class="note">Every block is parsed from its own <code>summary.txt</code>. Nothing on this page is typed by hand.</p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="recTbl">
+      <thead><tr><th>Item</th><th>Value</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h2>Read this with care <span class="tag">07</span></h2>
   <div class="card" style="margin-top:10px">
     <ul style="margin:0;padding-left:20px;color:#c3cfdf">
       <li><b>Do not divide Out sample by In sample.</b> Those two columns use shuffled windows. Retention uses time order. Check any row: early profit per window and late profit per window sit under Retention.</li>
@@ -179,11 +221,11 @@ th.grp{border-bottom:none;padding-bottom:0}
       <li>Kelly sizing is not the cause of the binding failures. The non-Kelly blocks fail the same gates with flat sizing, and all five approvals are Kelly configurations.</li>
       <li>The 3% rebate column is an estimate. It is shown beside net and is not banked. Promotion reads the 0% column.</li>
       <li>Six blocks have one configuration, so their <code>G6</code> reads n/a by design.</li>
-      <li>Source hashes: <span class="src" id="sha"></span>. Rebuild with <code>py -3 tournament/stage-2/dashboard/build_dashboard.py</code> from the repository root.</li>
+      <li>Rebuild with <code>py -3 tournament/stage-2/dashboard/build_dashboard.py</code> from the repository root.</li>
     </ul>
   </div>
 
-  <footer>Built <span id="built"></span>. Amounts in USD. Net excludes any rebate unless the 3% column is read. Data comes from each block's <code>summary.txt</code>; nothing is typed by hand.</footer>
+  <footer>Built <span id="built"></span>. Amounts in USD. Net excludes any rebate unless the 3% column is read. Data comes from each block's <code>summary.txt</code>. Source hash <span class="src" id="sha"></span>.</footer>
 </div>
 
 <script>
@@ -194,23 +236,44 @@ const plain = v => v==null ? "—" : "$" + v.toFixed(2);
 const pp = v => v==null ? "—" : v.toFixed(0) + "%";
 const cls = v => v==null ? "" : v>0 ? "g" : v<0 ? "r" : "";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const fmtTime = s => s.replace("T"," ").replace("Z"," UTC");
+const fmtTime = s => (s||"").replace("T"," ").replace("Z"," UTC");
 
 document.getElementById("metaline").innerHTML = [
   ["Windows", M.windows], ["UTC dates", M.dates], ["Blocks", M.blocks],
-  ["Configurations", M.configs], ["Kelly blocks rerun", M.kellyBlocks], ["Non-Kelly blocks", M.nonKellyBlocks]
+  ["Configurations", M.configs], ["Kelly blocks", M.kellyBlocks], ["Non-Kelly blocks", M.nonKellyBlocks]
 ].map(([k,v]) => `<span class="chip">${k} <b>${v}</b></span>`).join("");
 document.getElementById("built").textContent = fmtTime(M.built);
 document.getElementById("sha").textContent = M.sha;
 
+document.getElementById("statusBanner").innerHTML =
+  `<div><b>Read complete.</b> Five configurations hold the amended Tier A gates at 0% and 3% rebate. All 18 blocks come from the gatefix rerun in <code>logs/sweeps/stage2-gatefix/</code>, with no threshold changed after the read. <b>Read the splits by group:</b> blue <b>Random 70/30</b> columns shuffle windows and feed G1/G2. Teal <b>Time order</b> columns use the first 387 then the last 166 windows and feed G3. Retention never equals Out sample divided by In sample.</div>`;
+
 document.getElementById("kpis").innerHTML = [
+  ["Rows scored", M.configs, "49 promoted configurations"],
   ["Blocks run", M.blocks + " / 18", "All 18 blocks on the amended gates"],
-  ["Configurations scored", M.configs, "21 Tier A + 28 Tier B roster"],
   ["Approved at 0%", M.approved0 + " / " + M.configs, "Amended Tier A gates"],
-  ["Approved at 3%", M.approved3 + " / " + M.configs, "Same five at 3% rebate"],
-  ["Positive Net", M.positive + " / " + M.configs, "Out-of-sample positive: " + M.oosPositive + " / " + M.configs],
-  ["Best Net", money(M.best), M.bestBlock.split("-").slice(0, 2).join("-") + " " + M.bestId],
+  ["Best Net 0%", money(M.best), M.bestBlock.split("-").slice(0,2).join("-") + " " + M.bestId],
+  ["Outcome", M.approved0 + " promoted", "21 Tier A + 28 Tier B entry rows. Group 1 carries the 5 approvals"],
+  ["Next step", "Stage 3 done", "Finalist S2-02a #2/4. Stage 4 next"],
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+
+// Run record
+const recRows = [
+  ["Windows in the pool", M.windows],
+  ["UTC dates", M.dates],
+  ["Blocks", M.blocks],
+  ["Configurations scored", M.configs],
+  ["Kelly blocks", M.kellyBlocks],
+  ["Non-Kelly blocks", M.nonKellyBlocks],
+  ["Approved at 0% rebate", M.approved0 + " of " + M.configs],
+  ["Approved at 3% rebate", M.approved3 + " of " + M.configs],
+  ["Positive out-of-sample Net", M.oosPositive + " of " + M.configs],
+  ["Run directory", "logs/sweeps/stage2-gatefix/"],
+  ["Source hash", M.sha],
+  ["Built", fmtTime(M.built)],
+];
+document.querySelector("#recTbl tbody").innerHTML = recRows.map(([k,v]) =>
+  `<tr><td>${esc(k)}</td><td class="src">${esc(v==null?"—":v)}</td></tr>`).join("");
 
 // best per block
 const blocks = [...new Set(ROWS.map(r=>r.block))];

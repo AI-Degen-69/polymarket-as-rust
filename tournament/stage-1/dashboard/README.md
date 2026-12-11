@@ -40,10 +40,14 @@ Committing them would duplicate `index.html`, add roughly `217` KB of churn to e
 
 `index.html` keeps the result readable without a rebuild. A full rebuild needs the local sweep logs under `logs/sweeps/stage1/`, and those logs are not tracked. The committed page is therefore the durable reference.
 
+## Page layout
+
+The page uses the shared stage design and the shared seven-section order: overview, gates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in English, as in the Stage 2 and Stage 3 dashboards. The page reads one sweep layer at a time in section 04.
+
 ## Reading the page
 
 The page shows no win rate. Its percentage columns are `ROI` and `ROI−Base`. `ROI` is total net PnL divided by total deployed dollars. It is dollar-weighted, so a window with a cent of fills carries little weight. Its effect is not zero, so a tiny fill can still change the ratio. The ledger still stores a `win_pct` per config, copied from each sweep's `Win` cell. Rows from sweeps run before PR #213 keep the old all-window denominator, so do not read `win_pct` as the current win rate. The template does not use the field.
 
-The `Tail מול Baseline` column pairs the config's tail percentage with its signed `pp` change against the sweep baseline. Green means a smaller tail. Red means a larger tail. Grey means a change under `0.05pp`.
+The `Tail vs Baseline` column pairs the config's tail percentage with its signed `pp` change against the sweep baseline. Green means a smaller tail. Red means a larger tail. Grey means a change under `0.05pp`.
 
 ROMAD appears in two forms. `Net0 ÷ MaxDD($)` fits flat betting. `(Net0 ÷ B0) ÷ MaxDD%` fits bankroll-scaled sizing, and it shows a dash for configs with no bankroll.

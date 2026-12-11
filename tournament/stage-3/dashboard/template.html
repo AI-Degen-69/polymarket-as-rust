@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stage 3 — Full Chronological Confirmation</title>
 <style>
+/* Shared tournament stage design. Keep this block identical in stage 1, 2 and 3. */
 :root{
   --bg:#0b0e13; --panel:#12171f; --panel2:#171d27; --line:#253040; --ink:#e6ecf5;
   --dim:#8fa0b6; --teal:#4fd1c5; --green:#56d364; --red:#ef6a6a; --amber:#e3b341; --blue:#7aa2f7;
@@ -23,6 +24,7 @@ h1{font-size:34px;line-height:1.15;margin:10px 0 8px;letter-spacing:-.02em}
 .chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--dim)}
 .chip b{color:var(--ink);font-weight:600}
 h2{font-size:19px;margin:38px 0 6px;letter-spacing:-.01em}
+h2 .tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-left:10px}
 p.note{color:var(--dim);margin:6px 0 16px;max-width:1000px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:22px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
@@ -98,17 +100,8 @@ ol.steps li b{color:#fff}
 
   <div class="kpis" id="kpis"></div>
 
-  <h2>Run record</h2>
-  <p class="note">The exact inputs for this stage. A changed hash is a new pre-registration, not a rerun.</p>
-  <div class="tblwrap" style="max-height:none">
-    <table id="recTbl">
-      <thead><tr><th>Item</th><th>Value</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <h2>Where the stage stands</h2>
-  <p class="note">The plan is locked. No gate, pool, roster or ranking rule may move after the first summary exists. Items below come from <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a>.</p>
+  <h2>Stage overview <span class="tag">01</span></h2>
+  <p class="note">The full tournament path. Rows 4–8 stay closed until this stage names its finalists.</p>
   <div class="tblwrap" style="max-height:none">
     <table id="roadmap">
       <thead><tr><th>Stage</th><th>Status</th><th>Evidence</th><th>Next step</th></tr></thead>
@@ -126,12 +119,26 @@ ol.steps li b{color:#fff}
     </table>
   </div>
 
-  <h2>Capital tracks</h2>
-  <p class="note">A row can win only inside its own track. Track A is the small canary route at or below $25. Track B is the scaled Kelly route. The $50 flat rows are a reserve: they can show a result but cannot be named, because the live latch rejects a canary above $25. The $100 flat block is diagnostic only.</p>
-  <div class="grid3" id="trackCards"></div>
+  <h2>Gates and thresholds <span class="tag">02</span></h2>
+  <p class="note">The plan is locked. No gate, pool, roster or ranking rule may move after the first summary exists. Sources: <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a> §6.1 and §6.3.</p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="gateTbl">
+      <thead><tr><th>Gate</th><th>Rule</th><th>Reading</th></tr></thead>
+      <tbody>
+        <tr><td><b>G1</b></td><td>In-sample Net &gt; $0</td><td>median of 200 seeded random 70/30 splits, seed 20261210</td></tr>
+        <tr><td><b>G2</b></td><td>Out-of-sample Net &gt; $0</td><td>the same random median</td></tr>
+        <tr><td><b>G3</b></td><td>Retention &ge; 50% per window</td><td>chronological tail, last 30% of the window order</td></tr>
+        <tr><td><b>G4</b></td><td>Max drawdown &le; 25% of peak equity</td><td>read only when G1 passes, else GATED</td></tr>
+        <tr><td><b>G5</b></td><td>Drag &le; 30%, tail &le; 50%</td><td>report-only. The cell reads REPORT and both values stay visible</td></tr>
+        <tr><td><b>G6</b></td><td>Profitable neighbours &ge; 60%</td><td>same-block, plus or minus one axis step. A proxy, no collapse test behind it</td></tr>
+        <tr><td><b>Tail A</b></td><td>Worst single complete window &ge; -$12.50</td><td>Track A only. Fixed value, because the canary cap is fixed at VMax $25</td></tr>
+        <tr><td><b>Tail B</b></td><td>Worst single complete window &ge; -3.5% of bankroll</td><td>$-17.50 at $500, $-26.25 at $750, $-35.00 at $1000. Scales with bankroll</td></tr>
+      </tbody>
+    </table>
+  </div>
 
-  <h2>The 10 named configurations</h2>
-  <p class="note">Stage 2 readings are the entry values. Stage 3 values stay empty until a block runs. A Group 2 row must clear every gate on 903 windows before it can win a track. Its Group 1 label gives no advantage.</p>
+  <h2>Results <span class="tag">03</span></h2>
+  <p class="note">The ten named rows first, then every row in the run. Stage 2 readings are the entry values. A Group 2 row must clear every gate on 903 windows before it can win a track. Its Group 1 label gives no advantage.</p>
   <div class="tblwrap">
     <table id="rosterTbl">
       <thead><tr><th>Block</th><th>Config</th><th>Parameters</th><th>Track</th><th>Group</th>
@@ -139,9 +146,7 @@ ol.steps li b{color:#fff}
       <tbody></tbody>
     </table>
   </div>
-
-  <h2>All 26 rows</h2>
-  <p class="note">Full blocks, not the ten rows alone: <code>G6</code> counts profitable neighbours inside a block. Sixteen context rows are judged by the same rule and can win a track.</p>
+  <p class="note" style="margin-top:22px">Full blocks, not the ten rows alone: <code>G6</code> counts profitable neighbours inside a block. Sixteen context rows are judged by the same rule and can win a track.</p>
   <div class="toolbar">
     <select id="fBlock"><option value="">All blocks</option></select>
     <select id="fTrack"><option value="">All tracks</option><option value="A">Track A</option><option value="B">Track B</option><option value="reserve">Reserve</option><option value="diag">Diagnostic</option></select>
@@ -160,22 +165,11 @@ ol.steps li b{color:#fff}
     </table>
   </div>
 
-  <h2>Gates</h2>
-  <div class="tblwrap" style="max-height:none">
-    <table id="gateTbl">
-      <thead><tr><th>Gate</th><th>Rule</th><th>Reading</th></tr></thead>
-      <tbody>
-        <tr><td><b>G1</b></td><td>In-sample Net &gt; $0</td><td>median of 200 seeded random 70/30 splits, seed 20261210</td></tr>
-        <tr><td><b>G2</b></td><td>Out-of-sample Net &gt; $0</td><td>the same random median</td></tr>
-        <tr><td><b>G3</b></td><td>Retention &ge; 50% per window</td><td>chronological tail, last 30% of the window order</td></tr>
-        <tr><td><b>G4</b></td><td>Max drawdown &le; 25% of peak equity</td><td>read only when G1 passes, else GATED</td></tr>
-        <tr><td><b>G5</b></td><td>Drag &le; 30%, tail &le; 50%</td><td>report-only. The cell reads REPORT and both values stay visible</td></tr>
-        <tr><td><b>G6</b></td><td>Profitable neighbours &ge; 60%</td><td>same-block, plus or minus one axis step. A proxy, no collapse test behind it</td></tr>
-      </tbody>
-    </table>
-  </div>
+  <h2>Stage analysis <span class="tag">04</span></h2>
+  <p class="note">A row can win only inside its own track. Track A is the small canary route at or below $25. Track B is the scaled Kelly route. The $50 flat rows are a reserve: they can show a result but cannot be named, because the live latch rejects a canary above $25. The $100 flat block is diagnostic only.</p>
+  <div class="grid3" id="trackCards"></div>
 
-  <h2>Finalist rule</h2>
+  <h2>Method and selection rule <span class="tag">05</span></h2>
   <p class="note">Apply the steps once, after all seven summaries exist. No fallback ordering. The group label and the Stage 2 rank are context, not tie-breaks.</p>
   <div class="card" style="margin-top:10px">
     <ol class="steps">
@@ -188,8 +182,22 @@ ol.steps li b{color:#fff}
     </ol>
   </div>
 
-  <h2>Pre-run checklist</h2>
-  <p class="note">Checked from the repository at build time. A no answers "stop". Item 3 compares the binary time with the last Rust commit.</p>
+  <h2>Inputs and run record <span class="tag">06</span></h2>
+  <p class="note">The exact inputs for this stage. A changed hash is a new pre-registration, not a rerun. The pre-run checklist is read from the repository at build time. A no answers "stop". Item 3 compares the binary time with the last Rust commit.</p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="recTbl">
+      <thead><tr><th>Item</th><th>Value</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:22px">903 windows, one per line, passed with <code>-InputList</code>. The 75 windows on Dec 09–10 stay out and stay untouched for Stage 6.</p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="poolTbl">
+      <thead><tr><th>UTC date</th><th class="num">Windows</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:22px">Pre-run checklist:</p>
   <div class="tblwrap" style="max-height:none">
     <table class="chk" id="chkTbl">
       <thead><tr><th>#</th><th>Item</th><th>Result</th><th>Detail</th></tr></thead>
@@ -197,16 +205,7 @@ ol.steps li b{color:#fff}
     </table>
   </div>
 
-  <h2>Pinned pool</h2>
-  <p class="note">903 windows, one per line, passed with <code>-InputList</code>. The 75 windows on Dec 09–10 stay out and stay untouched for Stage 6.</p>
-  <div class="tblwrap" style="max-height:none">
-    <table id="poolTbl">
-      <thead><tr><th>UTC date</th><th class="num">Windows</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <h2>Read this with care</h2>
+  <h2>Read this with care <span class="tag">07</span></h2>
   <div class="card" style="margin-top:10px">
     <ul style="margin:0;padding-left:20px;color:#c3cfdf">
       <li><b>Zero new out-of-sample windows.</b> Stage 1 spent 350, Stage 2 spent the other 553. Every window here was already seen. Only Stage 6 supplies new evidence.</li>
@@ -247,8 +246,8 @@ document.getElementById("kpis").innerHTML = [
   ["Blocks run", M.blocksRun + " / " + M.blocks, "Seven block summaries"],
   ["Approved at 0%", M.approved0, "G1–G4 pass, G5 reported, G6 pass"],
   ["Best Net 0%", M.best==null ? "—" : money(M.best), M.bestId || "No Stage 3 row yet"],
-  ["Track A finalist", M.status==="READ COMPLETE" ? "to name" : "pending", "VMax $25, worst window ≥ −$12.50"],
-  ["Track B finalist", M.status==="READ COMPLETE" ? "to name" : "pending", "Kelly, worst window ≥ −3.5% bankroll"],
+  ["Outcome", (M.finalists||{}).B ? "1 finalist" : "none", "Track A " + ((M.finalists||{}).A || "none") + " · Track B " + ((M.finalists||{}).B || "none")],
+  ["Next step", "Stage 4", "Ablation against the Track B finalist"],
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join("");
 
 const stage3row = document.getElementById("stage3row");

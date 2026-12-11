@@ -263,7 +263,11 @@ if BIN.exists():
         except ValueError:
             bin_gap = None
 
-clean = (git("status", "--porcelain") == "")
+# The page cannot include its own rebuilt output, so that file is not a tree change.
+_OWN_FILES = {"tournament/stage-3/dashboard/index.html"}
+_changes = [ln for ln in git("status", "--porcelain").splitlines()
+            if ln.strip().split(None, 1)[-1].replace("\\", "/") not in _OWN_FILES]
+clean = not _changes
 proc = ""
 try:
     proc = subprocess.run(["tasklist", "/FI", "IMAGENAME eq poly-as.exe", "/NH"],
@@ -271,6 +275,10 @@ try:
 except Exception:
     proc = ""
 no_proc = "poly-as.exe" not in (proc or "").lower()
+s3_started = S3.exists() and any((p / "summary.txt").exists() for p in S3.iterdir() if p.is_dir())
+
+# Named once from the 2026-12-11 read (ledger/results.md). The page records them.
+FINALISTS = {"A": None, "B": "S2-02a #2/4"}
 
 checklist = [
     dict(n=1, item="Working tree clean, branch level with origin/main",
@@ -290,10 +298,9 @@ checklist = [
     dict(n=5, item="Manifest reports 978 windows",
          ok=(manifest_n == 978), detail=f"window_count {manifest_n}"),
     dict(n=6, item="logs/sweeps/stage-3/ has no block yet",
-         ok=(not S3.exists() or not any((p / "summary.txt").exists() for p in S3.iterdir() if p.is_dir())),
-         detail="no Stage 3 summary found" if not S3.exists() or not any(
-             (p / "summary.txt").exists() for p in S3.iterdir() if p.is_dir())
-         else "a Stage 3 block already ran"),
+         ok=(None if s3_started else True),
+         detail=("pre-run gate, not applicable: a Stage 3 summary exists" if s3_started
+                 else "no Stage 3 summary found")),
     dict(n=7, item="Seven commands, each with -G5ReportOnly",
          ok=(cmd_count == 7), detail=f"{cmd_count} commands carry the flag"),
 ]
@@ -342,6 +349,7 @@ meta = {
     },
     "pool": dict(sorted(pool_dates.items())),
     "blocksInfo": block_info,
+    "finalists": FINALISTS,
     "checklist": checklist,
     "binary": {"hash": bin_hash, "time": bin_time.strftime("%Y-%m-%dT%H:%MZ") if bin_time else None},
     "record": {
