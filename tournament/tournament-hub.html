@@ -304,26 +304,46 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     </section>
 
     <section>
-      <h2>לפי מה מקדמים לשלב הבא <span class="n">03</span></h2>
-      <p class="lead">כל מועמד נמדד מול <code>DEFAULTS</code>, מול יציבות הפלטו, ומול ריכוזיות הזנב (<code>ExTop5</code> ו-<code>DayCI95</code>).</p>
+      <h2>תנאים לעבור שלב <span class="n">03</span></h2>
+      <p class="lead">הכללים המוגדרים בלבד — הערך שנבחן והסף שצריך לעבור. בכל שלב כל הסעיפים צריכים להתקיים, חוץ מאיפה שכתוב “או”. הגדרות שקודמו בלי לעבור את הרף מופיעות בטבלה נפרדת אחרי הזוכים (<a href="#stage-3">בלשונית Stage 3</a>).</p>
       <div class="card">
-        <div class="grid2">
+        <div class="grid3">
+
           <div class="crit-card">
-            <h3 class="up">שער העלייה מ-<code>Stage 1</code> -> <code>Stage 2</code></h3>
+            <h3 class="up">Stage 1 &#8594; Stage 2</h3>
             <ul>
-              <li><strong>יתרון נטו מעל רעש:</strong> <code>Δ/w &gt;= +$0.03/w</code> מול <code>DEFAULTS</code> (או הורדת <code>Drag/Tail &gt;= 5pp</code> בלי פגיעה ב-<code>Net0</code>).</li>
-              <li><strong>איכות הפלטו ו-<code>ROMAD</code>:</strong> העדפת אזורים רציפים (<code>ToxicSpr $0.02–$0.04</code>, <code>EntryPrice 0.75/off</code>) ולא קפיצה בודדת.</li>
-              <li><strong>בדיקת ריכוזיות וזנב:</strong> <code>ExTop5 &gt; $0</code>, רוב הימים חיוביים, ורווחי <code>Top5</code> ממיזוגים ולא מהימור כיווני.</li>
-              <li><strong>הכללה רחבה ללא-ודאיים:</strong> מועמדים גבוליים (<code>Gamma 0.04</code>, <code>Var=false</code>, <code>Leg1Cap $25</code>) עלו ל-<code>Tier B</code> להיבחן על <code>553w</code>.</li>
+              <li><code>Δ Gain/w &gt;= +$0.03/w</code> מול <code>DEFAULTS</code> — או <code>Drag/Tail</code> יורד ב-<code>&gt;= 5pp</code> בלי לפגוע ב-<code>Net0</code>.</li>
+              <li><code>ExTop5 &gt; $0</code> — גם בלי חמשת החלונות הטובים ביותר, הרווח נשאר חיובי.</li>
             </ul>
           </div>
+
           <div class="crit-card">
-            <h3 class="warn">התנאים הנעולים ל-<code>Stage 2</code> -> <code>Stage 3</code> (<code>903w</code>)</h3>
+            <h3 class="warn">Stage 2 &#8594; Stage 3 (553w)</h3>
             <ul>
-              <li><strong><code>Tier A</code> (<code>21</code> הרצות) עולה אם:</strong> (1) <code>Δ/w &gt;= +$0.03/w</code> מול <code>DEFAULTS</code> (או <code>-5pp</code> ב-<code>Drag/Tail</code> עם <code>Δ/w &gt;= $0.00/w</code>), (2) <code>ExTop5 &gt; $0</code>, (3) <code>G5 Drag &lt;= 30%</code> ו-<code>Tail &lt;= 50%</code>, (4) <code>WorstWin &gt;= -$12.50</code> (<code>Track A</code>) או <code>&gt;= -3.5%</code> מההון (<code>Track B</code>), (5) חיובי ב-<code>&gt;= 4/7</code> ימי <code>UTC</code> (ועמידה ב-<code>Dec 01–02</code>).</li>
-              <li><strong><code>Tier B</code> (<code>28</code> הרצות) עולה רק אם עברה את כל תנאי <code>Tier A</code> + אחד משניים:</strong> <em>ניצחון פלטו</em> (עוקפת את מוביל <code>Tier A</code> באותו מסלול ב-<code>&gt;= +$0.03/w</code> ו-<code>ROMAD &gt;= +1.0</code> עם שכן תקין) <strong>או</strong> <em>רף עקביות</em> (<code>&gt;= 5/7</code> ימים, <code>DayCI95_Lo &gt; $0</code>, <code>ExTop5 &gt;= 50%</code> מ-<code>Net0</code>, ו-<code>G5 &lt;= 25%/40%</code>).</li>
+              <li><code>Δ/w &gt;= +$0.03/w</code> מול <code>DEFAULTS</code> של <code>553w</code> — או <code>Drag/Tail</code> יורד <code>&gt;= 5pp</code> עם <code>Δ/w &gt;= $0.00/w</code>.</li>
+              <li><code>ExTop5 &gt; $0</code>.</li>
+              <li><code>G1</code>: <code>Net</code> במדגם (חציון של 200 פיצולים אקראיים <code>70/30</code>) <code>&gt; $0</code>.</li>
+              <li><code>G2</code>: <code>Net</code> מחוץ למדגם, אותו חציון <code>&gt; $0</code>.</li>
+              <li><code>G3</code>: שימור לפי חלון <code>&gt;= 50%</code> — הזנב האחרון של 30% בזמן מול ההתחלה.</li>
+              <li><code>G4</code>: ירידה מקסימלית <code>MaxDD &lt;= 25%</code> מהשיא (נקרא רק אם <code>G1</code> עובר).</li>
+              <li><code>G6</code>: שכנים רווחיים באותו בלוק <code>&gt;= 60%</code>.</li>
+              <li><code>WorstWin &gt;= -$12.50</code> במסלול <code>Track A</code> · <code>&gt;= -3.5%</code> מההון במסלול <code>Track B</code>.</li>
+              <li>רווח חיובי ב-<code>&gt;= 4/7</code> ימי <code>UTC</code>, וימי הלחץ <code>Dec 01–02</code> ביחד <code>&gt;= $0</code> (או לפחות אחד מהם חיובי).</li>
+              <li><code>G5 Drag &lt;= 30%</code> · <code>Tail &lt;= 50%</code> — לדיווח בלבד, לא חוסם.</li>
             </ul>
           </div>
+
+          <div class="crit-card">
+            <h3 class="info">Stage 3 &#8594; Stage 4 (903w)</h3>
+            <ul>
+              <li>אותם שערים <code>G1–G4</code> ו-<code>G6</code> כמו ב-<code>Stage 2</code>, על <code>903w</code> ברצף זמן אחד מלא. <code>G5</code> לדיווח בלבד.</li>
+              <li>פסק <code>APPROVED</code> בהחזר <code>0%</code> — <code>G1–G4</code> עוברים ו-<code>G6</code> עובר.</li>
+              <li><code>WorstWin &gt;= -$12.50</code> במסלול <code>Track A</code> · <code>&gt;= -3.5%</code> מההון במסלול <code>Track B</code> (<code>-$35.00</code> על <code>$1000</code>).</li>
+              <li>דירוג הניצולים בכל מסלול לפי <code>Net 0%</code> יורד. שובר שוויון: <code>MaxDD%</code> נמוך יותר, אחריו גבול תחתון <code>DayCI95 &gt;</code>, אחריו חלון גרוע קטן יותר.</li>
+              <li>זוכה אחד לכל מסלול. אם אין שורה שעוברת — נרשם “אין”. לא מרפים שום סף ולא מקדמים שורת מילואים.</li>
+            </ul>
+          </div>
+
         </div>
       </div>
     </section>
@@ -504,7 +524,25 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     </section>
 
     <section>
-      <h2>דשבורד <code>Stage 3</code> <span class="n">03</span></h2>
+      <h2>הגדרות שקודמו ללא ודאות <span class="n">03</span></h2>
+      <p class="lead">הגדרות אלה לא עמדו בתנאי המעבר המוגדרים שלמעלה. הן קודמו בכל זאת כדי להיבחן — ולכן הן לא זוכות אמיתיות. הטבלה הזו מופיעה מיד אחרי טבלת הזוכים האמיתיים.</p>
+      <div class="tscroll">
+        <table>
+          <thead><tr><th>הגדרה</th><th>קודמה מ</th><th>למה היא לא ודאית</th><th>מה יצא בסוף</th></tr></thead>
+          <tbody>
+            <tr><td><code>Tier B</code> — <code>28</code> הגדרות (למשל <code>Gamma 0.04</code>, <code>Var=false</code>, <code>Leg1Cap $25</code>)</td><td><code>Stage 1</code> &#8594; <code>Stage 2</code></td><td>מועמדים משניים ולא ודאיים. קודמו להיבחן על <code>553w</code> בלי לעבור את רף ה-<code>Tier A</code>.</td><td>אף אחת לא עברה ל-<code>Stage 3</code>. כל <code>5</code> שעברו את <code>Stage 2</code> היו <code>Tier A</code> (<code>Kelly</code>).</td></tr>
+            <tr><td><code>S2-01b #2/5</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל <code>Net 0%</code> ו-<code>ROI</code> ב-<code>Stage 2</code>, אבל נכשל ב-<code>G3</code> (<code>FAIL(G3)</code>). הוחרג לפי הנחיית בעלים.</td><td>עבר את השערים ב-<code>903w</code> (<code>APPROVED</code>, <code>Net +$572.09</code>), אבל נכשל בגבול החלון הגרוע: <code>-$55.79</code> מול <code>-$35.00</code>. לא זוכה.</td></tr>
+            <tr><td><code>S2-04d #4/4</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל <code>Net 3%</code> ב-<code>Stage 2</code>, אבל נכשל ב-<code>G2</code> (<code>FAIL(G2)</code>).</td><td>נכשל ב-<code>G4</code> ב-<code>903w</code> (<code>FAIL(G4)</code>). גם כך הוא <code>diagnostic</code> — לא במסלול <code>Track A/B</code>, לא יכול לזכות.</td></tr>
+            <tr><td><code>S2-05d #1/1</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל שימור <code>G3</code> ב-<code>Stage 2</code>, אבל נכשל ב-<code>G4</code> (<code>FAIL(G4)</code>).</td><td>נכשל שוב ב-<code>G4</code> ב-<code>903w</code>.</td></tr>
+            <tr><td><code>S2-02b #1/6</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל שימור אקראי (<code>Retain R</code>) ב-<code>Stage 2</code>, אבל נכשל ב-<code>G3</code> (<code>FAIL(G3)</code>).</td><td>נכשל ב-<code>G6</code> ב-<code>903w</code> (<code>FAIL(G6)</code>, שכנים מתחת ל-<code>60%</code>).</td></tr>
+            <tr><td><code>S2-04a #1/2</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל גבול זנב ב-<code>Stage 2</code> (חלון גרוע <code>-$6.24</code>), אבל נכשל ב-<code>G3</code> (<code>FAIL(G3)</code>).</td><td>נכשל ב-<code>G4</code> ב-<code>903w</code> (<code>MaxDD 33%</code>). לכן ל-<code>Track A</code> אין זוכה.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>דשבורד <code>Stage 3</code> <span class="n">04</span></h2>
       <iframe id="stage3Frame" data-src="stage-3/dashboard/stage-3-dashboard.html" title="Stage 3 Dashboard" style="width:100%;height:calc(100vh - 190px);min-height:720px;border:1px solid var(--line);border-radius:14px;background:var(--bg)"></iframe>
     </section>
   </div>
