@@ -98,6 +98,15 @@ ol.steps li b{color:#fff}
 
   <div class="kpis" id="kpis"></div>
 
+  <h2>Run record</h2>
+  <p class="note">The exact inputs for this stage. A changed hash is a new pre-registration, not a rerun.</p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="recTbl">
+      <thead><tr><th>Item</th><th>Value</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
   <h2>Where the stage stands</h2>
   <p class="note">The plan is locked. No gate, pool, roster or ranking rule may move after the first summary exists. Items below come from <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a>.</p>
   <div class="tblwrap" style="max-height:none">
@@ -341,6 +350,21 @@ function render(){
 bf.onchange = tf.onchange = gf.onchange = render;
 q.oninput = render;
 render();
+
+// Run record
+const rec = M.record || {};
+const recRows = [
+  ["Build commit", rec.head],
+  ["Last Rust source change", rec.lastRust],
+  ["Release binary SHA-256", (M.binary||{}).hash],
+  ["Release binary time", (M.binary||{}).time],
+  ["Pool file SHA-256", rec.poolSha],
+  ["Plan file SHA-256", rec.planSha],
+  ["Pool rows", rec.poolRows],
+  ["Manifest windows", rec.manifest],
+];
+document.querySelector("#recTbl tbody").innerHTML = recRows.map(([k,v]) =>
+  `<tr><td>${esc(k)}</td><td class="src" style="word-break:break-all">${esc(v==null?"—":v)}</td></tr>`).join("");
 
 // Checklist
 document.querySelector("#chkTbl tbody").innerHTML = M.checklist.map(c => {
