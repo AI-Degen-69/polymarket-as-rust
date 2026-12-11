@@ -226,7 +226,7 @@ function dragTailHTML(s){
   if(!s || s==="—") return "—";
   const parts=String(s).replace(/%/g,"").split("/").map(x=>parseFloat(x));
   if(parts.length!==2 || parts.some(isNaN)) return esc(s);
-  return '<span class="'+dragClass(parts[0])+'">'+parts[0]+'%</span><span class="dt-sep"> / </span><span class="'+tailClass(parts[1])+'">'+parts[1]+'%</span>';
+  return '<bdi dir="ltr"><span class="'+dragClass(parts[0])+'">'+parts[0]+'%</span><span class="dt-sep"> / </span><span class="'+tailClass(parts[1])+'">'+parts[1]+'%</span></bdi>';
 }
 function grpPill(r){
   if(!r.group) return "";

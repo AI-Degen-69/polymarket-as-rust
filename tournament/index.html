@@ -588,9 +588,14 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
   });
 
   const validTabs = new Set(['board', 'stage-1', 'stage-2', 'stage-3', 'stages-4-8']);
-  let initHash = location.hash.replace('#', '');
-  if (initHash === 'stages-3-8') initHash = 'stages-4-8';
-  if (validTabs.has(initHash)) activateTab(initHash, false);
+  const tabFromHash = () => {
+    let h = location.hash.replace('#', '');
+    if (h === 'stages-3-8') h = 'stages-4-8';
+    return validTabs.has(h) ? h : null;
+  };
+  const firstTab = tabFromHash();
+  if (firstTab) activateTab(firstTab, false);
+  window.addEventListener('hashchange', () => { const t = tabFromHash(); if (t) activateTab(t, false); });
 
   const ROUNDS = [
     {
@@ -617,7 +622,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       nums: "26 הרצות -> 15 עברו -> 4 שרדו -> 1 Track B + 0 Track A",
       sub: "איחוד 11 ימי UTC רצופים (0 חלונות OOS חדשים) לבחירת מרכז הפלטו בכל מסלול.",
       goal: "אישור רצף כרונולוגי שלם על כל 903w ובחירת מועמד מוביל לכל מסלול.",
-      gate: "G1–G6 מלאים, MaxDD <= 25%, שימור 70/30 >= 50%, חלון גרוע >= -$12.50 (A) או -3.5% מההון (B).",
+      gate: "G1–G4 ו-G6 חובה, G5 לדיווח בלבד, MaxDD <= 25%, שימור 70/30 >= 50%, חלון גרוע >= -$12.50 (A) או -3.5% מההון (B).",
       outcome: "Track B: S2-02a #2/4 (+$257.83, MaxDD 6%, חלון גרוע -$19.83). Track A: אין זוכה. 11 שורות נפסלו בשער הזנב."
     },
     {

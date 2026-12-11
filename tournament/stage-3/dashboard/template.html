@@ -28,7 +28,7 @@
         <tr><td><bdi dir="ltr">0</bdi> — קוד ונתונים נקיים</td><td class="status st-done">בוצע</td><td><bdi dir="ltr">903</bdi> חלונות נקיים אומתו, <bdi dir="ltr">60</bdi> חלונות אטומים לא נגעו, בדיקות הסביבה עוברות.</td><td>אין.</td></tr>
         <tr><td><bdi dir="ltr">1</bdi> — טורניר Split A</td><td class="status st-done">בוצע</td><td><bdi dir="ltr">43</bdi> סבבים, <bdi dir="ltr">425</bdi> הגדרות, <bdi dir="ltr">350</bdi> חלונות על <bdi dir="ltr">5</bdi> תאריכי UTC.</td><td>אין.</td></tr>
         <tr><td><bdi dir="ltr">2</bdi> — אימות על מדגם נשמר</td><td class="status st-done">בוצע, <bdi dir="ltr">5</bdi> אושרו</td><td><bdi dir="ltr">18</bdi> בלוקים, <bdi dir="ltr">49</bdi> הגדרות, <bdi dir="ltr">553</bdi> חלונות על <bdi dir="ltr">7</bdi> תאריכי UTC. <bdi dir="ltr">5</bdi> עברו את השערים המתוקנים.</td><td>בוצע.</td></tr>
-        <tr><td><bdi dir="ltr">3</bdi> — אישור לאורך כל הציר הזמני</td><td class="status st-next" id="stage3row">הבא</td><td><bdi dir="ltr">7</bdi> בלוקים, <bdi dir="ltr">26</bdi> שורות, <bdi dir="ltr">903</bdi> חלונות, <bdi dir="ltr">11</bdi> תאריכי UTC. <bdi dir="ltr">0</bdi> חלונות חדשים מחוץ למדגם.</td><td>להריץ את שבע הפקודות ואז לקבוע פיינליסטים.</td></tr>
+        <tr><td><bdi dir="ltr">3</bdi> — אישור לאורך כל הציר הזמני</td><td class="status st-next" id="stage3row">הבא</td><td><bdi dir="ltr">7</bdi> בלוקים, <bdi dir="ltr">26</bdi> שורות, <bdi dir="ltr">903</bdi> חלונות, <bdi dir="ltr">11</bdi> תאריכי UTC. <bdi dir="ltr">0</bdi> חלונות חדשים מחוץ למדגם.</td><td id="stage3next">להריץ את שבע הפקודות ואז לקבוע פיינליסטים.</td></tr>
         <tr><td><bdi dir="ltr">4</bdi> — אבלציה של המנגנון</td><td class="status st-plan">לא התחיל</td><td>אבלציה על משתנה אחד מול הפיינליסטים של שלב <bdi dir="ltr">3</bdi>.</td><td>ממתין לשלב <bdi dir="ltr">3</bdi>.</td></tr>
         <tr><td><bdi dir="ltr">5</bdi> — הקפאה ותאומי השהיה</td><td class="status st-plan">לא התחיל</td><td>שחזור ב־<bdi dir="ltr">40 / 100 / 250</bdi> מ״ש על <bdi dir="ltr">903</bdi> חלונות. דרוש רווח נקי מעל <bdi dir="ltr">$0</bdi> ב־<bdi dir="ltr">100</bdi> מ״ש.</td><td>ממתין לשלב <bdi dir="ltr">4</bdi>.</td></tr>
         <tr><td><bdi dir="ltr">6</bdi> — מדגם נקי מחוץ למדגם</td><td class="status st-plan">צריך איסוף חדש</td><td><bdi dir="ltr">300+</bdi> חלונות חדשים על <bdi dir="ltr">3+</bdi> תאריכי UTC חדשים אחרי ההקפאה. <bdi dir="ltr">75</bdi> החלונות של <bdi dir="ltr">9–10</bdi> בדצמבר שמורים.</td><td>לאסוף אחרי ההקפאה.</td></tr>
@@ -65,7 +65,7 @@
       <tbody></tbody>
     </table>
   </div>
-  <p class="note" style="margin-top:22px">בלוקים שלמים, לא רק עשר השורות: <code>G6</code> סופר שכנים רווחיים בתוך בלוק. שישה עשר חלונות הקשר נשפטים באותו כלל ויכולים לזכות במסלול.</p>
+  <p class="note" style="margin-top:22px">בלוקים שלמים, לא רק עשר השורות: <code>G6</code> סופר שכנים רווחיים בתוך בלוק. שש עשרה שורות הקשר נשפטות באותו כלל ויכולים לזכות במסלול.</p>
   <div class="toolbar">
     <select id="fBlock"><option value="">כל הבלוקים</option></select>
     <select id="fTrack"><option value="">כל המסלולים</option><option value="A">מסלול A</option><option value="B">מסלול B</option><option value="reserve">עתודה</option><option value="diag">אבחון</option></select>
@@ -176,6 +176,7 @@ const stage3row = document.getElementById("stage3row");
 if (M.blocksRun > 0) {
   stage3row.textContent = M.blocksRun < M.blocks ? `בהרצה, ${M.blocksRun}/${M.blocks}` : "הקריאה הושלמה";
   stage3row.className = "status " + (M.blocksRun < M.blocks ? "st-next" : "st-done");
+  if (M.blocksRun >= M.blocks) document.getElementById("stage3next").textContent = "שלב 4: אבלציה מול הפיינליסט של מסלול B.";
 }
 
 const TRACK = {
@@ -216,7 +217,7 @@ function dragTailHTML(s){
   const p = String(s).replace(/%/g,"").split("/").map(x=>parseFloat(x));
   if(p.length!==2 || p.some(isNaN)) return esc(s);
   const c = (v,hi) => v==null ? "" : v<=hi ? "g" : "r";
-  return `<span class="${c(p[0],30)}">${p[0]}%</span><span class="dt-sep"> / </span><span class="${c(p[1],50)}">${p[1]}%</span>`;
+  return `<bdi dir="ltr"><span class="${c(p[0],30)}">${p[0]}%</span><span class="dt-sep"> / </span><span class="${c(p[1],50)}">${p[1]}%</span></bdi>`;
 }
 
 const rosterBody = document.querySelector("#rosterTbl tbody");

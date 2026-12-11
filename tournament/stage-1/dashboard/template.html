@@ -22,7 +22,7 @@
   </div>
 </div></header>
 
-<div class="wrap">
+<div class="wrap" id="main">
   <div class="banner">
     <div><b>אלה תוצאות סינון, לא מסקנה סופית.</b> אין אימות על מדגם נשמר, אין מודל עלויות מלא ואין בדיקה קדימה. רף המשמעותיות הוא <bdi dir="ltr">Δ ≥ +$0.03/w</bdi>, או ירידה של <bdi dir="ltr">5pp</bdi> ומעלה ב־<bdi dir="ltr">Drag/Tail</bdi> בלי הפסד ב־<bdi dir="ltr">Net0</bdi>. <b>השערים <bdi dir="ltr">G1–G4</bdi> נדחו</b> בשלב הזה, ולכן הדף מקדם שורות ולא מאשר אותן.</div>
   </div>
@@ -192,7 +192,7 @@
   </div>
 
   <h2>קלטים ויומן ריצה <span class="tag">06</span></h2>
-  <p class="note">עובדות שנקראות מהלוג ומבניית הדשבורד. אף מספר בדף הזה לא הוקלד ביד.</p>
+  <p class="note">המספרים של שלב <bdi dir="ltr">1</bdi> נקראים מהלוג ומבניית הדשבורד. מספרי השלבים המאוחרים ברשימת המסלול הוקלדו ביד.</p>
   <div class="tblwrap" style="max-height:none">
     <table id="recTbl">
       <thead><tr><th>פריט</th><th>ערך</th></tr></thead>
@@ -796,7 +796,7 @@ function initTable(){
 }
 
 /* ---------- modals ---------- */
-const modal=document.getElementById('modal'), sheet=document.getElementById('sheet'), appWrap=document.querySelector('.wrap');
+const modal=document.getElementById('modal'), sheet=document.getElementById('sheet'), appWrap=document.getElementById('main');
 let modalOpener=null;
 function showModal(opener){
   if(!modal.classList.contains('on')){
