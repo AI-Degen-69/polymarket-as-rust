@@ -4,7 +4,7 @@ Static page for the full chronological confirmation. It shows the locked plan, t
 
 Status at first build: not run. `0` of `7` blocks. `26` rows in `4` tracks: `2` Track A, `17` Track B, `3` Track A reserve, `4` diagnostic.
 
-The page opens at [index.html](index.html). Values are embedded, so it needs no server and no network.
+The page opens at [stage-3-dashboard.html](stage-3-dashboard.html). Values are embedded, so it needs no server and no network.
 
 ## Run sources
 
@@ -29,13 +29,13 @@ Run from the repository root:
 py -3 tournament/stage-3/dashboard/build_dashboard.py
 ```
 
-It writes `data.json` and renders `index.html` from `template.html`. It takes a few seconds. It needs the local sweep logs, which are git-ignored, so the committed `index.html` is the durable record.
+It writes `data.json` and renders `stage-3-dashboard.html` from `template.html`. It takes a few seconds. It needs the local sweep logs, which are git-ignored, so the committed `stage-3-dashboard.html` is the durable record.
 
 ## Files
 
 | File | Committed | Role |
 |---|---|---|
-| `index.html` | yes | The record. Values embedded |
+| `stage-3-dashboard.html` | yes | The record. Values embedded |
 | `template.html` | yes | Page source |
 | `build_dashboard.py` | yes | Parses `summary.txt`, builds the payload, renders the page |
 | `data.json` | no | Derived payload |

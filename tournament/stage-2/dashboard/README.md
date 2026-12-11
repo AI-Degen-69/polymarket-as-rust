@@ -4,7 +4,7 @@ Static page for the Stage 2 holdback validation. It reads every block's `summary
 
 Counts: `18` blocks, `49` configurations (`18` Kelly-sized, `31` non-Kelly; the five Kelly blocks hold 20 rows because two `S2-01a` configurations run flat with `Bankroll=off`), `553` windows over `7` UTC dates. `5` configurations approved at `0%` and `3%` rebate under the amended gates: `S2-01a` `#4/4`, `S2-01b` `#3/5`, `S2-02a` `#2/4`, `#3/4`, `#4/4`.
 
-The page opens at [index.html](index.html). Values are embedded, so it needs no server and no network.
+The page opens at [stage-2-dashboard.html](stage-2-dashboard.html). Values are embedded, so it needs no server and no network.
 
 ## Run sources
 
@@ -31,13 +31,13 @@ Run from the repository root:
 py -3 tournament/stage-2/dashboard/build_dashboard.py
 ```
 
-It writes `data.json` and renders `index.html` from `template.html`. It takes a few seconds. It needs the local sweep logs, which are git-ignored, so the committed `index.html` is the durable record.
+It writes `data.json` and renders `stage-2-dashboard.html` from `template.html`. It takes a few seconds. It needs the local sweep logs, which are git-ignored, so the committed `stage-2-dashboard.html` is the durable record.
 
 ## Files
 
 | File | Committed | Role |
 |---|---|---|
-| `index.html` | yes | The record. Values embedded |
+| `stage-2-dashboard.html` | yes | The record. Values embedded |
 | `template.html` | yes | Page source |
 | `build_dashboard.py` | yes | Parses `summary.txt`, builds the payload, renders the page |
 | `data.json` | no | Derived payload |

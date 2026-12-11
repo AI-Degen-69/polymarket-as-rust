@@ -4,7 +4,7 @@ Static page for the Stage 1 Split A parameter tournament. It scores every config
 
 Counts: `43` sweeps (`S1-01` to `S1-43`), `425` matched configuration rows, `0` unmatched.
 
-The page opens at [index.html](index.html). It needs no server, no network, and no Python, because every value is embedded in the HTML.
+The page opens at [stage-1-dashboard.html](stage-1-dashboard.html). It needs no server, no network, and no Python, because every value is embedded in the HTML.
 
 ## Rebuild
 
@@ -17,7 +17,7 @@ py -3 tournament/stage-1/dashboard/build_data.py
 
 `drawdown.py` reads the `summary` event at the tail of every replay jsonl and prints `sweeps N | matched N | unmatched N`. It takes about four minutes, because it reads every replay file under the sweep root.
 
-`build_data.py` takes seconds. It writes `data.json` and renders `index.html` from `template.html`.
+`build_data.py` takes seconds. It writes `data.json` and renders `stage-1-dashboard.html` from `template.html`.
 
 Both scripts find the ledger at `logs/sweeps/stage1/`. Set `STAGE1_LEDGER_DIR` to point at another sweep root.
 
@@ -25,7 +25,7 @@ Both scripts find the ledger at `logs/sweeps/stage1/`. Set `STAGE1_LEDGER_DIR` t
 
 | File | Committed | Role |
 |---|---|---|
-| `index.html` | yes | The record. Values embedded, so the page reads with no rebuild |
+| `stage-1-dashboard.html` | yes | The record. Values embedded, so the page reads with no rebuild |
 | `template.html` | yes | Page source |
 | `drawdown.py` | yes | Max drawdown and ROMAD from replay settle events |
 | `build_data.py` | yes | Builds the payload and renders the page |
@@ -36,9 +36,9 @@ Both scripts find the ledger at `logs/sweeps/stage1/`. Set `STAGE1_LEDGER_DIR` t
 
 `data.json` and `drawdown.json` are outputs, not inputs. Every number in them is recomputed from the ledger and the replay logs.
 
-Committing them would duplicate `index.html`, add roughly `217` KB of churn to every rebuild, and let a stale copy drift from the ledger hash that the page records.
+Committing them would duplicate `stage-1-dashboard.html`, add roughly `217` KB of churn to every rebuild, and let a stale copy drift from the ledger hash that the page records.
 
-`index.html` keeps the result readable without a rebuild. A full rebuild needs the local sweep logs under `logs/sweeps/stage1/`, and those logs are not tracked. The committed page is therefore the durable reference.
+`stage-1-dashboard.html` keeps the result readable without a rebuild. A full rebuild needs the local sweep logs under `logs/sweeps/stage1/`, and those logs are not tracked. The committed page is therefore the durable reference.
 
 ## Page layout
 

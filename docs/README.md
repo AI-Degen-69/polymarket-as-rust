@@ -20,7 +20,7 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 
 ## Tournament
 
-- [../tournament/README.md](../tournament/README.md) — unified `Stage 1`–`Stage 8` tournament directory (`general/`, `stage-1/`, `stage-2/`, ...), [index.html](../tournament/index.html) (single combined Tournament Hub), and [roadmap.md](../tournament/general/roadmap.md).
+- [../tournament/README.md](../tournament/README.md) — unified `Stage 1`–`Stage 8` tournament directory (`general/`, `stage-1/`, `stage-2/`, ...), [index.html](../tournament/tournament-hub.html) (single combined Tournament Hub), and [roadmap.md](../tournament/general/roadmap.md).
 
 ## Strategy research
 
@@ -60,7 +60,7 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 - [explanations/phase-3-paper-sim.html](explanations/phase-3-paper-sim.html) — FIFO paper simulation and accounting.
 - [explanations/verification-and-survival-gates.html](explanations/verification-and-survival-gates.html) — how strategy verification and the survival gates work.
 - [explanations/risk-lifecycle-refactor.html](explanations/risk-lifecycle-refactor.html) — what splitting `RiskActor::step` into stages changed, and what the actor-level equivalence driver proves.
-- [../tournament/stage-1/dashboard/index.html](../tournament/stage-1/dashboard/index.html) — Stage 1 Split A sweep results: per-config Net0/w, ROI, max drawdown and ROMAD. Rebuild steps: [README.md](../tournament/stage-1/dashboard/README.md).
+- [../tournament/stage-1/dashboard/stage-1-dashboard.html](../tournament/stage-1/dashboard/stage-1-dashboard.html) — Stage 1 Split A sweep results: per-config Net0/w, ROI, max drawdown and ROMAD. Rebuild steps: [README.md](../tournament/stage-1/dashboard/README.md).
 - [pr-presentations/5-presentation-risk-and-300s-lifecycle.html](pr-presentations/5-presentation-risk-and-300s-lifecycle.html) — visual showcase for the risk and 300s lifecycle work.
 - [pr-presentations/16-presentation-offline-replay-and-sweep.html](pr-presentations/16-presentation-offline-replay-and-sweep.html) — visual showcase for offline replay and sweeping.
 - [pr-presentations/58-presentation-winner-config.html](pr-presentations/58-presentation-winner-config.html) — interactive explainer of the promoted `$0.65` / `120s` configuration.

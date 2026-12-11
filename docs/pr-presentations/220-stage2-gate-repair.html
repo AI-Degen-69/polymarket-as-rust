@@ -230,7 +230,7 @@
       <li><b>Open a finished block.</b> Go to <code>logs/sweeps/stage2-gatefix/</code> and open any folder that holds a <code>summary.txt</code>. Find the block titled <code>SPLIT DIAGNOSTICS</code>.<br>You should see one row per rebate tier with the window counts, the out-of-sample median, the time-ordered figures, and a <code>Method</code> column that reads <code>random-median</code>.</li>
       <li><b>Read the drawdown.</b> In the same file, look at <code>Max Drawdown</code> in the gate table. It can now read above <code>100%</code>.<br>A setting that loses more than its capital no longer hides behind a cap.</li>
       <li><b>Compare the two splits.</b> Read <code>Retain C/R</code>: the left number is the time-ordered tail, the right is the shuffled median.<br>They answer different questions, so they can point opposite ways.</li>
-      <li><b>Open the dashboard.</b> In a file browser, open <code>tournament/stage-2/dashboard/index.html</code> and sort by Net.<br>The rows still come from the pre-amendment run until the re-run finishes.</li>
+      <li><b>Open the dashboard.</b> In a file browser, open <code>tournament/stage-2/dashboard/stage-2-dashboard.html</code> and sort by Net.<br>The rows still come from the pre-amendment run until the re-run finishes.</li>
       <li><b>Follow the repair.</b> Open <a href="https://github.com/AI-Degen-69/polymarket-as-rust/pull/220">#220</a>.<br>It carries the uncapped drawdown, the saved split figures, and the method label.</li>
     </ol>
   </section>
