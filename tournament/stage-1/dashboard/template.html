@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>שלב 1 — טורניר הפרמטרים של Split A</title>
 <style>__SHARED_CSS__</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
@@ -15,14 +18,13 @@
   <div class="eyebrow">טורניר · שלב 1</div>
   <h1>טורניר הפרמטרים של Split A</h1>
   <div class="sub"><bdi dir="ltr" id="metaSw">43</bdi> סבבים, <bdi dir="ltr" id="metaCfg">425</bdi> שורות הגדרה, <bdi dir="ltr">285–300</bdi> חלונות בכל סבב, זרע <bdi dir="ltr">42</bdi>. כל מספר בדף הזה מחושב מתוך <span class="mono">stage1-directional-ledger.jsonl</span>. <a href="../../tournament-hub.html">פתיחת מרכז הטורניר ↗</a></div>
-  <button class="themebtn" id="theme" hidden></button>
   <div class="metaline">
     <span class="chip">סבבים <b>43</b></span>
     <span class="chip">שורות הגדרה <b>425</b></span>
     <span class="chip">הגדרות ייחודיות <b>377</b></span>
     <span class="chip">חלונות <b>350</b></span>
     <span class="chip">תאריכי UTC <b>5</b></span>
-    <span class="chip">מצב ריצה <b>בוצע</b></span>
+    <span class="chip status-done">מצב ריצה <b>בוצע</b></span>
   </div>
 </div></header>
 
@@ -61,6 +63,14 @@
     <label><input type="checkbox" id="cmChanged"> הצג רק פרמטרים שהשתנו</label>
     <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
     <span class="small" id="cmCount"></span>
+  </div>
+  <div class="legend-inline">
+    <span class="legend-item"><span class="def-badge">DEFAULTS</span> שורת בסיס קפואה</span>
+    <span class="legend-item"><span class="val-mod">0.08</span> ערך שונה מ־<bdi dir="ltr">DEFAULTS</bdi></span>
+    <span class="legend-item"><span class="val-default">0.12</span> תואם ל־<bdi dir="ltr">DEFAULTS</bdi></span>
+    <span class="legend-item"><span class="val-on">on</span> דלוק</span>
+    <span class="legend-item"><span class="val-off">off</span> כבוי</span>
+    <span class="legend-item"><span class="na-swatch"></span> לא הוגדר</span>
   </div>
   <div class="matrix-wrap">
     <table id="candMatrix"><thead></thead><tbody></tbody></table>
@@ -274,23 +284,10 @@ function family(id){
   return 'Parameters';
 }
 const FAMC = {'Kelly':'var(--f1)','Non-Kelly':'var(--f2)','Const-Notional':'var(--f3)','Synergy':'var(--f4)','MaxPair':'var(--f5)','Parameters':'var(--f6)'};
-
-/* ---------- theme ---------- */
-const tbtn = document.getElementById('theme');
-const applyTheme = t => {document.documentElement.dataset.theme = t; if(tbtn) tbtn.textContent = t==='dark'?'light':'dark';};
-let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark':'light';
-applyTheme(theme);
-tbtn.onclick = () => {theme = theme==='dark'?'light':'dark'; applyTheme(theme); drawAll();};
 if (window.self !== window.top) {
   document.documentElement.classList.add('embedded');
 }
-window.addEventListener('message', e => {
-  if (e.data && e.data.type === 'set-theme' && (e.data.theme === 'dark' || e.data.theme === 'light')) {
-    theme = e.data.theme;
-    applyTheme(theme);
-    drawAll();
-  }
-});
+
 
 /* ---------- KPIs ---------- */
 (function kpis(){
@@ -991,9 +988,9 @@ const CAND_STICKY = ["סבב", "הגדרה"];
     const s = String(v);
     const d = CAND_DEFAULTS[k];
     const mod = d == null || normVal(d) !== normVal(s);
-    if(isOn(s)) return `<td class="val-on${mod ? " val-mod" : ""}" data-k="${esc2(k)}">on</td>`;
-    if(isOff(s)) return `<td class="val-off${mod ? " val-mod" : ""}" data-k="${esc2(k)}">off</td>`;
-    return `<td class="${mod ? "val-mod" : ""}" data-k="${esc2(k)}">${esc2(s)}</td>`;
+    if(isOn(s)) return `<td data-k="${esc2(k)}"><span class="v val-on">on</span></td>`;
+    if(isOff(s)) return `<td data-k="${esc2(k)}"><span class="v val-off">off</span></td>`;
+    return `<td data-k="${esc2(k)}"><span class="v${mod ? " val-mod" : ""}">${esc2(s)}</span></td>`;
   }
   function render(){
     const q = (qEl.value || "").trim().toLowerCase(), b = bEl.value;
@@ -1011,7 +1008,7 @@ const CAND_STICKY = ["סבב", "הגדרה"];
     if(naEl.checked) cols = cols.filter(defined);
     const head = `<thead><tr>${CAND_STICKY.map((h, i) =>
       `<th class="col-stick-${i + 1}">${esc2(h)}</th>`).join("")}${cols.map(k =>
-      `<th data-k="${esc2(k)}">${esc2(k)}</th>`).join("")}</tr></thead>`;
+      `<th data-k="${esc2(k)}" class="${CAND_RUN.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc2(k)}</th>`).join("")}</tr></thead>`;
     const defRow = `<tr class="defaults-row">${CAND_STICKY.map((_, i) =>
       `<td class="col-stick-${i + 1}">${i === 0 ? "DEFAULTS" : i === 1 ? "DEFAULTS.json" : "—"}</td>`).join("")}${cols.map(k =>
       cellHTML(k, {})).join("")}</tr>`;
