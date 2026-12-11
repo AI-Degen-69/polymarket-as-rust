@@ -330,17 +330,17 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">Drag / Tail</div>
-                  <div class="crit-val">$$\text{Drag} \le 30\% , \qquad \text{Tail} \le 50\% \relax$$</div>
+                  <div class="crit-val">$$\text{Drag} \le 30\% , \qquad \text{Tail} \le 50\%$$</div>
                   <div class="crit-note">לדיווח בלבד — לא תנאי מעבר</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">WorstWin</div>
-                  <div class="crit-val">$$\text{WorstWin} \ge \begin{cases} -\$12.50 & \text{Track A (Canary)} \\ -3.5\% \text{ bankroll} & \text{Track B (Kelly)} \end{cases} \relax$$</div>
+                  <div class="crit-val">$$\text{WorstWin} \ge \begin{cases} -\$12.50 & \text{Track A (Canary)} \\ -3.5\% \text{ bankroll} & \text{Track B (Kelly)} \end{cases}$$</div>
                   <div class="crit-note">הגבול תלוי במסלול — A או B</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">עקביות יומית</div>
-                  <div class="crit-val">$$\text{Net}_0 > \$0 \;\text{on}\; \ge \frac{4}{7}\text{ UTC days} \quad \text{AND} \quad \text{Net}_0(\text{Dec 01–02}) \ge \$0 \relax$$</div>
+                  <div class="crit-val">$$\text{Net}_0 > \$0 \;\text{on}\; \ge \frac{4}{7}\text{ UTC days} \quad \text{AND} \quad \text{Net}_0(\text{Dec 01–02}) \ge \$0$$</div>
                   <div class="crit-note">רווח ב-4 מתוך 7 ימי UTC לפחות, וגם ב-Dec 01–02</div>
                 </div>
               </div>
@@ -362,17 +362,17 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
               <div class="crit-list">
                 <div class="crit-row">
                   <div class="crit-var">Verdict</div>
-                  <div class="crit-val">$$\text{Verdict} = \texttt{APPROVED} \quad @ \; 0\% \text{ rebate} \relax$$</div>
+                  <div class="crit-val">$$\text{Verdict} = \texttt{APPROVED} \quad @ \; 0\% \text{ rebate}$$</div>
                   <div class="crit-note">חייב להתקיים ב-0% החזר</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">WorstWin</div>
-                  <div class="crit-val">$$\text{WorstWin} \ge \begin{cases} -\$12.50 & \text{Track A (Canary)} \\ -3.5\% \text{ bankroll} & \text{Track B (Kelly)} \end{cases} \relax$$</div>
+                  <div class="crit-val">$$\text{WorstWin} \ge \begin{cases} -\$12.50 & \text{Track A (Canary)} \\ -3.5\% \text{ bankroll} & \text{Track B (Kelly)} \end{cases}$$</div>
                   <div class="crit-note">הגבול תלוי במסלול — A או B</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">סדר דירוג</div>
-                  <div class="crit-val">$$\text{Rank} = \Big( \text{Net}_{0\%} \downarrow, \;\; \text{MaxDD\%} \downarrow, \;\; \text{DayCI95\_Lo } \$/w \uparrow, \;\; |\text{WorstWin}| \downarrow \Big) \relax$$</div>
+                  <div class="crit-val">$$\text{Rank} = \Big( \text{Net}_{0\%} \downarrow, \;\; \text{MaxDD\%} \downarrow, \;\; \text{DayCI95\_Lo } \$/w \uparrow, \;\; |\text{WorstWin}| \downarrow \Big)$$</div>
                   <div class="crit-note">סדר מיון — מהגבוה לנמוך לפי הסדר</div>
                 </div>
                 <div class="crit-row">
@@ -398,10 +398,10 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
               <div class="gates-grid">
                 <div class="gate-item"><span class="gate-id">G1</span><span>$\text{IS Net} > \$0$</span></div>
                 <div class="gate-item"><span class="gate-id">G2</span><span>$\text{OOS Net} > \$0$</span></div>
-                <div class="gate-item"><span class="gate-id">G3</span><span>$\text{retention} \ge 50\% \text{ / window} \relax$</span></div>
-                <div class="gate-item"><span class="gate-id">G4</span><span>$\text{MaxDD} \le 25\% \quad (\text{needs } G_1) \relax$</span></div>
+                <div class="gate-item"><span class="gate-id">G3</span><span>$\text{retention} \ge 50\% \text{ / window}$</span></div>
+                <div class="gate-item"><span class="gate-id">G4</span><span>$\text{MaxDD} \le 25\% \quad (\text{needs } G_1)$</span></div>
                 <div class="gate-item"><span class="gate-id">G5</span><span>$\text{report-only}$</span></div>
-                <div class="gate-item"><span class="gate-id">G6</span><span>$\text{neighbours} \ge 60\% \relax$</span></div>
+                <div class="gate-item"><span class="gate-id">G6</span><span>$\text{neighbours} \ge 60\%$</span></div>
               </div>
             </div>
           </details>
