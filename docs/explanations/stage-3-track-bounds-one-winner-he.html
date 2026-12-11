@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>למה גבול הזנב שונה בין מסלול A למסלול B?</title>
+<style>
+:root{--bg:#0b0e14;--panel:#12161f;--panel2:#171c28;--line:#232a3a;--txt:#e8ecf4;--mut:#9aa4b8;--green:#34d399;--red:#f87171;--amber:#fbbf24;--blue:#60a5fa}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;line-height:1.65;padding:32px 24px}
+.container{max-width:980px;margin:0 auto}
+code,.num,.en{direction:ltr;unicode-bidi:isolate;display:inline-block;font-family:ui-monospace,Consolas,monospace}
+header{border-bottom:1px solid var(--line);padding-bottom:24px;margin-bottom:24px}
+h1{font-size:26px;font-weight:800;color:#fff;margin-bottom:8px}
+h2{font-size:20px;color:#fff;margin:30px 0 10px}
+p{margin:8px 0;color:var(--txt)}
+.mut{color:var(--mut)}
+.one-liner{font-size:17px;color:var(--amber);font-weight:600;background:rgba(251,191,36,.08);border-right:4px solid var(--amber);padding:10px 16px;border-radius:0 8px 8px 0;margin:12px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin:14px 0}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:15px}
+th,td{border:1px solid var(--line);padding:10px 12px;text-align:right;vertical-align:top}
+th{background:var(--panel2);color:#fff}
+tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.b-a{background:rgba(248,113,113,.15);color:var(--red);border:1px solid var(--red)}
+.b-b{background:rgba(96,165,250,.15);color:var(--blue);border:1px solid var(--blue)}
+.b-win{background:rgba(52,211,153,.15);color:var(--green);border:1px solid var(--green)}
+ol,ul{margin:8px 22px 8px 0}
+li{margin:6px 0}
+.funnel{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:14px 0}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.step .n{font-size:28px;font-weight:800;color:var(--amber)}
+.step h3{margin:6px 0;color:#fff;font-size:16px}
+.warn{border-right:4px solid var(--red);background:rgba(248,113,113,.08);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.ok{border-right:4px solid var(--green);background:rgba(52,211,153,.08);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.src{font-size:14px;color:var(--mut)}
+.src a{color:var(--blue)}
+footer{border-top:1px solid var(--line);margin-top:32px;padding-top:16px;color:var(--mut);font-size:14px}
+@media(max-width:640px){body{padding:20px 14px}h1{font-size:22px}table{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>למה גבול הזנב שונה בין מסלול <code>Track A</code> למסלול <code>Track B</code>?</h1>
+<div class="one-liner">מסלול A פועל בהון קטן וקבוע. מסלול B פועל בהון Kelly גדול ומשתנה.</div>
+</header>
+
+<h2>שלושת המסננים של Stage 3</h2>
+<div class="funnel">
+<div class="step"><div class="n">1</div><h3>שערי G1–G4 ו-G6</h3><p>רק 15 מתוך 26 שורות קיבלו <code>APPROVED</code>.</p><p class="mut">G5 רק דיווח. G5 אינו חוסם בחירה.</p></div>
+<div class="step"><div class="n">2</div><h3>גבול הזנב</h3><p>גבול הזנב הוציא אחר כך 11 שורות.</p><p class="mut">ארבע שורות S2-02a שרדו את גבול הזנב.</p></div>
+<div class="step"><div class="n">3</div><h3>בחירת זוכה אחד</h3><p>הדירוג משתמש ב-<code>Net</code> בריבייט 0%.</p><p class="mut">המסנן השלישי אינו שער עובר או נכשל. הוא מגביל את הבחירה למועמד אחד.</p></div>
+</div>
+<p>כל ארבע השורות שייכות למסלול B.</p>
+<p>מסלול A לא נשאר עם שורה תקפה.</p>
+
+<h2>למה גבול A קבוע וגבול B יחסי?</h2>
+<table>
+<thead><tr><th>נושא</th><th><span class="badge b-a">Track A</span></th><th><span class="badge b-b">Track B</span></th></tr></thead>
+<tbody>
+<tr><td>הון</td><td><code>Non-Kelly</code> עד <code>$25</code> בלבד (<code>VMax &lt;= $25</code>)</td><td><code>Kelly</code> בהון <code>$250–$1000</code></td></tr>
+<tr><td>יעד בהמשך</td><td>Stage 8a. המטרה היא בדיקת מילוי חי.</td><td>Stage 8b. המטרה היא הגדלת הון מ-$500.</td></tr>
+<tr><td>גבול הזנב</td><td><code>WorstWin &gt;= -$12.50</code> בדולר</td><td><code>WorstWin &gt;= -3.5%</code> מההון</td></tr>
+<tr><td>דוגמה</td><td>גבול קבוע אחד למסלול כולו</td><td><code>$500</code> שווה <code>-$17.50</code>. הון <code>$750</code> שווה <code>-$26.25</code>. הון <code>$1000</code> שווה <code>-$35.00</code>.</td></tr>
+</tbody>
+</table>
+
+<div class="card">
+<p><strong>מסלול A:</strong> החשיפה קטנה וקבועה. לכן הפסד מקסימלי בדולר מתאים יותר מאחוז.</p>
+<p>אחוז 3.5% מהון של $25 שווה רק $0.88. גבול כזה היה מחמיר מדי על מסלול A.</p>
+</div>
+<div class="card">
+<p><strong>מסלול B:</strong> החשיפה גדלה יחד עם ההון. לכן גבול יחסי שומר על אותה רמת סיכון.</p>
+<p>אחוז 3.5% על הון של $1000 מרשה הפסד של $35.00.</p>
+<p>גבול קבוע של $12.50 היה רק 1.25% מההון. גבול כזה היה מחמיר מדי על מסלול B.</p>
+</div>
+
+<p>הזוכה איבד $19.83 בחלון הגרוע ביותר.</p>
+<p>ההפסד הזה הוא 1.98% מההון ועובר את גבול B.</p>
+<p>אותו הפסד היה נכשל בגבול הקבוע של A.</p>
+
+<div class="warn">
+<p>השורה עם Net הגבוה ביותר הרוויחה $572.09.</p>
+<p>היא איבדה $55.79 בחלון אחד גרוע. ההפסד הזה חורג מגבול מסלול B.</p>
+<p>לכן גבול הזנב הוציא גם את המובילה בדירוג Net.</p>
+</div>
+
+<p>שורות A עברו את גבול הזנב.</p>
+<p>הן נכשלו קודם בשער G4.</p>
+<p>MaxDD שלהן עמד על 33% ו-38%, מעל 25%.</p>
+<p>לכן תוצאת מסלול A היא none בהרצה הזאת.</p>
+
+<h2>למה זוכה אחד בלבד לכל מסלול?</h2>
+<p>התכנית ננעלה לפני ההרצה הראשונה.</p>
+<p>היא קבעה זוכה אחד לכל מסלול.</p>
+<p>מסלול A ומסלול B אינם מתחרים על אותה משבצת.</p>
+<p>מסלול A מיועד ל-Stage 8a.</p>
+<p>מסלול B מיועד ל-Stage 8b, רק אחרי הצלחת Stage 8a.</p>
+<p>לכן התכנית שומרת פיינליסט אחד לכל יעד הון.</p>
+
+<div class="card">
+<p>Stage 4 צריך מועמד קפוא לאבלציה.</p>
+<p>Stage 5 צריך להקפיא את שני המועמדים.</p>
+<p>Stage 6 בודק מועמד קפוא אחד במבחן חד-פעמי.</p>
+<p>ריבוי מועמדים היה מגדיל בחירה לאחר התוצאות.</p>
+<p>הכלל הקפוא מונע בחירה חוזרת אחרי הקריאה.</p>
+</div>
+
+<p>הדירוג משתמש ב-Net בריבייט 0%.</p>
+<p>MaxDD% הוא שובר השוויון הראשון.</p>
+<p>הגבול התחתון היומי הוא שובר השוויון השני.</p>
+<p>החלון הגרוע הקטן הוא שובר השוויון השלישי.</p>
+
+<table>
+<thead><tr><th>דירוג ב-B</th><th>שורה</th><th>Net 0%</th><th>MaxDD</th><th>חלון גרוע</th></tr></thead>
+<tbody>
+<tr><td><span class="badge b-win">1 — זוכה</span></td><td><code>S2-02a #2/4</code></td><td class="num">+$257.83</td><td class="num">6%</td><td class="num">-$19.83</td></tr>
+<tr><td>2</td><td><code>S2-02a #3/4</code></td><td class="num">+$220.11</td><td class="num">8%</td><td class="num">-$19.83</td></tr>
+<tr><td>3</td><td><code>S2-02a #4/4</code></td><td class="num">+$215.23</td><td class="num">9%</td><td class="num">-$19.83</td></tr>
+<tr><td>4</td><td><code>S2-02a #1/4</code></td><td class="num">+$201.60</td><td class="num">7%</td><td class="num">-$19.83</td></tr>
+</tbody>
+</table>
+
+<p>אם מסלול נשאר בלי שורה תקפה, התכנית רושמת none.</p>
+<p>התכנית אוסרת קידום רזרבה או הקלה בשער.</p>
+
+<div class="ok">
+<p><strong>מגבלת Stage 3:</strong> Stage 3 אינו מוכיח רווחיות עתידית.</p>
+<p>כל 903 החלונות כבר נראו בשלבים קודמים.</p>
+</div>
+
+<footer>
+<p>מקורות: <a href="../../tournament/stage-3/PLAN.md">tournament/stage-3/PLAN.md §6.2–§6.3</a> · <a href="../../tournament/stage-2/plan.md">tournament/stage-2/plan.md</a> §2 · <a href="../../tournament/stage-3/ledger/results.md">tournament/stage-3/ledger/results.md</a></p>
+</footer>
+</div>
+</body>
+</html>

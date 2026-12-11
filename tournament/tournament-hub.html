@@ -4,9 +4,14 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>מרכז הטורניר — polymarket-as-rust</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%232b5b86'/%3E%3Ctext x='16' y='21' font-size='14' text-anchor='middle' fill='white' font-family='sans-serif'%3ET%3C/text%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+  onload="renderMathInElement(document.getElementById('criteriaStack'),{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,ignoredTags:['script','noscript','style','textarea','pre','code'],ignoredClasses:['acc-preview']});"></script>
 <style>
 :root{
   --bg:#f5f4f0; --surface:#ffffff; --surface2:#faf9f6; --ink:#191c20; --muted:#646c76;
@@ -133,10 +138,33 @@ h2 .n{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px sol
 .f-sub{font-size:12px;color:var(--muted);margin-top:4px}
 .f-arrow{color:var(--muted);font-size:14px;line-height:1}
 
-.crit-card{background:var(--surface2);border:1px solid var(--line2);border-radius:10px;padding:14px}
-.crit-card h3{margin:0 0 8px;font-size:15px}
-ul{padding-right:20px;margin:0}
-li{margin-bottom:5px;font-size:13.5px}
+/* Criteria Accordions (Section 04) */
+.acc-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.acc-stack{display:flex;flex-direction:column;gap:10px}
+details.stage-acc{background:var(--surface2);border:1px solid var(--line);border-radius:12px;overflow:hidden;transition:border-color .15s}
+details.stage-acc[open]{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--surface)}
+details.stage-acc > summary{list-style:none;cursor:pointer;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;user-select:none}
+details.stage-acc > summary::-webkit-details-marker{display:none}
+details.stage-acc > summary:hover{background:color-mix(in srgb,var(--surface2) 70%,var(--surface))}
+.acc-title{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+.acc-chev{font-family:var(--mono);font-size:12px;color:var(--muted);transition:transform .18s ease;display:inline-block}
+details.stage-acc[open] .acc-chev{transform:rotate(-90deg);color:var(--accent)}
+.acc-preview{font-family:var(--mono);font-size:12px;color:var(--muted);direction:ltr;unicode-bidi:isolate}
+details.stage-acc[open] .acc-preview{display:none}
+.acc-body{padding:6px 16px 16px;border-top:1px solid var(--line2)}
+.crit-subhdr{font-size:11.5px;font-weight:700;color:var(--muted);margin:10px 0 6px}
+.crit-list{direction:ltr;text-align:left;display:flex;flex-direction:column}
+.crit-row{display:grid;grid-template-columns:150px 1fr 230px;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line2);font-size:13px}
+.crit-row:last-child{border-bottom:0;padding-bottom:0}
+@media(max-width:700px){.crit-row{grid-template-columns:1fr;gap:4px}}
+.crit-var{font-family:var(--mono);font-weight:600;color:var(--accent);font-size:12.5px}
+.crit-val{color:var(--ink);font-size:13px;overflow-x:auto}
+.crit-val .katex-display{margin:2px 0;text-align:left}
+.crit-val .katex{font-size:1.02em}
+.crit-note{direction:rtl;text-align:right;font-family:inherit;font-weight:400;font-size:12.5px;color:var(--muted);line-height:1.5}
+.gates-grid{direction:ltr;text-align:left;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:6px}
+.gate-item{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px 11px;display:flex;align-items:center;gap:10px;font-size:12.5px}
+.gate-id{background:var(--surface);border:1px solid var(--line);color:var(--accent);font-family:var(--mono);font-weight:700;padding:1px 7px;border-radius:5px}
 
 .controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
 .f-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px 12px;border-radius:999px;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer}
@@ -243,52 +271,140 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     <section>
       <h2>תנאים לעבור שלב <span class="n">04</span></h2>
       <div class="card">
-        <div class="grid3">
+        <div class="acc-toolbar">
+          <span class="muted" style="font-size:13px">לחצו על כל שלב להרחבת הנוסחאות ותנאי הסף (ברוחב מלא ללא שבירת שורות)</span>
+          <button type="button" class="f-btn" id="toggleAllAcc">פתח הכול</button>
+        </div>
 
-          <div class="crit-card">
-            <h3 class="up">Stage 1 &#8594; Stage 2</h3>
-            <ul>
-              <li><code>&Delta;Net0/w &gt;= +$0.03/w</code> vs <code>DEFAULTS</code></li>
-              <li>(<code>Drag drop &gt;= 5pp</code> &#8744; <code>Tail drop &gt;= 5pp</code>) &#8743; <code>&Delta;Net0/w &gt;= $0.00/w</code></li>
-            </ul>
-          </div>
+        <div class="acc-stack" id="criteriaStack">
 
-          <div class="crit-card">
-            <h3 class="warn">Stage 2 &#8594; Stage 3</h3>
-            <ul>
-              <li><strong>Metrics</strong></li>
-              <li><code>&Delta;/w &gt;= +$0.03/w</code> vs <code>DEFAULTS</code> | <code>&Delta;(Drag/Tail) &lt;= -5pp</code> &#8743; <code>&Delta;/w &gt;= $0.00/w</code></li>
-              <li><code>ExTop5 &gt; $0</code></li>
-              <li><code>Drag &lt;= 30%</code> · <code>Tail &lt;= 50%</code> (report-only)</li>
-              <li><code>WorstWin &gt;= -$12.50</code> (A) · <code>&gt;= -3.5%</code> bankroll (B)</li>
-              <li><code>Net0 &gt; $0</code> on <code>&gt;= 4/7</code> UTC days · <code>Dec 01&#8211;02 &gt;= $0</code></li>
-              <li><strong>Gates</strong></li>
-              <li><code>G1</code>: IS <code>Net &gt; $0</code></li>
-              <li><code>G2</code>: OOS <code>Net &gt; $0</code></li>
-              <li><code>G3</code>: retention <code>&gt;= 50%</code>/window</li>
-              <li><code>G4</code>: <code>MaxDD &lt;= 25%</code> (needs <code>G1</code>)</li>
-              <li><code>G5</code>: report-only</li>
-              <li><code>G6</code>: neighbours <code>&gt;= 60%</code></li>
-            </ul>
-          </div>
+          <!-- STAGE 1 -> 2 -->
+          <details class="stage-acc">
+            <summary>
+              <div class="acc-title">
+                <span class="acc-chev">&#9664;</span>
+                <span class="up"><bdi dir="ltr">Stage 1 &rarr; Stage 2</bdi></span>
+                <span class="badge b-mat">סינון ראשוני · 350w</span>
+              </div>
+              <div class="acc-preview">&Delta;Net0/w &ge; +&#36;0.03/w &nbsp;|&nbsp; (&Delta;(Drag/Tail) &le; -5pp AND &Delta;Net0/w &ge; &#36;0)</div>
+            </summary>
+            <div class="acc-body">
+              <div class="crit-subhdr">מדדי סף (עמידה באחד משני המסלולים מול DEFAULTS)</div>
+              <div class="crit-list">
+                <div class="crit-row">
+                  <div class="crit-var">מסלול שיפור רווח</div>
+                  <div class="crit-val">$$\Delta \text{Net}_0 / w \ge +\$0.03/w$$</div>
+                  <div class="crit-note">מול <bdi dir="ltr">DEFAULTS</bdi> — השוואה לבסיס</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">מסלול יציבות</div>
+                  <div class="crit-val">$$\Delta(\text{Drag/Tail}) \le -5\text{pp} \;\text{AND}\; \Delta \text{Net}_0 / w \ge \$0.00/w$$</div>
+                  <div class="crit-note">אחד משני מדדי היציבות יורד ב-5pp ויותר, והרווח לא יורד</div>
+                </div>
+              </div>
+            </div>
+          </details>
 
-          <div class="crit-card">
-            <h3 class="info">Stage 3 &#8594; Stage 4</h3>
-            <ul>
-              <li><strong>Metrics</strong></li>
-              <li><code>Verdict = APPROVED</code> @ <code>0%</code> rebate</li>
-              <li><code>WorstWin &gt;= -$12.50</code> (A) · <code>&gt;= -3.5%</code> bankroll (B)</li>
-              <li><code>rank = Net 0% &#8595;</code> | <code>MaxDD% &#8595;</code> | <code>DayCI95_Lo $/w &#8593;</code> | <code>|WorstWin| &#8595;</code></li>
-              <li><code>finalists &lt;= 1</code>/track · <code>none</code> | no gate relaxed</li>
-              <li><strong>Gates</strong></li>
-              <li><code>G1</code>: IS <code>Net &gt; $0</code></li>
-              <li><code>G2</code>: OOS <code>Net &gt; $0</code></li>
-              <li><code>G3</code>: retention <code>&gt;= 50%</code>/window</li>
-              <li><code>G4</code>: <code>MaxDD &lt;= 25%</code> (needs <code>G1</code>)</li>
-              <li><code>G5</code>: report-only</li>
-              <li><code>G6</code>: neighbours <code>&gt;= 60%</code></li>
-            </ul>
-          </div>
+          <!-- STAGE 2 -> 3 -->
+          <details class="stage-acc">
+            <summary>
+              <div class="acc-title">
+                <span class="acc-chev">&#9664;</span>
+                <span class="warn"><bdi dir="ltr">Stage 2 &rarr; Stage 3</bdi></span>
+                <span class="badge b-risk">553w Holdback OOS</span>
+              </div>
+              <div class="acc-preview">ExTop5 &gt; &#36;0 &nbsp;&middot;&nbsp; WorstWin &ge; -&#36;12.50 / -3.5% &nbsp;&middot;&nbsp; &ge; 4/7 UTC days &nbsp;&middot;&nbsp; G1–G6</div>
+            </summary>
+            <div class="acc-body">
+              <div class="crit-subhdr">מדדי מעבר + שערי חובה G1–G6</div>
+              <div class="crit-list">
+                <div class="crit-row">
+                  <div class="crit-var">&Delta;/w Edge</div>
+                  <div class="crit-val">$$\Delta/w \ge +\$0.03/w \quad \text{OR} \quad \Big(\Delta(\text{Drag/Tail}) \le -5\text{pp} \;\text{AND}\; \Delta/w \ge \$0.00/w\Big)$$</div>
+                  <div class="crit-note">מול <bdi dir="ltr">DEFAULTS</bdi>, או מסלול יציבות בלבד</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">ExTop5</div>
+                  <div class="crit-val">$$\text{ExTop5} > \$0$$</div>
+                  <div class="crit-note">גם אחרי הוצאת 5 החלונות הטובים ביותר, הרווח חיובי</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">Drag / Tail</div>
+                  <div class="crit-val">$$\text{Drag} \le 30\% , \qquad \text{Tail} \le 50\%$$</div>
+                  <div class="crit-note">לדיווח בלבד — לא תנאי מעבר</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">WorstWin</div>
+                  <div class="crit-val">$$\text{WorstWin} \ge \begin{cases} -\$12.50 & \text{Track A (Canary)} \\ -3.5\% \text{ bankroll} & \text{Track B (Kelly)} \end{cases}$$</div>
+                  <div class="crit-note">הגבול תלוי במסלול — A או B</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">עקביות יומית</div>
+                  <div class="crit-val">$$\text{Net}_0 > \$0 \;\text{on}\; \ge \frac{4}{7}\text{ UTC days} \quad \text{AND} \quad \text{Net}_0(\text{Dec 01–02}) \ge \$0$$</div>
+                  <div class="crit-note">רווח ב-4 מתוך 7 ימי UTC לפחות, וגם ב-Dec 01–02</div>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <!-- STAGE 3 -> 4 -->
+          <details class="stage-acc">
+            <summary>
+              <div class="acc-title">
+                <span class="acc-chev">&#9664;</span>
+                <span class="info"><bdi dir="ltr">Stage 3 &rarr; Stage 4</bdi></span>
+                <span class="badge b-purp">903w כרונולוגי</span>
+              </div>
+              <div class="acc-preview">Verdict = APPROVED @ 0% &nbsp;&middot;&nbsp; finalists &le; 1/track &nbsp;&middot;&nbsp; G1–G6</div>
+            </summary>
+            <div class="acc-body">
+              <div class="crit-subhdr">מדדי אישור + סדר דירוג + שערי חובה G1–G6</div>
+              <div class="crit-list">
+                <div class="crit-row">
+                  <div class="crit-var">Verdict</div>
+                  <div class="crit-val">$$\text{Verdict} = \texttt{APPROVED} \quad @ \; 0\% \text{ rebate}$$</div>
+                  <div class="crit-note">חייב להתקיים ב-0% החזר</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">WorstWin</div>
+                  <div class="crit-val">$$\text{WorstWin} \ge \begin{cases} -\$12.50 & \text{Track A (Canary)} \\ -3.5\% \text{ bankroll} & \text{Track B (Kelly)} \end{cases}$$</div>
+                  <div class="crit-note">הגבול תלוי במסלול — A או B</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">סדר דירוג</div>
+                  <div class="crit-val">$$\text{Rank} = \Big( \text{Net}_{0\%} \downarrow, \;\; \text{MaxDD\%} \downarrow, \;\; \text{DayCI95\_Lo } \$/w \uparrow, \;\; |\text{WorstWin}| \downarrow \Big)$$</div>
+                  <div class="crit-note">סדר מיון — מהגבוה לנמוך לפי הסדר</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">מכסת עולים</div>
+                  <div class="crit-val">$$\text{finalists} \le 1 \text{ / track}$$</div>
+                  <div class="crit-note">אין עולה אם אין מועמד, ולא מרפים שום שער</div>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <!-- SHARED GATES G1-G6 -->
+          <details class="stage-acc">
+            <summary>
+              <div class="acc-title">
+                <span class="acc-chev">&#9664;</span>
+                <span>שערי חובה משותפים (<bdi dir="ltr">G1 – G6</bdi>)</span>
+                <span class="badge b-noise">חל על שלבים 2 ו-3</span>
+              </div>
+              <div class="acc-preview">G1: IS Net &gt; 0 &middot; G2: OOS Net &gt; 0 &middot; G3: ret &ge; 50% &middot; G4: MaxDD &le; 25% &middot; G6: neigh &ge; 60%</div>
+            </summary>
+            <div class="acc-body">
+              <div class="gates-grid">
+                <div class="gate-item"><span class="gate-id">G1</span><span>$\text{IS Net} > \$0$</span></div>
+                <div class="gate-item"><span class="gate-id">G2</span><span>$\text{OOS Net} > \$0$</span></div>
+                <div class="gate-item"><span class="gate-id">G3</span><span>$\text{retention} \ge 50\% \text{ / window}$</span></div>
+                <div class="gate-item"><span class="gate-id">G4</span><span>$\text{MaxDD} \le 25\% \quad (\text{needs } G_1)$</span></div>
+                <div class="gate-item"><span class="gate-id">G5</span><span>$\text{report-only}$</span></div>
+                <div class="gate-item"><span class="gate-id">G6</span><span>$\text{neighbours} \ge 60\%$</span></div>
+              </div>
+            </div>
+          </details>
 
         </div>
       </div>
@@ -796,6 +912,15 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     });
   });
 
+  const toggleAllBtn = document.getElementById('toggleAllAcc');
+  if (toggleAllBtn) {
+    toggleAllBtn.addEventListener('click', () => {
+      const items = Array.from(document.querySelectorAll('#criteriaStack details.stage-acc'));
+      const anyClosed = items.some(d => !d.open);
+      items.forEach(d => { d.open = anyClosed; });
+      toggleAllBtn.textContent = anyClosed ? 'סגור הכול' : 'פתח הכול';
+    });
+  }
   renderBracket(); renderFunnel(); renderTable();
 })();
 </script>
