@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stage 3 — Full Chronological Confirmation</title>
+<style>
+:root{
+  --bg:#0b0e13; --panel:#12171f; --panel2:#171d27; --line:#253040; --ink:#e6ecf5;
+  --dim:#8fa0b6; --teal:#4fd1c5; --green:#56d364; --red:#ef6a6a; --amber:#e3b341; --blue:#7aa2f7;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.5}
+body{padding:0 0 64px}
+.wrap{max-width:1360px;margin:0 auto;padding:0 24px}
+header{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0f141c,#0b0e13);padding:34px 0 26px}
+.eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);font-weight:600}
+h1{font-size:34px;line-height:1.15;margin:10px 0 8px;letter-spacing:-.02em}
+.sub{color:var(--dim);max-width:900px}
+.metaline{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--dim)}
+.chip b{color:var(--ink);font-weight:600}
+h2{font-size:19px;margin:38px 0 6px;letter-spacing:-.01em}
+p.note{color:var(--dim);margin:6px 0 16px;max-width:1000px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:22px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.kpi .v{font-size:26px;font-weight:650;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12px;color:var(--dim);margin-top:2px}
+.banner{display:flex;gap:14px;align-items:flex-start;margin-top:22px;background:#121a22;border:1px solid #2b4b55;
+  border-left:3px solid var(--teal);border-radius:10px;padding:14px 18px;color:#cfe2ea;font-size:13.5px}
+.banner.warn{background:#221d12;border-color:#5a4a22;border-left-color:var(--amber);color:#eadfc6}
+.banner b{color:#fff}
+.grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:20px;margin-top:14px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:14px}
+@media(max-width:980px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h3{margin:0 0 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.card .big{font-size:30px;font-weight:650;margin-top:8px;letter-spacing:-.02em}
+.card .small{color:var(--dim);font-size:12.5px;margin-top:4px}
+.trackA{border-top:3px solid var(--amber)}
+.trackB{border-top:3px solid var(--teal)}
+.trackR{border-top:3px solid var(--blue)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #1d2634;vertical-align:top}
+th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600;
+  position:sticky;top:0;background:var(--panel2);z-index:2;white-space:nowrap}
+th.num,td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12.5px}
+tbody tr:hover{background:#161d28}
+.tblwrap{border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:760px;background:var(--panel)}
+.blockname{color:var(--dim);font-size:12px}
+.pill{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap}
+.pill.fail{background:#2a1a1c;color:#ff9a9a;border:1px solid #55292c}
+.pill.pass{background:#152a1c;color:#8ee6a2;border:1px solid #2c5238}
+.pill.n{background:#1c2430;color:#9fb3c8;border:1px solid #2c3a4c}
+.pill.warn{background:#2a2314;color:#f0cd7a;border:1px solid #5a4a22}
+.pill.g1{background:#152a1c;color:#8ee6a2;border:1px solid #2c5238;margin-left:6px;font-size:10px}
+.pill.g2{background:#1d2233;color:#a9b6ff;border:1px solid #37406b;margin-left:6px;font-size:10px}
+.pill.tA{background:#2a2314;color:#f0cd7a;border:1px solid #5a4a22}
+.pill.tB{background:#12292b;color:#8fe3da;border:1px solid #2b4b55}
+.pill.tR{background:#1d2233;color:#a9b6ff;border:1px solid #37406b}
+.pill.tD{background:#1c2430;color:#9fb3c8;border:1px solid #2c3a4c}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+select,input{background:#0e131a;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:7px 10px;font-size:13px}
+input{min-width:230px}
+.muted{color:var(--dim)}
+.g{color:var(--green)}.r{color:var(--red)}.a{color:var(--amber)}.t{color:var(--teal)}.b{color:var(--blue)}
+.src{font-family:var(--mono);font-size:11px;color:var(--dim)}
+.status{font-weight:600;font-size:12.5px}
+.st-done{color:var(--green)}.st-next{color:var(--amber)}.st-plan{color:var(--dim)}
+footer{margin-top:44px;color:var(--dim);font-size:12px;border-top:1px solid var(--line);padding-top:16px}
+code{font-family:var(--mono);font-size:12px;background:#0e131a;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.mini{width:64px;height:8px;background:#0c1119;border-radius:2px;display:inline-block;vertical-align:middle;overflow:hidden;margin-left:6px}
+.mini span{display:block;height:100%;border-radius:2px}
+.chron-detail{display:block;font-size:11px;color:var(--dim);margin-top:2px;white-space:nowrap}
+ol.steps{margin:8px 0 0;padding-left:22px;color:#c3cfdf}
+ol.steps li{margin:7px 0}
+ol.steps li b{color:#fff}
+.chk td:first-child{font-family:var(--mono);color:var(--dim);width:34px}
+.badge-ok{color:var(--green);font-weight:700}
+.badge-no{color:var(--red);font-weight:700}
+.badge-wait{color:var(--amber);font-weight:700}
+.dt-sep{color:var(--dim)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="eyebrow">Tournament · Stage 3</div>
+  <h1>Full chronological confirmation</h1>
+  <div class="sub">Ten named configurations (five gate qualifiers, five owner-directed metric leaders) replay through every one of the 903 pristine windows in one unbroken path across 11 UTC dates. This stage adds no new out-of-sample data. It measures path shape and picks one Track A and one Track B finalist.</div>
+  <div class="metaline" id="metaline"></div>
+</div></header>
+
+<div class="wrap">
+  <div class="banner" id="statusBanner"></div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <h2>Where the stage stands</h2>
+  <p class="note">The plan is locked. No gate, pool, roster or ranking rule may move after the first summary exists. Items below come from <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a>.</p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="roadmap">
+      <thead><tr><th>Stage</th><th>Status</th><th>Evidence</th><th>Next step</th></tr></thead>
+      <tbody>
+        <tr><td>0 — Code and clean data</td><td class="status st-done">Done</td><td>903 pristine windows verified, 60 sealed windows untouched, workspace tests pass.</td><td>None.</td></tr>
+        <tr><td>1 — Split A tournament</td><td class="status st-done">Done</td><td>43 sweeps, 425 configurations, 350-window union over 5 UTC dates.</td><td>None.</td></tr>
+        <tr><td>2 — Holdback validation</td><td class="status st-done">Done, 5 promoted</td><td>18 blocks, 49 configurations, 553 windows over 7 UTC dates. 5 approved under the amended gates.</td><td>Done.</td></tr>
+        <tr><td>3 — Full chronological confirmation</td><td class="status st-next" id="stage3row">Next</td><td>7 blocks, 26 rows, 903 windows, 11 UTC dates. 0 new out-of-sample windows.</td><td>Run the seven commands, then name the finalists.</td></tr>
+        <tr><td>4 — Mechanism ablation</td><td class="status st-plan">Not started</td><td>Single-variable ablation against the Stage 3 finalists.</td><td>Waits for Stage 3.</td></tr>
+        <tr><td>5 — Freeze + latency twins</td><td class="status st-plan">Not started</td><td>40 / 100 / 250 ms replay on 903 windows. Needs net &gt; $0 at 100 ms.</td><td>Waits for Stage 4.</td></tr>
+        <tr><td>6 — Clean out-of-sample</td><td class="status st-plan">Needs new captures</td><td>300+ new windows over 3+ new UTC dates after the freeze. The 75 Dec 09–10 windows are reserved.</td><td>Capture after the freeze.</td></tr>
+        <tr><td>7 — Live-readiness</td><td class="status st-plan">Not started</td><td>Paper live, dry-run execution, fill-rate audit.</td><td>Waits for Stage 6.</td></tr>
+        <tr><td>8a / 8b — Canary, scale-up</td><td class="status st-plan">Hard-gated</td><td>Operator sign-off and lift of the exec latch.</td><td>Waits for Stage 7.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Capital tracks</h2>
+  <p class="note">A row can win only inside its own track. Track A is the small canary route at or below $25. Track B is the scaled Kelly route. The $50 flat rows are a reserve: they can show a result but cannot be named, because the live latch rejects a canary above $25. The $100 flat block is diagnostic only.</p>
+  <div class="grid3" id="trackCards"></div>
+
+  <h2>The 10 named configurations</h2>
+  <p class="note">Stage 2 readings are the entry values. Stage 3 values stay empty until a block runs. A Group 2 row must clear every gate on 903 windows before it can win a track. Its Group 1 label gives no advantage.</p>
+  <div class="tblwrap">
+    <table id="rosterTbl">
+      <thead><tr><th>Block</th><th>Config</th><th>Parameters</th><th>Track</th><th>Group</th>
+      <th class="num">S2 Net 0%</th><th>S2 verdict</th><th class="num">S3 Net 0%</th><th>S3 verdict</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h2>All 26 rows</h2>
+  <p class="note">Full blocks, not the ten rows alone: <code>G6</code> counts profitable neighbours inside a block. Sixteen context rows are judged by the same rule and can win a track.</p>
+  <div class="toolbar">
+    <select id="fBlock"><option value="">All blocks</option></select>
+    <select id="fTrack"><option value="">All tracks</option><option value="A">Track A</option><option value="B">Track B</option><option value="reserve">Reserve</option><option value="diag">Diagnostic</option></select>
+    <select id="fGroup"><option value="">All rows</option><option value="roster">Named roster (10)</option><option value="G1">Group 1</option><option value="G2">Group 2</option><option value="ctx">Context rows</option></select>
+    <input id="search" placeholder="Search config or parameters">
+    <span class="muted" id="count"></span>
+  </div>
+  <div class="tblwrap">
+    <table id="tbl">
+      <thead><tr>
+        <th>Block</th><th>Config</th><th>Parameters</th><th>Track</th>
+        <th class="num">Net 0%</th><th class="num">Net 3%</th><th class="num">MaxDD</th>
+        <th>Drag / Tail</th><th class="num">Nbr</th><th class="num">Tail bound</th><th>Verdict</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h2>Gates</h2>
+  <div class="tblwrap" style="max-height:none">
+    <table id="gateTbl">
+      <thead><tr><th>Gate</th><th>Rule</th><th>Reading</th></tr></thead>
+      <tbody>
+        <tr><td><b>G1</b></td><td>In-sample Net &gt; $0</td><td>median of 200 seeded random 70/30 splits, seed 20261210</td></tr>
+        <tr><td><b>G2</b></td><td>Out-of-sample Net &gt; $0</td><td>the same random median</td></tr>
+        <tr><td><b>G3</b></td><td>Retention &ge; 50% per window</td><td>chronological tail, last 30% of the window order</td></tr>
+        <tr><td><b>G4</b></td><td>Max drawdown &le; 25% of peak equity</td><td>read only when G1 passes, else GATED</td></tr>
+        <tr><td><b>G5</b></td><td>Drag &le; 30%, tail &le; 50%</td><td>report-only. The cell reads REPORT and both values stay visible</td></tr>
+        <tr><td><b>G6</b></td><td>Profitable neighbours &ge; 60%</td><td>same-block, plus or minus one axis step. A proxy, no collapse test behind it</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Finalist rule</h2>
+  <p class="note">Apply the steps once, after all seven summaries exist. No fallback ordering. The group label and the Stage 2 rank are context, not tie-breaks.</p>
+  <div class="card" style="margin-top:10px">
+    <ol class="steps">
+      <li>Drop every row whose 0% verdict is not <b>APPROVED</b>.</li>
+      <li>Drop every row that fails its track tail bound. <b>Track A:</b> worst single complete window &ge; -$12.50. <b>Track B:</b> worst window &ge; -3.5% of bankroll (-$17.50 at $500, -$26.25 at $750, -$35.00 at $1000).</li>
+      <li>Rank what remains: <b>1)</b> Net at 0% descending. <b>2)</b> lower MaxDD%. <b>3)</b> higher day-clustered 95% lower bound in $/window. <b>4)</b> smaller absolute worst window.</li>
+      <li>Name the top row of each track the finalist. At most one per track.</li>
+      <li>If a tie survives step 3.4, record a tie and name no finalist for that track. The owner decides.</li>
+      <li>If a track has no eligible row, record <b>none</b>. Do not promote the reserve and do not relax a gate.</li>
+    </ol>
+  </div>
+
+  <h2>Pre-run checklist</h2>
+  <p class="note">Checked from the repository at build time. A no answers "stop". Item 3 compares the binary time with the last Rust commit.</p>
+  <div class="tblwrap" style="max-height:none">
+    <table class="chk" id="chkTbl">
+      <thead><tr><th>#</th><th>Item</th><th>Result</th><th>Detail</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h2>Pinned pool</h2>
+  <p class="note">903 windows, one per line, passed with <code>-InputList</code>. The 75 windows on Dec 09–10 stay out and stay untouched for Stage 6.</p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="poolTbl">
+      <thead><tr><th>UTC date</th><th class="num">Windows</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h2>Read this with care</h2>
+  <div class="card" style="margin-top:10px">
+    <ul style="margin:0;padding-left:20px;color:#c3cfdf">
+      <li><b>Zero new out-of-sample windows.</b> Stage 1 spent 350, Stage 2 spent the other 553. Every window here was already seen. Only Stage 6 supplies new evidence.</li>
+      <li><b>A pass is not a profit claim.</b> It says the row held its measured behaviour on one unbroken 11-day path. It says nothing about latency or a future regime.</li>
+      <li><b>The 3% rebate column is a memo.</b> It can never turn a fail into a pass. The 0% column decides.</li>
+      <li><b>Worst window is computed, not read.</b> If the summed window_end Net does not equal the row Net, the log is damaged and the row is void.</li>
+      <li><b>One path is one sample of regime order.</b> Fill realism is simulated. The zero-print trade-through risk stays open until Stage 7.</li>
+      <li>Rebuild with <code>py -3 tournament/stage-3/dashboard/build_dashboard.py</code>. The committed <code>index.html</code> is the record, because the logs are git-ignored.</li>
+    </ul>
+  </div>
+
+  <footer>Built <span id="built"></span>. Amounts in USD. Net excludes any rebate unless the 3% column is read. Values are parsed from each block's <code>summary.txt</code>. Source hash <span class="src" id="sha"></span>.</footer>
+</div>
+
+<script>
+const DATA = __DATA__;
+const M = DATA.meta, ROWS = DATA.rows;
+const money = v => v==null ? "—" : (v<0?"−$":"+$") + Math.abs(v).toFixed(2);
+const plain = v => v==null ? "—" : "$" + v.toFixed(2);
+const pp = v => v==null ? "—" : v.toFixed(0) + "%";
+const cls = v => v==null ? "" : v>0 ? "g" : v<0 ? "r" : "";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtTime = s => (s||"").replace("T"," ").replace("Z"," UTC");
+
+document.getElementById("metaline").innerHTML = [
+  ["Pool windows", M.windows], ["UTC dates", M.dates], ["Blocks", M.blocks],
+  ["Rows", M.rows], ["Named roster", M.roster], ["Run state", M.status]
+].map(([k,v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join("");
+document.getElementById("built").textContent = fmtTime(M.built);
+document.getElementById("sha").textContent = M.sha;
+
+const sb = document.getElementById("statusBanner");
+sb.className = "banner" + (M.status==="READ COMPLETE" ? "" : " warn");
+sb.innerHTML = `<div><b>${esc(M.status)}.</b> ${esc(M.statusNote)} <b>Frozen:</b> pool, roster, flags, gates, track rule and ranking cannot change after the first summary. A crashed or truncated block is the only rerun reason, and it reruns the identical command.</div>`;
+
+document.getElementById("kpis").innerHTML = [
+  ["Rows scored", M.scored + " / " + M.rows, "All rows cover 903 windows"],
+  ["Blocks run", M.blocksRun + " / " + M.blocks, "Seven block summaries"],
+  ["Approved at 0%", M.approved0, "G1–G4 pass, G5 reported, G6 pass"],
+  ["Best Net 0%", M.best==null ? "—" : money(M.best), M.bestId || "No Stage 3 row yet"],
+  ["Track A finalist", M.status==="READ COMPLETE" ? "to name" : "pending", "VMax $25, worst window ≥ −$12.50"],
+  ["Track B finalist", M.status==="READ COMPLETE" ? "to name" : "pending", "Kelly, worst window ≥ −3.5% bankroll"],
+].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join("");
+
+const stage3row = document.getElementById("stage3row");
+if (M.blocksRun > 0) {
+  stage3row.textContent = M.blocksRun < M.blocks ? `Running, ${M.blocksRun}/${M.blocks}` : "Read complete";
+  stage3row.className = "status " + (M.blocksRun < M.blocks ? "st-next" : "st-done");
+}
+
+const TRACK = {
+  A: ["Track A — canary", "Track A", "tA", "Non-Kelly at VMax ≤ $25. The only rows allowed to become the canary finalist."],
+  B: ["Track B — scaled Kelly", "Track B", "tB", "Kelly rows, bankroll $250–$1000. Tail bound scales with bankroll."],
+  reserve: ["Track A reserve", "Reserve", "tR", "Flat VMax $50. Shown for context. Cannot be named."],
+  diag: ["Diagnostic", "Diagnostic", "tD", "Flat VMax $100. Informs the record only."],
+};
+document.getElementById("trackCards").innerHTML = ["A","B","reserve","diag"].map(t => {
+  const [title, short, pillCls, note] = TRACK[t];
+  const n = M.rosterByTrack[t], all = M.tracks[t];
+  const best = ROWS.filter(r => r.track===t && r.stage3).sort((a,b)=>(b.net0??-9e9)-(a.net0??-9e9))[0];
+  return `<div class="card ${t==="A"?"trackA":t==="B"?"trackB":"trackR"}">
+    <h3>${title}</h3>
+    <div class="big">${all} <span style="font-size:14px;color:var(--dim);font-weight:400">rows</span></div>
+    <div class="small">${n} named, ${all-n} context</div>
+    <div class="small" style="margin-top:8px">Best Stage 3 Net: ${best?money(best.net0):"—"}</div>
+    <div class="small">${note}</div>
+  </div>`;
+}).join("");
+
+function trackPill(t){
+  const p = TRACK[t]; if(!p) return "";
+  return `<span class="pill ${p[2]}">${p[1]}</span>`;
+}
+function grpPill(r){
+  if(!r.group) return "";
+  return `<span class="pill ${r.group==="G1"?"g1":"g2"}" title="${esc(r.metric||"")}">${r.group}${r.metric?" · "+esc(r.metric):""}</span>`;
+}
+function verdictPill(v){
+  if(!v) return `<span class="pill n">pending</span>`;
+  const pass = v==="APPROVED";
+  const wait = v==="GATED" || v==="N/A";
+  return `<span class="pill ${pass?"pass":wait?"warn":"fail"}">${esc(v)}</span>`;
+}
+function dragTailHTML(s){
+  if(!s || s==="—") return "—";
+  const p = String(s).replace(/%/g,"").split("/").map(x=>parseFloat(x));
+  if(p.length!==2 || p.some(isNaN)) return esc(s);
+  const c = (v,hi) => v==null ? "" : v<=hi ? "g" : "r";
+  return `<span class="${c(p[0],30)}">${p[0]}%</span><span class="dt-sep"> / </span><span class="${c(p[1],50)}">${p[1]}%</span>`;
+}
+
+const rosterBody = document.querySelector("#rosterTbl tbody");
+rosterBody.innerHTML = ROWS.filter(r=>r.group).map(r => {
+  const g = r.gate || {};
+  return `<tr>
+    <td><span class="src">${r.block.split("-")[0]}</span><div class="blockname">${esc(r.blockName)}</div></td>
+    <td class="num" style="text-align:left">${r.id}</td>
+    <td style="font-size:12px;color:#a9b8cc;max-width:290px">${esc(r.label||"")}</td>
+    <td>${trackPill(r.track)}</td>
+    <td>${grpPill(r)}</td>
+    <td class="num ${cls(r.s2net)}">${r.s2net==null?"—":money(r.s2net)}</td>
+    <td>${verdictPill(r.s2verdict)}</td>
+    <td class="num ${cls(r.net0)}">${r.stage3?money(r.net0):"—"}</td>
+    <td>${verdictPill(r.stage3?(g.verdict||"n/a"):null)}</td></tr>`;
+}).join("");
+
+// Filters
+const bf = document.getElementById("fBlock"), tf = document.getElementById("fTrack"),
+      gf = document.getElementById("fGroup"), q = document.getElementById("search");
+[...new Set(ROWS.map(r=>r.block))].forEach(b => {
+  const name = (ROWS.find(r=>r.block===b)||{}).blockName || "";
+  bf.insertAdjacentHTML("beforeend", `<option value="${b}">${esc(b.split("-")[0])} — ${esc(name)}</option>`);
+});
+
+const tblBody = document.querySelector("#tbl tbody");
+function rowHTML(r){
+  const g = r.gate || {};
+  const ddW = g.maxdd==null?0:Math.min(g.maxdd,100);
+  return `<tr>
+    <td><span class="src">${r.block.split("-")[0]}</span>${grpPill(r)}<div class="blockname">${esc(r.blockName)}</div></td>
+    <td class="num" style="text-align:left">${r.id}</td>
+    <td style="font-size:12px;color:#a9b8cc;max-width:300px">${esc(r.label||"")}</td>
+    <td>${trackPill(r.track)}</td>
+    <td class="num ${cls(r.net0)}">${r.stage3?money(r.net0):"—"}</td>
+    <td class="num ${r.stage3?cls(r.net3):""}">${r.stage3?money(r.net3):"—"}</td>
+    <td class="num">${r.stage3?pp(g.maxdd):"—"}${r.stage3?`<span class="mini"><span style="width:${ddW}%;background:${(g.maxdd||0)>25?'#ef6a6a':'#56d364'}"></span></span>`:""}</td>
+    <td class="num">${r.stage3?dragTailHTML(g.drag_tail):"—"}</td>
+    <td class="num">${r.stage3?esc(g.neighbors||"—"):"—"}</td>
+    <td class="num">${r.tail==null?"—":money(-r.tail)}</td>
+    <td>${verdictPill(r.stage3?(g.verdict||"n/a"):null)}</td></tr>`;
+}
+function render(){
+  const b = bf.value, t = tf.value, gr = gf.value, s = q.value.trim().toLowerCase();
+  const rows = ROWS.filter(r =>
+    (!b || r.block===b) && (!t || r.track===t) &&
+    (gr==="roster" ? !!r.group : gr==="ctx" ? !r.group : (!gr || r.group===gr)) &&
+    (!s || (r.id+" "+r.block+" "+r.blockName+" "+(r.group||"")+" "+(r.metric||"")+" "+(r.label||"")).toLowerCase().includes(s)));
+  tblBody.innerHTML = rows.map(rowHTML).join("");
+  document.getElementById("count").textContent = rows.length + " of " + ROWS.length + " rows";
+}
+bf.onchange = tf.onchange = gf.onchange = render;
+q.oninput = render;
+render();
+
+// Checklist
+document.querySelector("#chkTbl tbody").innerHTML = M.checklist.map(c => {
+  const [txt, cl] = c.ok===true ? ["PASS","badge-ok"] : c.ok===false ? ["FAIL","badge-no"] : ["CHECK","badge-wait"];
+  return `<tr><td>${c.n}</td><td>${esc(c.item)}</td><td><span class="${cl}">${txt}</span></td><td class="muted">${esc(c.detail)}</td></tr>`;
+}).join("");
+
+// Pool
+const poolRows = Object.entries(M.pool);
+document.querySelector("#poolTbl tbody").innerHTML =
+  poolRows.map(([d,n]) => `<tr><td class="src">${d}</td><td class="num">${n}</td></tr>`).join("") +
+  `<tr><td><b>Total</b></td><td class="num"><b>${poolRows.reduce((a,[,n])=>a+n,0)}</b></td></tr>`;
+</script>
+</body>
+</html>

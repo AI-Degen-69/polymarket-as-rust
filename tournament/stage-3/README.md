@@ -7,3 +7,4 @@
 - **Pool pin (`2026-12-11`):** `data/pristine/` now holds `978` windows. The `75` windows on `2026-12-09` (`10`) and `2026-12-10` (`65`) stay out of this pool and stay untouched for Stage 6. The list holds `903` rows with `0` overlap against those `75`, and the two sets together equal `978`.
 - **Purpose & Gate:** Verify unbroken chronological behavior (`G1–G6` full, `MaxDD <= 25%`, `70/30` retention `>= 50%`, continuous Kelly `Warmup -> Active` curve, `score_sweep.py`) and select `1` **Track A** + `1` **Track B** finalist.
 - **Subfolders:** `inputs/`, `ledger/`, `dashboard/`.
+- **Dashboard:** [dashboard/index.html](dashboard/index.html) — plan, 10 named rows, all 26 rows, tracks, gates, finalist rule, checklist and pool. It fills in as the seven Stage 3 summaries appear. Rebuild with `py -3 tournament/stage-3/dashboard/build_dashboard.py`.
