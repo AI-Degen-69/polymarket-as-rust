@@ -277,6 +277,9 @@ except Exception:
 no_proc = "poly-as.exe" not in (proc or "").lower()
 s3_started = S3.exists() and any((p / "summary.txt").exists() for p in S3.iterdir() if p.is_dir())
 
+# Named once from the 2026-12-11 read (ledger/results.md). The page records them.
+FINALISTS = {"A": None, "B": "S2-02a #2/4"}
+
 checklist = [
     dict(n=1, item="Working tree clean, branch level with origin/main",
          ok=clean, detail="git status is empty" if clean else "git status shows changes"),
@@ -346,6 +349,7 @@ meta = {
     },
     "pool": dict(sorted(pool_dates.items())),
     "blocksInfo": block_info,
+    "finalists": FINALISTS,
     "checklist": checklist,
     "binary": {"hash": bin_hash, "time": bin_time.strftime("%Y-%m-%dT%H:%MZ") if bin_time else None},
     "record": {

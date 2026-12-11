@@ -247,8 +247,8 @@ document.getElementById("kpis").innerHTML = [
   ["Blocks run", M.blocksRun + " / " + M.blocks, "Seven block summaries"],
   ["Approved at 0%", M.approved0, "G1–G4 pass, G5 reported, G6 pass"],
   ["Best Net 0%", M.best==null ? "—" : money(M.best), M.bestId || "No Stage 3 row yet"],
-  ["Track A finalist", M.status==="READ COMPLETE" ? "to name" : "pending", "VMax $25, worst window ≥ −$12.50"],
-  ["Track B finalist", M.status==="READ COMPLETE" ? "to name" : "pending", "Kelly, worst window ≥ −3.5% bankroll"],
+  ["Track A finalist", (M.finalists||{}).A || "none", "VMax $25, worst window ≥ −$12.50"],
+  ["Track B finalist", (M.finalists||{}).B || "none", "Kelly, worst window ≥ −3.5% bankroll"],
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join("");
 
 const stage3row = document.getElementById("stage3row");
