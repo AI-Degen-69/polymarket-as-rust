@@ -81,6 +81,11 @@ code{font-family:var(--mono);font-size:12px;background:#0e131a;border:1px solid 
 .grp-h.rand{color:var(--blue)}
 .sub-lbl{display:block;font-size:10px;color:var(--dim);font-weight:400;letter-spacing:.02em;text-transform:none}
 .chron-detail{display:block;font-size:11px;color:var(--dim);margin-top:2px;white-space:nowrap}
+.c-good{color:var(--green);font-weight:650}
+.c-ok{color:var(--amber);font-weight:650}
+.c-bad{color:var(--red);font-weight:650}
+.c-na{color:var(--dim)}
+.dt-sep{color:var(--dim);font-weight:400}
 th.grp{border-bottom:none;padding-bottom:0}
 </style>
 </head>
@@ -129,12 +134,12 @@ th.grp{border-bottom:none;padding-bottom:0}
       <h3>First failed gate</h3>
       <div class="muted" style="font-size:12.5px">Count of the 49 configurations by the first gate they fail at 0% rebate.</div>
       <div class="bars" id="verdictbars" style="margin-top:18px"></div>
-      <div class="muted" style="font-size:12px;margin-top:14px">G1 random in-sample Net &gt; 0 · G2 random out-of-sample Net &gt; 0 (random median) · G3 time-order retention (late pw / early pw) ≥ 50% · G4 max drawdown ≤ 25% of peak equity (needs G1) · G5 drag/tail, report-only · G6 neighbors ≥ 60%.</div>
+      <div class="muted" style="font-size:12px;margin-top:14px">G1 random in-sample Net &gt; 0 · G2 random out-of-sample Net &gt; 0 · G3 time-order retention (late pw / early pw) ≥ 50% · G4 max drawdown ≤ 25% of peak equity (needs G1) · G5 drag/tail, report-only · G6 neighbors ≥ 60%.</div>
     </div>
   </div>
 
   <h2>All 49 configurations</h2>
-  <p class="note">Sorted by Net at 0% rebate. Gates use the dual 0% floor and 3% Tier-1 columns. A verdict reads FAIL(Gx) for the first gate that fails. Every configuration completed at least 400 windows, so none reads UNDERPOWERED.</p>
+  <p class="note">Sorted by Net at 0% rebate. Gates use the dual 0% floor and 3% Tier-1 columns. A verdict reads FAIL(Gx) for the first gate that fails. Every configuration completed at least 400 windows, so none reads UNDERPOWERED. Colors: <span class="c-good">green = good</span>, <span class="c-ok">amber = ok</span>, <span class="c-bad">red = bad</span>. Retention and Retain R: good ≥100%, ok 50–99%, bad &lt;50%. Drag: good ≤30%, ok 31–50%, bad &gt;50%. Tail: good ≤50%, ok 51–80%, bad &gt;80%. Nbr: good ≥60%, ok 50–59%, bad &lt;50%.</p>
   <div class="banner" style="margin:0 0 14px"><div><b>Two splits, two questions.</b> <span style="color:var(--blue)"><b>Random 70/30</b></span> (G1, G2): windows are shuffled, median repeat shown. <span style="color:var(--teal)"><b>Time order 387 / 166</b></span> (G3): first 387 windows in time order, then last 166. Retention (G3) = (Late profit per window) / (Early profit per window). It is <b>not</b> Out sample / In sample. Example: In sample $114.79 and Out sample $52.35 are the random split. Retention 145% comes from time order: early $0.27 per window, late $0.39 per window.</div></div>
   <div class="toolbar">
     <select id="blockFilter"><option value="">All blocks</option></select>
@@ -154,7 +159,7 @@ th.grp{border-bottom:none;padding-bottom:0}
         <th class="num" data-k="net0" aria-sort="none"><button class="sortbtn" type="button">Net 0%</button></th><th class="num" data-k="net3" aria-sort="none"><button class="sortbtn" type="button">Net 3%</button></th>
         <th class="num" data-k="roi" aria-sort="none"><button class="sortbtn" type="button">ROI</button></th><th class="num" data-k="win" aria-sort="none"><button class="sortbtn" type="button">Win</button></th>
         <th class="num" data-k="is" aria-sort="none"><button class="sortbtn" type="button">In sample<span class="sub-lbl">random · 387w</span></button></th><th class="num" data-k="oos" aria-sort="none"><button class="sortbtn" type="button">Out sample<span class="sub-lbl">random · 166w</span></button></th>
-        <th class="num" data-k="retention" aria-sort="none"><button class="sortbtn" type="button">Retention (G3)<span class="sub-lbl">late pw / early pw</span></button></th><th class="num" data-k="retentionR" aria-sort="none"><button class="sortbtn" type="button">Retain R<span class="sub-lbl">random median</span></button></th><th class="num" data-k="maxdd" aria-sort="none"><button class="sortbtn" type="button">MaxDD</button></th>
+        <th class="num" data-k="retention" aria-sort="none"><button class="sortbtn" type="button">Retention (G3)<span class="sub-lbl">late pw / early pw</span></button></th><th class="num" data-k="retentionR" aria-sort="none"><button class="sortbtn" type="button">Retain R</button></th><th class="num" data-k="maxdd" aria-sort="none"><button class="sortbtn" type="button">MaxDD</button></th>
         <th data-k="drag_tail" aria-sort="none"><button class="sortbtn" type="button">Drag / Tail</button></th><th data-k="neighbors" aria-sort="none"><button class="sortbtn" type="button">Nbr</button></th><th data-k="verdict" aria-sort="none"><button class="sortbtn" type="button">Verdict</button></th>
       </tr></thead>
       <tbody></tbody>
@@ -164,7 +169,7 @@ th.grp{border-bottom:none;padding-bottom:0}
   <h2>Read this with care</h2>
   <div class="card" style="margin-top:10px">
     <ul style="margin:0;padding-left:20px;color:#c3cfdf">
-      <li><b>Do not divide Out sample by In sample.</b> Those two columns use shuffled windows. Retention uses time order. Check any row: early profit per window and late profit per window sit under Retention. Derived values solve from Net and Retention. Record values come from SPLIT DIAGNOSTICS in newer runs.</li>
+      <li><b>Do not divide Out sample by In sample.</b> Those two columns use shuffled windows. Retention uses time order. Check any row: early profit per window and late profit per window sit under Retention.</li>
       <li>The Kelly fix removes the permanent zero-edge halt. All 18 Kelly configurations now pass 100 observed windows and keep a positive <code>f_eff</code> (0.167 to 0.832) instead of freezing at 0.0.</li>
       <li>Out-of-sample Net is positive for 43 of 49 configurations under the amended G2/G3 splits. The most common first failures are G3 chronological retention (18 configurations) and G4 max drawdown (17). Five configurations are approved at 0% and at 3% rebate: S2-01a #4/4, S2-01b #3/5, and S2-02a #2/4, #3/4, #4/4.</li>
       <li>Kelly sizing is not the cause of the binding failures. The non-Kelly blocks fail the same gates with flat sizing, and all five approvals are Kelly configurations.</li>
@@ -234,8 +239,17 @@ const tbl = document.querySelector("#cfg tbody");
 const pw = v => v==null ? "—" : "$"+Number(v).toFixed(2);
 function chronDetail(g){
   if(!g || g.chron_early_pw==null || g.chron_late_pw==null) return '<span class="sub-lbl">early — · late —</span>';
-  const src = g.chron_source==="record" ? "record" : "derived";
-  return '<span class="chron-detail">early '+pw(g.chron_early_pw)+' /w · late '+pw(g.chron_late_pw)+'/w <span class="sub-lbl">('+src+')</span></span>';
+  return '<span class="chron-detail">early '+pw(g.chron_early_pw)+' /w · late '+pw(g.chron_late_pw)+'/w</span>';
+}
+function retClass(v){ return v==null ? "c-na" : v>=100 ? "c-good" : v>=50 ? "c-ok" : "c-bad"; }
+function dragClass(v){ return v==null ? "c-na" : v<=30 ? "c-good" : v<=50 ? "c-ok" : "c-bad"; }
+function tailClass(v){ return v==null ? "c-na" : v<=50 ? "c-good" : v<=80 ? "c-ok" : "c-bad"; }
+function nbrClass(s){ const v=parseFloat(s); return Number.isFinite(v) ? (v>=60 ? "c-good" : v>=50 ? "c-ok" : "c-bad") : "c-na"; }
+function dragTailHTML(s){
+  if(!s || s==="—") return "—";
+  const parts=String(s).replace(/%/g,"").split("/").map(x=>parseFloat(x));
+  if(parts.length!==2 || parts.some(isNaN)) return esc(s);
+  return '<span class="'+dragClass(parts[0])+'">'+parts[0]+'%</span><span class="dt-sep"> / </span><span class="'+tailClass(parts[1])+'">'+parts[1]+'%</span>';
 }
 function rowHTML(r){
   const g = r.gate || {}, v = g.verdict || "n/a";
@@ -251,11 +265,11 @@ function rowHTML(r){
     <td class="num">${pp(r.win)}</td>
     <td class="num ${cls(g.is)}">${money(g.is)}</td>
     <td class="num ${cls(g.oos)}">${money(g.oos)}</td>
-    <td class="num">${pp(g.retention)}${chronDetail(g)}</td>
-    <td class="num">${pp(g.retentionR)}<span class="sub-lbl">random median</span></td>
+    <td class="num"><span class="${retClass(g.retention)}">${pp(g.retention)}</span>${chronDetail(g)}</td>
+    <td class="num ${retClass(g.retentionR)}">${pp(g.retentionR)}</td>
     <td class="num">${pp(g.maxdd)}<span class="mini"><span style="width:${ddW}%;background:${g.maxdd>25?'#ef6a6a':'#56d364'}"></span></span></td>
-    <td class="num">${g.drag_tail||"—"}</td>
-    <td class="num">${g.neighbors||"—"}</td>
+    <td class="num">${dragTailHTML(g.drag_tail)}</td>
+    <td class="num ${nbrClass(g.neighbors)}">${g.neighbors||"—"}</td>
     <td><span class="pill ${pass?'pass':v==='n/a'?'n':'fail'}">${v}</span></td></tr>`;
 }
 function render(){
