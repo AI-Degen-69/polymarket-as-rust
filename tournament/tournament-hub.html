@@ -290,42 +290,51 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
 
     <section>
       <h2>תנאים לעבור שלב <span class="n">03</span></h2>
-      <p class="lead">הכללים המוגדרים בלבד — הערך שנבחן והסף שצריך לעבור. בכל שלב כל הסעיפים צריכים להתקיים, חוץ מאיפה שכתוב “או”. הגדרות שקודמו בלי לעבור את הרף מופיעות בטבלה נפרדת אחרי הזוכים (<a href="#stage-3">בלשונית Stage 3</a>).</p>
       <div class="card">
         <div class="grid3">
 
           <div class="crit-card">
             <h3 class="up">Stage 1 &#8594; Stage 2</h3>
             <ul>
-              <li><code>Δ Gain/w &gt;= +$0.03/w</code> מול <code>DEFAULTS</code> — או <code>Drag/Tail</code> יורד ב-<code>&gt;= 5pp</code> בלי לפגוע ב-<code>Net0</code>.</li>
-              <li><code>ExTop5 &gt; $0</code> — גם בלי חמשת החלונות הטובים ביותר, הרווח נשאר חיובי.</li>
+              <li><code>&Delta; Gain/w &gt;= +$0.03/w</code> vs <code>DEFAULTS</code> | <code>&Delta;(Drag/Tail) &lt;= -5pp</code> &#8743; <code>&Delta; Net0 &gt;= $0</code></li>
+              <li><code>ExTop5 &gt; $0</code></li>
             </ul>
           </div>
 
           <div class="crit-card">
-            <h3 class="warn">Stage 2 &#8594; Stage 3 (553w)</h3>
+            <h3 class="warn">Stage 2 &#8594; Stage 3</h3>
             <ul>
-              <li><code>Δ/w &gt;= +$0.03/w</code> מול <code>DEFAULTS</code> של <code>553w</code> — או <code>Drag/Tail</code> יורד <code>&gt;= 5pp</code> עם <code>Δ/w &gt;= $0.00/w</code>.</li>
-              <li><code>ExTop5 &gt; $0</code>.</li>
-              <li><code>G1</code>: <code>Net</code> במדגם (חציון של 200 פיצולים אקראיים <code>70/30</code>) <code>&gt; $0</code>.</li>
-              <li><code>G2</code>: <code>Net</code> מחוץ למדגם, אותו חציון <code>&gt; $0</code>.</li>
-              <li><code>G3</code>: שימור לפי חלון <code>&gt;= 50%</code> — הזנב האחרון של 30% בזמן מול ההתחלה.</li>
-              <li><code>G4</code>: ירידה מקסימלית <code>MaxDD &lt;= 25%</code> מהשיא (נקרא רק אם <code>G1</code> עובר).</li>
-              <li><code>G6</code>: שכנים רווחיים באותו בלוק <code>&gt;= 60%</code>.</li>
-              <li><code>WorstWin &gt;= -$12.50</code> במסלול <code>Track A</code> · <code>&gt;= -3.5%</code> מההון במסלול <code>Track B</code>.</li>
-              <li>רווח חיובי ב-<code>&gt;= 4/7</code> ימי <code>UTC</code>, וימי הלחץ <code>Dec 01–02</code> ביחד <code>&gt;= $0</code> (או לפחות אחד מהם חיובי).</li>
-              <li><code>G5 Drag &lt;= 30%</code> · <code>Tail &lt;= 50%</code> — לדיווח בלבד, לא חוסם.</li>
+              <li><strong>Metrics</strong></li>
+              <li><code>&Delta;/w &gt;= +$0.03/w</code> vs <code>DEFAULTS</code> | <code>&Delta;(Drag/Tail) &lt;= -5pp</code> &#8743; <code>&Delta;/w &gt;= $0.00/w</code></li>
+              <li><code>ExTop5 &gt; $0</code></li>
+              <li><code>Drag &lt;= 30%</code> · <code>Tail &lt;= 50%</code> (report-only)</li>
+              <li><code>WorstWin &gt;= -$12.50</code> (A) · <code>&gt;= -3.5%</code> bankroll (B)</li>
+              <li><code>Net0 &gt; $0</code> on <code>&gt;= 4/7</code> UTC days · <code>Dec 01&#8211;02 &gt;= $0</code></li>
+              <li><strong>Gates</strong></li>
+              <li><code>G1</code>: IS <code>Net &gt; $0</code></li>
+              <li><code>G2</code>: OOS <code>Net &gt; $0</code></li>
+              <li><code>G3</code>: retention <code>&gt;= 50%</code>/window</li>
+              <li><code>G4</code>: <code>MaxDD &lt;= 25%</code> (needs <code>G1</code>)</li>
+              <li><code>G5</code>: report-only</li>
+              <li><code>G6</code>: neighbours <code>&gt;= 60%</code></li>
             </ul>
           </div>
 
           <div class="crit-card">
-            <h3 class="info">Stage 3 &#8594; Stage 4 (903w)</h3>
+            <h3 class="info">Stage 3 &#8594; Stage 4</h3>
             <ul>
-              <li>אותם שערים <code>G1–G4</code> ו-<code>G6</code> כמו ב-<code>Stage 2</code>, על <code>903w</code> ברצף זמן אחד מלא. <code>G5</code> לדיווח בלבד.</li>
-              <li>פסק <code>APPROVED</code> בהחזר <code>0%</code> — <code>G1–G4</code> עוברים ו-<code>G6</code> עובר.</li>
-              <li><code>WorstWin &gt;= -$12.50</code> במסלול <code>Track A</code> · <code>&gt;= -3.5%</code> מההון במסלול <code>Track B</code> (<code>-$35.00</code> על <code>$1000</code>).</li>
-              <li>דירוג הניצולים בכל מסלול לפי <code>Net 0%</code> יורד. שובר שוויון: <code>MaxDD%</code> נמוך יותר, אחריו גבול תחתון <code>DayCI95 &gt;</code>, אחריו חלון גרוע קטן יותר.</li>
-              <li>זוכה אחד לכל מסלול. אם אין שורה שעוברת — נרשם “אין”. לא מרפים שום סף ולא מקדמים שורת מילואים.</li>
+              <li><strong>Metrics</strong></li>
+              <li><code>Verdict = APPROVED</code> @ <code>0%</code> rebate</li>
+              <li><code>WorstWin &gt;= -$12.50</code> (A) · <code>&gt;= -3.5%</code> bankroll (B)</li>
+              <li><code>rank = Net 0% &#8595;</code> | <code>MaxDD% &#8595;</code> | <code>DayCI95_Lo $/w &#8593;</code> | <code>|WorstWin| &#8595;</code></li>
+              <li><code>finalists &lt;= 1</code>/track · <code>none</code> | no gate relaxed</li>
+              <li><strong>Gates</strong></li>
+              <li><code>G1</code>: IS <code>Net &gt; $0</code></li>
+              <li><code>G2</code>: OOS <code>Net &gt; $0</code></li>
+              <li><code>G3</code>: retention <code>&gt;= 50%</code>/window</li>
+              <li><code>G4</code>: <code>MaxDD &lt;= 25%</code> (needs <code>G1</code>)</li>
+              <li><code>G5</code>: report-only</li>
+              <li><code>G6</code>: neighbours <code>&gt;= 60%</code></li>
             </ul>
           </div>
 
