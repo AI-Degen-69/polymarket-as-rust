@@ -41,6 +41,25 @@ BLOCKS = [
     ("S2-05d-maxpair-970k", "Max pair $0.97", "old"),
 ]
 
+# Two advancement groups, labelled from the committed table in
+# tournament/stage-2/plan.md 3.4. Group 1 is the five configurations that
+# cleared the amended Tier A gates. Group 2 is one leader per Stage 2 metric.
+GROUP1 = {
+    ("S2-01a-anchor-and-kelly-prob", "#4/4"): "approved",
+    ("S2-01b-kelly-ep07-toxic-plateau", "#3/5"): "approved",
+    ("S2-02a-kelly-ep07-cap100", "#2/4"): "approved",
+    ("S2-02a-kelly-ep07-cap100", "#3/4"): "approved",
+    ("S2-02a-kelly-ep07-cap100", "#4/4"): "approved",
+}
+GROUP2 = {
+    ("S2-01b-kelly-ep07-toxic-plateau", "#2/5"): "Net 0% + ROI",
+    ("S2-04d-leg1-const-notional", "#4/4"): "Net 3%",
+    ("S2-05d-maxpair-970k", "#1/1"): "Retention",
+    ("S2-02b-kelly-scale-grid", "#1/6"): "Retain R",
+    # Tail gate = worst single window (Track A bound -$12.50), not the Drag / Tail percent.
+    ("S2-04a-small-safe-canary", "#1/2"): "Tail gate",
+}
+
 SHOW = [("Bankroll", "BK"), ("Kelly c", "c"), ("Entry Prob", "EP"), ("Entry Price", "Px"),
         ("Entry Cut", "Cut"), ("Gamma", "γ"), ("Variance", "Var"), ("Hedge Skew", "Skew"),
         ("Entry Delay", "Delay"), ("Toxic Spr", "Tox"), ("Leg1 Cap", "Leg1")]
@@ -210,6 +229,16 @@ for bid, name, _src in BLOCKS:
         r["block"] = bid
         r["blockName"] = name
         r["source"] = src
+        key = (bid, r["id"])
+        if key in GROUP1:
+            r["group"] = "G1"
+            r["metric"] = GROUP1[key]
+        elif key in GROUP2:
+            r["group"] = "G2"
+            r["metric"] = GROUP2[key]
+        else:
+            r["group"] = None
+            r["metric"] = None
     out.extend(rows)
 
 verdicts = {}
@@ -232,6 +261,8 @@ meta = {
     "bestId": max(out, key=lambda r: r.get("net0") or -1e9)["id"],
     "oosPositive": sum(1 for r in out if ((r["gate"] or {}).get("oos") or -1) > 0),
     "verdicts": verdicts,
+    "groups": {"G1": sum(1 for r in out if r["group"] == "G1"),
+               "G2": sum(1 for r in out if r["group"] == "G2")},
     "sources": {"new": len(new_rows), "old": len(old_rows), "blocks": used},
     "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
     "sha": hashlib.sha256(json.dumps(srcs, sort_keys=True).encode()).hexdigest()[:16],

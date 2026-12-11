@@ -62,6 +62,8 @@ tbody tr:hover{background:#161d28}
 .pill.fail{background:#2a1a1c;color:#ff9a9a;border:1px solid #55292c}
 .pill.pass{background:#152a1c;color:#8ee6a2;border:1px solid #2c5238}
 .pill.n{background:#1c2430;color:#9fb3c8;border:1px solid #2c3a4c}
+.pill.g1{background:#152a1c;color:#8ee6a2;border:1px solid #2c5238;margin-left:6px;font-size:10px}
+.pill.g2{background:#1d2233;color:#a9b6ff;border:1px solid #37406b;margin-left:6px;font-size:10px}
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
 select,input{background:#0e131a;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:7px 10px;font-size:13px}
 input{min-width:230px}
@@ -140,9 +142,11 @@ th.grp{border-bottom:none;padding-bottom:0}
 
   <h2>All 49 configurations</h2>
   <p class="note">Sorted by Net at 0% rebate. Gates use the dual 0% floor and 3% Tier-1 columns. A verdict reads FAIL(Gx) for the first gate that fails. Every configuration completed at least 400 windows, so none reads UNDERPOWERED. Colors: <span class="c-good">green = good</span>, <span class="c-ok">amber = ok</span>, <span class="c-bad">red = bad</span>. Retention and Retain R: good ≥100%, ok 50–99%, bad &lt;50%. Drag: good ≤30%, ok 31–50%, bad &gt;50%. Tail: good ≤50%, ok 51–80%, bad &gt;80%. Nbr: good ≥60%, ok 50–59%, bad &lt;50%.</p>
+  <p class="note"><b>Advancement groups.</b> <span class="pill g1">G1</span> Group 1 holds the five configurations that cleared the amended Tier A gates. <span class="pill g2">G2</span> Group 2 holds one leader per Stage 2 metric: Net 0%, Net 3%, ROI, Retention (G3), Retain R and Tail. Both groups advance to Stage 3 on the same <code>903w</code> pool. Group 2 is a separate set, so a Group 2 configuration never replaces a Group 1 approval. See <a href="../plan.md" style="color:var(--teal)">plan.md §3.4</a>. Neither group has run Stage 3 yet.</p>
   <div class="banner" style="margin:0 0 14px"><div><b>Two splits, two questions.</b> <span style="color:var(--blue)"><b>Random 70/30</b></span> (G1, G2): windows are shuffled, median repeat shown. <span style="color:var(--teal)"><b>Time order 387 / 166</b></span> (G3): first 387 windows in time order, then last 166. Retention (G3) = (Late profit per window) / (Early profit per window). It is <b>not</b> Out sample / In sample. Example: In sample $114.79 and Out sample $52.35 are the random split. Retention 145% comes from time order: early $0.27 per window, late $0.39 per window.</div></div>
   <div class="toolbar">
     <select id="blockFilter"><option value="">All blocks</option></select>
+    <select id="groupFilter"><option value="">All groups</option><option value="G1">Group 1 — approved (5)</option><option value="G2">Group 2 — metric leaders (5)</option></select>
     <select id="verdictFilter"><option value="">All verdicts</option></select>
     <input id="search" placeholder="Search config or parameters">
     <span class="muted" id="count"></span>
@@ -230,7 +234,7 @@ document.getElementById("verdictbars").innerHTML = vk.map(k =>
    <span class="num">${M.verdicts[k]}</span></div>`).join("");
 
 // filters
-const bf = document.getElementById("blockFilter"), vf = document.getElementById("verdictFilter");
+const bf = document.getElementById("blockFilter"), vf = document.getElementById("verdictFilter"), gf = document.getElementById("groupFilter");
 blocks.forEach(b => bf.insertAdjacentHTML("beforeend", `<option value="${b}">${b.replace(/^S2-/,"")} — ${esc(ROWS.find(r=>r.block===b).blockName)}</option>`));
 vk.forEach(v => vf.insertAdjacentHTML("beforeend", `<option value="${v}">${v}</option>`));
 
@@ -251,12 +255,17 @@ function dragTailHTML(s){
   if(parts.length!==2 || parts.some(isNaN)) return esc(s);
   return '<span class="'+dragClass(parts[0])+'">'+parts[0]+'%</span><span class="dt-sep"> / </span><span class="'+tailClass(parts[1])+'">'+parts[1]+'%</span>';
 }
+function grpPill(r){
+  if(!r.group) return "";
+  const t = r.group + (r.metric ? " · " + r.metric : "");
+  return `<span class="pill ${r.group==="G1"?"g1":"g2"}" title="Advancement group">${esc(t)}</span>`;
+}
 function rowHTML(r){
   const g = r.gate || {}, v = g.verdict || "n/a";
   const pass = v==="APPROVED";
   const ddW = g.maxdd==null?0:Math.min(g.maxdd,100);
   return `<tr>
-    <td><span class="src">${r.block.replace(/^S2-/,"")}</span><div class="blockname">${esc(r.blockName)}</div></td>
+    <td><span class="src">${r.block.replace(/^S2-/,"")}</span>${grpPill(r)}<div class="blockname">${esc(r.blockName)}</div></td>
     <td class="num" style="text-align:left">${r.id}</td>
     <td style="font-size:12px;color:#a9b8cc;max-width:300px">${esc(r.label||"")}</td>
     <td class="num ${cls(r.net0)}">${money(r.net0)}</td>
@@ -273,10 +282,10 @@ function rowHTML(r){
     <td><span class="pill ${pass?'pass':v==='n/a'?'n':'fail'}">${v}</span></td></tr>`;
 }
 function render(){
-  const b = bf.value, v = vf.value, q = document.getElementById("search").value.trim().toLowerCase();
-  const rows = ROWS.filter(r => (!b || r.block===b) &&
+  const b = bf.value, v = vf.value, gr = gf.value, q = document.getElementById("search").value.trim().toLowerCase();
+  const rows = ROWS.filter(r => (!b || r.block===b) && (!gr || r.group===gr) &&
     (!v || ((r.gate||{}).verdict||"n/a").includes(v)) &&
-    (!q || (r.id+" "+r.block+" "+r.blockName+" "+(r.label||"")).toLowerCase().includes(q)));
+    (!q || (r.id+" "+r.block+" "+r.blockName+" "+(r.group||"")+" "+(r.metric||"")+" "+(r.label||"")).toLowerCase().includes(q)));
   const val = r => {
     const g = r.gate || {};
     let v = r[sortK]; if (v == null) v = g[sortK];
@@ -291,7 +300,7 @@ function render(){
     th.setAttribute("aria-sort", th.dataset.k===sortK ? (sortDir===1?"ascending":"descending") : "none"));
   document.getElementById("count").textContent = rows.length + " of " + ROWS.length + " configs";
 }
-bf.onchange = vf.onchange = render;
+bf.onchange = vf.onchange = gf.onchange = render;
 document.getElementById("search").oninput = render;
 document.querySelectorAll("#cfg thead tr:last-child th").forEach(th => { const b=th.querySelector("button"); if(b) b.onclick = () => {
   const k = th.dataset.k; sortDir = (k===sortK) ? -sortDir : 1; sortK = k; render();

@@ -357,6 +357,39 @@ Expected `0%` gate pass counts under (a) + report-only: `G1 ~45`, `G2 ~28`, `G3 
 
 **[Verified Fact — 2026-12-10, gatefix rerun read]** The `18` blocks reran into `logs/sweeps/stage2-gatefix/` under this amendment. Result: `5 / 49` approved at `0%` and `5 / 49` at `3%` rebate (`S2-01a` `#4/4`, `S2-01b` `#3/5`, `S2-02a` `#2/4`, `#3/4`, `#4/4` — all Kelly). First fail @0%: `G3` 18, `G4` 17, `APPROVED` 5, `G2` 3, `G1` 3, `NEEDS-OOS` 2, `G6` 1. Out-of-sample Net > `$0`: `43 / 49`. The option (a) prediction of `10` (range `7–13`) is not met. The count matches the option (b) prediction (`5`, range `3–7`). `G6` did not become the binding gate, and `3%` rebate added no promotion. Read with [scripts/stage2-gate-report.py](../../scripts/stage2-gate-report.py). The `5` qualifiers advance to Stage 3 only. No threshold changed after this read.
 
+### 3.4 Advancement groups for Stage 3 (`2026-12-11`)
+
+**[Decision]** Stage 3 runs two labelled groups. The label only classifies a configuration. Both groups replay the same `903` windows under the same locked gates. No threshold changes.
+
+| Group | Rule | Configurations |
+| :--- | :--- | ---: |
+| **Group 1** | Cleared the amended Tier A gates in the gatefix rerun | `5` |
+| **Group 2** | Leader of one Stage 2 metric, owner-directed | `5` |
+
+**Group 1 (gate qualifiers, unchanged):** `S2-01a` `#4/4`, `S2-01b` `#3/5`, `S2-02a` `#2/4`, `#3/4`, `#4/4`.
+
+**Group 2 (one leader per metric, measured on the `553w` gatefix run):**
+
+| Metric | Block | Config | Value | Verdict |
+| :--- | :--- | :--- | ---: | :--- |
+| Net at `0%` | `S2-01b-kelly-ep07-toxic-plateau` | `#2/5` (Tox `$0.02`) | `+$291.62` | `FAIL(G3)` |
+| Net at `3%` | `S2-04d-leg1-const-notional` | `#4/4` (Leg1 `$25`, cutoff off) | `+$299.19` | `FAIL(G3)` |
+| ROI | `S2-01b-kelly-ep07-toxic-plateau` | `#2/5` | `4.11%` | `FAIL(G3)` |
+| Retention (`G3`, time order) | `S2-05d-maxpair-970k` | `#1/1` | `1,254%` | `FAIL(G4)` |
+| Retain R (random split) | `S2-02b-kelly-scale-grid` | `#1/6` (`$500`, c `0.25`) | `204%` | `FAIL(G3)` |
+| Tail gate (worst single window) | `S2-04a-small-safe-canary` | `#1/2` (Px `$0.75`) | `-$6.24` | `FAIL(G3)` |
+
+Notes on the table:
+
+1. `S2-01b` `#2/5` leads two metrics, so Group 2 holds `5` unique configurations, not `6`.
+2. The Tail gate reads the worst single complete window, the Track A bound of `-$12.50`. It is not the `Drag / Tail` percent column, where `S2-04a` reads `35% / 84%` and `34% / 84%`.
+3. Worst window in `S2-04a` (computed from the `553` complete `window_end` rows): `#1/2` `-$6.24`, `#2/2` `-$7.21`. `#1/2` therefore leads the tail gate, and `#2/2` leads Net (`+$56.16` against `+$55.68`).
+4. All six metrics are read from `logs/sweeps/stage2-gatefix/`, the same run as Group 1. Five values are read from `summary.txt`. The worst-window value is summed from `net_pnl_micro` on the `553` `window_end` rows and matches each row's Net to the cent.
+
+**[Decision] Group 2 is a disclosed exception.** §2.3 says that no `FAIL` configuration advances to Stage 3. Every Group 2 row fails at least one gate. The owner directed this set so that the metric extremes get the same `903w` replay as the gate qualifiers. Group 2 therefore does not replace, outrank, or merge with Group 1. Stage 3 selects its `1` Track A and `1` Track B finalist from the gate results, and a Group 2 row can only inform that choice when it clears the same gates on `903w`.
+
+**[Status — not run]** No Stage 3 sweep has started. This section records labels and a roster only. Stage 3 stays blocked until the outstanding engineering issues are closed.
+
 ---
 
 ## 4. Broad End-to-End Roadmap (`Stages 0–8a/8b`)
@@ -366,7 +399,7 @@ Expected `0%` gate pass counts under (a) + report-only: `G1 ~45`, `G2 ~28`, `G3 
 | **Stage 0** | Code & Clean Data | **Done** | `cargo test --workspace`, `data_guard.py --verify-pristine`, `data_verify_gates.py`. `903w` pristine verified; `data/holdout-sealed/` (`60w`, `1` UTC day) stays permanently sealed as a historical regression vault. |
 | **Stage 1** | Split A Tournament | **Done** | `43` sweeps (`425` configs) across `350w` union (`5` UTC dates), `QueueDecay=conservative`, `G1–G4=DEFERRED`. Dashboard at [index.html](../stage-1/dashboard/index.html). |
 | **Stage 2** | **Holdback Validation** | **Done — 5 promoted** | All `18` blocks (`49` configs: `21` Tier A + `28` Tier B) ran on the `553` unseen windows ([stage1-unseen-553w.txt](inputs/stage1-unseen-553w.txt), `7` UTC dates, `0%` overlap). The gatefix rerun under the §3.3 amendment gives `5 / 49` approved at `0%` and `3%` rebate (`S2-01a` `#4/4`, `S2-01b` `#3/5`, `S2-02a` `#2/4`, `#3/4`, `#4/4`). The `5` qualifiers advance to Stage 3. The option (a) prediction of `10` (range `7–13`) is not met. See §3.2, §3.3 and [dashboard/index.html](dashboard/index.html). |
-| **Stage 3** | Full Chronological Confirmation | **Broad Plan (`0` new OOS)** | Replay **all** Stage 2 qualifiers (uncapped) across all `903` pristine windows (`11` contiguous UTC dates `Nov 28–Dec 08`). **Supplies `0` new OOS windows** — tests unbroken chronological path (`MaxDD <= 25%`, `70/30 >= 50%`, continuous Kelly `Warmup -> Active` curve, `score_sweep.py`) and selects `1` Track A + `1` Track B candidate. |
+| **Stage 3** | Full Chronological Confirmation | **Broad Plan (`0` new OOS)** | Replay **all** Stage 2 qualifiers (uncapped, Group 1) plus the `5` owner-directed metric leaders (Group 2, §3.4) across all `903` pristine windows (`11` contiguous UTC dates `Nov 28–Dec 08`). **Supplies `0` new OOS windows** — tests unbroken chronological path (`MaxDD <= 25%`, `70/30 >= 50%`, continuous Kelly `Warmup -> Active` curve, `score_sweep.py`) and selects `1` Track A + `1` Track B candidate. |
 | **Stage 4** | Targeted Mechanism Ablation | **Broad Plan** | Single-variable ablation vs the Stage 3 winners (only unresolved high-value interactions: e.g., `HedgeSkew=0.25`, `EP=0.7` on `$500/$750` Kelly, or standalone `--order-notional-usd` if needed) under pre-registered rules. |
 | **Stage 5** | Candidate Freeze & Dual-Track `Twin 2` | **Broad Plan** | Freeze Track A & Track B candidates + commit hash. Replay **both** at `40ms / 100ms / 250ms` (`--latency-ms`) across `903w` (explicitly testing if `EntryCutoff=off` collapses at `100ms`); require `100ms` net `> $0` and retention `>= 50%`. |
 | **Stage 6** | Pre-Registered Clean OOS (`Protocol Stage 2`) | **Broad Plan (Needs Fresh Data)** | Capture `>= 300` **newly recorded** pristine windows across `>= 3` new UTC dates **after** Stage 5 freeze (because Stage 2 consumes all `553w`). Single-shot evaluation (`Net > $0`, `Day CI95 lower > $0`, `100ms` retention `>= 50%`, `MaxDD < 25%`, Track A `WorstWin >= -$12.50` / Track B `WorstWin >= -3.5%` bankroll, `0` failed flattens / diffs). |
