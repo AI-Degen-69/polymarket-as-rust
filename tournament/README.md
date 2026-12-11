@@ -46,11 +46,30 @@ tournament/
 | **Stage 7** | `Live-Readiness Tier 2` & Relayer | **Planned** | Live paper, `fill_ratio` audit, signed ABI relayer. [Stage 7](stage-7/README.md) |
 | **Stage 8** | Canary Live (`8a`) & Scale (`8b`) | **Hard-Gated** | Track A `<= $25` (`8a`) -> Track B Kelly `>= $500` (`8b`). [Stage 8](stage-8/README.md) |
 
+## Dashboard section order
+
+Every stage dashboard uses the same seven sections, in the same order, with the same style. A reader can move from one stage to the next and find each block in the same place.
+
+| # | Section | Content |
+| :--- | :--- | :--- |
+| Header | Title and status | Stage number, title, one-line scope, fact chips, status banner, six KPI cards |
+| `01` | Stage overview | The Stage 0–8 path: stage, status, evidence, next step |
+| `02` | Gates and thresholds | Every rule the stage applies, with its reading |
+| `03` | Results | Named rows first, then the full row table with filters |
+| `04` | Stage analysis | Charts and track cards that belong to this stage only |
+| `05` | Method and selection rule | How the stage selects, promotes or ranks |
+| `06` | Inputs and run record | Pool, hashes, plan hash, binary, checklist |
+| `07` | Read this with care | Limits and open risks |
+
+The six KPI cards keep one meaning per slot: rows scored, blocks or sweeps run, approved rows, best Net, outcome, next step. The `<style>` block is the same in `stage-1`, `stage-2` and `stage-3`. Edit all three together.
+
+Stage 1 states that it has no gates: `G1`–`G4` were deferred, so it screens and promotes. Stage 2 lists the six amended gates. Stage 3 adds the two track tail bounds.
+
 ## Quick Links
 
 - [Unified Tournament Hub (HTML)](index.html)
 - [Stages 0–8a/8b Roadmap](general/roadmap.md)
-- [Stage 1 Split A Dashboard](stage-1/dashboard/index.html)
+- [Stage 1 Split A Dashboard](stage-1/dashboard/index.html) · [Section order](#dashboard-section-order)
 - [Stage 2 Dashboard](stage-2/dashboard/index.html) · [Plan](stage-2/plan.md)
 - [Stage 3 Dashboard](stage-3/dashboard/index.html) · [Results](stage-3/ledger/results.md)
 - [Project State](../PROJECT_STATE.md) · [Documentation Index](../docs/README.md)

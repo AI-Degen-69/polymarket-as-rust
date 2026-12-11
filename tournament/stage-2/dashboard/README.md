@@ -19,6 +19,10 @@ The builder takes each block from the newest run that has it. It checks these fo
 
 All `49` rows share one `Win` rule: windows won over windows with results, zero-trade windows left out. Values sit in `48–58%`. Under the old all-window denominator they read `9–49%`.
 
+## Page layout
+
+The page uses the shared stage design and the shared seven-section order: overview, gates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order).
+
 ## Rebuild
 
 Run from the repository root:

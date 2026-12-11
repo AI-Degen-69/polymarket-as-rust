@@ -17,6 +17,10 @@ The builder reads each block from the newest run that has it, in this order:
 
 Stage 3 values are drawn from the `CONFIG LEADERBOARD` and `STRATEGY VERIFICATION` tables. The block header supplies `V_max`, `Base` and the window count.
 
+## Page layout
+
+The page uses the shared stage design and the shared seven-section order: overview, gates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order).
+
 ## Rebuild
 
 Run from the repository root:
