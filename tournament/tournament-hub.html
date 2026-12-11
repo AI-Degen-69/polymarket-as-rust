@@ -152,6 +152,8 @@ li{margin-bottom:5px;font-size:13.5px}
 
 .tscroll{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 table{width:100%;border-collapse:collapse;font-size:13px}
+table.fixed{table-layout:fixed}
+table.fixed col.c-stage{width:14%} table.fixed col.c-win{width:11%} table.fixed col.c-test{width:17%} table.fixed col.c-prom{width:16%} table.fixed col.c-winner{width:42%}
 th,td{text-align:right;padding:8px 9px;border-bottom:1px solid var(--line2);vertical-align:top}
 th{font-size:11.5px;color:var(--muted);font-weight:600;background:var(--surface2);border-bottom:1px solid var(--line)}
 tbody tr:hover{background:var(--surface2)}
@@ -188,14 +190,15 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
   <section>
       <h2>תוצאות לפי שלב <span class="n">00</span></h2>
       <div class="tscroll">
-        <table>
+        <table class="fixed">
+          <colgroup><col class="c-stage"><col class="c-win"><col class="c-test"><col class="c-prom"><col class="c-winner"></colgroup>
           <thead>
             <tr><th>שלב</th><th>חלונות</th><th>הגדרות שנבדקו</th><th>קודמו הלאה</th><th>זוכה</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong><code>Stage 1</code></strong></td><td class="num">350</td><td class="num">425</td><td class="num up">49 &#8594; <code>Stage 2</code></td><td>—</td></tr>
-            <tr><td><strong><code>Stage 2</code></strong></td><td class="num">553</td><td class="num">49</td><td class="num up">5 &#8594; <code>Stage 3</code></td><td>—</td></tr>
-            <tr><td><strong><code>Stage 3</code></strong></td><td class="num">903</td><td class="num">26</td><td class="num up">1 &#8594; <code>Stage 4</code></td><td><code>S2-02a #2/4</code> (<code>Track B</code>, <code>+$257.83</code>) · <code>Track A</code>: אין</td></tr>
+            <tr><td><strong><code>Stage 1</code></strong></td><td class="num">350</td><td class="num">425</td><td class="num up">49</td><td>—</td></tr>
+            <tr><td><strong><code>Stage 2</code></strong></td><td class="num">553</td><td class="num">49</td><td class="num up">5</td><td>—</td></tr>
+            <tr><td><strong><code>Stage 3</code></strong></td><td class="num">903</td><td class="num">26</td><td class="num up">1</td><td><code>S2-02a #2/4</code> (<code>Track B</code>, <code>+$257.83</code>) · <code>Track A</code>: אין</td></tr>
             <tr><td><strong><code>Stage 4</code></strong></td><td class="num mut">—</td><td class="num mut">—</td><td class="num mut">—</td><td class="mut">הבא</td></tr>
           </tbody>
         </table>
