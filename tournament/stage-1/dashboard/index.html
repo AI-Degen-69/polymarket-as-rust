@@ -1,15 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stage 1 — Split A Parameter Tournament</title>
-<style>
-/* Shared tournament stage design. Keep this block identical in stage 1, 2 and 3. */
+<title>שלב 1 — טורניר הפרמטרים של Split A</title>
+<style>/* Shared dashboard design for Stage 1, Stage 2 and Stage 3.
+   One source for all three pages. The build scripts inline this file into each
+   index.html, so every page stays a single self-contained record.
+   The pages are Hebrew and run right-to-left. Use logical properties here
+   (inline-start / inline-end), never left / right, so the layout mirrors. */
+
 :root{
   --bg:#0b0e13; --panel:#12171f; --panel2:#171d27; --line:#253040; --ink:#e6ecf5;
   --dim:#8fa0b6; --teal:#4fd1c5; --green:#56d364; --red:#ef6a6a; --amber:#e3b341; --blue:#7aa2f7;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --ui:"Segoe UI",Inter,system-ui,-apple-system,Roboto,"Noto Sans Hebrew","Arial Hebrew",Arial,sans-serif;
   /* stage 1 chart aliases, same values as the panel palette */
   --surface:var(--panel); --surface2:var(--panel2); --muted:var(--dim); --line2:#1d2634;
   --green-bg:#152a1c; --amber-bg:#221d12; --red-bg:#2a1a1c; --grey:#7f8b9b; --grey-bg:#1c2430;
@@ -17,67 +22,113 @@
   --f1:#4fd1c5; --f2:#7aa2f7; --f3:#9ece6a; --f4:#e3b341; --f5:#b48ead; --f6:#7f8b9b;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);
-  font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.5}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:14px;line-height:1.55}
 body{padding:0 0 64px}
 .wrap{max-width:1360px;margin:0 auto;padding:0 24px}
 header{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0f141c,#0b0e13);padding:34px 0 26px}
 .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);font-weight:600}
-h1{font-size:34px;line-height:1.15;margin:10px 0 8px;letter-spacing:-.02em}
+h1{font-size:34px;line-height:1.2;margin:10px 0 8px;letter-spacing:-.01em}
 .sub{color:var(--dim);max-width:900px}
-.sub a{color:var(--teal)}
+.sub a,.banner a{color:var(--teal)}
 .metaline{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--dim)}
 .chip b{color:var(--ink);font-weight:600}
 h2{font-size:19px;margin:38px 0 6px;letter-spacing:-.01em}
-h2 .tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-left:10px}
+h2 .tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-inline-start:10px}
 p.note{color:var(--dim);margin:6px 0 16px;max-width:1000px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:22px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-.kpi .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600}
-.kpi .v{font-size:26px;font-weight:650;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .k{font-size:11px;letter-spacing:.06em;color:var(--dim);font-weight:600}
+.kpi .v{font-size:26px;font-weight:650;letter-spacing:-.01em;margin-top:4px;font-variant-numeric:tabular-nums}
 .kpi .s{font-size:12px;color:var(--dim);margin-top:2px}
 .banner{display:flex;gap:14px;align-items:flex-start;margin-top:22px;background:#121a22;border:1px solid #2b4b55;
-  border-left:3px solid var(--teal);border-radius:10px;padding:14px 18px;color:#cfe2ea;font-size:13.5px}
+  border-inline-start:3px solid var(--teal);border-radius:10px;padding:14px 18px;color:#cfe2ea;font-size:13.5px}
+.banner.warn{background:#221d12;border-color:#5a4a22;border-inline-start-color:var(--amber);color:#eadfc6}
 .banner b{color:#fff}
-.banner a{color:var(--teal)}
 .grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:20px;margin-top:14px}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:14px}
 @media(max-width:980px){.grid2{grid-template-columns:1fr}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:14px}
-.card h3{margin:0 0 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h3{margin:0 0 4px;font-size:13px;letter-spacing:.04em;color:var(--dim);font-weight:600}
+.card .big{font-size:30px;font-weight:650;margin-top:8px;letter-spacing:-.02em}
 .card .small{color:var(--dim);font-size:12.5px;margin-top:4px}
+.card h3,.card .big,.rec .ax,.rec .val,.kv .k,.kpi .k,.eyebrow,h2 .tag,.sub-lbl,th{letter-spacing:0}
+.trackA{border-top:3px solid var(--amber)}
+.trackB{border-top:3px solid var(--teal)}
+.trackR{border-top:3px solid var(--blue)}
 table{width:100%;border-collapse:collapse}
-th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #1d2634;vertical-align:top}
-th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600;
-  position:sticky;top:0;background:var(--panel2);z-index:2;white-space:nowrap}
-th.num,td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12.5px}
+th,td{text-align:start;padding:9px 10px;border-bottom:1px solid #1d2634;vertical-align:top}
+th{font-size:11.5px;color:var(--dim);font-weight:600;position:sticky;top:0;background:var(--panel2);z-index:2;white-space:nowrap}
+th:hover{color:var(--ink)}
+th.num,td.num{text-align:end;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12.5px;unicode-bidi:isolate}
 tbody tr:hover{background:#161d28}
+#winners tbody tr,.tscroll tbody tr{cursor:pointer}
 .tblwrap{border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:760px;background:var(--panel)}
+.blockname{color:var(--dim);font-size:12px}
 .pill{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap}
 .pill.fail{background:#2a1a1c;color:#ff9a9a;border:1px solid #55292c}
 .pill.pass{background:#152a1c;color:#8ee6a2;border:1px solid #2c5238}
 .pill.n{background:#1c2430;color:#9fb3c8;border:1px solid #2c3a4c}
 .pill.warn{background:#2a2314;color:#f0cd7a;border:1px solid #5a4a22}
+.pill.g1{background:#152a1c;color:#8ee6a2;border:1px solid #2c5238;margin-inline-start:6px;font-size:10px}
+.pill.g2{background:#1d2233;color:#a9b6ff;border:1px solid #37406b;margin-inline-start:6px;font-size:10px}
+.pill.tA{background:#2a2314;color:#f0cd7a;border:1px solid #5a4a22}
+.pill.tB{background:#12292b;color:#8fe3da;border:1px solid #2b4b55}
+.pill.tR{background:#1d2233;color:#a9b6ff;border:1px solid #37406b}
+.pill.tD{background:#1c2430;color:#9fb3c8;border:1px solid #2c3a4c}
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
-select,input{background:#0e131a;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:7px 10px;font-size:13px}
-input{min-width:200px}
+select,input{background:#0e131a;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:7px 10px;font-size:13px;font-family:inherit}
+select{direction:rtl}
+input{min-width:220px}
 .muted{color:var(--dim)}
 .g{color:var(--green)}.r{color:var(--red)}.a{color:var(--amber)}.t{color:var(--teal)}.b{color:var(--blue)}
-.src{font-family:var(--mono);font-size:11px;color:var(--dim)}
+.src{font-family:var(--mono);font-size:11px;color:var(--dim);unicode-bidi:isolate}
 .status{font-weight:600;font-size:12.5px}
 .st-done{color:var(--green)}.st-next{color:var(--amber)}.st-plan{color:var(--dim)}
+.roadmap td:nth-child(2){white-space:nowrap}
 footer{margin-top:44px;color:var(--dim);font-size:12px;border-top:1px solid var(--line);padding-top:16px}
-code{font-family:var(--mono);font-size:12px;background:#0e131a;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
-ol.steps{margin:8px 0 0;padding-left:22px;color:#c3cfdf}
+code,.mono{font-family:var(--mono);font-size:12px;unicode-bidi:isolate}
+code{background:#0e131a;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+bdi{unicode-bidi:isolate}
+.mini{width:64px;height:8px;background:#0c1119;border-radius:2px;display:inline-block;vertical-align:middle;overflow:hidden;margin-inline-start:6px}
+.mini span{display:block;height:100%;border-radius:2px}
+ol.steps{margin:8px 0 0;padding-inline-start:22px;color:#c3cfdf}
 ol.steps li{margin:7px 0}
 ol.steps li b{color:#fff}
-/* stage 1 specifics */
+.chk td:first-child{font-family:var(--mono);color:var(--dim);width:34px}
+.badge-ok{color:var(--green);font-weight:700}
+.badge-no{color:var(--red);font-weight:700}
+.badge-wait{color:var(--amber);font-weight:700}
+.dt-sep{color:var(--dim);font-weight:400}
+/* stage 2: bars and sortable table */
+.bars{display:flex;flex-direction:column;gap:9px;margin-top:14px}
+.bar{display:grid;grid-template-columns:170px 1fr 78px;gap:10px;align-items:center;font-size:12.5px}
+.bar .lbl{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .track{height:16px;background:#0c1119;border-radius:4px;overflow:hidden;position:relative}
+.bar .fill{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#2f8f88,#4fd1c5);min-width:2px}
+.bar .fill.old{background:linear-gradient(90deg,#40587a,#7aa2f7)}
+.bar .num{text-align:end;font-family:var(--mono);font-size:12px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--dim);font-size:12px;margin-top:12px;align-items:center}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:5px;vertical-align:middle}
+.dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-inline-end:6px;vertical-align:middle}
+.verdicts .bar{grid-template-columns:76px 1fr 92px}
+.sortbtn{all:unset;cursor:pointer;display:block}
+.sortbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+#cfg th:first-child,#cfg td:first-child{min-width:158px}
+#cfg .src{white-space:nowrap}
+.grp-h{font-size:10px;color:var(--teal);font-weight:700;text-align:center;padding:6px 4px 2px;border-bottom:1px solid var(--line)}
+.grp-h.rand{color:var(--blue)}
+.sub-lbl{display:block;font-size:10px;color:var(--dim);font-weight:400}
+.chron-detail{display:block;font-size:11px;color:var(--dim);margin-top:2px;white-space:nowrap}
+.c-good{color:var(--green);font-weight:650}
+.c-ok{color:var(--amber);font-weight:650}
+.c-bad{color:var(--red);font-weight:650}
+.c-na{color:var(--dim)}
+th.grp{border-bottom:none;padding-bottom:0}
+/* stage 1: charts, cards, modal */
 html.embedded header{display:none}
 html.embedded .wrap{padding-top:8px}
 .themebtn{display:none}
-bdi,.mono{unicode-bidi:isolate}
-.mono{font-family:var(--mono);font-size:12.5px}
 .small{font-size:12px;color:var(--dim)}
 .cap{font-size:12.5px;color:var(--dim);margin:0 0 10px}
 .badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:600;white-space:nowrap;border:1px solid transparent}
@@ -88,16 +139,15 @@ bdi,.mono{unicode-bidi:isolate}
 .s-strong{color:var(--green)}.s-medium{color:var(--amber)}.s-weak{color:var(--grey)}
 .rec{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:7px}
 .rec .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.rec .ax{font-family:var(--mono);font-size:12px;color:var(--dim)}
-.rec .val{font-family:var(--mono);font-size:19px;font-weight:600}
-.rec .why{font-size:12.5px;color:var(--dim);line-height:1.5}
+.rec .ax{font-family:var(--mono);font-size:12px;color:var(--dim);unicode-bidi:isolate}
+.rec .val{font-family:var(--mono);font-size:19px;font-weight:600;unicode-bidi:isolate}
+.rec .why{font-size:12.5px;color:var(--dim);line-height:1.55}
 .rec .why b{color:var(--ink);font-weight:500}
 .noise{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}
 .tscroll{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .tscroll table{min-width:1060px}
-tbody tr{cursor:pointer}
 .controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
-.thbtn,.rowbtn{all:unset;font:inherit;color:inherit;cursor:pointer}
+.thbtn,.rowbtn{all:unset;font:inherit;color:inherit;cursor:pointer;unicode-bidi:isolate}
 .thbtn:focus-visible,.rowbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:4px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel)}
 .seg button{font:inherit;font-size:12.5px;padding:6px 12px;border:0;background:transparent;color:var(--dim);cursor:pointer}
@@ -107,14 +157,12 @@ svg{display:block;max-width:100%;height:auto;overflow:visible}
 #bars svg,#scatter svg{width:100%}
 .axis-item svg{max-width:100%;width:100%}
 #heat svg{max-width:100%}
-svg text{font-family:Inter,sans-serif}
+svg text{font-family:Inter,system-ui,sans-serif}
 svg .mono-t{font-family:var(--mono)}
 .hbar{cursor:pointer}
 .hbar:hover rect{opacity:.82}
-.tip{position:fixed;pointer-events:none;z-index:90;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.45;max-width:320px;box-shadow:0 6px 20px rgba(0,0,0,.45);opacity:0;transition:opacity .08s}
+.tip{position:fixed;pointer-events:none;z-index:90;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.5;max-width:320px;box-shadow:0 6px 20px rgba(0,0,0,.45);opacity:0;transition:opacity .08s;direction:ltr;text-align:start}
 .tip.on{opacity:1}
-.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--dim);margin-top:8px;align-items:center}
-.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
 #axisCharts{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:12px}
 .axis-item{background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:11px 13px;min-width:0;overflow:hidden}
 .axis-head{display:flex;flex-wrap:wrap;gap:9px;align-items:baseline;margin-bottom:2px}
@@ -125,156 +173,156 @@ svg .mono-t{font-family:var(--mono)}
 .modal.on{display:flex}
 .sheet{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;max-width:1000px;width:100%}
 .sheet h3{margin:0 0 6px;font-size:18px}
-.sheet .close{float:right;background:#0e131a;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+.sheet .close{float:inline-end;background:#0e131a;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
-.kv .k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-.kv .v{font-family:var(--mono);font-size:15px}
+.kv .k{font-size:11px;color:var(--dim)}
+.kv .v{font-family:var(--mono);font-size:15px;unicode-bidi:isolate}
 .paramgrid{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
-.paramgrid span{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);border-radius:6px;padding:3px 8px;color:var(--dim);background:var(--panel2)}
+.paramgrid span{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);border-radius:6px;padding:3px 8px;color:var(--dim);background:var(--panel2);unicode-bidi:isolate}
 .paramgrid b{color:var(--ink);font-weight:600}
 details{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 14px;margin-top:10px}
 summary{cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:baseline;color:var(--ink)}
-details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.7}
+details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.75}
 </style>
 </head>
 <body>
 <header><div class="wrap">
-  <div class="eyebrow">Tournament · Stage 1</div>
-  <h1>Split A parameter tournament</h1>
-  <div class="sub"><bdi dir="ltr" id="metaSw">43</bdi> sweeps, <bdi dir="ltr" id="metaCfg">425</bdi> configuration rows, <bdi dir="ltr">285–300w</bdi> per sweep, seed <bdi dir="ltr">42</bdi>. Every number on this page is computed from <span class="mono">stage1-directional-ledger.jsonl</span>. <a href="../../index.html">Open the tournament hub ↗</a></div>
+  <div class="eyebrow">טורניר · שלב 1</div>
+  <h1>טורניר הפרמטרים של Split A</h1>
+  <div class="sub"><bdi dir="ltr" id="metaSw">43</bdi> סבבים, <bdi dir="ltr" id="metaCfg">425</bdi> שורות הגדרה, <bdi dir="ltr">285–300</bdi> חלונות בכל סבב, זרע <bdi dir="ltr">42</bdi>. כל מספר בדף הזה מחושב מתוך <span class="mono">stage1-directional-ledger.jsonl</span>. <a href="../../index.html">פתיחת מרכז הטורניר ↗</a></div>
   <button class="themebtn" id="theme" hidden></button>
   <div class="metaline">
-    <span class="chip">Sweeps <b>43</b></span>
-    <span class="chip">Configuration rows <b>425</b></span>
-    <span class="chip">Unique configs <b>377</b></span>
-    <span class="chip">Windows <b>350</b></span>
-    <span class="chip">UTC dates <b>5</b></span>
-    <span class="chip">Run state <b>Done</b></span>
+    <span class="chip">סבבים <b>43</b></span>
+    <span class="chip">שורות הגדרה <b>425</b></span>
+    <span class="chip">הגדרות ייחודיות <b>377</b></span>
+    <span class="chip">חלונות <b>350</b></span>
+    <span class="chip">תאריכי UTC <b>5</b></span>
+    <span class="chip">מצב ריצה <b>בוצע</b></span>
   </div>
 </div></header>
 
 <div class="wrap">
   <div class="banner">
-    <div><b>These are screening results, not a final conclusion.</b> No holdout validation, no full cost model and no forward test. The materiality bar is <bdi dir="ltr">Δ ≥ +$0.03/w</bdi>, or a drop of <bdi dir="ltr">≥ 5pp</bdi> in <bdi dir="ltr">Drag/Tail</bdi> with no loss in <bdi dir="ltr">Net0</bdi>. <b>G1–G4 were deferred</b> at this stage, so this page promotes rows and does not approve them.</div>
+    <div><b>אלה תוצאות סינון, לא מסקנה סופית.</b> אין אימות על מדגם נשמר, אין מודל עלויות מלא ואין בדיקה קדימה. רף המשמעותיות הוא <bdi dir="ltr">Δ ≥ +$0.03/w</bdi>, או ירידה של <bdi dir="ltr">5pp</bdi> ומעלה ב־<bdi dir="ltr">Drag/Tail</bdi> בלי הפסד ב־<bdi dir="ltr">Net0</bdi>. <b>השערים <bdi dir="ltr">G1–G4</bdi> נדחו</b> בשלב הזה, ולכן הדף מקדם שורות ולא מאשר אותן.</div>
   </div>
 
   <div class="kpis" id="kpis"></div>
 
-  <h2>Stage overview <span class="tag">01</span></h2>
-  <p class="note">The full tournament path. Stage 1 reads sweep results only. Gates start at Stage 2.</p>
+  <h2>סקירה שלבית <span class="tag">01</span></h2>
+  <p class="note">המסלול המלא של הטורניר. שלב 1 קורא רק תוצאות סבבים. השערים מתחילים בשלב 2.</p>
   <div class="tblwrap" style="max-height:none">
     <table id="roadmap">
-      <thead><tr><th>Stage</th><th>Status</th><th>Evidence</th><th>Next step</th></tr></thead>
+      <thead><tr><th>שלב</th><th>מצב</th><th>ראיות</th><th>הצעד הבא</th></tr></thead>
       <tbody>
-        <tr><td>0 — Code and clean data</td><td class="status st-done">Done</td><td>Pristine captures verified, workspace tests pass.</td><td>None.</td></tr>
-        <tr><td>1 — Split A tournament</td><td class="status st-done">Done, 49 promoted</td><td>43 sweeps, 425 rows, 350 windows over 5 UTC dates. 21 sweeps eliminated, 22 survived.</td><td>Stage 2 holdback.</td></tr>
-        <tr><td>2 — Holdback validation</td><td class="status st-done">Done, 5 approved</td><td>18 blocks, 49 configs, 553 windows over 7 UTC dates.</td><td>Stage 3.</td></tr>
-        <tr><td>3 — Full chronological confirmation</td><td class="status st-done">Done, 1 finalist</td><td>7 blocks, 26 rows, 903 windows, 11 UTC dates. Track B finalist <code>S2-02a #2/4</code>.</td><td>Stage 4 ablation.</td></tr>
-        <tr><td>4 — Mechanism ablation</td><td class="status st-next">Next</td><td>Single-variable ablation against the Track B finalist.</td><td>Waits for the Stage 4 plan.</td></tr>
-        <tr><td>5 — Freeze + latency twins</td><td class="status st-plan">Not started</td><td>40 / 100 / 250 ms replay on 903 windows.</td><td>Waits for Stage 4.</td></tr>
-        <tr><td>6 — Clean out-of-sample</td><td class="status st-plan">Needs new captures</td><td>300+ new windows over 3+ new UTC dates after the freeze.</td><td>Capture new data.</td></tr>
-        <tr><td>7 — Live-readiness</td><td class="status st-plan">Not started</td><td>Paper live, dry-run execution, fill-rate audit.</td><td>Waits for Stage 6.</td></tr>
-        <tr><td>8a/8b — Canary live, scale-up</td><td class="status st-plan">Hard-gated</td><td>Operator sign-off and lift of the exec latch.</td><td>Waits for Stage 7.</td></tr>
+        <tr><td><bdi dir="ltr">0</bdi> — קוד ונתונים נקיים</td><td class="status st-done">בוצע</td><td>הקלטות נקיות אומתו, בדיקות הסביבה עוברות.</td><td>אין.</td></tr>
+        <tr><td><bdi dir="ltr">1</bdi> — טורניר Split A</td><td class="status st-done">בוצע, <bdi dir="ltr">49</bdi> קודמו</td><td><bdi dir="ltr">43</bdi> סבבים, <bdi dir="ltr">425</bdi> שורות, <bdi dir="ltr">350</bdi> חלונות על <bdi dir="ltr">5</bdi> תאריכי UTC. <bdi dir="ltr">21</bdi> סבבים נפסלו, <bdi dir="ltr">22</bdi> שרדו.</td><td>אימות בשלב 2.</td></tr>
+        <tr><td><bdi dir="ltr">2</bdi> — אימות על מדגם נשמר</td><td class="status st-done">בוצע, <bdi dir="ltr">5</bdi> אושרו</td><td><bdi dir="ltr">18</bdi> בלוקים, <bdi dir="ltr">49</bdi> הגדרות, <bdi dir="ltr">553</bdi> חלונות על <bdi dir="ltr">7</bdi> תאריכי UTC.</td><td>שלב 3.</td></tr>
+        <tr><td><bdi dir="ltr">3</bdi> — אישור לאורך כל הציר הזמני</td><td class="status st-done">בוצע, פיינליסט אחד</td><td><bdi dir="ltr">7</bdi> בלוקים, <bdi dir="ltr">26</bdi> שורות, <bdi dir="ltr">903</bdi> חלונות, <bdi dir="ltr">11</bdi> תאריכי UTC. פיינליסט מסלול B: <code>S2-02a #2/4</code>.</td><td>אבלציה בשלב 4.</td></tr>
+        <tr><td><bdi dir="ltr">4</bdi> — אבלציה של המנגנון</td><td class="status st-next">הבא</td><td>אבלציה על משתנה אחד מול הפיינליסט של מסלול B.</td><td>ממתין לתכנית שלב 4.</td></tr>
+        <tr><td><bdi dir="ltr">5</bdi> — הקפאה ותאומי השהיה</td><td class="status st-plan">לא התחיל</td><td>שחזור ב־<bdi dir="ltr">40 / 100 / 250</bdi> מ״ש על <bdi dir="ltr">903</bdi> חלונות.</td><td>ממתין לשלב 4.</td></tr>
+        <tr><td><bdi dir="ltr">6</bdi> — מדגם נקי מחוץ למדגם</td><td class="status st-plan">צריך איסוף חדש</td><td><bdi dir="ltr">300+</bdi> חלונות חדשים על <bdi dir="ltr">3+</bdi> תאריכי UTC חדשים אחרי ההקפאה.</td><td>לאסוף נתונים חדשים.</td></tr>
+        <tr><td><bdi dir="ltr">7</bdi> — מוכנות למסחר חי</td><td class="status st-plan">לא התחיל</td><td>מסחר נייר חי, הרצת יבש, בדיקת שיעור מילוי.</td><td>ממתין לשלב 6.</td></tr>
+        <tr><td><bdi dir="ltr">8a/8b</bdi> — קנרית חיה והרחבה</td><td class="status st-plan">חסום בשערים</td><td>אישור המפעיל והסרת נעילת ההרצה.</td><td>ממתין לשלב 7.</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h2>Gates and thresholds <span class="tag">02</span></h2>
-  <p class="note">Stage 1 is a screen, not a gate. It ranks each axis against the sweep baseline and marks the rows worth another look.</p>
+  <h2>שערים וספים <span class="tag">02</span></h2>
+  <p class="note">שלב 1 הוא מסננת, לא שער. הוא מדרג כל ציר מול הבסיס של הסבב ומסמן את השורות ששווה להביט בהן שוב.</p>
   <div class="tblwrap" style="max-height:none">
     <table id="gateTbl">
-      <thead><tr><th>Rule</th><th>Definition</th><th>Reading in this stage</th></tr></thead>
+      <thead><tr><th>כלל</th><th>הגדרה</th><th>איך קוראים אותו כאן</th></tr></thead>
       <tbody>
-        <tr><td><b>G1–G4</b></td><td>Survival gates</td><td>Deferred. Not applied at Stage 1. They start at Stage 2.</td></tr>
-        <tr><td><b>Materiality</b></td><td><bdi dir="ltr">Δ/w ≥ +$0.03</bdi> over the sweep baseline</td><td>The screen for a row worth promoting</td></tr>
-        <tr><td><b>Tail guard</b></td><td><bdi dir="ltr">Tail ≤ Baseline Tail + 5pp</bdi></td><td>A row may not buy return with a bigger tail</td></tr>
-        <tr><td><b>Risk control</b></td><td>Drop <bdi dir="ltr">Drag/Tail</bdi> by at least <bdi dir="ltr">5pp</bdi> with no loss in Net0</td><td>A second screen, kept separate from the first</td></tr>
-        <tr><td><b>ROMAD</b></td><td>Net0 ÷ MaxDD</td><td>Unit form uses dollars. Percent form divides by peak equity. Compare only rows with the same window count (285, 295 or 300)</td></tr>
-        <tr><td><b>G6</b></td><td>Profitable neighbours</td><td>Recorded per row, not gated at this stage</td></tr>
+        <tr><td><b><bdi dir="ltr">G1–G4</bdi></b></td><td>שערי הישרדות</td><td>נדחו. לא מיושמים בשלב 1. הם מתחילים בשלב 2.</td></tr>
+        <tr><td><b>משמעותיות</b></td><td><bdi dir="ltr">Δ/w ≥ +$0.03</bdi> מול הבסיס של הסבב</td><td>המסננת לשורה ששווה לקדם</td></tr>
+        <tr><td><b>שמירת זנב</b></td><td><bdi dir="ltr">Tail ≤ Tail בסיס + 5pp</bdi></td><td>שורה לא קונה תשואה בזנב גדול יותר</td></tr>
+        <tr><td><b>בקרת סיכון</b></td><td>ירידה של <bdi dir="ltr">5pp</bdi> לפחות ב־<bdi dir="ltr">Drag/Tail</bdi> בלי הפסד ב־Net0</td><td>מסננת שנייה, נפרדת מהראשונה</td></tr>
+        <tr><td><b>ROMAD</b></td><td>Net0 ÷ MaxDD</td><td>בצורת יחידות לפי דולר. בצורת אחוז מחלקים בשיא ההון. משווים רק שורות עם אותו מספר חלונות (<bdi dir="ltr">285</bdi>, <bdi dir="ltr">295</bdi> או <bdi dir="ltr">300</bdi>)</td></tr>
+        <tr><td><b><bdi dir="ltr">G6</bdi></b></td><td>שכנים רווחיים</td><td>נרשם לכל שורה, לא משמש שער בשלב הזה</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h2>Results <span class="tag">03</span></h2>
-  <p class="note">Values worth carrying forward, ranked by consistency across sweeps, not by profit size. Then the five highest deltas that do not raise the tail. Then the parameters that are noise. The full table follows.</p>
+  <h2>תוצאות <span class="tag">03</span></h2>
+  <p class="note">ערכים ששווה לקחת הלאה, מדורגים לפי עקביות בין סבבים ולא לפי גודל הרווח. אחר כך חמשת הדלתות הגבוהות ביותר שלא מעלות את הזנב. אחר כך הפרמטרים שהם רעש. הטבלה המלאה בסוף.</p>
   <div class="grid3" id="recs"></div>
 
   <div class="card">
-    <h3>Five winners — highest delta with no tail increase</h3>
-    <p class="small" style="margin:0">Filter: <bdi dir="ltr">Delta/w ≥ +$0.03</bdi>, <bdi dir="ltr">Tail ≤ Baseline Tail + 5pp</bdi>, one sweep per row. The first number is the Baseline tail, the second is the config tail. The <bdi dir="ltr">pp</bdi> is the tail change: green means less tail.</p>
+    <h3>חמישה מנצחים — הדלתה הגבוהה ביותר בלי הגדלת זנב</h3>
+    <p class="small" style="margin:0">מסננת: <bdi dir="ltr">Delta/w ≥ +$0.03</bdi>, <bdi dir="ltr">Tail ≤ Tail בסיס + 5pp</bdi>, סבב אחד לכל שורה. המספר הראשון הוא הזנב של הבסיס, השני הוא הזנב של ההגדרה. ה־<bdi dir="ltr">pp</bdi> הוא שינוי הזנב: ירוק פירושו זנב קטן יותר.</p>
     <div style="margin-top:10px;border:0">
       <table id="winners">
-        <thead><tr><th>Sweep</th><th>Config</th><th>Net0</th><th>Net0/w</th><th>Δ/w</th><th>ROI</th><th>MaxDD</th><th>ROMAD</th><th>Drag/Tail</th><th>Tail vs Baseline</th></tr></thead>
+        <thead><tr><th>סבב</th><th>הגדרה</th><th>Net0</th><th>Net0 לחלון</th><th>Δ לחלון</th><th>ROI</th><th>MaxDD</th><th>ROMAD</th><th>Drag / Tail</th><th>זנב מול הבסיס</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
   </div>
 
   <div class="card">
-    <h3>Parameters that are noise — leave them as they are</h3>
-    <p class="small" style="margin:0">The axis does not move <bdi dir="ltr">Net0/w</bdi> by more than <bdi dir="ltr">$0.01</bdi>, or every value is identical.</p>
+    <h3>פרמטרים שהם רעש — להשאיר אותם כמו שהם</h3>
+    <p class="small" style="margin:0">הציר לא מזיז את <bdi dir="ltr">Net0/w</bdi> ביותר מ־<bdi dir="ltr">$0.01</bdi>, או שכל הערכים זהים.</p>
     <div class="noise" id="noise"></div>
   </div>
 
-  <p class="note" style="margin-top:22px">All <bdi dir="ltr" id="metaCfg2">425</bdi> configuration rows. Click a row to open its full parameters. Sorting by <bdi dir="ltr">Net0</bdi> alone misleads: read <bdi dir="ltr">Deployed</bdi> and <bdi dir="ltr">ROI−Base</bdi> too.</p>
+  <p class="note" style="margin-top:22px">כל <bdi dir="ltr" id="metaCfg2">425</bdi> שורות ההגדרה. לחיצה על שורה פותחת את כל הפרמטרים שלה. מיון לפי <bdi dir="ltr">Net0</bdi> לבדו מטעה: כדאי לקרוא גם <bdi dir="ltr">Deployed</bdi> ו־<bdi dir="ltr">ROI−Base</bdi>.</p>
   <div class="toolbar">
-    <input type="text" id="q" placeholder="Search: sweep, config or parameter…">
+    <input type="text" id="q" placeholder="חיפוש: סבב, הגדרה או פרמטר…">
     <select id="fSweep"></select>
-    <select id="fWin"><option value="">All windows</option><option value="300">300w</option><option value="295">295w</option><option value="285">285w</option></select>
+    <select id="fWin"><option value="">כל החלונות</option><option value="300">300 חלונות</option><option value="295">295 חלונות</option><option value="285">285 חלונות</option></select>
     <select id="fBucket">
-      <option value="">All results</option>
-      <option value="material">Above the bar</option>
-      <option value="risk">Risk control</option>
-      <option value="below">Below baseline</option>
-      <option value="noise">Noise</option>
+      <option value="">כל התוצאות</option>
+      <option value="material">מעל הרף</option>
+      <option value="risk">בקרת סיכון</option>
+      <option value="below">מתחת לבסיס</option>
+      <option value="noise">רעש</option>
     </select>
-    <label class="small">Max tail <input type="number" id="fTail" placeholder="—" style="width:80px;min-width:80px" min="0" max="200"></label>
+    <label class="small">זנב מקסימלי <input type="number" id="fTail" placeholder="—" style="width:80px;min-width:80px" min="0" max="200"></label>
     <span class="small" id="rowcount"></span>
     <span class="small" id="winHint"></span>
   </div>
   <div class="tscroll">
     <table id="tbl">
       <thead><tr>
-        <th data-k="sweep"><button type="button" class="thbtn" data-k="sweep">Sweep</button></th>
-        <th data-k="id"><button type="button" class="thbtn" data-k="id">Config</button></th>
+        <th data-k="sweep"><button type="button" class="thbtn" data-k="sweep">סבב</button></th>
+        <th data-k="id"><button type="button" class="thbtn" data-k="id">הגדרה</button></th>
         <th data-k="net0"><button type="button" class="thbtn" data-k="net0">Net0</button></th>
         <th data-k="dep"><button type="button" class="thbtn" data-k="dep">Deployed</button></th>
-        <th data-k="w"><button type="button" class="thbtn" data-k="w">Net0/w</button></th>
-        <th data-k="d"><button type="button" class="thbtn" data-k="d">Δ/w</button></th>
+        <th data-k="w"><button type="button" class="thbtn" data-k="w">Net0 לחלון</button></th>
+        <th data-k="d"><button type="button" class="thbtn" data-k="d">Δ לחלון</button></th>
         <th data-k="roi"><button type="button" class="thbtn" data-k="roi">ROI</button></th>
         <th data-k="droi"><button type="button" class="thbtn" data-k="droi">ROI−Base</button></th>
         <th data-k="dd"><button type="button" class="thbtn" data-k="dd">MaxDD</button></th>
         <th data-k="romad"><button type="button" class="thbtn" data-k="romad">ROMAD</button></th>
         <th data-k="drag"><button type="button" class="thbtn" data-k="drag">Drag</button></th>
-        <th data-k="tail"><button type="button" class="thbtn" data-k="tail">Tail vs Baseline</button></th>
+        <th data-k="tail"><button type="button" class="thbtn" data-k="tail">זנב מול הבסיס</button></th>
         <th data-k="nbr"><button type="button" class="thbtn" data-k="nbr">G6</button></th>
-        <th data-k="b"><button type="button" class="thbtn" data-k="b">Status</button></th>
+        <th data-k="b"><button type="button" class="thbtn" data-k="b">מצב</button></th>
       </tr></thead>
       <tbody></tbody>
     </table>
   </div>
-  <p class="note">The <bdi dir="ltr">pp</bdi> in the tail column is the change against the sweep baseline. Green means less tail.</p>
+  <p class="note">ה־<bdi dir="ltr">pp</bdi> בעמודת הזנב הוא השינוי מול הבסיס של הסבב. ירוק פירושו זנב קטן יותר.</p>
 
-  <h2>Stage analysis <span class="tag">04</span></h2>
-  <p class="note">Five views of the same 425 rows: one bar per sweep, the spread inside each sweep, return against risk, one chart per axis value, and a parameter grid.</p>
+  <h2>ניתוח השלב <span class="tag">04</span></h2>
+  <p class="note">חמישה מבטים על אותן <bdi dir="ltr">425</bdi> שורות: עמודה לכל סבב, הפיזור בתוך כל סבב, תשואה מול סיכון, תרשים לכל ערך ציר, ורשת פרמטרים.</p>
 
-  <h3 style="font-size:15px;margin:16px 0 6px">Every sweep at a glance</h3>
+  <h3 style="font-size:15px;margin:16px 0 6px">כל סבב במבט אחד</h3>
   <p class="note" id="s2lead"></p>
   <div class="controls" style="margin-bottom:10px">
     <div class="seg" id="segB"><button data-b="d" class="on">Δ/w</button><button data-b="romad">ROMAD</button></div>
     <div class="seg" id="segW" style="display:none"></div>
-    <span class="small">Δ/w = best row in the sweep · ROMAD = median row in the sweep</span>
+    <span class="small">Δ לחלון = השורה הטובה בסבב · ROMAD = השורה החציונית בסבב</span>
   </div>
   <div class="card">
     <p class="cap" id="barcap"></p>
     <div class="chartbox" id="bars"></div>
   </div>
-  <p class="note"><b>ROMAD = return ÷ maximum drawdown</b> over N windows, with no annualising. Units: <bdi dir="ltr">Net0 ÷ MaxDD($)</bdi> suits a fixed stake. Percent: <bdi dir="ltr">(Net0 ÷ bankroll) ÷ MaxDD%</bdi> against peak equity suits bankroll growth. <bdi dir="ltr">MaxDD%</bdi> is measured against peak equity, not against Deployed. A comparison holds only for the same window count (<bdi dir="ltr">285 / 295 / 300</bdi> here). Calmar would multiply a daily return by about 365 and add no information.</p>
+  <p class="note"><b>ROMAD = תשואה חלקי הירידה המקסימלית</b> על N חלונות, בלי שנתון. בצורת יחידות <bdi dir="ltr">Net0 ÷ MaxDD($)</bdi> מתאים לגודל קבוע. בצורת אחוז: <bdi dir="ltr">(Net0 ÷ הון) ÷ MaxDD%</bdi> מול שיא ההון מתאים לצמיחת הון. <bdi dir="ltr">MaxDD%</bdi> נמדד מול שיא ההון, לא מול Deployed. השוואה תקפה רק לאותו מספר חלונות (<bdi dir="ltr">285 / 295 / 300</bdi> כאן). Calmar היה מכפיל תשואה יומית בכ־<bdi dir="ltr">365</bdi> ולא מוסיף מידע.</p>
 
-  <h3 style="font-size:15px;margin:26px 0 6px">Net0/w spread inside each sweep</h3>
-  <p class="note">Every row of every sweep, not only the best five. The box is the middle quartile. The black line is the median.</p>
+  <h3 style="font-size:15px;margin:26px 0 6px">פיזור Net0 לחלון בתוך כל סבב</h3>
+  <p class="note">כל שורה בכל סבב, לא רק החמש הטובות. התיבה היא הרביעון האמצעי. הקו השחור הוא החציון.</p>
   <div class="controls">
-    <div class="seg" id="segD"><button data-d="w" class="on">Net0/w</button><button data-d="d">Δ/w</button></div>
+    <div class="seg" id="segD"><button data-d="w" class="on">Net0 לחלון</button><button data-d="d">Δ לחלון</button></div>
     <span class="small" id="distHint"></span>
   </div>
   <div class="card">
@@ -283,71 +331,71 @@ details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.7}
     <div class="legend" id="distlegend"></div>
   </div>
 
-  <h3 style="font-size:15px;margin:26px 0 6px">Return against risk</h3>
+  <h3 style="font-size:15px;margin:26px 0 6px">תשואה מול סיכון</h3>
   <p class="note" id="s3lead"></p>
   <div class="card">
     <div class="controls">
       <div class="seg" id="segX"><button data-x="drag" class="on">X: Drag</button><button data-x="tail">X: Tail</button></div>
-      <div class="seg" id="segY"><button data-y="w" class="on">Y: Net0/w</button><button data-y="d">Y: Δ/w</button></div>
-      <label class="small"><input type="checkbox" id="onlyMat"> Above the bar only</label>
+      <div class="seg" id="segY"><button data-y="w" class="on">Y: Net0 לחלון</button><button data-y="d">Y: Δ לחלון</button></div>
+      <label class="small"><input type="checkbox" id="onlyMat"> רק מעל הרף</label>
     </div>
     <p class="cap" id="sccap"></p>
     <div class="chartbox" id="scatter"></div>
     <div class="legend" id="sclegend"></div>
   </div>
 
-  <h3 style="font-size:15px;margin:26px 0 6px">Axis explorer</h3>
-  <p class="note">For each parameter: mean <bdi dir="ltr">Net0/w</bdi> per value, against the same sweep's baseline, with the materiality band.</p>
+  <h3 style="font-size:15px;margin:26px 0 6px">סייר הצירים</h3>
+  <p class="note">לכל פרמטר: ממוצע <bdi dir="ltr">Net0/w</bdi> לכל ערך, מול הבסיס של אותו סבב, עם רצועת המשמעותיות.</p>
   <div class="controls">
     <select id="axisSel"></select>
     <span class="small" id="axisHint"></span>
   </div>
   <div class="card" id="axisCharts"></div>
 
-  <h3 style="font-size:15px;margin:26px 0 6px">Heat map: parameter × parameter</h3>
-  <p class="note">Mean <bdi dir="ltr">Net0/w</bdi> per cell. The best cell is marked, and neighbour stability (G6) is shown.</p>
+  <h3 style="font-size:15px;margin:26px 0 6px">מפת חום: פרמטר מול פרמטר</h3>
+  <p class="note">ממוצע <bdi dir="ltr">Net0/w</bdi> לכל תא. התא הטוב מסומן, ויציבות השכנים (<bdi dir="ltr">G6</bdi>) מוצגת.</p>
   <div class="controls"><select id="heatSel"></select><span class="small" id="heatHint"></span></div>
   <div class="card"><p class="cap" id="heatcap"></p><div id="heat"></div></div>
 
-  <h2>Method and selection rule <span class="tag">05</span></h2>
-  <p class="note">Stage 1 sweeps one axis at a time against a default baseline, then keeps the rows that clear the screen.</p>
+  <h2>שיטה וכלל בחירה <span class="tag">05</span></h2>
+  <p class="note">שלב 1 מריץ ציר אחד בכל פעם מול בסיס ברירת מחדל, ואז שומר את השורות שעוברות את המסננת.</p>
   <div class="card" style="margin-top:10px">
     <ol class="steps">
-      <li>Run 43 sweeps on the Split A pool: 350 pristine windows over 5 UTC dates, 285–300 windows per sweep, seed 42.</li>
-      <li>Each sweep compares its rows with the sweep baseline. Delta is the change in Net per window against that baseline.</li>
-      <li>Screen for <b>materiality</b>: <bdi dir="ltr">Δ/w ≥ +$0.03</bdi>, with no tail increase above 5pp.</li>
-      <li>Screen again for <b>risk control</b>: at least 5pp less Drag/Tail, with no loss in Net0.</li>
-      <li>Eliminate a sweep when no row clears the screen. Promote the survivors to Stage 2: 21 Tier A and 28 Tier B runs.</li>
-      <li>Do not read a pass here as approval. The gates run at Stage 2.</li>
+      <li>להריץ <bdi dir="ltr">43</bdi> סבבים על מאגר Split A: <bdi dir="ltr">350</bdi> חלונות נקיים על <bdi dir="ltr">5</bdi> תאריכי UTC, <bdi dir="ltr">285–300</bdi> חלונות בכל סבב, זרע <bdi dir="ltr">42</bdi>.</li>
+      <li>כל סבב משווה את השורות שלו עם הבסיס של אותו סבב. הדלתא היא השינוי ברווח לחלון מול הבסיס הזה.</li>
+      <li>מסננת <b>משמעותיות</b>: <bdi dir="ltr">Δ/w ≥ +$0.03</bdi>, בלי הגדלת זנב מעל <bdi dir="ltr">5pp</bdi>.</li>
+      <li>מסננת נוספת לבחינת <b>בקרת סיכון</b>: ירידה של <bdi dir="ltr">5pp</bdi> לפחות ב־Drag/Tail, בלי הפסד ב־Net0.</li>
+      <li>לפסול סבב כשאין בו שורה שעוברת את המסננת. לקדם את השורדים לשלב 2: <bdi dir="ltr">21</bdi> ריצות Tier A ו־<bdi dir="ltr">28</bdi> ריצות Tier B.</li>
+      <li>לא לקרוא מעבר כאן כאישור. השערים רצים בשלב 2.</li>
     </ol>
   </div>
 
-  <h2>Inputs and run record <span class="tag">06</span></h2>
-  <p class="note">Facts read from the ledger and the dashboard build. No number on this page is typed by hand.</p>
+  <h2>קלטים ויומן ריצה <span class="tag">06</span></h2>
+  <p class="note">עובדות שנקראות מהלוג ומבניית הדשבורד. אף מספר בדף הזה לא הוקלד ביד.</p>
   <div class="tblwrap" style="max-height:none">
     <table id="recTbl">
-      <thead><tr><th>Item</th><th>Value</th></tr></thead>
+      <thead><tr><th>פריט</th><th>ערך</th></tr></thead>
       <tbody>
-        <tr><td>Source</td><td class="src">logs/sweeps/stage1/stage1-directional-ledger.jsonl</td></tr>
-        <tr><td>Also read</td><td class="src">stage1-directional-ledger.md · drawdown.json</td></tr>
-        <tr><td>Sweeps</td><td>43</td></tr>
-        <tr><td>Configuration rows</td><td>425 (377 unique)</td></tr>
-        <tr><td>Dataset</td><td>350 unique windows, 5 UTC dates, 2026-12-03 to 2026-12-07</td></tr>
-        <tr><td>Windows per sweep</td><td>285 / 295 / 300</td></tr>
-        <tr><td>Seed</td><td>42</td></tr>
-        <tr><td>Queue mode</td><td>conservative</td></tr>
-        <tr><td>Gates</td><td>G1–G4 deferred</td></tr>
-        <tr><td>DEFAULTS baseline</td><td>+$62.21 · +$0.2074/w · ROI +5.77% · Drag/Tail 21% / 33% on 300w Set 7</td></tr>
-        <tr><td>Promoted</td><td>49 runs into Stage 2 (21 Tier A, 28 Tier B)</td></tr>
+        <tr><td>מקור</td><td class="src">logs/sweeps/stage1/stage1-directional-ledger.jsonl</td></tr>
+        <tr><td>נקרא גם</td><td class="src">stage1-directional-ledger.md · drawdown.json</td></tr>
+        <tr><td>סבבים</td><td><bdi dir="ltr">43</bdi></td></tr>
+        <tr><td>שורות הגדרה</td><td><bdi dir="ltr">425</bdi> (<bdi dir="ltr">377</bdi> ייחודיות)</td></tr>
+        <tr><td>מאגר הנתונים</td><td><bdi dir="ltr">350</bdi> חלונות ייחודיים, <bdi dir="ltr">5</bdi> תאריכי UTC, <bdi dir="ltr">2026-12-03</bdi> עד <bdi dir="ltr">2026-12-07</bdi></td></tr>
+        <tr><td>חלונות בכל סבב</td><td><bdi dir="ltr">285 / 295 / 300</bdi></td></tr>
+        <tr><td>זרע</td><td><bdi dir="ltr">42</bdi></td></tr>
+        <tr><td>מצב תור</td><td>conservative</td></tr>
+        <tr><td>שערים</td><td><bdi dir="ltr">G1–G4</bdi> נדחו</td></tr>
+        <tr><td>בסיס DEFAULTS</td><td><bdi dir="ltr">+$62.21</bdi> · <bdi dir="ltr">+$0.2074</bdi> לחלון · ROI <bdi dir="ltr">+5.77%</bdi> · Drag/Tail <bdi dir="ltr">21% / 33%</bdi> על סט 7 של <bdi dir="ltr">300</bdi> חלונות</td></tr>
+        <tr><td>קודמו</td><td><bdi dir="ltr">49</bdi> ריצות לשלב 2 (<bdi dir="ltr">21</bdi> Tier A, <bdi dir="ltr">28</bdi> Tier B)</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h2>Read this with care <span class="tag">07</span></h2>
-  <p class="note">Results that need another check before anyone trusts them.</p>
+  <h2>מה כדאי לדעת <span class="tag">07</span></h2>
+  <p class="note">תוצאות שצריכות בדיקה נוספת לפני שמישהו סומך עליהן.</p>
   <div id="suspects"></div>
 
-  <footer>Source: <span class="mono">stage1-directional-ledger.jsonl</span> + <span class="mono">stage1-directional-ledger.md</span> + <span class="mono">drawdown.json</span>. Built from sweep data only. No hand-typed numbers. Rebuild with <code>py -3 tournament/stage-1/dashboard/build_data.py</code>.</footer>
+  <footer>מקור: <span class="mono">stage1-directional-ledger.jsonl</span> + <span class="mono">stage1-directional-ledger.md</span> + <span class="mono">drawdown.json</span>. נבנה מנתוני הסבבים בלבד. אין מספרים שהוקלדו ביד. לבנות מחדש עם <code>py -3 tournament/stage-1/dashboard/build_data.py</code>.</footer>
 </div>
 
 <div class="tip" id="tip"></div>
@@ -388,10 +436,10 @@ function romadColor(x){ return x==null?'var(--muted)':x>0?'var(--green)':'var(--
 function romadCell(c){
   const unit = `<span style="color:${romadColor(c.romad)}">${romadTxt(c.romad)}</span>`;
   if(c.romadPct==null) return unit;
-  return `${unit} <span class="small" title="ROMAD in percent (Kelly, against peak equity)">${bdi('pct '+(c.romadPct>0?'+':'')+c.romadPct.toFixed(2))}</span>`;
+  return `${unit} <span class="small" title="ROMAD באחוזים (Kelly, מול שיא ההון)">${bdi('pct '+(c.romadPct>0?'+':'')+c.romadPct.toFixed(2))}</span>`;
 }
-const BADGE = {material:'<span class="badge b-mat">✓ Above the bar</span>', risk:'<span class="badge b-risk">◑ Risk control</span>',
-               below:'<span class="badge b-below">✕ Below baseline</span>', noise:'<span class="badge b-noise">· Noise</span>'};
+const BADGE = {material:'<span class="badge b-mat">✓ מעל הרף</span>', risk:'<span class="badge b-risk">◑ בקרת סיכון</span>',
+               below:'<span class="badge b-below">✕ מתחת לבסיס</span>', noise:'<span class="badge b-noise">· רעש</span>'};
 const COLOR = {material:'var(--green)', risk:'var(--amber)', below:'var(--red)', noise:'var(--grey)'};
 
 /* ---------- family ---------- */
@@ -428,12 +476,12 @@ window.addEventListener('message', e => {
         risk = CFG.filter(c=>c.b==='risk').length;
   const best = CFG.slice().sort((a,b)=>b.w-a.w)[0];
   const k = [
-    ['Rows scored', int(total), 'All sweep rows in the ledger'],
-    ['Sweeps run', int(SW.length), 'Split A, seed 42, 285-300w'],
-    ['Above the bar', int(mat), `${(100*mat/total).toFixed(1)}% of all rows`],
-    ['Best Net0/w', best ? money(best.w) : '—', best ? `${best.id} · ${shortSweep(best.si)}` : '—'],
-    ['Outcome', '49 promoted', '22 sweeps survived, 21 eliminated'],
-    ['Next step', 'Stage 4', 'Stage 3 finalist S2-02a #2/4']
+    ['שורות שנמדדו', int(total), 'כל שורות הסבבים בלוג'],
+    ['סבבים שהורצו', int(SW.length), 'Split A, זרע 42, 285–300 חלונות'],
+    ['מעל הרף', int(mat), `${(100*mat/total).toFixed(1)}% מכל השורות`],
+    ['Net0 הטוב לחלון', best ? money(best.w) : '—', best ? `${best.id} · ${shortSweep(best.si)}` : '—'],
+    ['תוצאה', '49 קודמו', '22 סבבים שרדו, 21 נפסלו'],
+    ['הצעד הבא', 'שלב 4', 'פיינליסט שלב 3: S2-02a #2/4']
   ];
   document.getElementById('kpis').innerHTML = k.map(([a,b,c])=>
     `<div class="kpi"><div class="k">${a}</div><div class="v">${b}</div><div class="s">${c}</div></div>`).join('');
@@ -448,9 +496,9 @@ window.addEventListener('message', e => {
     const st = a.strength === 'strong' ? ['strong','s-strong'] : a.strength === 'medium' ? ['medium','s-medium'] : ['weak','s-weak'];
     const small = a.mean_d < BAR;
     return `<div class="rec">
-      <div class="h"><span class="ax">${a.axis}</span><span class="badge b-noise ${st[1]}" style="border-color:currentColor">Strength: ${st[0]}</span></div>
+      <div class="h"><span class="ax">${a.axis}</span><span class="badge b-noise ${st[1]}" style="border-color:currentColor">חוזק: ${st[0]==='strong'?'חזק':st[0]==='medium'?'בינוני':'חלש'}</span></div>
       <div class="val">${a.value}</div>
-      <div class="why">Best value on this axis in <b>${a.wins}/${a.sweeps}</b> sweeps. Mean <b>${money(a.mean_d)}</b> per <bdi dir="ltr">w</bdi> over the baseline${small?' — <b>below the materiality bar</b>':''}.</div>
+      <div class="why">הערך הטוב בציר הזה ב־<b>${a.wins}/${a.sweeps}</b> סבבים. ממוצע <b>${money(a.mean_d)}</b> לחלון מעל הבסיס${small?' — <b>מתחת לרף המשמעותיות</b>':''}.</div>
     </div>`;
   }).join('');
   document.getElementById('recs').innerHTML = cards;
@@ -463,7 +511,7 @@ window.addEventListener('message', e => {
     .filter(([k,arr]) => arr.every(a => a.spread <= NOISE_BAR) && !arr.some(a => a.verdict==='MATERIAL' || a.verdict==='RISK/TAIL'))
     .sort((a,b)=>b[1].length-a[1].length)
     .map(([k,arr])=>`<span class="chip">${k} · ${arr.length}</span>`);
-  document.getElementById('noise').innerHTML = noise.length ? noise.join('') : '<span class="small">No flat axes found.</span>';
+  document.getElementById('noise').innerHTML = noise.length ? noise.join('') : '<span class="small">לא נמצאו צירים שטוחים.</span>';
 })();
 
 /* ---------- winners ---------- */
@@ -523,7 +571,7 @@ function drawBars(){
   const min = romad ? Math.min(0, ...data.map(d=>d.d)) : Math.min(-0.05, ...data.map(d=>d.d));
   const max = romad ? Math.max(1, ...data.map(d=>d.d)) : Math.max(0.1, ...data.map(d=>d.d));
   const x = v => padL + (v - min)/(max-min)*(W-padL-padR);
-  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="best delta per sweep">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="הדלתה הטובה בכל סבב">`;
   // grid
   (romad ? [0,2,4,6,8,10,12,14] : [ -0.05, 0, 0.03, 0.1, 0.2, 0.3, 0.4, 0.5 ]).filter(v=>v>=min&&v<=max).forEach(v=>{
     const X = x(v);
@@ -558,11 +606,11 @@ function drawBars(){
   document.querySelectorAll('#bars .hbar').forEach(g=>g.onclick=()=>openSweep(+g.dataset.si));
   const mat = SW.filter(s=>s.best_d>=BAR).length;
   document.getElementById('barcap').innerHTML = romad
-    ? `Median ROMAD per sweep (${barWin}w only). <b>${data.filter(d=>d.d>0).length}</b> sweeps positive, <b>${data.filter(d=>d.d<=0).length}</b> not.`
-    : `<b>${mat}</b> of <b>${SW.length}</b> sweeps clear the materiality bar in their best row.`;
+    ? `ROMAD חציוני לכל סבב (רק ${barWin} חלונות). <b>${data.filter(d=>d.d>0).length}</b> סבבים חיוביים, <b>${data.filter(d=>d.d<=0).length}</b> לא.`
+    : `<b>${mat}</b> מתוך <b>${SW.length}</b> סבבים עוברים את רף המשמעותיות בשורה הטובה שלהם.`;
   document.getElementById('s2lead').innerHTML =
-    `${mat} of ${SW.length} sweeps reach <bdi dir="ltr">Δ ≥ +$0.03/w</bdi> in their best row. ` +
-    `${SW.filter(s=>s.best_d<0).length} sweeps do not beat the baseline at all.`;
+    `${mat} מתוך ${SW.length} סבבים מגיעים ל־<bdi dir="ltr">Δ ≥ +$0.03/w</bdi> בשורה הטובה שלהם. ` +
+    `${SW.filter(s=>s.best_d<0).length} סבבים לא מנצחים את הבסיס בכלל.`;
 }
 
 /* ---------- distribution (box plot per sweep) ---------- */
@@ -596,7 +644,7 @@ function drawDist(){
   const H = padT + rows.length*rowH + 30;
   const Xraw = v => padL + (v-xmin)/(xmax-xmin)*(W-padL-padR);
   const X = v => Math.max(padL, Math.min(W-padR, Xraw(v)));
-  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Net0 per window distribution by sweep">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="פיזור Net0 לחלון לפי סבב">`;
   for(let i=0;i<=5;i++){
     const v = xmin + (xmax-xmin)*i/5, XT = X(v);
     svg += `<line x1="${XT.toFixed(1)}" x2="${XT.toFixed(1)}" y1="${padT-6}" y2="${H-24}" stroke="var(--line2)"/>`;
@@ -627,15 +675,15 @@ function drawDist(){
   svg += `</svg>`;
   document.getElementById('dist').innerHTML = svg;
   document.getElementById('distlegend').innerHTML =
-    `<span>Box = middle quartile (q1–q3)</span><span>Black line = median</span><span>Whiskers = min–max</span>`+
-    `<span><i style="background:var(--amber)"></i>Sweep baseline</span>`+
-    `<span><i style="background:var(--green);border-radius:1px"></i>+$0.03/w bar</span>`;
+    `<span>תיבה = הרביעון האמצעי (q1–q3)</span><span>קו שחור = חציון</span><span>השפמות = מינימום עד מקסימום</span>`+
+    `<span><i style="background:var(--amber)"></i>בסיס הסבב</span>`+
+    `<span><i style="background:var(--green);border-radius:1px"></i>רף +$0.03 לחלון</span>`;
   const abvBar = rows.filter(r=>r.med>=r.bar).length, abvBase = rows.filter(r=>(r.med-r.base)>1e-9).length;
   document.getElementById('distcap').innerHTML =
-    `The sweep median clears the bar in <b>${abvBar}</b> of <b>${rows.length}</b> sweeps, and beats the <bdi dir="ltr">baseline</bdi> in <b>${abvBase}</b>.`;
+    `החציון של הסבב עובר את הרף ב־<b>${abvBar}</b> מתוך <b>${rows.length}</b> סבבים, ומנצח את ה<b>בסיס</b> ב־<b>${abvBase}</b>.`;
   document.getElementById('distHint').innerHTML =
-    `In ${rows.length-abvBase} sweeps the median sits below the <bdi dir="ltr">baseline</bdi> — half the rows are worse than the default.` +
-    (clipped ? ` The axis shows the 5%–95% range. ${clipped} whiskers outside it carry an arrow.` : '');
+    `ב־${rows.length-abvBase} סבבים החציון נמוך מה<b>בסיס</b> — חצי מהשורות גרועות מברירת המחדל.` +
+    (clipped ? ` הציר מציג את הטווח 5%–95%. ${clipped} שפמות מחוצה לו נושאות חץ.` : '');
   document.querySelectorAll('#dist .drow').forEach(g=>g.onclick=()=>openSweep(+g.dataset.si));
 }
 
@@ -652,7 +700,7 @@ function drawScatter(){
   const gx=q(xs,.25), gy=q(ys,.75);
   let svg=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img">`;
   svg+=`<rect x="${X(xmin)}" y="${Y(ymax)}" width="${X(gx)-X(xmin)}" height="${Y(gy)-Y(ymax)}" fill="var(--green)" opacity=".06"/>`;
-  svg+=`<text x="${X(xmin)+8}" y="${Y(ymax)+14}" font-size="10.5" fill="var(--green)">Good region: high return, low risk</text>`;
+  svg+=`<text x="${X(xmin)+8}" y="${Y(ymax)+14}" font-size="10.5" fill="var(--green)">אזור טוב: תשואה גבוהה, סיכון נמוך</text>`;
   for(let i=0;i<=5;i++){
     const xv=xmin+(xmax-xmin)*i/5, yv=ymin+(ymax-ymin)*i/5;
     svg+=`<line x1="${X(xv)}" x2="${X(xv)}" y1="${padT}" y2="${H-padB}" stroke="var(--line2)"/>`;
@@ -666,7 +714,7 @@ function drawScatter(){
   if(scY==='w'){
     const med = q(SW.map(s=>s.base.w),.5);
     svg+=`<line x1="${padL}" x2="${W-padR}" y1="${Y(med)}" y2="${Y(med)}" stroke="var(--amber)" stroke-dasharray="5 3" stroke-width="1.2"/>`;
-    svg+=`<text x="${W-padR-2}" y="${Y(med)-5}" text-anchor="end" font-size="10" fill="var(--amber)">Median baseline · ${med.toFixed(3)}</text>`;
+    svg+=`<text x="${W-padR-2}" y="${Y(med)-5}" text-anchor="end" font-size="10" fill="var(--amber)">בסיס חציוני · ${med.toFixed(3)}</text>`;
   }
   const pts = CFG.filter(c=>!onlyMat||c.b==='material');
   pts.sort((a,b)=> (a.b==='material'?1:0)-(b.b==='material'?1:0));
@@ -679,8 +727,8 @@ function drawScatter(){
   document.getElementById('sclegend').innerHTML =
     Object.entries(FAMC).map(([k,v])=>`<span><i style="background:${v}"></i>${k}</span>`).join('') +
     `<span style="opacity:.6">|</span>` +
-    ['material','risk','below','noise'].map(b=>`<span><i style="background:transparent;border:1.6px solid ${COLOR[b]};width:8px;height:8px"></i>${b==='material'?'Above the bar':b==='risk'?'Risk control':b==='below'?'Below baseline':'Noise'}</span>`).join('') +
-    `<span style="opacity:.6">|</span><span>Fill = sweep family, ring = status</span>`;
+    ['material','risk','below','noise'].map(b=>`<span><i style="background:transparent;border:1.6px solid ${COLOR[b]};width:8px;height:8px"></i>${b==='material'?'מעל הרף':b==='risk'?'בקרת סיכון':b==='below'?'מתחת לבסיס':'רעש'}</span>`).join('') +
+    `<span style="opacity:.6">|</span><span>מילוי = משפחת הסבב, טבעת = מצב</span>`;
   const tip=document.getElementById('tip');
   document.querySelectorAll('#scatter .pt').forEach(el=>{
     el.addEventListener('mouseenter',e=>{
@@ -699,10 +747,10 @@ function drawScatter(){
   const topTail = medT(sortedW.slice(0,cut).map(c=>c.tail));
   const botTail = medT(sortedW.slice(-cut).map(c=>c.tail));
   document.getElementById('sccap').innerHTML =
-    `Top return quartile (${cut} rows) has a median <bdi dir="ltr">tail ${topTail}%</bdi>. The bottom quartile has <bdi dir="ltr">${botTail}%</bdi>. Return does not cost a higher tail.`;
+    `לרביעון התשואה העליון (${cut} שורות) יש חציון <bdi dir="ltr">זנב ${topTail}%</bdi>. לרביעון התחתון <bdi dir="ltr">${botTail}%</bdi>. התשואה לא באה במחיר זנב גבוה יותר.`;
   document.getElementById('s3lead').innerHTML =
-    `All ${CFG.length} rows. ${above} clear <bdi dir="ltr">+$0.03/w</bdi> over the baseline. ` +
-    `Most points with a <bdi dir="ltr">tail</bdi> above <bdi dir="ltr">70%</bdi> come from a large <bdi dir="ltr">bankroll</bdi> or a high <bdi dir="ltr">base size</bdi>: leverage, not edge.`;
+    `כל ${CFG.length} השורות. ${above} עוברות <bdi dir="ltr">+$0.03/w</bdi> מעל הבסיס. ` +
+    `רוב הנקודות עם <bdi dir="ltr">זנב</bdi> מעל <bdi dir="ltr">70%</bdi> מגיעות מהון גדול או מגודל בסיס גבוה: מינוף, לא יתרון.`;
 }
 
 /* ---------- axis explorer ---------- */
@@ -712,7 +760,7 @@ function drawAxisSel(){
   const sel=document.getElementById('axisSel');
   const counts={}; AX.forEach(a=>counts[a.axis]=(counts[a.axis]||0)+1);
   sel.innerHTML = AXNAMES.sort((a,b)=>counts[b]-counts[a]).map(n=>
-    `<option value="${n}">${n} · ${counts[n]} sweeps</option>`).join('');
+    `<option value="${n}">${n} · ${counts[n]} סבבים</option>`).join('');
   sel.onchange=()=>drawAxes();
   drawAxes();
 }
@@ -721,7 +769,7 @@ function drawAxes(){
   const allItems=AX.filter(a=>a.axis===name).sort((a,b)=>Math.abs(b.bestD)-Math.abs(a.bestD));
   const shown = axisExpanded[name] ? allItems : allItems.slice(0,6);
   const box=document.getElementById('axisCharts');
-  if(!allItems.length){box.innerHTML='<p class="small">No data.</p>';return;}
+  if(!allItems.length){box.innerHTML='<p class="small">אין נתונים.</p>';return;}
   const more = allItems.length > shown.length;
   box.innerHTML = shown.map(a=>{
     const s=SW[a.si], base=s.base.w;
@@ -737,7 +785,7 @@ function drawAxes(){
     // materiality band
     svg+=`<rect x="${padL}" y="${Y(base+BAR)}" width="${Wd-padL-padR}" height="${Math.max(1,Y(base)-Y(base+BAR))}" fill="var(--green)" opacity=".08"/>`;
     svg+=`<line x1="${padL}" x2="${Wd-padR}" y1="${Y(base)}" y2="${Y(base)}" stroke="var(--amber)" stroke-dasharray="4 3" stroke-width="1.2"/>`;
-    svg+=`<text x="${padL+3}" y="${Y(base)-4}" font-size="9.5" fill="var(--amber)">Baseline ${base.toFixed(3)}</text>`;
+    svg+=`<text x="${padL+3}" y="${Y(base)-4}" font-size="9.5" fill="var(--amber)">בסיס ${base.toFixed(3)}</text>`;
     svg+=`<text x="${Wd-padR}" y="${Y(base+BAR)-3}" text-anchor="end" font-size="9.5" fill="var(--green)">+$0.03</text>`;
     // zero
     if(lo<0){ svg+=`<line x1="${padL}" x2="${Wd-padR}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink)" opacity=".25" stroke-width="1"/>`; }
@@ -754,12 +802,12 @@ function drawAxes(){
     svg+=`</svg>`;
     const stat = a.verdict==='MATERIAL'?'material':a.verdict==='RISK/TAIL'?'risk':a.verdict==='BELOW'?'below':'noise';
     const concl = a.verdict==='MATERIAL'
-      ? `Value <bdi dir="ltr">${a.best}</bdi> adds ${money(a.bestD)}/w over the sweep baseline.`
+      ? `הערך <bdi dir="ltr">${a.best}</bdi> מוסיף ${money(a.bestD)} לחלון מעל הבסיס של הסבב.`
       : a.verdict==='BELOW'
-      ? `No value reaches the baseline. Best: <bdi dir="ltr">${a.best}</bdi> at ${money(a.bestD)}/w.`
+      ? `אף ערך לא מגיע לבסיס. הטוב ביותר: <bdi dir="ltr">${a.best}</bdi> עם ${money(a.bestD)} לחלון.`
       : a.verdict==='RISK/TAIL'
-      ? `<bdi dir="ltr">${a.best}</bdi> cuts Drag/Tail by more than <bdi dir="ltr">5pp</bdi> with no loss in Net0.`
-      : `Largest gap between values: <bdi dir="ltr">$${Math.abs(a.spread).toFixed(3)}/w</bdi>. Inside the noise.`;
+      ? `<bdi dir="ltr">${a.best}</bdi> מוריד את Drag/Tail ביותר מ־<bdi dir="ltr">5pp</bdi> בלי הפסד ב־Net0.`
+      : `הפער הגדול בין הערכים: <bdi dir="ltr">$${Math.abs(a.spread).toFixed(3)} לחלון</bdi>. בתוך הרעש.`;
     return `<div class="axis-item">
       <div class="axis-head">
         <span class="sid">${shortSweep(a.si)}</span>
@@ -767,11 +815,11 @@ function drawAxes(){
         <span class="concl">${concl}</span>
       </div>
       <div class="chartbox">${svg}</div>
-      <div class="small">Sweep <span class="mono">${IDS[a.si]}</span> · ${a.curve.length} values · axis <span class="mono">${name}</span>${a.sizing?' · <b>position-size axis: the delta comes from leverage, not edge</b>':''}</div>
+      <div class="small">סבב <span class="mono">${IDS[a.si]}</span> · ${a.curve.length} ערכים · ציר <span class="mono">${name}</span>${a.sizing?' · <b>ציר גודל פוזיציה: הדלתא מגיעה ממינוף, לא מיתרון</b>':''}</div>
     </div>`;
-  }).join('') + (more ? `<div style="margin-top:12px"><button class="segbtn" id="showAll" style="border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 12px;font:inherit;font-size:12.5px;cursor:pointer">Show all ${allItems.length} sweeps</button></div>` : '');
+  }).join('') + (more ? `<div style="margin-top:12px"><button class="segbtn" id="showAll" style="border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 12px;font:inherit;font-size:12.5px;cursor:pointer">להציג את כל ${allItems.length} הסבבים</button></div>` : '');
   const ba = allItems.reduce((a,b)=>Math.abs(b.bestD)>Math.abs(a.bestD)?b:a);
-  document.getElementById('axisHint').innerHTML = `${allItems.length} sweeps tested <span class="mono">${name}</span>. Largest effect: <span class="mono">${IDS[ba.si]}</span>.`;
+  document.getElementById('axisHint').innerHTML = `${allItems.length} סבבים נבדקו על <span class="mono">${name}</span>. האפקט הגדול ביותר: <span class="mono">${IDS[ba.si]}</span>.`;
   const sa=document.getElementById('showAll');
   if(sa) sa.onclick=()=>{axisExpanded[name]=true;drawAxes();};
 }
@@ -841,16 +889,16 @@ function drawHeat(){
   svg+=`</svg>`;
   document.getElementById('heat').innerHTML=`<div class="chartbox">${svg}</div>
     <div class="legend">
-      <span>${BADGE.material} best cell</span>
-      <span>${bdi(`${SW[i].base.drag}% / ${SW[i].base.tail}%`)} = Baseline</span>
-      <span>G6 of the best cell: <b>${g6==null?'n/a':bdi(g6+'%')}</b></span>
-      <span>${stable?'<span class="badge b-mat">✓ Stable</span>':'<span class="badge b-risk">◑ Unstable</span>'}</span>
+      <span>${BADGE.material} התא הטוב</span>
+      <span>${bdi(`${SW[i].base.drag}% / ${SW[i].base.tail}%`)} = בסיס</span>
+      <span><bdi dir="ltr">G6</bdi> של התא הטוב: <b>${g6==null?'n/a':bdi(g6+'%')}</b></span>
+      <span>${stable?'<span class="badge b-mat">✓ יציב</span>':'<span class="badge b-risk">◑ לא יציב</span>'}</span>
     </div>`;
   document.getElementById('heatcap').innerHTML =
-    `Best cell is <bdi dir="ltr">${A.col}=${br}</bdi> × <bdi dir="ltr">${B.col}=${bc}</bdi> at <bdi dir="ltr">$${bestV.toFixed(3)}/w</bdi>${stable?', and it holds with its neighbours':', but it is isolated'}.`;
+    `התא הטוב הוא <bdi dir="ltr">${A.col}=${br}</bdi> × <bdi dir="ltr">${B.col}=${bc}</bdi> עם <bdi dir="ltr">$${bestV.toFixed(3)}/w</bdi>${stable?', והוא מחזיק עם השכנים שלו':', אבל הוא מבודד'}.`;
   document.getElementById('heatHint').innerHTML=
-    `Best cell: <span class="mono">${A.col}=${br}</span> × <span class="mono">${B.col}=${bc}</span> at ${money(bestV)}/w. ` +
-    (stable?'High G6: the peak holds with its neighbours.':'Low G6: the peak is isolated.');
+    `התא הטוב: <span class="mono">${A.col}=${br}</span> × <span class="mono">${B.col}=${bc}</span> עם ${money(bestV)} לחלון. ` +
+    (stable?'G6 גבוה: הפסגה מחזיקה עם השכנים שלה.':'G6 נמוך: הפסגה מבודדת.');
 }
 
 /* ---------- table ---------- */
@@ -884,7 +932,7 @@ function drawTable(){
   document.querySelectorAll('#tbl thead th').forEach(th=>{
     th.setAttribute('aria-sort', th.dataset.k===sortK ? (sortDir===-1?'descending':'ascending') : 'none');
   });
-  document.getElementById('winHint').textContent = sortK==='romad' ? `Sorting by ROMAD filters to equal window counts (${fw||'300'}w)` : '';
+  document.getElementById('winHint').textContent = sortK==='romad' ? `מיון לפי ROMAD מסנן למספר חלונות שווה (${fw||'300'} חלונות)` : '';
   document.querySelector('#tbl tbody').innerHTML=filtered.map(c=>`
     <tr data-si="${c.si}" data-id="${c.id}">
       <td class="mono">${shortSweep(c.si)}${SW[c.si].W!==300?` <span class="small">${SW[c.si].W}w</span>`:''}</td>
@@ -902,7 +950,7 @@ function drawTable(){
       <td class="mono">${c.nbr==null?'—':bdi(c.nbr+'%')}</td>
       <td>${BADGE[c.b]}</td>
     </tr>`).join('');
-  document.getElementById('rowcount').textContent=`${filtered.length} / ${CFG.length} rows`;
+  document.getElementById('rowcount').textContent=`${filtered.length} מתוך ${CFG.length} שורות`;
   document.querySelectorAll('#tbl tbody .rowbtn').forEach(btn=>btn.onclick=()=>openCfg(+btn.dataset.si,btn.dataset.id,btn));
   document.querySelectorAll('#tbl tbody tr').forEach(tr=>tr.onclick=e=>{
     if(e.target.closest('button')) return;
@@ -911,7 +959,7 @@ function drawTable(){
 }
 function initTable(){
   const sel=document.getElementById('fSweep'), fw=document.getElementById('fWin');
-  sel.innerHTML='<option value="">All sweeps</option>'+IDS.map((id,i)=>`<option value="${i}">${id}</option>`).join('');
+  sel.innerHTML='<option value="">כל הסבבים</option>'+IDS.map((id,i)=>`<option value="${i}">${id}</option>`).join('');
   ['q','fSweep','fBucket','fTail'].forEach(id=>document.getElementById(id).addEventListener('input',drawTable));
   fw.addEventListener('input', ()=>{
     if(!fw.value && sortK==='romad'){ sortK='d'; sortDir=-1; }
@@ -955,49 +1003,49 @@ function openCfg(si,id,opener){
   const s=SW[si];
   const params=Object.entries(c.p).sort((a,b)=>a[0].localeCompare(b[0]));
   sheet.innerHTML=`
-   <button type="button" class="close">✕ Close</button>
+   <button type="button" class="close">✕ סגירה</button>
    <h3 id="modalTitle"><span class="mono">${c.id}</span> · <span class="mono">${IDS[si]}</span></h3>
-   <div class="small">Rank ${c.rank}/${s.n} in the sweep · ${BADGE[c.b]}</div>
+   <div class="small">מקום ${c.rank} מתוך ${s.n} בסבב · ${BADGE[c.b]}</div>
    <div class="kv">
      <div><div class="k">Net0</div><div class="v">${usd(c.net0)}</div></div>
-     <div><div class="k">Net0/w</div><div class="v">${money(c.w)}</div></div>
-     <div><div class="k">Δ/w vs baseline</div><div class="v" style="color:${c.d>=BAR?'var(--green)':c.d<0?'var(--red)':'var(--muted)'}">${money(c.d)}</div></div>
+     <div><div class="k">Net0 לחלון</div><div class="v">${money(c.w)}</div></div>
+     <div><div class="k">Δ לחלון מול הבסיס</div><div class="v" style="color:${c.d>=BAR?'var(--green)':c.d<0?'var(--red)':'var(--muted)'}">${money(c.d)}</div></div>
      <div><div class="k">ROI</div><div class="v">${pct(c.roi,2)}</div></div>
-     <div><div class="k">ROI vs baseline</div><div class="v" style="color:${c.droi>=0?'var(--green)':'var(--red)'}">${ppGap(c.droi)}</div></div>
+     <div><div class="k">ROI מול הבסיס</div><div class="v" style="color:${c.droi>=0?'var(--green)':'var(--red)'}">${ppGap(c.droi)}</div></div>
      <div><div class="k">MaxDD</div><div class="v">${usd(c.dd)}${c.ddp==null?'':` · ${bdi(c.ddp.toFixed(2)+'%')}`}</div></div>
-     <div><div class="k">ROMAD (units)</div><div class="v" style="color:${romadColor(c.romad)}">${romadTxt(c.romad)}</div></div>
+     <div><div class="k">ROMAD (יחידות)</div><div class="v" style="color:${romadColor(c.romad)}">${romadTxt(c.romad)}</div></div>
      <div><div class="k">ROMAD (%)</div><div class="v" style="color:${romadColor(c.romadPct)}">${c.romadPct==null?'—':romadTxt(c.romadPct)}</div></div>
      <div><div class="k">Drag / Tail</div><div class="v">${bdi(c.drag+'% / '+c.tail+'%')}</div></div>
-     <div><div class="k">G6 neighbours</div><div class="v">${c.nbr==null?'n/a':bdi(c.nbr+'%')}</div></div>
+     <div><div class="k">שכני G6</div><div class="v">${c.nbr==null?'n/a':bdi(c.nbr+'%')}</div></div>
      <div><div class="k">Deployed</div><div class="v">${usd(c.dep,0)}</div></div>
-     <div><div class="k">Baseline ROI</div><div class="v">${pct(s.base.roi,2)}</div></div>
-     <div><div class="k">End Equity</div><div class="v">${c.eq==null?'n/a':usd(c.eq,0)}</div></div>
+     <div><div class="k">ROI של הבסיס</div><div class="v">${pct(s.base.roi,2)}</div></div>
+     <div><div class="k">הון בסוף</div><div class="v">${c.eq==null?'n/a':usd(c.eq,0)}</div></div>
    </div>
-   <div class="small">Sweep baseline: ${money(s.base.w)}/w · ROI ${bdi(s.base.roi+'%')} · Drag/Tail ${bdi(s.base.drag+'% / '+s.base.tail+'%')} · window ${bdi(s.W+'w')}</div>
+   <div class="small">בסיס הסבב: ${money(s.base.w)} לחלון · ROI ${bdi(s.base.roi+'%')} · Drag/Tail ${bdi(s.base.drag+'% / '+s.base.tail+'%')} · חלון ${bdi(s.W+' חלונות')}</div>
    <div class="paramgrid">${params.map(([k,v])=>`<span><b>${k}</b> ${v}</span>`).join('')}</div>
-   <p class="small" style="margin-top:10px">Every parameter recorded for this row in the ledger. ${s.notes?`Sweep note: ${s.notes}`:''}</p>`;
+   <p class="small" style="margin-top:10px">כל פרמטר שנרשם לשורה הזו בלוג. ${s.notes?`הערת סבב: ${s.notes}`:''}</p>`;
   showModal(opener);
 }
 function openSweep(i,opener){
   const s=SW[i], cf=cfgOf(i).slice().sort((a,b)=>b.d-a.d);
   sheet.innerHTML=`
-   <button type="button" class="close">✕ Close</button>
+   <button type="button" class="close">✕ סגירה</button>
    <h3 id="modalTitle"><span class="mono">${IDS[i]}</span></h3>
    <div class="small">${s.notes||''}</div>
    <div class="kv">
-     <div><div class="k">Rows</div><div class="v">${s.n}</div></div>
-     <div><div class="k">Baseline Net0/w</div><div class="v">${money(s.base.w)}</div></div>
-     <div><div class="k">Best Δ/w</div><div class="v" style="color:var(--green)">${money(s.best_d)}</div></div>
-     <div><div class="k">Above the bar</div><div class="v">${s.mat} / ${s.n}</div></div>
-     <div><div class="k">Above baseline</div><div class="v">${s.beat} / ${s.n}</div></div>
-     <div><div class="k">Median Δ/w</div><div class="v">${money(s.dist.med)}</div></div>
-     <div><div class="k">Lower / upper quartile</div><div class="v">${money(s.dist.q1)} / ${money(s.dist.q3)}</div></div>
-     <div><div class="k">Δ/w range</div><div class="v">${money(s.dist.min)} … ${money(s.dist.max)}</div></div>
+     <div><div class="k">שורות</div><div class="v">${s.n}</div></div>
+     <div><div class="k">Net0 לחלון בבסיס</div><div class="v">${money(s.base.w)}</div></div>
+     <div><div class="k">Δ הטוב לחלון</div><div class="v" style="color:var(--green)">${money(s.best_d)}</div></div>
+     <div><div class="k">מעל הרף</div><div class="v">${s.mat} / ${s.n}</div></div>
+     <div><div class="k">מעל הבסיס</div><div class="v">${s.beat} / ${s.n}</div></div>
+     <div><div class="k">Δ חציוני לחלון</div><div class="v">${money(s.dist.med)}</div></div>
+     <div><div class="k">רביעון תחתון / עליון</div><div class="v">${money(s.dist.q1)} / ${money(s.dist.q3)}</div></div>
+     <div><div class="k">טווח Δ לחלון</div><div class="v">${money(s.dist.min)} … ${money(s.dist.max)}</div></div>
      <div><div class="k">VMax / BaseSize</div><div class="v">${bdi('$'+s.vmax+' / '+s.base_size)}</div></div>
      <div><div class="k">MaxPair</div><div class="v">${bdi(s.maxpair)}</div></div>
    </div>
    <div class="tscroll" style="max-height:340px">
-    <table><thead><tr><th>#</th><th>Config</th><th>Net0/w</th><th>Δ/w</th><th>ROI</th><th>MaxDD</th><th>ROMAD</th><th>Drag/Tail</th><th>Status</th></tr></thead>
+    <table><thead><tr><th>#</th><th>הגדרה</th><th>Net0 לחלון</th><th>Δ לחלון</th><th>ROI</th><th>MaxDD</th><th>ROMAD</th><th>Drag / Tail</th><th>מצב</th></tr></thead>
     <tbody>${cf.map(c=>`<tr data-id="${c.id}"><td class="mono">${c.rank}</td><td class="mono"><button type="button" class="rowbtn" data-id="${c.id}">${c.id}</button></td>
       <td class="mono">${money(c.w)}</td><td class="mono">${money(c.d)}</td><td class="mono">${pct(c.roi,2)}</td>
       <td class="mono">${usd(c.dd)}</td><td class="mono">${romadCell(c)}</td>
@@ -1017,27 +1065,27 @@ function drawSuspects(){
         rich=F.rich_drag||[], ld=F.ledger_axis_diff||[], single=F.single_value||[],
         trunc=F.truncated||[];
   const cards=[];
-  cards.push(`<details open><summary><span>Same Net0, Drag and Tail (MaxDD% may differ)</span><span class="badge b-noise">${ident.length} groups</span></summary>
-    <div class="body">${ident.slice(0,8).map(g=>`<div>· <span class="mono">${g.sweep.replace(/^S1-\d+-/,'')}</span> — ${g.ids.length} rows with Net0 ${usd(g.net0)} and Drag/Tail ${g.drag}/${g.tail}%.${g.varied&&g.varied.length?` Still varied here: <span class="mono">${g.varied.join(', ')}</span>`:''}</div>`).join('')}
-    ${ident.length>8?`<div class="small" style="margin-top:6px">and ${ident.length-8} more groups.</div>`:''}</div></details>`);
-  cards.push(`<details><summary><span>Completely flat axes</span><span class="badge b-noise">${flat.length}</span></summary>
-    <div class="body">${flat.map(f=>`<div>· <span class="mono">${f.axis}</span> in <span class="mono">${f.sweep}</span>: every value (${f.values.join(', ')}) gives the same result.</div>`).join('')||'<div>None.</div>'}</div></details>`);
-  cards.push(`<details><summary><span>Interior peaks — possible noise</span><span class="badge b-risk">${inter.length}</span></summary>
-    <div class="body">${inter.sort((a,b)=>b.d-a.d).slice(0,8).map(x=>`<div>· <span class="mono">${x.axis}=${x.value}</span> in <span class="mono">${x.sweep.replace(/^S1-\d+-/,'')}</span> — ${money(x.m)}/w, ${x.d>=0?'above':'below'} baseline by ${money(x.d)}/w. Both neighbours are lower.</div>`).join('')}
-    <div class="small" style="margin-top:6px">A peak in the middle rather than at an edge tends to flip on holdout.</div></div></details>`);
-  cards.push(`<details><summary><span>Contradictions between sweeps</span><span class="badge b-risk">${contr.length}</span></summary>
-    <div class="body">${contr.slice(0,6).map(c=>`<div>· <span class="mono">${c.axis}=${c.value}</span> helped in ${c.helps.map(h=>h.sweep.replace(/^S1-\d+-/,'')).join(', ')} and hurt in ${c.hurts.map(h=>h.sweep.replace(/^S1-\d+-/,'')).join(', ')}.</div>`).join('')}
-    <div class="small" style="margin-top:6px">Same name, different setting. Do not copy a value from one sweep to another without a new check.</div></div></details>`);
-  cards.push(`<details><summary><span>High return with a high Drag/Tail</span><span class="badge b-risk">${F.rich_total||rich.length}</span></summary>
-    <div class="body">${rich.sort((a,b)=>b.d-a.d).slice(0,6).map(x=>`<div>· <span class="mono">${x.id}</span> in <span class="mono">${x.sweep.replace(/^S1-\d+-/,'')}</span> — ${money(x.d)}/w but tail ${x.tail}% against ${x.base_tail}% at baseline.</div>`).join('')}
-    <div class="small" style="margin-top:6px">The profit is real, but it is bought with a bigger tail.</div></div></details>`);
-  cards.push(`<details><summary><span>Ledger calls that miss the bar</span><span class="badge b-risk">${ld.length}</span></summary>
-    <div class="body">${ld.slice(0,8).map(x=>`<div>· <span class="mono">${x.axis}</span> in <span class="mono">${x.sweep.replace(/^S1-\d+-/,'')}</span>: ledger reads <span class="mono">${x.ledger}</span>, measured against baseline ${money(x.best_delta)}/w.</div>`).join('')}
-    <div class="small" style="margin-top:6px">Cause: the ledger compares the best value with the axis default. When that default is not DEFAULTS, the verdict inflates.</div></div></details>`);
-  if(single.length) cards.push(`<details><summary><span>Axis with one value marked MATERIAL</span><span class="badge b-risk">${single.length}</span></summary>
-    <div class="body">${single.map(x=>`<div>· <span class="mono">${x.axis}=${x.value}</span> in <span class="mono">${x.sweep}</span>. An axis with one value cannot show an effect.</div>`).join('')}</div></details>`);
-  cards.push(`<details><summary><span>Missing or truncated records</span><span class="badge b-noise">${trunc.length}</span></summary>
-    <div class="body">${trunc.map(x=>`<div>· <span class="mono">${x.sweep}</span>: ${x.top?`only ${x.top} rows in the top table`:`${x.all} rows against ${x.declared} declared`}</div>`).join('')||'<div>None.</div>'}</div></details>`);
+  cards.push(`<details open><summary><span>אותו Net0, Drag ו־Tail (MaxDD% יכול להיות שונה)</span><span class="badge b-noise">${ident.length} קבוצות</span></summary>
+    <div class="body">${ident.slice(0,8).map(g=>`<div>· <span class="mono">${g.sweep.replace(/^S1-\d+-/,'')}</span> — ${g.ids.length} שורות עם Net0 ${usd(g.net0)} ו־Drag/Tail ${g.drag}/${g.tail}%.${g.varied&&g.varied.length?` בכל זאת השתנו כאן: <span class="mono">${g.varied.join(', ')}</span>`:''}</div>`).join('')}
+    ${ident.length>8?`<div class="small" style="margin-top:6px">ועוד ${ident.length-8} קבוצות.</div>`:''}</div></details>`);
+  cards.push(`<details><summary><span>צירים שטוחים לחלוטין</span><span class="badge b-noise">${flat.length}</span></summary>
+    <div class="body">${flat.map(f=>`<div>· <span class="mono">${f.axis}</span> ב־<span class="mono">${f.sweep}</span>: כל ערך (${f.values.join(', ')}) נותן אותה תוצאה.</div>`).join('')||'<div>אין.</div>'}</div></details>`);
+  cards.push(`<details><summary><span>פסגות באמצע הציר — אולי רעש</span><span class="badge b-risk">${inter.length}</span></summary>
+    <div class="body">${inter.sort((a,b)=>b.d-a.d).slice(0,8).map(x=>`<div>· <span class="mono">${x.axis}=${x.value}</span> ב־<span class="mono">${x.sweep.replace(/^S1-\d+-/,'')}</span> — ${money(x.m)} לחלון, ${x.d>=0?'מעל':'מתחת ל'}בסיס ב־${money(x.d)} לחלון. שני השכנים נמוכים יותר.</div>`).join('')}
+    <div class="small" style="margin-top:6px">פסגה באמצע ולא בקצה נוטה להתהפך במדגם נשמר.</div></div></details>`);
+  cards.push(`<details><summary><span>סתירות בין סבבים</span><span class="badge b-risk">${contr.length}</span></summary>
+    <div class="body">${contr.slice(0,6).map(c=>`<div>· <span class="mono">${c.axis}=${c.value}</span> עזר ב־${c.helps.map(h=>h.sweep.replace(/^S1-\d+-/,'')).join(', ')} והזיק ב־${c.hurts.map(h=>h.sweep.replace(/^S1-\d+-/,'')).join(', ')}.</div>`).join('')}
+    <div class="small" style="margin-top:6px">אותו שם, הגדרה אחרת. לא להעתיק ערך מסבב אחד לאחר בלי בדיקה חדשה.</div></div></details>`);
+  cards.push(`<details><summary><span>תשואה גבוהה עם Drag/Tail גבוה</span><span class="badge b-risk">${F.rich_total||rich.length}</span></summary>
+    <div class="body">${rich.sort((a,b)=>b.d-a.d).slice(0,6).map(x=>`<div>· <span class="mono">${x.id}</span> ב־<span class="mono">${x.sweep.replace(/^S1-\d+-/,'')}</span> — ${money(x.d)} לחלון אבל זנב ${x.tail}% מול ${x.base_tail}% בבסיס.</div>`).join('')}
+    <div class="small" style="margin-top:6px">הרווח אמיתי, אבל הוא נקנה בזנב גדול יותר.</div></div></details>`);
+  cards.push(`<details><summary><span>הכרזות לוג שמפספסות את הרף</span><span class="badge b-risk">${ld.length}</span></summary>
+    <div class="body">${ld.slice(0,8).map(x=>`<div>· <span class="mono">${x.axis}</span> ב־<span class="mono">${x.sweep.replace(/^S1-\d+-/,'')}</span>: הלוג קורא <span class="mono">${x.ledger}</span>, והמדידה מול הבסיס היא ${money(x.best_delta)} לחלון.</div>`).join('')}
+    <div class="small" style="margin-top:6px">הסיבה: הלוג משווה את הערך הטוב לברירת המחדל של הציר. כשהברירת מחדל היא לא DEFAULTS, פסק הדין מתנפח.</div></div></details>`);
+  if(single.length) cards.push(`<details><summary><span>ציר עם ערך אחד שסומן MATERIAL</span><span class="badge b-risk">${single.length}</span></summary>
+    <div class="body">${single.map(x=>`<div>· <span class="mono">${x.axis}=${x.value}</span> ב־<span class="mono">${x.sweep}</span>. ציר עם ערך אחד לא יכול להראות אפקט.</div>`).join('')}</div></details>`);
+  cards.push(`<details><summary><span>רשומות חסרות או קטומות</span><span class="badge b-noise">${trunc.length}</span></summary>
+    <div class="body">${trunc.map(x=>`<div>· <span class="mono">${x.sweep}</span>: ${x.top?`רק ${x.top} שורות בטבלה העליונה`:`${x.all} שורות מול ${x.declared} שהוצהרו`}</div>`).join('')||'<div>אין.</div>'}</div></details>`);
   document.getElementById('suspects').innerHTML=cards.join('');
 }
 

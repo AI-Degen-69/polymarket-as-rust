@@ -22,30 +22,31 @@ PLAN = ROOT / "tournament/stage-3/PLAN.md"
 POOL = ROOT / "tournament/stage-3/inputs/pristine-903w.txt"
 MANIFEST = ROOT / "data/pristine/manifest.json"
 BIN = ROOT / "target/release/poly-as.exe"
+CSS = ROOT / "tournament/dashboard.css"
 
 # Block id, short name, track class. "mixed" holds Kelly rows and flat $50 rows.
 BLOCKS = [
-    ("S2-01a-anchor-and-kelly-prob", "Anchor + Kelly entry prob", "mixed"),
-    ("S2-01b-kelly-ep07-toxic-plateau", "Kelly EP 0.7 toxic plateau", "B"),
-    ("S2-02a-kelly-ep07-cap100", "Kelly EP 0.7 cap $100", "B"),
-    ("S2-02b-kelly-scale-grid", "Kelly scale grid", "B"),
-    ("S2-04a-small-safe-canary", "Canary VMax $25", "A"),
-    ("S2-04d-leg1-const-notional", "Leg-1 constant notional", "diag"),
-    ("S2-05d-maxpair-970k", "Max pair $0.97", "reserve"),
+    ("S2-01a-anchor-and-kelly-prob", "עוגן + הסתברות כניסה של Kelly", "mixed"),
+    ("S2-01b-kelly-ep07-toxic-plateau", "Kelly EP 0.7, מישור ספרדים רעילים", "B"),
+    ("S2-02a-kelly-ep07-cap100", "Kelly EP 0.7, תקרה $100", "B"),
+    ("S2-02b-kelly-scale-grid", "רשת גדלים של Kelly", "B"),
+    ("S2-04a-small-safe-canary", "קנרית VMax $25", "A"),
+    ("S2-04d-leg1-const-notional", "רגל 1 בגודל קבוע", "diag"),
+    ("S2-05d-maxpair-970k", "זוג מקסימלי $0.97", "reserve"),
 ]
 
 # The ten named rows from PLAN.md section 2. Values are Stage 2 readings.
 ROSTER = {
-    ("S2-01a-anchor-and-kelly-prob", "#4/4"): dict(group="G1", metric="Gate qualifier", net=33.03, verdict="APPROVED"),
-    ("S2-01b-kelly-ep07-toxic-plateau", "#3/5"): dict(group="G1", metric="Gate qualifier", net=69.49, verdict="APPROVED"),
-    ("S2-02a-kelly-ep07-cap100", "#2/4"): dict(group="G1", metric="Gate qualifier", net=103.41, verdict="APPROVED"),
-    ("S2-02a-kelly-ep07-cap100", "#3/4"): dict(group="G1", metric="Gate qualifier", net=70.95, verdict="APPROVED"),
-    ("S2-02a-kelly-ep07-cap100", "#4/4"): dict(group="G1", metric="Gate qualifier", net=51.58, verdict="APPROVED"),
+    ("S2-01a-anchor-and-kelly-prob", "#4/4"): dict(group="G1", metric="עבר שערים", net=33.03, verdict="APPROVED"),
+    ("S2-01b-kelly-ep07-toxic-plateau", "#3/5"): dict(group="G1", metric="עבר שערים", net=69.49, verdict="APPROVED"),
+    ("S2-02a-kelly-ep07-cap100", "#2/4"): dict(group="G1", metric="עבר שערים", net=103.41, verdict="APPROVED"),
+    ("S2-02a-kelly-ep07-cap100", "#3/4"): dict(group="G1", metric="עבר שערים", net=70.95, verdict="APPROVED"),
+    ("S2-02a-kelly-ep07-cap100", "#4/4"): dict(group="G1", metric="עבר שערים", net=51.58, verdict="APPROVED"),
     ("S2-01b-kelly-ep07-toxic-plateau", "#2/5"): dict(group="G2", metric="Net 0% + ROI", net=291.62, verdict="FAIL(G3)"),
     ("S2-04d-leg1-const-notional", "#4/4"): dict(group="G2", metric="Net 3%", net=288.67, verdict="FAIL(G2)"),
-    ("S2-05d-maxpair-970k", "#1/1"): dict(group="G2", metric="Retention", net=42.04, verdict="FAIL(G4)"),
-    ("S2-02b-kelly-scale-grid", "#1/6"): dict(group="G2", metric="Retain R", net=6.40, verdict="FAIL(G3)"),
-    ("S2-04a-small-safe-canary", "#1/2"): dict(group="G2", metric="Tail gate", net=55.68, verdict="FAIL(G3)"),
+    ("S2-05d-maxpair-970k", "#1/1"): dict(group="G2", metric="שימור", net=42.04, verdict="FAIL(G4)"),
+    ("S2-02b-kelly-scale-grid", "#1/6"): dict(group="G2", metric="שימור R", net=6.40, verdict="FAIL(G3)"),
+    ("S2-04a-small-safe-canary", "#1/2"): dict(group="G2", metric="שער הזנב", net=55.68, verdict="FAIL(G3)"),
 }
 
 SHOW = [("Bankroll", "BK"), ("Kelly c", "c"), ("Entry Prob", "EP"), ("Entry Price", "Px"),
@@ -281,28 +282,28 @@ s3_started = S3.exists() and any((p / "summary.txt").exists() for p in S3.iterdi
 FINALISTS = {"A": None, "B": "S2-02a #2/4"}
 
 checklist = [
-    dict(n=1, item="Working tree clean, branch level with origin/main",
-         ok=clean, detail="git status is empty" if clean else "git status shows changes"),
-    dict(n=2, item="No poly-as.exe process is running",
-         ok=no_proc, detail="no process found" if no_proc else "a process is running"),
-    dict(n=3, item="Release binary matches the current Rust source, hash recorded",
+    dict(n=1, item="עץ העבודה נקי והענף מיושר עם origin/main",
+         ok=clean, detail="git status ריק" if clean else "git status מציג שינויים"),
+    dict(n=2, item="לא רץ תהליך poly-as.exe",
+         ok=no_proc, detail="לא נמצא תהליך" if no_proc else "תהליך רץ"),
+    dict(n=3, item="הקובץ הבינארי תואם לקוד ה־Rust הנוכחי, והחתימה נרשמה",
          ok=(bin_gap is False) if bin_gap is not None else None,
-         detail=(f"{bin_hash[:16]}... from {bin_time:%Y-%m-%d %H:%M} UTC"
-                 if bin_hash else "binary missing")
-         + (f"; last Rust change {LAST_RUST}" if LAST_RUST else "")
-         + ("" if bin_gap is None else ("; binary is OLDER than that change" if bin_gap
-                                          else "; binary is newer, cargo reports up to date"))),
-    dict(n=4, item="Pool has 903 rows and every path resolves",
+         detail=(f"{bin_hash[:16]}... מ־{bin_time:%Y-%m-%d %H:%M} UTC"
+                 if bin_hash else "הקובץ הבינארי חסר")
+         + (f"; שינוי ה־Rust האחרון {LAST_RUST}" if LAST_RUST else "")
+         + ("" if bin_gap is None else ("; הקובץ הבינארי ישן מהשינוי הזה" if bin_gap
+                                          else "; הקובץ הבינארי חדש יותר, cargo מדווח שהכול מעודכן"))),
+    dict(n=4, item="במאגר 903 שורות וכל נתיב קיים",
          ok=(pool_rows == 903 and pool_missing == 0),
-         detail=f"{pool_rows} rows, {pool_missing} missing files"),
-    dict(n=5, item="Manifest reports 978 windows",
+         detail=f"{pool_rows} שורות, {pool_missing} קבצים חסרים"),
+    dict(n=5, item="המניפסט מדווח 978 חלונות",
          ok=(manifest_n == 978), detail=f"window_count {manifest_n}"),
-    dict(n=6, item="logs/sweeps/stage-3/ has no block yet",
+    dict(n=6, item="אין עדיין בלוק ב־logs/sweeps/stage-3/",
          ok=(None if s3_started else True),
-         detail=("pre-run gate, not applicable: a Stage 3 summary exists" if s3_started
-                 else "no Stage 3 summary found")),
-    dict(n=7, item="Seven commands, each with -G5ReportOnly",
-         ok=(cmd_count == 7), detail=f"{cmd_count} commands carry the flag"),
+         detail=("שער שלפני הריצה, לא רלוונטי: קיים סיכום של שלב 3" if s3_started
+                 else "לא נמצא סיכום של שלב 3")),
+    dict(n=7, item="שבע פקודות, ולכל אחת -G5ReportOnly",
+         ok=(cmd_count == 7), detail=f"{cmd_count} פקודות נושאות את הדגל"),
 ]
 
 # --- collect all rows -------------------------------------------------------
@@ -319,13 +320,13 @@ best = max(scored, key=lambda r: r["net0"] or -9e9) if scored else None
 
 if not ran:
     status = "NOT RUN"
-    status_note = "No Stage 3 block has run. The page shows the locked plan. It fills in as each summary.txt appears."
+    status_note = "אף בלוק של שלב 3 לא רץ. הדף מציג את התכנית הנעולה. הוא מתמלא ככל שמופיע summary.txt."
 elif len(ran) < len(BLOCKS):
     status = f"PARTIAL - {len(ran)} of {len(BLOCKS)} blocks"
-    status_note = "A Stage 3 run is in progress or stopped. Only finished blocks are scored. Do not rank finalists until all seven exist."
+    status_note = "ריצה של שלב 3 בעיצומה או נעצרה. רק בלוקים שהסתיימו נמדדים. לא לדרג פיינליסטים לפני שכל השבעה קיימים."
 else:
     status = "READ COMPLETE"
-    status_note = "All seven blocks have a summary. Apply PLAN.md section 6.3 once, then record the finalists."
+    status_note = "לכל שבעת הבלוקים יש סיכום. מיישמים את סעיף 6.3 ב־PLAN.md פעם אחת, ואז רושמים את הפיינליסטים."
 
 meta = {
     "status": status, "statusNote": status_note,
@@ -366,7 +367,9 @@ payload = {"meta": meta, "rows": out}
 js = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 (BASE / "data.json").write_text(js, encoding="utf-8")
 tpl = (BASE / "template.html").read_text(encoding="utf-8")
-(BASE / "index.html").write_text(tpl.replace("__DATA__", js.replace("<", "\\u003c")), encoding="utf-8")
+shared_css = CSS.read_text(encoding="utf-8")
+page = tpl.replace("__SHARED_CSS__", shared_css).replace("__DATA__", js.replace("<", "\\u003c"))
+(BASE / "index.html").write_text(page, encoding="utf-8")
 print(f"status={status} blocks={len(BLOCKS)} run={len(ran)} rows={len(out)} roster={len(ROSTER)}")
 print(f"approved={len(approved)} best={meta['best']} {meta['bestId']} tracks={meta['tracks']}")
 print(f"pool={pool_rows} missing={pool_missing} manifest={manifest_n} cmds={cmd_count}")
