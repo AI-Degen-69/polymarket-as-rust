@@ -19,45 +19,46 @@ SRC = {
 }
 # Search order. The first folder that holds a block wins.
 ORDER = ("gatefix", "winfix", "kellyfix", "old")
+CSS = ROOT / "tournament/dashboard.css"
 
 BLOCKS = [
-    ("S2-01a-anchor-and-kelly-prob", "Kelly anchor + EP grid", "new"),
-    ("S2-01b-kelly-ep07-toxic-plateau", "Kelly EP 0.7 toxic plateau", "new"),
-    ("S2-02a-kelly-ep07-cap100", "Kelly EP 0.7 cap $100", "new"),
-    ("S2-02b-kelly-scale-grid", "Kelly scale grid", "new"),
+    ("S2-01a-anchor-and-kelly-prob", "עוגן Kelly + רשת EP", "new"),
+    ("S2-01b-kelly-ep07-toxic-plateau", "Kelly EP 0.7, מישור ספרדים רעילים", "new"),
+    ("S2-02a-kelly-ep07-cap100", "Kelly EP 0.7, תקרה $100", "new"),
+    ("S2-02b-kelly-scale-grid", "רשת גדלים של Kelly", "new"),
     ("S2-02c-kelly-250-c35", "Kelly $250 c=0.35", "new"),
-    ("S2-03a-nonkelly-price-cutoff-core", "Non-Kelly price / cutoff", "old"),
-    ("S2-03b1-nonkelly-gamma", "Non-Kelly gamma", "old"),
-    ("S2-03b2-nonkelly-varfalse", "Non-Kelly variance off", "old"),
-    ("S2-03b3-nonkelly-g25-varfalse", "Non-Kelly gamma .25 + var off", "old"),
-    ("S2-04a-small-safe-canary", "Canary VMax $25", "old"),
-    ("S2-04b-large-flat-50sh", "Flat VMax $100 50sh", "old"),
-    ("S2-04c-vmax100-20sh", "Flat VMax $100 20sh", "old"),
-    ("S2-04d-leg1-const-notional", "Leg-1 constant notional", "old"),
-    ("S2-04e-base35-gamma08", "Mid-size VMax $50", "old"),
-    ("S2-05a-hedge-skew", "Hedge skew", "old"),
-    ("S2-05b-ep07-delay0", "EP 0.7 delay 0s", "old"),
-    ("S2-05c-nonkelly-toxic", "Non-Kelly toxic spreads", "old"),
-    ("S2-05d-maxpair-970k", "Max pair $0.97", "old"),
+    ("S2-03a-nonkelly-price-cutoff-core", "לא Kelly, מחיר וקיטוע", "old"),
+    ("S2-03b1-nonkelly-gamma", "לא Kelly, גמא", "old"),
+    ("S2-03b2-nonkelly-varfalse", "לא Kelly, שונות כבויה", "old"),
+    ("S2-03b3-nonkelly-g25-varfalse", "לא Kelly, גמא .25 ושונות כבויה", "old"),
+    ("S2-04a-small-safe-canary", "קנרית VMax $25", "old"),
+    ("S2-04b-large-flat-50sh", "גודל קבוע VMax $100, 50 פיסות", "old"),
+    ("S2-04c-vmax100-20sh", "גודל קבוע VMax $100, 20 פיסות", "old"),
+    ("S2-04d-leg1-const-notional", "רגל 1 בגודל קבוע", "old"),
+    ("S2-04e-base35-gamma08", "גודל בינוני VMax $50", "old"),
+    ("S2-05a-hedge-skew", "הטיית גידור", "old"),
+    ("S2-05b-ep07-delay0", "EP 0.7, השהיה 0 שניות", "old"),
+    ("S2-05c-nonkelly-toxic", "לא Kelly, ספרדים רעילים", "old"),
+    ("S2-05d-maxpair-970k", "זוג מקסימלי $0.97", "old"),
 ]
 
 # Two advancement groups, labelled from the committed table in
 # tournament/stage-2/plan.md 3.4. Group 1 is the five configurations that
 # cleared the amended Tier A gates. Group 2 is one leader per Stage 2 metric.
 GROUP1 = {
-    ("S2-01a-anchor-and-kelly-prob", "#4/4"): "approved",
-    ("S2-01b-kelly-ep07-toxic-plateau", "#3/5"): "approved",
-    ("S2-02a-kelly-ep07-cap100", "#2/4"): "approved",
-    ("S2-02a-kelly-ep07-cap100", "#3/4"): "approved",
-    ("S2-02a-kelly-ep07-cap100", "#4/4"): "approved",
+    ("S2-01a-anchor-and-kelly-prob", "#4/4"): "אושר",
+    ("S2-01b-kelly-ep07-toxic-plateau", "#3/5"): "אושר",
+    ("S2-02a-kelly-ep07-cap100", "#2/4"): "אושר",
+    ("S2-02a-kelly-ep07-cap100", "#3/4"): "אושר",
+    ("S2-02a-kelly-ep07-cap100", "#4/4"): "אושר",
 }
 GROUP2 = {
     ("S2-01b-kelly-ep07-toxic-plateau", "#2/5"): "Net 0% + ROI",
     ("S2-04d-leg1-const-notional", "#4/4"): "Net 3%",
-    ("S2-05d-maxpair-970k", "#1/1"): "Retention",
-    ("S2-02b-kelly-scale-grid", "#1/6"): "Retain R",
+    ("S2-05d-maxpair-970k", "#1/1"): "שימור",
+    ("S2-02b-kelly-scale-grid", "#1/6"): "שימור R",
     # Tail gate = worst single window (Track A bound -$12.50), not the Drag / Tail percent.
-    ("S2-04a-small-safe-canary", "#1/2"): "Tail gate",
+    ("S2-04a-small-safe-canary", "#1/2"): "שער הזנב",
 }
 
 SHOW = [("Bankroll", "BK"), ("Kelly c", "c"), ("Entry Prob", "EP"), ("Entry Price", "Px"),
@@ -271,7 +272,9 @@ payload = {"meta": meta, "rows": out}
 js = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 (BASE / "data.json").write_text(js, encoding="utf-8")
 tpl = (BASE / "template.html").read_text(encoding="utf-8")
-(BASE / "index.html").write_text(tpl.replace("__DATA__", js.replace("<", "\\u003c")), encoding="utf-8")
+shared_css = CSS.read_text(encoding="utf-8")
+page = tpl.replace("__SHARED_CSS__", shared_css).replace("__DATA__", js.replace("<", "\\u003c"))
+(BASE / "index.html").write_text(page, encoding="utf-8")
 print(f"blocks={len(BLOCKS)} configs={len(out)} new={len(new_rows)} old={len(old_rows)} used={used}")
 print(f"best={meta['best']} {meta['bestBlock']} {meta['bestId']} positive={meta['positive']}")
 print(f"approved0={meta['approved0']} approved3={meta['approved3']} oosPositive={meta['oosPositive']}")

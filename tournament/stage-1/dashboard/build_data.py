@@ -2,6 +2,7 @@
 import json, re, statistics as st, collections, os, hashlib
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+CSS_PATH = os.path.join(BASE, "..", "..", "dashboard.css")
 LEDGER_DIR = os.environ.get("STAGE1_LEDGER_DIR") or next(
     (d for d in (os.path.join(BASE, "..", "..", "..", "logs", "sweeps", "stage1"),
                  os.path.join(BASE, "..", "..", "logs", "sweeps", "stage1"),
@@ -335,7 +336,9 @@ if os.path.exists(tpl_path):
     with open(tpl_path, encoding="utf-8") as f:
         tpl = f.read()
 if tpl:
-    page = tpl.replace("__DATA__", js.replace("<", "\\u003c"))
+    with open(CSS_PATH, encoding="utf-8") as f:
+        shared_css = f.read()
+    page = tpl.replace("__SHARED_CSS__", shared_css).replace("__DATA__", js.replace("<", "\\u003c"))
     with open(os.path.join(BASE, "index.html"), "w", encoding="utf-8") as f:
         f.write(page)
     print("index.html bytes", os.path.getsize(os.path.join(BASE, "index.html")))

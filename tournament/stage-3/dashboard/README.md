@@ -19,7 +19,7 @@ Stage 3 values are drawn from the `CONFIG LEADERBOARD` and `STRATEGY VERIFICATIO
 
 ## Page layout
 
-The page uses the shared stage design and the shared seven-section order: overview, gates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order).
+The page uses the shared stage design and the shared seven-section order: overview, gates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left. The style comes from [`../../dashboard.css`](../../dashboard.css), inlined at build time; the template holds only the `<style>__SHARED_CSS__</style>` placeholder.
 
 ## Rebuild
 

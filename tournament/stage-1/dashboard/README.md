@@ -42,7 +42,9 @@ Committing them would duplicate `index.html`, add roughly `217` KB of churn to e
 
 ## Page layout
 
-The page uses the shared stage design and the shared seven-section order: overview, gates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in English, as in the Stage 2 and Stage 3 dashboards. The page reads one sweep layer at a time in section 04.
+The page uses the shared stage design and the shared seven-section order: overview, gates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left, as in the Stage 2 and Stage 3 dashboards. The page reads one sweep layer at a time in section 04.
+
+The style comes from [`../../dashboard.css`](../../dashboard.css), inlined at build time. The page source holds a `<style>__SHARED_CSS__</style>` placeholder and no local CSS.
 
 ## Reading the page
 

@@ -61,7 +61,11 @@ Every stage dashboard uses the same seven sections, in the same order, with the 
 | `06` | Inputs and run record | Pool, hashes, plan hash, binary, checklist |
 | `07` | Read this with care | Limits and open risks |
 
-The six KPI cards keep one meaning per slot: rows scored, blocks or sweeps run, approved rows, best Net, outcome, next step. The `<style>` block is the same in `stage-1`, `stage-2` and `stage-3`. Edit all three together.
+The six KPI cards keep one meaning per slot: rows scored, blocks or sweeps run, approved rows, best Net, outcome, next step.
+
+All three stage pages share one style file: [`dashboard.css`](dashboard.css). Each build script reads that file and inlines it into the page through the `__SHARED_CSS__` placeholder, so the committed `index.html` stays self-contained and the pages cannot drift apart. Edit only `dashboard.css` for style.
+
+All three stage pages are in Hebrew and read right to left: `<html lang="he" dir="rtl">`. The style file uses logical properties (`inline-start`, `inline-end`), so the layout mirrors without a second sheet. Numbers, config ids and gate names stay in Latin script inside `<bdi dir="ltr">`, so each one reads left to right and does not move in the run.
 
 Stage 1 states that it has no gates: `G1`–`G4` were deferred, so it screens and promotes. Stage 2 lists the six amended gates. Stage 3 adds the two track tail bounds.
 

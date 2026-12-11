@@ -14,8 +14,14 @@ for line in POOL.read_text(encoding="utf-8").splitlines():
     if len(parts) >= 2:
         pool.add(f"{parts[0]}_{parts[1]}")
 
-bad = 0
-for block in sorted(p for p in S3.iterdir() if p.is_dir()):
+blocks = sorted(p for p in S3.iterdir() if p.is_dir())
+keys = {p.name.split("-")[0] + "-" + p.name.split("-")[1] for p in blocks}
+absent = sorted(set(ROWS) - keys)
+
+bad = len(absent)
+for name in absent:
+    print(f"MISSING block {name}: expected {ROWS[name]} configs")
+for block in blocks:
     key = block.name.split("-")[0] + "-" + block.name.split("-")[1]
     rows = ROWS[key]
     caps = sorted(p for p in block.iterdir() if p.is_dir())
