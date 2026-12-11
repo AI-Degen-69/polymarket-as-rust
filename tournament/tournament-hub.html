@@ -154,6 +154,10 @@ li{margin-bottom:5px;font-size:13.5px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 table.fixed{table-layout:fixed}
 table.fixed col.c-stage{width:14%} table.fixed col.c-win{width:11%} table.fixed col.c-test{width:17%} table.fixed col.c-prom{width:16%} table.fixed col.c-winner{width:42%}
+td.num,td.mono{display:table-cell}
+table.results{table-layout:auto}
+table.results th,table.results td{vertical-align:middle;overflow-wrap:anywhere;white-space:normal;font-variant-numeric:tabular-nums}
+table.results col.c-stage{width:14%} table.results col.c-win{width:11%} table.results col.c-test{width:17%} table.results col.c-prom{width:16%} table.results col.c-winner{width:42%}
 th,td{text-align:right;padding:8px 9px;border-bottom:1px solid var(--line2);vertical-align:top}
 th{font-size:11.5px;color:var(--muted);font-weight:600;background:var(--surface2);border-bottom:1px solid var(--line)}
 tbody tr:hover{background:var(--surface2)}
@@ -188,18 +192,18 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
   <!-- TAB 1: TOURNAMENT BOARD -->
   <div class="tab-panel active" id="tab-board">
   <section>
-      <h2>תוצאות לפי שלב <span class="n">00</span></h2>
+      <h2>תוצאות לפי שלב</h2>
       <div class="tscroll">
-        <table class="fixed">
+        <table class="results">
           <colgroup><col class="c-stage"><col class="c-win"><col class="c-test"><col class="c-prom"><col class="c-winner"></colgroup>
           <thead>
-            <tr><th>שלב</th><th>חלונות</th><th>הגדרות שנבדקו</th><th>עברו</th><th>זוכה</th></tr>
+            <tr><th>שלב</th><th title="מספר החלונות שבהם נבדק השלב">חלונות</th><th title="מספר ההגדרות שנבדקו בשלב">הגדרות שנבדקו</th><th title="מספר ההגדרות שעברו הלאה">עברו</th><th>זוכה</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong><code>Stage 1</code></strong></td><td class="num">350</td><td class="num">425</td><td class="num up">49</td><td>—</td></tr>
-            <tr><td><strong><code>Stage 2</code></strong></td><td class="num">553</td><td class="num">49</td><td class="num up">5</td><td>—</td></tr>
-            <tr><td><strong><code>Stage 3</code></strong></td><td class="num">903</td><td class="num">26</td><td class="num up">1</td><td><code>S2-02a #2/4</code> (<code>Track B</code>, <code>+$257.83</code>) · <code>Track A</code>: אין</td></tr>
-            <tr><td><strong><code>Stage 4</code></strong></td><td class="num mut">—</td><td class="num mut">—</td><td class="num mut">—</td><td class="mut">הבא</td></tr>
+            <tr><td><strong><bdi dir="ltr"><code>Stage 1</code></bdi></strong></td><td class="num" title="350 חלונות">350</td><td class="num">425</td><td class="num up">49</td><td>—</td></tr>
+            <tr><td><strong><bdi dir="ltr"><code>Stage 2</code></bdi></strong></td><td class="num" title="553 חלונות">553</td><td class="num">49</td><td class="num up">5</td><td>—</td></tr>
+            <tr><td><strong><bdi dir="ltr"><code>Stage 3</code></bdi></strong></td><td class="num" title="903 חלונות">903</td><td class="num">26</td><td class="num up">1</td><td><bdi dir="ltr"><code>S2-02a #2/4</code> (<code>Track B</code>, <code>+$257.83</code>) · <code>Track A</code>:</bdi> אין</td></tr>
+            <tr><td><strong><bdi dir="ltr"><code>Stage 4</code></bdi></strong></td><td class="num mut">—</td><td class="num mut">—</td><td class="num mut">—</td><td class="mut">הבא</td></tr>
           </tbody>
         </table>
       </div>
