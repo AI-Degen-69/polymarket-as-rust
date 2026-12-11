@@ -300,33 +300,6 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       </div>
     </section>
 
-    <section>
-      <h2>מי הודח ב-<code>Stage 1</code> ולא עלה <span class="n">03</span></h2>
-      <p class="lead">משפחות וצירים שנפסלו או נותרו מתחת לרף הרעש <code>&lt; +$0.03/w</code>.</p>
-      <div class="tscroll">
-        <table>
-          <thead>
-            <tr>
-              <th>משפחה / פרמטר שהודח</th>
-              <th>סוויפ ב-<code>Stage 1</code></th>
-              <th>תוצאה מול הבקרה וסיבת הדחה</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td><code>Leg2ProfitCross</code> (<code>1c/2c/4c</code>, כל המצבים)</td><td><code>S1-18, S1-41</code></td><td>הוריד רווח בכל זרוע שנבדקה (ממוצע <code>-$0.106/w</code> ב-<code>S1-41</code>).</td></tr>
-            <tr><td><code>AdmitCancelOrders = true</code></td><td><code>S1-15, S1-42</code></td><td>הרע משמעותית בכל מרווח פעיל (<code>+$78.56..+$177.14</code> מול <code>+$190.96..+$247.30</code>).</td></tr>
-            <tr><td><code>ToxicEntryUsdFlows</code> (<code>$50/$100/$150</code>)</td><td><code>S1-16</code></td><td>כל הערכים הפסידו לבקרה <code>off</code> (<code>+$52.95</code>).</td></tr>
-            <tr><td><code>Tier1HedgeTriggers</code> (<code>$0.55/$0.65/$0.75</code>)</td><td><code>S1-14</code></td><td>איבדו <code>-$0.055</code> עד <code>-$0.060/w</code> מול <code>off</code> (<code>+$45.99</code>).</td></tr>
-            <tr><td>שינויי <code>LeadLag</code> (סף, חלון, קירור, כיווניות)</td><td><code>S1-11, S1-12</code></td><td>כל סטייה מ-<code>DEFAULTS</code> (<code>0.015 / 1000 / 1000 / true</code>) הפסידה.</td></tr>
-            <tr><td><code>MinSpreadTicks=2</code>, <code>FeeFloor=true</code>, <code>Hysteresis</code></td><td><code>S1-07</code></td><td>תוצאה זהה לחלוטין בכל <code>16</code> הקונפיגים (<code>+$63.15</code>, <code>0</code> השפעה).</td></tr>
-            <tr><td><code>MaxCrossTickLossMicros</code></td><td><code>S1-10</code></td><td>תזוזה קטנה מסף הרעש (<code>&lt; $0.03/w</code>) סביב <code>$0.04–$0.08</code>.</td></tr>
-            <tr><td><code>MaxEntryPrices &lt;= $0.55</code> ו-<code>EntryCutoffs=60s</code></td><td><code>S1-08, S1-26..29</code></td><td>חנקו את מנוע המיזוגים (<code>-$0.138/w</code> ב-<code>$0.55</code>, <code>+$0.087/w</code> ב-<code>60s</code>).</td></tr>
-            <tr><td>גודל קבוע בדולרים <code>VMax + BaseSize=500sh</code></td><td><code>S1-26..29</code></td><td><code>ROI</code> נמוך (<code>0.11%–1.60%</code>) ו-<code>TailDrag</code> גבוה (<code>59%–136%</code>).</td></tr>
-            <tr><td><code>Kelly Bankroll &gt;= $2500</code> או <code>$50/$100</code>, <code>Alpha != 0.20</code></td><td><code>S1-01..03, S1-31..32</code></td><td><code>$50/$100</code> חלשים; <code>$2500/$5000</code> שליליים (<code>-$0.269/w</code>, <code>-$0.563/w</code>).</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
   </div>
 
   <!-- TAB 2: STAGE 1 EMBEDDED DASHBOARD -->
