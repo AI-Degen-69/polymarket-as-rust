@@ -68,8 +68,39 @@ def pct(s):
     return v[0] if v else None
 
 
+def chron_inputs(net, retention_pct, n_early, n_late):
+    """Derive early/late totals from Net and chronological retention.
+
+    Retention = (late/n_late) / (early/n_early) and Net = early + late.
+    Solve for early and late. Returns None fields when the ratio or the
+    split counts do not determine them (missing retention, equal counts
+    missing, or early mean at or below zero, where the runner reports
+    infinity or 0 instead of a signed ratio).
+    """
+    if net is None or retention_pct is None or not n_early or not n_late:
+        return {"chron_early": None, "chron_late": None,
+                "chron_early_pw": None, "chron_late_pw": None,
+                "chron_source": "unavailable"}
+    r = retention_pct / 100.0
+    denom = 1.0 + r * n_late / n_early
+    if denom == 0:
+        return {"chron_early": None, "chron_late": None,
+                "chron_early_pw": None, "chron_late_pw": None,
+                "chron_source": "unavailable"}
+    early = net / denom
+    late = net - early
+    if early / n_early <= 1e-9:
+        return {"chron_early": None, "chron_late": None,
+                "chron_early_pw": None, "chron_late_pw": None,
+                "chron_source": "unavailable"}
+    return {"chron_early": round(early, 2), "chron_late": round(late, 2),
+            "chron_early_pw": round(early / n_early, 4),
+            "chron_late_pw": round(late / n_late, 4),
+            "chron_source": "derived"}
+
+
 def parse(path):
-    params, board, gates, header = {}, {}, [], []
+    params, board, gates, header, diag = {}, {}, [], [], {}
     mode = None
     for ln in path.read_text(errors="replace").splitlines():
         s = ln.strip()
@@ -79,6 +110,15 @@ def parse(path):
             mode = "b"; continue
         if s.startswith("STRATEGY VERIFICATION"):
             mode = "g"; continue
+        if s.startswith("SPLIT DIAGNOSTICS"):
+            mode = "d"; continue
+        if mode == "d":
+            fs = [x for x in re.split(r"\s{2,}", s) if x]
+            if len(fs) >= 8 and fs[0].isdigit() and fs[1] in ("0%", "3%"):
+                diag[(int(fs[0]), fs[1])] = {
+                    "is_windows": pct(fs[2]), "oos_windows": pct(fs[3]),
+                    "chron_early": money(fs[6]), "chron_late": money(fs[5])}
+            continue
         if mode == "g":
             fs = [x for x in re.split(r"\s{2,}", s) if x]
             if len(fs) == 9 and fs[0].isdigit() and fs[1] in ("0%", "3%"):
@@ -112,6 +152,13 @@ def parse(path):
                     "win": pct(c[5]), "roi": roi[1] if len(roi) > 1 else None,
                     "net0": money(c[8]), "net3": money(c[10]),
                     "equity": money(c[11]) if len(c) > 11 else None}
+    # Merge SPLIT DIAGNOSTICS rows (present only in runs after PR #220) into the
+    # gate rows. Window counts come from there when present; the builder
+    # supplies 387/166 for the 553-window gatefix run otherwise.
+    for g in gates:
+        d = diag.get((g["rank"], g["tier"]))
+        if d:
+            g.update(d)
     # CONFIG PARAMETERS and the gate rows are both ranked by Net at 0% rebate.
     # params keeps that file order, so position + 1 is the gate rank for a config id.
     ranks = {cid: i + 1 for i, cid in enumerate(params)}
@@ -119,12 +166,32 @@ def parse(path):
     for cid, p in params.items():
         b = board.get(cid, {})
         rank = ranks.get(cid, int(cid))
+        gate0 = next((g for g in gates if g["rank"] == rank and g["tier"] == "0%"), None)
+        gate3 = next((g for g in gates if g["rank"] == rank and g["tier"] == "3%"), None)
+        # Chronological early/late inputs for G3. Use exact SPLIT DIAGNOSTICS
+        # totals when the run record/summary carries them; else derive from
+        # Net @0% and the printed chronological retention (see chron_inputs).
+        for gobj, netv in ((gate0, b.get("net0")), (gate3, b.get("net3"))):
+            if not gobj:
+                continue
+            ne = int(gobj["is_windows"]) if gobj.get("is_windows") else 387
+            nl = int(gobj["oos_windows"]) if gobj.get("oos_windows") else 166
+            gobj["is_windows"] = ne
+            gobj["oos_windows"] = nl
+            if gobj.get("chron_early") is not None and gobj.get("chron_late") is not None:
+                e_pw = gobj["chron_early"] / ne if ne else None
+                l_pw = gobj["chron_late"] / nl if nl else None
+                gobj.update({"chron_early_pw": round(e_pw, 4) if e_pw is not None else None,
+                             "chron_late_pw": round(l_pw, 4) if l_pw is not None else None,
+                             "chron_source": "record"})
+            else:
+                gobj.update(chron_inputs(netv, gobj.get("retention"), ne, nl))
         rows.append({
             "id": f"#{cid}/{len(params)}", **b,
             "label": " · ".join(f"{short} {p[k].replace('large ($1000)', '$1000')[:9]}"
                                 for k, short in SHOW if k in p and (k, p[k]) not in SKIP),
-            "gate": next((g for g in gates if g["rank"] == rank and g["tier"] == "0%"), None),
-            "gate3": next((g for g in gates if g["rank"] == rank and g["tier"] == "3%"), None)})
+            "gate": gate0,
+            "gate3": gate3})
     rows.sort(key=lambda r: (r.get("net0") is None, -(r.get("net0") or 0)))
     return rows
 

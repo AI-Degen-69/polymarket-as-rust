@@ -43,5 +43,7 @@ It writes `data.json` and renders `index.html` from `template.html`. It takes a 
 - Net is at `0%` rebate. The `3%` column is an estimate and is not banked. Promotion reads `0%`.
 - Gates read `FAIL(Gx)` for the first gate that fails: `G1` in-sample Net, `G2` out-of-sample Net (random-split median), `G3` chronological-tail retention per window, `G4` max drawdown of peak equity (needs G1), `G5` drag and tail (report-only), `G6` neighbors.
 - A single-configuration block shows `n/a` for `G6`, because there is no neighbor to compare.
-- `Retention` is the chronological-tail retention for G3: `(tail Net / tail windows) / (head Net / head windows) × 100`. The `Retain R` column is the random-split median retention, a G2 diagnostic. A negative tail Net gives a retention below zero.
+- `Retention (G3)` uses time order only: `(late Net / 166) / (early Net / 387) × 100`, where early is the first 387 windows in time order and late is the last 166. It is not Out sample / In sample. The early and late profit per window sit under Retention in each row. The builder derives them from Net and Retention for the gatefix run and labels them derived. Newer runs with SPLIT DIAGNOSTICS supply exact totals and carry the record label.
+- `In sample` and `Out sample` use the random 70/30 split (387w / 166w, shuffled, median repeat). They feed G1 and G2. Do not divide them to check Retention.
+- `Retain R` is the random-split median retention, a G2 diagnostic. A negative late Net gives a retention below zero.
 - `Win` counts windows won over windows with results. Zero-trade windows stay out. All rows use this rule.
