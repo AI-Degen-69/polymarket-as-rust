@@ -266,7 +266,7 @@ if BIN.exists():
 # The page cannot include its own rebuilt output, so that file is not a tree change.
 _OWN_FILES = {"tournament/stage-3/dashboard/index.html"}
 _changes = [ln for ln in git("status", "--porcelain").splitlines()
-            if ln[3:].strip().replace("\\", "/") not in _OWN_FILES]
+            if ln.strip().split(None, 1)[-1].replace("\\", "/") not in _OWN_FILES]
 clean = not _changes
 proc = ""
 try:
