@@ -63,13 +63,13 @@ The parameter values below were read from each block's `summary.txt` config tabl
 
 ## 3. Pinned pool
 
-**[Decision] One input source.** Every block passes `-InputList tournament/stage-3/inputs/pristine-903w.txt`. `-AllCaptures` and `-Latest` are forbidden for this stage, because `data/pristine/` now holds `978` windows.
+**[Decision] One input source.** Every block passes `-InputList tournament/stage-3/inputs/pristine-903w.txt`. `-AllCaptures` and `-Latest` are forbidden for this stage, because `data/pristine/` now holds `988` windows.
 
-**[Verified Fact] Pool bounds, measured `2026-12-11` against `data/pristine/manifest.json` (`updated_utc 2026-12-10T17:19Z`, `window_count 978`):**
+**[Verified Fact] Pool bounds, measured `2026-12-11` against `data/pristine/manifest.json` (`updated_utc 2026-12-10T17:19Z`, `window_count 978` at plan lock; `988` after the later 2026-12-11 capture):**
 
 | Check | Value |
 | :--- | ---: |
-| Windows on disk and in the manifest | `978` |
+| Windows on disk and in the manifest | `988` |
 | Stage 3 pool, `utc_date <= 2026-12-08` | `903` |
 | Held back for Stage 6 (`2026-12-09` `10`, `2026-12-10` `65`) | `75` |
 | Overlap between pool and held set | `0` |
@@ -295,7 +295,7 @@ Run every item before command 1. Stop if any item fails.
 2. No `poly-as.exe` is running: `Get-CimInstance Win32_Process -Filter "Name = 'poly-as.exe'"` returns nothing.
 3. `target/release/poly-as.exe` is built from this `HEAD`. Record its SHA-256.
 4. `tournament/stage-3/inputs/pristine-903w.txt` has `903` non-blank, non-comment lines, and every path resolves in `data/pristine/`.
-5. `data/pristine/manifest.json` reports `978` windows.
+5. `data/pristine/manifest.json` reports `988` windows (was `978` at plan lock).
 6. `logs/sweeps/stage-3/` does not contain a block directory yet.
 7. The seven commands in §5 are copied exactly, including `-G5ReportOnly`.
 
