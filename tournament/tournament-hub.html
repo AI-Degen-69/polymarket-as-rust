@@ -136,11 +136,6 @@ h2 .n{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px sol
 .f-sub{font-size:12px;color:var(--muted);margin-top:4px}
 .f-arrow{color:var(--muted);font-size:14px;line-height:1}
 
-.round-detail{margin-top:14px;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.rd-box{background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:10px 12px;font-size:13px}
-.rd-box .k{font-size:11.5px;color:var(--muted);font-weight:700;margin-bottom:4px}
-@media(max-width:860px){.round-detail{grid-template-columns:1fr}}
-
 .crit-card{background:var(--surface2);border:1px solid var(--line2);border-radius:10px;padding:14px}
 .crit-card h3{margin:0 0 8px;font-size:15px}
 ul{padding-right:20px;margin:0}
@@ -248,7 +243,6 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
           <div class="bracket-canvas" id="bracketCanvas"></div>
         </div>
         <div id="funnelView" class="funnel-wrap" style="display:none;"></div>
-        <div class="round-detail" id="roundDetail"></div>
       </div>
     </section>
 
@@ -672,54 +666,36 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       title: "Stage 1 — שלב הבתים (Split A, 350w)",
       nums: "425 הגדרות ב-43 סריקות -> 49 הגדרות עלו לבדיקה (47 שונות)",
       sub: "הוסבר: 377 הגדרות שונות נבדקו (425 בדיקות, כי כמה הגדרות נבדקו ביותר מסריקה אחת). 330 נפסלו. 47 הגדרות שונות — 49 בדיקות — עלו לשלב 2.",
-      goal: "סינון רחב של 28 צירי פרמטרים על איחוד של 350w כדי לאתר פלטו רווחי ולפסול משפחות מתות.",
-      gate: "יתרון >= +$0.03/w או שיפור סיכון >= 5pp ב-Drag/Tail (עם Δ/w >= $0.00/w), פלטו יציב ו-ExTop5 > $0.",
-      outcome: "47 הגדרות שונות (49 בדיקות, כולל 4 מנצחי S1-43 Cap-100) עלו ל-Stage 2."
     },
     {
       id: 2, width: "86%", cls: "t-done", pill: "b-mat", badge: "הושלם · 5 מתוך 49",
       title: "Stage 2 — שמינית הגמר (553w Holdback, 0% חפיפה)",
       nums: "49 הגדרות מהשלב הקודם (21 ליבה + 28 הרחבה) -> 5 עברו",
       sub: "המועמדים שובצו בשני מסלולים: Track A (Canary) ו-Track B (Kelly). כל 5 הזוכים הם Kelly.",
-      goal: "בדיקת 49 ההגדרות על 553 חלונות נקיים, ללא שינוי פרמטרים.",
-      gate: "ספי Tier A ו-Tier B הנעולים (Net0, ExTop5 > $0, G5, WorstWin, >= 4/7 ימים).",
-      outcome: "5 עברו (S2-01a #4/4, S2-01b #3/5, S2-02a #2/4, #3/4, #4/4). 43/49 החזיקו נטו חיובי OOS."
     },
     {
       id: 3, width: "72%", cls: "t-done", pill: "b-mat", badge: "הושלם · 1 זוכה",
       title: "Stage 3 — רבע הגמר (903w כרונולוגי רצוף)",
       nums: "26 נבדקו (10 נבחרות + 16 שכנות) -> 15 עברו -> 4 שרדו -> זוכה אחד בלבד",
       sub: "הוסבר: על כל 903 החלונות יחד, ברצף זמן. אין כאן חלונות חדשים — זו בדיקת דרך, לא הוכחה חדשה.",
-      goal: "אישור רצף כרונולוגי שלם על כל 903w ובחירת מועמד מוביל לכל מסלול.",
-      gate: "G1–G4 ו-G6 חובה, G5 לדיווח בלבד, MaxDD <= 25%, שימור 70/30 >= 50%, חלון גרוע >= -$12.50 (A) או -3.5% מההון (B).",
-      outcome: "Track B: S2-02a #2/4 (+$257.83, MaxDD 6%, חלון גרוע -$19.83). Track A: אין זוכה. 11 שורות נפסלו בשער הזנב."
     },
     {
       id: 4, width: "58%", cls: "t-now", pill: "b-risk", badge: "הבא",
       title: "Stages 4–5 — חצי הגמר (אבלציה + Twin 2 Latency)",
       nums: "2 מנצחים -> 2 מועמדים קפואים (40 / 100 / 250 ms)",
       sub: "שינוי משתנה יחיד מול מנצחי שלב 3, הקפאת פרמטרים + Hash, ובדיקת עמידות ללייטנסי.",
-      goal: "וידוא שההשקפה מנצחת תחת עיכוב רשת מציאותי של 100ms (במיוחד ל-EntryCutoff=off).",
-      gate: "רווח חיובי ב-<= 100ms ושימור >= 50% מרווח 40ms.",
-      outcome: "זוג מועמדים קפואים לחלוטין מוכנים למבחן OOS חדש."
     },
     {
       id: 5, width: "45%", cls: "t-wait", pill: "b-purp", badge: "OOS חדש",
       title: "Stage 6 — הגמר (Clean OOS חדש, ירייה אחת)",
       nums: ">= 300w חדשים (>= 3 ימי UTC) -> אישור סופי",
       sub: "הקלטות חדשות שייאספו אחרי הקפאת Stage 5; הרצה חד-פעמית תחת חוזה חתום מראש.",
-      goal: "הוכחה סטטיסטית נקייה על דאטה בתולי שהמודל לא פגש מעולם.",
-      gate: "Net > $0, DayCI95_Lo > $0, שימור 100ms >= 50%, WorstWin תואם מסלול, 0 diffs.",
-      outcome: "אישור אסטרטגי סופי למעבר לשלב החי."
     },
     {
       id: 6, width: "34%", cls: "t-cup", pill: "b-below", badge: "הגביע 🏆",
       title: "Stages 7 -> 8a -> 8b (Tier 2 -> Canary -> Scale)",
       nums: "🏆 Track A <= $25 (8a) -> Track B Kelly >= $500 (8b)",
       sub: "ביקורת fill_ratio חי + Relayer חתום (7) -> Canary בכסף אמיתי (8a) -> Kelly Scale (8b).",
-      goal: "הרצה חיה מבוקרת בכסף אמיתי עם תקרה קשיחה והתרחבות הדרגתית.",
-      gate: "wire <= 100ms, תאימות fill_ratio, Relayer חתום, והיתר אנושי מפורש.",
-      outcome: "זוכה הטורניר פועל בייצור."
     }
   ];
 
@@ -776,7 +752,6 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
 
   const bCanvas = document.getElementById("bracketCanvas");
   const fView = document.getElementById("funnelView");
-  const rDetail = document.getElementById("roundDetail");
   let activeRound = 3;
 
   function renderBracket(focusId) {
@@ -806,7 +781,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     bCanvas.querySelectorAll(".b-node").forEach(el => {
       el.addEventListener("click", () => {
         activeRound = +el.dataset.rid;
-        renderBracket(el.dataset.id); renderFunnel(); renderDetail();
+        renderBracket(el.dataset.id); renderFunnel();
       });
     });
     if (focusId) {
@@ -830,22 +805,13 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     fView.querySelectorAll(".f-tier").forEach(el => {
       el.addEventListener("click", () => {
         activeRound = +el.dataset.rid;
-        renderBracket(); renderFunnel(el.dataset.rid); renderDetail();
+        renderBracket(); renderFunnel(el.dataset.rid);
       });
     });
     if (focusRid) {
       const target = fView.querySelector(`.f-tier[data-rid="${focusRid}"]`);
       if (target) target.focus({ preventScroll: true });
     }
-  }
-
-  function renderDetail() {
-    const r = ROUNDS.find(x => x.id === activeRound);
-    rDetail.innerHTML = `
-      <div class="rd-box"><div class="k">מטרת השלב</div><div>${r.goal}</div></div>
-      <div class="rd-box"><div class="k">תנאי המעבר לשלב הבא</div><div>${r.gate}</div></div>
-      <div class="rd-box"><div class="k">תוצאה / מצב נוכחי</div><div>${r.outcome}</div></div>
-    `;
   }
 
   document.querySelectorAll("#viewTabs button").forEach(btn => {
@@ -906,7 +872,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     });
   });
 
-  renderBracket(); renderFunnel(); renderDetail(); renderTable();
+  renderBracket(); renderFunnel(); renderTable();
 })();
 </script>
 </body>
