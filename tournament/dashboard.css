@@ -198,6 +198,7 @@ details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.75}
 .matrix-wrap tr.defaults-row td.col-stick-1,.matrix-wrap tr.defaults-row td.col-stick-2,.matrix-wrap tr.defaults-row td.col-stick-3{z-index:5}
 .matrix-wrap tbody td.col-stick-1,.matrix-wrap tbody td.col-stick-2,.matrix-wrap tbody td.col-stick-3{background:var(--panel);z-index:3;border-inline-end:1px solid var(--line)}
 .matrix-wrap tbody tr:hover td.col-stick-1,.matrix-wrap tbody tr:hover td.col-stick-2,.matrix-wrap tbody tr:hover td.col-stick-3{background:#161d28}
+@media(max-width:700px){.matrix-wrap .col-stick-1,.matrix-wrap .col-stick-2,.matrix-wrap .col-stick-3{position:static;width:auto;min-width:auto}}
 .matrix-wrap td{white-space:nowrap;font-family:var(--mono);font-size:12px;padding:6px 9px}
 .cell-na{background-image:linear-gradient(to top left, transparent calc(50% - 0.6px), var(--line) 50%, transparent calc(50% + 0.6px))}
 .val-on{color:var(--green);font-weight:600}
@@ -205,7 +206,7 @@ details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.75}
 .val-mod{color:var(--teal);background:color-mix(in srgb, var(--teal) 12%, transparent);border:1px solid color-mix(in srgb, var(--teal) 30%, transparent);border-radius:5px;padding:1px 6px}
 .matrix-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
 .matrix-filters label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim);cursor:pointer}
-.matrix-filters input[type=checkbox]{accent-color:var(--teal)}
+.matrix-filters input[type=checkbox]{accent-color:var(--teal);min-width:0;padding:0}
 
 /* cross-stage: verdict strip, chart cards, result filter buttons, pool bars */
 .verdict-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}

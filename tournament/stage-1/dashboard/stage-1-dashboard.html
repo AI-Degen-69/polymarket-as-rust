@@ -1191,14 +1191,15 @@ const CAND_STICKY = ["סבב", "הגדרה"];
   const eff = (p, k) => { const v = p[k]; return (v == null || v === "") ? CAND_DEFAULTS[k] : v; };
   const isOn = v => { const s = String(v).toLowerCase(); return s === "true" || s === "on" || s === "yes"; };
   const isOff = v => { const s = String(v).toLowerCase(); return s === "false" || s === "off"; };
+  const normVal = v => { const s = String(v == null ? "" : v).toLowerCase(); return isOn(s) ? "on" : isOff(s) ? "off" : s; };
   function cellHTML(k, p){
     const v = eff(p, k);
     if(v == null || v === "") return `<td class="cell-na" data-k="${esc2(k)}"></td>`;
     const s = String(v);
-    if(isOn(s)) return `<td class="val-on" data-k="${esc2(k)}">on</td>`;
-    if(isOff(s)) return `<td class="val-off" data-k="${esc2(k)}">off</td>`;
     const d = CAND_DEFAULTS[k];
-    const mod = d == null || String(d) !== s;
+    const mod = d == null || normVal(d) !== normVal(s);
+    if(isOn(s)) return `<td class="val-on${mod ? " val-mod" : ""}" data-k="${esc2(k)}">on</td>`;
+    if(isOff(s)) return `<td class="val-off${mod ? " val-mod" : ""}" data-k="${esc2(k)}">off</td>`;
     return `<td class="${mod ? "val-mod" : ""}" data-k="${esc2(k)}">${esc2(s)}</td>`;
   }
   function render(){
@@ -1210,7 +1211,7 @@ const CAND_STICKY = ["סבב", "הגדרה"];
         CAND_ALL.map(k => eff(r.p, k)).join(" ")).toLowerCase();
       return hay.includes(q);
     });
-    const changed = k => shown.some(r => String(eff(r.p, k) ?? "") !== String(CAND_DEFAULTS[k] ?? ""));
+    const changed = k => shown.some(r => normVal(eff(r.p, k) ?? "") !== normVal(CAND_DEFAULTS[k] ?? ""));
     const defined = k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== ""; });
     let cols = CAND_ALL;
     if(chEl.checked) cols = cols.filter(changed);
