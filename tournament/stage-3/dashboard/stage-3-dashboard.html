@@ -769,7 +769,7 @@ function vcol3(r){ return ((r.gate||{}).verdict) === "APPROVED" ? "var(--green)"
     top.forEach(function(r, i){
       var y = padT + i * rowH, w0 = X(r.net0) - padL, w3 = X(r.net3 || 0) - padL;
       svg += '<g class="brow3" data-i="' + i + '">';
-      svg += '<text x="' + (padL - 8) + '" y="' + (y + 12) + '" text-anchor="end" font-size="9.5" fill="var(--ink)" font-family="var(--mono)">' + r.block.split("-").slice(0,2).join("-") + " " + r.id + '</text>';
+      svg += '<text x="' + (padL - 8) + '" y="' + (y + 12) + '" text-anchor="end" font-size="9.5" fill="var(--ink)" font-family="var(--mono)">' + esc(r.block.split("-").slice(0,2).join("-") + " " + r.id) + '</text>';
       svg += '<rect x="' + padL + '" y="' + (y + 2) + '" width="' + Math.max(1, w3).toFixed(1) + '" height="11" rx="2.5" fill="var(--blue)" opacity="0.3"/>';
       svg += '<rect x="' + padL + '" y="' + (y + 2) + '" width="' + Math.max(1, w0).toFixed(1) + '" height="11" rx="2.5" fill="' + vcol3(r) + '" opacity="0.92"/>';
       svg += '<text x="' + (W - 4) + '" y="' + (y + 12) + '" text-anchor="end" font-size="9" fill="var(--dim)" font-family="var(--mono)">' + r.net0.toFixed(0) + '</text></g>';
@@ -778,7 +778,7 @@ function vcol3(r){ return ((r.gate||{}).verdict) === "APPROVED" ? "var(--green)"
     box.innerHTML = svg;
     box.querySelectorAll(".brow3").forEach(function(g){
       var r = top[+g.getAttribute("data-i")], v = (r.gate||{}).verdict || "—";
-      bindTip(g, "<b>" + r.block + " " + r.id + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>Net 3%: " + (r.net3||0).toFixed(2) + "<br>" + v);
+      bindTip(g, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>Net 3%: " + (r.net3||0).toFixed(2) + "<br>" + v);
     });
   })();
 
@@ -810,7 +810,7 @@ function vcol3(r){ return ((r.gate||{}).verdict) === "APPROVED" ? "var(--green)"
     box.innerHTML = svg;
     box.querySelectorAll(".sp3").forEach(function(c){
       var r = ROWS[+c.getAttribute("data-i")], g = r.gate || {};
-      bindTip(c, "<b>" + r.block + " " + r.id + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>MaxDD: " + g.maxdd + "%<br>שימור: " + (g.retention==null?"—":g.retention + "%") + "<br>" + (g.verdict || "—"));
+      bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>MaxDD: " + g.maxdd + "%<br>שימור: " + (g.retention==null?"—":g.retention + "%") + "<br>" + (g.verdict || "—"));
     });
   })();
 
@@ -843,7 +843,7 @@ function vcol3(r){ return ((r.gate||{}).verdict) === "APPROVED" ? "var(--green)"
     box.innerHTML = svg;
     box.querySelectorAll(".st3").forEach(function(c){
       var r = ROWS[+c.getAttribute("data-i")], g = r.gate || {};
-      bindTip(c, "<b>" + r.block + " " + r.id + "</b><br>IS: " + g.is.toFixed(2) + "<br>OOS: " + g.oos.toFixed(2) + "<br>" + (g.verdict || "—"));
+      bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>IS: " + g.is.toFixed(2) + "<br>OOS: " + g.oos.toFixed(2) + "<br>" + (g.verdict || "—"));
     });
   })();
 })();

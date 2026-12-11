@@ -655,8 +655,8 @@ function survived(k){ return ROWS.filter(function(r){ return failIdx(vdOf(r)) > 
   var cards = [
     { c:"ok", k:"קבוצה 1 — שערי Tier A", v:g1 + " מתוך " + M.configs, s:"אושרו ב־0% וב־3% החזר. קידום ישיר." },
     { c:"info", k:"קבוצה 2 — מובילי מדד", v:String(g2), s:"Net 0%, Net 3%, ROI, שימור, שימור R, שער הזנב. סט נפרד." },
-    { c:"fail", k:"נפסלו בשער", v:String(M.configs - g1 - g2), s:"G3 " + (f.G3||0) + " · G4 " + (f.G4||0) + " · G1 " + (f.G1||0) + " · G2 " + (f.G2||0) + " · G6 " + (f.G6||0) },
-    { c:"warn", k:"מוביל הרווח", v:money(top.net0), s:top.block.replace(/^S2-/,"") + " " + top.id + " · Net 0%" }
+    { c:"fail", k:"נפסלו בשער", v:String(ROWS.filter(function(r){ return vdOf(r).indexOf("FAIL(") === 0; }).length), s:"G3 " + (f.G3||0) + " · G4 " + (f.G4||0) + " · G1 " + (f.G1||0) + " · G2 " + (f.G2||0) + " · G6 " + (f.G6||0) },
+    { c:"warn", k:"מוביל הרווח",    v:top ? money(top.net0) : "—", s:top ? top.block.replace(/^S2-/,"") + " " + top.id + " · Net 0%" : "אין שורה עם Net" }
   ];
   el.innerHTML = cards.map(function(o){
     return '<div class="vcard ' + o.c + '"><div class="vk"><span>' + o.k + '</span></div><div class="vv">' + o.v + '</div><div class="vs">' + o.s + '</div></div>';
@@ -727,8 +727,8 @@ function survived(k){ return ROWS.filter(function(r){ return failIdx(vdOf(r)) > 
       { label:"עברו רווח IS ו־OOS (G1+G2)", n:survived(2), c:"var(--blue)", note:"נפסלו ב־G1/G2: " + (M.configs - survived(2)) },
       { label:"עברו שימור כרונולוגי (G3)", n:survived(3), c:"var(--teal)", note:"נפסלו ב־G3: " + (survived(2) - survived(3)) },
       { label:"עברו ירידה מקסימלית (G4)", n:survived(4), c:"var(--teal)", note:"נפסלו ב־G4: " + (survived(3) - survived(4)) },
-      { label:"עברו שכנים (G6)", n:survived(6), c:"var(--green)", note:"נפסלו ב־G6: " + (survived(4) - survived(6)) },
-      { label:"אושרו — קידום", n:ROWS.filter(function(r){ return vdOf(r) === "APPROVED"; }).length, c:"var(--amber)", note:"כולל שתי שורות NEEDS-OOS שממתינות לשלב 3" }
+      { label:"עברו שכנים (G6)", n:survived(6), c:"var(--green)", note:"נפסלו ב־G6: " + (survived(4) - survived(6)) + " · כולל " + ROWS.filter(function(r){ return vdOf(r) === "NEEDS-OOS"; }).length + " שורות NEEDS-OOS" },
+      { label:"אושרו — קידום", n:ROWS.filter(function(r){ return vdOf(r) === "APPROVED"; }).length, c:"var(--amber)", note:"שורות שעולות לשלב 3 · " + ROWS.filter(function(r){ return vdOf(r) === "NEEDS-OOS"; }).length + " שורות NEEDS-OOS ממתינות" }
     ];
     var W = 520, rowH = 36, H = 12 + steps.length * rowH;
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
@@ -757,7 +757,7 @@ function survived(k){ return ROWS.filter(function(r){ return failIdx(vdOf(r)) > 
     top.forEach(function(r, i){
       var y = padT + i * rowH, w0 = X(r.net0) - padL, w3 = X(r.net3 || 0) - padL;
       svg += '<g class="brow2" data-i="' + i + '">';
-      svg += '<text x="' + (padL - 8) + '" y="' + (y + 13) + '" text-anchor="end" font-size="10" fill="var(--ink)" font-family="var(--mono)">' + r.block.split("-").slice(0,2).join("-") + " " + r.id + '</text>';
+      svg += '<text x="' + (padL - 8) + '" y="' + (y + 13) + '" text-anchor="end" font-size="10" fill="var(--ink)" font-family="var(--mono)">' + esc(r.block.split("-").slice(0,2).join("-") + " " + r.id) + '</text>';
       svg += '<rect x="' + padL + '" y="' + (y + 3) + '" width="' + Math.max(1, w3).toFixed(1) + '" height="12" rx="2.5" fill="var(--blue)" opacity="0.3"/>';
       svg += '<rect x="' + padL + '" y="' + (y + 3) + '" width="' + Math.max(1, w0).toFixed(1) + '" height="12" rx="2.5" fill="' + vcol(r) + '" opacity="0.92"/>';
       svg += '<text x="' + (W - 4) + '" y="' + (y + 13) + '" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">' + r.net0.toFixed(0) + '</text></g>';
@@ -766,7 +766,7 @@ function survived(k){ return ROWS.filter(function(r){ return failIdx(vdOf(r)) > 
     box.innerHTML = svg;
     box.querySelectorAll(".brow2").forEach(function(g){
       var r = top[+g.getAttribute("data-i")];
-      bindTip(g, "<b>" + r.block + " " + r.id + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>Net 3%: " + (r.net3||0).toFixed(2) + "<br>" + stTxt(r));
+      bindTip(g, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>Net 3%: " + (r.net3||0).toFixed(2) + "<br>" + stTxt(r));
     });
   })();
 
@@ -798,7 +798,7 @@ function survived(k){ return ROWS.filter(function(r){ return failIdx(vdOf(r)) > 
     box.innerHTML = svg;
     box.querySelectorAll(".sp2").forEach(function(c){
       var r = ROWS[+c.getAttribute("data-i")], g = r.gate || {};
-      bindTip(c, "<b>" + r.block + " " + r.id + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>MaxDD: " + g.maxdd + "%<br>שימור: " + (g.retention==null?"—":g.retention + "%") + "<br>" + stTxt(r));
+      bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>MaxDD: " + g.maxdd + "%<br>שימור: " + (g.retention==null?"—":g.retention + "%") + "<br>" + stTxt(r));
     });
   })();
 
@@ -831,7 +831,7 @@ function survived(k){ return ROWS.filter(function(r){ return failIdx(vdOf(r)) > 
     box.innerHTML = svg;
     box.querySelectorAll(".st2").forEach(function(c){
       var r = ROWS[+c.getAttribute("data-i")], g = r.gate || {};
-      bindTip(c, "<b>" + r.block + " " + r.id + "</b><br>IS: " + g.is.toFixed(2) + "<br>OOS: " + g.oos.toFixed(2) + "<br>" + stTxt(r));
+      bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>IS: " + g.is.toFixed(2) + "<br>OOS: " + g.oos.toFixed(2) + "<br>" + stTxt(r));
     });
   })();
 })();
