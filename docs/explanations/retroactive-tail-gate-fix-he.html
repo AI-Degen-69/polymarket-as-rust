@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>תיקון רטרואקטיבי: גבול הזנב אינו פוסל הגדרה בשום שלב</title>
+<style>
+:root{--bg:#0b0e14;--panel:#12161f;--panel2:#171c28;--line:#232a3a;--txt:#e8ecf4;--mut:#9aa4b8;--green:#34d399;--red:#f87171;--amber:#fbbf24;--blue:#60a5fa}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;line-height:1.65;padding:32px 24px}
+.container{max-width:1000px;margin:0 auto}
+code,.num,.en{direction:ltr;unicode-bidi:isolate;display:inline-block;font-family:ui-monospace,Consolas,monospace}
+header{border-bottom:1px solid var(--line);padding-bottom:24px;margin-bottom:24px}
+h1{font-size:25px;font-weight:800;color:#fff;margin-bottom:8px}
+h2{font-size:20px;color:#fff;margin:32px 0 10px}
+p{margin:8px 0}
+.mut{color:var(--mut)}
+.one-liner{font-size:17px;color:var(--amber);font-weight:600;background:rgba(251,191,36,.08);border-right:4px solid var(--amber);padding:10px 16px;border-radius:0 8px 8px 0;margin:12px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin:14px 0}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:15px}
+th,td{border:1px solid var(--line);padding:10px 12px;text-align:right;vertical-align:top}
+th{background:var(--panel2);color:#fff}
+tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.b-new{background:rgba(52,211,153,.15);color:var(--green);border:1px solid var(--green)}
+.b-flag{background:rgba(251,191,36,.15);color:var(--amber);border:1px solid var(--amber)}
+ul,ol{margin:8px 22px 8px 0}
+li{margin:7px 0}
+.ok{border-right:4px solid var(--green);background:rgba(52,211,153,.08);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+footer{border-top:1px solid var(--line);margin-top:32px;padding-top:16px;color:var(--mut);font-size:14px}
+footer a{color:var(--blue)}
+@media(max-width:640px){body{padding:20px 14px}h1{font-size:21px}table{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>תיקון רטרואקטיבי: גבול הזנב אינו פוסל הגדרה בשום שלב</h1>
+<div class="one-liner">התיקון חל עכשיו על כל השלבים. הוא אינו חל רק על Stage 4.</div>
+</header>
+
+<h2>1. מה תוקן, מהשורש ועד הקצה</h2>
+<table>
+<thead><tr><th>קובץ</th><th>תיקון</th></tr></thead>
+<tbody>
+<tr><td><code>docs/strategy-verification-spec.md</code></td><td>שער הזנב <code>-$12.50</code> הפך לדיווח בלבד</td></tr>
+<tr><td><code>tournament/stage-2/plan.md</code></td><td>תנאי 4 בוטל. טבלת Stage 6 תוקנה בהתאם.</td></tr>
+<tr><td><code>tournament/stage-3/PLAN.md</code></td><td>צעדים 2 ו-4 של §6.3 בוטלו בהודעת תיקון בראש המסמך.</td></tr>
+<tr><td><code>tournament/general/roadmap.md</code></td><td>שורות הזנב הפכו לדיווח. שורת Stage 6 תוקנה.</td></tr>
+<tr><td><code>tournament/stage-6/README.md</code></td><td><code>WorstWin</code> הוצא מרשימת שערי המבחן.</td></tr>
+<tr><td><code>PROJECT_STATE.md</code></td><td>קריאת Stage 3 עודכנה לכלל המתוקן.</td></tr>
+</tbody>
+</table>
+<p>שום מסמך תפעולי אינו מוחק הגדרה בגלל חלון גרוע.</p>
+<p>המספרים הישנים נשארים סף לדגל בדיקה בלבד.</p>
+
+<h2>2. מה הוחזר רטרואקטיבית</h2>
+<table>
+<thead><tr><th>בריכה מתוקנת</th><th>מספר</th><th>פירוט</th></tr></thead>
+<tbody>
+<tr><td>מאושרות בלי דגל</td><td class="num">4</td><td><code>S2-02a #1/4</code> עד <code>#4/4</code></td></tr>
+<tr><td>מאושרות עם <code>TAIL-REVIEW</code></td><td class="num">11</td><td><code>S2-01a</code>, <code>S2-01b</code>, <code>S2-02b</code></td></tr>
+<tr><td>מסלול A</td><td class="num">0</td><td>שתי שורות canary נכשלו ב-G4</td></tr>
+</tbody>
+</table>
+<p>כל 15 המאושרות מתקדמות ל-Stage 4.</p>
+<p>מגבלת הזוכה האחד בוטלה יחד עם הפסילה.</p>
+<p>השורה <code>+$572.09</code> חוזרת כמובילת Net עם דגל.</p>
+<div class="card">
+<p><strong>Stage 2:</strong> הספירה ההיסטורית לא השתנתה.</p>
+<p>Stage 3 הריץ בלוקים מלאים של 26 שורות.</p>
+<p>לכן כל הגדרה מושפעת כבר נושאת לוגי 903 חלונות.</p>
+<p>השחזור שלה נעשה בקריאה המתוקנת של Stage 3.</p>
+</div>
+
+<h2>3. מה לא נמחק, ובכוונה</h2>
+<p>הטקסטים הנעולים נשארים מתחת להודעות התיקון.</p>
+<p>עקרון §8 של Stage 3 דורש שימור של קריאה מקורית.</p>
+<p>הקריאה המקורית נשארת ב-results.md לצד התיקון.</p>
+<p>לוחות המחוונים נשארים רשומות היסטוריות בלבד.</p>
+<p>הסקריפט עדיין מחשב את ההשוואה הישנה כדיווח.</p>
+<p>הוא אינו קובע עוד מחיקה של הגדרות.</p>
+
+<h2>4. מה נשאר עכשיו לעשות</h2>
+<ol>
+<li>לכתוב תוכנית Stage 4 לכל ה-15 המאושרות.</li>
+<li>לבדוק מנגנון לכל אחת מ-11 המסומנות.</li>
+<li>להקפיא מועמד אחד רק לפני Stage 6.</li>
+<li>לפתוח ענף ולהעביר את התיקון בביקורת רגילה.</li>
+</ol>
+<p>העריכות נמצאות בעץ העבודה, בלי commit עדיין.</p>
+
+<div class="ok">
+<p><strong>כלל תקף מעכשיו בכל שלב:</strong> חלון גרוע אחד מדליק בדיקה.</p>
+<p>הוא לעולם אינו מוחק הגדרה שלמה.</p>
+</div>
+
+<footer>
+<p>מקורות: <a href="../../tournament/stage-3/ledger/results.md">tournament/stage-3/ledger/results.md §7</a> · <a href="../../tournament/stage-3/PLAN.md">tournament/stage-3/PLAN.md</a> הודעת תיקון · <a href="../../tournament/stage-2/plan.md">tournament/stage-2/plan.md §2.3</a> · <a href="../../docs/strategy-verification-spec.md">docs/strategy-verification-spec.md §5.1</a></p>
+</footer>
+</div>
+</body>
+</html>

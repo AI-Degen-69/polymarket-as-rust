@@ -183,7 +183,7 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
 
 > **`[Observed]` Why `Dec 07+` gates promotion:** the `769w` pool holds `9` day-clusters, and the UTC day is the independent unit. The `100 ms` day `95%` CI is `[-$0.0078, +$0.2052]`, which contains zero. Extra windows inside those `9` days narrow neither bound. New UTC dates do.
 
-> **`[Observed]` Tail-gate margin is `$0.11`:** the pre-registered tail gate is worst single window `>= -$12.50`. The `769w` worst window is `-$12.39`, so the cell clears by `$0.11`. One window below `-$12.50` fails the gate. Recorded as risk, not a threshold change.
+> **`[Amendment — 2026-12-11, operator directive]` Worst-window bound is report-only:** the former pre-registered tail gate (worst single window `>= -$12.50`) is superseded at every stage. A single bad window never disqualifies a configuration. `WorstWin` is reported beside Net and flags a Stage 4 mechanism review. Provenance retained: on `769w` the worst window was `-$12.39`, a `$0.11` margin under the former bound.
 
 #### Diagnostics — reported, never a filter
 
@@ -192,7 +192,7 @@ The markout telemetry does not sit on the ladder. It reports, and it rejects not
 * **Mechanism:** `FillMarkoutProbe` (`crates/paper-sim/src/telemetry.rs`) records the signed `1s` and `5s` mid move after each fill, in basis points (`markout_1s_bps`, `markout_5s_bps`). Negative `MO1s` means the mid fell after a buy.
 * **Decision — 2026-12-06, Amendment 1:** `MO1s > 0` is not a valid reject rule. Remove it. Report `MO1s` and `MO5s` as telemetry `[Implemented as reporting, not gating]`. The ladder keeps five filters, not six.
 * **Evidence — the sign does not predict PnL.** `arm0_control` read `-6.2 bps` of markout across `769` windows and earned `+$86.38` (`1.96%` ROI). `mep_045` read `+8.0 bps` and lost `-$9.73` on `115` windows. Inside one OOS set `arm0_control` swings from `-78.6 bps` on `11w` to `+55.4 bps` on `104w` ([mep045-track1-oos-prereg.md](experiments/mep045-track1-oos-prereg.md) §4, `20261206_lat-stress-769w`). A zero threshold on that series rejects winners and admits losers.
-* **What binds instead.** Pair-merge spread capture after markout, measured as `Net PnL` at the `0%` rebate floor (Filter 1), plus the drawdown and tail caps (Filter 2). A passive `0%`-fee maker absorbs roughly `6 bps` of 1-second drift and still clears the bar.
+* **What binds instead.** Pair-merge spread capture after markout, measured as `Net PnL` at the `0%` rebate floor (Filter 1), plus the drawdown cap (Filter 2). A passive `0%`-fee maker absorbs roughly `6 bps` of 1-second drift and still clears the bar.
 * **Do not reintroduce a threshold without power.** No recorded sample shows a markout level that predicts net loss. A hard boundary needs a pre-registered study, not a fitted cut.
 
 ---
