@@ -48,6 +48,18 @@ Seven commands, run one at a time, `-G5ReportOnly` on each.
 | 6 | `logs/sweeps/stage-3/` empty | PASS |
 | 7 | Seven commands, each with `-G5ReportOnly` | PASS, `7` of `7` |
 
+## Tail check
+
+PLAN.md section 6.3 reads the worst window from the run, not from the summary. Run:
+
+```powershell
+py -3 scripts/stage3-tailcheck.py
+```
+
+It sums `net_pnl_micro` over the complete `window_end` rows of each row, prints the sum beside the row Net, and marks a row `VOID` on a mismatch, an incomplete window or an unreadable log. Rows in both tracks get a tail verdict against `-$12.50` (A) or `-3.5%` of bankroll (B).
+
+Tested on `logs/sweeps/stage2-gatefix` (`2026-12-11`): `26` rows, `26` sums matched, `0` void. The worst window of `S2-04a` `#1/2` read `-$6.24`, the same value `PLAN.md` §2 records from Stage 2.
+
 ## Result slots
 
 Fill these after the read. Keep the raw `summary.txt` files local.
