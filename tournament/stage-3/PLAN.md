@@ -3,14 +3,14 @@
 - **Status:** `LOCKED` — written `2026-12-11`, before any Stage 3 replay. Not run.
 - **Pool:** `903` windows, pinned in [inputs/pristine-903w.txt](inputs/pristine-903w.txt).
 - **Roster:** `10` configurations in two labelled groups, see §2.
-- **Decision:** one Track A finalist and one Track B finalist, or a recorded "none", see §6.
+- **Decision:** every `APPROVED` row advances to Stage 4. No finalist is named at this stage (amended `2026-12-11`, see the banner below and §6.3).
 - **Binding rule:** no threshold, pool, roster or selection rule changes after the read. See §8.
 
 > **[Amendment — 2026-12-11, operator directive, retroactive]** §6.3 steps 2 and 4 are superseded. Step 2 (drop tail failures) is removed: no configuration is blocked at any stage because of one bad window. The track bounds (`-$12.50` A, `-3.5%` of bankroll B) survive only as `TAIL-REVIEW` flags. Step 4 (one finalist per track by Net) is removed: every `APPROVED` row advances, with no headcount cap. The corrected Stage 3 pool is the 15 approved rows (11 flagged for Stage 4 mechanism review, 0 Track A because both canary rows failed `G4`). Per §8, the original read stays published beside this amendment in [ledger/results.md](ledger/results.md) §7.
 
 > **Labels:** **[Decision]** a locked rule. **[Verified Fact]** checked against the repository or the `logs/sweeps/stage2-gatefix/` summaries. **[Plan]** an execution step not yet performed.
 
-> **Terms:** a **gate** is one pass/fail survival check (`G1`–`G6`). A **track** is a capital route: Track A is the small canary route, Track B is the scaled Kelly route. A **finalist** is the one configuration per track that moves to Stage 4. A **window** is one `300`-second recorded BTC UP/DOWN epoch.
+> **Terms:** a **gate** is one pass/fail survival check (`G1`–`G6`). A **track** is a capital route: Track A is the small canary route, Track B is the scaled Kelly route. A **candidate** is one configuration that advances to Stage 4. A **window** is one `300`-second recorded BTC UP/DOWN epoch.
 
 ---
 
@@ -188,7 +188,9 @@ pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-3/inputs/pristin
 
 ---
 
-## 6. Gate rules and finalist selection
+## 6. Gate rules and advancement (amended `2026-12-11`)
+
+> **[Operative rule]** The original §6.3 steps 2 and 4 are superseded by the banner at the top of this document. Read the steps below as the locked original. The current rule is: `APPROVED` advances, a tail breach adds a `TAIL-REVIEW` flag, and no finalist is named at Stage 3.
 
 ### 6.1 Gates, as amended on `2026-12-10`
 
@@ -236,9 +238,19 @@ pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-3/inputs/pristin
 
 **[Decision] No fallback ordering.** The group label, the Stage 2 rank, and the Stage 2 Net are not tie-breaks. They appear in the report as context only.
 
+> **[Amendment — `2026-12-11`] The operative flow replaces steps 2 and 4:**
+> 1. Keep every row whose `0%` verdict is `APPROVED`.
+> 2. Compute the worst complete window. If it is below the track bound, add a `TAIL-REVIEW` flag. Do not drop the row.
+> 3. Advance every `APPROVED` row to Stage 4. There is no headcount cap. Net order is a report order, not a selection.
+> 4. Any `TAIL-REVIEW` row gets a Stage 4 mechanism review: sizing-cap variant, neighbouring toxic spread, `100ms` replay.
+> 5. One candidate is frozen only before Stage 6, by the pre-registered freeze rule (`100ms` pass, then plateau centre, then tail/`MaxDD` tie-breaks). Not by Net argmax.
+> 6. A track with no `APPROVED` row records `0` advancing. The reserve is not promoted and no gate is relaxed.
+
 ---
 
 ## 7. What each outcome means
+
+> **[Amendment — `2026-12-11`]** The two finalist rows below describe the original §6.3 rule. Under the operative rule every `APPROVED` row advances, so read them as `track has advancing rows` and `track has zero advancing rows`.
 
 | Outcome | Reading | Next step |
 | :--- | :--- | :--- |
@@ -281,7 +293,7 @@ pwsh -File scripts/sweep-params.ps1 -InputList tournament/stage-3/inputs/pristin
 
 1. Build the Stage 3 scorecard from the seven summaries, including all `26` rows and both tiers.
 2. Compute worst window per row from the `window_end` rows and confirm the sum against Net.
-3. Write the finalist table with the gate row for each finalist, the track, the tail value, and the runner-up.
+3. Write the advancement table: gate row, track, worst window and `TAIL-REVIEW` flag for every advancing row, plus any frozen candidate and its freeze rule.
 4. Publish the Stage 3 result page under `tournament/stage-3/dashboard/`, in the Stage 2 style, with a `G1`/`G2` badge and a track column.
 5. Update `PROJECT_STATE.md` and `tournament/stage-2/plan.md` §4 with the read date and the outcome.
 

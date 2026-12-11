@@ -320,8 +320,28 @@ except Exception:
 no_proc = "poly-as.exe" not in (proc or "").lower()
 s3_started = S3.exists() and any((p / "summary.txt").exists() for p in S3.iterdir() if p.is_dir())
 
-# Named once from the 2026-12-11 read (ledger/results.md). The page records them.
-FINALISTS = {"A": None, "B": "S2-02a #2/4"}
+# Worst single complete window per row, recorded in ledger/results.md section 3.
+# The run logs are git-ignored, so this table lets the page keep the tail reading.
+# A row outside the approved pool carries no recorded worst window and no flag.
+WORST = {
+    ("S2-01b-kelly-ep07-toxic-plateau", "#2/5"): -55.79,
+    ("S2-01b-kelly-ep07-toxic-plateau", "#3/5"): -47.19,
+    ("S2-01a-anchor-and-kelly-prob", "#2/4"): -45.04,
+    ("S2-01b-kelly-ep07-toxic-plateau", "#1/5"): -45.04,
+    ("S2-01b-kelly-ep07-toxic-plateau", "#4/5"): -45.04,
+    ("S2-01b-kelly-ep07-toxic-plateau", "#5/5"): -44.18,
+    ("S2-02a-kelly-ep07-cap100", "#2/4"): -19.83,
+    ("S2-02a-kelly-ep07-cap100", "#3/4"): -19.83,
+    ("S2-02a-kelly-ep07-cap100", "#4/4"): -19.83,
+    ("S2-01a-anchor-and-kelly-prob", "#4/4"): -39.15,
+    ("S2-02b-kelly-scale-grid", "#5/6"): -39.15,
+    ("S2-02b-kelly-scale-grid", "#6/6"): -40.60,
+    ("S2-02b-kelly-scale-grid", "#3/6"): -34.80,
+    ("S2-02b-kelly-scale-grid", "#4/6"): -31.61,
+    ("S2-02a-kelly-ep07-cap100", "#1/4"): -19.83,
+    ("S2-04a-small-safe-canary", "#1/2"): -6.24,
+    ("S2-04a-small-safe-canary", "#2/2"): -7.65,
+}
 
 checklist = [
     dict(n=1, item="עץ העבודה נקי והענף מיושר עם origin/main",
@@ -347,37 +367,65 @@ checklist = [
     dict(n=7, item="שבע פקודות, ולכל אחת -G5ReportOnly",
          ok=(cmd_count == 7), detail=f"{cmd_count} פקודות נושאות את הדגל"),
 ]
+for c in checklist:
+    c["src"] = "measured"
 
 # --- collect all rows -------------------------------------------------------
-out, block_info = [], []
-for block, name, _ in BLOCKS:
-    rows, info = build_rows(block, name)
-    out.extend(rows)
-    block_info.append(info)
+# The sweep logs are git-ignored. When they are absent, rebuild from the durable
+# record of the 2026-12-11 read so the committed page keeps its values.
+ARCHIVE = BASE / "record.json"
+out, block_info, arch_meta = [], [], None
+if not s3_started and ARCHIVE.exists():
+    archived = json.loads(ARCHIVE.read_text(encoding="utf-8"))
+    out = archived["rows"]
+    arch_meta = archived["meta"]
+    block_info = arch_meta["blocksInfo"]
+else:
+    for block, name, _ in BLOCKS:
+        rows, info = build_rows(block, name)
+        out.extend(rows)
+        block_info.append(info)
+
+for r in out:
+    worst = WORST.get((r["block"], r["id"]))
+    r["worst"] = worst
+    r["tailFlag"] = (("FLAG" if worst < -(r["tail"] or 0) else "PASS")
+                     if worst is not None and r.get("tail") else None)
 
 ran = [b for b in block_info if b["run"]]
 scored = [r for r in out if r["stage3"]]
 approved = [r for r in scored if (r["gate"] or {}).get("verdict") == "APPROVED"]
 best = max(scored, key=lambda r: r["net0"] or -9e9) if scored else None
 
+# PR 243: every APPROVED row advances. The tail bound is a report flag only.
+adv_by_track = {t: sum(1 for r in approved if r["track"] == t)
+                for t in ("A", "B", "reserve", "diag")}
+advance = {
+    "total": len(approved),
+    "flagged": sum(1 for r in approved if r["tailFlag"] == "FLAG"),
+    "A": adv_by_track["A"], "B": adv_by_track["B"],
+    "byTrack": adv_by_track,
+}
+
 if not ran:
     status = "NOT RUN"
     status_note = "אף בלוק של שלב 3 לא רץ. הדף מציג את התכנית הנעולה. הוא מתמלא ככל שמופיע summary.txt."
 elif len(ran) < len(BLOCKS):
     status = f"PARTIAL - {len(ran)} of {len(BLOCKS)} blocks"
-    status_note = "ריצה של שלב 3 בעיצומה או נעצרה. רק בלוקים שהסתיימו נמדדים. לא לדרג פיינליסטים לפני שכל השבעה קיימים."
+    status_note = "ריצה של שלב 3 בעיצומה או נעצרה. רק בלוקים שהסתיימו נמדדים. שורה שאושרה מתקדמת רק כשכל השבעה קיימים."
 else:
     status = "READ COMPLETE"
-    status_note = "לכל שבעת הבלוקים יש סיכום. מיישמים את סעיף 6.3 ב־PLAN.md פעם אחת, ואז רושמים את הפיינליסטים."
+    status_note = "לכל שבעת הבלוקים יש סיכום. שערים G1–G6 נקראו. כל שורה שאושרה מתקדמת לשלב 4. אין פיינליסט בשלב 3."
 
 meta = {
     "status": status, "statusNote": status_note,
+    "source": "archive" if arch_meta else "live",
     "windows": 903, "dates": len(pool_dates),
     "blocks": len(BLOCKS), "blocksRun": len(ran),
     "rows": len(out), "roster": len(ROSTER),
     "scored": len(scored), "approved0": len(approved),
     "best": best["net0"] if best else None,
-    "bestId": f"{best['block'].split('-')[0]} {best['id']}" if best else None,
+    "bestId": f"{'-'.join(best['block'].split('-')[:2])} {best['id']}" if best else None,
     "tracks": {
         "A": sum(1 for r in out if r["track"] == "A"),
         "B": sum(1 for r in out if r["track"] == "B"),
@@ -392,7 +440,7 @@ meta = {
     },
     "pool": dict(sorted(pool_dates.items())),
     "blocksInfo": block_info,
-    "finalists": FINALISTS,
+    "advance": advance,
     "checklist": checklist,
     "binary": {"hash": bin_hash, "time": bin_time.strftime("%Y-%m-%dT%H:%MZ") if bin_time else None},
     "record": {
@@ -405,6 +453,22 @@ meta = {
         [str(p.stat().st_mtime) for p in (S3, S2) if p.exists()]
     ).encode()).hexdigest()[:12],
 }
+# The archive carries the run-time facts (pool, manifest, binary, checklist).
+# Keep them when the local logs and data are absent.
+if arch_meta:
+    for k in ("windows", "dates", "blocksRun", "rows", "roster", "scored",
+              "approved0", "best", "tracks", "rosterByTrack", "pool",
+              "binary", "record"):
+        if k in arch_meta:
+            meta[k] = arch_meta[k]
+    # Items 1-5 describe the original run preconditions. They are recorded,
+    # not measured now. Items 6-7 are still measured at build time.
+    rec_items = {c["n"]: c for c in arch_meta.get("checklist", [])}
+    for c in checklist:
+        if c["n"] in (1, 2, 3, 4, 5) and c["n"] in rec_items:
+            c["ok"] = rec_items[c["n"]]["ok"]
+            c["detail"] = rec_items[c["n"]]["detail"]
+            c["src"] = "recorded"
 payload = {"meta": meta, "rows": out}
 js = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 (BASE / "data.json").write_text(js, encoding="utf-8")
