@@ -14,26 +14,14 @@
   onload="renderMathInElement(document.getElementById('criteriaStack'),{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,ignoredTags:['script','noscript','style','textarea','pre','code'],ignoredClasses:['acc-preview']});"></script>
 <style>
 :root{
-  --bg:#f5f4f0; --surface:#ffffff; --surface2:#faf9f6; --ink:#191c20; --muted:#646c76;
-  --line:#e2ded5; --line2:#efece5;
-  --green:#1c7a4b; --green-bg:#e8f4ed; --amber:#9a6206; --amber-bg:#fbf1dc;
-  --red:#a9232c; --red-bg:#fbeaeb; --grey:#7c838c; --grey-bg:#eeeff1;
-  --accent:#2b5b86; --purple:#6f42c1; --purple-bg:#f2ecfb;
-  --shadow:0 1px 2px rgba(20,24,30,.05),0 8px 24px rgba(20,24,30,.05);
+  --bg:#111318; --surface:#191c22; --surface2:#1e222a; --ink:#e7e5df; --muted:#98a1ac;
+  --line:#2a2f38; --line2:#22262e;
+  --green:#54c08a; --green-bg:#16301f; --amber:#e2a63f; --amber-bg:#2e2513;
+  --red:#e97471; --red-bg:#33191b; --grey:#868e99; --grey-bg:#242830;
+  --accent:#7fb0dc; --purple:#b897f5; --purple-bg:#241c35;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.25);
   --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
 }
-@media (prefers-color-scheme: dark){
-  :root{
-    --bg:#111318; --surface:#191c22; --surface2:#1e222a; --ink:#e7e5df; --muted:#98a1ac;
-    --line:#2a2f38; --line2:#22262e;
-    --green:#54c08a; --green-bg:#16301f; --amber:#e2a63f; --amber-bg:#2e2513;
-    --red:#e97471; --red-bg:#33191b; --grey:#868e99; --grey-bg:#242830;
-    --accent:#7fb0dc; --purple:#b897f5; --purple-bg:#241c35;
-    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.25);
-  }
-}
-html[data-theme="light"]{--bg:#f5f4f0;--surface:#fff;--surface2:#faf9f6;--ink:#191c20;--muted:#646c76;--line:#e2ded5;--line2:#efece5;--green:#1c7a4b;--green-bg:#e8f4ed;--amber:#9a6206;--amber-bg:#fbf1dc;--red:#a9232c;--red-bg:#fbeaeb;--grey:#7c838c;--grey-bg:#eeeff1;--accent:#2b5b86;--purple:#6f42c1;--purple-bg:#f2ecfb;}
-html[data-theme="dark"]{--bg:#111318;--surface:#191c22;--surface2:#1e222a;--ink:#e7e5df;--muted:#98a1ac;--line:#2a2f38;--line2:#22262e;--green:#54c08a;--green-bg:#16301f;--amber:#e2a63f;--amber-bg:#2e2513;--red:#e97471;--red-bg:#33191b;--grey:#868e99;--grey-bg:#242830;--accent:#7fb0dc;--purple:#b897f5;--purple-bg:#241c35;}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Heebo",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
 bdi,.num,.ltr{unicode-bidi:isolate;font-variant-numeric:tabular-nums;direction:ltr;display:inline-block}
@@ -49,8 +37,8 @@ nav.hubbar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--s
 .tabbtn:hover{border-color:var(--accent);color:var(--ink)}
 .tabbtn.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .tabbtn .pill{font-family:var(--mono);font-size:10.5px;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--bg) 16%,transparent);border:1px solid color-mix(in srgb,currentColor 25%,transparent)}
-.themebtn,.navlink{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 13px;font:inherit;font-size:13px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;text-decoration:none}
-.themebtn:hover,.navlink:hover{border-color:var(--accent);color:var(--accent)}
+.navlink{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 13px;font:inherit;font-size:13px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;text-decoration:none}
+.navlink:hover{border-color:var(--accent);color:var(--accent)}
 
 .wrap{max-width:1180px;margin:0 auto;padding:22px 20px 80px}
 .tab-panel{display:none}
@@ -158,15 +146,14 @@ details.stage-acc[open] .acc-preview{display:none}
 .crit-row:last-child{border-bottom:0;padding-bottom:0}
 @media(max-width:700px){.crit-row{grid-template-columns:1fr;gap:4px}}
 .crit-var{font-family:var(--mono);font-weight:600;color:var(--accent);font-size:12.5px}
-.crit-val{color:var(--ink);font-size:13px;overflow-x:auto}
-.crit-val .katex-display{margin:2px 0;text-align:left}
+.crit-val{color:var(--ink);font-size:13px;overflow-x:auto;text-align:center}
+.crit-val .katex-display{margin:2px 0;text-align:center}
 .crit-val .katex{font-size:1.02em}
 .crit-note{direction:rtl;text-align:right;font-family:inherit;font-weight:400;font-size:12.5px;color:var(--muted);line-height:1.5}
 .gates-grid{direction:ltr;text-align:left;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:6px}
 .gate-item{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px 11px;display:flex;align-items:center;gap:10px;font-size:12.5px}
 .gate-id{background:var(--surface);border:1px solid var(--line);color:var(--accent);font-family:var(--mono);font-weight:700;padding:1px 7px;border-radius:5px}
 
-.controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
 .f-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px 12px;border-radius:999px;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer}
 .f-btn.active,.f-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--surface2)}
 
@@ -203,7 +190,6 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       <button type="button" class="tabbtn" data-tab="stage-3">שלב 3 <span class="pill">הושלם · 15 מתקדמים</span></button>
       <button type="button" class="tabbtn" data-tab="stages-4-8">שלבים 4–8 <span class="pill">הבא · מפת דרכים</span></button>
     </div>
-    <button type="button" class="themebtn" id="theme">◐ מצב כהה</button>
   </div>
 </nav>
 
@@ -419,6 +405,12 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       <a class="navlink" href="stage-1/dashboard/stage-1-dashboard.html" target="_blank" rel="noopener">פתח במסך מלא ↗</a>
     </div>
     <iframe id="stage1Frame" data-src="stage-1/dashboard/stage-1-dashboard.html" title="Stage 1 Split A Dashboard" style="width:100%;height:calc(100vh - 150px);min-height:760px;border:1px solid var(--line);border-radius:14px;background:var(--bg)"></iframe>
+    <section>
+      <h2>הגדרות שנבחנו בשלב 1</h2>
+      <p class="lead">אותה טבלת פרמטרים של הדשבורד, עם ההגדרות של השלב הזה. שורת <code>DEFAULTS</code> קפואה בראש. תג צבעוני = ערך ששונה מ־<code>DEFAULTS</code>. קו אלכסוני = לא הוגדר.</p>
+      <div class="hub-matrix" id="mirror-stage-1"></div>
+    </section>
+
   </div>
 
   <!-- TAB 3: STAGE 2 RESULTS & 553W POOL -->
@@ -446,65 +438,11 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     </section>
 
     <section>
-      <h2>פירוק מאגר ה-<code>553w</code> והוכחת אפס חפיפה <span class="n">02</span></h2>
-      <p class="lead">התפלגות החלונות לפי תאריך <code>UTC</code> מתוך <code>903</code> חלונות <code>data/pristine/</code>.</p>
-      <div class="tscroll">
-        <table>
-          <thead>
-            <tr><th>תאריך UTC</th><th>סה״כ Pristine</th><th>נצרך ב-Stage 1</th><th>Stage 2 נקי</th><th>הערות</th></tr>
-          </thead>
-          <tbody>
-            <tr><td class="mono">2026-11-28</td><td class="num">117</td><td class="num">0</td><td class="num"><strong>117</strong></td><td>מקור קמפיין <code>fwd-20261128-cand_b_v1</code> (סגור)</td></tr>
-            <tr><td class="mono">2026-11-29</td><td class="num">70</td><td class="num">0</td><td class="num"><strong>70</strong></td><td>מקור קמפיין <code>fwd-20261128-cand_b_v1</code> (סגור)</td></tr>
-            <tr><td class="mono">2026-11-30</td><td class="num">90</td><td class="num">0</td><td class="num"><strong>90</strong></td><td>מקור קמפיין <code>fwd-20261128-cand_b_v1</code> (סגור)</td></tr>
-            <tr><td class="mono">2026-12-01</td><td class="num">147</td><td class="num">0</td><td class="num"><strong>147</strong></td><td>מקבץ לחץ שלילי (<code>Adverse stress</code>)</td></tr>
-            <tr><td class="mono">2026-12-02</td><td class="num">89</td><td class="num">0</td><td class="num"><strong>89</strong></td><td>מקבץ לחץ שלילי (<code>Adverse stress</code>)</td></tr>
-            <tr><td class="mono">2026-12-03..06</td><td class="num">256</td><td class="num">256</td><td class="num">0</td><td>נצרך במלואו ב-<code>Stage 1</code></td></tr>
-            <tr><td class="mono">2026-12-07</td><td class="num">110</td><td class="num">94</td><td class="num"><strong>16</strong></td><td><code>94w</code> ב-<code>Stage 1</code> · <code>16w</code> נקיים ל-<code>Stage 2</code></td></tr>
-            <tr><td class="mono">2026-12-08</td><td class="num">24</td><td class="num">0</td><td class="num"><strong>24</strong></td><td><code>24w</code> נקיים ל-<code>Stage 2</code></td></tr>
-            <tr style="font-weight:700;background:var(--surface2)"><td>סה״כ</td><td class="num">903</td><td class="num">350</td><td class="num up">553</td><td><code>0</code> חפיפה (<code>ExactComplement = True</code>)</td></tr>
-          </tbody>
-        </table>
-      </div>
+      <h2>הגדרות שנבחנו בשלב 2</h2>
+      <p class="lead">אותה טבלת פרמטרים של הדשבורד, עם ההגדרות של השלב הזה. שורת <code>DEFAULTS</code> קפואה בראש. תג צבעוני = ערך ששונה מ־<code>DEFAULTS</code>. קו אלכסוני = לא הוגדר.</p>
+      <div class="hub-matrix" id="mirror-stage-2"></div>
     </section>
 
-    <section>
-      <h2>רשימת <code>49</code> המועמדים של <code>Stage 2</code> <span class="n">03</span></h2>
-      <p class="lead">סננו לפי שכבה או מסלול כדי לראות כל בלוק, ההגדרות המדויקות שלו ב-<code>sweep-params.ps1</code>, והתוצאה שקבע ב-<code>Stage 1</code>.</p>
-      <div class="controls" id="filterBar">
-        <button type="button" class="f-btn active" data-f="all">הכול (<code>49</code> הרצות)</button>
-        <button type="button" class="f-btn" data-f="Tier A"><code>Tier A</code> ליבה (<code>21</code>)</button>
-        <button type="button" class="f-btn" data-f="Tier B"><code>Tier B</code> הרחבה (<code>28</code>)</button>
-        <button type="button" class="f-btn" data-f="Track A">מסלול <code>Track A</code> (<code>Canary</code>)</button>
-        <button type="button" class="f-btn" data-f="Track B">מסלול <code>Track B</code> (<code>Kelly</code>)</button>
-      </div>
-      <div class="tscroll">
-        <table id="rosterTable">
-          <thead>
-            <tr>
-              <th>בלוק</th>
-              <th>שכבה</th>
-              <th>מסלול</th>
-              <th>הרצות</th>
-              <th>הגדרות מדויקות (<code>sweep-params.ps1</code>)</th>
-              <th>תוצאה ב-<code>Stage 1</code> (<code>300w</code>)</th>
-              <th>סיבת קידום / מה בודקים ב-<code>Stage 2</code></th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section>
-      <h2>תוצאות <code>Stage 2</code> <span class="n">04</span></h2>
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-          <div><strong><code>5 מתוך 49</code> עברו.</strong> <code>S2-01a #4/4</code>, <code>S2-01b #3/5</code>, <code>S2-02a #2/4</code>, <code>#3/4</code>, <code>#4/4</code>. כל <code>5</code> הן שורות <code>Kelly</code>. השער החוסם: <code>G3</code> שימור זנב (<code>18</code>) ו-<code>G4</code> <code>MaxDD</code> (<code>17</code>).</div>
-          <span class="badge b-mat">הושלם</span>
-        </div>
-      </div>
-    </section>
   </div>
 
   <!-- TAB 4: STAGE 3 RESULTS -->
@@ -586,6 +524,12 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     <section>
       <h2>דשבורד <code>Stage 3</code> <span class="n">04</span></h2>
       <iframe id="stage3Frame" data-src="stage-3/dashboard/stage-3-dashboard.html" title="Stage 3 Dashboard" style="width:100%;height:calc(100vh - 190px);min-height:720px;border:1px solid var(--line);border-radius:14px;background:var(--bg)"></iframe>
+    <section>
+      <h2>הגדרות שנבחנו בשלב 3</h2>
+      <p class="lead">אותה טבלת פרמטרים של הדשבורד, עם ההגדרות של השלב הזה. שורת <code>DEFAULTS</code> קפואה בראש. תג צבעוני = ערך ששונה מ־<code>DEFAULTS</code>. קו אלכסוני = לא הוגדר.</p>
+      <div class="hub-matrix" id="mirror-stage-3"></div>
+    </section>
+
     </section>
   </div>
 
@@ -654,34 +598,47 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
 
 </div>
 
+<style>.hub-matrix{margin-top:12px}.hub-matrix .fallback{padding:14px 16px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13px}</style>
 <script>
 (function() {
-  const tbtn = document.getElementById('theme');
   const FRAMES = {
     'stage-1': document.getElementById('stage1Frame'),
     'stage-2': document.getElementById('stage2Frame'),
     'stage-3': document.getElementById('stage3Frame')
   };
-  const loadedFrames = new Set();
-
-  const applyTheme = t => {
-    document.documentElement.dataset.theme = t;
-    tbtn.textContent = t === 'dark' ? '◑ מצב בהיר' : '◐ מצב כהה';
-    Object.values(FRAMES).forEach(f => {
-      if (f && loadedFrames.has(f) && f.contentWindow) {
-        f.contentWindow.postMessage({ type: 'set-theme', theme: t }, '*');
+  function mirror(frameId) {
+    const f = document.getElementById(frameId);
+    const host = document.getElementById('mirror-' + frameId.replace('Frame', '').replace(/^stage/, 'stage-'));
+    if (!f || !host) return;
+    let doc = null;
+    try { doc = f.contentDocument; } catch (e) { doc = null; }
+    const wrap = doc && doc.querySelector('.matrix-wrap');
+    const legend = doc && doc.querySelector('.legend-inline');
+    const styleEl = doc && doc.querySelector('style');
+    if (!wrap || !styleEl || !legend) {
+      if (!host.shadowRoot && !host.textContent.trim()) {
+        const a = f.getAttribute('src') || f.dataset.src || '';
+        host.innerHTML = '<div class="fallback">הטבלה מוצגת בתוך הדשבורד. <a href="' + a + '" target="_blank" rel="noopener">פתח את הדשבורד ↗</a></div>';
       }
-    });
-  };
-  let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  applyTheme(theme);
-  tbtn.onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; applyTheme(theme); };
+      return;
+    }
+    const cs = doc.defaultView.getComputedStyle(doc.documentElement);
+    const names = (styleEl.textContent.match(/--[a-z0-9-]+(?=\s*:)/g) || []);
+    names.forEach(n => host.style.setProperty(n, cs.getPropertyValue(n).trim()));
+    if (!host.shadowRoot) host.attachShadow({ mode: 'open' });
+    const sr = host.shadowRoot;
+    sr.innerHTML = '';
+    const st = document.createElement('style');
+    st.textContent = styleEl.textContent;
+    const box = document.createElement('div');
+    box.append(legend.cloneNode(true), wrap.cloneNode(true));
+    sr.append(st, box);
+  }
 
   Object.values(FRAMES).forEach(f => {
     if (!f) return;
     f.addEventListener('load', () => {
-      loadedFrames.add(f);
-      if (f.contentWindow) f.contentWindow.postMessage({ type: 'set-theme', theme }, '*');
+      setTimeout(() => mirror(f.id), 120);
     });
   });
 
@@ -871,54 +828,6 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     });
   });
 
-  const ROSTER = [
-    { block: "S2-01a", tier: "Tier A", track: "Track A", runs: 2, cmd: "-Bankrolls off -MaxEntryProbs 0.7,0.8", res: "DEFAULTS: +$62.21 (Worst -$6.07, ExTop5 +$30.74, CI_Lo +$0.080) | EP0.7: +$65.18 (ROI +7.40%, 5%/18%, ROMAD 10.73)", why: "קבוצת הבקרה (0.8) ומגביל הסיכון (0.7) שהוריד Tail ב-15pp." },
-    { block: "S2-01a", tier: "Tier A", track: "Track B", runs: 2, cmd: "-Bankrolls large -KellyFractions 0.25 -MaxEntryProbs 0.7,0.8", res: "EP0.7: +$216.13 (ExTop5 +$50.85, CI_Lo +$0.195, ROMAD 9.18) | EP0.8: +$208.15 (ExTop5 -$2.97, CI_Lo -$0.205)", why: "משווה ישירות EP=0.7 מול EP=0.8 תחת Kelly $1000." },
-    { block: "S2-01b", tier: "Tier A", track: "Track B", runs: 5, cmd: "-Bankrolls large -KellyFractions 0.25 -MaxEntryProbs 0.7 -ToxicEntrySpreads off,20000,30000,40000,50000 -AdmitCancelOrders false", res: "+$190.96..+$247.30 | ROI +10.68%..+13.47% | 9%/19%..11%/23% | ExTop5 +$61.70..+$77.16 | CI_Lo +$0.28..+$0.43 | ROMAD 9.09..11.06", why: "פלטו האלופים של Stage 1 (S1-42): ביצועי שיא, פיזור יציב ו-99.8%+ רווחי מיזוג ב-Top 5." },
-    { block: "S2-03a", tier: "Tier A", track: "Track A", runs: 6, cmd: "-MaxEntryPrices 0.75,off -EntryCutoffs 120,180,off", res: "מ-$0.75/120s (+$83.48, ROMAD 13.74, CI_Lo +$0.063) ו-off/120s (+$88.13, ROMAD 14.51) עד off/off (+$192.02, 9%/34%, ExTop5 +$144.89)", why: "פלטו הליבה של Non-Kelly ($50 / 20sh): מאזן בין ROMAD שיא ב-120s לרווח מקסימלי ב-off." },
-    { block: "S2-04a", tier: "Tier A", track: "Track A", runs: 2, cmd: "-VMax 25 -BaseSize 10 -MaxEntryPrices 0.75,off -EntryCutoffs off", res: "$0.75/off: +$111.52 | 3%/27% | WorstW -$5.61 | ExTop5 +$80.36 | CI_Lo +$0.018 | ROMAD 12.82 (S1-24)", why: "גיבור Track A Canary: תואם תקרת $25 ב-Stage 8a עם הזנב הכי נמוך בטורניר." },
-    { block: "S2-02a", tier: "Tier A", track: "Track B", runs: 4, cmd: "-Bankrolls large -KellyFractions 0.25 -MaxEntryProbs 0.7 -KellyHardCap 100 -ToxicEntrySpreads off,20000,30000,40000 -AdmitCancelOrders false", res: "S1-43 (300w): +$112.63..+$146.20 | 6%/19%..10%/26% | MaxDD $15.80 | ROMAD 7.12..9.25 | ExTop5 +$31.04..+$64.08 | 5/5 ימים", why: "הוכיח עצמו ב-S1-43! ניצח את DEFAULTS פי 2.3 עם הזנב הכי נקי ב-Kelly." },
-    { block: "S2-02b/c", tier: "Tier B", track: "Track B", runs: 7, cmd: "-Bankrolls 500,750,1000 -KellyFractions 0.25,0.30 (6) + -Bankrolls 250 -KellyFractions 0.35 (1)", res: "$1000 c=.30: +$221.96 (ExTop5 -$8.15) | $500 c=.30: +$137.44 | $250 c=.35: +$85.37 (WorstW -$10.70, CI_Lo +$0.179)", why: "מפת קנה-מידה ל-Kelly כולל $250 היציב ששרד את מבחן ExTop5." },
-    { block: "S2-03b", tier: "Tier B", track: "Track A", runs: 7, cmd: "-Gammas 0.04,0.08 (4) + -VarianceSpreads false (2) על 0.75,off x off + -Gammas 0.25 -VarianceSpreads false (1)", res: "g=.04: +$219.60 (WorstW -$13.86, Tail 51%) | Var=F: +$212.38 (Tail 58%) | g=.25 Var=F: +$127.42 (ExTop5 +$84.33, 5/5 ימים)", why: "מתמודדי Non-Kelly עם רווח גבוה אך Tail גבולי, ו-g=0.25 Var=F היציב." },
-    { block: "S2-04b..e", tier: "Tier B", track: "Track A", runs: 8, cmd: "V100/B50 (1) + V100/B20 (2) + V100/B100+Leg1Cap $18/$25 (4) + V50/B35/g.08 (1)", res: "V100/B20: +$185.06 | Leg1Cap25/120s: +$162.34 (CI_Lo +$0.231, 22%/35%) | Leg1Cap25/off: +$195.80 | B35/g.08: +$125.39", why: "בודק חלופות מידה לא-קלי (כולל תקרת Leg 1 בדולרים וגודל 35/50 מניות)." },
-    { block: "S2-05a..d", tier: "Tier B", track: "Track A", runs: 6, cmd: "HedgeSkew 0.25,0.50 (2) + EP0.7/Delay0 (1) + NonK Toxic $0.02/$0.04 (2) + MaxPair 970k off/off (1)", res: "HS=0.25: +$61.42 vs $45.99 (-13pp) | EP.7/D0: +$69.14 | Toxic 4c: +$52.84 vs $45.99 | MaxPair970k: +$180.22 (ExTop5 +$134.21)", why: "מנגנונים משלימים להורדת זנב או הרחבת מרווח ללא Kelly." }
-  ];
-
-  const tbody = document.querySelector("#rosterTable tbody");
-  let activeFilter = "all";
-
-  function renderTable() {
-    const rows = ROSTER.filter(row => {
-      if (activeFilter === "all") return true;
-      if (activeFilter.startsWith("Track")) return row.track === activeFilter;
-      return row.tier === activeFilter;
-    });
-    tbody.innerHTML = rows.map(row => {
-      const tCls = row.tier === "Tier A" ? "b-mat" : "b-purp";
-      const trCls = row.track === "Track A" ? "b-risk" : "b-mat";
-      return `
-        <tr>
-          <td><code>${row.block}</code></td>
-          <td><span class="badge ${tCls}">${row.tier}</span></td>
-          <td><span class="badge ${trCls}">${row.track}</span></td>
-          <td class="num"><strong>${row.runs}</strong></td>
-          <td><code>${row.cmd}</code></td>
-          <td>${row.res}</td>
-          <td>${row.why}</td>
-        </tr>
-      `;
-    }).join("");
-  }
-
-  document.querySelectorAll("#filterBar .f-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("#filterBar .f-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      activeFilter = btn.dataset.f;
-      renderTable();
-    });
-  });
-
   const toggleAllBtn = document.getElementById('toggleAllAcc');
   if (toggleAllBtn) {
     toggleAllBtn.addEventListener('click', () => {
@@ -928,7 +837,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       toggleAllBtn.textContent = anyClosed ? 'סגור הכול' : 'פתח הכול';
     });
   }
-  renderBracket(); renderFunnel(); renderTable();
+  renderBracket(); renderFunnel();
 })();
 </script>
 </body>
