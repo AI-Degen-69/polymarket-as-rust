@@ -46,6 +46,17 @@ The `18` blocks reran into `logs/sweeps/stage2-gatefix/` under the amended gates
 
 First fail @0%: `G3` 18, `G4` 17, `APPROVED` 5, `G2` 3, `G1` 3, `NEEDS-OOS` 2, `G6` 1. The `5` approvals match the option (b) prediction (`5`, range `3–7`), not the option (a) prediction (`10`, range `7–13`).
 
+## Advancement groups (2026-12-11)
+
+Stage 3 replays `10` configurations in two labelled groups. See [plan.md §3.4](plan.md).
+
+| Group | Meaning | Configurations |
+|---|---|---|
+| **Group 1** | Cleared the amended Tier A gates | `S2-01a` `#4/4`, `S2-01b` `#3/5`, `S2-02a` `#2/4`, `#3/4`, `#4/4` |
+| **Group 2** | One leader per metric, owner-directed | `S2-01b` `#2/5` (Net 0%, ROI), `S2-04d` `#4/4` (Net 3%), `S2-05d` `#1/1` (Retention), `S2-02b` `#1/6` (Retain R), `S2-04a` `#1/2` (Tail gate) |
+
+Group 2 is a disclosed exception to the no-`FAIL`-to-Stage-3 rule. It does not replace Group 1. The dashboard shows a green `G1` or blue `G2` badge on each of the `10` rows, and a group filter. Neither group has run Stage 3 yet.
+
 ## Contents
 
 - [`plan.md`](plan.md) — locked Stage 2 execution contract, zero-overlap proof, risk mechanics, promotion gates, and exact sweep commands.

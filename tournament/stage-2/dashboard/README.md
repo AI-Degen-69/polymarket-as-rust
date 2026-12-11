@@ -38,6 +38,10 @@ It writes `data.json` and renders `index.html` from `template.html`. It takes a 
 | `build_dashboard.py` | yes | Parses `summary.txt`, builds the payload, renders the page |
 | `data.json` | no | Derived payload |
 
+## Advancement groups
+
+The page labels `10` rows for Stage 3. A green `G1` badge marks the `5` configurations that cleared the amended Tier A gates. A blue `G2` badge marks the `5` owner-directed metric leaders (Net 0%, Net 3%, ROI, Retention, Retain R, Tail gate). Use the **All groups** filter to show one set. The roster and values live in [../plan.md](../plan.md) §3.4. The badges come from the `GROUP1` and `GROUP2` tables in `build_dashboard.py`.
+
 ## Reading the page
 
 - Net is at `0%` rebate. The `3%` column is an estimate and is not banked. Promotion reads `0%`.
