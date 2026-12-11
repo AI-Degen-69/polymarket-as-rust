@@ -82,6 +82,6 @@ Track A records `none` under §6.3 step 6. `S2-04a` `#1/2` reads MaxDD `33%` and
 ## 6. What this read establishes, and what it does not
 
 - **Verified:** the highest-Net Kelly rows are the least robust. `S2-01b` `#2/5` earns `+$572.09` but loses `$55.79` in its worst window, `$20.79` past the bound. `S2-01a` `#2/4` and `S2-01b` `#1/5` are the same configuration, and they read the same Net and the same worst window, which confirms deterministic replay.
-- **Verified:** `S2-02a` `#2/4`–`#4/4` share one worst window at `-$19.83` and stay inside `$35.00`. That is `1.77%` of bankroll.
+- **Verified:** `S2-02a` `#2/4`–`#4/4` share one worst window at `-$19.83` and stay inside `$35.00`. That is `1.98%` of bankroll.
 - **Not established:** forward profitability. All `903` windows were previously seen by closed campaigns. This pool supplies `0` new out-of-sample windows.
 - **Risk:** `S2-02a` has `4` configurations and only `1` toxic-spread value differs from the neighbours. The `$0.02` row ranks first, `$0.04` third, and `off` fourth. The plateau is shallow, so the ranking rests on a small spread.
