@@ -2,19 +2,19 @@
 
 Central, consistent workspace for every stage of the `polymarket-as-rust` parameter tournament and validation pipeline.
 
-> **Unified Hub:** Open [`index.html`](index.html) for the single entry point. It holds `לוח הטורניר` (the bracket board and window progress), embedded dashboards for `שלב 1`, `שלב 2` and `שלב 3`, an access card for every stage, and `שלבים 4–8` as the roadmap.
+> **Unified Hub:** Open [`tournament-hub.html`](index.html) for the single entry point. It holds `לוח הטורניר` (the bracket board and window progress), embedded dashboards for `שלב 1`, `שלב 2` and `שלב 3`, an access card for every stage, and `שלבים 4–8` as the roadmap.
 
 ## Directory Layout
 
 ```text
 tournament/
-├── index.html                         # Unified Tournament Hub (Board + Stage 1 + Stage 2 + Stage 3 + Stages 4–8)
+├── tournament-hub.html                         # Unified Tournament Hub (Board + Stage 1 + Stage 2 + Stage 3 + Stages 4–8)
 ├── README.md                          # Master index (this file)
 ├── general/
 │   └── roadmap.md                     # End-to-end Stages 0–8a/8b roadmap & dual-track governance
 ├── stage-1/                           # Split A Tournament (350w union, 43 sweeps, 425 configs) — DONE
 │   ├── README.md                      # Stage 1 summary & changelog
-│   ├── dashboard/                     # Interactive Stage 1 Split A dashboard (index.html, template.html, build_data.py, drawdown.py)
+│   ├── dashboard/                     # Interactive Stage 1 Split A dashboard (stage-1-dashboard.html, template.html, build_data.py, drawdown.py)
 │   ├── ledger/                        # Persistent directional ledger (stage1-directional-ledger.md), stage1-baseline.json, checklist (JSONL stays local under logs/sweeps/stage1/)
 │   ├── scripts/                       # Stage 1 directional analyzer (analyze_stage1_sweep.py)
 │   └── inputs/                        # Input lists placeholder
@@ -37,9 +37,9 @@ tournament/
 
 | Stage | Name | Status | Scope & Key Artifacts |
 | :--- | :--- | :--- | :--- |
-| **Stage 1** | Split A Tournament | **Done** | `43` sweeps (`425` configs) across `350w` union. [Dashboard](stage-1/dashboard/index.html) · [Ledger](stage-1/ledger/stage1-directional-ledger.md) |
-| **Stage 2** | Holdback Validation | **Done** | `49` runs (`21` Tier A + `28` Tier B) on `553w` (`0%` overlap). `5/49` passed. [Dashboard](stage-2/dashboard/index.html) · [Plan](stage-2/plan.md) |
-| **Stage 3** | Full Chronological Confirmation | **Done** | `26` runs on `903w` (`11` UTC dates). `15/26` passed, `4` survived the tail bound. Track B finalist `S2-02a #2/4`. [Dashboard](stage-3/dashboard/index.html) · [Results](stage-3/ledger/results.md) |
+| **Stage 1** | Split A Tournament | **Done** | `43` sweeps (`425` configs) across `350w` union. [Dashboard](stage-1/dashboard/stage-1-dashboard.html) · [Ledger](stage-1/ledger/stage1-directional-ledger.md) |
+| **Stage 2** | Holdback Validation | **Done** | `49` runs (`21` Tier A + `28` Tier B) on `553w` (`0%` overlap). `5/49` passed. [Dashboard](stage-2/dashboard/stage-2-dashboard.html) · [Plan](stage-2/plan.md) |
+| **Stage 3** | Full Chronological Confirmation | **Done** | `26` runs on `903w` (`11` UTC dates). `15/26` passed, `4` survived the tail bound. Track B finalist `S2-02a #2/4`. [Dashboard](stage-3/dashboard/stage-3-dashboard.html) · [Results](stage-3/ledger/results.md) |
 | **Stage 4** | Targeted Mechanism Ablation | **Next** | Single-variable ablation vs `S2-02a #2/4`. [Stage 4](stage-4/README.md) |
 | **Stage 5** | Candidate Freeze & `Twin 2` | **Planned** | Freeze Track A & B + `40 / 100 / 250 ms` latency replay. [Stage 5](stage-5/README.md) |
 | **Stage 6** | Pre-Registered Clean OOS | **Planned** | `>= 300` fresh post-freeze windows (`>= 3` UTC dates). [Stage 6](stage-6/README.md) |
@@ -63,7 +63,7 @@ Every stage dashboard uses the same seven sections, in the same order, with the 
 
 The six KPI cards keep one meaning per slot: rows scored, blocks or sweeps run, approved rows, best Net, outcome, next step.
 
-All three stage pages share one style file: [`dashboard.css`](dashboard.css). Each build script reads that file and inlines it into the page through the `__SHARED_CSS__` placeholder, so the committed `index.html` stays self-contained and the pages cannot drift apart. Edit only `dashboard.css` for style.
+All three stage pages share one style file: [`dashboard.css`](dashboard.css). Each build script reads that file and inlines it into the page through the `__SHARED_CSS__` placeholder, so the committed `tournament-hub.html` stays self-contained and the pages cannot drift apart. Edit only `dashboard.css` for style.
 
 All three stage pages are in Hebrew and read right to left: `<html lang="he" dir="rtl">`. The style file uses logical properties (`inline-start`, `inline-end`), so the layout mirrors without a second sheet. Numbers, config ids and gate names stay in Latin script inside `<bdi dir="ltr">`, so each one reads left to right and does not move in the run.
 
@@ -71,9 +71,9 @@ Stage 1 states that it has no gates: `G1`–`G4` were deferred, so it screens an
 
 ## Quick Links
 
-- [Unified Tournament Hub (HTML)](index.html)
+- [Unified Tournament Hub (HTML)](tournament-hub.html)
 - [Stages 0–8a/8b Roadmap](general/roadmap.md)
-- [Stage 1 Split A Dashboard](stage-1/dashboard/index.html) · [Section order](#dashboard-section-order)
-- [Stage 2 Dashboard](stage-2/dashboard/index.html) · [Plan](stage-2/plan.md)
-- [Stage 3 Dashboard](stage-3/dashboard/index.html) · [Results](stage-3/ledger/results.md)
+- [Stage 1 Split A Dashboard](stage-1/dashboard/stage-1-dashboard.html) · [Section order](#dashboard-section-order)
+- [Stage 2 Dashboard](stage-2/dashboard/stage-2-dashboard.html) · [Plan](stage-2/plan.md)
+- [Stage 3 Dashboard](stage-3/dashboard/stage-3-dashboard.html) · [Results](stage-3/ledger/results.md)
 - [Project State](../PROJECT_STATE.md) · [Documentation Index](../docs/README.md)

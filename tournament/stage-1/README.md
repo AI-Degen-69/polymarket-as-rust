@@ -6,7 +6,7 @@
 
 ## Contents
 
-- [`dashboard/index.html`](dashboard/index.html) — Self-contained interactive Stage 1 Split A dashboard (`43` sweeps, `425` configs, MaxDD & ROMAD). Rebuild guide: [`dashboard/README.md`](dashboard/README.md).
+- [`dashboard/stage-1-dashboard.html`](dashboard/stage-1-dashboard.html) — Self-contained interactive Stage 1 Split A dashboard (`43` sweeps, `425` configs, MaxDD & ROMAD). Rebuild guide: [`dashboard/README.md`](dashboard/README.md).
 - [`ledger/stage1-directional-ledger.md`](ledger/stage1-directional-ledger.md) — Persistent append-only Stage 1 ledger (`S1-01`..`S1-43`). (`stage1-directional-ledger.jsonl` is a local git-ignored artifact under `logs/sweeps/stage1/`.)
 - [`ledger/stage1-baseline.json`](ledger/stage1-baseline.json) — `DEFAULTS` reference (`+$62.21` / `+$0.2074/w`, `ROI +5.77%`, `Drag/Tail 21%/33%` on `300w` Set 7).
 - [`ledger/sweep-roadmap-checklist.md`](ledger/sweep-roadmap-checklist.md) — Stage 1 sweep execution checklist.

@@ -339,9 +339,9 @@ if tpl:
     with open(CSS_PATH, encoding="utf-8") as f:
         shared_css = f.read()
     page = tpl.replace("__SHARED_CSS__", shared_css).replace("__DATA__", js.replace("<", "\\u003c"))
-    with open(os.path.join(BASE, "index.html"), "w", encoding="utf-8") as f:
+    with open(os.path.join(BASE, "stage-1-dashboard.html"), "w", encoding="utf-8") as f:
         f.write(page)
-    print("index.html bytes", os.path.getsize(os.path.join(BASE, "index.html")))
+    print("stage-1-dashboard.html bytes", os.path.getsize(os.path.join(BASE, "stage-1-dashboard.html")))
 print("sweeps", len(sweeps), "configs", len(payload), "bytes", len(js.encode("utf-8")))
 print("\nMISMATCH top5:", len(mismatch))
 for m in mismatch: print("  ", m)

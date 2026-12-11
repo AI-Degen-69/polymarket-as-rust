@@ -3,7 +3,7 @@
 - **Status:** `18 / 18` blocks ran on the locked `553w` pool under the amended gates (PR #219, [plan.md](plan.md) §3.3). `5` of `49` configurations clear the Tier A gates at `0%` and `3%` rebate: `S2-01a` `#4/4`, `S2-01b` `#3/5`, `S2-02a` `#2/4`, `#3/4`, `#4/4`. All five are Kelly configurations. They advance to Stage 3.
 - **Dataset:** `553` unseen pristine windows across `7` UTC dates (`2026-11-28`..`2026-12-02`, `2026-12-07`, `2026-12-08`), `0` overlap with Stage 1 (`350 + 553 = 903`), passed via `-InputList tournament/stage-2/inputs/stage1-unseen-553w.txt`.
 - **Promoted Roster:** `49` runs (`21` Tier A confirmatory + `28` Tier B secondary) across `S2-01..S2-05`.
-- **Dashboard:** [dashboard/index.html](dashboard/index.html) — every configuration, its Net, gates and first failed gate. Rebuild with `py -3 tournament/stage-2/dashboard/build_dashboard.py`.
+- **Dashboard:** [dashboard/stage-2-dashboard.html](dashboard/stage-2-dashboard.html) — every configuration, its Net, gates and first failed gate. Rebuild with `py -3 tournament/stage-2/dashboard/build_dashboard.py`.
 
 ## Headline results (553 windows, conservative queue, 0% rebate)
 
@@ -61,5 +61,5 @@ Group 2 is a disclosed exception to the no-`FAIL`-to-Stage-3 rule. It does not r
 
 - [`plan.md`](plan.md) — locked Stage 2 execution contract, zero-overlap proof, risk mechanics, promotion gates, and exact sweep commands.
 - [`inputs/stage1-unseen-553w.txt`](inputs/stage1-unseen-553w.txt) — chronological `553`-window manifest list (`0` Stage 1 overlap).
-- [`dashboard/`](dashboard/index.html) — results page and its builder.
+- [`dashboard/`](dashboard/stage-2-dashboard.html) — results page and its builder.
 - `ledger/`, `artifacts/` — reserved for Stage 2 outputs.

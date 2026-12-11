@@ -1,4 +1,4 @@
-"""Build the Stage 2 results dashboard (data.json + index.html).
+"""Build the Stage 2 results dashboard (data.json + stage-2-dashboard.html).
 
 Reads each block from the newest run that has it, in this order:
 
@@ -274,9 +274,9 @@ js = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 tpl = (BASE / "template.html").read_text(encoding="utf-8")
 shared_css = CSS.read_text(encoding="utf-8")
 page = tpl.replace("__SHARED_CSS__", shared_css).replace("__DATA__", js.replace("<", "\\u003c"))
-(BASE / "index.html").write_text(page, encoding="utf-8")
+(BASE / "stage-2-dashboard.html").write_text(page, encoding="utf-8")
 print(f"blocks={len(BLOCKS)} configs={len(out)} new={len(new_rows)} old={len(old_rows)} used={used}")
 print(f"best={meta['best']} {meta['bestBlock']} {meta['bestId']} positive={meta['positive']}")
 print(f"approved0={meta['approved0']} approved3={meta['approved3']} oosPositive={meta['oosPositive']}")
 print("verdicts", dict(sorted(verdicts.items(), key=lambda x: -x[1])))
-print("index.html bytes", (BASE / "index.html").stat().st_size)
+print("stage-2-dashboard.html bytes", (BASE / "stage-2-dashboard.html").stat().st_size)

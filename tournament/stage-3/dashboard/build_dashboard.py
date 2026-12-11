@@ -1,4 +1,4 @@
-"""Build the Stage 3 dashboard (data.json + index.html).
+"""Build the Stage 3 dashboard (data.json + stage-3-dashboard.html).
 
 Stage 3 has not run yet. The page therefore shows the locked plan, the roster
 and the pinned pool now, and adds gate rows, Net and verdicts when the seven
@@ -10,7 +10,7 @@ Sources, in order of preference:
 2. logs/sweeps/stage2-gatefix/<block>/summary.txt - Stage 2 baseline values
    for the same 26 rows, shown as context only.
 
-The committed index.html is the durable record. Logs are git-ignored.
+The committed stage-3-dashboard.html is the durable record. Logs are git-ignored.
 """
 import json, pathlib, re, hashlib, datetime, subprocess
 
@@ -265,7 +265,7 @@ if BIN.exists():
             bin_gap = None
 
 # The page cannot include its own rebuilt output, so that file is not a tree change.
-_OWN_FILES = {"tournament/stage-3/dashboard/index.html"}
+_OWN_FILES = {"tournament/stage-3/dashboard/stage-3-dashboard.html"}
 _changes = [ln for ln in git("status", "--porcelain").splitlines()
             if ln.strip().split(None, 1)[-1].replace("\\", "/") not in _OWN_FILES]
 clean = not _changes
@@ -369,9 +369,9 @@ js = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 tpl = (BASE / "template.html").read_text(encoding="utf-8")
 shared_css = CSS.read_text(encoding="utf-8")
 page = tpl.replace("__SHARED_CSS__", shared_css).replace("__DATA__", js.replace("<", "\\u003c"))
-(BASE / "index.html").write_text(page, encoding="utf-8")
+(BASE / "stage-3-dashboard.html").write_text(page, encoding="utf-8")
 print(f"status={status} blocks={len(BLOCKS)} run={len(ran)} rows={len(out)} roster={len(ROSTER)}")
 print(f"approved={len(approved)} best={meta['best']} {meta['bestId']} tracks={meta['tracks']}")
 print(f"pool={pool_rows} missing={pool_missing} manifest={manifest_n} cmds={cmd_count}")
 print(f"checklist={[(c['n'], c['ok']) for c in checklist]}")
-print("index.html bytes", (BASE / "index.html").stat().st_size)
+print("stage-3-dashboard.html bytes", (BASE / "stage-3-dashboard.html").stat().st_size)

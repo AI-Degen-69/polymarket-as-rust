@@ -6,7 +6,7 @@
 - **Part I Dataset (raw output since pruned):** `logs/sweeps/25-11_16-21-55Z_18runs_20caps-226w` (`18` configurations × `20` captures = `360` JSONL files, `226` 5-minute windows, `QueueDecay=conservative`); the findings below are the retained record of that audit.
 - **Part II Runs Compared:** `logs/sweeps/25-11_21-55-50Z_boundary-9runs_20caps-226w` (Config `#6/9`) vs. `logs/sweeps/26-11_07-55-07Z_1runs_21caps-241w` (Config `#1/1`).
 - **Verification Standard:** [strategy-verification-spec.md](strategy-verification-spec.md)
-- **Stage 1 Split A table:** the directional ledger scored `425` configuration rows across `43` sweeps into [tournament/stage-1/dashboard/index.html](../tournament/stage-1/dashboard/index.html), with raw per-config `Net0`, ROI, max drawdown and ROMAD, and the separate `Δ/w`, `ROI−Base` and `Tail` `pp` columns that compare each row with its `DEFAULTS` baseline. Read it for the full table behind the per-sweep numbers. Nothing below depends on it.
+- **Stage 1 Split A table:** the directional ledger scored `425` configuration rows across `43` sweeps into [tournament/stage-1/dashboard/stage-1-dashboard.html](../tournament/stage-1/dashboard/stage-1-dashboard.html), with raw per-config `Net0`, ROI, max drawdown and ROMAD, and the separate `Δ/w`, `ROI−Base` and `Tail` `pp` columns that compare each row with its `DEFAULTS` baseline. Read it for the full table behind the per-sweep numbers. Nothing below depends on it.
 
 ---
 

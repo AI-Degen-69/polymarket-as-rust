@@ -2,7 +2,7 @@
 
 > **Epistemic labels:** **[Verified Fact]** checked against repository state; **[Decision]** binding rule; **[Draft]** Stages 3–8 blueprint subject to refinement after Stage 2–3 results.
 >
-> **Visual companion:** [index.html](../index.html)
+> **Visual companion:** [index.html](../tournament-hub.html)
 
 ## Dual-Track Architecture
 
@@ -18,7 +18,7 @@
 | Stage | Name | Status | Scope, Dataset & Key Gate |
 | :--- | :--- | :--- | :--- |
 | **Stage 0** | Code & Clean Data | **Done** | `cargo test --workspace`, `data_guard.py --verify-pristine`, `data_verify_gates.py`. `988w` pristine verified; `data/holdout-sealed/` (`60w`, `1` UTC day) stays permanently sealed. |
-| **Stage 1** | Split A Tournament | **Done** | `43` sweeps (`425` configs, `377` unique) across `350w` union (`5` UTC dates), `QueueDecay=conservative`, `G1–G4=DEFERRED`. [Dashboard](../stage-1/dashboard/index.html) |
+| **Stage 1** | Split A Tournament | **Done** | `43` sweeps (`425` configs, `377` unique) across `350w` union (`5` UTC dates), `QueueDecay=conservative`, `G1–G4=DEFERRED`. [Dashboard](../stage-1/dashboard/stage-1-dashboard.html) |
 | **Stage 2** | Holdback Validation | **Next (Locked)** | Run `49` configs (`21` Tier A + `28` Tier B) on `553` unseen windows ([stage1-unseen-553w.txt](../stage-2/inputs/stage1-unseen-553w.txt), `7` UTC dates, `0%` overlap) by running the `S2-01..S2-05` blocks in [Stage 2 Plan](../stage-2/plan.md) with `-InputList tournament/stage-2/inputs/stage1-unseen-553w.txt`. Promote **all** qualifying configs that clear the locked Tier A / Tier B gates (no headcount cap) across Track A & Track B. See [Stage 2 Plan](../stage-2/plan.md). |
 | **Stage 3** | Full Chronological Confirmation | **Broad Plan (`0` new OOS)** | Replay **all** Stage 2 qualifiers (uncapped) across all `903` pristine windows (`11` contiguous UTC dates `Nov 28–Dec 08`). Tests unbroken chronological path (`MaxDD <= 25%`, `70/30 >= 50%`, continuous Kelly `Warmup -> Active` curve, `score_sweep.py`) and selects `1` Track A + `1` Track B candidate. |
 | **Stage 4** | Targeted Mechanism Ablation | **Broad Plan** | Single-variable ablation vs the Stage 3 winners (only unresolved high-value interactions) under pre-registered rules. |
