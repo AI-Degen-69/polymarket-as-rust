@@ -53,15 +53,15 @@ Every stage dashboard uses the same seven sections, in the same order, with the 
 | # | Section | Content |
 | :--- | :--- | :--- |
 | Header | Title and status | Stage number, title, one-line scope, fact chips, status banner, six KPI cards |
-| `01` | Stage overview | The Stage 0–8 path: stage, status, evidence, next step |
-| `02` | Gates and thresholds | Every rule the stage applies, with its reading |
+| `01` | Gates and thresholds | Stage-only rules, rendered with KaTeX formulas and a short reading |
+| `02` | Candidates and tested settings | Full candidate parameter matrix, with a frozen `DEFAULTS` row |
 | `03` | Results | Named rows first, then the full row table with filters |
 | `04` | Stage analysis | Charts and track cards that belong to this stage only |
 | `05` | Method and selection rule | How the stage selects, promotes or ranks |
 | `06` | Inputs and run record | Pool, hashes, plan hash, binary, checklist |
 | `07` | Read this with care | Limits and open risks |
 
-The six KPI cards keep one meaning per slot: rows scored, blocks or sweeps run, approved rows, best Net, outcome, next step.
+The six KPI cards keep one meaning per slot: rows scored, blocks or sweeps run, approved rows, best Net, outcome, stage summary.
 
 All three stage pages share one style file: [`dashboard.css`](dashboard.css). Each build script reads that file and inlines it into the page through the `__SHARED_CSS__` placeholder, so the committed `tournament-hub.html` stays self-contained and the pages cannot drift apart. Edit only `dashboard.css` for style.
 

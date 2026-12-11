@@ -4,7 +4,7 @@ Static page for the Stage 2 holdback validation. It reads every block's `summary
 
 Counts: `18` blocks, `49` configurations (`18` Kelly-sized, `31` non-Kelly; the five Kelly blocks hold 20 rows because two `S2-01a` configurations run flat with `Bankroll=off`), `553` windows over `7` UTC dates. `5` configurations approved at `0%` and `3%` rebate under the amended gates: `S2-01a` `#4/4`, `S2-01b` `#3/5`, `S2-02a` `#2/4`, `#3/4`, `#4/4`.
 
-The page opens at [stage-2-dashboard.html](stage-2-dashboard.html). Values are embedded, so it needs no server and no network.
+The page opens at [stage-2-dashboard.html](stage-2-dashboard.html). Values are embedded, so it needs no server. KaTeX loads from a CDN, so a network connection is needed for the gate formulas.
 
 ## Run sources
 
@@ -21,7 +21,7 @@ All `49` rows share one `Win` rule: windows won over windows with results, zero-
 
 ## Page layout
 
-The page uses the shared stage design and the shared seven-section order: overview, gates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left. The style comes from [`../../dashboard.css`](../../dashboard.css), inlined at build time; the template holds only the `<style>__SHARED_CSS__</style>` placeholder.
+The page uses the shared stage design and the shared seven-section order: gates, candidates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left. The style comes from [`../../dashboard.css`](../../dashboard.css), inlined at build time; the template holds only the `<style>__SHARED_CSS__</style>` placeholder.
 
 ## Rebuild
 

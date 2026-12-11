@@ -55,6 +55,46 @@ SHOW = [("Bankroll", "BK"), ("Kelly c", "c"), ("Entry Prob", "EP"), ("Entry Pric
 SKIP = {("Variance", "true"), ("Hedge Skew", "1"), ("Gamma", "0.12"), ("Entry Cut", "off"),
         ("Entry Price", "$0.65"), ("Entry Delay", "15s")}
 
+# Candidate parameter matrix. DEFAULTS is the frozen production baseline; every
+# row starts from it and overrides what its label or block actually changed.
+CAND_DEFAULTS = {
+    "VMax": "$50", "BaseSize": "20", "MaxPair": "980000", "KellyHardCap": None, "SliceAlpha": None,
+    "Bankroll": "off", "Kelly c": "off", "Leg1 Cap": "off", "Tier 1 Cap": "on", "T1 Trigger": "off",
+    "Hedge Skew": "1", "Gamma": "0.12", "Variance": "on", "Entry Price": "$0.65", "Entry Cut": "120s",
+    "Entry Prob": "0.8", "Entry Delay": "15s", "Min Ticks": "1", "Fee Floor": "off",
+    "Hysteresis": "0.25", "Toxic Spr": "off", "Admit Cxl": "off", "Toxic USD": "off",
+    "Toxic Win": "5000", "Flat Tol": "0sh", "Cross Loss": "$0.08", "Threshold": "$0.015",
+    "Window Ms": "1000", "Cooldown Ms": "1000", "Direction": "on", "L2 Edge": "off",
+    "L2 Mode": "on-crosses-book", "L2 Tau": "off",
+}
+CAND_BLOCK = {
+    "S2-02a": {"KellyHardCap": "$100"},
+    "S2-04a": {"VMax": "$25", "BaseSize": "10"},
+    "S2-04b": {"VMax": "$100", "BaseSize": "50"},
+    "S2-04c": {"VMax": "$100", "BaseSize": "20"},
+    "S2-04d": {"VMax": "$100", "BaseSize": "100"},
+    "S2-04e": {"BaseSize": "35"},
+    "S2-05d": {"MaxPair": "970000"},
+}
+CAND_LABEL_KEYS = {
+    "BK": "Bankroll", "c": "Kelly c", "EP": "Entry Prob", "Px": "Entry Price",
+    "Cut": "Entry Cut", "γ": "Gamma", "g": "Gamma", "Var": "Variance",
+    "Skew": "Hedge Skew", "Delay": "Entry Delay", "Tox": "Toxic Spr", "Leg1": "Leg1 Cap",
+}
+
+
+def cand_params(block, label):
+    p = dict(CAND_DEFAULTS)
+    for seg in re.split(r"[·|]", label or ""):
+        m = re.match(r"^(\S+)\s+(.+)$", seg.strip())
+        if not m:
+            continue
+        k = CAND_LABEL_KEYS.get(m.group(1))
+        if k:
+            p[k] = m.group(2).strip()
+    p.update(CAND_BLOCK.get("-".join(block.split("-")[:2]), {}))
+    return p
+
 
 def cells(line):
     return [c.strip() for c in line.strip().strip("|").split("|")]
@@ -205,6 +245,8 @@ def build_rows(block, name):
             "s2verdict": (roster or {}).get("verdict"),
             "stage3": bool(s3),
         })
+    for r in rows:
+        r["cand"] = cand_params(block, r["label"])
     return rows, {"block": block, "name": name, "run": bool(s3),
                   "windows": head.get("windows"), "vmax": head.get("vmax")}
 

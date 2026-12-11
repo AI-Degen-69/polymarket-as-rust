@@ -4,7 +4,7 @@ Static page for the Stage 1 Split A parameter tournament. It scores every config
 
 Counts: `43` sweeps (`S1-01` to `S1-43`), `425` matched configuration rows, `0` unmatched.
 
-The page opens at [stage-1-dashboard.html](stage-1-dashboard.html). It needs no server, no network, and no Python, because every value is embedded in the HTML.
+The page opens at [stage-1-dashboard.html](stage-1-dashboard.html). It needs no server and no Python, because every value is embedded in the HTML. KaTeX loads from a CDN, so a network connection is needed for the gate formulas.
 
 ## Rebuild
 
@@ -42,7 +42,7 @@ Committing them would duplicate `stage-1-dashboard.html`, add roughly `217` KB o
 
 ## Page layout
 
-The page uses the shared stage design and the shared seven-section order: overview, gates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left, as in the Stage 2 and Stage 3 dashboards. The page reads one sweep layer at a time in section 04.
+The page uses the shared stage design and the shared seven-section order: gates, candidates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left, as in the Stage 2 and Stage 3 dashboards. The page reads one sweep layer at a time in section 04.
 
 The style comes from [`../../dashboard.css`](../../dashboard.css), inlined at build time. The page source holds a `<style>__SHARED_CSS__</style>` placeholder and no local CSS.
 
