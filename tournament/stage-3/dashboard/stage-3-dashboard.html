@@ -204,6 +204,7 @@ details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.75}
 .matrix-wrap tr.defaults-row td.col-stick-1,.matrix-wrap tr.defaults-row td.col-stick-2,.matrix-wrap tr.defaults-row td.col-stick-3{z-index:5}
 .matrix-wrap tbody td.col-stick-1,.matrix-wrap tbody td.col-stick-2,.matrix-wrap tbody td.col-stick-3{background:var(--panel);z-index:3;border-inline-end:1px solid var(--line)}
 .matrix-wrap tbody tr:hover td.col-stick-1,.matrix-wrap tbody tr:hover td.col-stick-2,.matrix-wrap tbody tr:hover td.col-stick-3{background:#161d28}
+@media(max-width:700px){.matrix-wrap .col-stick-1,.matrix-wrap .col-stick-2,.matrix-wrap .col-stick-3{position:static;width:auto;min-width:auto}}
 .matrix-wrap td{white-space:nowrap;font-family:var(--mono);font-size:12px;padding:6px 9px}
 .cell-na{background-image:linear-gradient(to top left, transparent calc(50% - 0.6px), var(--line) 50%, transparent calc(50% + 0.6px))}
 .val-on{color:var(--green);font-weight:600}
@@ -211,7 +212,7 @@ details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.75}
 .val-mod{color:var(--teal);background:color-mix(in srgb, var(--teal) 12%, transparent);border:1px solid color-mix(in srgb, var(--teal) 30%, transparent);border-radius:5px;padding:1px 6px}
 .matrix-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
 .matrix-filters label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim);cursor:pointer}
-.matrix-filters input[type=checkbox]{accent-color:var(--teal)}
+.matrix-filters input[type=checkbox]{accent-color:var(--teal);min-width:0;padding:0}
 
 /* cross-stage: verdict strip, chart cards, result filter buttons, pool bars */
 .verdict-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
@@ -241,7 +242,8 @@ details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.75}
 .f-btn:hover{border-color:var(--teal)}
 .f-btn.active{background:var(--teal);color:#071318;border-color:var(--teal)}
 .poolbar{display:inline-block;width:72px;height:8px;background:#0c1119;border-radius:2px;overflow:hidden;margin-inline-start:8px;vertical-align:middle}
-.poolbar span{display:block;height:100%;background:linear-gradient(90deg,#2f8f88,#4fd1c5);border-radius:2px}</style>
+.poolbar span{display:block;height:100%;background:linear-gradient(90deg,#2f8f88,#4fd1c5);border-radius:2px}
+</style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
@@ -251,7 +253,7 @@ details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.75}
 <header><div class="wrap">
   <div class="eyebrow">טורניר · שלב 3</div>
   <h1>אישור לאורך כל הציר הזמני</h1>
-  <div class="sub">עשר הגדרות בשם מפורש (חמש שעברו את השערים וחמש שנבחרו בידי הבעלים לפי מדד) משוחזרות על כל <bdi dir="ltr">903</bdi> החלונות הנקיים, במסלול אחד רצוף על פני <bdi dir="ltr">11</bdi> תאריכי UTC. השלב הזה לא מוסיף נתונים חדשים מחוץ למדגם. הוא מודד את צורת המסלול ובוחר פיינליסט אחד למסלול A ואחד למסלול B.</div>
+  <div class="sub">עשר הגדרות בשם מפורש (חמש שעברו את השערים וחמש שנבחרו בידי הבעלים לפי מדד) משוחזרות על כל <bdi dir="ltr">903</bdi> החלונות הנקיים, במסלול אחד רצוף על פני <bdi dir="ltr">11</bdi> תאריכי UTC. השלב הזה לא מוסיף נתונים חדשים מחוץ למדגם. הוא מודד את צורת המסלול. כל שורה שאושרה מתקדמת לשלב 4. אין בחירת פיינליסט ואין תקרת מספר בשלב הזה.</div>
   <div class="metaline" id="metaline"></div>
 </div></header>
 
@@ -261,7 +263,7 @@ details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.75}
   <div class="kpis" id="kpis"></div>
 
     <h2>שערים וספים <span class="tag">01</span></h2>
-  <p class="note">התכנית נעולה. אף שער, מאגר, רשימה או כלל דירוג לא זז אחרי שהסיכום הראשון קיים. מקור: <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a> סעיפים <bdi dir="ltr">6.1</bdi> ו־<bdi dir="ltr">6.3</bdi>.</p>
+  <p class="note">התכנית נעולה. אף שער, מאגר, רשימה או כלל דירוג לא זז אחרי שהסיכום הראשון קיים. גבול הזנב אינו שער מאז תיקון <bdi dir="ltr">2026-12-11</bdi> (PR <bdi dir="ltr">243</bdi>). מקור: <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a> סעיפים <bdi dir="ltr">6.1</bdi> ו־<bdi dir="ltr">6.3</bdi>.</p>
   <div class="crit-list">
     <div class="crit-row"><span class="crit-var">G1 · Net IS</span><span class="crit-val">\(\text{IS Net} > \$0\)</span><span class="crit-note">חציון של 200 פיצולי 70/30 אקראיים, זרע 20261210.</span></div>
     <div class="crit-row"><span class="crit-var">G2 · Net OOS</span><span class="crit-val">\(\text{OOS Net} > \$0\)</span><span class="crit-note">אותו חציון אקראי, על 903 חלונות.</span></div>
@@ -269,9 +271,8 @@ details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.75}
     <div class="crit-row"><span class="crit-var">G4 · MaxDD</span><span class="crit-val">\(\text{MaxDD} \le 25\%\;\mid\;G_1\)</span><span class="crit-note">נקרא רק כשער G1 עובר, אחרת GATED.</span></div>
     <div class="crit-row"><span class="crit-var">G5 · Drag/Tail</span><span class="crit-val">\(\text{Drag} \le 30\%,\;\text{Tail} \le 50\%\)</span><span class="crit-note">לדיווח בלבד. התא מציג REPORT ושני הערכים נשארים גלויים.</span></div>
     <div class="crit-row"><span class="crit-var">G6 · שכנים</span><span class="crit-val">\(\text{neighbours} \ge 60\%\)</span><span class="crit-note">באותו בלוק, צעד ציר אחד למעלה או למטה.</span></div>
-    <div class="crit-row"><span class="crit-var">זנב מסלול A</span><span class="crit-val">\(\text{WorstWin} \ge -\$12.50\)</span><span class="crit-note">מסלול הקנרית, תקרת VMax $25.</span></div>
-    <div class="crit-row"><span class="crit-var">זנב מסלול B</span><span class="crit-val">\(\text{WorstWin} \ge -3.5\%\;\text{bankroll}\)</span><span class="crit-note">$-17.50$ ב־$500, $-26.25$ ב־$750, $-35.00$ ב־$1000.</span></div>
-    <div class="crit-row"><span class="crit-var">שובר שוויון</span><span class="crit-val">\(\text{Net}_{0\%}\downarrow,\;\text{MaxDD\%}\downarrow,\;\text{DayCI95\_Lo}\uparrow,\;|\text{WorstWin}|\downarrow\)</span><span class="crit-note">ארבעה שלבים, לפי הסדר. שוויון שנשאר נרשם כשוויון.</span></div>
+    <div class="crit-row"><span class="crit-var">TAIL-REVIEW · דיווח</span><span class="crit-val">\(\text{WorstWin} < -\$12.50\;(A)\;\text{or}\;-3.5\% \cdot B\)</span><span class="crit-note">לא שער. חריגה מסמנת שורה לבדיקת מנגנון בשלב 4. שורה לא נפסלת על חלון אחד. מסלול A: $12.50. מסלול B: $17.50, $26.25 או $35.00.</span></div>
+    <div class="crit-row"><span class="crit-var">מתקדם לשלב 4</span><span class="crit-val">\(\text{verdict}_{0\%} = \text{APPROVED}\)</span><span class="crit-note">כל שורה שאושרה. אין תקרת מספר ואין בחירת פיינליסט בשלב הזה.</span></div>
   </div>
 
   <h2>מועמדים והגדרות שנבחנו <span class="tag">02</span></h2>
@@ -287,7 +288,7 @@ details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.75}
     <table id="candMatrix"><thead></thead><tbody></tbody></table>
   </div>
 <h2>תוצאות ודירוג <span class="tag">03</span></h2>
-  <p class="note">קודם עשר השורות שנבחרו בשם, אחר כך כל <bdi dir="ltr">26</bdi> השורות. הערכים של שלב <bdi dir="ltr">2</bdi> הם ערכי הכניסה. שורה מקבוצה <bdi dir="ltr">2</bdi> חייבת לעבור כל שער על <bdi dir="ltr">903</bdi> חלונות לפני שהיא יכולה לזכות במסלול. התווית של קבוצה <bdi dir="ltr">1</bdi> לא נותנת לה יתרון. הצבעים: <span class="c-good">ירוק = עומד בסף</span>, <span class="c-ok">ענבר = סביר</span>, <span class="c-bad">אדום = מתחת לסף</span>.</p>
+  <p class="note">קודם עשר השורות שנבחרו בשם, אחר כך כל <bdi dir="ltr">26</bdi> השורות. הערכים של שלב <bdi dir="ltr">2</bdi> הם ערכי הכניסה. שורה מקבוצה <bdi dir="ltr">2</bdi> חייבת לעבור כל שער על <bdi dir="ltr">903</bdi> חלונות לפני שהיא מתקדמת. התווית של קבוצה <bdi dir="ltr">1</bdi> לא נותנת לה יתרון. עמודת הזנב היא דיווח בלבד. הצבעים: <span class="c-good">ירוק = עומד בסף</span>, <span class="c-ok">ענבר = סביר</span>, <span class="c-bad">אדום = מתחת לסף</span>.</p>
 
   <div class="verdict-strip" id="verdictStrip"></div>
 
@@ -317,14 +318,14 @@ details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.75}
       <thead><tr>
         <th>בלוק</th><th>הגדרה</th><th>מסלול</th>
         <th class="num">Net 0%</th><th class="num">Net 3%</th><th class="num">MaxDD</th>
-        <th>Drag / Tail</th><th class="num">Nbr</th><th class="num">גבול זנב</th><th>פסק דין</th>
+        <th>Drag / Tail</th><th class="num">Nbr</th><th class="num">חלון גרוע</th><th>TAIL-REVIEW</th><th>פסק דין</th>
       </tr></thead>
       <tbody></tbody>
     </table>
   </div>
 
   <h2>ניתוח השלב מכיוונים שונים <span class="tag">04</span></h2>
-  <p class="note">שורה יכולה לזכות רק בתוך המסלול שלה. מסלול A הוא מסלול הקנרית הקטן, עד <bdi dir="ltr">$25</bdi>. מסלול B הוא מסלול Kelly מוגדל. שורות הגודל הקבוע של <bdi dir="ltr">$50</bdi> הן עתודה, ובלוק הגודל הקבוע של <bdi dir="ltr">$100</bdi> הוא אבחון בלבד.</p>
+  <p class="note">כל שורה שאושרה מתקדמת לשלב 4. המסלול קובע את גבול הדיווח של הזנב ואת התאמת הקנרית. אין תחרות ואין בחירת מנצח בשלב הזה. מסלול A הוא מסלול הקנרית הקטן, עד <bdi dir="ltr">$25</bdi>. מסלול B הוא מסלול Kelly מוגדל. שורות הגודל הקבוע של <bdi dir="ltr">$50</bdi> הן עתודה, ובלוק הגודל הקבוע של <bdi dir="ltr">$100</bdi> הוא אבחון בלבד.</p>
   <div class="grid3" id="trackCards"></div>
 
   <div class="charts-grid">
@@ -356,33 +357,36 @@ details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.75}
   </div>
 
   <h2>שיטה וכלל בחירה <span class="tag">05</span></h2>
-  <p class="note">מיישמים את הצעדים פעם אחת, אחרי שכל שבעת הסיכומים קיימים. אין סדר חלופי. תווית הקבוצה והדירוג משלב <bdi dir="ltr">2</bdi> הם הקשר, לא שובר שוויון.</p>
+  <p class="note">מיישמים את הצעדים פעם אחת, אחרי שכל שבעת הסיכומים קיימים. תיקון <bdi dir="ltr">2026-12-11</bdi> (PR <bdi dir="ltr">243</bdi>): הזנב אינו שער, וכל שורה שאושרה מתקדמת בלי תקרת מספר.</p>
   <div class="crit-list">
     <div class="crit-row"><span class="crit-var">שימור כרונולוגי (G3)</span><span class="crit-val">\(\text{retention} = \dfrac{\text{Net}_{\text{late}}/0.30W}{\text{Net}_{\text{early}}/0.70W}\)</span><span class="crit-note">30% האחרונים בציר הזמן מול 70% הראשונים. סף 50%.</span></div>
-    <div class="crit-row"><span class="crit-var">גבול זנב</span><span class="crit-val">\(\text{WorstWin} \ge -\max(\$12.50,\ 3.5\% \cdot B)\)</span><span class="crit-note">מסלול A: $12.50. מסלול B: 3.5% מההון — $17.50, $26.25 או $35.00.</span></div>
-    <div class="crit-row"><span class="crit-var">דירוג (4 שלבים)</span><span class="crit-val">\(\text{Net}_{0\%}\downarrow,\ \text{MaxDD}\downarrow,\ \text{CI95}_{lo}\uparrow,\ |\text{WorstWin}|\downarrow\)</span><span class="crit-note">שוויון שנשאר אחרי שלב 4 נרשם כשוויון. הבעלים מחליט.</span></div>
+    <div class="crit-row"><span class="crit-var">TAIL-REVIEW (דיווח)</span><span class="crit-val">\(\text{WorstWin} < -\max(\$12.50,\ 3.5\% \cdot B)\)</span><span class="crit-note">מסלול A: $12.50. מסלול B: 3.5% מההון. חריגה מסמנת לבדיקת מנגנון. אינה מורידה שורה.</span></div>
+    <div class="crit-row"><span class="crit-var">סדר הדיווח</span><span class="crit-val">\(\text{Net}_{0\%}\downarrow,\ \text{MaxDD}\downarrow,\ \text{CI95}_{lo}\uparrow,\ |\text{WorstWin}|\downarrow\)</span><span class="crit-note">תצוגה בלבד. אינו בוחר פיינליסט. בחירה אחת ננעלת רק לפני שלב 6.</span></div>
   </div>
   <div class="card" style="margin-top:14px">
     <h3>סדר העבודה</h3>
     <ol class="steps">
-      <li>להוריד כל שורה שפסק הדין שלה ב־<bdi dir="ltr">0%</bdi> אינו <b>APPROVED</b>.</li>
-      <li>להוריד כל שורה שנכשלת בגבול הזנב של המסלול שלה. <b>מסלול A:</b> החלון השלם הגרוע ביותר של <bdi dir="ltr">-$12.50</bdi> ומעלה. <b>מסלול B:</b> החלון הגרוע ביותר של <bdi dir="ltr">-3.5%</bdi> מההון ומעלה.</li>
-      <li>לדרג את מה שנשאר: <b>1)</b> Net ב־<bdi dir="ltr">0%</bdi> מהגבוה לנמוך. <b>2)</b> <bdi dir="ltr">MaxDD%</bdi> נמוך יותר. <b>3)</b> גבול תחתון של <bdi dir="ltr">95%</bdi> מקובץ לפי יום, ב־<bdi dir="ltr">$/חלון</bdi>, גבוה יותר. <b>4)</b> חלון גרוע קטן יותר בערך מוחלט.</li>
-      <li>לקבוע את השורה העליונה בכל מסלול לפיינליסט. לכל היותר אחד למסלול.</li>
-      <li>אם נשאר שוויון אחרי צעד <bdi dir="ltr">3.4</bdi>, רושמים שוויון ולא קובעים פיינליסט למסלול הזה. הבעלים מחליט.</li>
-      <li>אם למסלול אין שורה כשירה, רושמים <b>אין</b>. לא מקדמים את העתודה ולא מרפים משער.</li>
+      <li>לקרוא את השערים <bdi dir="ltr">G1–G6</bdi> ב־<bdi dir="ltr">0%</bdi>. שורה מתקדמת רק אם פסק הדין שלה <b>APPROVED</b>.</li>
+      <li>לחשב את החלון הגרוע לכל שורה. אם הוא חורג מגבול המסלול, לרשום <b>TAIL-REVIEW</b>. לא להוריד את השורה על חלון אחד.</li>
+      <li>להעביר את כל שורה שאושרה לשלב <bdi dir="ltr">4</bdi>. אין תקרת מספר. סדר Net הוא סדר תצוגה בלבד.</li>
+      <li>לבדוק כל שורת <bdi dir="ltr">TAIL-REVIEW</bdi> בשלב <bdi dir="ltr">4</bdi>: וריאנט תקרת גודל, ספרד רעיל שכן, ושחזור ב־<bdi dir="ltr">100ms</bdi>.</li>
+      <li>לנעול מועמד אחד רק לפני שלב <bdi dir="ltr">6</bdi>, לפי כלל הקפיאה הרשום: מעבר <bdi dir="ltr">100ms</bdi>, מרכז מישור, ואז זנב ו־<bdi dir="ltr">MaxDD</bdi>. לא לפי Net.</li>
+      <li>אם למסלול אין שורה שאושרה, רושמים <b>0 מתקדמים</b>. לא מקדמים את העתודה ולא מרפים משער.</li>
     </ol>
   </div>
 
+  <hr style="border:0;border-top:1px solid var(--line);margin:44px 0 8px">
+
   <h2>קלטים, הרכב חלונות ויומן ריצה <span class="tag">06</span></h2>
-  <p class="note">הקלטים המדויקים של השלב. חתימת SHA-256 שונה היא רישום מוקדם חדש, לא הרצה חוזרת. רשימת הבדיקה שלפני הריצה נקראת מהמאגר בזמן הבנייה. תשובה שלילית פירושה עצור. פריט <bdi dir="ltr">3</bdi> משווה את זמן הקובץ הבינארי עם שינוי ה־Rust האחרון.</p>
+  <p class="note">הקלטים המדויקים של השלב. חתימת SHA-256 שונה היא רישום מוקדם חדש, לא הרצה חוזרת. תשובה שלילית פירושה עצור. פריט <bdi dir="ltr">3</bdi> משווה את זמן הקובץ הבינארי עם שינוי ה־Rust האחרון.</p>
+  <p class="note" id="srcNote"></p>
   <div class="tblwrap" style="max-height:none">
     <table id="recTbl">
-      <thead><tr><th>פריט</th><th>ערך</th></tr></thead>
+      <thead><tr><th>פריט</th><th>ערך</th><th>מקור</th></tr></thead>
       <tbody></tbody>
     </table>
   </div>
-  <p class="note" style="margin-top:22px"><bdi dir="ltr">903</bdi> חלונות, אחד לשורה, הועברו עם <code>-InputList</code>. <bdi dir="ltr">75</bdi> החלונות של <bdi dir="ltr">9–10</bdi> בדצמבר נשארים בחוץ ולא נוגעים בהם עד שלב <bdi dir="ltr">6</bdi>. הבר מימין לכל תאריך מראה את משקלו במאגר.</p>
+  <p class="note" style="margin-top:22px"><bdi dir="ltr">903</bdi> חלונות, אחד לשורה, הועברו עם <code>-InputList</code>. <bdi dir="ltr">75</bdi> החלונות של <bdi dir="ltr">9–10</bdi> בדצמבר נשארים בחוץ ולא נוגעים בהם עד שלב <bdi dir="ltr">6</bdi>. הבר מימין לכל תאריך מראה את משקלו במאגר. <span id="poolSrc"></span></p>
   <div class="tblwrap" style="max-height:none">
     <table id="poolTbl">
       <thead><tr><th>תאריך UTC</th><th class="num">חלונות</th><th class="num">משקל</th></tr></thead>
@@ -392,7 +396,7 @@ details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.75}
   <p class="note" style="margin-top:22px">רשימת הבדיקה שלפני הריצה:</p>
   <div class="tblwrap" style="max-height:none">
     <table class="chk" id="chkTbl">
-      <thead><tr><th>#</th><th>פריט</th><th>תוצאה</th><th>פירוט</th></tr></thead>
+      <thead><tr><th>#</th><th>פריט</th><th>תוצאה</th><th>פירוט</th><th>מקור</th></tr></thead>
       <tbody></tbody>
     </table>
   </div>
@@ -408,13 +412,13 @@ details .body{margin-top:10px;color:#c3cfdf;font-size:13px;line-height:1.75}
       <li><span class="pill n">בנייה</span> לבנות מחדש עם <code>py -3 tournament/stage-3/dashboard/build_dashboard.py</code>. ה־<code>stage-3-dashboard.html</code> שנשמר במאגר הוא התיעוד, כי הלוגים לא נשמרים ב־git.</li>
     </ul>
   </div>
-<footer>נבנה ב־<span id="built"></span>. הסכומים בדולרים. Net לא כולל החזר, אלא אם קוראים את עמודת <bdi dir="ltr">3%</bdi>. הערכים נקראים מ־<code>summary.txt</code> של כל בלוק.חתימת המקור <span class="src" id="sha"></span>.</footer>
+<footer>נבנה ב־<span id="built"></span>. הסכומים בדולרים. Net לא כולל החזר, אלא אם קוראים את עמודת <bdi dir="ltr">3%</bdi>. <span id="srcFooter"></span> חתימת המקור <span class="src" id="sha"></span>.</footer>
 </div>
 
 <div class="tip" id="tip"></div>
 
 <script>
-const DATA = {"meta":{"status":"READ COMPLETE","statusNote":"לכל שבעת הבלוקים יש סיכום. מיישמים את סעיף 6.3 ב־PLAN.md פעם אחת, ואז רושמים את הפיינליסטים.","windows":903,"dates":11,"blocks":7,"blocksRun":7,"rows":26,"roster":10,"scored":26,"approved0":15,"best":572.09,"bestId":"S2 #2/5","tracks":{"A":2,"B":17,"reserve":3,"diag":4},"rosterByTrack":{"A":1,"B":7,"reserve":1,"diag":1},"pool":{"2026-11-28":117,"2026-11-29":70,"2026-11-30":90,"2026-12-01":147,"2026-12-02":89,"2026-12-03":69,"2026-12-04":30,"2026-12-05":53,"2026-12-06":104,"2026-12-07":110,"2026-12-08":24},"blocksInfo":[{"block":"S2-01a-anchor-and-kelly-prob","name":"עוגן + הסתברות כניסה של Kelly","run":true,"windows":903,"vmax":50.0},{"block":"S2-01b-kelly-ep07-toxic-plateau","name":"Kelly EP 0.7, מישור ספרדים רעילים","run":true,"windows":903,"vmax":50.0},{"block":"S2-02a-kelly-ep07-cap100","name":"Kelly EP 0.7, תקרה $100","run":true,"windows":903,"vmax":50.0},{"block":"S2-02b-kelly-scale-grid","name":"רשת גדלים של Kelly","run":true,"windows":903,"vmax":50.0},{"block":"S2-04a-small-safe-canary","name":"קנרית VMax $25","run":true,"windows":903,"vmax":25.0},{"block":"S2-04d-leg1-const-notional","name":"רגל 1 בגודל קבוע","run":true,"windows":903,"vmax":100.0},{"block":"S2-05d-maxpair-970k","name":"זוג מקסימלי $0.97","run":true,"windows":903,"vmax":50.0}],"finalists":{"A":null,"B":"S2-02a #2/4"},"checklist":[{"n":1,"item":"עץ העבודה נקי והענף מיושר עם origin/main","ok":false,"detail":"git status מציג שינויים"},{"n":2,"item":"לא רץ תהליך poly-as.exe","ok":true,"detail":"לא נמצא תהליך"},{"n":3,"item":"הקובץ הבינארי תואם לקוד ה־Rust הנוכחי, והחתימה נרשמה","ok":true,"detail":"72135cc8d585c501... מ־2026-12-10 01:34 UTC; שינוי ה־Rust האחרון b417328 2026-12-10T02:10:16+02:00; הקובץ הבינארי חדש יותר, cargo מדווח שהכול מעודכן"},{"n":4,"item":"במאגר 903 שורות וכל נתיב קיים","ok":true,"detail":"903 שורות, 0 קבצים חסרים"},{"n":5,"item":"המניפסט מדווח 978 חלונות","ok":true,"detail":"window_count 978"},{"n":6,"item":"אין עדיין בלוק ב־logs/sweeps/stage-3/","ok":null,"detail":"שער שלפני הריצה, לא רלוונטי: קיים סיכום של שלב 3"},{"n":7,"item":"שבע פקודות, ולכל אחת -G5ReportOnly","ok":true,"detail":"7 פקודות נושאות את הדגל"}],"binary":{"hash":"72135cc8d585c501a5116ea6e3d3e99cb6878831909842709f4b1e240b24590a","time":"2026-12-10T01:34Z"},"record":{"head":"0a0460c","lastRust":"b417328 2026-12-10T02:10:16+02:00","poolSha":"8e75d610cc93743dfc2a120a2c9266192cfc0bc2ee60f00aa5c3b0bb13db0e1f","planSha":"b15a1ab2c44eea6ee95b08dba0ca61187fdd3dff792faa0779c2f6ec8bfc0285","poolRows":903,"manifest":978},"built":"2026-12-11T11:55Z","sha":"8b39098ed89a"},"rows":[{"block":"S2-01a-anchor-and-kelly-prob","blockName":"עוגן + הסתברות כניסה של Kelly","id":"#2/4","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s","bankroll":1000.0,"track":"B","tail":35.0,"group":null,"metric":null,"net0":321.14,"net3":327.28,"roi":3.87,"win":58.0,"gate":{"rank":1,"tier":"0%","is":226.99,"oos":94.16,"retention":455.0,"retentionR":97.0,"maxdd":9.0,"drag_tail":"43%/65%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-01a-anchor-and-kelly-prob","blockName":"עוגן + הסתברות כניסה של Kelly","id":"#4/4","label":"BK $1000 | c 0.25 | EP 0.8 | Cut 120s","bankroll":1000.0,"track":"B","tail":35.0,"group":"G1","metric":"עבר שערים","net0":200.55,"net3":206.77,"roi":2.3,"win":53.0,"gate":{"rank":2,"tier":"0%","is":142.65,"oos":57.91,"retention":559.0,"retentionR":95.0,"maxdd":7.0,"drag_tail":"55%/76%","neighbors":"100%","verdict":"APPROVED"},"s2net":33.03,"s2verdict":"APPROVED","stage3":true},{"block":"S2-01a-anchor-and-kelly-prob","blockName":"עוגן + הסתברות כניסה של Kelly","id":"#1/4","label":"BK off | c off | EP 0.7 | Cut 120s","bankroll":null,"track":"reserve","tail":null,"group":null,"metric":null,"net0":95.54,"net3":98.51,"roi":2.35,"win":58.0,"gate":{"rank":3,"tier":"0%","is":65.3,"oos":30.23,"retention":155.0,"retentionR":108.0,"maxdd":66.0,"drag_tail":"41%/65%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-01a-anchor-and-kelly-prob","blockName":"עוגן + הסתברות כניסה של Kelly","id":"#3/4","label":"BK off | c off | EP 0.8 | Cut 120s","bankroll":null,"track":"reserve","tail":null,"group":null,"metric":null,"net0":76.37,"net3":80.17,"roi":1.42,"win":56.0,"gate":{"rank":4,"tier":"0%","is":51.44,"oos":24.93,"retention":107.0,"retentionR":113.0,"maxdd":38.0,"drag_tail":"50%/78%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","id":"#2/5","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox $0.02","bankroll":1000.0,"track":"B","tail":35.0,"group":"G2","metric":"Net 0% + ROI","net0":572.09,"net3":579.64,"roi":5.65,"win":61.0,"gate":{"rank":1,"tier":"0%","is":396.15,"oos":175.94,"retention":111.0,"retentionR":104.0,"maxdd":7.0,"drag_tail":"38%/56%","neighbors":"100%","verdict":"APPROVED"},"s2net":291.62,"s2verdict":"FAIL(G3)","stage3":true},{"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","id":"#3/5","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox $0.03","bankroll":1000.0,"track":"B","tail":35.0,"group":"G1","metric":"עבר שערים","net0":326.33,"net3":331.99,"roi":4.23,"win":56.0,"gate":{"rank":2,"tier":"0%","is":234.17,"oos":92.16,"retention":233.0,"retentionR":92.0,"maxdd":9.0,"drag_tail":"33%/59%","neighbors":"100%","verdict":"APPROVED"},"s2net":69.49,"s2verdict":"APPROVED","stage3":true},{"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","id":"#1/5","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox off","bankroll":1000.0,"track":"B","tail":35.0,"group":null,"metric":null,"net0":321.14,"net3":327.28,"roi":3.87,"win":58.0,"gate":{"rank":3,"tier":"0%","is":226.99,"oos":94.16,"retention":455.0,"retentionR":97.0,"maxdd":9.0,"drag_tail":"43%/65%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","id":"#4/5","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox $0.04","bankroll":1000.0,"track":"B","tail":35.0,"group":null,"metric":null,"net0":314.44,"net3":319.92,"roi":4.22,"win":58.0,"gate":{"rank":4,"tier":"0%","is":225.76,"oos":88.68,"retention":539.0,"retentionR":92.0,"maxdd":10.0,"drag_tail":"35%/59%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","id":"#5/5","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox $0.05","bankroll":1000.0,"track":"B","tail":35.0,"group":null,"metric":null,"net0":299.11,"net3":304.41,"roi":4.13,"win":57.0,"gate":{"rank":5,"tier":"0%","is":216.41,"oos":82.7,"retention":516.0,"retentionR":89.0,"maxdd":9.0,"drag_tail":"33%/59%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-02a-kelly-ep07-cap100","blockName":"Kelly EP 0.7, תקרה $100","id":"#2/4","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox $0.02","bankroll":1000.0,"track":"B","tail":35.0,"group":"G1","metric":"עבר שערים","net0":257.83,"net3":262.56,"roi":4.04,"win":61.0,"gate":{"rank":1,"tier":"0%","is":183.62,"oos":74.21,"retention":87.0,"retentionR":94.0,"maxdd":6.0,"drag_tail":"33%/56%","neighbors":"100%","verdict":"APPROVED"},"s2net":103.41,"s2verdict":"APPROVED","stage3":true},{"block":"S2-02a-kelly-ep07-cap100","blockName":"Kelly EP 0.7, תקרה $100","id":"#3/4","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox $0.03","bankroll":1000.0,"track":"B","tail":35.0,"group":"G1","metric":"עבר שערים","net0":220.11,"net3":224.59,"roi":3.6,"win":58.0,"gate":{"rank":2,"tier":"0%","is":157.08,"oos":63.03,"retention":125.0,"retentionR":94.0,"maxdd":8.0,"drag_tail":"29%/59%","neighbors":"100%","verdict":"APPROVED"},"s2net":70.95,"s2verdict":"APPROVED","stage3":true},{"block":"S2-02a-kelly-ep07-cap100","blockName":"Kelly EP 0.7, תקרה $100","id":"#4/4","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox $0.04","bankroll":1000.0,"track":"B","tail":35.0,"group":"G1","metric":"עבר שערים","net0":215.23,"net3":219.76,"roi":3.49,"win":58.0,"gate":{"rank":3,"tier":"0%","is":152.97,"oos":62.26,"retention":181.0,"retentionR":95.0,"maxdd":9.0,"drag_tail":"28%/58%","neighbors":"100%","verdict":"APPROVED"},"s2net":51.58,"s2verdict":"APPROVED","stage3":true},{"block":"S2-02a-kelly-ep07-cap100","blockName":"Kelly EP 0.7, תקרה $100","id":"#1/4","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox off","bankroll":1000.0,"track":"B","tail":35.0,"group":null,"metric":null,"net0":201.6,"net3":206.16,"roi":3.26,"win":59.0,"gate":{"rank":4,"tier":"0%","is":143.6,"oos":58.0,"retention":186.0,"retentionR":94.0,"maxdd":7.0,"drag_tail":"36%/62%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","id":"#5/6","label":"BK $1000 | c 0.25 | EP 0.8 | Cut 120s","bankroll":1000.0,"track":"B","tail":35.0,"group":null,"metric":null,"net0":200.55,"net3":206.77,"roi":2.3,"win":53.0,"gate":{"rank":1,"tier":"0%","is":142.65,"oos":57.91,"retention":559.0,"retentionR":95.0,"maxdd":7.0,"drag_tail":"55%/76%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","id":"#6/6","label":"BK $1000 | c 0.3 | EP 0.8 | Cut 120s","bankroll":1000.0,"track":"B","tail":35.0,"group":null,"metric":null,"net0":164.36,"net3":172.02,"roi":1.53,"win":55.0,"gate":{"rank":2,"tier":"0%","is":112.14,"oos":52.22,"retention":1558.0,"retentionR":109.0,"maxdd":15.0,"drag_tail":"62%/84%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","id":"#3/6","label":"BK $750 | c 0.25 | EP 0.8 | Cut 120s","bankroll":750.0,"track":"B","tail":26.25,"group":null,"metric":null,"net0":162.24,"net3":168.26,"roi":1.92,"win":55.0,"gate":{"rank":3,"tier":"0%","is":121.19,"oos":41.05,"retention":552.0,"retentionR":79.0,"maxdd":7.0,"drag_tail":"57%/78%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","id":"#4/6","label":"BK $750 | c 0.3 | EP 0.8 | Cut 120s","bankroll":750.0,"track":"B","tail":26.25,"group":null,"metric":null,"net0":139.4,"net3":144.86,"roi":1.81,"win":55.0,"gate":{"rank":4,"tier":"0%","is":105.66,"oos":33.74,"retention":920.0,"retentionR":74.0,"maxdd":7.0,"drag_tail":"58%/79%","neighbors":"67%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","id":"#1/6","label":"BK $500 | c 0.25 | EP 0.8 | Cut 120s","bankroll":500.0,"track":"B","tail":17.5,"group":"G2","metric":"שימור R","net0":61.16,"net3":65.67,"roi":0.96,"win":56.0,"gate":{"rank":5,"tier":"0%","is":45.3,"oos":15.87,"retention":184.0,"retentionR":82.0,"maxdd":14.0,"drag_tail":"60%/87%","neighbors":"50%","verdict":"FAIL(G6)"},"s2net":6.4,"s2verdict":"FAIL(G3)","stage3":true},{"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","id":"#2/6","label":"BK $500 | c 0.3 | EP 0.8 | Cut 120s","bankroll":500.0,"track":"B","tail":17.5,"group":null,"metric":null,"net0":-3.08,"net3":0.65,"roi":-0.06,"win":55.0,"gate":{"rank":6,"tier":"0%","is":1.28,"oos":-4.35,"retention":-664.0,"retentionR":-248.0,"maxdd":8.0,"drag_tail":"69%/101%","neighbors":"100%","verdict":"FAIL(G2)"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-04a-small-safe-canary","blockName":"קנרית VMax $25","id":"#1/2","label":"EP 0.8 | Px $0.75","bankroll":null,"track":"A","tail":12.5,"group":"G2","metric":"שער הזנב","net0":172.71,"net3":178.25,"roi":2.08,"win":58.0,"gate":{"rank":1,"tier":"0%","is":119.2,"oos":53.51,"retention":130.0,"retentionR":105.0,"maxdd":33.0,"drag_tail":"25%/67%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":55.68,"s2verdict":"FAIL(G3)","stage3":true},{"block":"S2-04a-small-safe-canary","blockName":"קנרית VMax $25","id":"#2/2","label":"EP 0.8 | Px off","bankroll":null,"track":"A","tail":12.5,"group":null,"metric":null,"net0":164.09,"net3":169.87,"roi":1.85,"win":58.0,"gate":{"rank":2,"tier":"0%","is":113.78,"oos":50.31,"retention":110.0,"retentionR":103.0,"maxdd":38.0,"drag_tail":"26%/69%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-04d-leg1-const-notional","blockName":"רגל 1 בגודל קבוע","id":"#4/4","label":"EP 0.8 | Leg1 $25","bankroll":null,"track":"diag","tail":null,"group":"G2","metric":"Net 3%","net0":521.62,"net3":536.53,"roi":2.4,"win":54.0,"gate":{"rank":1,"tier":"0%","is":346.81,"oos":174.81,"retention":110.0,"retentionR":118.0,"maxdd":41.0,"drag_tail":"42%/75%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":288.67,"s2verdict":"FAIL(G2)","stage3":true},{"block":"S2-04d-leg1-const-notional","blockName":"רגל 1 בגודל קבוע","id":"#3/4","label":"EP 0.8 | Leg1 $18","bankroll":null,"track":"diag","tail":null,"group":null,"metric":null,"net0":439.95,"net3":452.73,"roi":2.35,"win":55.0,"gate":{"rank":2,"tier":"0%","is":299.39,"oos":140.56,"retention":90.0,"retentionR":109.0,"maxdd":34.0,"drag_tail":"40%/73%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-04d-leg1-const-notional","blockName":"רגל 1 בגודל קבוע","id":"#2/4","label":"EP 0.8 | Cut 120s | Leg1 $25","bankroll":null,"track":"diag","tail":null,"group":null,"metric":null,"net0":191.97,"net3":198.89,"roi":1.98,"win":59.0,"gate":{"rank":3,"tier":"0%","is":127.51,"oos":64.46,"retention":161.0,"retentionR":118.0,"maxdd":61.0,"drag_tail":"55%/77%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-04d-leg1-const-notional","blockName":"רגל 1 בגודל קבוע","id":"#1/4","label":"EP 0.8 | Cut 120s | Leg1 $18","bankroll":null,"track":"diag","tail":null,"group":null,"metric":null,"net0":117.52,"net3":123.43,"roi":1.41,"win":58.0,"gate":{"rank":4,"tier":"0%","is":74.95,"oos":42.57,"retention":95.0,"retentionR":132.0,"maxdd":47.0,"drag_tail":"59%/82%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":null,"s2verdict":null,"stage3":true},{"block":"S2-05d-maxpair-970k","blockName":"זוג מקסימלי $0.97","id":"#1/1","label":"EP 0.8 | Px off","bankroll":null,"track":"reserve","tail":null,"group":"G2","metric":"שימור","net0":217.63,"net3":226.39,"roi":1.62,"win":58.0,"gate":{"rank":1,"tier":"0%","is":150.73,"oos":66.9,"retention":93.0,"retentionR":104.0,"maxdd":53.0,"drag_tail":"37%/76%","neighbors":"n/a","verdict":"FAIL(G4)"},"s2net":42.04,"s2verdict":"FAIL(G4)","stage3":true}]};
+const DATA = {"meta":{"status":"READ COMPLETE","statusNote":"לכל שבעת הבלוקים יש סיכום. שערים G1–G6 נקראו. כל שורה שאושרה מתקדמת לשלב 4. אין פיינליסט בשלב 3.","source":"archive","windows":903,"dates":11,"blocks":7,"blocksRun":7,"rows":26,"roster":10,"scored":26,"approved0":15,"best":572.09,"bestId":"S2-01b #2/5","tracks":{"A":2,"B":17,"reserve":3,"diag":4},"rosterByTrack":{"A":1,"B":7,"reserve":1,"diag":1},"pool":{"2026-11-28":117,"2026-11-29":70,"2026-11-30":90,"2026-12-01":147,"2026-12-02":89,"2026-12-03":69,"2026-12-04":30,"2026-12-05":53,"2026-12-06":104,"2026-12-07":110,"2026-12-08":24},"blocksInfo":[{"block":"S2-01a-anchor-and-kelly-prob","name":"עוגן + הסתברות כניסה של Kelly","run":true,"windows":903,"vmax":50.0},{"block":"S2-01b-kelly-ep07-toxic-plateau","name":"Kelly EP 0.7, מישור ספרדים רעילים","run":true,"windows":903,"vmax":50.0},{"block":"S2-02a-kelly-ep07-cap100","name":"Kelly EP 0.7, תקרה $100","run":true,"windows":903,"vmax":50.0},{"block":"S2-02b-kelly-scale-grid","name":"רשת גדלים של Kelly","run":true,"windows":903,"vmax":50.0},{"block":"S2-04a-small-safe-canary","name":"קנרית VMax $25","run":true,"windows":903,"vmax":25.0},{"block":"S2-04d-leg1-const-notional","name":"רגל 1 בגודל קבוע","run":true,"windows":903,"vmax":100.0},{"block":"S2-05d-maxpair-970k","name":"זוג מקסימלי $0.97","run":true,"windows":903,"vmax":50.0}],"advance":{"total":15,"flagged":11,"A":0,"B":15,"byTrack":{"A":0,"B":15,"reserve":0,"diag":0}},"checklist":[{"n":1,"item":"עץ העבודה נקי והענף מיושר עם origin/main","ok":false,"detail":"git status מציג שינויים","src":"recorded"},{"n":2,"item":"לא רץ תהליך poly-as.exe","ok":true,"detail":"לא נמצא תהליך","src":"recorded"},{"n":3,"item":"הקובץ הבינארי תואם לקוד ה־Rust הנוכחי, והחתימה נרשמה","ok":true,"detail":"72135cc8d585c501... מ־2026-12-10 01:34 UTC; שינוי ה־Rust האחרון b417328 2026-12-10T02:10:16+02:00; הקובץ הבינארי חדש יותר, cargo מדווח שהכול מעודכן","src":"recorded"},{"n":4,"item":"במאגר 903 שורות וכל נתיב קיים","ok":true,"detail":"903 שורות, 0 קבצים חסרים","src":"recorded"},{"n":5,"item":"המניפסט מדווח 978 חלונות","ok":true,"detail":"window_count 978","src":"recorded"},{"n":6,"item":"אין עדיין בלוק ב־logs/sweeps/stage-3/","ok":true,"detail":"לא נמצא סיכום של שלב 3","src":"measured"},{"n":7,"item":"שבע פקודות, ולכל אחת -G5ReportOnly","ok":true,"detail":"7 פקודות נושאות את הדגל","src":"measured"}],"binary":{"hash":"72135cc8d585c501a5116ea6e3d3e99cb6878831909842709f4b1e240b24590a","time":"2026-12-10T01:34Z"},"record":{"head":"0a0460c","lastRust":"b417328 2026-12-10T02:10:16+02:00","poolSha":"8e75d610cc93743dfc2a120a2c9266192cfc0bc2ee60f00aa5c3b0bb13db0e1f","planSha":"b15a1ab2c44eea6ee95b08dba0ca61187fdd3dff792faa0779c2f6ec8bfc0285","poolRows":903,"manifest":978},"built":"2026-12-11T23:13Z","sha":"4f53cda18c2b"},"rows":[{"block":"S2-01a-anchor-and-kelly-prob","blockName":"עוגן + הסתברות כניסה של Kelly","id":"#2/4","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s","bankroll":1000.0,"track":"B","tail":35.0,"group":null,"metric":null,"net0":321.14,"net3":327.28,"roi":3.87,"win":58.0,"gate":{"rank":1,"tier":"0%","is":226.99,"oos":94.16,"retention":455.0,"retentionR":97.0,"maxdd":9.0,"drag_tail":"43%/65%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true,"worst":-45.04,"tailFlag":"FLAG"},{"block":"S2-01a-anchor-and-kelly-prob","blockName":"עוגן + הסתברות כניסה של Kelly","id":"#4/4","label":"BK $1000 | c 0.25 | EP 0.8 | Cut 120s","bankroll":1000.0,"track":"B","tail":35.0,"group":"G1","metric":"עבר שערים","net0":200.55,"net3":206.77,"roi":2.3,"win":53.0,"gate":{"rank":2,"tier":"0%","is":142.65,"oos":57.91,"retention":559.0,"retentionR":95.0,"maxdd":7.0,"drag_tail":"55%/76%","neighbors":"100%","verdict":"APPROVED"},"s2net":33.03,"s2verdict":"APPROVED","stage3":true,"worst":-39.15,"tailFlag":"FLAG"},{"block":"S2-01a-anchor-and-kelly-prob","blockName":"עוגן + הסתברות כניסה של Kelly","id":"#1/4","label":"BK off | c off | EP 0.7 | Cut 120s","bankroll":null,"track":"reserve","tail":null,"group":null,"metric":null,"net0":95.54,"net3":98.51,"roi":2.35,"win":58.0,"gate":{"rank":3,"tier":"0%","is":65.3,"oos":30.23,"retention":155.0,"retentionR":108.0,"maxdd":66.0,"drag_tail":"41%/65%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":null,"s2verdict":null,"stage3":true,"worst":null,"tailFlag":null},{"block":"S2-01a-anchor-and-kelly-prob","blockName":"עוגן + הסתברות כניסה של Kelly","id":"#3/4","label":"BK off | c off | EP 0.8 | Cut 120s","bankroll":null,"track":"reserve","tail":null,"group":null,"metric":null,"net0":76.37,"net3":80.17,"roi":1.42,"win":56.0,"gate":{"rank":4,"tier":"0%","is":51.44,"oos":24.93,"retention":107.0,"retentionR":113.0,"maxdd":38.0,"drag_tail":"50%/78%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":null,"s2verdict":null,"stage3":true,"worst":null,"tailFlag":null},{"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","id":"#2/5","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox $0.02","bankroll":1000.0,"track":"B","tail":35.0,"group":"G2","metric":"Net 0% + ROI","net0":572.09,"net3":579.64,"roi":5.65,"win":61.0,"gate":{"rank":1,"tier":"0%","is":396.15,"oos":175.94,"retention":111.0,"retentionR":104.0,"maxdd":7.0,"drag_tail":"38%/56%","neighbors":"100%","verdict":"APPROVED"},"s2net":291.62,"s2verdict":"FAIL(G3)","stage3":true,"worst":-55.79,"tailFlag":"FLAG"},{"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","id":"#3/5","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox $0.03","bankroll":1000.0,"track":"B","tail":35.0,"group":"G1","metric":"עבר שערים","net0":326.33,"net3":331.99,"roi":4.23,"win":56.0,"gate":{"rank":2,"tier":"0%","is":234.17,"oos":92.16,"retention":233.0,"retentionR":92.0,"maxdd":9.0,"drag_tail":"33%/59%","neighbors":"100%","verdict":"APPROVED"},"s2net":69.49,"s2verdict":"APPROVED","stage3":true,"worst":-47.19,"tailFlag":"FLAG"},{"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","id":"#1/5","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox off","bankroll":1000.0,"track":"B","tail":35.0,"group":null,"metric":null,"net0":321.14,"net3":327.28,"roi":3.87,"win":58.0,"gate":{"rank":3,"tier":"0%","is":226.99,"oos":94.16,"retention":455.0,"retentionR":97.0,"maxdd":9.0,"drag_tail":"43%/65%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true,"worst":-45.04,"tailFlag":"FLAG"},{"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","id":"#4/5","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox $0.04","bankroll":1000.0,"track":"B","tail":35.0,"group":null,"metric":null,"net0":314.44,"net3":319.92,"roi":4.22,"win":58.0,"gate":{"rank":4,"tier":"0%","is":225.76,"oos":88.68,"retention":539.0,"retentionR":92.0,"maxdd":10.0,"drag_tail":"35%/59%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true,"worst":-45.04,"tailFlag":"FLAG"},{"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","id":"#5/5","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox $0.05","bankroll":1000.0,"track":"B","tail":35.0,"group":null,"metric":null,"net0":299.11,"net3":304.41,"roi":4.13,"win":57.0,"gate":{"rank":5,"tier":"0%","is":216.41,"oos":82.7,"retention":516.0,"retentionR":89.0,"maxdd":9.0,"drag_tail":"33%/59%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true,"worst":-44.18,"tailFlag":"FLAG"},{"block":"S2-02a-kelly-ep07-cap100","blockName":"Kelly EP 0.7, תקרה $100","id":"#2/4","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox $0.02","bankroll":1000.0,"track":"B","tail":35.0,"group":"G1","metric":"עבר שערים","net0":257.83,"net3":262.56,"roi":4.04,"win":61.0,"gate":{"rank":1,"tier":"0%","is":183.62,"oos":74.21,"retention":87.0,"retentionR":94.0,"maxdd":6.0,"drag_tail":"33%/56%","neighbors":"100%","verdict":"APPROVED"},"s2net":103.41,"s2verdict":"APPROVED","stage3":true,"worst":-19.83,"tailFlag":"PASS"},{"block":"S2-02a-kelly-ep07-cap100","blockName":"Kelly EP 0.7, תקרה $100","id":"#3/4","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox $0.03","bankroll":1000.0,"track":"B","tail":35.0,"group":"G1","metric":"עבר שערים","net0":220.11,"net3":224.59,"roi":3.6,"win":58.0,"gate":{"rank":2,"tier":"0%","is":157.08,"oos":63.03,"retention":125.0,"retentionR":94.0,"maxdd":8.0,"drag_tail":"29%/59%","neighbors":"100%","verdict":"APPROVED"},"s2net":70.95,"s2verdict":"APPROVED","stage3":true,"worst":-19.83,"tailFlag":"PASS"},{"block":"S2-02a-kelly-ep07-cap100","blockName":"Kelly EP 0.7, תקרה $100","id":"#4/4","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox $0.04","bankroll":1000.0,"track":"B","tail":35.0,"group":"G1","metric":"עבר שערים","net0":215.23,"net3":219.76,"roi":3.49,"win":58.0,"gate":{"rank":3,"tier":"0%","is":152.97,"oos":62.26,"retention":181.0,"retentionR":95.0,"maxdd":9.0,"drag_tail":"28%/58%","neighbors":"100%","verdict":"APPROVED"},"s2net":51.58,"s2verdict":"APPROVED","stage3":true,"worst":-19.83,"tailFlag":"PASS"},{"block":"S2-02a-kelly-ep07-cap100","blockName":"Kelly EP 0.7, תקרה $100","id":"#1/4","label":"BK $1000 | c 0.25 | EP 0.7 | Cut 120s | Tox off","bankroll":1000.0,"track":"B","tail":35.0,"group":null,"metric":null,"net0":201.6,"net3":206.16,"roi":3.26,"win":59.0,"gate":{"rank":4,"tier":"0%","is":143.6,"oos":58.0,"retention":186.0,"retentionR":94.0,"maxdd":7.0,"drag_tail":"36%/62%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true,"worst":-19.83,"tailFlag":"PASS"},{"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","id":"#5/6","label":"BK $1000 | c 0.25 | EP 0.8 | Cut 120s","bankroll":1000.0,"track":"B","tail":35.0,"group":null,"metric":null,"net0":200.55,"net3":206.77,"roi":2.3,"win":53.0,"gate":{"rank":1,"tier":"0%","is":142.65,"oos":57.91,"retention":559.0,"retentionR":95.0,"maxdd":7.0,"drag_tail":"55%/76%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true,"worst":-39.15,"tailFlag":"FLAG"},{"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","id":"#6/6","label":"BK $1000 | c 0.3 | EP 0.8 | Cut 120s","bankroll":1000.0,"track":"B","tail":35.0,"group":null,"metric":null,"net0":164.36,"net3":172.02,"roi":1.53,"win":55.0,"gate":{"rank":2,"tier":"0%","is":112.14,"oos":52.22,"retention":1558.0,"retentionR":109.0,"maxdd":15.0,"drag_tail":"62%/84%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true,"worst":-40.6,"tailFlag":"FLAG"},{"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","id":"#3/6","label":"BK $750 | c 0.25 | EP 0.8 | Cut 120s","bankroll":750.0,"track":"B","tail":26.25,"group":null,"metric":null,"net0":162.24,"net3":168.26,"roi":1.92,"win":55.0,"gate":{"rank":3,"tier":"0%","is":121.19,"oos":41.05,"retention":552.0,"retentionR":79.0,"maxdd":7.0,"drag_tail":"57%/78%","neighbors":"100%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true,"worst":-34.8,"tailFlag":"FLAG"},{"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","id":"#4/6","label":"BK $750 | c 0.3 | EP 0.8 | Cut 120s","bankroll":750.0,"track":"B","tail":26.25,"group":null,"metric":null,"net0":139.4,"net3":144.86,"roi":1.81,"win":55.0,"gate":{"rank":4,"tier":"0%","is":105.66,"oos":33.74,"retention":920.0,"retentionR":74.0,"maxdd":7.0,"drag_tail":"58%/79%","neighbors":"67%","verdict":"APPROVED"},"s2net":null,"s2verdict":null,"stage3":true,"worst":-31.61,"tailFlag":"FLAG"},{"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","id":"#1/6","label":"BK $500 | c 0.25 | EP 0.8 | Cut 120s","bankroll":500.0,"track":"B","tail":17.5,"group":"G2","metric":"שימור R","net0":61.16,"net3":65.67,"roi":0.96,"win":56.0,"gate":{"rank":5,"tier":"0%","is":45.3,"oos":15.87,"retention":184.0,"retentionR":82.0,"maxdd":14.0,"drag_tail":"60%/87%","neighbors":"50%","verdict":"FAIL(G6)"},"s2net":6.4,"s2verdict":"FAIL(G3)","stage3":true,"worst":null,"tailFlag":null},{"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","id":"#2/6","label":"BK $500 | c 0.3 | EP 0.8 | Cut 120s","bankroll":500.0,"track":"B","tail":17.5,"group":null,"metric":null,"net0":-3.08,"net3":0.65,"roi":-0.06,"win":55.0,"gate":{"rank":6,"tier":"0%","is":1.28,"oos":-4.35,"retention":-664.0,"retentionR":-248.0,"maxdd":8.0,"drag_tail":"69%/101%","neighbors":"100%","verdict":"FAIL(G2)"},"s2net":null,"s2verdict":null,"stage3":true,"worst":null,"tailFlag":null},{"block":"S2-04a-small-safe-canary","blockName":"קנרית VMax $25","id":"#1/2","label":"EP 0.8 | Px $0.75","bankroll":null,"track":"A","tail":12.5,"group":"G2","metric":"שער הזנב","net0":172.71,"net3":178.25,"roi":2.08,"win":58.0,"gate":{"rank":1,"tier":"0%","is":119.2,"oos":53.51,"retention":130.0,"retentionR":105.0,"maxdd":33.0,"drag_tail":"25%/67%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":55.68,"s2verdict":"FAIL(G3)","stage3":true,"worst":-6.24,"tailFlag":"PASS"},{"block":"S2-04a-small-safe-canary","blockName":"קנרית VMax $25","id":"#2/2","label":"EP 0.8 | Px off","bankroll":null,"track":"A","tail":12.5,"group":null,"metric":null,"net0":164.09,"net3":169.87,"roi":1.85,"win":58.0,"gate":{"rank":2,"tier":"0%","is":113.78,"oos":50.31,"retention":110.0,"retentionR":103.0,"maxdd":38.0,"drag_tail":"26%/69%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":null,"s2verdict":null,"stage3":true,"worst":-7.65,"tailFlag":"PASS"},{"block":"S2-04d-leg1-const-notional","blockName":"רגל 1 בגודל קבוע","id":"#4/4","label":"EP 0.8 | Leg1 $25","bankroll":null,"track":"diag","tail":null,"group":"G2","metric":"Net 3%","net0":521.62,"net3":536.53,"roi":2.4,"win":54.0,"gate":{"rank":1,"tier":"0%","is":346.81,"oos":174.81,"retention":110.0,"retentionR":118.0,"maxdd":41.0,"drag_tail":"42%/75%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":288.67,"s2verdict":"FAIL(G2)","stage3":true,"worst":null,"tailFlag":null},{"block":"S2-04d-leg1-const-notional","blockName":"רגל 1 בגודל קבוע","id":"#3/4","label":"EP 0.8 | Leg1 $18","bankroll":null,"track":"diag","tail":null,"group":null,"metric":null,"net0":439.95,"net3":452.73,"roi":2.35,"win":55.0,"gate":{"rank":2,"tier":"0%","is":299.39,"oos":140.56,"retention":90.0,"retentionR":109.0,"maxdd":34.0,"drag_tail":"40%/73%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":null,"s2verdict":null,"stage3":true,"worst":null,"tailFlag":null},{"block":"S2-04d-leg1-const-notional","blockName":"רגל 1 בגודל קבוע","id":"#2/4","label":"EP 0.8 | Cut 120s | Leg1 $25","bankroll":null,"track":"diag","tail":null,"group":null,"metric":null,"net0":191.97,"net3":198.89,"roi":1.98,"win":59.0,"gate":{"rank":3,"tier":"0%","is":127.51,"oos":64.46,"retention":161.0,"retentionR":118.0,"maxdd":61.0,"drag_tail":"55%/77%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":null,"s2verdict":null,"stage3":true,"worst":null,"tailFlag":null},{"block":"S2-04d-leg1-const-notional","blockName":"רגל 1 בגודל קבוע","id":"#1/4","label":"EP 0.8 | Cut 120s | Leg1 $18","bankroll":null,"track":"diag","tail":null,"group":null,"metric":null,"net0":117.52,"net3":123.43,"roi":1.41,"win":58.0,"gate":{"rank":4,"tier":"0%","is":74.95,"oos":42.57,"retention":95.0,"retentionR":132.0,"maxdd":47.0,"drag_tail":"59%/82%","neighbors":"100%","verdict":"FAIL(G4)"},"s2net":null,"s2verdict":null,"stage3":true,"worst":null,"tailFlag":null},{"block":"S2-05d-maxpair-970k","blockName":"זוג מקסימלי $0.97","id":"#1/1","label":"EP 0.8 | Px off","bankroll":null,"track":"reserve","tail":null,"group":"G2","metric":"שימור","net0":217.63,"net3":226.39,"roi":1.62,"win":58.0,"gate":{"rank":1,"tier":"0%","is":150.73,"oos":66.9,"retention":93.0,"retentionR":104.0,"maxdd":53.0,"drag_tail":"37%/76%","neighbors":"n/a","verdict":"FAIL(G4)"},"s2net":42.04,"s2verdict":"FAIL(G4)","stage3":true,"worst":null,"tailFlag":null}]};
 const M = DATA.meta, ROWS = DATA.rows;
 const money = v => v==null ? "—" : `<bdi dir="ltr">${v<0?"−$":"+$"}${Math.abs(v).toFixed(2)}</bdi>`;
 const plain = v => v==null ? "—" : "$" + v.toFixed(2);
@@ -428,38 +432,44 @@ const statusHe = s => STATUS_HE[s] || s;
 
 document.getElementById("metaline").innerHTML = [
   ["חלונות במאגר", M.windows], ["תאריכי UTC", M.dates], ["בלוקים", M.blocks],
-  ["שורות", M.rows], ["רשימה בשם", M.roster], ["מצב הריצה", statusHe(M.status)]
+  ["שורות", M.rows], ["רשימה בשם", M.roster], ["מצב הריצה", statusHe(M.status)],
+  ["מקור הנתונים", M.source==="archive" ? "ארכיון הקריאה" : "מדידה מקומית"]
 ].map(([k,v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join("");
 document.getElementById("built").textContent = fmtTime(M.built);
 document.getElementById("sha").textContent = M.sha;
+document.getElementById("srcFooter").textContent = M.source === "archive"
+  ? "הערכים נרשמו מהקריאה של 2026-12-11 (record.json), כי לוגי summary.txt חסרים."
+  : "הערכים נקראו מ־summary.txt של כל בלוק.";
 
 const sb = document.getElementById("statusBanner");
 sb.className = "banner" + (M.status==="READ COMPLETE" ? "" : " warn");
-sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)} <b>נעול:</b> המאגר, הרשימה, הדגלים, השערים, כלל המסלול והדירוג לא משתנים אחרי הסיכום הראשון. בלוק שקרס או נקטע הוא הסיבה היחידה להרצה חוזרת, והיא מריצה את אותה פקודה בדיוק.</div>`;
+sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)} <b>נעול:</b> המאגר, הרשימה, הדגלים, השערים וכלל ההתקדמות לא משתנים אחרי הסיכום הראשון. בלוק שקרס או נקטע הוא הסיבה היחידה להרצה חוזרת, והיא מריצה את אותה פקודה בדיוק.</div>`;
 
 document.getElementById("kpis").innerHTML = [
   ["שורות שנמדדו", M.scored + " / " + M.rows, "כל השורות מכסות 903 חלונות"],
   ["בלוקים שהורצו", M.blocksRun + " / " + M.blocks, "שבעה סיכומי בלוק"],
   ["אושרו ב־0%", M.approved0, "G1–G4 עברו, G5 דווח, G6 עבר"],
-  ["Net הטוב ביותר ב־0%", M.best==null ? "—" : money(M.best), M.bestId || "אין שורה בשלב 3"],
-  ["תוצאה", (M.finalists||{}).B ? "פיינליסט אחד" : "אין", "מסלול A " + ((M.finalists||{}).A || "אין") + " · מסלול B " + ((M.finalists||{}).B || "אין")],
-  ["סיכום השלב", M.approved0 + " אושרו", "G1–G6 על 903 חלונות · גבול זנב לכל מסלול"],
+  ["מתקדמים לשלב 4", (M.advance||{}).total ?? "—", "כל שורה שאושרה · ללא תקרת מספר"],
+  ["TAIL-REVIEW", (M.advance||{}).flagged ?? "—", "דיווח בלבד · בדיקת מנגנון בשלב 4"],
+  ["מסלול A", ((M.advance||{}).A ?? "—") + " מתקדמים", "אין מועמד קנרית"],
+  ["מוביל Net (דיווח)", M.best==null ? "—" : money(M.best), M.bestId || "אין שורה בשלב 3"],
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
 
 const TRACK = {
-  A: ["מסלול A — קנרית", "מסלול A", "tA", "לא Kelly, עד VMax $25. רק שורות אלה יכולות להיות פיינליסט הקנרית."],
-  B: ["מסלול B — Kelly מוגדל", "מסלול B", "tB", "שורות Kelly, הון $250–$1000. גבול הזנב גדל עם ההון."],
-  reserve: ["עתודה למסלול A", "עתודה", "tR", "גודל קבוע VMax $50. מוצג להקשר. לא יכול להיבחר."],
+  A: ["מסלול A — קנרית", "מסלול A", "tA", "לא Kelly, עד VMax $25. רק שורות אלה מתאימות לקנרית החיה."],
+  B: ["מסלול B — Kelly מוגדל", "מסלול B", "tB", "שורות Kelly, הון $250–$1000. גבול הדיווח של הזנב גדל עם ההון."],
+  reserve: ["עתודה למסלול A", "עתודה", "tR", "גודל קבוע VMax $50. מוצג להקשר. אינו מתאים לקנרית החיה."],
   diag: ["אבחון", "אבחון", "tD", "גודל קבוע VMax $100. לתיעוד בלבד."],
 };
 document.getElementById("trackCards").innerHTML = ["A","B","reserve","diag"].map(t => {
   const [title, short, pillCls, note] = TRACK[t];
   const n = M.rosterByTrack[t], all = M.tracks[t];
+  const adv = (M.advance||{}).byTrack ? (M.advance.byTrack[t]||0) : 0;
   const best = ROWS.filter(r => r.track===t && r.stage3).sort((a,b)=>(b.net0??-9e9)-(a.net0??-9e9))[0];
   return `<div class="card ${t==="A"?"trackA":t==="B"?"trackB":"trackR"}">
     <h3>${title}</h3>
-    <div class="big">${all} <span style="font-size:14px;color:var(--dim);font-weight:400">שורות</span></div>
-    <div class="small">${n} בשם, ${all-n} הקשר</div>
+    <div class="big">${adv} <span style="font-size:14px;color:var(--dim);font-weight:400">מתקדמים לשלב 4</span></div>
+    <div class="small">${all} שורות · ${n} בשם</div>
     <div class="small" style="margin-top:8px">Net הטוב ביותר בשלב 3: ${best?money(best.net0):"—"}</div>
     <div class="small">${note}</div>
   </div>`;
@@ -478,6 +488,14 @@ function verdictPill(v){
   const pass = v==="APPROVED";
   const wait = v==="GATED" || v==="N/A";
   return `<span class="pill ${pass?"pass":wait?"warn":"fail"}">${esc(v)}</span>`;
+}
+function tailPill(r){
+  if(!r.stage3) return `<span class="pill n">ממתין</span>`;
+  if(r.tail==null) return `<span class="pill n">n/a</span>`;
+  const bound = "גבול " + plain(-r.tail);
+  if(r.tailFlag==="FLAG") return `<span class="pill warn" title="${esc(bound)}">TAIL-REVIEW</span>`;
+  if(r.tailFlag==="PASS") return `<span class="pill pass" title="${esc(bound)}">בתוך הגבול</span>`;
+  return `<span class="pill n">לא נמדד</span>`;
 }
 function dragTailHTML(s){
   if(!s || s==="—") return "—";
@@ -524,7 +542,8 @@ function rowHTML(r){
     <td class="num">${r.stage3?pp(g.maxdd):"—"}${r.stage3?`<span class="mini"><span style="width:${ddW}%;background:${(g.maxdd||0)>25?'#ef6a6a':'#56d364'}"></span></span>`:""}</td>
     <td class="num dt-cell">${r.stage3?dragTailHTML(g.drag_tail):"—"}</td>
     <td class="num">${r.stage3?esc(g.neighbors||"—"):"—"}</td>
-    <td class="num">${r.tail==null?"—":money(-r.tail)}</td>
+    <td class="num">${r.worst==null?"—":money(r.worst)}</td>
+    <td>${tailPill(r)}</td>
     <td>${verdictPill(r.stage3?(g.verdict||"n/a"):null)}</td></tr>`;
 }
 function render(){
@@ -552,13 +571,24 @@ const recRows = [
   ["שורות במאגר", rec.poolRows],
   ["חלונות במניפסט", rec.manifest],
 ];
+const srcBadge = s => s==="recorded"
+  ? `<span class="pill warn">נרשם בקריאה</span>`
+  : `<span class="pill n">נמדד בבנייה</span>`;
 document.querySelector("#recTbl tbody").innerHTML = recRows.map(([k,v]) =>
-  `<tr><td>${esc(k)}</td><td class="src" style="word-break:break-all">${esc(v==null?"—":v)}</td></tr>`).join("");
+  `<tr><td>${esc(k)}</td><td class="src" style="word-break:break-all">${esc(v==null?"—":v)}</td><td>${srcBadge(M.source==="archive"?"recorded":"measured")}</td></tr>`).join("");
+
+const arc = M.source === "archive";
+document.getElementById("srcNote").textContent = arc
+  ? "בבנייה הזו הדף קרא את record.json, כי לוגי הריצה חסרים. פריטים 1–5 ברשימת הבדיקה, נתוני המאגר והבינארי הם הערכים שנרשמו בקריאה של 2026-12-11. פריטים 6–7 נמדדים בזמן הבנייה."
+  : "בבנייה הזו הדף קרא את לוגי הריצה המקומיים. רשימת הבדיקה, המאגר והבינארי נמדדו בזמן הבנייה.";
+document.getElementById("poolSrc").textContent = arc
+  ? "מקור: הערכים נרשמו בקריאה של 2026-12-11."
+  : "מקור: הערכים נמדדו בזמן הבנייה מהקובץ המקומי.";
 
 // Checklist
 document.querySelector("#chkTbl tbody").innerHTML = M.checklist.map(c => {
   const [txt, cl] = c.ok===true ? ["עבר","badge-ok"] : c.ok===false ? ["נכשל","badge-no"] : ["לבדיקה","badge-wait"];
-  return `<tr><td>${c.n}</td><td>${esc(c.item)}</td><td><span class="${cl}">${txt}</span></td><td class="muted">${esc(c.detail)}</td></tr>`;
+  return `<tr><td>${c.n}</td><td>${esc(c.item)}</td><td><span class="${cl}">${txt}</span></td><td class="muted">${esc(c.detail)}</td><td>${srcBadge(c.src)}</td></tr>`;
 }).join("");
 
 // Pool
@@ -696,14 +726,12 @@ function vcol3(r){ var v = vd3(r); return v === "APPROVED" ? "var(--green)" : v 
   if(!el) return;
   var approved = ROWS.filter(function(r){ return vd3(r) === "APPROVED"; }).length;
   var pending = ROWS.filter(function(r){ return vd3(r) === "PENDING"; }).length;
-  var fb = (M.finalists || {}).B, fa = (M.finalists || {}).A;
-  var bestRow = ROWS.filter(function(r){ return r.net0 != null && r.block.split("-").slice(0,2).join("-") + " " + r.id === fb; })[0]
-             || ROWS.filter(function(r){ return r.net0 != null; }).sort(function(a,b){ return b.net0 - a.net0; })[0];
+  var adv = M.advance || {};
   var cards = [
-    { c:"ok", k:"פיינליסט מסלול B", v:fb || "אין", s:bestRow ? money(bestRow.net0) + " · MaxDD " + ((bestRow.gate||{}).maxdd||"—") + "% · Kelly מוגדל" : "אין שורה כשירה" },
-    { c:"fail", k:"פיינליסט מסלול A", v:fa || "אין", s:"שתי שורות הקנרית נפסלו ב־G4 (MaxDD 33% ו־38%). לא מקדמים עתודה." },
-    { c:"info", k:"אושרו בשלב 3", v:approved + " מתוך " + M.rows, s:"G1–G6 על 903 חלונות. ממתינות ללא תוצאת שלב 3: " + pending + "." },
-    { c:"warn", k:"מוביל הרווח", v:money(M.best), s:(M.bestId || "") + " · Net 0%" }
+    { c:"ok", k:"מתקדמים לשלב 4", v:(adv.total ?? approved) + " מתוך " + M.rows, s:"כל שורה שאושרה · ללא תקרת מספר · מסלול B " + (adv.B ?? 0) },
+    { c:"warn", k:"TAIL-REVIEW", v:(adv.flagged ?? "—") + " שורות", s:"חריגה מגבול הזנב = בדיקת מנגנון בשלב 4, לא פסילה" },
+    { c:"fail", k:"מסלול A", v:(adv.A ?? 0) + " מתקדמים", s:"שתי שורות הקנרית נפסלו ב־G4 (MaxDD 33% ו־38%). אין קידום עתודה." },
+    { c:"info", k:"מוביל Net (דיווח בלבד)", v:money(M.best), s:(M.bestId || "") + " · אינו פיינליסט" }
   ];
   el.innerHTML = cards.map(function(o){
     return '<div class="vcard ' + o.c + '"><div class="vk"><span>' + o.k + '</span></div><div class="vv">' + o.v + '</div><div class="vs">' + o.s + '</div></div>';
@@ -751,7 +779,7 @@ function vcol3(r){ var v = vd3(r); return v === "APPROVED" ? "var(--green)" : v 
       { label:"עברו שימור כרונולוגי (G3)", n:survived3(3), c:"var(--teal)", note:"נפסלו ב־G3: " + (survived3(2) - survived3(3)) },
       { label:"עברו ירידה מקסימלית (G4)", n:survived3(4), c:"var(--teal)", note:"נפסלו ב־G4: " + (survived3(3) - survived3(4)) },
       { label:"עברו שכנים (G6)", n:survived3(6), c:"var(--green)", note:"נפסלו ב־G6: " + (survived3(4) - survived3(6)) },
-      { label:"אושרו — מועמדים לפיינליסט", n:ROWS.filter(function(r){ return vd3(r) === "APPROVED"; }).length, c:"var(--amber)", note:"מועמדות לפיינליסט · פיינליסט אחד לכל מסלול נקבע לפני שלב 6" }
+      { label:"אושרו — מתקדמים לשלב 4", n:ROWS.filter(function(r){ return vd3(r) === "APPROVED"; }).length, c:"var(--amber)", note:"ללא תקרת מספר · אין פיינליסט בשלב 3 · מועמד אחד ננעל לפני שלב 6" }
     ];
     var W = 520, rowH = 36, H = 12 + steps.length * rowH;
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
