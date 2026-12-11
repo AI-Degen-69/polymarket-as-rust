@@ -4,7 +4,7 @@ Static page for the full chronological confirmation. It shows the locked plan, t
 
 Status at first build: not run. `0` of `7` blocks. `26` rows in `4` tracks: `2` Track A, `17` Track B, `3` Track A reserve, `4` diagnostic.
 
-The page opens at [stage-3-dashboard.html](stage-3-dashboard.html). Values are embedded, so it needs no server and no network.
+The page opens at [stage-3-dashboard.html](stage-3-dashboard.html). Values are embedded, so it needs no server. KaTeX loads from a CDN, so a network connection is needed for the gate formulas.
 
 ## Run sources
 
@@ -19,7 +19,7 @@ Stage 3 values are drawn from the `CONFIG LEADERBOARD` and `STRATEGY VERIFICATIO
 
 ## Page layout
 
-The page uses the shared stage design and the shared seven-section order: overview, gates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left. The style comes from [`../../dashboard.css`](../../dashboard.css), inlined at build time; the template holds only the `<style>__SHARED_CSS__</style>` placeholder.
+The page uses the shared stage design and the shared seven-section order: gates, candidates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left. The style comes from [`../../dashboard.css`](../../dashboard.css), inlined at build time; the template holds only the `<style>__SHARED_CSS__</style>` placeholder.
 
 ## Rebuild
 

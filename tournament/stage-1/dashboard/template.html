@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>שלב 1 — טורניר הפרמטרים של Split A</title>
 <style>__SHARED_CSS__</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script>document.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){renderMathInElement(document.body,{delimiters:[{left:"\\(",right:"\\)",display:false},{left:"\\[",right:"\\]",display:true}],throwOnError:false});}});</script>
 </head>
 <body>
 <header><div class="wrap">
@@ -29,42 +33,39 @@
 
   <div class="kpis" id="kpis"></div>
 
-  <h2>סקירה שלבית <span class="tag">01</span></h2>
-  <p class="note">המסלול המלא של הטורניר. שלב 1 קורא רק תוצאות סבבים. השערים מתחילים בשלב 2.</p>
-  <div class="tblwrap" style="max-height:none">
-    <table id="roadmap">
-      <thead><tr><th>שלב</th><th>מצב</th><th>ראיות</th><th>הצעד הבא</th></tr></thead>
-      <tbody>
-        <tr><td><bdi dir="ltr">0</bdi> — קוד ונתונים נקיים</td><td class="status st-done">בוצע</td><td>הקלטות נקיות אומתו, בדיקות הסביבה עוברות.</td><td>אין.</td></tr>
-        <tr><td><bdi dir="ltr">1</bdi> — טורניר Split A</td><td class="status st-done">בוצע, <bdi dir="ltr">49</bdi> קודמו</td><td><bdi dir="ltr">43</bdi> סבבים, <bdi dir="ltr">425</bdi> שורות, <bdi dir="ltr">350</bdi> חלונות על <bdi dir="ltr">5</bdi> תאריכי UTC. <bdi dir="ltr">21</bdi> סבבים נפסלו, <bdi dir="ltr">22</bdi> שרדו.</td><td>אימות בשלב 2.</td></tr>
-        <tr><td><bdi dir="ltr">2</bdi> — אימות על מדגם נשמר</td><td class="status st-done">בוצע, <bdi dir="ltr">5</bdi> אושרו</td><td><bdi dir="ltr">18</bdi> בלוקים, <bdi dir="ltr">49</bdi> הגדרות, <bdi dir="ltr">553</bdi> חלונות על <bdi dir="ltr">7</bdi> תאריכי UTC.</td><td>שלב 3.</td></tr>
-        <tr><td><bdi dir="ltr">3</bdi> — אישור לאורך כל הציר הזמני</td><td class="status st-done">בוצע, פיינליסט אחד</td><td><bdi dir="ltr">7</bdi> בלוקים, <bdi dir="ltr">26</bdi> שורות, <bdi dir="ltr">903</bdi> חלונות, <bdi dir="ltr">11</bdi> תאריכי UTC. פיינליסט מסלול B: <code>S2-02a #2/4</code>.</td><td>אבלציה בשלב 4.</td></tr>
-        <tr><td><bdi dir="ltr">4</bdi> — אבלציה של המנגנון</td><td class="status st-next">הבא</td><td>אבלציה על משתנה אחד מול הפיינליסט של מסלול B.</td><td>ממתין לתכנית שלב 4.</td></tr>
-        <tr><td><bdi dir="ltr">5</bdi> — הקפאה ותאומי השהיה</td><td class="status st-plan">לא התחיל</td><td>שחזור ב־<bdi dir="ltr">40 / 100 / 250</bdi> מ״ש על <bdi dir="ltr">903</bdi> חלונות.</td><td>ממתין לשלב 4.</td></tr>
-        <tr><td><bdi dir="ltr">6</bdi> — מדגם נקי מחוץ למדגם</td><td class="status st-plan">צריך איסוף חדש</td><td><bdi dir="ltr">300+</bdi> חלונות חדשים על <bdi dir="ltr">3+</bdi> תאריכי UTC חדשים אחרי ההקפאה.</td><td>לאסוף נתונים חדשים.</td></tr>
-        <tr><td><bdi dir="ltr">7</bdi> — מוכנות למסחר חי</td><td class="status st-plan">לא התחיל</td><td>מסחר נייר חי, הרצת יבש, בדיקת שיעור מילוי.</td><td>ממתין לשלב 6.</td></tr>
-        <tr><td><bdi dir="ltr">8a/8b</bdi> — קנרית חיה והרחבה</td><td class="status st-plan">חסום בשערים</td><td>אישור המפעיל והסרת נעילת ההרצה.</td><td>ממתין לשלב 7.</td></tr>
-      </tbody>
-    </table>
+    <h2>שערים וספים <span class="tag">01</span></h2>
+  <p class="note">שלב 1 הוא מסננת, לא שער. הוא מדרג כל ציר מול הבסיס של הסבב ומסמן את השורות ששווה להביט בהן שוב. השערים המלאים מתחילים בשלב 2.</p>
+  <div class="crit-list">
+    <div class="crit-row">
+      <span class="crit-var">מסלול רווח</span>
+      <span class="crit-val">\(\Delta \text{Net}_0/w \ge +\$0.03/w\) <span class="muted">·</span> \(\text{Tail} \le \text{Tail}_{\text{base}} + 5\text{pp}\)</span>
+      <span class="crit-note">שורה שמנצחת את הבסיס של הסבב בלי להגדיל את הזנב.</span>
+    </div>
+    <div class="crit-row">
+      <span class="crit-var">מסלול סיכון/זנב</span>
+      <span class="crit-val">\((\text{Drag drop} \ge 5\text{pp} \lor \text{Tail drop} \ge 5\text{pp}) \land \Delta \text{Net}_0/w \ge \$0.00/w\)</span>
+      <span class="crit-note">מסננת שנייה: ירידת Drag או Tail של 5pp לפחות, בלי הפסד ב־Net0.</span>
+    </div>
+    <div class="crit-row">
+      <span class="crit-var">G1–G4</span>
+      <span class="crit-val">\(G_1\text{–}G_4 = \text{DEFERRED}\)</span>
+      <span class="crit-note">שערי ההישרדות נדחו לשלב 2. שלב 1 לא מאשר שורות.</span>
+    </div>
   </div>
 
-  <h2>שערים וספים <span class="tag">02</span></h2>
-  <p class="note">שלב 1 הוא מסננת, לא שער. הוא מדרג כל ציר מול הבסיס של הסבב ומסמן את השורות ששווה להביט בהן שוב.</p>
-  <div class="tblwrap" style="max-height:none">
-    <table id="gateTbl">
-      <thead><tr><th>כלל</th><th>הגדרה</th><th>איך קוראים אותו כאן</th></tr></thead>
-      <tbody>
-        <tr><td><b><bdi dir="ltr">G1–G4</bdi></b></td><td>שערי הישרדות</td><td>נדחו. לא מיושמים בשלב 1. הם מתחילים בשלב 2.</td></tr>
-        <tr><td><b>משמעותיות</b></td><td><bdi dir="ltr">Δ/w ≥ +$0.03</bdi> מול הבסיס של הסבב</td><td>המסננת לשורה ששווה לקדם</td></tr>
-        <tr><td><b>שמירת זנב</b></td><td><bdi dir="ltr">Tail ≤ Tail בסיס + 5pp</bdi></td><td>שורה לא קונה תשואה בזנב גדול יותר</td></tr>
-        <tr><td><b>בקרת סיכון</b></td><td>ירידה של <bdi dir="ltr">5pp</bdi> לפחות ב־<bdi dir="ltr">Drag/Tail</bdi> בלי הפסד ב־Net0</td><td>מסננת שנייה, נפרדת מהראשונה</td></tr>
-        <tr><td><b>ROMAD</b></td><td>Net0 ÷ MaxDD</td><td>בצורת יחידות לפי דולר. בצורת אחוז מחלקים בשיא ההון. משווים רק שורות עם אותו מספר חלונות (<bdi dir="ltr">285</bdi>, <bdi dir="ltr">295</bdi> או <bdi dir="ltr">300</bdi>)</td></tr>
-        <tr><td><b><bdi dir="ltr">G6</bdi></b></td><td>שכנים רווחיים</td><td>נרשם לכל שורה, לא משמש שער בשלב הזה</td></tr>
-      </tbody>
-    </table>
+  <h2>מועמדים והגדרות שנבחנו <span class="tag">02</span></h2>
+  <p class="note">כל הגדרה שנבחנה, עם פרמטרים של כניסה בלבד. שורת DEFAULTS קפואה בראש הטבלה. תא מודגש שונה מ־DEFAULTS.json, ותא עם קו אלכסוני אינו חל.</p>
+  <div class="matrix-filters">
+    <input type="text" id="cmQ" placeholder="חיפוש: סבב, בלוק, הגדרה או פרמטר…">
+    <select id="cmBlock"></select>
+    <label><input type="checkbox" id="cmChanged"> הצג רק פרמטרים שהשתנו</label>
+    <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
+    <span class="small" id="cmCount"></span>
   </div>
-
-  <h2>תוצאות <span class="tag">03</span></h2>
+  <div class="matrix-wrap">
+    <table id="candMatrix"><thead></thead><tbody></tbody></table>
+  </div>
+<h2>תוצאות <span class="tag">03</span></h2>
   <p class="note">ערכים ששווה לקחת הלאה, מדורגים לפי עקביות בין סבבים ולא לפי גודל הרווח. אחר כך חמשת הדלתות הגבוהות ביותר שלא מעלות את הזנב. אחר כך הפרמטרים שהם רעש. הטבלה המלאה בסוף.</p>
   <div class="grid3" id="recs"></div>
 
@@ -302,7 +303,7 @@ window.addEventListener('message', e => {
     ['מעל הרף', int(mat), `${(100*mat/total).toFixed(1)}% מכל השורות`],
     ['Net0 הטוב לחלון', best ? money(best.w) : '—', best ? `${best.id} · ${shortSweep(best.si)}` : '—'],
     ['תוצאה', '49 קודמו', '22 סבבים שרדו, 21 נפסלו'],
-    ['הצעד הבא', 'שלב 4', 'פיינליסט שלב 3: S2-02a #2/4']
+    ['סיכום השלב', '22 סבבים שרדו', '21 נפסלו · 49 שורות קודמו לשלב 2']
   ];
   document.getElementById('kpis').innerHTML = k.map(([a,b,c])=>
     `<div class="kpi"><div class="k">${a}</div><div class="v">${b}</div><div class="s">${c}</div></div>`).join('');
@@ -938,6 +939,92 @@ document.getElementById('segB').onclick=e=>{
 };
 function drawAll(){ drawBars(); drawDist(); drawScatter(); drawAxes(); drawHeat(); }
 drawAxisSel(); drawHeatSel(); initTable(); drawSuspects(); drawAll();
+
+/* ---------- candidate parameter matrix ---------- */
+const CAND_DEFAULTS = {
+  "VMax":"$50","BaseSize":"20","MaxPair":"980000","KellyHardCap":null,"SliceAlpha":null,
+  "Bankroll":"off","Kelly c":"off","Leg1 Cap":"off","Tier 1 Cap":"on","T1 Trigger":"off",
+  "Hedge Skew":"1","Gamma":"0.12","Variance":"on","Entry Price":"$0.65","Entry Cut":"120s",
+  "Entry Prob":"0.8","Entry Delay":"15s","Min Ticks":"1","Fee Floor":"off","Hysteresis":"0.25",
+  "Toxic Spr":"off","Admit Cxl":"off","Toxic USD":"off","Toxic Win":"5000","Flat Tol":"0sh",
+  "Cross Loss":"$0.08","Threshold":"$0.015","Window Ms":"1000","Cooldown Ms":"1000",
+  "Direction":"on","L2 Edge":"off","L2 Mode":"on-crosses-book","L2 Tau":"off"
+};
+const CAND_RUN = ["VMax","BaseSize","MaxPair","KellyHardCap","SliceAlpha"];
+const CAND_MODEL = ["Bankroll","Kelly c","Leg1 Cap","Tier 1 Cap","T1 Trigger","Hedge Skew","Gamma",
+  "Variance","Entry Price","Entry Cut","Entry Prob","Entry Delay","Min Ticks","Fee Floor",
+  "Hysteresis","Toxic Spr","Admit Cxl","Toxic USD","Toxic Win","Flat Tol","Cross Loss",
+  "Threshold","Window Ms","Cooldown Ms","Direction","L2 Edge","L2 Mode","L2 Tau"];
+const CAND_ALL = CAND_RUN.concat(CAND_MODEL);
+function candRows(){
+  return CFG.map(c => {
+    const s = SW[c.si], p = {};
+    CAND_ALL.forEach(k => { if(c.p[k] != null && c.p[k] !== "") p[k] = String(c.p[k]); });
+    p.VMax = s.vmax != null ? "$" + s.vmax : null;
+    p.BaseSize = s.base_size != null ? String(s.base_size) : null;
+    p.MaxPair = s.maxpair != null ? String(s.maxpair) : null;
+    p.KellyHardCap = s.kcap != null ? "$" + s.kcap : null;
+    p.SliceAlpha = s.kalpha != null ? String(s.kalpha) : null;
+    return {g:[shortSweep(c.si), c.id], p:p, q:c.id};
+  });
+}
+const CAND_STICKY = ["סבב", "הגדרה"];
+
+(function candMatrix(){
+  const tbl = document.getElementById("candMatrix");
+  if(!tbl) return;
+  const qEl = document.getElementById("cmQ"), bEl = document.getElementById("cmBlock");
+  const chEl = document.getElementById("cmChanged"), naEl = document.getElementById("cmHideNA");
+  const cntEl = document.getElementById("cmCount");
+  const esc2 = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const rows = candRows();
+  const blocks = [...new Set(rows.map(r => r.g[0]))];
+  bEl.innerHTML = '<option value="">כל הבלוקים</option>' +
+    blocks.map(b => `<option value="${esc2(b)}">${esc2(b)}</option>`).join("");
+  const eff = (p, k) => { const v = p[k]; return (v == null || v === "") ? CAND_DEFAULTS[k] : v; };
+  const isOn = v => { const s = String(v).toLowerCase(); return s === "true" || s === "on" || s === "yes"; };
+  const isOff = v => { const s = String(v).toLowerCase(); return s === "false" || s === "off"; };
+  const normVal = v => { const s = String(v == null ? "" : v).toLowerCase(); return isOn(s) ? "on" : isOff(s) ? "off" : s; };
+  function cellHTML(k, p){
+    const v = eff(p, k);
+    if(v == null || v === "") return `<td class="cell-na" data-k="${esc2(k)}"></td>`;
+    const s = String(v);
+    const d = CAND_DEFAULTS[k];
+    const mod = d == null || normVal(d) !== normVal(s);
+    if(isOn(s)) return `<td class="val-on${mod ? " val-mod" : ""}" data-k="${esc2(k)}">on</td>`;
+    if(isOff(s)) return `<td class="val-off${mod ? " val-mod" : ""}" data-k="${esc2(k)}">off</td>`;
+    return `<td class="${mod ? "val-mod" : ""}" data-k="${esc2(k)}">${esc2(s)}</td>`;
+  }
+  function render(){
+    const q = (qEl.value || "").trim().toLowerCase(), b = bEl.value;
+    const shown = rows.filter(r => {
+      if(b && r.g[0] !== b) return false;
+      if(!q) return true;
+      const hay = (r.g.join(" ") + " " + (r.q || "") + " " +
+        CAND_ALL.map(k => eff(r.p, k)).join(" ")).toLowerCase();
+      return hay.includes(q);
+    });
+    const changed = k => shown.some(r => normVal(eff(r.p, k) ?? "") !== normVal(CAND_DEFAULTS[k] ?? ""));
+    const defined = k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== ""; });
+    let cols = CAND_ALL;
+    if(chEl.checked) cols = cols.filter(changed);
+    if(naEl.checked) cols = cols.filter(defined);
+    const head = `<thead><tr>${CAND_STICKY.map((h, i) =>
+      `<th class="col-stick-${i + 1}">${esc2(h)}</th>`).join("")}${cols.map(k =>
+      `<th data-k="${esc2(k)}">${esc2(k)}</th>`).join("")}</tr></thead>`;
+    const defRow = `<tr class="defaults-row">${CAND_STICKY.map((_, i) =>
+      `<td class="col-stick-${i + 1}">${i === 0 ? "DEFAULTS" : i === 1 ? "DEFAULTS.json" : "—"}</td>`).join("")}${cols.map(k =>
+      cellHTML(k, {})).join("")}</tr>`;
+    const body = shown.map(r => `<tr>${r.g.map((v, i) =>
+      `<td class="col-stick-${i + 1}">${esc2(v)}</td>`).join("")}${cols.map(k =>
+      cellHTML(k, r.p)).join("")}</tr>`).join("");
+    tbl.innerHTML = head + `<tbody>${defRow}${body}</tbody>`;
+    cntEl.textContent = `${shown.length} מתוך ${rows.length} שורות · ${cols.length} עמודות פרמטר`;
+  }
+  qEl.oninput = render; bEl.onchange = render; chEl.onchange = render; naEl.onchange = render;
+  render();
+})();
+
 </script>
 </body>
 </html>

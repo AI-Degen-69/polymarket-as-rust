@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>שלב 2 — אימות על מדגם נשמר</title>
 <style>__SHARED_CSS__</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script>document.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){renderMathInElement(document.body,{delimiters:[{left:"\\(",right:"\\)",display:false},{left:"\\[",right:"\\]",display:true}],throwOnError:false});}});</script>
 </head>
 <body>
 <header><div class="wrap">
@@ -19,45 +23,49 @@
 
   <div class="kpis" id="kpis"></div>
 
-  <h2>סקירה שלבית <span class="tag">01</span></h2>
-  <p class="note">שלב 2 הוא הערכה בלבד: <bdi dir="ltr">49</bdi> ההגדרות שקודמו משלב 1, עם פרמטרים קפואים, בלי כיוון עדין על <bdi dir="ltr">553</bdi> החלונות. הטבלה מציגה את המסלול המלא.</p>
-  <div class="tblwrap roadmap" style="max-height:none">
-    <table id="roadmap">
-      <thead><tr><th>שלב</th><th>מצב</th><th>ראיות</th><th>הצעד הבא</th></tr></thead>
-      <tbody>
-        <tr><td><bdi dir="ltr">0</bdi> — קוד ונתונים נקיים</td><td class="status st-done">בוצע</td><td><bdi dir="ltr">903</bdi> חלונות נקיים אומתו, <bdi dir="ltr">60</bdi> חלונות אטומים לא נגעו, בדיקות הסביבה עוברות.</td><td>אין.</td></tr>
-        <tr><td><bdi dir="ltr">1</bdi> — טורניר Split A</td><td class="status st-done">בוצע</td><td><bdi dir="ltr">43</bdi> סבבים, <bdi dir="ltr">425</bdi> הגדרות, <bdi dir="ltr">350</bdi> חלונות על <bdi dir="ltr">5</bdi> תאריכי UTC. הדשבורד נשמר במאגר.</td><td>אין.</td></tr>
-        <tr><td><bdi dir="ltr">2</bdi> — אימות על מדגם נשמר</td><td class="status st-done">בוצע, <bdi dir="ltr">5</bdi> אושרו</td><td><bdi dir="ltr">18</bdi> בלוקים, <bdi dir="ltr">49</bdi> הגדרות, <bdi dir="ltr">553</bdi> חלונות, <bdi dir="ltr">7</bdi> תאריכי UTC. <bdi dir="ltr">5</bdi> אושרו ב־<bdi dir="ltr">0%</bdi> וב־<bdi dir="ltr">3%</bdi> החזר תחת השערים המתוקנים (<bdi dir="ltr">PR #219</bdi>). קפיאת Kelly תוקנה ומורזה מחדש. כל <bdi dir="ltr">49</bdi> ערכי Win לפי הכלל של <bdi dir="ltr">PR #213</bdi>.</td><td>בוצע.</td></tr>
-        <tr><td><bdi dir="ltr">3</bdi> — אישור לאורך כל הציר הזמני</td><td class="status st-done">בוצע, פיינליסט אחד</td><td><bdi dir="ltr">7</bdi> בלוקים, <bdi dir="ltr">26</bdi> שורות, <bdi dir="ltr">903</bdi> חלונות, <bdi dir="ltr">11</bdi> תאריכי UTC. פיינליסט מסלול B: <code>S2-02a #2/4</code>. מסלול A קורא אין.</td><td>אבלציה של שלב 4.</td></tr>
-        <tr><td><bdi dir="ltr">4</bdi> — אבלציה של המנגנון</td><td class="status st-next">הבא</td><td>אבלציה על משתנה אחד מול הפיינליסט של מסלול B.</td><td>ממתין לתכנית שלב 4.</td></tr>
-        <tr><td><bdi dir="ltr">5</bdi> — הקפאת המועמד ותאומי השהיה</td><td class="status st-plan">לא התחיל</td><td>שחזור ב־<bdi dir="ltr">40 / 100 / 250</bdi> מ״ש על <bdi dir="ltr">903</bdi> חלונות.</td><td>ממתין לשלב <bdi dir="ltr">4</bdi>.</td></tr>
-        <tr><td><bdi dir="ltr">6</bdi> — מדגם נקי מחוץ למדגם</td><td class="status st-plan">צריך איסוף חדש</td><td><bdi dir="ltr">300+</bdi> חלונות חדשים על <bdi dir="ltr">3+</bdi> תאריכי UTC חדשים אחרי ההקפאה.</td><td>לאסוף נתונים חדשים.</td></tr>
-        <tr><td><bdi dir="ltr">7</bdi> — מוכנות למסחר חי, דרג 2</td><td class="status st-plan">לא התחיל</td><td>מסחר נייר חי, הרצת יבש, בדיקת שיעור מילוי, relayer חתום.</td><td>ממתין לשלב <bdi dir="ltr">6</bdi>.</td></tr>
-        <tr><td><bdi dir="ltr">8a/8b</bdi> — קנרית חיה והרחבה</td><td class="status st-plan">חסום בשערים</td><td>אישור המפעיל והסרת נעילת ההרצה.</td><td>ממתין לשלב <bdi dir="ltr">7</bdi>.</td></tr>
-      </tbody>
-    </table>
+    <h2>שערים וספים <span class="tag">01</span></h2>
+  <p class="note">אותם שישה שערים רצים על כל שורה, ב־0% וב־3% החזר. הסט המתוקן מגיע מ־<bdi dir="ltr">PR #219</bdi>, רשום מראש ב־<a href="../plan.md" style="color:var(--teal)">plan.md סעיף 3.3</a>, ואף סף לא זז אחרי הקריאה.</p>
+  <div class="crit-list">
+    <div class="crit-row"><span class="crit-var">G1 · Net IS</span><span class="crit-val">\(\text{IS Net} > \$0\)</span><span class="crit-note">חציון של פיצולי 70/30 מעורבבים.</span></div>
+    <div class="crit-row"><span class="crit-var">G2 · Net OOS</span><span class="crit-val">\(\text{OOS Net} > \$0\)</span><span class="crit-note">אותו חציון אקראי מחוץ למדגם.</span></div>
+    <div class="crit-row"><span class="crit-var">G3 · שימור</span><span class="crit-val">\(\text{retention} \ge 50\%\quad(387\text{w} \to 166\text{w})\)</span><span class="crit-note">לפי סדר זמן: 387 החלונות הראשונים ואז 166 האחרונים.</span></div>
+    <div class="crit-row"><span class="crit-var">G4 · MaxDD</span><span class="crit-val">\(\text{MaxDD} \le 25\%\;\mid\;G_1\)</span><span class="crit-note">נקרא רק כשער G1 עובר, אחרת GATED.</span></div>
+    <div class="crit-row"><span class="crit-var">G5 · Drag/Tail</span><span class="crit-val">\(\text{Drag} \le 30\%,\;\text{Tail} \le 50\%\)</span><span class="crit-note">לדיווח בלבד. שני הערכים נרשמים.</span></div>
+    <div class="crit-row"><span class="crit-var">G6 · שכנים</span><span class="crit-val">\(\text{neighbours} \ge 60\%\)</span><span class="crit-note">שכנים על אותו ציר, צעד אחד למעלה או למטה.</span></div>
+    <div class="crit-row"><span class="crit-var">קידום Tier A</span><span class="crit-val">\(G_1 \land G_2 \land G_3 \land G_4 \land G_6\;\text{@}\;0\%\;\land\;3\%\)</span><span class="crit-note">נמדד ב־0% וגם ב־3% החזר. הקידום קורא את עמודת 0%.</span></div>
   </div>
 
-  <h2>שערים וספים <span class="tag">02</span></h2>
-  <p class="note">אותם שישה שערים רצים על כל שורה. הסט המתוקן מגיע מ־<bdi dir="ltr">PR #219</bdi>, רשום מראש ב־<a href="../plan.md" style="color:var(--teal)">plan.md סעיף 3.3</a>, ואף סף לא זז אחרי הקריאה.</p>
-  <div class="tblwrap" style="max-height:none">
-    <table id="gateTbl">
-      <thead><tr><th>שער</th><th>כלל</th><th>איך קוראים אותו כאן</th></tr></thead>
-      <tbody>
-        <tr><td><b><bdi dir="ltr">G1</bdi></b></td><td>רווח נקי אקראי במדגם גדול מ־<bdi dir="ltr">$0</bdi></td><td>חציון של פיצולי <bdi dir="ltr">70/30</bdi> מעורבבים</td></tr>
-        <tr><td><b><bdi dir="ltr">G2</bdi></b></td><td>רווח נקי אקראי מחוץ למדגם גדול מ־<bdi dir="ltr">$0</bdi></td><td>אותו חציון מעורבב</td></tr>
-        <tr><td><b><bdi dir="ltr">G3</bdi></b></td><td>שימור של <bdi dir="ltr">50%</bdi> ומעלה</td><td>לפי סדר זמן: <bdi dir="ltr">387</bdi> החלונות הראשונים ואז <bdi dir="ltr">166</bdi> האחרונים. שימור = רווח לחלון במאוחר חלקי רווח לחלון במוקדם</td></tr>
-        <tr><td><b><bdi dir="ltr">G4</bdi></b></td><td>ירידה מקסימלית של <bdi dir="ltr">25%</bdi> מהשיא או פחות</td><td>נקרא רק כשער <bdi dir="ltr">G1</bdi> עובר, אחרת <bdi dir="ltr">GATED</bdi></td></tr>
-        <tr><td><b><bdi dir="ltr">G5</bdi></b></td><td><bdi dir="ltr">Drag ≤ 30%</bdi>, <bdi dir="ltr">Tail ≤ 50%</bdi></td><td>לדיווח בלבד. שני הערכים נרשמים</td></tr>
-        <tr><td><b><bdi dir="ltr">G6</bdi></b></td><td>שכנים רווחיים <bdi dir="ltr">60%</bdi> ומעלה</td><td>שכנים על אותו ציר באותו בלוק, צעד אחד למעלה או למטה. מדד עקיף</td></tr>
-        <tr><td><b>קידום</b></td><td>Tier A: <bdi dir="ltr">G1–G4</bdi> עוברים, <bdi dir="ltr">G5</bdi> מדווח, <bdi dir="ltr">G6</bdi> עובר</td><td>חייב להתקיים ב־<bdi dir="ltr">0%</bdi> וגם ב־<bdi dir="ltr">3%</bdi> החזר. הקידום קורא את עמודת <bdi dir="ltr">0%</bdi></td></tr>
-      </tbody>
-    </table>
+  <h2>מועמדים והגדרות שנבחנו <span class="tag">02</span></h2>
+  <p class="note">כל 49 ההגדרות עם פרמטרי הכניסה שלהן. ערכי הפרמטרים נקראים מהתווית של כל שורה, והעדר ערך נופל ל־DEFAULTS.json. תא עם קו אלכסוני אינו חל או לא הוגדר.</p>
+  <div class="matrix-filters">
+    <input type="text" id="cmQ" placeholder="חיפוש: סבב, בלוק, הגדרה או פרמטר…">
+    <select id="cmBlock"></select>
+    <label><input type="checkbox" id="cmChanged"> הצג רק פרמטרים שהשתנו</label>
+    <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
+    <span class="small" id="cmCount"></span>
+  </div>
+  <div class="matrix-wrap">
+    <table id="candMatrix"><thead></thead><tbody></tbody></table>
+  </div>
+<h2>תוצאות ודירוג <span class="tag">03</span></h2>
+  <p class="note">כל <bdi dir="ltr">49</bdi> ההגדרות נשפטו ב־<bdi dir="ltr">0%</bdi> ובעמודת <bdi dir="ltr">3%</bdi>. פסק דין נקרא <code>FAIL(Gx)</code> לפי השער הראשון שנכשל. הצבעים: <span class="c-good">ירוק = עומד בסף</span>, <span class="c-ok">ענבר = סביר</span>, <span class="c-bad">אדום = מתחת לסף</span>.</p>
+
+  <div class="verdict-strip" id="verdictStrip"></div>
+
+  <div class="card" style="margin-top:14px">
+    <h3>הרשימה בשם — עשר השורות שקודמו</h3>
+    <p class="chart-cap">חמש שורות של קבוצה <bdi dir="ltr">1</bdi> (שערי Tier A) וחמש מובילות מדד של קבוצה <bdi dir="ltr">2</bdi>. קבוצה <bdi dir="ltr">2</bdi> היא סט נפרד, ולכן היא לא מחליפה אישור של קבוצה <bdi dir="ltr">1</bdi>.</p>
+    <div class="tblwrap" style="max-height:none;margin-top:10px">
+      <table id="rosterTbl2">
+        <thead><tr><th>קבוצה</th><th>בלוק</th><th>הגדרה</th><th>מדד</th><th class="num">Net 0%</th><th class="num">Net 3%</th><th class="num">MaxDD</th><th>פסק דין</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
   </div>
 
-  <h2>תוצאות <span class="tag">03</span></h2>
-  <p class="note">ממוין לפי Net ב־<bdi dir="ltr">0%</bdi> החזר. השערים משתמשים בשתי העמודות: רצפת <bdi dir="ltr">0%</bdi> ועמודת <bdi dir="ltr">3%</bdi> של Tier 1. פסק דין נקרא <bdi dir="ltr">FAIL(Gx)</bdi> לפי השער הראשון שנכשל. כל הגדרה השלימה לפחות <bdi dir="ltr">400</bdi> חלונות, ולכן אין <bdi dir="ltr">UNDERPOWERED</bdi>. צבעים: <span class="c-good">ירוק = טוב</span>, <span class="c-ok">ענבר = סביר</span>, <span class="c-bad">אדום = גרוע</span>. שימור ושימור R: טוב <bdi dir="ltr">100%</bdi> ומעלה, סביר <bdi dir="ltr">50–99%</bdi>, גרוע מתחת ל־<bdi dir="ltr">50%</bdi>. Drag: טוב עד <bdi dir="ltr">30%</bdi>, סביר <bdi dir="ltr">31–50%</bdi>, גרוע מעל <bdi dir="ltr">50%</bdi>. Tail: טוב עד <bdi dir="ltr">50%</bdi>, סביר <bdi dir="ltr">51–80%</bdi>, גרוע מעל <bdi dir="ltr">80%</bdi>. Nbr: טוב <bdi dir="ltr">60%</bdi> ומעלה, סביר <bdi dir="ltr">50–59%</bdi>, גרוע מתחת ל־<bdi dir="ltr">50%</bdi>.</p>
-  <p class="note"><b>קבוצות קידום.</b> <span class="pill g1">G1</span> קבוצה 1 מכילה את חמש ההגדרות שעברו את שערי Tier A המתוקנים. <span class="pill g2">G2</span> קבוצה 2 מכילה מוביל אחד לכל מדד של שלב 2: Net <bdi dir="ltr">0%</bdi>, Net <bdi dir="ltr">3%</bdi>, ROI, שימור (<bdi dir="ltr">G3</bdi>), שימור R ו־Tail. שתי הקבוצות עולות לשלב 3 על אותו מאגר של <bdi dir="ltr">903</bdi> חלונות. קבוצה 2 היא סט נפרד, ולכן הגדרה מקבוצה 2 לא מחליפה אישור של קבוצה 1. ראו <a href="../plan.md" style="color:var(--teal)">plan.md סעיף 3.4</a>.</p>
+  <p class="note" style="margin-top:22px">כל <bdi dir="ltr">49</bdi> השורות המלאות. סננו לפי פסק דין, בלוק או קבוצה, מיינו בלחיצה על כותרת עמודה, וחפשו לפי הגדרה או פרמטר. שימור ושימור R: טוב <bdi dir="ltr">100%</bdi> ומעלה, סביר <bdi dir="ltr">50–99%</bdi>, גרוע מתחת ל־<bdi dir="ltr">50%</bdi>. Drag: טוב עד <bdi dir="ltr">30%</bdi>. Tail: טוב עד <bdi dir="ltr">50%</bdi>. Nbr: טוב <bdi dir="ltr">60%</bdi> ומעלה.</p>
+  <p class="note"><b>קבוצות קידום.</b> <span class="pill g1">G1</span> קבוצה 1 מכילה את חמש ההגדרות שעברו את שערי Tier A המתוקנים. <span class="pill g2">G2</span> קבוצה 2 מכילה מוביל אחד לכל מדד של שלב 2: Net <bdi dir="ltr">0%</bdi>, Net <bdi dir="ltr">3%</bdi>, ROI, שימור (<bdi dir="ltr">G3</bdi>), שימור R ו־Tail. שתי הקבוצות עולות לשלב 3 על אותו מאגר של <bdi dir="ltr">903</bdi> חלונות. ראו <a href="../plan.md" style="color:var(--teal)">plan.md סעיף 3.4</a>.</p>
+  <div class="filters" id="resFilters2"></div>
   <div class="toolbar">
     <select id="blockFilter"><option value="">כל הבלוקים</option></select>
     <select id="groupFilter"><option value="">כל הקבוצות</option><option value="G1">קבוצה 1 — אושרו (5)</option><option value="G2">קבוצה 2 — מובילי מדד (5)</option></select>
@@ -68,53 +76,73 @@
   <div class="tblwrap">
     <table id="cfg">
       <thead><tr>
-        <th class="grp" colspan="7" aria-hidden="true"></th>
+        <th class="grp" colspan="6" aria-hidden="true"></th>
         <th class="grp" colspan="2"><div class="grp-h rand">אקראי 70/30 · חלונות מעורבבים · G1 / G2</div></th>
         <th class="grp" colspan="2"><div class="grp-h">סדר זמן · 387 ראשונים ואז 166 · G3</div></th>
         <th class="grp" colspan="4" aria-hidden="true"></th>
       </tr><tr>
-        <th data-k="block" aria-sort="none"><button class="sortbtn" type="button">בלוק</button></th><th data-k="id" aria-sort="none"><button class="sortbtn" type="button">הגדרה</button></th><th data-k="label" aria-sort="none"><button class="sortbtn" type="button">פרמטרים</button></th>
+        <th data-k="block" aria-sort="none"><button class="sortbtn" type="button">בלוק</button></th><th data-k="id" aria-sort="none"><button class="sortbtn" type="button">הגדרה</button></th>
         <th class="num" data-k="net0" aria-sort="none"><button class="sortbtn" type="button">Net 0%</button></th><th class="num" data-k="net3" aria-sort="none"><button class="sortbtn" type="button">Net 3%</button></th>
         <th class="num" data-k="roi" aria-sort="none"><button class="sortbtn" type="button">ROI</button></th><th class="num" data-k="win" aria-sort="none"><button class="sortbtn" type="button">Win</button></th>
         <th class="num" data-k="is" aria-sort="none"><button class="sortbtn" type="button">במדגם<span class="sub-lbl">אקראי · 387 חלונות</span></button></th><th class="num" data-k="oos" aria-sort="none"><button class="sortbtn" type="button">מחוץ למדגם<span class="sub-lbl">אקראי · 166 חלונות</span></button></th>
-        <th class="num" data-k="retention" aria-sort="none"><button class="sortbtn" type="button">שימור (G3)<span class="sub-lbl">מאוחר לחלון / מוקדם לחלון</span></button></th><th class="num" data-k="retentionR" aria-sort="none"><button class="sortbtn" type="button">שימור R</button></th><th class="num" data-k="maxdd" aria-sort="none"><button class="sortbtn" type="button">MaxDD</button></th>
+        <th class="num" data-k="retention" aria-sort="none"><button class="sortbtn" type="button">שימור (G3)<span class="sub-lbl">רווח לחלון: מוקדם / מאוחר</span></button></th><th class="num" data-k="retentionR" aria-sort="none"><button class="sortbtn" type="button">שימור R</button></th><th class="num" data-k="maxdd" aria-sort="none"><button class="sortbtn" type="button">MaxDD</button></th>
         <th data-k="drag_tail" aria-sort="none"><button class="sortbtn" type="button">Drag / Tail</button></th><th data-k="neighbors" aria-sort="none"><button class="sortbtn" type="button">Nbr</button></th><th data-k="verdict" aria-sort="none"><button class="sortbtn" type="button">פסק דין</button></th>
       </tr></thead>
       <tbody></tbody>
     </table>
   </div>
 
-  <h2>ניתוח השלב <span class="tag">04</span></h2>
-  <p class="note">שני מבטים על אותן <bdi dir="ltr">49</bdi> שורות: השורה הטובה בכל בלוק, ואיפה השדה נכשל ראשון.</p>
-  <div class="grid2">
-    <div class="card">
-      <h3>Net הטוב ביותר בכל בלוק</h3>
-      <div class="muted" style="font-size:12.5px">Net ב־<bdi dir="ltr">0%</bdi> החזר, ההגדרה הטובה בכל אחד מ־<bdi dir="ltr">18</bdi> הבלוקים, <bdi dir="ltr">553</bdi> חלונות.</div>
-      <div class="bars" id="blockbars"></div>
-      <div class="legend"><span><i class="dot" style="background:#4fd1c5"></i>בלוק Kelly</span><span><i class="dot" style="background:#7aa2f7"></i>בלוק לא Kelly</span></div>
+  <h2>ניתוח השלב מכיוונים שונים <span class="tag">04</span></h2>
+  <p class="note">ארבעה מבטים משלימים על אותן <bdi dir="ltr">49</bdi> שורות: משפך הסינון, רווח <bdi dir="ltr">0%</bdi> מול <bdi dir="ltr">3%</bdi>, הפשרה בין רווח לירידה מקסימלית, ויציבות בין מדגם למחוץ למדגם. העבירו עכבר מעל העמודות והנקודות לפרטים.</p>
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3><span>1. משפך הסינון</span><span class="pill n" id="funnelTag2"></span></h3>
+      <p class="chart-cap">כמה הגדרות שרדו כל תחנה. רוב השדה נופל ב־<bdi dir="ltr">G3</bdi> וב־<bdi dir="ltr">G4</bdi>.</p>
+      <div class="chartbox" id="chartFunnel2"></div>
     </div>
-    <div class="card verdicts">
-      <h3>השער הראשון שנכשל</h3>
-      <div class="muted" style="font-size:12.5px">ספירת <bdi dir="ltr">49</bdi> ההגדרות לפי השער הראשון שנכשל ב־<bdi dir="ltr">0%</bdi> החזר.</div>
-      <div class="bars" id="verdictbars" style="margin-top:18px"></div>
-      <div class="muted" style="font-size:12px;margin-top:14px"><bdi dir="ltr">G1</bdi> רווח אקראי במדגם גדול מ־<bdi dir="ltr">0</bdi> · <bdi dir="ltr">G2</bdi> רווח אקראי מחוץ למדגם גדול מ־<bdi dir="ltr">0</bdi> · <bdi dir="ltr">G3</bdi> שימור לפי סדר זמן (מאוחר לחלון / מוקדם לחלון) <bdi dir="ltr">50%</bdi> ומעלה · <bdi dir="ltr">G4</bdi> ירידה מקסימלית עד <bdi dir="ltr">25%</bdi> מהשיא (דורש <bdi dir="ltr">G1</bdi>) · <bdi dir="ltr">G5</bdi> Drag/Tail, לדיווח בלבד · <bdi dir="ltr">G6</bdi> שכנים <bdi dir="ltr">60%</bdi> ומעלה.</div>
+    <div class="chart-card">
+      <h3><span>2. רווח נקי: 0% מול 3% החזר</span><span class="pill pass">14 המובילות</span></h3>
+      <p class="chart-cap">העמודה הצבעונית היא <bdi dir="ltr">Net 0%</bdi> לפי פסק דין; הרקע הכחול הוא התוספת ב־<bdi dir="ltr">3%</bdi> החזר.</p>
+      <div class="chartbox" id="chartBars2"></div>
+      <div class="legend-row">
+        <span><i class="dot g-mark"></i>אושרה</span>
+        <span><i class="dot a-mark"></i>נפסלה בשער אחר / ממתין</span>
+        <span><i class="dot r-mark"></i>נפסלה ב־G1 / G2</span>
+        <span><i class="dot b-mark"></i>תוספת 3% החזר</span>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3><span>3. תשואה מול ירידה מקסימלית</span><span class="pill warn">סף 25%</span></h3>
+      <p class="chart-cap">ציר X הוא <bdi dir="ltr">MaxDD%</bdi>. הקו המקווקו הוא תקרת השער <bdi dir="ltr">25%</bdi>.</p>
+      <div class="chartbox" id="chartScatter2"></div>
+    </div>
+    <div class="chart-card">
+      <h3><span>4. יציבות: במדגם מול מחוץ למדגם</span><span class="pill n">G1 &amp; G2</span></h3>
+      <p class="chart-cap">הקו המקווקו הוא יחס <bdi dir="ltr">30/70</bdi> מדויק. נקודה מעליו שומרת קצב מחוץ למדגם גבוה מהחלק שלו בחלונות.</p>
+      <div class="chartbox" id="chartStability2"></div>
     </div>
   </div>
 
   <h2>שיטה וכלל בחירה <span class="tag">05</span></h2>
   <p class="note">שלב 2 הוא מסננת, לא דירוג. הוא מקדם כל שורה שעוברת את השערים, ואז מוסיף מוביל אחד לכל מדד כקבוצה נפרדת.</p>
-  <div class="card" style="margin-top:10px">
+  <div class="crit-list">
+    <div class="crit-row"><span class="crit-var">שימור כרונולוגי (G3)</span><span class="crit-val">\(\text{retention} = \dfrac{\text{Net}_{\text{late}}/166}{\text{Net}_{\text{early}}/387}\)</span><span class="crit-note">387 החלונות הראשונים בסדר זמן, ואז 166 האחרונים. ערך שלילי פירושו שהחלק המאוחר הפסיד.</span></div>
+    <div class="crit-row"><span class="crit-var">קידום Tier A</span><span class="crit-val">\(G_1 \land G_2 \land G_3 \land G_4 \land G_6\ \text{@}\ 0\%\ \land\ 3\%\)</span><span class="crit-note">G5 מדווח בלבד. הקידום קורא את עמודת 0%.</span></div>
+    <div class="crit-row"><span class="crit-var">קבוצה 2</span><span class="crit-val">\(\text{lead}(\text{Net}_{0\%},\text{Net}_{3\%},\text{ROI},\text{retention},R,\text{Tail})\)</span><span class="crit-note">מוביל אחד לכל מדד. סט נפרד, לא מחליף אישור Tier A.</span></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>סדר העבודה</h3>
     <ol class="steps">
       <li>להריץ את כל <bdi dir="ltr">49</bdi> ההגדרות שקודמו על <bdi dir="ltr">553</bdi> החלונות שלא נגעו, עם פרמטרים קפואים.</li>
       <li>למדוד כל שורה בששת השערים ב־<bdi dir="ltr">0%</bdi> ושוב ב־<bdi dir="ltr">3%</bdi> החזר.</li>
       <li><b>קידום Tier A:</b> השורה מחזיקה <bdi dir="ltr">G1–G4</bdi>, <bdi dir="ltr">G5</bdi> מדווח, ו־<bdi dir="ltr">G6</bdi> עובר, בשתי רמות ההחזר. קבוצה 1.</li>
-      <li><b>קבוצה 2:</b> מוביל אחד לכל מדד (Net <bdi dir="ltr">0%</bdi>, Net <bdi dir="ltr">3%</bdi>, ROI, שימור, שימור R, Tail). גם היא עולה, והיא לא מחליפה שורה מקבוצה 1.</li>
+      <li><b>קבוצה 2:</b> מוביל אחד לכל מדד. גם היא עולה, והיא לא מחליפה שורה מקבוצה 1.</li>
       <li>אף סף לא זז אחרי הקריאה. שורה שנכשלת בשער נרשמת ככישלון ולא מורצת שוב.</li>
     </ol>
   </div>
 
-  <h2>קלטים ויומן ריצה <span class="tag">06</span></h2>
-  <p class="note">כל בלוק נקרא מה־<code>summary.txt</code> שלו. דבר בדף הזה לא הוקלד ביד.</p>
+  <h2>קלטים, הרכב חלונות ויומן ריצה <span class="tag">06</span></h2>
+  <p class="note">כל בלוק נקרא מה־<code>summary.txt</code> שלו. דבר בדף הזה לא הוקלד ביד. הטבלה היא מטא־דאטה של הריצה; פילוח החלונות מופיע ב<a href="../../stage-3/dashboard/stage-3-dashboard.html" style="color:var(--teal)">שלב 3</a>, כי שם המאגר המלא.</p>
   <div class="tblwrap" style="max-height:none">
     <table id="recTbl">
       <thead><tr><th>פריט</th><th>ערך</th></tr></thead>
@@ -125,18 +153,19 @@
   <h2>מה כדאי לדעת <span class="tag">07</span></h2>
   <div class="card" style="margin-top:10px">
     <ul style="margin:0;padding-inline-start:20px;color:#c3cfdf">
-      <li><b>לא לחלק את עמודת מחוץ למדגם בעמודת במדגם.</b> שתי העמודות משתמשות בחלונות מעורבבים. השימור משתמש בסדר זמן. אפשר לבדוק כל שורה: רווח מוקדם לחלון ורווח מאוחר לחלון נמצאים תחת עמודת השימור.</li>
-      <li>תיקון Kelly מסיר את העצירה הקבועה של יתרון אפס. כל <bdi dir="ltr">18</bdi> הגדרות Kelly עוברות עכשיו <bdi dir="ltr">100</bdi> חלונות נצפים ושומרות <code>f_eff</code> חיובי (<bdi dir="ltr">0.167</bdi> עד <bdi dir="ltr">0.832</bdi>) במקום לקפוא על <bdi dir="ltr">0.0</bdi>.</li>
-      <li>רווח מחוץ למדגם חיובי ב־<bdi dir="ltr">43</bdi> מתוך <bdi dir="ltr">49</bdi> הגדרות תחת פיצולי <bdi dir="ltr">G2/G3</bdi> המתוקנים. הכשלים הראשונים הנפוצים הם שימור כרונולוגי <bdi dir="ltr">G3</bdi> (<bdi dir="ltr">18</bdi> הגדרות) וירידה מקסימלית <bdi dir="ltr">G4</bdi> (<bdi dir="ltr">17</bdi>). חמש הגדרות אושרו ב־<bdi dir="ltr">0%</bdi> וב־<bdi dir="ltr">3%</bdi>: <bdi dir="ltr">S2-01a #4/4</bdi>, <bdi dir="ltr">S2-01b #3/5</bdi>, ו־<bdi dir="ltr">S2-02a #2/4, #3/4, #4/4</bdi>.</li>
-      <li>גודל Kelly הוא לא הסיבה לכשלים הקובעים. בלוקי לא Kelly נכשלים באותם שערים עם גודל קבוע, וכל חמשת האישורים הם הגדרות Kelly.</li>
-      <li>עמודת ההחזר של <bdi dir="ltr">3%</bdi> היא הערכה. היא מוצגת ליד הרווח ולא נספרת בקופה. הקידום קורא את עמודת <bdi dir="ltr">0%</bdi>.</li>
-      <li>לשישה בלוקים יש הגדרה אחת, ולכן <code>G6</code> שלהם נקרא n/a לפי התכנון.</li>
-      <li>לבנות מחדש עם <code>py -3 tournament/stage-2/dashboard/build_dashboard.py</code> מתיקיית השורש של המאגר.</li>
+      <li><span class="pill fail">לבדיקה</span> <b>לא לחלק את עמודת מחוץ למדגם בעמודת במדגם.</b> שתי העמודות משתמשות בחלונות מעורבבים. השימור משתמש בסדר זמן. אפשר לבדוק כל שורה: רווח מוקדם לחלון ורווח מאוחר לחלון נמצאים תחת עמודת השימור.</li>
+      <li><span class="pill pass">תיקון</span> תיקון Kelly מסיר את העצירה הקבועה של יתרון אפס. כל <bdi dir="ltr">18</bdi> הגדרות Kelly עוברות עכשיו <bdi dir="ltr">100</bdi> חלונות נצפים ושומרות <code>f_eff</code> חיובי (<bdi dir="ltr">0.167</bdi> עד <bdi dir="ltr">0.832</bdi>) במקום לקפוא על <bdi dir="ltr">0.0</bdi>.</li>
+      <li><span class="pill warn">כשל נפוץ</span> רווח מחוץ למדגם חיובי ב־<bdi dir="ltr">43</bdi> מתוך <bdi dir="ltr">49</bdi> הגדרות. הכשלים הראשונים הנפוצים הם שימור כרונולוגי <bdi dir="ltr">G3</bdi> (<bdi dir="ltr">18</bdi>) וירידה מקסימלית <bdi dir="ltr">G4</bdi> (<bdi dir="ltr">17</bdi>). חמש הגדרות אושרו ב־<bdi dir="ltr">0%</bdi> וב־<bdi dir="ltr">3%</bdi>: <bdi dir="ltr">S2-01a #4/4</bdi>, <bdi dir="ltr">S2-01b #3/5</bdi>, ו־<bdi dir="ltr">S2-02a #2/4, #3/4, #4/4</bdi>.</li>
+      <li><span class="pill n">גודל</span> גודל Kelly הוא לא הסיבה לכשלים הקובעים. בלוקי לא Kelly נכשלים באותם שערים עם גודל קבוע, וכל חמשת האישורים הם הגדרות Kelly.</li>
+      <li><span class="pill n">הערכה</span> עמודת ההחזר של <bdi dir="ltr">3%</bdi> היא הערכה. היא מוצגת ליד הרווח ולא נספרת בקופה. הקידום קורא את עמודת <bdi dir="ltr">0%</bdi>.</li>
+      <li><span class="pill n">כיסוי</span> לשישה בלוקים יש הגדרה אחת, ולכן <code>G6</code> שלהם נקרא n/a לפי התכנון.</li>
+      <li><span class="pill n">בנייה</span> לבנות מחדש עם <code>py -3 tournament/stage-2/dashboard/build_dashboard.py</code> מתיקיית השורש של המאגר.</li>
     </ul>
   </div>
-
-  <footer>נבנה ב־<span id="built"></span>. הסכומים בדולרים. Net לא כולל החזר, אלא אם קוראים את עמודת <bdi dir="ltr">3%</bdi>. הנתונים מגיעים מ־<code>summary.txt</code> של כל בלוק. חתימת המקור <span class="src" id="sha"></span>.</footer>
+<footer>נבנה ב־<span id="built"></span>. הסכומים בדולרים. Net לא כולל החזר, אלא אם קוראים את עמודת <bdi dir="ltr">3%</bdi>. הנתונים מגיעים מ־<code>summary.txt</code> של כל בלוק. חתימת המקור <span class="src" id="sha"></span>.</footer>
 </div>
+
+<div class="tip" id="tip"></div>
 
 <script>
 const DATA = __DATA__;
@@ -164,7 +193,7 @@ document.getElementById("kpis").innerHTML = [
   ["אושרו ב־0%", M.approved0 + " / " + M.configs, "שערי Tier A המתוקנים"],
   ["Net הטוב ביותר ב־0%", money(M.best), M.bestBlock.split("-").slice(0,2).join("-") + " " + M.bestId],
   ["תוצאה", M.approved0 + " קודמו", "21 שורות כניסה Tier A ו־28 Tier B. קבוצה 1 נושאת את 5 האישורים"],
-  ["הצעד הבא", "שלב 3 בוצע", "פיינליסט S2-02a #2/4. שלב 4 הוא הבא"],
+  ["סיכום השלב", M.approved0 + " אושרו", "Tier A ב־0% וב־3% · קבוצה 1: 5 · קבוצה 2: 5"],
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
 
 // Run record
@@ -185,26 +214,8 @@ const recRows = [
 document.querySelector("#recTbl tbody").innerHTML = recRows.map(([k,v]) =>
   `<tr><td>${esc(k)}</td><td class="src">${esc(v==null?"—":v)}</td></tr>`).join("");
 
-// best per block
 const blocks = [...new Set(ROWS.map(r=>r.block))];
-const bestPer = blocks.map(b => ROWS.filter(r=>r.block===b).sort((a,b2)=>(b2.net0??-9e9)-(a.net0??-9e9))[0]);
-const maxAbs = Math.max(...bestPer.map(r=>Math.abs(r.net0||0)),1);
-// צבע לפי משפחת בלוק, כפי שמסביר המקרא: טורקיז = בלוק Kelly, כחול = לא Kelly.
-const KELLY = new Set(["S2-01a", "S2-01b", "S2-02a", "S2-02b", "S2-02c"]);
-document.getElementById("blockbars").innerHTML = bestPer
-  .sort((a,b)=> (b.net0??-9e9)-(a.net0??-9e9))
-  .map(r => {
-    const w = Math.abs(r.net0||0)/maxAbs*100;
-    return `<div class="bar"><span class="lbl" title="${esc(r.blockName)}">${r.block.replace(/^S2-/,"")} <span class="src">${r.id}</span></span>
-      <span class="track"><span class="fill ${KELLY.has(r.block.slice(0,6))?'':'old'}" style="width:${w}%"></span></span>
-      <span class="num ${cls(r.net0)}">${money(r.net0)}</span></div>`;
-  }).join("");
-
 const vk = Object.keys(M.verdicts).sort((a,b)=>M.verdicts[b]-M.verdicts[a]);
-const vmax = Math.max(...Object.values(M.verdicts),1);
-document.getElementById("verdictbars").innerHTML = vk.map(k =>
-  `<div class="bar"><span class="lbl">${k}</span><span class="track"><span class="fill" style="width:${M.verdicts[k]/vmax*100}%"></span></span>
-   <span class="num">${M.verdicts[k]}</span></div>`).join("");
 
 // filters
 const bf = document.getElementById("blockFilter"), vf = document.getElementById("verdictFilter"), gf = document.getElementById("groupFilter");
@@ -215,8 +226,8 @@ let sortK="net0", sortDir=-1;
 const tbl = document.querySelector("#cfg tbody");
 const pw = v => v==null ? "—" : "$"+Number(v).toFixed(2);
 function chronDetail(g){
-  if(!g || g.chron_early_pw==null || g.chron_late_pw==null) return '<span class="sub-lbl">מוקדם — · מאוחר —</span>';
-  return '<span class="chron-detail">מוקדם <bdi dir="ltr">'+pw(g.chron_early_pw)+'</bdi> לחלון · מאוחר <bdi dir="ltr">'+pw(g.chron_late_pw)+'</bdi> לחלון</span>';
+  if(!g || g.chron_early_pw==null || g.chron_late_pw==null) return '<span class="chron-detail"><bdi dir="ltr">—</bdi> / <bdi dir="ltr">—</bdi></span>';
+  return '<span class="chron-detail"><bdi dir="ltr">'+pw(g.chron_early_pw)+'</bdi> / <bdi dir="ltr">'+pw(g.chron_late_pw)+'</bdi></span>';
 }
 function retClass(v){ return v==null ? "c-na" : v>=100 ? "c-good" : v>=50 ? "c-ok" : "c-bad"; }
 function dragClass(v){ return v==null ? "c-na" : v<=30 ? "c-good" : v<=50 ? "c-ok" : "c-bad"; }
@@ -240,7 +251,7 @@ function rowHTML(r){
   return `<tr>
     <td><span class="src">${r.block.replace(/^S2-/,"")}</span>${grpPill(r)}<div class="blockname">${esc(r.blockName)}</div></td>
     <td class="num" style="text-align:start">${r.id}</td>
-    <td style="font-size:12px;color:#a9b8cc;max-width:300px">${esc(r.label||"")}</td>
+
     <td class="num ${cls(r.net0)}">${money(r.net0)}</td>
     <td class="num ${cls(r.net3)}">${money(r.net3)}</td>
     <td class="num">${r.roi==null?"—":r.roi.toFixed(2)+"%"}</td>
@@ -250,13 +261,13 @@ function rowHTML(r){
     <td class="num"><span class="${retClass(g.retention)}">${pp(g.retention)}</span>${chronDetail(g)}</td>
     <td class="num ${retClass(g.retentionR)}">${pp(g.retentionR)}</td>
     <td class="num">${pp(g.maxdd)}<span class="mini"><span style="width:${ddW}%;background:${g.maxdd>25?'#ef6a6a':'#56d364'}"></span></span></td>
-    <td class="num">${dragTailHTML(g.drag_tail)}</td>
+    <td class="num dt-cell">${dragTailHTML(g.drag_tail)}</td>
     <td class="num ${nbrClass(g.neighbors)}">${g.neighbors||"—"}</td>
     <td><span class="pill ${pass?'pass':v==='n/a'?'n':'fail'}">${v}</span></td></tr>`;
 }
 function render(){
   const b = bf.value, v = vf.value, gr = gf.value, q = document.getElementById("search").value.trim().toLowerCase();
-  const rows = ROWS.filter(r => (!b || r.block===b) && (!gr || r.group===gr) &&
+  const rows = ROWS.filter(r => (!b || r.block===b) && (!gr || r.group===gr) && okV(r) &&
     (!v || ((r.gate||{}).verdict||"n/a").includes(v)) &&
     (!q || (r.id+" "+r.block+" "+r.blockName+" "+(r.group||"")+" "+(r.metric||"")+" "+(r.label||"")).toLowerCase().includes(q)));
   const val = r => {
@@ -279,6 +290,314 @@ document.querySelectorAll("#cfg thead tr:last-child th").forEach(th => { const b
   const k = th.dataset.k; sortDir = (k===sortK) ? -sortDir : 1; sortK = k; render();
 }; });
 render();
+
+/* ---------- candidate parameter matrix ---------- */
+const CAND_DEFAULTS = {
+  "VMax":"$50","BaseSize":"20","MaxPair":"980000","KellyHardCap":null,"SliceAlpha":null,
+  "Bankroll":"off","Kelly c":"off","Leg1 Cap":"off","Tier 1 Cap":"on","T1 Trigger":"off",
+  "Hedge Skew":"1","Gamma":"0.12","Variance":"on","Entry Price":"$0.65","Entry Cut":"120s",
+  "Entry Prob":"0.8","Entry Delay":"15s","Min Ticks":"1","Fee Floor":"off","Hysteresis":"0.25",
+  "Toxic Spr":"off","Admit Cxl":"off","Toxic USD":"off","Toxic Win":"5000","Flat Tol":"0sh",
+  "Cross Loss":"$0.08","Threshold":"$0.015","Window Ms":"1000","Cooldown Ms":"1000",
+  "Direction":"on","L2 Edge":"off","L2 Mode":"on-crosses-book","L2 Tau":"off"
+};
+const CAND_RUN = ["VMax","BaseSize","MaxPair","KellyHardCap","SliceAlpha"];
+const CAND_MODEL = ["Bankroll","Kelly c","Leg1 Cap","Tier 1 Cap","T1 Trigger","Hedge Skew","Gamma",
+  "Variance","Entry Price","Entry Cut","Entry Prob","Entry Delay","Min Ticks","Fee Floor",
+  "Hysteresis","Toxic Spr","Admit Cxl","Toxic USD","Toxic Win","Flat Tol","Cross Loss",
+  "Threshold","Window Ms","Cooldown Ms","Direction","L2 Edge","L2 Mode","L2 Tau"];
+const CAND_ALL = CAND_RUN.concat(CAND_MODEL);
+const CAND_BLOCK_OVR = {
+  "S2-02a":{"KellyHardCap":"$100"},
+  "S2-04a":{"VMax":"$25","BaseSize":"10"},
+  "S2-04b":{"VMax":"$100","BaseSize":"50"},
+  "S2-04c":{"VMax":"$100","BaseSize":"20"},
+  "S2-04d":{"VMax":"$100","BaseSize":"100"},
+  "S2-04e":{"BaseSize":"35"},
+  "S2-05d":{"MaxPair":"970000"}
+};
+const CAND_LABEL_KEYS = {"BK":"Bankroll","c":"Kelly c","EP":"Entry Prob","Px":"Entry Price",
+  "Cut":"Entry Cut","γ":"Gamma","g":"Gamma","Var":"Variance","Skew":"Hedge Skew",
+  "Delay":"Entry Delay","Tox":"Toxic Spr","Leg1":"Leg1 Cap"};
+function parseCandLabel(label){
+  const p = {};
+  String(label || "").split(/[·|]/).forEach(seg => {
+    const m = seg.trim().match(/^(\S+)\s+(.+)$/);
+    if(!m) return;
+    const k = CAND_LABEL_KEYS[m[1]];
+    if(k) p[k] = m[2].trim();
+  });
+  return p;
+}
+function candRows(){
+  return ROWS.map(r => {
+    const p = parseCandLabel(r.label);
+    const key = r.block.split("-").slice(0, 2).join("-");
+    Object.assign(p, CAND_BLOCK_OVR[key] || {});
+    const grp = r.group ? (r.group + (r.metric ? " · " + r.metric : "")) : "—";
+    return {g:[key, r.id, grp], p:p, q:(r.label || "")};
+  });
+}
+const CAND_STICKY = ["סבב/בלוק", "הגדרה", "מסלול/קבוצה"];
+
+(function candMatrix(){
+  const tbl = document.getElementById("candMatrix");
+  if(!tbl) return;
+  const qEl = document.getElementById("cmQ"), bEl = document.getElementById("cmBlock");
+  const chEl = document.getElementById("cmChanged"), naEl = document.getElementById("cmHideNA");
+  const cntEl = document.getElementById("cmCount");
+  const esc2 = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const rows = candRows();
+  const blocks = [...new Set(rows.map(r => r.g[0]))];
+  bEl.innerHTML = '<option value="">כל הבלוקים</option>' +
+    blocks.map(b => `<option value="${esc2(b)}">${esc2(b)}</option>`).join("");
+  const eff = (p, k) => { const v = p[k]; return (v == null || v === "") ? CAND_DEFAULTS[k] : v; };
+  const isOn = v => { const s = String(v).toLowerCase(); return s === "true" || s === "on" || s === "yes"; };
+  const isOff = v => { const s = String(v).toLowerCase(); return s === "false" || s === "off"; };
+  function cellHTML(k, p){
+    const v = eff(p, k);
+    if(v == null || v === "") return `<td class="cell-na" data-k="${esc2(k)}"></td>`;
+    const s = String(v);
+    if(isOn(s)) return `<td class="val-on" data-k="${esc2(k)}">on</td>`;
+    if(isOff(s)) return `<td class="val-off" data-k="${esc2(k)}">off</td>`;
+    const d = CAND_DEFAULTS[k];
+    const mod = d == null || String(d) !== s;
+    return `<td class="${mod ? "val-mod" : ""}" data-k="${esc2(k)}">${esc2(s)}</td>`;
+  }
+  function render(){
+    const q = (qEl.value || "").trim().toLowerCase(), b = bEl.value;
+    const shown = rows.filter(r => {
+      if(b && r.g[0] !== b) return false;
+      if(!q) return true;
+      const hay = (r.g.join(" ") + " " + (r.q || "") + " " +
+        CAND_ALL.map(k => eff(r.p, k)).join(" ")).toLowerCase();
+      return hay.includes(q);
+    });
+    const changed = k => shown.some(r => String(eff(r.p, k) ?? "") !== String(CAND_DEFAULTS[k] ?? ""));
+    const defined = k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== ""; });
+    let cols = CAND_ALL;
+    if(chEl.checked) cols = cols.filter(changed);
+    if(naEl.checked) cols = cols.filter(defined);
+    const head = `<thead><tr>${CAND_STICKY.map((h, i) =>
+      `<th class="col-stick-${i + 1}">${esc2(h)}</th>`).join("")}${cols.map(k =>
+      `<th data-k="${esc2(k)}">${esc2(k)}</th>`).join("")}</tr></thead>`;
+    const defRow = `<tr class="defaults-row">${CAND_STICKY.map((_, i) =>
+      `<td class="col-stick-${i + 1}">${i === 0 ? "DEFAULTS" : i === 1 ? "DEFAULTS.json" : "—"}</td>`).join("")}${cols.map(k =>
+      cellHTML(k, {})).join("")}</tr>`;
+    const body = shown.map(r => `<tr>${r.g.map((v, i) =>
+      `<td class="col-stick-${i + 1}">${esc2(v)}</td>`).join("")}${cols.map(k =>
+      cellHTML(k, r.p)).join("")}</tr>`).join("");
+    tbl.innerHTML = head + `<tbody>${defRow}${body}</tbody>`;
+    cntEl.textContent = `${shown.length} מתוך ${rows.length} שורות · ${cols.length} עמודות פרמטר`;
+  }
+  qEl.oninput = render; bEl.onchange = render; chEl.onchange = render; naEl.onchange = render;
+  render();
+})();
+
+/* cross-stage additions: verdict strip, named roster, result filters, charts */
+var resV = "";
+function vdOf(r){ return ((r.gate||{}).verdict) || "n/a"; }
+function okV(r){
+  if(!resV) return true;
+  var v = vdOf(r);
+  if(resV === "APPROVED") return v === "APPROVED";
+  if(resV === "other") return !/^(APPROVED|FAIL\(G3\)|FAIL\(G4\))$/.test(v);
+  return v === "FAIL(" + resV + ")";
+}
+function failIdx(v){ var m = /G(\d)/.exec(v || ""); return m ? +m[1] : 99; }
+function survived(k){ return ROWS.filter(function(r){ return failIdx(vdOf(r)) > k; }).length; }
+
+(function strip(){
+  var el = document.getElementById("verdictStrip");
+  if(!el) return;
+  var g1 = ROWS.filter(function(r){ return r.group === "G1"; }).length;
+  var g2 = ROWS.filter(function(r){ return r.group === "G2"; }).length;
+  var f = {};
+  ROWS.forEach(function(r){ var v = vdOf(r); if(v.indexOf("FAIL(") === 0){ var k = v.slice(5, -1); f[k] = (f[k]||0)+1; } });
+  var top = ROWS.filter(function(r){ return r.net0 != null; }).sort(function(a,b){ return b.net0 - a.net0; })[0];
+  var cards = [
+    { c:"ok", k:"קבוצה 1 — שערי Tier A", v:g1 + " מתוך " + M.configs, s:"אושרו ב־0% וב־3% החזר. קידום ישיר." },
+    { c:"info", k:"קבוצה 2 — מובילי מדד", v:String(g2), s:"Net 0%, Net 3%, ROI, שימור, שימור R, שער הזנב. סט נפרד." },
+    { c:"fail", k:"נפסלו בשער", v:String(ROWS.filter(function(r){ return vdOf(r).indexOf("FAIL(") === 0; }).length), s:"G3 " + (f.G3||0) + " · G4 " + (f.G4||0) + " · G1 " + (f.G1||0) + " · G2 " + (f.G2||0) + " · G6 " + (f.G6||0) },
+    { c:"warn", k:"מוביל הרווח",    v:top ? money(top.net0) : "—", s:top ? top.block.replace(/^S2-/,"") + " " + top.id + " · Net 0%" : "אין שורה עם Net" }
+  ];
+  el.innerHTML = cards.map(function(o){
+    return '<div class="vcard ' + o.c + '"><div class="vk"><span>' + o.k + '</span></div><div class="vv">' + o.v + '</div><div class="vs">' + o.s + '</div></div>';
+  }).join("");
+})();
+
+(function roster(){
+  var body = document.querySelector("#rosterTbl2 tbody");
+  if(!body) return;
+  var list = ROWS.filter(function(r){ return r.group; }).slice().sort(function(a,b){
+    if(a.group !== b.group) return a.group < b.group ? -1 : 1;
+    return (b.net0||0) - (a.net0||0);
+  });
+  body.innerHTML = list.map(function(r){
+    var g = r.gate || {}, v = vdOf(r);
+    return '<tr>' +
+      '<td><span class="pill ' + (r.group === "G1" ? "g1" : "g2") + '">' + r.group + '</span></td>' +
+      '<td><span class="src">' + r.block.replace(/^S2-/,"") + '</span><div class="blockname">' + esc(r.blockName) + '</div></td>' +
+      '<td><span class="src">' + r.id + '</span></td>' +
+      '<td>' + esc(r.metric || "—") + '</td>' +
+      '<td class="num ' + cls(r.net0) + '">' + money(r.net0) + '</td>' +
+      '<td class="num ' + cls(r.net3) + '">' + money(r.net3) + '</td>' +
+      '<td class="num"><span class="' + (g.maxdd > 25 ? "c-bad" : "c-good") + '">' + pp(g.maxdd) + '</span></td>' +
+      '<td><span class="pill ' + (v === "APPROVED" ? "pass" : "fail") + '">' + v + '</span></td></tr>';
+  }).join("");
+})();
+
+(function filters(){
+  var box = document.getElementById("resFilters2");
+  if(!box) return;
+  var c = {};
+  ROWS.forEach(function(r){ var v = vdOf(r); c[v] = (c[v]||0)+1; });
+  var other = M.configs - (c.APPROVED||0) - (c["FAIL(G3)"]||0) - (c["FAIL(G4)"]||0);
+  var defs = [["","הכול",M.configs],["APPROVED","אושרו",c.APPROVED||0],["G3","נפסלו ב־G3",c["FAIL(G3)"]||0],["G4","נפסלו ב־G4",c["FAIL(G4)"]||0],["other","אחר / ממתין",other]];
+  box.innerHTML = defs.map(function(d){
+    return '<button type="button" class="f-btn' + (d[0] === "" ? " active" : "") + '" data-v="' + d[0] + '">' + d[1] + ' (<bdi dir="ltr">' + d[2] + '</bdi>)</button>';
+  }).join("");
+  box.addEventListener("click", function(e){
+    var b = e.target.closest(".f-btn"); if(!b) return;
+    box.querySelectorAll(".f-btn").forEach(function(x){ x.classList.remove("active"); });
+    b.classList.add("active");
+    resV = b.getAttribute("data-v");
+    render();
+  });
+})();
+
+(function charts(){
+  var tipEl = document.getElementById("tip");
+  function bindTip(el, html){
+    if(!tipEl) return;
+    el.style.cursor = "pointer";
+    el.addEventListener("mouseenter", function(){ tipEl.innerHTML = html; tipEl.classList.add("on"); });
+    el.addEventListener("mousemove", function(e){ tipEl.style.left = (e.clientX + 14) + "px"; tipEl.style.top = (e.clientY + 14) + "px"; });
+    el.addEventListener("mouseleave", function(){ tipEl.classList.remove("on"); });
+  }
+  var vcol = function(r){ var v = vdOf(r); return v === "APPROVED" ? "var(--green)" : v.indexOf("FAIL(") === 0 ? (v === "FAIL(G1)" || v === "FAIL(G2)" ? "var(--red)" : "var(--amber)") : "var(--amber)"; };
+  var stTxt = function(r){ var v = vdOf(r); return v === "APPROVED" ? "אושרה" : v; };
+
+  var tag = document.getElementById("funnelTag2");
+  if(tag) tag.textContent = (ROWS.filter(function(r){ return vdOf(r) === "APPROVED"; }).length) + " אושרו";
+
+  // 1. funnel
+  (function(){
+    var box = document.getElementById("chartFunnel2");
+    if(!box) return;
+    var steps = [
+      { label:"נכנסו למבחן", n:M.configs, c:"var(--blue)", note:"כל 49 ההגדרות" },
+      { label:"עברו רווח IS ו־OOS (G1+G2)", n:survived(2), c:"var(--blue)", note:"נפסלו ב־G1/G2: " + (M.configs - survived(2)) },
+      { label:"עברו שימור כרונולוגי (G3)", n:survived(3), c:"var(--teal)", note:"נפסלו ב־G3: " + (survived(2) - survived(3)) },
+      { label:"עברו ירידה מקסימלית (G4)", n:survived(4), c:"var(--teal)", note:"נפסלו ב־G4: " + (survived(3) - survived(4)) },
+      { label:"עברו שכנים (G6)", n:survived(6), c:"var(--green)", note:"נפסלו ב־G6: " + (survived(4) - survived(6)) + " · כולל " + ROWS.filter(function(r){ return vdOf(r) === "NEEDS-OOS"; }).length + " שורות NEEDS-OOS" },
+      { label:"אושרו — קידום", n:ROWS.filter(function(r){ return vdOf(r) === "APPROVED"; }).length, c:"var(--amber)", note:"שורות שעולות לשלב 3 · " + ROWS.filter(function(r){ return vdOf(r) === "NEEDS-OOS"; }).length + " שורות NEEDS-OOS ממתינות" }
+    ];
+    var W = 520, rowH = 36, H = 12 + steps.length * rowH;
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
+    steps.forEach(function(s, i){
+      var y = 12 + i * rowH, w = Math.max(120, s.n / M.configs * (W - 20)), x = (W - w) / 2;
+      svg += '<g class="fstep2" data-i="' + i + '"><rect x="' + x.toFixed(1) + '" y="' + y + '" width="' + w.toFixed(1) + '" height="26" rx="7" fill="' + s.c + '" opacity="0.2" stroke="' + s.c + '" stroke-width="1.3"/>';
+      svg += '<text x="' + (W/2) + '" y="' + (y + 17.5) + '" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">' + s.n + ' · ' + s.label + '</text></g>';
+    });
+    svg += '</svg>';
+    box.innerHTML = svg;
+    box.querySelectorAll(".fstep2").forEach(function(g){
+      var s = steps[+g.getAttribute("data-i")];
+      bindTip(g, "<b>" + s.label + "</b><br>" + s.n + " מתוך " + M.configs + "<br>" + s.note);
+    });
+  })();
+
+  // 2. net0 vs net3 bars
+  (function(){
+    var box = document.getElementById("chartBars2");
+    if(!box) return;
+    var top = ROWS.filter(function(r){ return r.net0 != null; }).sort(function(a,b){ return b.net0 - a.net0; }).slice(0, 14);
+    var W = 540, rowH = 23, padL = 104, padR = 40, padT = 10, H = padT + top.length * rowH + 20;
+    var maxV = Math.max.apply(null, top.map(function(r){ return Math.max(r.net0, r.net3 || 0); })) || 1;
+    var X = function(v){ return padL + Math.max(0, v) / maxV * (W - padL - padR); };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
+    top.forEach(function(r, i){
+      var y = padT + i * rowH, w0 = X(r.net0) - padL, w3 = X(r.net3 || 0) - padL;
+      svg += '<g class="brow2" data-i="' + i + '">';
+      svg += '<text x="' + (padL - 8) + '" y="' + (y + 13) + '" text-anchor="end" font-size="10" fill="var(--ink)" font-family="var(--mono)">' + esc(r.block.split("-").slice(0,2).join("-") + " " + r.id) + '</text>';
+      svg += '<rect x="' + padL + '" y="' + (y + 3) + '" width="' + Math.max(1, w3).toFixed(1) + '" height="12" rx="2.5" fill="var(--blue)" opacity="0.3"/>';
+      svg += '<rect x="' + padL + '" y="' + (y + 3) + '" width="' + Math.max(1, w0).toFixed(1) + '" height="12" rx="2.5" fill="' + vcol(r) + '" opacity="0.92"/>';
+      svg += '<text x="' + (W - 4) + '" y="' + (y + 13) + '" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">' + r.net0.toFixed(0) + '</text></g>';
+    });
+    svg += '</svg>';
+    box.innerHTML = svg;
+    box.querySelectorAll(".brow2").forEach(function(g){
+      var r = top[+g.getAttribute("data-i")];
+      bindTip(g, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>Net 3%: " + (r.net3||0).toFixed(2) + "<br>" + stTxt(r));
+    });
+  })();
+
+  // 3. scatter net0 vs maxdd
+  (function(){
+    var box = document.getElementById("chartScatter2");
+    if(!box) return;
+    var W = 520, H = 290, padL = 52, padR = 18, padT = 20, padB = 40;
+    var maxX = 70, maxY = Math.max.apply(null, ROWS.map(function(r){ return Math.max(0, r.net0||0); })) || 1;
+    var X = function(v){ return padL + Math.min(maxX, Math.max(0, v)) / maxX * (W - padL - padR); };
+    var Y = function(v){ return H - padB - Math.max(0, v) / maxY * (H - padT - padB); };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
+    [0, 25, 50, 70].forEach(function(v){
+      svg += '<line x1="' + X(v) + '" x2="' + X(v) + '" y1="' + padT + '" y2="' + (H-padB) + '" stroke="var(--line2)"/>';
+      svg += '<text x="' + X(v) + '" y="' + (H-padB+14) + '" text-anchor="middle" font-size="10" fill="var(--dim)" font-family="var(--mono)">' + v + '%</text>';
+    });
+    var x25 = X(25);
+    svg += '<rect x="' + padL + '" y="' + padT + '" width="' + (x25-padL) + '" height="' + (H-padT-padB) + '" fill="var(--green)" opacity="0.05"/>';
+    svg += '<line x1="' + x25 + '" x2="' + x25 + '" y1="' + padT + '" y2="' + (H-padB) + '" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="5 3"/>';
+    svg += '<text x="' + (x25 + 5) + '" y="' + (padT + 11) + '" font-size="9.5" font-weight="700" fill="var(--amber)">G4 · 25%</text>';
+    svg += '<text x="' + ((padL + W - padR)/2) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="var(--dim)">MaxDD %</text>';
+    svg += '<text transform="translate(12 ' + ((padT + H - padB)/2) + ') rotate(-90)" text-anchor="middle" font-size="10" fill="var(--dim)">Net 0% ($)</text>';
+    ROWS.forEach(function(r, i){
+      var g = r.gate || {};
+      if(g.maxdd == null || r.net0 == null) return;
+      svg += '<circle class="sp2" data-i="' + i + '" cx="' + X(g.maxdd).toFixed(1) + '" cy="' + Y(r.net0).toFixed(1) + '" r="5" fill="' + vcol(r) + '" stroke="var(--panel)" stroke-width="1.3" opacity="0.92"/>';
+    });
+    svg += '</svg>';
+    box.innerHTML = svg;
+    box.querySelectorAll(".sp2").forEach(function(c){
+      var r = ROWS[+c.getAttribute("data-i")], g = r.gate || {};
+      bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>MaxDD: " + g.maxdd + "%<br>שימור: " + (g.retention==null?"—":g.retention + "%") + "<br>" + stTxt(r));
+    });
+  })();
+
+  // 4. stability IS vs OOS
+  (function(){
+    var box = document.getElementById("chartStability2");
+    if(!box) return;
+    var W = 520, H = 290, padL = 52, padR = 18, padT = 20, padB = 40;
+    var pts = ROWS.filter(function(r){ return (r.gate||{}).is != null && (r.gate||{}).oos != null; });
+    var maxX = Math.max.apply(null, pts.map(function(r){ return Math.max(0, r.gate.is); })) || 1;
+    var maxY = Math.max.apply(null, pts.map(function(r){ return Math.max(0, r.gate.oos); })) || 1;
+    var X = function(v){ return padL + Math.max(0, v) / maxX * (W - padL - padR); };
+    var Y = function(v){ return H - padB - Math.max(0, v) / maxY * (H - padT - padB); };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
+    [0, .25, .5, .75, 1].forEach(function(t){
+      svg += '<line x1="' + X(maxX*t) + '" x2="' + X(maxX*t) + '" y1="' + padT + '" y2="' + (H-padB) + '" stroke="var(--line2)"/>';
+      svg += '<text x="' + X(maxX*t) + '" y="' + (H-padB+14) + '" text-anchor="middle" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">$' + Math.round(maxX*t) + '</text>';
+      svg += '<line x1="' + padL + '" x2="' + (W-padR) + '" y1="' + Y(maxY*t) + '" y2="' + Y(maxY*t) + '" stroke="var(--line2)"/>';
+      svg += '<text x="' + (padL-6) + '" y="' + (Y(maxY*t)+3.5) + '" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">$' + Math.round(maxY*t) + '</text>';
+    });
+    svg += '<line x1="' + X(0) + '" y1="' + Y(0) + '" x2="' + X(maxX) + '" y2="' + Y(maxX * 166/387) + '" stroke="var(--teal)" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.75"/>';
+    svg += '<text x="' + X(maxX*0.62) + '" y="' + Y(maxX*0.62*166/387) + '" font-size="9" fill="var(--teal)" font-family="var(--mono)">30/70</text>';
+    svg += '<text x="' + ((padL + W - padR)/2) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="var(--dim)">Net IS · 387 חלונות ($)</text>';
+    svg += '<text transform="translate(12 ' + ((padT + H - padB)/2) + ') rotate(-90)" text-anchor="middle" font-size="10" fill="var(--dim)">Net OOS · 166 ($)</text>';
+    pts.forEach(function(r){
+      var i = ROWS.indexOf(r);
+      svg += '<circle class="st2" data-i="' + i + '" cx="' + X(r.gate.is).toFixed(1) + '" cy="' + Y(r.gate.oos).toFixed(1) + '" r="4.8" fill="' + vcol(r) + '" stroke="var(--panel)" stroke-width="1.3" opacity="0.92"/>';
+    });
+    svg += '</svg>';
+    box.innerHTML = svg;
+    box.querySelectorAll(".st2").forEach(function(c){
+      var r = ROWS[+c.getAttribute("data-i")], g = r.gate || {};
+      bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>IS: " + g.is.toFixed(2) + "<br>OOS: " + g.oos.toFixed(2) + "<br>" + stTxt(r));
+    });
+  })();
+})();
 </script>
 </body>
 </html>
