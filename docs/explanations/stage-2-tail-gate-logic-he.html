@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>למה גבול הזנב התחיל ב-Stage 2, ומדוע הוא פוסל הגדרות?</title>
+<style>
+:root{--bg:#0b0e14;--panel:#12161f;--panel2:#171c28;--line:#232a3a;--txt:#e8ecf4;--mut:#9aa4b8;--green:#34d399;--red:#f87171;--amber:#fbbf24;--blue:#60a5fa}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;line-height:1.65;padding:32px 24px}
+.container{max-width:1000px;margin:0 auto}
+code,.num,.en{direction:ltr;unicode-bidi:isolate;display:inline-block;font-family:ui-monospace,Consolas,monospace}
+header{border-bottom:1px solid var(--line);padding-bottom:24px;margin-bottom:24px}
+h1{font-size:25px;font-weight:800;color:#fff;margin-bottom:8px}
+h2{font-size:20px;color:#fff;margin:32px 0 10px}
+h3{font-size:16px;color:#fff;margin:18px 0 8px}
+p{margin:8px 0}
+.mut{color:var(--mut)}
+.one-liner{font-size:17px;color:var(--amber);font-weight:600;background:rgba(251,191,36,.08);border-right:4px solid var(--amber);padding:10px 16px;border-radius:0 8px 8px 0;margin:12px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin:14px 0}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:15px}
+th,td{border:1px solid var(--line);padding:10px 12px;text-align:right;vertical-align:top}
+th{background:var(--panel2);color:#fff}
+tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.b-hard{background:rgba(248,113,113,.15);color:var(--red);border:1px solid var(--red)}
+.b-rep{background:rgba(96,165,250,.15);color:var(--blue);border:1px solid var(--blue)}
+ul,ol{margin:8px 22px 8px 0}
+li{margin:7px 0}
+.warn{border-right:4px solid var(--red);background:rgba(248,113,113,.08);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.ok{border-right:4px solid var(--green);background:rgba(52,211,153,.08);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+footer{border-top:1px solid var(--line);margin-top:32px;padding-top:16px;color:var(--mut);font-size:14px}
+footer a{color:var(--blue)}
+@media(max-width:640px){body{padding:20px 14px}h1{font-size:21px}table{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>למה גבול הזנב התחיל ב-Stage 2, ומדוע הוא פוסל הגדרות?</h1>
+<div class="one-liner">הגבול נולד כמגן הון בחלון אחד. Stage 2 הפך אותו לתנאי קידום קשיח.</div>
+</header>
+
+<h2>1. ציר הזמן האמיתי</h2>
+<table>
+<thead><tr><th>זמן</th><th>אירוע</th></tr></thead>
+<tbody>
+<tr><td><code>2026-12-06</code></td><td>גבול <code>-$12.50</code> נרשם כשער זנב מוקדם ל-<code>arm0_control</code></td></tr>
+<tr><td>Stage 1</td><td>שערי <code>G1–G4</code> היו <code>DEFERRED</code>. לא מצאתי את גבול הזנב כתנאי קידום שם.</td></tr>
+<tr><td><code>2026-12-09</code></td><td>תוכנית Stage 2 אימצה את הגבול כתנאי 4 לכל המסלולים.</td></tr>
+<tr><td><code>2026-12-09</code></td><td>אותה תוכנית הוסיפה למסלול B את הגבול היחסי <code>-3.5%</code>.</td></tr>
+<tr><td>Stage 3</td><td>הגבול ירש את אותם מספרים בלי שינוי.</td></tr>
+</tbody>
+</table>
+<p>המועמד <code>arm0_control</code> הפסיד $12.39 בחלון הגרוע ביותר.</p>
+<p>הגבול $12.50 עבר אותו במרווח של $0.11 בלבד.</p>
+
+<h2>2. למה ההפעלה מתחילה רק ב-Stage 2?</h2>
+<p>Stage 1 חיפש מועמדים על 300 חלונות.</p>
+<p>שערי G1 עד G4 היו מושהים שם.</p>
+<p>Stage 2 היה המבחן המאשר הראשון על נתונים חדשים.</p>
+<p>לכן תוצאת זנב ב-Stage 2 היא ראיה חדשה.</p>
+<p>שני המסלולים נכנסו יחד רק ב-Stage 2.</p>
+<p>החלטה משותפת אחת דרשה גבול הוגן לכל הון.</p>
+<div class="card">
+<p><strong>הסדר חשוב:</strong> המספרים ננעלו לפני הרצת 553 החלונות.</p>
+<p>נעילה מוקדמת מונעת הזזת יעד אחרי התוצאות.</p>
+</div>
+
+<h2>3. ההיגיון של כל מספר</h2>
+<table>
+<thead><tr><th>מספר</th><th>היגיון תכנוני</th><th>מקור מתועד?</th></tr></thead>
+<tbody>
+<tr><td><code>-$12.50</code> במסלול A</td><td>וטו דולרי מוחלט על הפסד בחלון אחד בהון קטן</td><td>לא. המספר הותאם כמעט לתצפית קודמת אחת.</td></tr>
+<tr><td><code>-3.5%</code> במסלול B</td><td>אותה עוצמת הפסד יחסית בכל הון התחלתי</td><td>לא. המספר הוצג כהחלטה בלי חישוב תומך.</td></tr>
+</tbody>
+</table>
+
+<h3>למה גרסה יחסית במסלול B?</h3>
+<p>גבול קבוע של $12.50 הוא 5% מהון של $250.</p>
+<p>אותו גבול הוא רק 1.25% מהון של $1000.</p>
+<p>גבול קבוע היה מעניש הון גדול יותר באופן אוטומטי.</p>
+<p>הגבול היחסי בודק עוצמת הפסד, לא גודל הון בלבד.</p>
+<p>הוא גם משלים את G4. G4 מודד ירידה מצטברת מהשיא.</p>
+
+<h3>למה דולר קבוע במסלול A?</h3>
+<p>חשיפת מסלול A קטנה וקבועה מראש.</p>
+<p>לכן גבול דולרי אחד מתאים לכל שורת המסלול.</p>
+<p>פירוש מאוחר קורא לו חצי מתקרת $25.</p>
+<p>הפירוש הזה הוא חשבון אפשרי, לא גזירה מתועדת.</p>
+
+<h2>4. מדוע הגבול פוסל הגדרות בקשיחות?</h2>
+<p>החלון הגרוע פוסל את ההגדרה כולה, לא את החלון.</p>
+<p>החלונות הם נתוני ההרצה. ההגדרות הן יחידות ההתקדמות.</p>
+
+<table>
+<thead><tr><th>מדד</th><th>מעמד ב-Stage 2</th><th>הבחנה תכנונית</th></tr></thead>
+<tbody>
+<tr><td>גבול זנב בחלון אחד</td><td><span class="badge b-hard">תנאי קשיח 4</span></td><td>וטו סיכון על אירוע בודד קיצוני</td></tr>
+<tr><td><code>Drag/Tail</code> של G5</td><td><span class="badge b-rep">דיווח בלבד</span></td><td>מדד יעילות יחסי של רווחי מיזוג</td></tr>
+<tr><td><code>Net</code> ודירוג</td><td>דיווח ודירוג</td><td>גודל רווח ממוצע, לא וטו בטיחות</td></tr>
+</tbody>
+</table>
+
+<h3>ארבע סיבות להפוך אותו לתנאי קשיח</h3>
+<ol>
+<li>תנאי קשיח מונע הצלת מועמד אהוב אחרי התוצאות.</li>
+<li>סינון מוקדם חוסך הרצות ארוכות בשלבים הבאים.</li>
+<li>החלטה בינארית אחת ניתנת לבדיקה ולשחזור מלא.</li>
+<li>הגנה מוקדמת מונעת סיכון הון חי בשלבים מאוחרים.</li>
+</ol>
+
+<div class="card">
+<p><strong>ההיגיון התכנוני:</strong> ממוצע טוב אינו מצדיק חלון קטסטרופלי אחד.</p>
+<p>התוכנית דרשה לעמוד בכל חמשת התנאים יחד.</p>
+<p>כשל בתנאי אחד מנע התקדמות באותו שלב.</p>
+</div>
+
+<h2>5. הגבול בין תכנון לגזירה</h2>
+<div class="warn">
+<p>ההיגיון התכנוני ברור. הגזירה המספרית אינה מתועדת.</p>
+<p>המספר $12.50 נולד צמוד לתצפית של $12.39.</p>
+<p>המספר 3.5% נכנס כהחלטת הוגנות בין גדלי הון.</p>
+<p>אף מסמך שמצאתי אינו גוזר את שני המספרים ממדגם.</p>
+</div>
+<p>הביקורת המלאה על מחיר הקשיחות נמצאת בהסבר הקודם.</p>
+<p><a href="stage-3-tail-bound-critique-he.html">stage-3-tail-bound-critique-he.html</a></p>
+
+<div class="ok">
+<p><strong>סיכום בשורה אחת:</strong> המספרים מגינים על הון בחלון בודד.</p>
+<p>Stage 2 הפך אותם לתנאי קידום כדי למנוע בחירה בדיעבד.</p>
+</div>
+
+<footer>
+<p>מקורות: <a href="../../tournament/stage-2/plan.md">tournament/stage-2/plan.md §2.2–§2.3</a> · <a href="../../tournament/stage-1/README.md">tournament/stage-1/README.md</a> · <a href="../../docs/strategy-verification-spec.md">docs/strategy-verification-spec.md §5.1</a> · <a href="../../PROJECT_STATE.md">PROJECT_STATE.md</a></p>
+</footer>
+</div>
+</body>
+</html>

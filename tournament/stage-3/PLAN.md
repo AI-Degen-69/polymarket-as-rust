@@ -6,6 +6,8 @@
 - **Decision:** one Track A finalist and one Track B finalist, or a recorded "none", see §6.
 - **Binding rule:** no threshold, pool, roster or selection rule changes after the read. See §8.
 
+> **[Amendment — 2026-12-11, operator directive, retroactive]** §6.3 steps 2 and 4 are superseded. Step 2 (drop tail failures) is removed: no configuration is blocked at any stage because of one bad window. The track bounds (`-$12.50` A, `-3.5%` of bankroll B) survive only as `TAIL-REVIEW` flags. Step 4 (one finalist per track by Net) is removed: every `APPROVED` row advances, with no headcount cap. The corrected Stage 3 pool is the 15 approved rows (11 flagged for Stage 4 mechanism review, 0 Track A because both canary rows failed `G4`). Per §8, the original read stays published beside this amendment in [ledger/results.md](ledger/results.md) §7.
+
 > **Labels:** **[Decision]** a locked rule. **[Verified Fact]** checked against the repository or the `logs/sweeps/stage2-gatefix/` summaries. **[Plan]** an execution step not yet performed.
 
 > **Terms:** a **gate** is one pass/fail survival check (`G1`–`G6`). A **track** is a capital route: Track A is the small canary route, Track B is the scaled Kelly route. A **finalist** is the one configuration per track that moves to Stage 4. A **window** is one `300`-second recorded BTC UP/DOWN epoch.

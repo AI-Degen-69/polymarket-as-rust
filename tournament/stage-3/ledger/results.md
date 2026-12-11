@@ -85,3 +85,15 @@ Track A records `none` under §6.3 step 6. `S2-04a` `#1/2` reads MaxDD `33%` and
 - **Verified:** `S2-02a` `#2/4`–`#4/4` share one worst window at `-$19.83` and stay inside `$35.00`. That is `1.98%` of bankroll.
 - **Not established:** forward profitability. All `903` windows were previously seen by closed campaigns. This pool supplies `0` new out-of-sample windows.
 - **Risk:** `S2-02a` has `4` configurations and only `1` toxic-spread value differs from the neighbours. The `$0.02` row ranks first, `$0.04` third, and `off` fourth. The plateau is shallow, so the ranking rests on a small spread.
+
+## 7. Amendment — 2026-12-11 (retroactive, operator directive)
+
+§6.3 steps 2 and 4 are superseded (see [PLAN.md](../PLAN.md) amendment banner). The worst-window tail bound no longer disqualifies any configuration at any stage, and no one-finalist-per-track cap applies at this stage. The read above (§§1–6) stays published unchanged as the historical record. Re-reading the same `903`-window logs under the amended rule:
+
+| Pool after amendment | Count | Rows |
+| --- | ---: | :--- |
+| Approved, unflagged | `4` | `S2-02a` `#1/4`–`#4/4` (worst window `-$19.83`, inside the former bound) |
+| Approved, `TAIL-REVIEW` flag | `11` | `S2-01b` `#1/5`, `#2/5`, `#3/5`, `#4/5`, `#5/5`; `S2-01a` `#2/4`, `#4/4`; `S2-02b` `#3/6`, `#4/6`, `#5/6`, `#6/6` |
+| Track A | `0` | Both canary rows still fail `G4` (MaxDD `33%` / `38%`) and do not advance |
+
+All `15` approved rows advance to Stage 4. The `11` flagged rows carry a mandatory Stage 4 mechanism review (sizing-cap variant, neighbouring toxic spread, `100ms` replay); a flagged configuration is not a live candidate until that review clears a fixed variant. Net ranking is report-only: the top Net overall is the flagged `S2-01b` `#2/5` at `+$572.09` (worst window `-$55.79`). Single-candidate freeze applies only before Stage 6, by the pre-registered freeze rule (100ms pass, then plateau centre, then tail/MaxDD tie-breaks), not by Net argmax.

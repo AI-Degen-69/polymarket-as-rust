@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מה גבול הזנב באמת מודד, ולמה צריך לבטל את מגבלת הזוכה האחד?</title>
+<style>
+:root{--bg:#0b0e14;--panel:#12161f;--panel2:#171c28;--line:#232a3a;--txt:#e8ecf4;--mut:#9aa4b8;--green:#34d399;--red:#f87171;--amber:#fbbf24;--blue:#60a5fa}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;line-height:1.65;padding:32px 24px}
+.container{max-width:1000px;margin:0 auto}
+code,.num,.en{direction:ltr;unicode-bidi:isolate;display:inline-block;font-family:ui-monospace,Consolas,monospace}
+header{border-bottom:1px solid var(--line);padding-bottom:24px;margin-bottom:24px}
+h1{font-size:25px;font-weight:800;color:#fff;margin-bottom:8px}
+h2{font-size:20px;color:#fff;margin:32px 0 10px}
+h3{font-size:16px;color:#fff;margin:18px 0 8px}
+p{margin:8px 0}
+.mut{color:var(--mut)}
+.one-liner{font-size:17px;color:var(--amber);font-weight:600;background:rgba(251,191,36,.08);border-right:4px solid var(--amber);padding:10px 16px;border-radius:0 8px 8px 0;margin:12px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin:14px 0}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:15px}
+th,td{border:1px solid var(--line);padding:10px 12px;text-align:right;vertical-align:top}
+th{background:var(--panel2);color:#fff}
+tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.b-a{background:rgba(248,113,113,.15);color:var(--red);border:1px solid var(--red)}
+.b-b{background:rgba(96,165,250,.15);color:var(--blue);border:1px solid var(--blue)}
+.b-win{background:rgba(52,211,153,.15);color:var(--green);border:1px solid var(--green)}
+.b-no{background:rgba(248,113,113,.15);color:var(--red);border:1px solid var(--red)}
+ul,ol{margin:8px 22px 8px 0}
+li{margin:7px 0}
+.warn{border-right:4px solid var(--red);background:rgba(248,113,113,.08);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.ok{border-right:4px solid var(--green);background:rgba(52,211,153,.08);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.rec{border-right:4px solid var(--amber);background:rgba(251,191,36,.08);padding:14px 18px;border-radius:0 8px 8px 0;margin:14px 0}
+footer{border-top:1px solid var(--line);margin-top:32px;padding-top:16px;color:var(--mut);font-size:14px}
+footer a{color:var(--blue)}
+@media(max-width:640px){body{padding:20px 14px}h1{font-size:21px}table{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>מה גבול הזנב באמת מודד, ולמה צריך לבטל את מגבלת הזוכה האחד?</h1>
+<div class="one-liner">צריך לקדם כל שורה שעוברת שערים. צריך לבטל את מגבלת הזוכה האחד.</div>
+</header>
+
+<h2>1. מה $25 מייצג במסלול A?</h2>
+<p>המספר $25 מופיע בשני מקומות שונים.</p>
+<table>
+<thead><tr><th>מקום</th><th>משמעות</th></tr></thead>
+<tbody>
+<tr><td><code>VMax = $25</code> ב-replay</td><td>תקרה לחשיפה בדולר של רגל אחת בחלון אחד</td></tr>
+<tr><td><code>--canary-max-usd &lt;= $25</code> ב-CLI</td><td>תקרת בטיחות להפעלת canary-live ראשונה</td></tr>
+</tbody>
+</table>
+<p>VMax אינו הון כולל של החשבון.</p>
+<p>VMax הוא גבול חשיפה לרגל אחת בחלון אחד.</p>
+<p>הוא אינו הפסד מקסימלי מובטח בחלון.</p>
+<p>רווחי מיזוג באותו חלון יכולים להקטין את ההפסד הסופי.</p>
+<p>ההפסד הסופי בחלון הוא Net של אותו חלון.</p>
+<p>לכן $25 מגדיר חשיפה מותרת, לא הפסד מותר.</p>
+
+<h3>למה נקבע $25?</h3>
+<p>שורת הקוד 126 ב-<code>exec_cmd.rs</code> אוסרת ערך גבוה מ-$25.</p>
+<p>המסמך לא מציג גזירה מספרית לתקרה הזאת.</p>
+<p>התקרה היא החלטת בטיחות לכסף חי ראשון.</p>
+<p>התוכנית המקורית תכננה תקרה של $10 בלבד.</p>
+<p>לא מצאתי מסמך שגוזר $25 מהון כולל.</p>
+
+<h2>2. האם $12.50 הוא חצי מהתקרה?</h2>
+<p>המסמכים לא כותבים שהגבול הוא חצי מהתקרה.</p>
+<p>השוויון החשבוני נכון, אך אין לו מקור מתועד.</p>
+<p>המסמך המוקדם ביותר שמצאתי הוא מ-2026-12-06.</p>
+<p>המועמד <code>arm0_control</code> הפסיד $12.39 בחלון הגרוע ביותר.</p>
+<p>הגבול $12.50 עבר אותו במרווח של $0.11 בלבד.</p>
+<p>ההקשר אז היה <code>VMax</code> של $50, לא $25.</p>
+<p>לכן $12.50 יכול להיות גם רבע מהתקרה הישנה.</p>
+<p>אין מסמך שמכריע בין הפירושים האלה.</p>
+<div class="warn"><p>גבול צמוד כל כך לתצפית אחת הוא שביר.</p><p>חלון אחד נוסף מעט גרוע יותר היה הופך אותו לנכשל.</p></div>
+
+<h2>3. איזה הון נכנס ל-3.5% במסלול B?</h2>
+<p>הגבול משתמש בהון ההתחלתי הקבוע של ההגדרה.</p>
+<p>הוא אינו משתמש בהון העדכני בכל חלון.</p>
+<p>מסמך ה-<code>roadmap</code> כותב <code>starting bankroll</code> במפורש.</p>
+<p>הסקריפט קורא <code>Bankroll</code> מתוך טבלת ההגדרה.</p>
+<div class="card">
+<p>החישוב הוא <code>-0.035 × Bankroll</code> קבוע.</p>
+<p>הון <code>$500</code> נותן גבול של <code>-$17.50</code>.</p>
+<p>הון <code>$750</code> נותן גבול של <code>-$26.25</code>.</p>
+<p>הון <code>$1000</code> נותן גבול של <code>-$35.00</code>.</p>
+</div>
+
+<h3>מכנה הגודל שונה ממכנה הגבול</h3>
+<p>Kelly עצמו מעדכן את ההון אחרי כל חלון.</p>
+<p><code>record_window_outcome</code> מוסיף את Net האחרון להון.</p>
+<p>הגודל הבא נגזר מההון העדכני הזה.</p>
+<p>הגודל מוגבל גם בתקרת <code>hard_cap</code>.</p>
+<p>לכן מכנה הגודל ומכנה הגבול אינם זהים.</p>
+<p>הון שגדל ל-$1,258 הופך את $35 ל-2.78% בלבד.</p>
+<p>הון שירד ל-$800 הופך את $35 ל-4.38%.</p>
+<p>אלה דוגמאות חשבוניות להמחשת ההבדל.</p>
+
+<h3>למה דווקא 3.5%?</h3>
+<p>לא מצאתי גזירה למספר 3.5% במסמכים.</p>
+<p>המספר נכנס בתוכנית Stage 2 כהחלטה חדשה.</p>
+<p>ההחלטה הציגה אותו כתחליף לגבול הקבוע.</p>
+<p>לא נכתב שם חישוב תומך ל-3.5%.</p>
+<p>יחס אפשרי הוא 25% חלקי 3.5%, בערך שבעה חלונות גרועים.</p>
+<p>זו השערה חשבונית, לא כוונה מתועדת.</p>
+
+<h2>4. מה גבול הזנב נותן בפועל?</h2>
+<h3>התרומה האמיתית</h3>
+<ul>
+<li>הוא חוסם הפסד קיצוני בחלון בודד.</li>
+<li>הוא משלים את G4. G4 מודד ירידה מצטברת מהשיא.</li>
+<li>הוא חשף ב-Stage 3 סיכון שהסתתר מאחורי Net גבוה.</li>
+<li>השורה עם $572.09 הפסידה $55.79 בחלון אחד.</li>
+<li>השורות ששרדו השתמשו בתקרת Kelly של $100.</li>
+<li>במסלול A גבול דולרי שומר הון להמשך הבדיקה החיה.</li>
+</ul>
+
+<h3>החולשות</h3>
+<ul>
+<li>הוא תלוי בחלון אחד מתוך 903 חלונות.</li>
+<li>שינוי חלון אחד יכול להפוך עובר לנכשל.</li>
+<li>הוא מוחק מידע על גודל החריגה.</li>
+<li>הפסד של $35.01 והפסד של $55.79 מקבלים אותה תוצאה.</li>
+<li>הוא משתמש בהון התחלתי, לא בהון בעת הסיכון.</li>
+<li>הוא אינו מנרמל לפי <code>Vmax_t</code> של אותו חלון.</li>
+<li>כל ארבע השורות חולקות חלון גרוע זהה של -$19.83.</li>
+<li>הגבול לא הבדיל ביניהן כלל.</li>
+</ul>
+
+<h2>5. התנגדות למגבלת הזוכה האחד</h2>
+
+<h3>Stage 2 כבר בחר בכלל אחר</h3>
+<p>Stage 2 כבר קבע קידום בלי תקרה.</p>
+<p>כל הגדרה שעוברת שערים מתקדמת לשלב הבא.</p>
+<p>התוכנית שם אוסרת מכסת פיינליסטים שרירותית.</p>
+<p>Stage 3 שינה את הכלל בלי ראיה חדשה.</p>
+
+<h3>בחירת מקסימום על נתונים ידועים מעצימה רעש</h3>
+<p>כל 903 החלונות כבר נראו בשלבים קודמים.</p>
+<p>בחירת המקסימום על נתונים ידועים מעצימה רעש בחירה.</p>
+<p>הפער בין המקום הראשון לשני הוא $37.72 בלבד.</p>
+<p>טווח ארבע השורות הוא $56.23 בלבד.</p>
+<p>תוצאת Stage 3 מזהירה שהמישור רדוד.</p>
+<div class="warn"><p>הדירוג נשען על הפרש קטן בתוך מישור רדוד.</p><p>שורת המקסימום עלולה להשתנות עם חלון אחד נוסף.</p></div>
+
+<h3>המפרט דורש מרכז מישור, לא קיצון</h3>
+<p>מפרט האימות דורש מרכז מישור, לא קיצון.</p>
+<p>הוא אוסר בחירת שורה קיצונית מתוך רשימת sweep.</p>
+<p>ארבע השורות הן שכנות על אותו ציר.</p>
+<p>הן יוצרות מישור צר של ארבע הגדרות.</p>
+<p>הציר המשותף הוא toxic spread בלבד.</p>
+
+<h3>קידום למחקר אינו הפעלה חיה</h3>
+<p>קידום למחקר אינו הפעלה חיה.</p>
+<p>רק הפעלה חיה דורשת משבצת אחת.</p>
+<p>Stage 4 ו-Stage 5 יכולים לבדוק את כל הארבע.</p>
+<p>מחיקת שלוש שורות חוסכת בדיקות, אך מאבדת מידע.</p>
+<p>שורות שנכשלו בשער לא מתקדמות גם בכלל החדש.</p>
+
+<h2>6. אלטרנטיבה מוצעת</h2>
+<div class="rec">
+<p><strong>כלל מוצע לכל שלבי המחקר:</strong></p>
+<p>צריך לקדם כל שורה שעוברת את כל השערים.</p>
+<p>צריך לקדם גם כל שורה שעוברת את גבול הזנב.</p>
+<p>אסור לחתוך את הרשימה לפי דירוג Net.</p>
+<p>Net נשאר מדד דיווח בלבד בשלב הקידום.</p>
+</div>
+
+<p>הכלל הזה מחזיר את עקרון Stage 2.</p>
+<p>הוא שומר את כל ארבע השורות ל-Stage 4.</p>
+<p>הוא משאיר את מסלול A כ-none.</p>
+<p>שתי שורות A נכשלו ב-G4 ולכן לא עברו.</p>
+
+<h3>מתי צריך לצמצם למועמד אחד?</h3>
+<p>צמצום למועמד אחד נדרש רק לפני Stage 6.</p>
+<p>Stage 6 הוא מבחן חד-פעמי על נתונים חדשים.</p>
+<p>בחירה אחרי ראיית נתוני Stage 6 תפגע בתוקף המבחן.</p>
+<p>לכן ההקפאה חייבת להסתיים לפני מגע בנתונים החדשים.</p>
+
+<table>
+<thead><tr><th>חלופה</th><th>איך בוחרים מועמד קפוא?</th><th>יתרון מרכזי</th><th>חסרון מרכזי</th></tr></thead>
+<tbody>
+<tr><td><span class="badge b-win">מומלצת</span> קידום מלא, ואז מרכז מישור</td><td>מרכז המישור של השורות שעוברות גם ב-Stage 5</td><td>תואם מפרט האימות הקיים</td><td>מרכז המישור עדיין נגזר מנתונים ידועים</td></tr>
+<tr><td>קידום מלא, ואז ציון חוסן</td><td>שילוב מראש של latency, זנב ו-MaxDD</td><td>אינו רודף אחרי Net בלבד</td><td>משקלות הציון דורשות נימוק נוסף</td></tr>
+<tr><td><span class="badge b-no">נדחית</span> זוכה אחד לפי Net</td><td>השורה הגבוהה ביותר ב-Net</td><td>פשוט ומהיר</td><td>מעצים רעש בחירה במישור רדוד</td></tr>
+</tbody>
+</table>
+
+<h3>שיפור גבול הזנב עצמו</h3>
+<ol>
+<li>צריך לנרמל כל הפסד לפי ההון לפני אותו חלון.</li>
+<li>צריך לדווח גם ממוצע של תשעת החלונות הגרועים ביותר.</li>
+<li>צריך לשמור וטו קשה רק על אסון חריג בחלון אחד.</li>
+<li>צריך להפסיק להסתיר את גודל החריגה מאחורי FAIL אחד.</li>
+</ol>
+<p>תשעת החלונות הם אחוז אחד מתוך 903 חלונות.</p>
+<p>ממוצע כזה יציב יותר מחלון בודד אחד.</p>
+
+<h2>7. איך מיישמים את השינוי בלי לשכתב היסטוריה?</h2>
+<p>שינוי הכלל עכשיו אינו משכתב את קריאת Stage 3.</p>
+<p>שינוי הכלל דורש רישום מוקדם חדש ומתוארך.</p>
+<p>התוצאה הישנה נשארת כפי שהיא.</p>
+<p>הכלל החדש יחול על Stage 4 והלאה.</p>
+<div class="ok">
+<p><strong>המלצה מעשית:</strong> לאמץ קידום מלא ב-Stage 4.</p>
+<p>צריך לרשום ארבע שורות B כ-pool קידום מלא.</p>
+<p>צריך להקפיא מועמד אחד רק לפני Stage 6.</p>
+</div>
+
+<footer>
+<p>מקורות: <a href="../../tournament/stage-3/PLAN.md">tournament/stage-3/PLAN.md §6</a> · <a href="../../tournament/stage-2/plan.md">tournament/stage-2/plan.md</a> §2 · <a href="../../tournament/general/roadmap.md">tournament/general/roadmap.md</a> · <a href="../../scripts/stage3-tailcheck.py">scripts/stage3-tailcheck.py</a> · <a href="../../crates/risk-lifecycle/src/kelly.rs">crates/risk-lifecycle/src/kelly.rs</a> · <a href="../../crates/cli/src/exec_cmd.rs">crates/cli/src/exec_cmd.rs</a></p>
+</footer>
+</div>
+</body>
+</html>

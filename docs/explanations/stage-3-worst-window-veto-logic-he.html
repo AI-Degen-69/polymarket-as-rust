@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מדוע פסילה בגלל חלון אחד אינה הגיונית כמבחן רווחיות?</title>
+<style>
+:root{--bg:#0b0e14;--panel:#12161f;--panel2:#171c28;--line:#232a3a;--txt:#e8ecf4;--mut:#9aa4b8;--green:#34d399;--red:#f87171;--amber:#fbbf24;--blue:#60a5fa}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;line-height:1.65;padding:32px 24px}
+.container{max-width:1000px;margin:0 auto}
+code,.num,.en{direction:ltr;unicode-bidi:isolate;display:inline-block;font-family:ui-monospace,Consolas,monospace}
+header{border-bottom:1px solid var(--line);padding-bottom:24px;margin-bottom:24px}
+h1{font-size:25px;font-weight:800;color:#fff;margin-bottom:8px}
+h2{font-size:20px;color:#fff;margin:32px 0 10px}
+h3{font-size:16px;color:#fff;margin:18px 0 8px}
+p{margin:8px 0}
+.mut{color:var(--mut)}
+.one-liner{font-size:17px;color:var(--amber);font-weight:600;background:rgba(251,191,36,.08);border-right:4px solid var(--amber);padding:10px 16px;border-radius:0 8px 8px 0;margin:12px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin:14px 0}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:15px}
+th,td{border:1px solid var(--line);padding:10px 12px;text-align:right;vertical-align:top}
+th{background:var(--panel2);color:#fff}
+tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.b-yes{background:rgba(52,211,153,.15);color:var(--green);border:1px solid var(--green)}
+.b-no{background:rgba(248,113,113,.15);color:var(--red);border:1px solid var(--red)}
+.b-hyp{background:rgba(251,191,36,.15);color:var(--amber);border:1px solid var(--amber)}
+ul,ol{margin:8px 22px 8px 0}
+li{margin:7px 0}
+.warn{border-right:4px solid var(--red);background:rgba(248,113,113,.08);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.ok{border-right:4px solid var(--green);background:rgba(52,211,153,.08);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+footer{border-top:1px solid var(--line);margin-top:32px;padding-top:16px;color:var(--mut);font-size:14px}
+footer a{color:var(--blue)}
+@media(max-width:640px){body{padding:20px 14px}h1{font-size:21px}table{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>מדוע פסילה בגלל חלון אחד אינה הגיונית כמבחן רווחיות?</h1>
+<div class="one-liner">בחשבון תוחלת הפסילה אינה הגיונית. היא הגיונית רק כמגבלת הפסד חיה קשיחה.</div>
+</header>
+
+<h2>1. תיקון חשבוני קטן לדוגמה</h2>
+<p>הדוגמה היא <code>S2-01b #2/5</code> מתוצאות Stage 3.</p>
+<table>
+<thead><tr><th>ערך</th><th>נתון</th></tr></thead>
+<tbody>
+<tr><td>רווח נקי כולל</td><td class="num">+$572.09</td></tr>
+<tr><td>החלון הגרוע ביותר</td><td class="num">-$55.79</td></tr>
+<tr><td>הון התחלתי</td><td class="num">$1000</td></tr>
+<tr><td>גבול הזנב</td><td class="num">-$35.00</td></tr>
+</tbody>
+</table>
+<p>ההפסד הוא 5.58% מההון ההתחלתי.</p>
+<p>הוא 9.75% מהרווח הסופי.</p>
+<p>המספר 10% מתאים ליחס לרווח.</p>
+<p>הוא אינו מתאים ליחס להון.</p>
+<p>החריגה מעל הגבול היא $20.79.</p>
+<p>החלון הגרוע הוא 159.4% מהגבול המותר.</p>
+
+<h2>2. איפה ההתנגדות שלך נכונה?</h2>
+<p>תוחלת פירושה רווח ממוצע צפוי.</p>
+<p>הוויכוח שלך נכון בחשבון תוחלת.</p>
+<p>ה-Net כבר כולל הפסד של $55.79.</p>
+<p>הפסילה סופרת את אותו אירוע פעמיים.</p>
+<p>MaxDD ו-G5 כבר מענישים אירוע זה.</p>
+<p>חלון אחד הוא 0.11% מהמדגם.</p>
+<p>הוא קובע 100% מההחלטה על ההגדרה.</p>
+<p>זהו יחס כוח קיצוני לנקודת נתון אחת.</p>
+
+<div class="card">
+<p><strong>בעיית המדגם הגדל:</strong> הסיכוי לחריגה אחת גדל עם מספר החלונות.</p>
+<p>בהנחה אי תלותית וסיכון 0.1% לחלון, הסיכוי ב-903 חלונות הוא 59%.</p>
+<p>ב-553 חלונות אותו סיכון נותן רק 42%.</p>
+<p>עוד נתונים מגדילים את סיכוי הכשל, לא מקטינים אותו.</p>
+<p class="mut">הדוגמה הזאת מניחה אי תלות בין חלונות. היא ממחישה את כיוון הבעיה בלבד.</p>
+</div>
+
+<h2>3. למה תכננו בכל זאת פסילה כזאת?</h2>
+<p>הסיבות הבאות הן שחזור של היגיון תכנוני אפשרי.</p>
+<p>המסמכים לא כותבים את הסיבות האלה במפורש.</p>
+
+<h3>סיבה א: מגבלת סיכון של מפעיל <span class="badge b-hyp">שחזור</span></h3>
+<p>סוחר יכול לקבוע שלעולם לא יפסיד 5.58% בחלון אחד.</p>
+<p>זו העדפת מפעיל, לא מסקנה סטטיסטית.</p>
+<p>העדפה כזאת יכולה להיות תקפה ל-canary חי.</p>
+<p>היא אינה מוכיחה שההגדרה אינה רווחית.</p>
+
+<h3>סיבה ב: החלון כסימן לכשל מנגנון <span class="badge b-hyp">שחזור</span></h3>
+<p>החלון הגרוע יכול לחשוף מנגנון הפסד אמיתי.</p>
+<p>כל השורדות השתמשו בתקרת Kelly של $100.</p>
+<p>כל הנופלות בזנב הגיעו ממשפחות בלי תקרת $100.</p>
+<p>הדפוס הזה עקבי עם כשל מנגנון, אך אינו הוכחה.</p>
+<p>הגבול תפקד בפועל כמבחן תקרה, לא כמבחן רווח.</p>
+<p>משפחת הרווח שרדה בגרסה המוגבלת בתקרה.</p>
+
+<h3>סיבה ג: חשש ממילוי חי גרוע יותר <span class="badge b-hyp">שחזור</span></h3>
+<p>מילוי חי עלול להיות גרוע ממילוי מדומה.</p>
+<p>התוכנית רושמת סיכון פתוח במילוי המדומה.</p>
+<p>לכן חלון גרוע אחד נתפס כרמז לגרוע יותר בחי.</p>
+<p>זהו חשש סביר לבדיקה, לא סיבה מספקת לפסילה.</p>
+
+<h2>4. מה היה הגיוני לעשות עם הדוגמה?</h2>
+<ol>
+<li>צריך להפוך חריגה למטלת בדיקה, לא לפסילה.</li>
+<li>צריך לבדוק את אותו מנגנון עם תקרת $100.</li>
+<li>צריך לבדוק את אותו חלון גם ב-100ms.</li>
+<li>צריך לדווח ממוצע של תשעת החלונות הגרועים ביותר.</li>
+<li>צריך לספור חריגות, לא להסתתר מאחורי מינימום אחד.</li>
+</ol>
+<div class="ok">
+<p>מגבלת סיכון חיה דורשת תקרת גודל, לא מחיקת הגדרה.</p>
+<p>תקרת גודל נכונה הייתה שומרת את משפחת הרווח ומגבילה את ההפסד.</p>
+</div>
+<p>אם בדיקת המנגנון מוכיחה אירוע חד פעמי, ההגדרה נשארת מועמדת.</p>
+<p>אם הבדיקה מוכיחה כשל חוזר ללא תקנה, הפסילה מוצדקת.</p>
+
+<table>
+<thead><tr><th>מצב אמיתי של החלון הגרוע</th><th>טיפול הגיוני</th></tr></thead>
+<tbody>
+<tr><td>אנומליה חד פעמית בלי מנגנון חוזר</td><td><span class="badge b-yes">להשאיר מועמדת</span></td></tr>
+<tr><td>כשל מנגנון עם תיקון אפשרי בתקרה</td><td><span class="badge b-yes">לבדוק גרסה מתוקנת</span></td></tr>
+<tr><td>כשל מנגנון חוזר ללא תקנה</td><td><span class="badge b-no">לפסול הגדרה</span></td></tr>
+<tr><td>מגבלת הפסד קשיחה של המפעיל</td><td><span class="badge b-no">לחסום הפעלה חיה</span></td></tr>
+</tbody>
+</table>
+
+<div class="warn">
+<p>התכנון הגיוני כמגבלת סיכון למפעיל.</p>
+<p>הוא אינו הגיוני כמבחן רווחיות צפויה.</p>
+<p>במקרה $572 מול $55.79, הפסילה איבדה ערך צפוי בלי הוכחת כשל חוזר.</p>
+</div>
+
+<footer>
+<p>מקורות: <a href="../../tournament/stage-3/ledger/results.md">tournament/stage-3/ledger/results.md §3–§4</a> · <a href="../../tournament/stage-3/PLAN.md">tournament/stage-3/PLAN.md §5–§6, §11</a> · <a href="../../tournament/stage-2/plan.md">tournament/stage-2/plan.md §2.2</a></p>
+</footer>
+</div>
+</body>
+</html>
