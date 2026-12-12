@@ -61,23 +61,39 @@
     <table id="candMatrix"><thead></thead><tbody></tbody></table>
   </div>
 <h2>תוצאות ודירוג <span class="tag">03</span></h2>
-  <p class="note">קודם עשר השורות שנבחרו בשם, אחר כך כל <bdi dir="ltr">26</bdi> השורות. הערכים של שלב <bdi dir="ltr">2</bdi> הם ערכי הכניסה. שורה מקבוצה <bdi dir="ltr">2</bdi> חייבת לעבור כל שער על <bdi dir="ltr">903</bdi> חלונות לפני שהיא מתקדמת. התווית של קבוצה <bdi dir="ltr">1</bdi> לא נותנת לה יתרון. עמודת הזנב היא דיווח בלבד. הצבעים: <span class="c-good">ירוק = עומד בסף</span>, <span class="c-ok">ענבר = סביר</span>, <span class="c-bad">אדום = מתחת לסף</span>.</p>
+  <p class="note">קודם 15 השורות שאושרו, אחר כך כל <bdi dir="ltr">26</bdi> השורות. הערכים של שלב <bdi dir="ltr">2</bdi> הם ערכי הכניסה. שורה מקבוצה <bdi dir="ltr">2</bdi> חייבת לעבור כל שער על <bdi dir="ltr">903</bdi> חלונות לפני שהיא מתקדמת. התווית של קבוצה <bdi dir="ltr">1</bdi> לא נותנת לה יתרון. עמודת הזנב היא דיווח בלבד. הצבעים: <span class="c-good">ירוק = עומד בסף</span>, <span class="c-ok">ענבר = סביר</span>, <span class="c-bad">אדום = מתחת לסף</span>.</p>
 
   <div class="verdict-strip" id="verdictStrip"></div>
 
   <div class="card" style="margin-top:14px">
-    <h3>הרשימה בשם — עשר השורות שנבחרו</h3>
-    <p class="chart-cap">השוואה ישירה בין ביצועי הכניסה בשלב <bdi dir="ltr">2</bdi> (עמודות שמאל) לבין התוצאה בשלב <bdi dir="ltr">3</bdi>, עם תג <bdi dir="ltr">APPROVED</bdi> או <bdi dir="ltr">FAIL(Gx)</bdi> בכל צד.</p>
-    <div class="tblwrap" style="max-height:none;margin-top:10px">
+    <h3>הגדרות שקודמו לשלב 4 — <bdi dir="ltr" id="promCount3">15</bdi> מתוך <bdi dir="ltr" id="promTotal3">26</bdi></h3>
+    <p class="chart-cap">שורה אחת לכל הגדרה שאושרה. פסק דין <bdi dir="ltr">APPROVED</bdi> ב־<bdi dir="ltr">0%</bdi> מעביר שורה לשלב 4. אין תקרת מספר. הסיבה בעמודה האחרונה. תג כחול הוא פרמטר ששונה מ־<bdi dir="ltr">DEFAULTS</bdi>, כמו בסעיף <bdi dir="ltr">02</bdi>.</p>
+    <p class="chart-cap">סדר העמודות: זהות, ביצועים, שערי השלב, והחלטה. כותרת הטבלה, שתי העמודות הראשונות ושורת <bdi dir="ltr">DEFAULTS</bdi> נשארות במקומן בגלילה.</p>
+    <div class="res-wrap" style="margin-top:10px">
       <table id="rosterTbl">
-        <thead><tr><th>בלוק</th><th>הגדרה</th><th>מסלול</th><th>קבוצה</th>
-        <th class="num">Net 0% שלב 2</th><th>פסק דין שלב 2</th><th class="num">Net 0% שלב 3</th><th>פסק דין שלב 3</th></tr></thead>
+        <thead><tr>
+          <th>מסלול</th>
+          <th>בלוק · הגדרה</th>
+          <th>פרמטרים שהשתנו</th>
+          <th class="num">Net 0%</th>
+          <th class="num">Net 3%</th>
+          <th class="num">ROI</th>
+          <th class="num">Win</th>
+          <th class="num">MaxDD</th>
+          <th class="num">שימור G3</th>
+          <th class="num">Nbr</th>
+          <th class="num">Drag / Tail</th>
+          <th class="num">חלון גרוע</th>
+          <th>TAIL-REVIEW</th>
+          <th>פסק דין</th>
+          <th class="why">סיבת הקידום</th>
+        </tr></thead>
         <tbody></tbody>
       </table>
     </div>
   </div>
 
-  <p class="note" style="margin-top:22px">בלוקים שלמים, לא רק עשר השורות: <code>G6</code> סופר שכנים רווחיים בתוך בלוק. שש עשרה שורות הקשר נשפטות באותו כלל ויכולות לזכות במסלול. סננו לפי פסק דין, בלוק, מסלול או קבוצה.</p>
+  <p class="note" style="margin-top:22px">בלוקים שלמים, לא רק 15 השורות שאושרו: <code>G6</code> סופר שכנים רווחיים בתוך בלוק. שש עשרה שורות הקשר נשפטות באותו כלל ויכולות לזכות במסלול. סננו לפי פסק דין, בלוק, מסלול או קבוצה.</p>
   <div class="filters" id="resFilters3"></div>
   <div class="toolbar">
     <select id="fBlock"><option value="">כל הבלוקים</option></select>
@@ -219,13 +235,9 @@ sb.className = "banner" + (M.status==="READ COMPLETE" ? "" : " warn");
 sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)} <b>נעול:</b> המאגר, הרשימה, הדגלים, השערים וכלל ההתקדמות לא משתנים אחרי הסיכום הראשון. בלוק שקרס או נקטע הוא הסיבה היחידה להרצה חוזרת, והיא מריצה את אותה פקודה בדיוק.</div>`;
 
 document.getElementById("kpis").innerHTML = [
-  ["שורות שנמדדו", M.scored + " / " + M.rows, "כל השורות מכסות 903 חלונות"],
-  ["בלוקים שהורצו", M.blocksRun + " / " + M.blocks, "שבעה סיכומי בלוק"],
-  ["אושרו ב־0%", M.approved0, "G1–G4 עברו, G5 דווח, G6 עבר"],
-  ["מתקדמים לשלב 4", (M.advance||{}).total ?? "—", "כל שורה שאושרה · ללא תקרת מספר"],
-  ["TAIL-REVIEW", (M.advance||{}).flagged ?? "—", "דיווח בלבד · בדיקת מנגנון בשלב 4"],
-  ["מסלול A", ((M.advance||{}).A ?? "—") + " מתקדמים", "אין מועמד קנרית"],
-  ["מוביל Net (דיווח)", M.best==null ? "—" : money(M.best), M.bestId || "אין שורה בשלב 3"],
+  ["הגדרות שנמדדו", M.rows, M.blocksRun + " / " + M.blocks + " בלוקים · " + M.windows + " חלונות"],
+  ["עברו את השערים", M.approved0 + " / " + M.rows, "G1–G4 עברו, G5 דווח, G6 עבר"],
+  ["מתקדמים לשלב 4", (M.advance||{}).total ?? "—", "TAIL-REVIEW " + ((M.advance||{}).flagged ?? "—") + " · ללא תקרת מספר"],
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
 
 const TRACK = {
@@ -278,20 +290,6 @@ function dragTailHTML(s){
   return `<bdi dir="ltr"><span class="${c(p[0],30)}">${p[0]}%</span><span class="dt-sep"> / </span><span class="${c(p[1],50)}">${p[1]}%</span></bdi>`;
 }
 
-const rosterBody = document.querySelector("#rosterTbl tbody");
-rosterBody.innerHTML = ROWS.filter(r=>r.group).map(r => {
-  const g = r.gate || {};
-  return `<tr>
-    <td><span class="src">${r.block.split("-")[0]}</span><div class="blockname">${esc(r.blockName)}</div></td>
-    <td class="num" style="text-align:start">${r.id}</td>
-
-    <td>${trackPill(r.track)}</td>
-    <td>${grpPill(r)}</td>
-    <td class="num ${cls(r.s2net)}">${r.s2net==null?"—":money(r.s2net)}</td>
-    <td>${verdictPill(r.s2verdict)}</td>
-    <td class="num ${cls(r.net0)}">${r.stage3?money(r.net0):"—"}</td>
-    <td>${verdictPill(r.stage3?(g.verdict||"n/a"):null)}</td></tr>`;
-}).join("");
 
 // Filters
 const bf = document.getElementById("fBlock"), tf = document.getElementById("fTrack"),
@@ -306,7 +304,7 @@ function rowHTML(r){
   const g = r.gate || {};
   const ddW = g.maxdd==null?0:Math.min(g.maxdd,100);
   return `<tr>
-    <td><span class="src">${r.block.split("-")[0]}</span>${grpPill(r)}<div class="blockname">${esc(r.blockName)}</div></td>
+    <td><span class="src">${r.block.split("-").slice(0,2).join("-")}</span>${grpPill(r)}<div class="blockname">${esc(r.blockName)}</div></td>
     <td class="num" style="text-align:start">${r.id}</td>
 
     <td>${trackPill(r.track)}</td>
@@ -680,6 +678,67 @@ function vcol3(r){ var v = vd3(r); return v === "APPROVED" ? "var(--green)" : v 
       bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>IS: " + g.is.toFixed(2) + "<br>OOS: " + g.oos.toFixed(2) + "<br>" + vd3(r));
     });
   })();
+})();
+/* ---------- promoted table: one row per configuration that moved to Stage 4 ---------- */
+(function roster3(){
+  const body = document.querySelector("#rosterTbl tbody");
+  if(!body) return;
+  const approved = ROWS.filter(r => r.stage3 && vd3(r) === "APPROVED")
+                       .sort((a, b) => (b.net0 || 0) - (a.net0 || 0));
+  const params = r => {
+    const p = parseCandLabel(r.label || "");
+    Object.assign(p, CAND_BLOCK_OVR[r.block.split("-").slice(0, 2).join("-")] || {});
+    return p;
+  };
+  const isDefaultRow = r => {
+    if(CAND_BLOCK_OVR[r.block.split("-").slice(0, 2).join("-")]) return false;
+    const p = params(r);
+    return Object.keys(p).every(k => String(p[k]) === String(CAND_DEFAULTS[k]));
+  };
+  const chips = r => {
+    const p = params(r);
+    const mod = Object.keys(p).filter(k => String(p[k]) !== String(CAND_DEFAULTS[k]));
+    if(!mod.length) return '<span class="val-default">—</span>';
+    return mod.map(k => '<span class="val-mod" title="' + esc(k) + '">' + esc(k) + ' ' + esc(p[k]) + '</span>').join(" ");
+  };
+  const why = r => (r.track === "A" ? "אושרה במסלול A" : "אושרה: G1–G4 ו־G6 עברו") +
+    (r.tailFlag === "FLAG" ? " · TAIL-REVIEW לבדיקה בשלב 4" : "");
+  const cells = (g, net0, net3, roi, win) =>
+    '<td class="num ' + cls(net0) + '">' + money(net0) + '</td>' +
+    '<td class="num ' + cls(net3) + '">' + money(net3) + '</td>' +
+    '<td class="num">' + (roi == null ? "—" : roi.toFixed(2) + "%") + '</td>' +
+    '<td class="num">' + pp(win) + '</td>' +
+    '<td class="num">' + pp(g.maxdd) + '<span class="mini"><span style="width:' + Math.min(g.maxdd || 0, 100) + '%;background:' + ((g.maxdd || 0) > 25 ? "#ef6a6a" : "#56d364") + '"></span></span></td>' +
+    '<td class="num">' + pp(g.retention) + '</td>' +
+    '<td class="num">' + esc(g.neighbors || "—") + '</td>' +
+    '<td class="num dt-cell">' + dragTailHTML(g.drag_tail) + '</td>';
+  const dflt = ROWS.find(isDefaultRow);
+  let dh = "";
+  if(dflt && dflt.gate){
+    dh = '<tr class="defaults-row">' +
+      '<td><span class="pill n">DEFAULTS</span></td>' +
+      '<td><span class="src">' + esc(dflt.block.split("-").slice(0,2).join("-")) + ' ' + esc(dflt.id) + '</span><div class="blockname">שורת הבסיס</div></td>' +
+      '<td><span class="val-default">ללא שינוי פרמטרים</span></td>' +
+      cells(dflt.gate, dflt.net0, dflt.net3, dflt.roi, dflt.win) +
+      '<td class="num">' + money(dflt.worst) + '</td>' +
+      '<td>' + tailPill(dflt) + '</td>' +
+      '<td>' + verdictPill(dflt.gate.verdict) + '</td>' +
+      '<td class="why">שורת הבסיס של השלב. כל שורה מושווית אליה.</td></tr>';
+  }
+  body.innerHTML = dh + approved.map(r => {
+    const g = r.gate || {};
+    return '<tr>' +
+      '<td>' + trackPill(r.track) + '</td>' +
+      '<td><span class="src">' + esc(r.block.split("-").slice(0,2).join("-")) + ' ' + esc(r.id) + '</span><div class="blockname">' + esc(r.blockName) + '</div></td>' +
+      '<td>' + chips(r) + '</td>' +
+      cells(g, r.net0, r.net3, r.roi, r.win) +
+      '<td class="num">' + (r.worst == null ? "—" : money(r.worst)) + '</td>' +
+      '<td>' + tailPill(r) + '</td>' +
+      '<td>' + verdictPill(g.verdict) + '</td>' +
+      '<td class="why">' + why(r) + '</td></tr>';
+  }).join("");
+  document.getElementById("promCount3").textContent = String(approved.length);
+  document.getElementById("promTotal3").textContent = String(M.rows);
 })();
 </script>
 </body>

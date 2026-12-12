@@ -75,7 +75,7 @@ th{font-size:11.5px;color:var(--dim);font-weight:600;position:sticky;top:0;backg
 th:hover{color:var(--ink)}
 th.num,td.num{text-align:end;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12.5px;unicode-bidi:isolate}
 tbody tr:hover{background:color-mix(in srgb, var(--teal) 6%, var(--panel))}
-#winners tbody tr,.tscroll tbody tr{cursor:pointer}
+#promoted tbody tr,.tscroll tbody tr{cursor:pointer}
 .tblwrap{border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:760px;background:var(--panel)}
 .blockname{color:var(--dim);font-size:12px}
 .pill{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap}
@@ -284,6 +284,26 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
 .f-btn.active{background:var(--teal-bg);color:var(--teal);border-color:var(--teal-border)}
 .poolbar{display:inline-block;width:72px;height:8px;background:color-mix(in srgb, var(--bg) 60%, var(--panel));border-radius:2px;overflow:hidden;margin-inline-start:8px;vertical-align:middle}
 .poolbar span{display:block;height:100%;background:linear-gradient(90deg,#2f8f88,var(--teal));border-radius:2px}
+/* results tables (all stages): frozen header, frozen identity columns, frozen DEFAULTS row */
+.res-wrap{overflow:auto;max-height:600px;border:1px solid var(--line);border-radius:12px;background:var(--panel);position:relative;box-shadow:var(--shadow)}
+.res-wrap table{border-collapse:separate;border-spacing:0;min-width:max-content;width:100%}
+.res-wrap thead th{position:sticky;top:0;z-index:7;background:var(--panel2);border-bottom:1px solid var(--line);font-size:10.5px;font-weight:700;color:var(--ink);text-align:center;padding:7px 8px;height:36px;white-space:nowrap}
+.res-wrap tbody td{height:34px;padding:4px 8px;border-bottom:1px solid var(--line2);border-inline-start:1px solid var(--line2);vertical-align:middle;white-space:nowrap;font-size:12px}
+.res-wrap thead th:nth-child(1),.res-wrap tbody td:nth-child(1){position:sticky;inset-inline-start:0;width:86px;min-width:86px;max-width:86px;background:var(--panel);z-index:6;border-inline-end:1px solid var(--line)}
+.res-wrap thead th:nth-child(2),.res-wrap tbody td:nth-child(2){position:sticky;inset-inline-start:86px;width:150px;min-width:150px;max-width:150px;background:var(--panel);z-index:6;border-inline-end:1px solid var(--line)}
+.res-wrap thead th:nth-child(1),.res-wrap thead th:nth-child(2){z-index:8;background:var(--panel2)}
+.res-wrap tr.defaults-row td{position:sticky;top:36px;z-index:5;background:color-mix(in srgb, var(--blue) 14%, var(--panel2));border-bottom:2px solid var(--blue);font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.22)}
+.res-wrap tr.defaults-row td:nth-child(1),.res-wrap tr.defaults-row td:nth-child(2){z-index:7;background:color-mix(in srgb, var(--blue) 18%, var(--panel2))}
+.res-wrap td.why,.res-wrap th.why{white-space:normal;min-width:220px;max-width:340px;line-height:1.45;color:var(--dim);text-align:start}
+.res-wrap th.why{color:var(--ink)}
+.res-wrap tbody tr:hover td{background:color-mix(in srgb, var(--teal) 5%, var(--panel))}
+.res-wrap tbody tr:hover td:nth-child(1),.res-wrap tbody tr:hover td:nth-child(2){background:color-mix(in srgb, var(--teal) 8%, var(--panel))}
+.res-wrap td .val-mod{margin-inline-end:4px;font-family:var(--mono)}
+.res-wrap td:nth-child(3),.res-wrap th:nth-child(3){white-space:normal;min-width:210px;max-width:360px}
+.res-wrap tbody td:nth-child(1),.res-wrap tbody td:nth-child(2){overflow:hidden;text-overflow:ellipsis}
+.res-wrap tbody tr{cursor:pointer}
+@media(max-width:700px){.res-wrap thead th:nth-child(1),.res-wrap tbody td:nth-child(1),.res-wrap thead th:nth-child(2),.res-wrap tbody td:nth-child(2){position:static;width:auto;min-width:auto;max-width:none}}
+
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -345,11 +365,26 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
   <div class="verdict-strip" id="verdictStrip"></div>
 
   <div class="card" style="margin-top:14px">
-    <h3>הרשימה בשם — עשר השורות שקודמו</h3>
-    <p class="chart-cap">חמש שורות של קבוצה <bdi dir="ltr">1</bdi> (שערי Tier A) וחמש מובילות מדד של קבוצה <bdi dir="ltr">2</bdi>. קבוצה <bdi dir="ltr">2</bdi> היא סט נפרד, ולכן היא לא מחליפה אישור של קבוצה <bdi dir="ltr">1</bdi>.</p>
-    <div class="tblwrap" style="max-height:none;margin-top:10px">
+    <h3>הגדרות שקודמו לשלב 3 — <bdi dir="ltr" id="promCount2">10</bdi> מתוך <bdi dir="ltr" id="promTotal2">49</bdi></h3>
+    <p class="chart-cap">שורה אחת לכל הגדרה שקודמה. חמש עברו את שערי Tier A (<span class="pill g1">G1</span>) וחמש הן מובילי מדד (<span class="pill g2">G2</span>) — סט נפרד שאינו מחליף אישור. הסיבה בעמודה האחרונה. תג כחול הוא פרמטר ששונה מ־<bdi dir="ltr">DEFAULTS</bdi>, כמו בסעיף <bdi dir="ltr">02</bdi>.</p>
+    <p class="chart-cap">סדר העמודות: זהות, ביצועים, שערי השלב, והחלטה. כותרת הטבלה, שתי העמודות הראשונות ושורת <bdi dir="ltr">DEFAULTS</bdi> נשארות במקומן בגלילה.</p>
+    <div class="res-wrap" style="margin-top:10px">
       <table id="rosterTbl2">
-        <thead><tr><th>קבוצה</th><th>בלוק</th><th>הגדרה</th><th>מדד</th><th class="num">Net 0%</th><th class="num">Net 3%</th><th class="num">MaxDD</th><th>פסק דין</th></tr></thead>
+        <thead><tr>
+          <th>קבוצה</th>
+          <th>בלוק · הגדרה</th>
+          <th>פרמטרים שהשתנו</th>
+          <th class="num">Net 0%</th>
+          <th class="num">Net 3%</th>
+          <th class="num">ROI</th>
+          <th class="num">Win</th>
+          <th class="num">MaxDD</th>
+          <th class="num">שימור G3</th>
+          <th class="num">Nbr</th>
+          <th class="num">Drag / Tail</th>
+          <th>פסק דין</th>
+          <th class="why">סיבת הקידום</th>
+        </tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -482,12 +517,9 @@ document.getElementById("statusBanner").innerHTML =
   `<div><b>הקריאה הושלמה.</b> חמש הגדרות מחזיקות את שערי Tier A המתוקנים ב־<bdi dir="ltr">0%</bdi> וב־<bdi dir="ltr">3%</bdi> החזר. כל <bdi dir="ltr">18</bdi> הבלוקים מגיעים מהרצת התיקון ב־<code>logs/sweeps/stage2-gatefix/</code>, ואף סף לא זז אחרי הקריאה. <b>קוראים את הפיצולים לפי קבוצה:</b> עמודות <b>אקראי 70/30</b> בכחול מערבבות חלונות ומזינות את <bdi dir="ltr">G1/G2</bdi>. עמודות <b>סדר זמן</b> בטורקיז משתמשות ב־<bdi dir="ltr">387</bdi> הראשונים ואז ב־<bdi dir="ltr">166</bdi> האחרונים ומזינות את <bdi dir="ltr">G3</bdi>. השימור לא שווה לחלוקת מחוץ למדגם במדגם.</div>`;
 
 document.getElementById("kpis").innerHTML = [
-  ["שורות שנמדדו", M.configs, "49 הגדרות שקודמו"],
-  ["בלוקים שהורצו", M.blocks + " / 18", "כל 18 הבלוקים בשערים המתוקנים"],
-  ["אושרו ב־0%", M.approved0 + " / " + M.configs, "שערי Tier A המתוקנים"],
-  ["Net הטוב ביותר ב־0%", money(M.best), M.bestBlock.split("-").slice(0,2).join("-") + " " + M.bestId],
-  ["תוצאה", M.approved0 + " קודמו", "21 שורות כניסה Tier A ו־28 Tier B. קבוצה 1 נושאת את 5 האישורים"],
-  ["סיכום השלב", M.approved0 + " אושרו", "Tier A ב־0% וב־3% · קבוצה 1: 5 · קבוצה 2: 5"],
+  ["הגדרות שנמדדו", M.configs, M.blocks + " בלוקים · " + M.windows + " חלונות"],
+  ["עברו את השערים", M.approved0 + " / " + M.configs, "Tier A ב־0% וב־3% החזר · כולן Kelly"],
+  ["הועברו לשלב 3", ROWS.filter(function(r){ return r.group === "G1" || r.group === "G2"; }).length, "5 שעברו את השערים · 5 מובילי מדד בהחלטת בעלים"],
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
 
 // Run record
@@ -725,26 +757,6 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
   }).join("");
 })();
 
-(function roster(){
-  var body = document.querySelector("#rosterTbl2 tbody");
-  if(!body) return;
-  var list = ROWS.filter(function(r){ return r.group; }).slice().sort(function(a,b){
-    if(a.group !== b.group) return a.group < b.group ? -1 : 1;
-    return (b.net0||0) - (a.net0||0);
-  });
-  body.innerHTML = list.map(function(r){
-    var g = r.gate || {}, v = vdOf(r);
-    return '<tr>' +
-      '<td><span class="pill ' + (r.group === "G1" ? "g1" : "g2") + '">' + r.group + '</span></td>' +
-      '<td><span class="src">' + r.block.replace(/^S2-/,"") + '</span><div class="blockname">' + esc(r.blockName) + '</div></td>' +
-      '<td><span class="src">' + r.id + '</span></td>' +
-      '<td>' + esc(r.metric || "—") + '</td>' +
-      '<td class="num ' + cls(r.net0) + '">' + money(r.net0) + '</td>' +
-      '<td class="num ' + cls(r.net3) + '">' + money(r.net3) + '</td>' +
-      '<td class="num"><span class="' + (g.maxdd > 25 ? "c-bad" : "c-good") + '">' + pp(g.maxdd) + '</span></td>' +
-      '<td><span class="pill ' + (v === "APPROVED" ? "pass" : "fail") + '">' + v + '</span></td></tr>';
-  }).join("");
-})();
 
 (function filters(){
   var box = document.getElementById("resFilters2");
@@ -918,6 +930,64 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
       bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>IS: " + g.is.toFixed(2) + "<br>OOS: " + g.oos.toFixed(2) + "<br>" + stTxt(r));
     });
   })();
+})();
+/* ---------- promoted table: one row per configuration that moved to Stage 3 ---------- */
+(function roster2(){
+  const body = document.querySelector("#rosterTbl2 tbody");
+  if(!body) return;
+  const list = ROWS.filter(r => r.group).slice().sort((a, b) =>
+    a.group !== b.group ? (a.group < b.group ? -1 : 1) : (b.net0 || 0) - (a.net0 || 0));
+  const params = r => {
+    const p = parseCandLabel(r.label || "");
+    Object.assign(p, CAND_BLOCK_OVR[r.block.split("-").slice(0, 2).join("-")] || {});
+    return p;
+  };
+  const isDefaultRow = r => {
+    if(CAND_BLOCK_OVR[r.block.split("-").slice(0, 2).join("-")]) return false;
+    const p = params(r);
+    return Object.keys(p).every(k => String(p[k]) === String(CAND_DEFAULTS[k]));
+  };
+  const chips = r => {
+    const p = params(r);
+    const mod = Object.keys(p).filter(k => String(p[k]) !== String(CAND_DEFAULTS[k]));
+    if(!mod.length) return '<span class="val-default">—</span>';
+    return mod.map(k => '<span class="val-mod" title="' + esc(k) + '">' + esc(k) + ' ' + esc(p[k]) + '</span>').join(" ");
+  };
+  const why = r => r.group === "G2"
+    ? "מוביל מדד: " + esc(r.metric || "")
+    : "עבר G1–G4 ו־G6 בשני שערי החזר";
+  const cells = (g, net0, net3, roi, win) =>
+    '<td class="num ' + cls(net0) + '">' + money(net0) + '</td>' +
+    '<td class="num ' + cls(net3) + '">' + money(net3) + '</td>' +
+    '<td class="num">' + (roi == null ? "—" : roi.toFixed(2) + "%") + '</td>' +
+    '<td class="num">' + pp(win) + '</td>' +
+    '<td class="num"><span class="' + (g.maxdd > 25 ? "c-bad" : "c-good") + '">' + pp(g.maxdd) + '</span></td>' +
+    '<td class="num"><span class="' + retClass(g.retention) + '">' + pp(g.retention) + '</span></td>' +
+    '<td class="num ' + nbrClass(g.neighbors) + '">' + (g.neighbors || "—") + '</td>' +
+    '<td class="num dt-cell">' + dragTailHTML(g.drag_tail) + '</td>';
+  const dflt = ROWS.find(isDefaultRow);
+  let dh = "";
+  if(dflt && dflt.gate){
+    dh = '<tr class="defaults-row">' +
+      '<td><span class="pill n">DEFAULTS</span></td>' +
+      '<td><span class="src">' + esc(dflt.block.split("-").slice(0,2).join("-")) + ' ' + esc(dflt.id) + '</span><div class="blockname">שורת הבסיס</div></td>' +
+      '<td><span class="val-default">ללא שינוי פרמטרים</span></td>' +
+      cells(dflt.gate, dflt.net0, dflt.net3, dflt.roi, dflt.win) +
+      '<td><span class="pill ' + (dflt.gate.verdict === "APPROVED" ? "pass" : "fail") + '">' + esc(dflt.gate.verdict || "n/a") + '</span></td>' +
+      '<td class="why">שורת הבסיס של השלב. כל שורה מושווית אליה.</td></tr>';
+  }
+  body.innerHTML = dh + list.map(r => {
+    const g = r.gate || {}, v = vdOf(r);
+    return '<tr>' +
+      '<td><span class="pill ' + (r.group === "G1" ? "g1" : "g2") + '">' + r.group + '</span></td>' +
+      '<td><span class="src">' + esc(r.block.split("-").slice(0,2).join("-")) + ' ' + esc(r.id) + '</span><div class="blockname">' + esc(r.blockName) + '</div></td>' +
+      '<td>' + chips(r) + '</td>' +
+      cells(g, r.net0, r.net3, r.roi, r.win) +
+      '<td><span class="pill ' + (v === "APPROVED" ? "pass" : "fail") + '">' + esc(v) + '</span></td>' +
+      '<td class="why">' + why(r) + '</td></tr>';
+  }).join("");
+  document.getElementById("promCount2").textContent = String(list.length);
+  document.getElementById("promTotal2").textContent = String(M.configs);
 })();
 </script>
 </body>

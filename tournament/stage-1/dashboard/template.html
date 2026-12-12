@@ -77,24 +77,29 @@
     <table id="candMatrix"><thead></thead><tbody></tbody></table>
   </div>
 <h2>תוצאות <span class="tag">03</span></h2>
-  <p class="note">ערכים ששווה לקחת הלאה, מדורגים לפי עקביות בין סבבים ולא לפי גודל הרווח. אחר כך חמשת הדלתות הגבוהות ביותר שלא מעלות את הזנב. אחר כך הפרמטרים שהם רעש. הטבלה המלאה בסוף.</p>
-  <div class="grid3" id="recs"></div>
-
   <div class="card">
-    <h3>חמישה מנצחים — הדלתה הגבוהה ביותר בלי הגדלת זנב</h3>
-    <p class="small" style="margin:0">מסננת: <bdi dir="ltr">Delta/w ≥ +$0.03</bdi>, <bdi dir="ltr">Tail ≤ Tail בסיס + 5pp</bdi>, סבב אחד לכל שורה. המספר הראשון הוא הזנב של הבסיס, השני הוא הזנב של ההגדרה. ה־<bdi dir="ltr">pp</bdi> הוא שינוי הזנב: ירוק פירושו זנב קטן יותר.</p>
-    <div style="margin-top:10px;border:0">
-      <table id="winners">
-        <thead><tr><th>סבב</th><th>הגדרה</th><th>Net0</th><th>Net0 לחלון</th><th>Δ לחלון</th><th>ROI</th><th>MaxDD</th><th>ROMAD</th><th>Drag / Tail</th><th>זנב מול הבסיס</th></tr></thead>
+    <h3>הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount">80</bdi> מתוך <bdi dir="ltr" id="promTotal">425</bdi></h3>
+    <p class="small" style="margin:0">שורה אחת לכל הגדרה שעברה את המסננת: <bdi dir="ltr">Δ/w ≥ +$0.03</bdi> והזנב לא עלה ביותר מ־<bdi dir="ltr">5pp</bdi> על הבסיס של אותו סבב. <bdi dir="ltr">22</bdi> סבבים סיפקו אותן, ומהם נשלחו <bdi dir="ltr">49</bdi> ריצות לשלב 2 (<bdi dir="ltr">21</bdi> Tier A, <bdi dir="ltr">28</bdi> Tier B). העמודה האחרונה אומרת למה השורה עברה. תג כחול הוא פרמטר ששונה מ־<bdi dir="ltr">DEFAULTS</bdi>, כמו בסעיף <bdi dir="ltr">02</bdi>.</p>
+    <p class="small" style="margin:6px 0 0">סדר העמודות: זהות, ביצועים, מדידות של השלב, והחלטה. כותרת הטבלה, שתי העמודות הראשונות ושורת הבסיס נשארות במקומן בגלילה.</p>
+    <div class="res-wrap" style="margin-top:10px">
+      <table id="promoted">
+        <thead><tr>
+          <th>סבב</th>
+          <th>הגדרה</th>
+          <th>פרמטרים שהשתנו</th>
+          <th class="num">Net0</th>
+          <th class="num">Net0 לחלון</th>
+          <th class="num">ROI</th>
+          <th class="num">MaxDD</th>
+          <th class="num">ROMAD</th>
+          <th class="num">Drag / Tail</th>
+          <th class="num">Δ לחלון</th>
+          <th class="num">זנב מול הבסיס</th>
+          <th class="why">סיבת המעבר</th>
+        </tr></thead>
         <tbody></tbody>
       </table>
     </div>
-  </div>
-
-  <div class="card">
-    <h3>פרמטרים שהם רעש — להשאיר אותם כמו שהם</h3>
-    <p class="small" style="margin:0">הציר לא מזיז את <bdi dir="ltr">Net0/w</bdi> ביותר מ־<bdi dir="ltr">$0.01</bdi>, או שכל הערכים זהים.</p>
-    <div class="noise" id="noise"></div>
   </div>
 
   <p class="note" style="margin-top:22px">כל <bdi dir="ltr" id="metaCfg2">425</bdi> שורות ההגדרה. לחיצה על שורה פותחת את כל הפרמטרים שלה. מיון לפי <bdi dir="ltr">Net0</bdi> לבדו מטעה: כדאי לקרוא גם <bdi dir="ltr">Deployed</bdi> ו־<bdi dir="ltr">ROI−Base</bdi>.</p>
@@ -136,61 +141,65 @@
   </div>
   <p class="note">ה־<bdi dir="ltr">pp</bdi> בעמודת הזנב הוא השינוי מול הבסיס של הסבב. ירוק פירושו זנב קטן יותר.</p>
 
-  <h2>ניתוח השלב <span class="tag">04</span></h2>
-  <p class="note">חמישה מבטים על אותן <bdi dir="ltr">425</bdi> שורות: עמודה לכל סבב, הפיזור בתוך כל סבב, תשואה מול סיכון, תרשים לכל ערך ציר, ורשת פרמטרים.</p>
+    <h2>ניתוח השלב <span class="tag">04</span></h2>
+  <p class="note">ארבעה מבטים על אותן שורות, בשתי עמודות: כל סבב, הפיזור בתוך סבב, תשואה מול סיכון, ומפת חום. אחר כך סייר הצירים מציג את אותו ציר בכל הסבבים.</p>
 
-  <h3 style="font-size:15px;margin:16px 0 6px">כל סבב במבט אחד</h3>
-  <p class="note" id="s2lead"></p>
-  <div class="controls" style="margin-bottom:10px">
-    <div class="seg" id="segB"><button data-b="d" class="on">Δ/w</button><button data-b="romad">ROMAD</button></div>
-    <div class="seg" id="segW" style="display:none"></div>
-    <span class="small">Δ לחלון = השורה הטובה בסבב · ROMAD = השורה החציונית בסבב</span>
-  </div>
-  <div class="card">
-    <p class="cap" id="barcap"></p>
-    <div class="chartbox" id="bars"></div>
-  </div>
-  <p class="note"><b>ROMAD = תשואה חלקי הירידה המקסימלית</b> על N חלונות, בלי שנתון. בצורת יחידות <bdi dir="ltr">Net0 ÷ MaxDD($)</bdi> מתאים לגודל קבוע. בצורת אחוז: <bdi dir="ltr">(Net0 ÷ הון) ÷ MaxDD%</bdi> מול שיא ההון מתאים לצמיחת הון. <bdi dir="ltr">MaxDD%</bdi> נמדד מול שיא ההון, לא מול Deployed. השוואה תקפה רק לאותו מספר חלונות (<bdi dir="ltr">285 / 295 / 300</bdi> כאן). Calmar היה מכפיל תשואה יומית בכ־<bdi dir="ltr">365</bdi> ולא מוסיף מידע.</p>
-
-  <h3 style="font-size:15px;margin:26px 0 6px">פיזור Net0 לחלון בתוך כל סבב</h3>
-  <p class="note">כל שורה בכל סבב, לא רק החמש הטובות. התיבה היא הרביעון האמצעי. הקו השחור הוא החציון.</p>
-  <div class="controls">
-    <div class="seg" id="segD"><button data-d="w" class="on">Net0 לחלון</button><button data-d="d">Δ לחלון</button></div>
-    <span class="small" id="distHint"></span>
-  </div>
-  <div class="card">
-    <p class="cap" id="distcap"></p>
-    <div class="chartbox" id="dist"></div>
-    <div class="legend" id="distlegend"></div>
-  </div>
-
-  <h3 style="font-size:15px;margin:26px 0 6px">תשואה מול סיכון</h3>
-  <p class="note" id="s3lead"></p>
-  <div class="card">
-    <div class="controls">
-      <div class="seg" id="segX"><button data-x="drag" class="on">X: Drag</button><button data-x="tail">X: Tail</button></div>
-      <div class="seg" id="segY"><button data-y="w" class="on">Y: Net0 לחלון</button><button data-y="d">Y: Δ לחלון</button></div>
-      <label class="small"><input type="checkbox" id="onlyMat"> רק מעל הרף</label>
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3>כל סבב במבט אחד</h3>
+      <p class="note" id="s2lead" style="margin:0"></p>
+      <div class="controls" style="margin:2px 0 0">
+        <div class="seg" id="segB"><button data-b="d" class="on">Δ/w הטוב</button><button data-b="romad" id="segRomad">ROMAD</button></div>
+        <div class="seg" id="segW" style="display:none"></div>
+      </div>
+      <div class="chartbox" id="bars"></div>
+      <p class="cap" id="barcap"></p>
     </div>
-    <p class="cap" id="sccap"></p>
-    <div class="chartbox" id="scatter"></div>
-    <div class="legend" id="sclegend"></div>
+
+    <div class="chart-card">
+      <h3>פיזור Net0 לחלון בתוך כל סבב</h3>
+      <div class="controls" style="margin:0">
+        <div class="seg" id="segD"><button data-d="w" class="on">Net0 לחלון</button><button data-d="d">Δ לחלון</button></div>
+        <span class="small" id="distHint"></span>
+      </div>
+      <div class="chartbox" id="dist"></div>
+      <div class="legend" id="distlegend"></div>
+      <p class="cap" id="distcap"></p>
+    </div>
+
+    <div class="chart-card">
+      <h3>תשואה מול סיכון</h3>
+      <div class="controls" style="margin:0">
+        <div class="seg" id="segX"><button data-x="drag" class="on">X: Drag</button><button data-x="tail">X: Tail</button></div>
+        <div class="seg" id="segY"><button data-y="w" class="on">Y: Net0 לחלון</button><button data-y="d">Y: Δ לחלון</button></div>
+        <label class="small"><input type="checkbox" id="onlyMat"> רק מעל הרף</label>
+      </div>
+      <div class="chartbox" id="scatter"></div>
+      <div class="legend" id="sclegend"></div>
+      <p class="cap" id="sccap"></p>
+      <p class="note" id="s3lead" style="margin:0"></p>
+    </div>
+
+    <div class="chart-card">
+      <h3>מפת חום: פרמטר מול פרמטר</h3>
+      <div class="controls" style="margin:0"><select id="heatSel"></select><span class="small" id="heatHint"></span></div>
+      <div id="heat"></div>
+      <p class="cap" id="heatcap"></p>
+    </div>
   </div>
+
+  <p class="note" id="romadNote"><b>ROMAD = תשואה חלקי הירידה המקסימלית</b> על N חלונות, בלי שנתון. בצורת יחידות <bdi dir="ltr">Net0 ÷ MaxDD($)</bdi> מתאים לגודל קבוע. בצורת אחוז: <bdi dir="ltr">(Net0 ÷ הון) ÷ MaxDD%</bdi> מול שיא ההון מתאים לצמיחת הון. <bdi dir="ltr">MaxDD%</bdi> נמדד מול שיא ההון, לא מול Deployed. השוואה תקפה רק לאותו מספר חלונות (<bdi dir="ltr">285 / 295 / 300</bdi> כאן). Calmar היה מכפיל תשואה יומית בכ־<bdi dir="ltr">365</bdi> ולא מוסיף מידע.</p>
 
   <h3 style="font-size:15px;margin:26px 0 6px">סייר הצירים</h3>
-  <p class="note">לכל פרמטר: ממוצע <bdi dir="ltr">Net0/w</bdi> לכל ערך, מול הבסיס של אותו סבב, עם רצועת המשמעותיות.</p>
+  <p class="note">לכל פרמטר: ממוצע <bdi dir="ltr">Δ/w</bdi> לכל ערך מול הבסיס של הסבב. הכרטיס העליון מציג את כל הערכים של הציר יחד, והרשת מתחתיו מציגה סבב אחד בכל משבצת. הרצועה הדקה היא הטווח בין הסבבים, לא רווח סמך.</p>
   <div class="controls">
     <select id="axisSel"></select>
     <span class="small" id="axisHint"></span>
   </div>
+  <div class="card" id="axisSum"></div>
   <div class="card" id="axisCharts"></div>
 
-  <h3 style="font-size:15px;margin:26px 0 6px">מפת חום: פרמטר מול פרמטר</h3>
-  <p class="note">ממוצע <bdi dir="ltr">Net0/w</bdi> לכל תא. התא הטוב מסומן, ויציבות השכנים (<bdi dir="ltr">G6</bdi>) מוצגת.</p>
-  <div class="controls"><select id="heatSel"></select><span class="small" id="heatHint"></span></div>
-  <div class="card"><p class="cap" id="heatcap"></p><div id="heat"></div></div>
-
-  <h2>שיטה וכלל בחירה <span class="tag">05</span></h2>
+<h2>שיטה וכלל בחירה <span class="tag">05</span></h2>
   <p class="note">שלב 1 מריץ ציר אחד בכל פעם מול בסיס ברירת מחדל, ואז שומר את השורות שעוברות את המסננת.</p>
   <div class="card" style="margin-top:10px">
     <ol class="steps">
@@ -292,78 +301,39 @@ if (window.self !== window.top) {
 }
 
 
+/* ---------- promoted configurations: the rows that cleared the stage ---------- */
+const PROM_ROWS = CFG.filter(c => c.tail <= SW[c.si].base.tail + 5 && c.d >= BAR)
+                     .sort((a, b) => b.d - a.d || b.net0 - a.net0);
+const PROM_SWEEPS = new Set(PROM_ROWS.map(c => c.si)).size;
+
 /* ---------- KPIs ---------- */
 (function kpis(){
-  const total = CFG.length, mat = CFG.filter(c=>c.b==='material').length,
-        risk = CFG.filter(c=>c.b==='risk').length;
-  const best = CFG.slice().sort((a,b)=>b.w-a.w)[0];
+  const total = CFG.length, passed = PROM_ROWS.length;
   const k = [
-    ['שורות שנמדדו', int(total), 'כל שורות הסבבים בלוג'],
-    ['סבבים שהורצו', int(SW.length), 'Split A, זרע 42, 285–300 חלונות'],
-    ['מעל הרף', int(mat), `${(100*mat/total).toFixed(1)}% מכל השורות`],
-    ['Net0 הטוב לחלון', best ? money(best.w) : '—', best ? `${best.id} · ${shortSweep(best.si)}` : '—'],
-    ['תוצאה', '49 קודמו', '22 סבבים שרדו, 21 נפסלו'],
-    ['סיכום השלב', '22 סבבים שרדו', '21 נפסלו · 49 שורות קודמו לשלב 2']
+    ['הגדרות שנמדדו', int(total), `${int(SW.length)} סבבים · ${int(D.meta.windows)} חלונות`],
+    ['הגדרות שעברו את השלב', int(passed), `${int(PROM_SWEEPS)} מתוך ${int(SW.length)} סבבים · ${int(D.meta.promoted)} ריצות לשלב 2`],
+    ['שיעור מעבר', (100*passed/total).toFixed(1)+'%', 'מתוך ההגדרות שנמדדו']
   ];
   document.getElementById('kpis').innerHTML = k.map(([a,b,c])=>
     `<div class="kpi"><div class="k">${a}</div><div class="v">${b}</div><div class="s">${c}</div></div>`).join('');
 })();
 
-/* ---------- recommendations ---------- */
-(function recs(){
-  const seen = new Set();
-  const rank = D.axis_rank.filter(a => !a.sizing && a.wins >= 2 && a.losses <= 1)
-    .filter(a => { if(seen.has(a.axis)) return false; seen.add(a.axis); return true; });
-  const cards = rank.slice(0,5).map(a => {
-    const st = a.strength === 'strong' ? ['strong','s-strong'] : a.strength === 'medium' ? ['medium','s-medium'] : ['weak','s-weak'];
-    const small = a.mean_d < BAR;
-    return `<div class="rec">
-      <div class="h"><span class="ax">${a.axis}</span><span class="badge b-noise ${st[1]}" style="border-color:currentColor">חוזק: ${st[0]==='strong'?'חזק':st[0]==='medium'?'בינוני':'חלש'}</span></div>
-      <div class="val">${a.value}</div>
-      <div class="why">הערך הטוב בציר הזה ב־<b>${a.wins}/${a.sweeps}</b> סבבים. ממוצע <b>${money(a.mean_d)}</b> לחלון מעל הבסיס${small?' — <b>מתחת לרף המשמעותיות</b>':''}.</div>
-    </div>`;
-  }).join('');
-  document.getElementById('recs').innerHTML = cards;
 
-  // noise: no sweep where this axis was material or risk-control, and spread <= $0.01/w
-  const NOISE_BAR = 0.01;
-  const byAxis = {};
-  AX.forEach(a => {(byAxis[a.axis] ||= []).push(a);});
-  const noise = Object.entries(byAxis)
-    .filter(([k,arr]) => arr.every(a => a.spread <= NOISE_BAR) && !arr.some(a => a.verdict==='MATERIAL' || a.verdict==='RISK/TAIL'))
-    .sort((a,b)=>b[1].length-a[1].length)
-    .map(([k,arr])=>`<span class="chip">${k} · ${arr.length}</span>`);
-  document.getElementById('noise').innerHTML = noise.length ? noise.join('') : '<span class="small">לא נמצאו צירים שטוחים.</span>';
-})();
-
-/* ---------- winners ---------- */
-(function winners(){
-  const seen = new Set(), rows = [];
-  CFG.filter(c => c.tail <= SW[c.si].base.tail + 5 && c.d >= BAR)
-     .sort((a,b)=>b.d-a.d)
-     .forEach(c => { if(!seen.has(c.si)){seen.add(c.si); rows.push(c);} });
-  const top = rows.slice(0,5);
-  document.querySelector('#winners tbody').innerHTML = top.map(c=>{
-    const s = SW[c.si], drop = s.base.tail - c.tail;
-    return `<tr data-cfg="${c.si}|${c.id}">
-      <td class="mono">${shortSweep(c.si)}${s.W!==300?` <span class="small">${s.W}w</span>`:''}</td>
-      <td class="mono"><button type="button" class="rowbtn" data-si="${c.si}" data-id="${c.id}">${c.id}</button></td>
-      <td class="mono">${usd(c.net0)}</td>
-      <td class="mono">${money(c.w)}</td>
-      <td class="mono" style="color:var(--green);font-weight:600">${money(c.d)}</td>
-      <td class="mono">${pct(c.roi,2)}</td>
-      <td class="mono">${usd(c.dd)}</td>
-      <td class="mono">${romadCell(c)}</td>
-      <td class="mono">${dragTxt(c)}</td>
-      <td class="mono">${bdi(`${s.base.tail}% → ${c.tail}%`)} <span style="color:${drop>0.05?'var(--green)':drop<-0.05?'var(--red)':'var(--muted)'}">${bdi(drop===0?'0pp':`${drop>0?'−':'+'}${Math.abs(drop).toFixed(1)}pp`)}</span></td>
-    </tr>`;
-  }).join('');
-  document.querySelectorAll('#winners tbody .rowbtn').forEach(btn=>btn.onclick=()=>openCfg(+btn.dataset.si,btn.dataset.id,btn));
-  document.querySelectorAll('#winners tbody tr').forEach(tr=>tr.onclick=e=>{
-    if(e.target.closest('button')) return;
-    const [si,id]=tr.dataset.cfg.split('|'); openCfg(+si,id,tr.querySelector('.rowbtn'));
+/* ---------- hide empty ROMAD columns ---------- */
+const ROMAD_COLS = {'#promoted':[7,8], '#tbl':[9,10]};
+function hideRomadCols(){
+  if(D.meta.has_romad) return;
+  Object.entries(ROMAD_COLS).forEach(([sel,cols])=>{
+    const t = document.querySelector(sel);
+    if(!t) return;
+    cols.forEach(n=>{
+      const th = t.querySelector('thead tr th:nth-child('+n+')');
+      if(th) th.style.display = 'none';
+      t.querySelectorAll('tbody tr td:nth-child('+n+')').forEach(td=>{ td.style.display = 'none'; });
+    });
   });
-})();
+}
+
 function shortSweep(i){
   const n = IDS[i].split('-').slice(0,2).join('-');
   return n;
@@ -371,6 +341,13 @@ function shortSweep(i){
 
 /* ---------- sweeps bar ---------- */
 let barMode = 'd', barWin = 300;
+(function romadAvail(){
+  if(D.meta.has_romad) return;
+  const b = document.getElementById('segRomad');
+  if(b){ b.dataset.b = 'med'; b.textContent = 'Δ חציוני'; }
+  const rn = document.getElementById('romadNote');
+  if(rn) rn.innerHTML = '<b>ROMAD חסר בדף הזה.</b> ה־<bdi dir="ltr">MaxDD</bdi> מגיע מ־<span class="mono">drawdown.json</span>, והקובץ לא היה קיים בזמן הבנייה. לכן עמודות <bdi dir="ltr">MaxDD</bdi> ו־<bdi dir="ltr">ROMAD</bdi> ריקות. להריץ <span class="mono">drawdown.py</span> ואז <span class="mono">build_data.py</span>. עד אז הכפתור השני מציג את הדלתא החציונית של כל סבב, שמחושבת מהלוג עצמו.';
+})();
 (function initBarWin(){
   const wins = [...new Set(SW.map(s=>s.W))].sort((a,b)=>b-a);
   if(!wins.includes(barWin)) barWin = wins[0];
@@ -383,10 +360,12 @@ let barMode = 'd', barWin = 300;
     drawBars();
   };
 })();
+const HAS_ROMAD = !!D.meta.has_romad;
 function drawBars(){
-  const romad = barMode === 'romad';
+  const romad = barMode === 'romad', med = barMode === 'med';
   document.getElementById('segW').style.display = romad ? 'inline-flex' : 'none';
-  const data = SW.map((s,i)=>({i, id:s.id, w:s.W, d: romad ? s.romad_med : s.best_d, n:s.n}))
+  const pick = s => romad ? s.romad_med : med ? s.dist.med : s.best_d;
+  const data = SW.map((s,i)=>({i, id:s.id, w:s.W, d:pick(s), n:s.n}))
                  .filter(r=>r.d!=null && (!romad || r.w===barWin))
                  .sort((a,b)=>b.d-a.d);
   const W = 900, rowH = 17, padL = 66, padR = 74, padT = 26, H = padT + data.length*rowH + 32;
@@ -420,7 +399,7 @@ function drawBars(){
     svg += `<rect x="${left.toFixed(1)}" y="${y}" width="${wdt.toFixed(1)}" height="${h}" rx="2" fill="${col}"/>`;
     svg += `<text x="${padL-8}" y="${y+h-3}" text-anchor="end" font-size="10.5" fill="var(--ink)" class="mono-t">${shortSweep(d.i)}</text>`;
     svg += `<text x="${(v>=0?(X+5):(X-5)).toFixed(1)}" y="${y+h-3}" text-anchor="${v>=0?'start':'end'}" font-size="10" fill="var(--muted)" class="mono-t">${v>=0?'+':''}${v.toFixed(romad?2:3)}</text>`;
-    svg += `<title>${d.id} — ${romad?'median ROMAD':'best Δ/w'} ${v.toFixed(romad?2:4)} (n=${d.n} · ${SW[d.i].W}w)</title></g>`;
+    svg += `<title>${d.id} — ${romad?'median ROMAD':med?'median Δ/w':'best Δ/w'} ${v.toFixed(romad?2:4)} (n=${d.n} · ${SW[d.i].W}w)</title></g>`;
   });
   svg += `<text x="${W-padR}" y="${H-1}" text-anchor="end" font-size="10" fill="var(--muted)" class="mono-t">${romad?'ROMAD (Net0 ÷ MaxDD)':'Δ/w $'}</text>`;
   svg += `</svg>`;
@@ -429,6 +408,8 @@ function drawBars(){
   const mat = SW.filter(s=>s.best_d>=BAR).length;
   document.getElementById('barcap').innerHTML = romad
     ? `ROMAD חציוני לכל סבב (רק ${barWin} חלונות). <b>${data.filter(d=>d.d>0).length}</b> סבבים חיוביים, <b>${data.filter(d=>d.d<=0).length}</b> לא.`
+    : med
+    ? `החציון של כל סבב. <b>${data.filter(d=>d.d>=BAR).length}</b> מתוך <b>${data.length}</b> סבבים שהחציון שלהם עובר את הרף.`
     : `<b>${mat}</b> מתוך <b>${SW.length}</b> סבבים עוברים את רף המשמעותיות בשורה הטובה שלהם.`;
   document.getElementById('s2lead').innerHTML =
     `${mat} מתוך ${SW.length} סבבים מגיעים ל־<bdi dir="ltr">Δ ≥ +$0.03/w</bdi> בשורה הטובה שלהם. ` +
@@ -586,8 +567,48 @@ function drawAxisSel(){
   sel.onchange=()=>drawAxes();
   drawAxes();
 }
+function drawAxisSummary(name){
+  const box = document.getElementById('axisSum');
+  if(!box) return;
+  const rows = D.axis_rank.filter(a => a.axis === name && a.sweeps >= 2)
+                            .sort((a,b) => b.mean_d - a.mean_d);
+  if(rows.length < 2){ box.style.display = 'none'; box.innerHTML = ''; return; }
+  box.style.display = '';
+  const W = 900, rowH = 26, padL = 88, padR = 116, padT = 24, H = padT + rows.length*rowH + 34;
+  const vals = rows.flatMap(r => [r.min_d, r.max_d]).concat([0, BAR]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = (hi - lo) * 0.08 || 0.01; lo -= pad; hi += pad;
+  const X = v => padL + (v - lo)/(hi - lo)*(W - padL - padR);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="כל הערכים של הציר מול הבסיס">`;
+  for(let i = 0; i <= 4; i++){
+    const v = lo + (hi-lo)*i/4;
+    svg += `<line x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}" y1="${padT-6}" y2="${H-26}" stroke="var(--line2)"/>`;
+    svg += `<text x="${X(v).toFixed(1)}" y="${H-10}" text-anchor="middle" font-size="10" fill="var(--muted)" class="mono-t">${v>=0?'+':''}${v.toFixed(3)}</text>`;
+  }
+  svg += `<line x1="${X(0)}" x2="${X(0)}" y1="${padT-6}" y2="${H-26}" stroke="var(--ink)" opacity=".45"/>`;
+  svg += `<line x1="${X(BAR)}" x2="${X(BAR)}" y1="${padT-6}" y2="${H-26}" stroke="var(--green)" stroke-dasharray="4 3"/>`;
+  rows.forEach((r,k)=>{
+    const y = padT + k*rowH + rowH/2;
+    const col = r.mean_d >= BAR ? 'var(--green)' : r.mean_d >= 0 ? 'var(--grey)' : 'var(--red)';
+    const x0 = X(0), x1 = X(r.mean_d);
+    svg += `<g class="hbar">`;
+    svg += `<line x1="${X(r.min_d).toFixed(1)}" x2="${X(r.max_d).toFixed(1)}" y1="${y}" y2="${y}" stroke="var(--muted)" stroke-width="1"/>`;
+    svg += `<line x1="${X(r.min_d).toFixed(1)}" x2="${X(r.min_d).toFixed(1)}" y1="${y-4}" y2="${y+4}" stroke="var(--muted)"/>`;
+    svg += `<line x1="${X(r.max_d).toFixed(1)}" x2="${X(r.max_d).toFixed(1)}" y1="${y-4}" y2="${y+4}" stroke="var(--muted)"/>`;
+    svg += `<rect x="${Math.min(x0,x1).toFixed(1)}" y="${(y-5).toFixed(1)}" width="${Math.max(1.6,Math.abs(x1-x0)).toFixed(1)}" height="10" rx="2" fill="${col}" opacity=".9"/>`;
+    svg += `<text x="${padL-8}" y="${y+3.5}" text-anchor="end" font-size="10" fill="var(--ink)" class="mono-t">${r.value}</text>`;
+    svg += `<text x="${W-padR+6}" y="${y+3.5}" font-size="10" fill="var(--muted)" class="mono-t">${r.mean_d>=0?'+':''}${r.mean_d.toFixed(3)} · ${r.sweeps}×</text>`;
+    svg += `<title>${r.axis}=${r.value} · mean Δ/w ${r.mean_d.toFixed(4)} · range ${r.min_d.toFixed(4)}..${r.max_d.toFixed(4)} · ${r.sweeps} sweeps</title></g>`;
+  });
+  svg += `</svg>`;
+  box.innerHTML = `<p class="cap">כל הערכים של הציר הזה בכל ${rows.reduce((m,r)=>Math.max(m,r.sweeps),0)} סבבים. הפס הוא הממוצע בין הסבבים, והקו הדק הוא הטווח בין הסבבים. אין כאן רווח סמך.</p>
+    <div class="chartbox">${svg}</div>
+    <div class="legend"><span><i style="background:var(--green)"></i>מעל הרף</span><span><i style="background:var(--grey)"></i>מעל 0</span><span><i style="background:var(--red)"></i>מתחת ל־0</span><span>מיקום אופקי = הדלתא מול הבסיס של אותו סבב</span></div>`;
+}
+
 function drawAxes(){
   const name=document.getElementById('axisSel').value;
+  drawAxisSummary(name);
   const allItems=AX.filter(a=>a.axis===name).sort((a,b)=>Math.abs(b.bestD)-Math.abs(a.bestD));
   const shown = axisExpanded[name] ? allItems : allItems.slice(0,6);
   const box=document.getElementById('axisCharts');
@@ -773,6 +794,7 @@ function drawTable(){
       <td>${BADGE[c.b]}</td>
     </tr>`).join('');
   document.getElementById('rowcount').textContent=`${filtered.length} מתוך ${CFG.length} שורות`;
+  hideRomadCols();
   document.querySelectorAll('#tbl tbody .rowbtn').forEach(btn=>btn.onclick=()=>openCfg(+btn.dataset.si,btn.dataset.id,btn));
   document.querySelectorAll('#tbl tbody tr').forEach(tr=>tr.onclick=e=>{
     if(e.target.closest('button')) return;
@@ -1025,6 +1047,68 @@ const CAND_STICKY = ["סבב", "הגדרה"];
   render();
 })();
 
+/* ---------- promoted table (one row per configuration) ---------- */
+(function promoted(){
+  const body = document.querySelector('#promoted tbody');
+  if(!body) return;
+  const DEF = D.meta.defaults || {};
+  const chips = p => {
+    const mod = Object.keys(p).filter(k => String(p[k]) !== String(DEF[k]));
+    if(!mod.length) return '<span class="val-default">—</span>';
+    return mod.map(k => `<span class="val-mod" title="${k}">${k} ${p[k]}</span>`).join(' ');
+  };
+  const why = c => {
+    const drop = SW[c.si].base.tail - c.tail;
+    const t = Math.abs(drop) < 0.05 ? 'הזנב לא עלה'
+            : drop > 0 ? `הזנב ${Math.abs(drop).toFixed(1)}pp מתחת לבסיס`
+                       : `הזנב ${Math.abs(drop).toFixed(1)}pp מעל הבסיס, בתוך 5pp`;
+    return `מעל הרף: ${bdi('+$' + c.d.toFixed(4) + '/w')} · ${t}`;
+  };
+  const bases = [...new Set(PROM_ROWS.map(c => c.si))].map(i => SW[i].base);
+  const med = arr => { const s = arr.slice().sort((x, y) => x - y); return s[Math.floor((s.length - 1) / 2)]; };
+  const head = `<tr class="defaults-row">
+      <td class="mono">DEFAULTS</td>
+      <td><span class="val-default">בסיס חציוני</span></td>
+      <td><span class="val-default">${bases.length} סבבים, בלי שינוי פרמטרים</span></td>
+      <td class="num">—</td>
+      <td class="num mono">${money(med(bases.map(b => b.w)))}</td>
+      <td class="num mono">${pct(med(bases.map(b => b.roi)), 2)}</td>
+      <td class="num">—</td>
+      <td class="num">—</td>
+      <td class="num mono">${bdi(med(bases.map(b => b.drag)) + '% / ' + med(bases.map(b => b.tail)) + '%')}</td>
+      <td class="num mono">${bdi('+$' + BAR.toFixed(2) + '/w')}</td>
+      <td class="num mono">${bdi('0.0pp')}</td>
+      <td class="why">שורת הבסיס. הדלתא של כל שורה נמדדת מול הבסיס של הסבב שלה.</td>
+    </tr>`;
+  const rows = PROM_ROWS.map((c, n) => {
+    const s = SW[c.si], drop = s.base.tail - c.tail;
+    const dropTxt = drop === 0 ? '0pp' : `${drop > 0 ? '−' : '+'}${Math.abs(drop).toFixed(1)}pp`;
+    return `<tr data-cfg="${c.si}|${c.id}">
+      <td class="mono">${shortSweep(c.si)}${s.W !== 300 ? ` <span class="small">${s.W}w</span>` : ''}</td>
+      <td class="mono"><button type="button" class="rowbtn" data-si="${c.si}" data-id="${c.id}">${c.id}</button></td>
+      <td>${chips(c.p)}</td>
+      <td class="num mono">${usd(c.net0)}</td>
+      <td class="num mono">${money(c.w)}</td>
+      <td class="num mono">${pct(c.roi, 2)}</td>
+      <td class="num mono">${usd(c.dd)}</td>
+      <td class="num mono">${romadCell(c)}</td>
+      <td class="num mono">${dragTxt(c)}</td>
+      <td class="num mono" style="color:var(--green);font-weight:600">${money(c.d)}</td>
+      <td class="num mono">${bdi(`${s.base.tail}% → ${c.tail}%`)} <span style="color:${drop > 0.05 ? 'var(--green)' : drop < -0.05 ? 'var(--red)' : 'var(--muted)'}">${bdi(dropTxt)}</span></td>
+      <td class="why">${why(c)}</td>
+    </tr>`;
+  });
+  body.innerHTML = head + rows.join('');
+  document.getElementById('promCount').textContent = PROM_ROWS.length.toLocaleString('en-US');
+  document.getElementById('promTotal').textContent = CFG.length.toLocaleString('en-US');
+  document.querySelectorAll('#promoted tbody .rowbtn').forEach(b => b.onclick = () => openCfg(+b.dataset.si, b.dataset.id, b));
+  document.querySelectorAll('#promoted tbody tr[data-cfg]').forEach(tr => tr.onclick = e => {
+    if(e.target.closest('button')) return;
+    const p = tr.dataset.cfg.split('|');
+    openCfg(+p[0], p[1], tr.querySelector('.rowbtn'));
+  });
+  hideRomadCols();
+})();
 </script>
 </body>
 </html>
