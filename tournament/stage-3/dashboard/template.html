@@ -26,6 +26,7 @@
   <div class="banner" id="statusBanner"></div>
 
   <div class="kpis" id="kpis"></div>
+  <p class="kpi-warn"><b>הזנב מדווח ולא פוסל.</b> <bdi dir="ltr">11</bdi> מתוך <bdi dir="ltr">15</bdi> נושאות TAIL-REVIEW.</p>
 
     <h2>שערים וספים <span class="tag">01</span></h2>
   <p class="note">התכנית נעולה. אף שער, מאגר, רשימה או כלל דירוג לא זז אחרי שהסיכום הראשון קיים. גבול הזנב אינו שער מאז תיקון <bdi dir="ltr">2026-12-11</bdi> (PR <bdi dir="ltr">243</bdi>). מקור: <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a> סעיפים <bdi dir="ltr">6.1</bdi> ו־<bdi dir="ltr">6.3</bdi>.</p>
@@ -43,7 +44,7 @@
   <h2>מועמדים והגדרות שנבחנו <span class="tag">02</span></h2>
   <p class="note">כל 26 השורות עם פרמטרי הכניסה שלהן. ערכי הפרמטרים נקראים מהתווית של כל שורה, והעדר ערך נופל ל־DEFAULTS.json. תא עם קו אלכסוני אינו חל או לא הוגדר.</p>
   <div class="matrix-filters">
-    <input type="text" id="cmQ" placeholder="חיפוש: סבב, בלוק, הגדרה או פרמטר…">
+    <input type="text" id="cmQ" placeholder="חיפוש: בלוק, שורה או פרמטר…">
     <select id="cmBlock"></select>
     <label><input type="checkbox" id="cmChanged"> הצג רק פרמטרים שהשתנו</label>
     <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
@@ -220,9 +221,8 @@ const STATUS_HE = {"READ COMPLETE":"הקריאה הושלמה", "NOT RUN":"לא 
 const statusHe = s => STATUS_HE[s] || s;
 
 document.getElementById("metaline").innerHTML = [
-  ["חלונות במאגר", M.windows], ["תאריכי UTC", M.dates], ["בלוקים", M.blocks],
-  ["שורות", M.rows], ["רשימה בשם", M.roster], ["מצב הריצה", statusHe(M.status)],
-  ["מקור הנתונים", M.source==="archive" ? "ארכיון הקריאה" : "מדידה מקומית"]
+  ["חלונות", M.windows], ["תאריכי UTC", M.dates], ["בלוקים", M.blocks],
+  ["מצב", statusHe(M.status)]
 ].map(([k,v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join("");
 document.getElementById("built").textContent = fmtTime(M.built);
 document.getElementById("sha").textContent = M.sha;
@@ -234,10 +234,11 @@ const sb = document.getElementById("statusBanner");
 sb.className = "banner" + (M.status==="READ COMPLETE" ? "" : " warn");
 sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)} <b>נעול:</b> המאגר, הרשימה, הדגלים, השערים וכלל ההתקדמות לא משתנים אחרי הסיכום הראשון. בלוק שקרס או נקטע הוא הסיבה היחידה להרצה חוזרת, והיא מריצה את אותה פקודה בדיוק.</div>`;
 
+const approvedRows = ROWS.filter(r => (r.gate || {}).verdict === "APPROVED").length;
 document.getElementById("kpis").innerHTML = [
-  ["הגדרות שנמדדו", M.rows, M.blocksRun + " / " + M.blocks + " בלוקים · " + M.windows + " חלונות"],
-  ["עברו את השערים", M.approved0 + " / " + M.rows, "G1–G4 עברו, G5 דווח, G6 עבר"],
-  ["מתקדמים לשלב 4", (M.advance||{}).total ?? "—", "TAIL-REVIEW " + ((M.advance||{}).flagged ?? "—") + " · ללא תקרת מספר"],
+  ["שורות שנמדדו", `<bdi dir="ltr">${M.rows}</bdi>`, `${M.blocks} בלוקים · ${M.windows} חלונות`],
+  ["עברו שערי שלב", `<bdi dir="ltr">${M.approved0}</bdi> מתוך <bdi dir="ltr">${M.rows}</bdi>`, "G1–G4 עברו · G5 מדווח · G6 עבר"],
+  ["התקדמו", `<bdi dir="ltr">${approvedRows}</bdi> מתוך <bdi dir="ltr">${M.rows}</bdi>`, "כל שורה שאושרה · אין תקרה · אין פיינליסט"],
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
 
 const TRACK = {

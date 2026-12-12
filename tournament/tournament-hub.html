@@ -185,7 +185,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     <div class="brand">polymarket-as-rust <span>· מרכז הטורניר</span></div>
     <div class="tabs" id="hubTabs">
       <button type="button" class="tabbtn active" data-tab="board">לוח הטורניר <span class="pill">1 -> 8</span></button>
-      <button type="button" class="tabbtn" data-tab="stage-1">שלב 1 <span class="pill">הושלם · 425 הגדרות</span></button>
+      <button type="button" class="tabbtn" data-tab="stage-1">שלב 1 <span class="pill">הושלם · 425 שורות</span></button>
       <button type="button" class="tabbtn" data-tab="stage-2">שלב 2 <span class="pill">הושלם · 5 מתוך 49</span></button>
       <button type="button" class="tabbtn" data-tab="stage-3">שלב 3 <span class="pill">הושלם · 15 מתקדמים</span></button>
       <button type="button" class="tabbtn" data-tab="stages-4-8">שלבים 4–8 <span class="pill">הבא · מפת דרכים</span></button>
@@ -203,12 +203,12 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
         <table class="results">
           <colgroup><col class="c-stage"><col class="c-win"><col class="c-test"><col class="c-prom"><col class="c-winner"></colgroup>
           <thead>
-            <tr><th>שלב</th><th title="מספר החלונות שבהם נבדק השלב">חלונות</th><th title="מספר ההגדרות שנבדקו בשלב">הגדרות שנבדקו</th><th title="מספר ההגדרות שעברו הלאה">עברו</th><th>תוצאה</th></tr>
+            <tr><th>שלב</th><th title="מספר החלונות שבהם נבדק השלב">חלונות</th><th title="מספר ההגדרות שנמדדו בשלב">שורות שנמדדו</th><th title="מספר השורות שעברו את שערי השלב">עברו שערי שלב</th><th>תוצאה</th></tr>
           </thead>
           <tbody>
             <tr><td><strong><bdi dir="ltr"><code>Stage 1</code></bdi></strong></td><td class="num" title="350 חלונות">350</td><td class="num">425</td><td class="num up">49</td><td>—</td></tr>
             <tr><td><strong><bdi dir="ltr"><code>Stage 2</code></bdi></strong></td><td class="num" title="553 חלונות">553</td><td class="num">49</td><td class="num up">5</td><td>—</td></tr>
-            <tr><td><strong><bdi dir="ltr"><code>Stage 3</code></bdi></strong></td><td class="num" title="903 חלונות">903</td><td class="num">26</td><td class="num up">15</td><td><bdi dir="ltr"><code>15</code> מתקדמים · <code>Track A</code> <code>0</code> · <code>11</code> <code>TAIL-REVIEW</code></bdi></td></tr>
+            <tr><td><strong><bdi dir="ltr"><code>Stage 3</code></bdi></strong></td><td class="num" title="903 חלונות">903</td><td class="num">26</td><td class="num up">15</td><td><bdi dir="ltr"><code>15</code></bdi> התקדמו · <bdi dir="ltr"><code>Track A</code></bdi> <bdi dir="ltr"><code>0</code></bdi> · <bdi dir="ltr"><code>11</code></bdi> <bdi dir="ltr"><code>TAIL-REVIEW</code></bdi></td></tr>
             <tr><td><strong><bdi dir="ltr"><code>Stage 4</code></bdi></strong></td><td class="num mut">—</td><td class="num mut">—</td><td class="num mut">—</td><td class="mut">הבא</td></tr>
           </tbody>
         </table>
@@ -242,9 +242,9 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     <section>
       <h2>גישה לכל השלבים <span class="n">03</span></h2>
             <div class="stage-grid">
-        <div class="stage-card"><div class="hdr"><h3>שלב 1</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>350</code> חלונות · <code>425</code> הגדרות שנבדקו · <code>49</code> עברו</div><div class="links"><a href="#stage-1">דשבורד</a><a href="stage-1/ledger/stage1-directional-ledger.md">לדג'ר</a></div></div>
-        <div class="stage-card"><div class="hdr"><h3>שלב 2</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>553</code> חלונות · <code>49</code> הגדרות שנבדקו · <code>5</code> עברו</div><div class="links"><a href="#stage-2">דשבורד</a><a href="stage-2/plan.md">תוכנית</a></div></div>
-        <div class="stage-card"><div class="hdr"><h3>שלב 3</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>903</code> חלונות · <code>26</code> הגדרות שנבדקו (10 נבחרות + 16 שכנות) · 15 עברו, 15 מתקדמים, 11 TAIL-REVIEW</div><div class="links"><a href="#stage-3">דשבורד</a><a href="stage-3/ledger/results.md">תוצאות</a></div></div>
+        <div class="stage-card"><div class="hdr"><h3>שלב 1</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>350</code> חלונות · <code>425</code> שורות · <code>49</code> התקדמו</div><div class="links"><a href="#stage-1">דשבורד</a><a href="stage-1/ledger/stage1-directional-ledger.md">לדג'ר</a></div></div>
+        <div class="stage-card"><div class="hdr"><h3>שלב 2</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>553</code> חלונות · <code>49</code> שורות · <code>5</code> עברו שערי שלב</div><div class="links"><a href="#stage-2">דשבורד</a><a href="stage-2/plan.md">תוכנית</a></div></div>
+        <div class="stage-card"><div class="hdr"><h3>שלב 3</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>903</code> חלונות · <code>26</code> שורות (10 בשם + 16 שכנות) · 15 עברו שערים · 15 התקדמו · 11 TAIL-REVIEW</div><div class="links"><a href="#stage-3">דשבורד</a><a href="stage-3/ledger/results.md">תוצאות</a></div></div>
         <div class="stage-card cur"><div class="hdr"><h3>שלב 4</h3><span class="badge b-risk">הבא</span></div><div class="meta">אבלציה ממוקדת · טרם תוכנן</div><div class="links"><a href="stage-4/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 5</h3><span class="badge b-purp">מתוכנן</span></div><div class="meta">הקפאה + <code>Twin 2</code> לייטנסי</div><div class="links"><a href="stage-5/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 6</h3><span class="badge b-purp">מתוכנן</span></div><div class="meta"><code>OOS</code> חדש · <code>&gt;= 300w</code></div><div class="links"><a href="stage-6/README.md">README</a></div></div>
@@ -401,7 +401,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
   <!-- TAB 2: STAGE 1 EMBEDDED DASHBOARD -->
   <div class="tab-panel" id="tab-stage-1">
     <div class="subbar">
-      <div><strong>Stage 1 Split A Dashboard</strong> · <code>43</code> סריקות · <code>425</code> קונפיגים · <code>350w</code> איחוד (<code>0</code> לא מותאמים)</div>
+      <div><strong>Stage 1 Split A Dashboard</strong> · <code>43</code> בלוקים · <code>425</code> שורות · <code>350w</code> איחוד (<code>0</code> לא מותאמים)</div>
       <a class="navlink" href="stage-1/dashboard/stage-1-dashboard.html" target="_blank" rel="noopener">פתח במסך מלא ↗</a>
     </div>
     <iframe id="stage1Frame" data-src="stage-1/dashboard/stage-1-dashboard.html" title="Stage 1 Split A Dashboard" style="width:100%;height:calc(100vh - 150px);min-height:760px;border:1px solid var(--line);border-radius:14px;background:var(--bg)"></iframe>
@@ -416,19 +416,18 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
   <!-- TAB 3: STAGE 2 RESULTS & 553W POOL -->
   <div class="tab-panel" id="tab-stage-2">
     <div class="subbar">
-      <div><strong>Stage 2 Dashboard</strong> · <code>553</code> חלונות חדשים · <code>49</code> הגדרות שנבדקו, שהגיעו מהשלב הקודם · <code>5</code> עברו</div>
+      <div><strong>Stage 2 Dashboard</strong> · <code>553</code> חלונות חדשים · <code>49</code> שורות, שהגיעו מהשלב הקודם · <code>5</code> עברו שערי שלב</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><a class="navlink" href="stage-2/dashboard/stage-2-dashboard.html" target="_blank" rel="noopener">פתח במסך מלא ↗</a><a class="navlink" href="stage-2/plan.md">תוכנית</a></div>
     </div>
     <div class="note ok">
       <span>ⓘ</span>
-      <div><b>סטטוס <code>Stage 2</code>: הושלם.</b> <code>553w</code> holdback עם <code>0%</code> חפיפה מול <code>Stage 1</code> (<code>350 + 553 = 903</code>). <code>5 מתוך 49</code> הרצות עברו, ו-<code>43 מתוך 49</code> הרוויחו נטו חיובי על החלונות החדשים.</div>
+      <div><b>סטטוס <code>Stage 2</code>: הושלם.</b> <code>553w</code> holdback עם <code>0%</code> חפיפה מול <code>Stage 1</code> (<code>350 + 553 = 903</code>). <code><bdi dir="ltr">5</bdi> מתוך <bdi dir="ltr">49</bdi></code> שורות עברו שערי שלב, ו-<code><bdi dir="ltr">43</bdi> מתוך <bdi dir="ltr">49</bdi></code> הרוויחו נטו חיובי על החלונות החדשים.</div>
     </div>
 
     <div class="kpis">
-      <div class="kpi"><div class="k">מאגר חלונות</div><div class="v info num">553w · 7 ימי UTC</div><div class="s"><code>Nov 28–Dec 02</code> + <code>Dec 07–08</code></div></div>
-      <div class="kpi"><div class="k">חפיפה מול <code>Stage 1</code></div><div class="v up num">0% (0 / 553)</div><div class="s"><code>350 + 553 = 903</code> מאומת</div></div>
-      <div class="kpi"><div class="k">עברו את הבדיקות מתוך 49 הגדרות שנבדקו</div><div class="v up num">5 מתוך 49</div><div class="s"><code>S2-01a #4/4</code> · <code>S2-01b #3/5</code> · <code>S2-02a #2/4, #3/4, #4/4</code></div></div>
-      <div class="kpi"><div class="k">רווח נקי חיובי על חלונות חדשים (<code>OOS</code>)</div><div class="v num">43 מתוך 49</div><div class="s">חציון של <code>200</code> פיצולים אקראיים</div></div>
+      <div class="kpi"><div class="k">שורות שנמדדו</div><div class="v num">49</div><div class="s"><code>18</code> בלוקים · <code>47</code> הגדרות ייחודיות</div></div>
+      <div class="kpi"><div class="k">עברו שערי שלב</div><div class="v up"><bdi dir="ltr">5</bdi> מתוך <bdi dir="ltr">49</bdi></div><div class="s"><code>S2-01a #4/4</code> · <code>S2-01b #3/5</code> · <code>S2-02a #2/4, #3/4, #4/4</code></div></div>
+      <div class="kpi"><div class="k">התקדמו</div><div class="v up"><bdi dir="ltr">10</bdi> מתוך <bdi dir="ltr">49</bdi></div><div class="s">5 עברו שערים · 5 נבחרו ידנית למעבר</div></div>
     </div>
 
     <section>
@@ -448,21 +447,19 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
   <!-- TAB 4: STAGE 3 RESULTS -->
   <div class="tab-panel" id="tab-stage-3">
     <div class="subbar">
-      <div><strong>Stage 3 Dashboard</strong> · <code>903</code> חלונות · <code>26</code> הגדרות שנבדקו (10 נבחרות + 16 שכנות) · <code>15</code> עברו · <code>15</code> מתקדמים</div>
+      <div><strong>Stage 3 Dashboard</strong> · <code>903</code> חלונות · <code>26</code> שורות (10 בשם + 16 שכנות) · <code>15</code> עברו שערים · <code>15</code> התקדמו</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><a class="navlink" href="stage-3/dashboard/stage-3-dashboard.html" target="_blank" rel="noopener">פתח במסך מלא ↗</a><a class="navlink" href="stage-3/ledger/results.md">תוצאות</a><a class="navlink" href="stage-3/PLAN.md">תוכנית</a></div>
     </div>
 
     <div class="note ok">
       <span>ⓘ</span>
-      <div><b>סטטוס <code>Stage 3</code>: הושלם ב-<code>2026-12-11</code>.</b> כל <code>7</code> הבלוקים רצו על <code>903</code> חלונות כל אחד. <code>15 מתוך 26</code> עברו את השערים, ו-<code>11</code> מהן חרגו מגבול הדיווח של החלון הגרוע. <strong>כל <code>15</code> מתקדמות לשלב 4: <code>Track B</code> <code>15</code>, <code>Track A</code> <code>0</code>. אין פיינליסט בשלב 3.</strong></div>
+      <div><b>סטטוס <code>Stage 3</code>: הושלם ב-<code>2026-12-11</code>.</b> כל <code>7</code> הבלוקים רצו על <code>903</code> חלונות כל אחד. <code><bdi dir="ltr">15</bdi> מתוך <bdi dir="ltr">26</bdi></code> עברו את השערים, ו-<code>11</code> מהן חרגו מגבול הדיווח של החלון הגרוע. <strong>כל <code>15</code> מתקדמות לשלב 4: <code>Track B</code> <code>15</code>, <code>Track A</code> <code>0</code>. אין פיינליסט בשלב 3.</strong></div>
     </div>
 
     <div class="kpis">
-      <div class="kpi"><div class="k">חלונות</div><div class="v num">903</div><div class="s"><code>7</code> בלוקים · <code>0</code> חלונות חסרים · <code>0</code> לא שלמים</div></div>
-      <div class="kpi"><div class="k">עברו את הבדיקות מתוך <code>26</code></div><div class="v up num">15 מתוך 26</div><div class="s">המספרים הסתכמו כראוי בכל <code>26</code> ההרצות</div></div>
-      <div class="kpi"><div class="k">TAIL-REVIEW (דיווח)</div><div class="v up num">11 מתוך 26</div><div class="s">חריגה = בדיקת מנגנון בשלב 4, לא פסילה</div></div>
-      <div class="kpi"><div class="k">מתקדמים <code>Track B</code></div><div class="v up num">15</div><div class="s">כל שורה שאושרה · ללא תקרת מספר</div></div>
-      <div class="kpi"><div class="k">מתקדמים <code>Track A</code></div><div class="v dn num">0</div><div class="s"><code>S2-04a</code> נכשלה ב-<code>G4</code> (<code>33%</code>, <code>38%</code>)</div></div>
+      <div class="kpi"><div class="k">שורות שנמדדו</div><div class="v num">26</div><div class="s"><code>7</code> בלוקים · <code>903</code> חלונות · <code>11</code> תאריכי UTC</div></div>
+      <div class="kpi"><div class="k">עברו שערי שלב</div><div class="v up"><bdi dir="ltr">15</bdi> מתוך <bdi dir="ltr">26</bdi></div><div class="s">המספרים הסתכמו כראוי בכל <code>26</code> ההרצות</div></div>
+      <div class="kpi"><div class="k">התקדמו</div><div class="v up"><bdi dir="ltr">15</bdi> מתוך <bdi dir="ltr">26</bdi></div><div class="s">כל שורה שאושרה · Track B <code>15</code> · Track A <code>0</code> · <code>11</code> TAIL-REVIEW</div></div>
     </div>
 
     <section>
@@ -593,7 +590,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
 
   <footer>
     <span>מרכז הטורניר המאוחד · <code>tournament/tournament-hub.html</code></span>
-    <span><code>Stage 1</code>: <code>350</code> חלונות, <code>425</code> הגדרות · <code>Stage 2</code>: <code>553</code> חלונות חדשים, 5 עברו מתוך 49 · <code>Stage 3</code>: <code>903</code> חלונות, 15 מתקדמים, 0 ב-<code>Track A</code></span>
+    <span><code>Stage 1</code>: <code>350</code> חלונות, <code>425</code> הגדרות · <code>Stage 2</code>: <code>553</code> חלונות חדשים, <bdi dir="ltr">5</bdi> מתוך <bdi dir="ltr">49</bdi> עברו שערי שלב · <code>Stage 3</code>: <code>903</code> חלונות, 15 מתקדמים, 0 ב-<code>Track A</code></span>
   </footer>
 
 </div>

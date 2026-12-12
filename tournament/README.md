@@ -52,7 +52,7 @@ Every stage dashboard uses the same seven sections, in the same order, with the 
 
 | # | Section | Content |
 | :--- | :--- | :--- |
-| Header | Title and status | Stage number, title, one-line scope, fact chips, status banner, three KPI cards |
+| Header | Title and status | Stage number, title, one-line scope, four fact chips, status banner, three KPI cards, one warning line |
 | `01` | Gates and thresholds | Stage-only rules, rendered with KaTeX formulas and a short reading |
 | `02` | Candidates and tested settings | Full candidate parameter matrix, with a frozen `DEFAULTS` row |
 | `03` | Results | The promoted rows first, then the full row table with filters |
@@ -61,7 +61,13 @@ Every stage dashboard uses the same seven sections, in the same order, with the 
 | `06` | Inputs and run record | Pool, hashes, plan hash, binary, checklist |
 | `07` | Read this with care | Limits and open risks |
 
-The three KPI cards keep one meaning per slot: configurations measured, configurations that passed the stage, and the pass rate. A stage level number never mixes with a per-row metric. Interpretation, best values and round counts belong in the sections below, not in the KPI row.
+The header keeps one shape on every stage page.
+
+- **Four fact chips, in this order:** windows, UTC dates, blocks, run status.
+- **Three KPI cards, in this order:** rows measured, rows that passed the stage gates, rows that moved on. A card shows a count, and where it applies the same count over the rows measured (`5` מתוך `49`).
+- **One warning line under the cards:** the single limit a reader must know before the numbers.
+
+A stage level number never mixes with a per-row metric. Interpretation, best values and round counts belong in the sections below, not in the KPI row. A metric that the run did not record shows a dash and a short reason, never `0`. A number that no field holds is marked as a recorded constant in the card or the footer.
 
 ### Results table
 
@@ -78,7 +84,7 @@ The header row, the two identity columns and the `DEFAULTS` row stay fixed while
 
 All three stage pages share one style file: [`dashboard.css`](dashboard.css). Each build script reads that file and inlines it into the page through the `__SHARED_CSS__` placeholder, so the committed `tournament-hub.html` stays self-contained and the pages cannot drift apart. Edit only `dashboard.css` for style.
 
-All three stage pages are in Hebrew and read right to left: `<html lang="he" dir="rtl">`. The style file uses logical properties (`inline-start`, `inline-end`), so the layout mirrors without a second sheet. Numbers, config ids and gate names stay in Latin script inside `<bdi dir="ltr">`, so each one reads left to right and does not move in the run.
+All three stage pages are in Hebrew and read right to left: `<html lang="he" dir="rtl">`. The style file uses logical properties (`inline-start`, `inline-end`), so the layout mirrors without a second sheet. Numbers, config ids and gate names stay in Latin script inside `<bdi dir="ltr">`, so each one reads left to right and does not move in the run. One number, one `<bdi>`. A Hebrew word such as מתוך stays outside the two. Do not put the whole phrase `5 מתוך 49` inside one `<bdi dir="ltr">`: the two numbers swap.
 
 Stage 1 states that it has no gates: `G1`–`G4` were deferred, so it screens and promotes. Stage 2 lists the six amended gates. Stage 3 adds the two track tail bounds.
 
