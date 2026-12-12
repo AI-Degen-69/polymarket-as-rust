@@ -2,7 +2,7 @@
 
 Central, consistent workspace for every stage of the `polymarket-as-rust` parameter tournament and validation pipeline.
 
-> **Unified Hub:** Open [`tournament-hub.html`](index.html) for the single entry point. It holds `לוח הטורניר` (the bracket board and window progress), embedded dashboards for `שלב 1`, `שלב 2` and `שלב 3`, an access card for every stage, and `שלבים 4–8` as the roadmap.
+> **Unified Hub:** Open [`tournament-hub.html`](tournament-hub.html) for the single entry point. It holds `לוח הטורניר` (the bracket board and window progress), embedded dashboards for `שלב 1`, `שלב 2` and `שלב 3`, an access card for every stage, and `שלבים 4–8` as the roadmap.
 
 ## Directory Layout
 
@@ -12,13 +12,13 @@ tournament/
 ├── README.md                          # Master index (this file)
 ├── general/
 │   └── roadmap.md                     # End-to-end Stages 0–8a/8b roadmap & dual-track governance
-├── stage-1/                           # Split A Tournament (350w union, 43 sweeps, 425 configs) — DONE
+├── stage-1/                           # Split A Tournament (350w union, 43 blocks, 425 rows) — DONE
 │   ├── README.md                      # Stage 1 summary & changelog
 │   ├── dashboard/                     # Interactive Stage 1 Split A dashboard (stage-1-dashboard.html, template.html, build_data.py, drawdown.py)
 │   ├── ledger/                        # Persistent directional ledger (stage1-directional-ledger.md), stage1-baseline.json, checklist (JSONL stays local under logs/sweeps/stage1/)
 │   ├── scripts/                       # Stage 1 directional analyzer (analyze_stage1_sweep.py)
 │   └── inputs/                        # Input lists placeholder
-├── stage-2/                           # Holdback Validation (553w unseen, 0% overlap, 49 runs) — DONE, 5 passed
+├── stage-2/                           # Holdback Validation (553w unseen, 0% overlap, 49 rows) — DONE, 5 passed
 │   ├── README.md                      # Stage 2 status & quickstart
 │   ├── plan.md                        # Locked Stage 2 execution contract, 553w zero-overlap proof, 49-run roster
 │   ├── inputs/                        # stage1-unseen-553w.txt (553 chronological windows)
@@ -37,9 +37,9 @@ tournament/
 
 | Stage | Name | Status | Scope & Key Artifacts |
 | :--- | :--- | :--- | :--- |
-| **Stage 1** | Split A Tournament | **Done** | `43` sweeps (`425` configs) across `350w` union. [Dashboard](stage-1/dashboard/stage-1-dashboard.html) · [Ledger](stage-1/ledger/stage1-directional-ledger.md) |
-| **Stage 2** | Holdback Validation | **Done** | `49` runs (`21` Tier A + `28` Tier B) on `553w` (`0%` overlap). `5/49` passed. [Dashboard](stage-2/dashboard/stage-2-dashboard.html) · [Plan](stage-2/plan.md) |
-| **Stage 3** | Full Chronological Confirmation | **Done** | `26` runs on `903w` (`11` UTC dates). `15/26` passed, `4` survived the tail bound. Track B finalist `S2-02a #2/4`. [Dashboard](stage-3/dashboard/stage-3-dashboard.html) · [Results](stage-3/ledger/results.md) |
+| **Stage 1** | Split A Tournament | **Done** | `43` blocks (`425` rows) across `350w` union. [Dashboard](stage-1/dashboard/stage-1-dashboard.html) · [Ledger](stage-1/ledger/stage1-directional-ledger.md) |
+| **Stage 2** | Holdback Validation | **Done** | `49` rows (`21` Tier A + `28` Tier B) on `553w` (`0%` overlap). `5/49` passed. [Dashboard](stage-2/dashboard/stage-2-dashboard.html) · [Plan](stage-2/plan.md) |
+| **Stage 3** | Full Chronological Confirmation | **Done** | `26` rows on `903w` (`11` UTC dates). `15/26` passed, `4` survived the tail bound. Track B finalist `S2-02a #2/4`. [Dashboard](stage-3/dashboard/stage-3-dashboard.html) · [Results](stage-3/ledger/results.md) |
 | **Stage 4** | Targeted Mechanism Ablation | **Done** | `9` blocks, `41` rows on `903w`: cap `$100`, toxic neighbour, `100 ms`. `22` rows pass the gates, `10` flags cleared, `1` held, and `14` of `15` rows advance to Stage 5. [Dashboard](stage-4/dashboard/stage-4-dashboard.html) |
 | **Stage 5** | Candidate Freeze & `Twin 2` | **Planned** | Freeze Track A & B + `40 / 100 / 250 ms` latency replay. [Stage 5](stage-5/README.md) |
 | **Stage 6** | Pre-Registered Clean OOS | **Planned** | `>= 300` fresh post-freeze windows (`>= 3` UTC dates). [Stage 6](stage-6/README.md) |
@@ -64,7 +64,7 @@ Every stage dashboard uses the same seven sections, in the same order, with the 
 The header keeps one shape on every stage page.
 
 - **Four fact chips, in this order:** windows, UTC dates, blocks, run status.
-- **Three KPI cards, in this order:** rows measured, rows that passed the stage gates, rows that moved on. A card shows a count, and where it applies the same count over the rows measured (`5` מתוך `49`).
+- **Three KPI cards, in this order:** rows measured, rows that passed the stage gates, rows that advanced. A card shows a count, and where it applies the same count over the rows measured (`5` מתוך `49`).
 - **One warning line under the cards:** the single limit a reader must know before the numbers.
 
 A stage level number never mixes with a per-row metric. Interpretation, best values and round counts belong in the sections below, not in the KPI row. A metric that the run did not record shows a dash and a short reason, never `0`. A number that no field holds is marked as a recorded constant in the card or the footer.

@@ -136,3 +136,27 @@ What a flag or label prefix means.
 | `arm_` | One arm of one comparison. | `arm_a_dust_1sh` | The letter is local to that experiment only. |
 | `t1trig` | Risk tier 1 hedge trigger price. | `t1trig_065` = `$0.65` | Not a tier index. |
 | `micro` | Scale suffix, divide by `1e6`. | `30000` = `$0.03` | Applies to USDC and to shares. Read the flag name. |
+
+---
+
+## 6. Tournament counting and verdicts
+
+Tournament counting uses six nouns. Verdicts use three labels. Each has one name.
+
+| Term | Meaning | Where it appears | Not to be confused with |
+| :--- | :--- | :--- | :--- |
+| **Block** (`בלוק`) | One `sweep-params.ps1` invocation: one parameter grid over one pool, one summary directory. | `tournament/*/dashboard/`, `logs/sweeps/<stage>/<block>/` | A row. One block scores many rows. |
+| **Row** (`שורה`) | One configuration scored inside one block over the whole pool. The unit that gates and tables rank. | stage dashboards, `data.json` | A block. A unique configuration. |
+| **Configuration** (`הגדרה`) | One full set of parameter values. The same configuration can appear as a row in several blocks. | `DEFAULTS.json`, run labels | A row. A block. |
+| **Unique configuration** (`הגדרה ייחודית`) | A configuration counted once after duplicates across blocks are removed. | stage READMEs, dashboard subtitles | A row. Rows can repeat a configuration. |
+| **Window** (`חלון`) | One 300-second market, registered in `manifest.json`. | `data/pristine/`, `-InputList` files | A capture. One capture holds several windows. |
+| **Pool** (`מאגר`) | The window set that one stage scores on. | stage READMEs, `inputs/*.txt` | A block. A pool is data, not a run. |
+| **Passed the stage gates** (`עברה שערי שלב`) | The row met every binding gate of its stage, in measurement. | stage dashboards, gate tables | Advanced. A row can advance without passing. |
+| **Advanced** (`התקדמה`) | The row enters the next stage, by gate or by manual selection. | stage dashboards | Passed the stage gates. |
+| **Manually selected to advance** (`נבחרה ידנית למעבר`) | The owner moved a row forward by a named metric, not by a gate verdict. | Stage 2 group 2, Stage 3 group 2 | Passed the stage gates. |
+
+> **Counted nouns:** write `block`, `row`, `configuration`, `unique configuration`, `window` or `pool`. Do not write `sweep`, `scan`, `round`, `run`, `config` or `candidate` for any of them. `Candidate` keeps its meaning in §2.
+>
+> **Verdicts:** write `passed <gate>` with the gate named, for example `passed G1–G4`. `Passed` alone is not a verdict. Do not write `moved on`; write `advanced`. The runner's `APPROVED` output stays a gate verdict and never labels promotion.
+>
+> **Scope:** this section governs new and edited text. Stage ledgers, locked plans (`stage-2/plan.md`, `stage-4/PLAN.md`), changelog entries and roster lines written before it keep their wording, including `sweeps`, `runs` and `configs`. Fix a live summary the next time you edit it.
