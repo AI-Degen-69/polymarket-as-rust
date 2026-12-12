@@ -202,12 +202,9 @@ document.getElementById("statusBanner").innerHTML =
   `<div><b>הקריאה הושלמה.</b> חמש הגדרות מחזיקות את שערי Tier A המתוקנים ב־<bdi dir="ltr">0%</bdi> וב־<bdi dir="ltr">3%</bdi> החזר. כל <bdi dir="ltr">18</bdi> הבלוקים מגיעים מהרצת התיקון ב־<code>logs/sweeps/stage2-gatefix/</code>, ואף סף לא זז אחרי הקריאה. <b>קוראים את הפיצולים לפי קבוצה:</b> עמודות <b>אקראי 70/30</b> בכחול מערבבות חלונות ומזינות את <bdi dir="ltr">G1/G2</bdi>. עמודות <b>סדר זמן</b> בטורקיז משתמשות ב־<bdi dir="ltr">387</bdi> הראשונים ואז ב־<bdi dir="ltr">166</bdi> האחרונים ומזינות את <bdi dir="ltr">G3</bdi>. השימור לא שווה לחלוקת מחוץ למדגם במדגם.</div>`;
 
 document.getElementById("kpis").innerHTML = [
-  ["שורות שנמדדו", M.configs, "49 הגדרות שקודמו"],
-  ["בלוקים שהורצו", M.blocks + " / 18", "כל 18 הבלוקים בשערים המתוקנים"],
-  ["אושרו ב־0%", M.approved0 + " / " + M.configs, "שערי Tier A המתוקנים"],
-  ["Net הטוב ביותר ב־0%", money(M.best), M.bestBlock.split("-").slice(0,2).join("-") + " " + M.bestId],
-  ["תוצאה", M.approved0 + " קודמו", "21 שורות כניסה Tier A ו־28 Tier B. קבוצה 1 נושאת את 5 האישורים"],
-  ["סיכום השלב", M.approved0 + " אושרו", "Tier A ב־0% וב־3% · קבוצה 1: 5 · קבוצה 2: 5"],
+  ["הגדרות שנמדדו", M.configs, M.blocks + " בלוקים · " + M.windows + " חלונות"],
+  ["עברו את השערים", M.approved0 + " / " + M.configs, "Tier A ב־0% וב־3% החזר · כולן Kelly"],
+  ["הועברו לשלב 3", ROWS.filter(function(r){ return r.group === "G1" || r.group === "G2"; }).length, "5 שעברו את השערים · 5 מובילי מדד בהחלטת בעלים"],
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
 
 // Run record

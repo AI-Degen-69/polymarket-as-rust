@@ -219,13 +219,9 @@ sb.className = "banner" + (M.status==="READ COMPLETE" ? "" : " warn");
 sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)} <b>נעול:</b> המאגר, הרשימה, הדגלים, השערים וכלל ההתקדמות לא משתנים אחרי הסיכום הראשון. בלוק שקרס או נקטע הוא הסיבה היחידה להרצה חוזרת, והיא מריצה את אותה פקודה בדיוק.</div>`;
 
 document.getElementById("kpis").innerHTML = [
-  ["שורות שנמדדו", M.scored + " / " + M.rows, "כל השורות מכסות 903 חלונות"],
-  ["בלוקים שהורצו", M.blocksRun + " / " + M.blocks, "שבעה סיכומי בלוק"],
-  ["אושרו ב־0%", M.approved0, "G1–G4 עברו, G5 דווח, G6 עבר"],
-  ["מתקדמים לשלב 4", (M.advance||{}).total ?? "—", "כל שורה שאושרה · ללא תקרת מספר"],
-  ["TAIL-REVIEW", (M.advance||{}).flagged ?? "—", "דיווח בלבד · בדיקת מנגנון בשלב 4"],
-  ["מסלול A", ((M.advance||{}).A ?? "—") + " מתקדמים", "אין מועמד קנרית"],
-  ["מוביל Net (דיווח)", M.best==null ? "—" : money(M.best), M.bestId || "אין שורה בשלב 3"],
+  ["הגדרות שנמדדו", M.rows, M.blocksRun + " / " + M.blocks + " בלוקים · " + M.windows + " חלונות"],
+  ["עברו את השערים", M.approved0 + " / " + M.rows, "G1–G4 עברו, G5 דווח, G6 עבר"],
+  ["מתקדמים לשלב 4", (M.advance||{}).total ?? "—", "TAIL-REVIEW " + ((M.advance||{}).flagged ?? "—") + " · ללא תקרת מספר"],
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
 
 const TRACK = {

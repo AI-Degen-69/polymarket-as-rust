@@ -312,7 +312,12 @@ for s in sweeps:
                              [[x["v"], x["m"], x["n"], round(x["d"], 5)] for x in a["curve"]]])
 
 out = {
+    # Stage level counts: the 49 promoted runs come from the Stage 2 roster
+    # (plan.md §3.1: 21 Tier A + 28 Tier B runs), 5 of them cleared the Stage 2
+    # gates, and the 350 windows are the union of the seven Stage 1 window sets.
     "meta": {"sweeps": len(sweeps), "configs": len(payload), "bar": MAT,
+             "windows": 350, "promoted": 49, "promotedA": 21, "promotedB": 28,
+             "stage2Approved": 5,
              "source": "stage1-directional-ledger.jsonl", "pkeys": pkeys, "pvals": val_list,
              "defaults": defaults, "sweep_ids": [s["id"] for s in sweeps],
              "has_romad": bool(dd_lookup),

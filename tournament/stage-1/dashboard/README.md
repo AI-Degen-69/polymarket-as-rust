@@ -15,7 +15,7 @@ py -3 tournament/stage-1/dashboard/drawdown.py
 py -3 tournament/stage-1/dashboard/build_data.py
 ```
 
-`drawdown.py` reads the `summary` event at the tail of every replay jsonl and prints `sweeps N | matched N | unmatched N`. It takes about four minutes, because it reads every replay file under the sweep root.
+`drawdown.py` reads the `summary` event at the tail of every replay jsonl and prints `sweeps N | matched N | unmatched N`. It takes about four minutes, because it reads every replay file under the sweep root. Without it, `build_data.py` still renders the page, but `MaxDD` and `ROMAD` stay empty.
 
 `build_data.py` takes seconds. It writes `data.json` and renders `stage-1-dashboard.html` from `template.html`.
 
@@ -41,6 +41,10 @@ Committing them would duplicate `stage-1-dashboard.html`, add roughly `217` KB o
 `stage-1-dashboard.html` keeps the result readable without a rebuild. A full rebuild needs the local sweep logs under `logs/sweeps/stage1/`, and those logs are not tracked. The committed page is therefore the durable reference.
 
 ## Page layout
+
+The three KPI cards read stage-level counts only: configurations measured, configurations that passed the stage (`49`, `21` Tier A + `28` Tier B), and the pass rate. Section `03` opens with a funnel card that explains why `175` rows above the Δ bar become `49` promoted configurations. Round counts and per-row statistics stay out of the KPI row.
+
+`MaxDD` and `ROMAD` need `drawdown.json`. When that cache is missing at build time, the page hides both columns and the second toggle mode in section `04` shows the sweep's median `Δ/w`. Section `04` lays four charts in two columns.
 
 The page uses the shared stage design and the shared seven-section order: gates, candidates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left, as in the Stage 2 and Stage 3 dashboards. The page reads one sweep layer at a time in section 04.
 
