@@ -61,6 +61,7 @@ p.note{color:var(--dim);margin:4px 0 14px;max-width:980px;font-size:13.5px}
 .kpi .k{font-size:11.5px;color:var(--dim);font-weight:600}
 .kpi .v{font-size:23px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .kpi .s{font-size:11.5px;color:var(--dim);margin-top:3px}
+.kpi-warn{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:12.5px;color:var(--amber);background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:8px;padding:7px 12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
 .card h3{margin:0 0 4px;font-size:13px;letter-spacing:.04em;color:var(--dim);font-weight:600}
 .card .big{font-size:30px;font-weight:700;margin-top:8px;letter-spacing:-.02em}
@@ -326,6 +327,7 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
   <div class="banner" id="statusBanner"></div>
 
   <div class="kpis" id="kpis"></div>
+  <p class="kpi-warn"><b>הכשל הנפוץ הוא שימור כרונולוגי.</b> <bdi dir="ltr">18</bdi> מתוך <bdi dir="ltr">49</bdi> נכשלו ב־<bdi dir="ltr">G3</bdi>.</p>
 
     <h2>שערים וספים <span class="tag">01</span></h2>
   <p class="note">אותם שישה שערים רצים על כל שורה, ב־0% וב־3% החזר. הסט המתוקן מגיע מ־<bdi dir="ltr">PR #219</bdi>, רשום מראש ב־<a href="../plan.md" style="color:var(--teal)">plan.md סעיף 3.3</a>, ואף סף לא זז אחרי הקריאה.</p>
@@ -340,9 +342,9 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
   </div>
 
   <h2>מועמדים והגדרות שנבחנו <span class="tag">02</span></h2>
-  <p class="note">כל 49 ההגדרות עם פרמטרי הכניסה שלהן. ערכי הפרמטרים נקראים מהתווית של כל שורה, והעדר ערך נופל ל־DEFAULTS.json. תא עם קו אלכסוני אינו חל או לא הוגדר.</p>
+  <p class="note">כל 49 השורות (47 הגדרות ייחודיות), עם פרמטרי הכניסה שלהן. ערכי הפרמטרים נקראים מהתווית של כל שורה, והעדר ערך נופל ל־DEFAULTS.json. תא עם קו אלכסוני אינו חל או לא הוגדר.</p>
   <div class="matrix-filters">
-    <input type="text" id="cmQ" placeholder="חיפוש: סבב, בלוק, הגדרה או פרמטר…">
+    <input type="text" id="cmQ" placeholder="חיפוש: בלוק, שורה או פרמטר…">
     <select id="cmBlock"></select>
     <label><input type="checkbox" id="cmChanged"> הצג רק פרמטרים שהשתנו</label>
     <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
@@ -508,7 +510,7 @@ const fmtTime = s => (s||"").replace("T"," ").replace("Z"," UTC");
 
 document.getElementById("metaline").innerHTML = [
   ["חלונות", M.windows], ["תאריכי UTC", M.dates], ["בלוקים", M.blocks],
-  ["הגדרות", M.configs], ["בלוקי Kelly", M.kellyBlocks], ["בלוקים לא Kelly", M.nonKellyBlocks]
+  ["מצב", "הקריאה הושלמה"]
 ].map(([k,v]) => `<span class="chip">${k} <b>${v}</b></span>`).join("");
 document.getElementById("built").textContent = fmtTime(M.built);
 document.getElementById("sha").textContent = M.sha;
@@ -517,9 +519,9 @@ document.getElementById("statusBanner").innerHTML =
   `<div><b>הקריאה הושלמה.</b> חמש הגדרות מחזיקות את שערי Tier A המתוקנים ב־<bdi dir="ltr">0%</bdi> וב־<bdi dir="ltr">3%</bdi> החזר. כל <bdi dir="ltr">18</bdi> הבלוקים מגיעים מהרצת התיקון ב־<code>logs/sweeps/stage2-gatefix/</code>, ואף סף לא זז אחרי הקריאה. <b>קוראים את הפיצולים לפי קבוצה:</b> עמודות <b>אקראי 70/30</b> בכחול מערבבות חלונות ומזינות את <bdi dir="ltr">G1/G2</bdi>. עמודות <b>סדר זמן</b> בטורקיז משתמשות ב־<bdi dir="ltr">387</bdi> הראשונים ואז ב־<bdi dir="ltr">166</bdi> האחרונים ומזינות את <bdi dir="ltr">G3</bdi>. השימור לא שווה לחלוקת מחוץ למדגם במדגם.</div>`;
 
 document.getElementById("kpis").innerHTML = [
-  ["הגדרות שנמדדו", M.configs, M.blocks + " בלוקים · " + M.windows + " חלונות"],
-  ["עברו את השערים", M.approved0 + " / " + M.configs, "Tier A ב־0% וב־3% החזר · כולן Kelly"],
-  ["הועברו לשלב 3", ROWS.filter(function(r){ return r.group === "G1" || r.group === "G2"; }).length, "5 שעברו את השערים · 5 מובילי מדד בהחלטת בעלים"],
+  ["שורות שנמדדו", M.configs, `${M.blocks} בלוקים · <bdi dir="ltr">47</bdi> הגדרות ייחודיות (רשום בלדג'ר)`],
+  ["עברו שערי שלב", `<bdi dir="ltr">${M.approved0}</bdi> מתוך <bdi dir="ltr">${M.configs}</bdi>`, "שערי Tier A ב־0% וב־3% החזר · כולן Kelly"],
+  ["התקדמו", M.groups ? `<bdi dir="ltr">${M.groups.G1 + M.groups.G2}</bdi> מתוך <bdi dir="ltr">${M.configs}</bdi>` : "—", M.groups ? `${M.groups.G1} עברו שערים · ${M.groups.G2} נבחרו ידנית למעבר` : "לא נרשם בריצה"],
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
 
 // Run record
@@ -530,9 +532,9 @@ const recRows = [
   ["הגדרות שנמדדו", M.configs],
   ["בלוקי Kelly", M.kellyBlocks],
   ["בלוקים לא Kelly", M.nonKellyBlocks],
-  ["אושרו ב־0% החזר", M.approved0 + " מתוך " + M.configs],
-  ["אושרו ב־3% החזר", M.approved3 + " מתוך " + M.configs],
-  ["רווח חיובי מחוץ למדגם", M.oosPositive + " מתוך " + M.configs],
+  ["אושרו ב־0% החזר", `<bdi dir="ltr">${M.approved0}</bdi> מתוך <bdi dir="ltr">${M.configs}</bdi>`],
+  ["אושרו ב־3% החזר", `<bdi dir="ltr">${M.approved3}</bdi> מתוך <bdi dir="ltr">${M.configs}</bdi>`],
+  ["רווח חיובי מחוץ למדגם", `<bdi dir="ltr">${M.oosPositive}</bdi> מתוך <bdi dir="ltr">${M.configs}</bdi>`],
   ["תיקיית הריצה", "logs/sweeps/stage2-gatefix/"],
   ["חתימת המקור", M.sha],
   ["נבנה", fmtTime(M.built)],
