@@ -113,7 +113,7 @@ def main():
     if not rows:
         sys.exit(f"no summaries under {base}")
     rows.sort(key=lambda r: (r["net0"] is None, -(r["net0"] or 0)))
-    print("| Block | Config | Track | Grp | Net 0% | Net 3% | Retain C/R | MaxDD | Drag/Tail | Nbr | Verdict |")
+    print("| Block | Config | Track | Grp | Net 0% | Net 3% | G3 C/R | MaxDD | Drag/Tail | Nbr | Verdict |")
     print("| :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- | ---: | :--- |")
     for r in rows:
         g = r["gate"] or {}
