@@ -586,6 +586,10 @@ try {
     }
     $argsOff = @(Build-SweepCliArgs -Spec $baseSpec -CapturePath "in.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -QueueDecay "conservative" -MaxCombinedBidMicro 980000)
     Assert-True (-not ($argsOff -contains "--exp-entry-toxic-spread-micro") -and -not ($argsOff -contains "--exp-leg2-profit-cross-min-edge-micro")) "off behaviors emit no --exp-* flags"
+    Assert-True (-not ($argsOff -contains "--latency-ms")) "default latency adds no --latency-ms flag"
+
+    $latencyArgs = @(Build-SweepCliArgs -Spec $baseSpec -CapturePath "in.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -QueueDecay "conservative" -MaxCombinedBidMicro 980000 -LatencyMs 100)
+    Assert-True (($latencyArgs -contains "--latency-ms") -and ($latencyArgs -contains "100")) "-LatencyMs 100 emits --latency-ms 100"
 
     $activeSpec = $baseSpec.PSObject.Copy()
     $activeSpec.ToxicSpr = "30000"
@@ -654,6 +658,8 @@ try {
     Update-SurvivalVerdicts -Sorted $kellyRows -DeferOrderGates $true -DeferredVerdict "SCREENING"
     Assert-True ($kellyRows[0].NbrNum -eq 100.0 -and $kellyRows[0].Verdict -eq "SCREENING") "Update-SurvivalVerdicts recognizes Kelly Bankroll/KellyFrac neighbors with deferred gates"
     Assert-True ($scriptText -match 'kelly_hard_cap.*-ne' -and $scriptText -match 'kelly_slice_alpha') "-ResumeDir validates Kelly hard cap and slice alpha against manifest"
+    Assert-True ($scriptText -match 'latency_ms\s*=\s*\[int\]\$latencyMsVal') "sweep manifest records the wire latency"
+    Assert-True ($scriptText -match 'priorManifest\.latency_ms -ne') "-ResumeDir validates wire latency against manifest"
     # --- Syntax check of sweep-params.ps1 --------------------------------
     $parseErrs = $null
     $parseTokens = $null
