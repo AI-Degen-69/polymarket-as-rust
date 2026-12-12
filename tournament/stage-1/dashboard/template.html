@@ -312,9 +312,10 @@ if (window.self !== window.top) {
 (function funnel(){
   const total = CFG.length, mat = CFG.filter(c=>c.b==='material').length, prom = D.meta.promoted;
   const pct = n => (100*n/total).toFixed(1)+'%';
-  document.getElementById('fnRows').textContent = int(total);
-  document.getElementById('fnMat').textContent = int(mat);
-  document.getElementById('fnProm').textContent = int(prom);
+  const plain = n => n.toLocaleString('en-US');
+  document.getElementById('fnRows').textContent = plain(total);
+  document.getElementById('fnMat').textContent = plain(mat);
+  document.getElementById('fnProm').textContent = plain(prom);
   const row = (lbl, n, style) =>
     `<div class="bar"><span class="lbl">${lbl}</span><span class="track"><span class="fill" style="${style}"></span></span><span class="num">${int(n)}</span></div>`;
   document.getElementById('funnel').innerHTML =
