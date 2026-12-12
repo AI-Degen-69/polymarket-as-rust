@@ -1,6 +1,8 @@
 # Stage 3 dashboard
 
-Static page for the full chronological confirmation. It shows the locked plan, the 10 named configurations, all 26 rows with their track, the gates, the Stage 4 advancement rule, the tail flags and the pinned pool. The tail bound is report-only since the `2026-12-11` amendment (PR 243): a row is never dropped for one bad window, and no finalist is named at this stage.
+Static page for the full chronological confirmation. It shows the locked plan, the `15` approved configurations, all `26` rows with their track, the gates, the Stage 4 advancement rule, the tail flags and the pinned pool.
+
+Section `03` lists the `15` rows that moved to Stage 4, one row per configuration, with the reason in the last column. Columns follow the shared order: identity, performance, stage gates, then the tail flag, the verdict and the reason. The frozen `DEFAULTS` row is the `S2-01a` control row. The tail bound is report-only since the `2026-12-11` amendment (PR 243): a row is never dropped for one bad window, and no finalist is named at this stage.
 
 Status at first build: not run. `0` of `7` blocks. `26` rows in `4` tracks: `2` Track A, `17` Track B, `3` Track A reserve, `4` diagnostic.
 

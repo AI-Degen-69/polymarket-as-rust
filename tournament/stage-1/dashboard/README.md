@@ -42,7 +42,9 @@ Committing them would duplicate `stage-1-dashboard.html`, add roughly `217` KB o
 
 ## Page layout
 
-The three KPI cards read stage-level counts only: configurations measured, configurations that passed the stage (`49`, `21` Tier A + `28` Tier B), and the pass rate. Section `03` lists the five best configurations and the full row table. Round counts and per-row statistics stay out of the KPI row. The `175` above-bar rows are a per-row count against `49` promoted runs, so the two numbers do not compare. The `bucket` filter in the table shows the material rows.
+The three KPI cards read stage-level counts only: configurations measured, configurations that passed the stage, and the pass rate. `80` of the `425` rows pass the stage filter, across `22` of `43` sweeps, so the pass rate is `18.8%`. Those sweeps supplied the `49` runs that went to Stage 2 (`21` Tier A + `28` Tier B), and the second card prints that count. Round counts and per-row statistics stay out of the KPI row.
+
+Section `03` lists every configuration that passed, one row per configuration, with the reason in the last column. The section heading prints the same count as the KPI card. The frozen `DEFAULTS` row holds the median of the `22` sweep baselines, because each sweep measures against its own baseline. The `bucket` filter in the full table shows the material rows.
 
 `MaxDD` and `ROMAD` need `drawdown.json`. When that cache is missing at build time, the page hides both columns and the second toggle mode in section `04` shows the sweep's median `Δ/w`. Section `04` lays four charts in two columns.
 

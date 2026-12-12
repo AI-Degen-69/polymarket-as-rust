@@ -44,6 +44,8 @@ It writes `data.json` and renders `stage-2-dashboard.html` from `template.html`.
 
 ## Advancement groups
 
+Section `03` lists the `10` rows that moved to Stage 3, one row per configuration, with the reason in the last column. Columns follow the shared order: identity, performance, stage gates, then the verdict and the reason. The frozen `DEFAULTS` row is the `S2-01a` control row.
+
 The page labels `10` rows for Stage 3. A green `G1` badge marks the `5` configurations that cleared the amended Tier A gates. A blue `G2` badge marks the `5` owner-directed metric leaders (Net 0%, Net 3%, ROI, Retention, Retain R, Tail gate). Use the **All groups** filter to show one set. The roster and values live in [../plan.md](../plan.md) §3.4. The badges come from the `GROUP1` and `GROUP2` tables in `build_dashboard.py`.
 
 ## Reading the page

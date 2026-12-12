@@ -55,13 +55,26 @@ Every stage dashboard uses the same seven sections, in the same order, with the 
 | Header | Title and status | Stage number, title, one-line scope, fact chips, status banner, three KPI cards |
 | `01` | Gates and thresholds | Stage-only rules, rendered with KaTeX formulas and a short reading |
 | `02` | Candidates and tested settings | Full candidate parameter matrix, with a frozen `DEFAULTS` row |
-| `03` | Results | Named rows first, then the full row table with filters |
+| `03` | Results | The promoted rows first, then the full row table with filters |
 | `04` | Stage analysis | Charts and track cards that belong to this stage only |
 | `05` | Method and selection rule | How the stage selects, promotes or ranks |
 | `06` | Inputs and run record | Pool, hashes, plan hash, binary, checklist |
 | `07` | Read this with care | Limits and open risks |
 
 The three KPI cards keep one meaning per slot: configurations measured, configurations that passed the stage, and the pass rate. A stage level number never mixes with a per-row metric. Interpretation, best values and round counts belong in the sections below, not in the KPI row.
+
+### Results table
+
+All three dashboards use one results table design in section `03`. Each row is one configuration that passed the stage. The row count equals the count in the KPI card and in the section heading.
+
+The columns keep one order in every dashboard, grouped by meaning:
+
+1. Identity: the stage unit (`סבב`, `בלוק`, `קבוצה`), the configuration id, and the parameters that differ from `DEFAULTS`. The first two columns stay in place at the side.
+2. Performance: `Net`, `ROI`, `Win`, `MaxDD`, `ROMAD`, `Drag / Tail`.
+3. Stage gates: the columns that belong to that stage only, such as `Δ/w`, retention, `Nbr` or the worst window.
+4. Decision: the verdict, then the reason in the last column.
+
+The header row, the two identity columns and the `DEFAULTS` row stay fixed while the table scrolls. The `DEFAULTS` row prints the baseline measurements, so a reader can compare each row against it. The class is `.res-wrap` in [`dashboard.css`](dashboard.css).
 
 All three stage pages share one style file: [`dashboard.css`](dashboard.css). Each build script reads that file and inlines it into the page through the `__SHARED_CSS__` placeholder, so the committed `tournament-hub.html` stays self-contained and the pages cannot drift apart. Edit only `dashboard.css` for style.
 
