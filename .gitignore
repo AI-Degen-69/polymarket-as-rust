@@ -17,3 +17,4 @@ tournament/stage-2/dashboard/data.json
 # Local git worktrees (agents and parallel checkouts)
 .worktrees/
 tournament/stage-3/dashboard/data.json
+tournament/stage-4/dashboard/data.json

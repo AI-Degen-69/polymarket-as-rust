@@ -6,7 +6,7 @@ Static page for the mechanism ablation. It shows the locked plan, the nine block
 - **Style:** [`../../dashboard.css`](../../dashboard.css), inlined by the build script.
 - **Output:** `stage-4-dashboard.html` is the committed record. `data.json` is derived and git-ignored.
 - **Archive:** `record.json` keeps the measured values, so the page rebuilds when the run logs are absent.
-- **Paired interval:** `paired.json` holds the 95% interval for every Net-vs-parent figure. [`scripts/stage4-paired.py`](../../../scripts/stage4-paired.py) writes it from the window logs.
+- **Paired interval:** `paired.json` holds the 95% interval for every Net-vs-parent figure. It is a measured record, not a value typed by hand. The Stage 4 run tooling writes it with `scripts/stage4-paired.py`, which is not in this tree.
 
 ## Rebuild
 
@@ -23,13 +23,6 @@ py -3 tournament/stage-4/dashboard/build_dashboard.py `
   --bin C:/path/to/target/release/poly-as.exe
 ```
 
-The build stops when `paired.json` is older than the run logs. It prints both times and the newer log. Use `--refresh-paired` to rebuild the file first, or run the paired script with the same paths:
-
-```powershell
-py -3 scripts/stage4-paired.py `
-  --dir C:/path/to/logs/sweeps/stage-4 `
-  --parent-dir C:/path/to/logs/sweeps/stage-3 `
-  --json tournament/stage-4/dashboard/paired.json
-```
+The build stops when `paired.json` is older than the run logs. It prints both times and the newer log. Add `--refresh-paired` only in a checkout that has `scripts/stage4-paired.py`. Without that script, rebuild `paired.json` there and copy the file into this folder.
 
 The page states `PARTIAL` until all nine blocks have a `summary.txt`. A measured row needs an `APPROVED` verdict, a positive Net, and `>= 50%` of the parent Net to read eligible.
