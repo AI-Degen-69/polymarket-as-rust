@@ -4,6 +4,7 @@ Usage:
     py -3 scripts/stage3-tailcheck.py
     py -3 scripts/stage3-tailcheck.py --dir logs/sweeps/stage2-gatefix
     py -3 scripts/stage3-tailcheck.py --blocks S2-01a-anchor-and-kelly-prob
+    py -3 scripts/stage3-tailcheck.py --stage 4
 
 For every configuration in every block it:
   1. reads the `window_end` rows of the run logs,
@@ -158,14 +159,23 @@ def main():
     ap.add_argument("--dir", default=str(ROOT / "logs/sweeps/stage-3"))
     ap.add_argument("--blocks", nargs="*", default=None)
     ap.add_argument("--maxpair", default="980000", help="default max pair bid in micro")
+    ap.add_argument("--stage", type=int, default=3, choices=(3, 4),
+                    help="3 reads the stage-3 blocks, 4 reads the stage-4 blocks")
     a = ap.parse_args()
     base = pathlib.Path(a.dir)
     if not base.exists():
         sys.exit(f"no run directory at {base}")
 
+    blocks = s3.BLOCKS
+    if a.stage == 4:
+        spec4 = importlib.util.spec_from_file_location("s4report", ROOT / "scripts/stage4-report.py")
+        s4 = importlib.util.module_from_spec(spec4)
+        spec4.loader.exec_module(s4)
+        blocks = s4.BLOCKS
+
     bad_rows, lines = [], []
     tot_rows = tot_ok = 0
-    for block, cls in s3.BLOCKS:
+    for block, cls in blocks:
         if a.blocks and block not in a.blocks:
             continue
         summ = base / block / "summary.txt"
