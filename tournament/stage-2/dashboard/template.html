@@ -65,11 +65,26 @@
   <div class="verdict-strip" id="verdictStrip"></div>
 
   <div class="card" style="margin-top:14px">
-    <h3>הרשימה בשם — עשר השורות שקודמו</h3>
-    <p class="chart-cap">חמש שורות של קבוצה <bdi dir="ltr">1</bdi> (שערי Tier A) וחמש מובילות מדד של קבוצה <bdi dir="ltr">2</bdi>. קבוצה <bdi dir="ltr">2</bdi> היא סט נפרד, ולכן היא לא מחליפה אישור של קבוצה <bdi dir="ltr">1</bdi>.</p>
-    <div class="tblwrap" style="max-height:none;margin-top:10px">
+    <h3>הגדרות שקודמו לשלב 3 — <bdi dir="ltr" id="promCount2">10</bdi> מתוך <bdi dir="ltr" id="promTotal2">49</bdi></h3>
+    <p class="chart-cap">שורה אחת לכל הגדרה שקודמה. חמש עברו את שערי Tier A (<span class="pill g1">G1</span>) וחמש הן מובילי מדד (<span class="pill g2">G2</span>) — סט נפרד שאינו מחליף אישור. הסיבה בעמודה האחרונה. תג כחול הוא פרמטר ששונה מ־<bdi dir="ltr">DEFAULTS</bdi>, כמו בסעיף <bdi dir="ltr">02</bdi>.</p>
+    <p class="chart-cap">סדר העמודות: זהות, ביצועים, שערי השלב, והחלטה. כותרת הטבלה, שתי העמודות הראשונות ושורת <bdi dir="ltr">DEFAULTS</bdi> נשארות במקומן בגלילה.</p>
+    <div class="res-wrap" style="margin-top:10px">
       <table id="rosterTbl2">
-        <thead><tr><th>קבוצה</th><th>בלוק</th><th>הגדרה</th><th>מדד</th><th class="num">Net 0%</th><th class="num">Net 3%</th><th class="num">MaxDD</th><th>פסק דין</th></tr></thead>
+        <thead><tr>
+          <th>קבוצה</th>
+          <th>בלוק · הגדרה</th>
+          <th>פרמטרים שהשתנו</th>
+          <th class="num">Net 0%</th>
+          <th class="num">Net 3%</th>
+          <th class="num">ROI</th>
+          <th class="num">Win</th>
+          <th class="num">MaxDD</th>
+          <th class="num">שימור G3</th>
+          <th class="num">Nbr</th>
+          <th class="num">Drag / Tail</th>
+          <th>פסק דין</th>
+          <th class="why">סיבת הקידום</th>
+        </tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -442,26 +457,6 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
   }).join("");
 })();
 
-(function roster(){
-  var body = document.querySelector("#rosterTbl2 tbody");
-  if(!body) return;
-  var list = ROWS.filter(function(r){ return r.group; }).slice().sort(function(a,b){
-    if(a.group !== b.group) return a.group < b.group ? -1 : 1;
-    return (b.net0||0) - (a.net0||0);
-  });
-  body.innerHTML = list.map(function(r){
-    var g = r.gate || {}, v = vdOf(r);
-    return '<tr>' +
-      '<td><span class="pill ' + (r.group === "G1" ? "g1" : "g2") + '">' + r.group + '</span></td>' +
-      '<td><span class="src">' + r.block.replace(/^S2-/,"") + '</span><div class="blockname">' + esc(r.blockName) + '</div></td>' +
-      '<td><span class="src">' + r.id + '</span></td>' +
-      '<td>' + esc(r.metric || "—") + '</td>' +
-      '<td class="num ' + cls(r.net0) + '">' + money(r.net0) + '</td>' +
-      '<td class="num ' + cls(r.net3) + '">' + money(r.net3) + '</td>' +
-      '<td class="num"><span class="' + (g.maxdd > 25 ? "c-bad" : "c-good") + '">' + pp(g.maxdd) + '</span></td>' +
-      '<td><span class="pill ' + (v === "APPROVED" ? "pass" : "fail") + '">' + v + '</span></td></tr>';
-  }).join("");
-})();
 
 (function filters(){
   var box = document.getElementById("resFilters2");
@@ -635,6 +630,64 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
       bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>IS: " + g.is.toFixed(2) + "<br>OOS: " + g.oos.toFixed(2) + "<br>" + stTxt(r));
     });
   })();
+})();
+/* ---------- promoted table: one row per configuration that moved to Stage 3 ---------- */
+(function roster2(){
+  const body = document.querySelector("#rosterTbl2 tbody");
+  if(!body) return;
+  const list = ROWS.filter(r => r.group).slice().sort((a, b) =>
+    a.group !== b.group ? (a.group < b.group ? -1 : 1) : (b.net0 || 0) - (a.net0 || 0));
+  const params = r => {
+    const p = parseCandLabel(r.label || "");
+    Object.assign(p, CAND_BLOCK_OVR[r.block.split("-").slice(0, 2).join("-")] || {});
+    return p;
+  };
+  const isDefaultRow = r => {
+    if(CAND_BLOCK_OVR[r.block.split("-").slice(0, 2).join("-")]) return false;
+    const p = params(r);
+    return Object.keys(p).every(k => String(p[k]) === String(CAND_DEFAULTS[k]));
+  };
+  const chips = r => {
+    const p = params(r);
+    const mod = Object.keys(p).filter(k => String(p[k]) !== String(CAND_DEFAULTS[k]));
+    if(!mod.length) return '<span class="val-default">—</span>';
+    return mod.map(k => '<span class="val-mod" title="' + esc(k) + '">' + esc(k) + ' ' + esc(p[k]) + '</span>').join(" ");
+  };
+  const why = r => r.group === "G2"
+    ? "מוביל מדד: " + esc(r.metric || "")
+    : "עבר G1–G4 ו־G6 בשני שערי החזר";
+  const cells = (g, net0, net3, roi, win) =>
+    '<td class="num ' + cls(net0) + '">' + money(net0) + '</td>' +
+    '<td class="num ' + cls(net3) + '">' + money(net3) + '</td>' +
+    '<td class="num">' + (roi == null ? "—" : roi.toFixed(2) + "%") + '</td>' +
+    '<td class="num">' + pp(win) + '</td>' +
+    '<td class="num"><span class="' + (g.maxdd > 25 ? "c-bad" : "c-good") + '">' + pp(g.maxdd) + '</span></td>' +
+    '<td class="num"><span class="' + retClass(g.retention) + '">' + pp(g.retention) + '</span></td>' +
+    '<td class="num ' + nbrClass(g.neighbors) + '">' + (g.neighbors || "—") + '</td>' +
+    '<td class="num dt-cell">' + dragTailHTML(g.drag_tail) + '</td>';
+  const dflt = ROWS.find(isDefaultRow);
+  let dh = "";
+  if(dflt && dflt.gate){
+    dh = '<tr class="defaults-row">' +
+      '<td><span class="pill n">DEFAULTS</span></td>' +
+      '<td><span class="src">' + esc(dflt.block.split("-").slice(0,2).join("-")) + ' ' + esc(dflt.id) + '</span><div class="blockname">שורת הבסיס</div></td>' +
+      '<td><span class="val-default">ללא שינוי פרמטרים</span></td>' +
+      cells(dflt.gate, dflt.net0, dflt.net3, dflt.roi, dflt.win) +
+      '<td><span class="pill ' + (dflt.gate.verdict === "APPROVED" ? "pass" : "fail") + '">' + esc(dflt.gate.verdict || "n/a") + '</span></td>' +
+      '<td class="why">שורת הבסיס של השלב. כל שורה מושווית אליה.</td></tr>';
+  }
+  body.innerHTML = dh + list.map(r => {
+    const g = r.gate || {}, v = vdOf(r);
+    return '<tr>' +
+      '<td><span class="pill ' + (r.group === "G1" ? "g1" : "g2") + '">' + r.group + '</span></td>' +
+      '<td><span class="src">' + esc(r.block.split("-").slice(0,2).join("-")) + ' ' + esc(r.id) + '</span><div class="blockname">' + esc(r.blockName) + '</div></td>' +
+      '<td>' + chips(r) + '</td>' +
+      cells(g, r.net0, r.net3, r.roi, r.win) +
+      '<td><span class="pill ' + (v === "APPROVED" ? "pass" : "fail") + '">' + esc(v) + '</span></td>' +
+      '<td class="why">' + why(r) + '</td></tr>';
+  }).join("");
+  document.getElementById("promCount2").textContent = String(list.length);
+  document.getElementById("promTotal2").textContent = String(M.configs);
 })();
 </script>
 </body>

@@ -78,11 +78,25 @@
   </div>
 <h2>תוצאות <span class="tag">03</span></h2>
   <div class="card">
-    <h3>חמישה מנצחים — הדלתה הגבוהה ביותר בלי הגדלת זנב</h3>
-    <p class="small" style="margin:0">מסננת: <bdi dir="ltr">Delta/w ≥ +$0.03</bdi>, <bdi dir="ltr">Tail ≤ Tail בסיס + 5pp</bdi>, סבב אחד לכל שורה. המספר הראשון הוא הזנב של הבסיס, השני הוא הזנב של ההגדרה. ה־<bdi dir="ltr">pp</bdi> הוא שינוי הזנב: ירוק פירושו זנב קטן יותר.</p>
-    <div style="margin-top:10px;border:0">
-      <table id="winners">
-        <thead><tr><th>סבב</th><th>הגדרה</th><th>Net0</th><th>Net0 לחלון</th><th>Δ לחלון</th><th>ROI</th><th>MaxDD</th><th>ROMAD</th><th>Drag / Tail</th><th>זנב מול הבסיס</th></tr></thead>
+    <h3>הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount">80</bdi> מתוך <bdi dir="ltr" id="promTotal">425</bdi></h3>
+    <p class="small" style="margin:0">שורה אחת לכל הגדרה שעברה את המסננת: <bdi dir="ltr">Δ/w ≥ +$0.03</bdi> והזנב לא עלה ביותר מ־<bdi dir="ltr">5pp</bdi> על הבסיס של אותו סבב. <bdi dir="ltr">22</bdi> סבבים סיפקו אותן, ומהם נשלחו <bdi dir="ltr">49</bdi> ריצות לשלב 2 (<bdi dir="ltr">21</bdi> Tier A, <bdi dir="ltr">28</bdi> Tier B). העמודה האחרונה אומרת למה השורה עברה. תג כחול הוא פרמטר ששונה מ־<bdi dir="ltr">DEFAULTS</bdi>, כמו בסעיף <bdi dir="ltr">02</bdi>.</p>
+    <p class="small" style="margin:6px 0 0">סדר העמודות: זהות, ביצועים, מדידות של השלב, והחלטה. כותרת הטבלה, שתי העמודות הראשונות ושורת הבסיס נשארות במקומן בגלילה.</p>
+    <div class="res-wrap" style="margin-top:10px">
+      <table id="promoted">
+        <thead><tr>
+          <th>סבב</th>
+          <th>הגדרה</th>
+          <th>פרמטרים שהשתנו</th>
+          <th class="num">Net0</th>
+          <th class="num">Net0 לחלון</th>
+          <th class="num">ROI</th>
+          <th class="num">MaxDD</th>
+          <th class="num">ROMAD</th>
+          <th class="num">Drag / Tail</th>
+          <th class="num">Δ לחלון</th>
+          <th class="num">זנב מול הבסיס</th>
+          <th class="why">סיבת המעבר</th>
+        </tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -287,13 +301,18 @@ if (window.self !== window.top) {
 }
 
 
+/* ---------- promoted configurations: the rows that cleared the stage ---------- */
+const PROM_ROWS = CFG.filter(c => c.tail <= SW[c.si].base.tail + 5 && c.d >= BAR)
+                     .sort((a, b) => b.d - a.d || b.net0 - a.net0);
+const PROM_SWEEPS = new Set(PROM_ROWS.map(c => c.si)).size;
+
 /* ---------- KPIs ---------- */
 (function kpis(){
-  const total = CFG.length, PROM = D.meta.promoted;
+  const total = CFG.length, passed = PROM_ROWS.length;
   const k = [
     ['הגדרות שנמדדו', int(total), `${int(SW.length)} סבבים · ${int(D.meta.windows)} חלונות`],
-    ['הגדרות שעברו את השלב', int(PROM), `${int(D.meta.promotedA)} Tier A · ${int(D.meta.promotedB)} Tier B`],
-    ['שיעור מעבר', (100*PROM/total).toFixed(1)+'%', 'מתוך ההגדרות שנמדדו']
+    ['הגדרות שעברו את השלב', int(passed), `${int(PROM_SWEEPS)} מתוך ${int(SW.length)} סבבים · ${int(D.meta.promoted)} ריצות לשלב 2`],
+    ['שיעור מעבר', (100*passed/total).toFixed(1)+'%', 'מתוך ההגדרות שנמדדו']
   ];
   document.getElementById('kpis').innerHTML = k.map(([a,b,c])=>
     `<div class="kpi"><div class="k">${a}</div><div class="v">${b}</div><div class="s">${c}</div></div>`).join('');
@@ -301,7 +320,7 @@ if (window.self !== window.top) {
 
 
 /* ---------- hide empty ROMAD columns ---------- */
-const ROMAD_COLS = {'#winners':[7,8], '#tbl':[9,10]};
+const ROMAD_COLS = {'#promoted':[7,8], '#tbl':[9,10]};
 function hideRomadCols(){
   if(D.meta.has_romad) return;
   Object.entries(ROMAD_COLS).forEach(([sel,cols])=>{
@@ -315,35 +334,6 @@ function hideRomadCols(){
   });
 }
 
-/* ---------- winners ---------- */
-(function winners(){
-  const seen = new Set(), rows = [];
-  CFG.filter(c => c.tail <= SW[c.si].base.tail + 5 && c.d >= BAR)
-     .sort((a,b)=>b.d-a.d)
-     .forEach(c => { if(!seen.has(c.si)){seen.add(c.si); rows.push(c);} });
-  const top = rows.slice(0,5);
-  document.querySelector('#winners tbody').innerHTML = top.map(c=>{
-    const s = SW[c.si], drop = s.base.tail - c.tail;
-    return `<tr data-cfg="${c.si}|${c.id}">
-      <td class="mono">${shortSweep(c.si)}${s.W!==300?` <span class="small">${s.W}w</span>`:''}</td>
-      <td class="mono"><button type="button" class="rowbtn" data-si="${c.si}" data-id="${c.id}">${c.id}</button></td>
-      <td class="mono">${usd(c.net0)}</td>
-      <td class="mono">${money(c.w)}</td>
-      <td class="mono" style="color:var(--green);font-weight:600">${money(c.d)}</td>
-      <td class="mono">${pct(c.roi,2)}</td>
-      <td class="mono">${usd(c.dd)}</td>
-      <td class="mono">${romadCell(c)}</td>
-      <td class="mono">${dragTxt(c)}</td>
-      <td class="mono">${bdi(`${s.base.tail}% → ${c.tail}%`)} <span style="color:${drop>0.05?'var(--green)':drop<-0.05?'var(--red)':'var(--muted)'}">${bdi(drop===0?'0pp':`${drop>0?'−':'+'}${Math.abs(drop).toFixed(1)}pp`)}</span></td>
-    </tr>`;
-  }).join('');
-  document.querySelectorAll('#winners tbody .rowbtn').forEach(btn=>btn.onclick=()=>openCfg(+btn.dataset.si,btn.dataset.id,btn));
-  hideRomadCols();
-  document.querySelectorAll('#winners tbody tr').forEach(tr=>tr.onclick=e=>{
-    if(e.target.closest('button')) return;
-    const [si,id]=tr.dataset.cfg.split('|'); openCfg(+si,id,tr.querySelector('.rowbtn'));
-  });
-})();
 function shortSweep(i){
   const n = IDS[i].split('-').slice(0,2).join('-');
   return n;
@@ -1057,6 +1047,68 @@ const CAND_STICKY = ["סבב", "הגדרה"];
   render();
 })();
 
+/* ---------- promoted table (one row per configuration) ---------- */
+(function promoted(){
+  const body = document.querySelector('#promoted tbody');
+  if(!body) return;
+  const DEF = D.meta.defaults || {};
+  const chips = p => {
+    const mod = Object.keys(p).filter(k => String(p[k]) !== String(DEF[k]));
+    if(!mod.length) return '<span class="val-default">—</span>';
+    return mod.map(k => `<span class="val-mod" title="${k}">${k} ${p[k]}</span>`).join(' ');
+  };
+  const why = c => {
+    const drop = SW[c.si].base.tail - c.tail;
+    const t = Math.abs(drop) < 0.05 ? 'הזנב לא עלה'
+            : drop > 0 ? `הזנב ${Math.abs(drop).toFixed(1)}pp מתחת לבסיס`
+                       : `הזנב ${Math.abs(drop).toFixed(1)}pp מעל הבסיס, בתוך 5pp`;
+    return `מעל הרף: ${bdi('+$' + c.d.toFixed(4) + '/w')} · ${t}`;
+  };
+  const bases = [...new Set(PROM_ROWS.map(c => c.si))].map(i => SW[i].base);
+  const med = arr => { const s = arr.slice().sort((x, y) => x - y); return s[Math.floor((s.length - 1) / 2)]; };
+  const head = `<tr class="defaults-row">
+      <td class="mono">DEFAULTS</td>
+      <td><span class="val-default">בסיס חציוני</span></td>
+      <td><span class="val-default">${bases.length} סבבים, בלי שינוי פרמטרים</span></td>
+      <td class="num">—</td>
+      <td class="num mono">${money(med(bases.map(b => b.w)))}</td>
+      <td class="num mono">${pct(med(bases.map(b => b.roi)), 2)}</td>
+      <td class="num">—</td>
+      <td class="num">—</td>
+      <td class="num mono">${bdi(med(bases.map(b => b.drag)) + '% / ' + med(bases.map(b => b.tail)) + '%')}</td>
+      <td class="num mono">${bdi('+$' + BAR.toFixed(2) + '/w')}</td>
+      <td class="num mono">${bdi('0.0pp')}</td>
+      <td class="why">שורת הבסיס. הדלתא של כל שורה נמדדת מול הבסיס של הסבב שלה.</td>
+    </tr>`;
+  const rows = PROM_ROWS.map((c, n) => {
+    const s = SW[c.si], drop = s.base.tail - c.tail;
+    const dropTxt = drop === 0 ? '0pp' : `${drop > 0 ? '−' : '+'}${Math.abs(drop).toFixed(1)}pp`;
+    return `<tr data-cfg="${c.si}|${c.id}">
+      <td class="mono">${shortSweep(c.si)}${s.W !== 300 ? ` <span class="small">${s.W}w</span>` : ''}</td>
+      <td class="mono"><button type="button" class="rowbtn" data-si="${c.si}" data-id="${c.id}">${c.id}</button></td>
+      <td>${chips(c.p)}</td>
+      <td class="num mono">${usd(c.net0)}</td>
+      <td class="num mono">${money(c.w)}</td>
+      <td class="num mono">${pct(c.roi, 2)}</td>
+      <td class="num mono">${usd(c.dd)}</td>
+      <td class="num mono">${romadCell(c)}</td>
+      <td class="num mono">${dragTxt(c)}</td>
+      <td class="num mono" style="color:var(--green);font-weight:600">${money(c.d)}</td>
+      <td class="num mono">${bdi(`${s.base.tail}% → ${c.tail}%`)} <span style="color:${drop > 0.05 ? 'var(--green)' : drop < -0.05 ? 'var(--red)' : 'var(--muted)'}">${bdi(dropTxt)}</span></td>
+      <td class="why">${why(c)}</td>
+    </tr>`;
+  });
+  body.innerHTML = head + rows.join('');
+  document.getElementById('promCount').textContent = PROM_ROWS.length.toLocaleString('en-US');
+  document.getElementById('promTotal').textContent = CFG.length.toLocaleString('en-US');
+  document.querySelectorAll('#promoted tbody .rowbtn').forEach(b => b.onclick = () => openCfg(+b.dataset.si, b.dataset.id, b));
+  document.querySelectorAll('#promoted tbody tr[data-cfg]').forEach(tr => tr.onclick = e => {
+    if(e.target.closest('button')) return;
+    const p = tr.dataset.cfg.split('|');
+    openCfg(+p[0], p[1], tr.querySelector('.rowbtn'));
+  });
+  hideRomadCols();
+})();
 </script>
 </body>
 </html>
