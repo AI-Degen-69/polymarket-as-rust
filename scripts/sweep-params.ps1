@@ -120,6 +120,8 @@ param(
 
     [Nullable[double]]$KellySliceAlpha = $null,
 
+    [Nullable[int]]$LatencyMs = $null,
+
     [int]$Workers = 1,
 
     [string]$OutputDir = "",
@@ -716,6 +718,7 @@ function Build-SweepCliArgs {
         [uint64]$KellyHardCap = 300,
         [double]$KellySliceAlpha = 0.20,
         [string]$KellyStatePath = "",
+        [int]$LatencyMs = 0,
         [System.Globalization.CultureInfo]$Culture = [System.Globalization.CultureInfo]::InvariantCulture
     )
     $cliArgs = [System.Collections.Generic.List[string]]::new()
@@ -745,6 +748,11 @@ function Build-SweepCliArgs {
         "--max-entry-price", $Spec.EntryPrice
     )) {
         $cliArgs.Add([string]$tok)
+    }
+
+    if ($LatencyMs -gt 0) {
+        $cliArgs.Add("--latency-ms")
+        $cliArgs.Add($LatencyMs.ToString($Culture))
     }
 
     if ($null -ne $Spec.PSObject.Properties["FeeFloor"] -and -not [string]::IsNullOrWhiteSpace([string]$Spec.FeeFloor)) {
@@ -2317,6 +2325,11 @@ if ($kellyHardCapVal -lt 5) {
 if ([double]::IsNaN($kellySliceAlphaVal) -or [double]::IsInfinity($kellySliceAlphaVal) -or $kellySliceAlphaVal -le 0.0 -or $kellySliceAlphaVal -gt 1.0) {
     throw "KellySliceAlpha must be finite in (0.0, 1.0] (got $kellySliceAlphaVal)"
 }
+# 40 ms is the engine default. A set value is written to every run so a latency arm is auditable.
+[int]$latencyMsVal = if ($null -eq $LatencyMs) { 40 } else { [int]$LatencyMs }
+if ($latencyMsVal -lt 1 -or $latencyMsVal -ge 1000) {
+    throw "LatencyMs must be in [1, 999] (got $latencyMsVal)"
+}
 $parsedGammas = @($Gammas | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' } | ForEach-Object {
     [double]::Parse($_, $inv)
 })
@@ -3075,6 +3088,7 @@ try {
         defer_order_gates = [bool]$effectiveDeferOrderGates
         capture_stems     = @($captures | ForEach-Object { [string]$_.Stem })
         axes              = $axisMap
+        latency_ms        = [int]$latencyMsVal
     }
     if (-not [string]::IsNullOrWhiteSpace($InputList)) {
         $manifest["input_list"] = [string]$InputList
@@ -3105,6 +3119,12 @@ try {
                 if ($null -eq $priorManifest.PSObject.Properties["kelly_slice_alpha"] -or [Math]::Abs([double]$priorManifest.kelly_slice_alpha - [double]$kellySliceAlphaVal) -gt 1e-9) {
                     $inputMismatch.Add(("- kelly_slice_alpha: prior={0} now={1}" -f $priorManifest.kelly_slice_alpha, $kellySliceAlphaVal))
                 }
+            }
+            # Latency is not an axis, so the axis loop below cannot see it. A resume
+            # at a different delay would mix two arms in one directory.
+            if ($null -eq $priorManifest.PSObject.Properties["latency_ms"] -or [int]$priorManifest.latency_ms -ne [int]$latencyMsVal) {
+                $priorLatency = if ($null -ne $priorManifest.PSObject.Properties["latency_ms"]) { $priorManifest.latency_ms } else { "absent" }
+                $inputMismatch.Add(("- latency_ms: prior={0} now={1}" -f $priorLatency, $latencyMsVal))
             }
             foreach ($an in $axisNames) {
                 $priorProp = $priorManifest.axes.PSObject.Properties[$an]
@@ -3265,7 +3285,7 @@ try {
                         $outLog = Join-Path $sweepDir "$($spec.Stem).log"
                     }
 
-                    $cliArgs = Build-SweepCliArgs -Spec $spec -CapturePath $cap.Path -OutJsonl $outJsonl -VMax $VMax -BaseSize $BaseSize -QueueDecay $QueueDecay -MaxCombinedBidMicro $MaxCombinedBidMicro -KellyHardCap $kellyHardCapVal -KellySliceAlpha $kellySliceAlphaVal -KellyStatePath $kellyStatePath -Culture $inv
+                    $cliArgs = Build-SweepCliArgs -Spec $spec -CapturePath $cap.Path -OutJsonl $outJsonl -VMax $VMax -BaseSize $BaseSize -QueueDecay $QueueDecay -MaxCombinedBidMicro $MaxCombinedBidMicro -KellyHardCap $kellyHardCapVal -KellySliceAlpha $kellySliceAlphaVal -KellyStatePath $kellyStatePath -LatencyMs $latencyMsVal -Culture $inv
 
                     Invoke-CaptureReplayProcess -BinPath $binPath -CliArgs $cliArgs -EnvOverrides $spec.EnvOverrides -OutLog $outLog -WorkingDirectory $repoRoot -Label ("{0}/{1}" -f $cap.Stem, $spec.Stem)
                     $parsedCap = Read-CaptureJsonlMetrics -OutJsonl $outJsonl -Cap $cap -CapIdx $capIdx -BaseSize $BaseSize -MaxCombinedBidMicro $MaxCombinedBidMicro -WinColW $winColW -TblSep $tblSep -Culture $inv
@@ -3332,6 +3352,7 @@ try {
                 $wBinPath = $using:binPath
                 $wRepoRoot = $using:repoRoot
                 $wKellyHardCap = [uint64]$using:kellyHardCapVal
+                $wLatencyMs = [int]$using:latencyMsVal
                 $wKellySliceAlpha = [double]$using:kellySliceAlphaVal
 
                 $tblMetaLocal = Format-CaptureTableHeaderLines -WinColW $wWinColW
@@ -3367,7 +3388,7 @@ try {
                         $outLog = Join-Path $wSweepDir "$($spec.Stem).log"
                     }
 
-                    $cliArgs = Build-SweepCliArgs -Spec $spec -CapturePath $cap.Path -OutJsonl $outJsonl -VMax $wVMax -BaseSize $wBaseSize -QueueDecay $wQueueDecay -MaxCombinedBidMicro $wMaxBidMicro -KellyHardCap $wKellyHardCap -KellySliceAlpha $wKellySliceAlpha -KellyStatePath $kellyStatePath -Culture $wInv
+                    $cliArgs = Build-SweepCliArgs -Spec $spec -CapturePath $cap.Path -OutJsonl $outJsonl -VMax $wVMax -BaseSize $wBaseSize -QueueDecay $wQueueDecay -MaxCombinedBidMicro $wMaxBidMicro -KellyHardCap $wKellyHardCap -KellySliceAlpha $wKellySliceAlpha -KellyStatePath $kellyStatePath -LatencyMs $wLatencyMs -Culture $wInv
 
                     Invoke-CaptureReplayProcess -BinPath $wBinPath -CliArgs $cliArgs -EnvOverrides $spec.EnvOverrides -OutLog $outLog -WorkingDirectory $wRepoRoot -Label ("{0}/{1}" -f $cap.Stem, $spec.Stem)
                     $parsedCap = Read-CaptureJsonlMetrics -OutJsonl $outJsonl -Cap $cap -CapIdx $capIdx -BaseSize $wBaseSize -MaxCombinedBidMicro $wMaxBidMicro -WinColW $wWinColW -TblSep $tblSepLocal -Culture $wInv
@@ -3626,6 +3647,7 @@ try {
     $plainSummary.Add("=" * 100)
     $plainSummary.Add(("SWEEP COMPLETE | Started: {0} | Total Elapsed: {1:F2}s | Avg/Config: {2:F2}s | Throughput: {3}" -f $sweepStartedStamp, $totalElapsedSec, $avgConfigSec, $throughputText))
     $plainSummary.Add(("Captures: {0} ({1}w total) | V_max=`${2} | Base={3}sh | MaxPair=`${4} | Decay={5}" -f $captures.Count, $totalWindows, $VMax, $BaseSize, $maxPairFormatted, $QueueDecay))
+    $plainSummary.Add(("Latency  : {0} ms wire delay on place and cancel (--latency-ms)" -f $latencyMsVal))
     if ($isMultiCapture) {
         $plainSummary.Add("Included Captures:")
         for ($ci = 0; $ci -lt $captures.Count; $ci++) {
@@ -3824,6 +3846,7 @@ try {
             base_size               = [int]$BaseSize
             max_combined_bid_micro  = [uint64]$MaxCombinedBidMicro
             queue_decay             = [string]$QueueDecay
+            latency_ms              = [int]$latencyMsVal
         }
         swept_axes     = $sweptAxesRecord
         fixed_axes     = $fixedAxesRecord
