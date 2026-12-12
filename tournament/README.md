@@ -26,7 +26,7 @@ tournament/
 │   ├── dashboard/                     # Stage 2 dashboard (pending run)
 │   └── artifacts/                     # Stage 2 scorecards & analysis artifacts
 ├── stage-3/                           # Full Chronological Confirmation (903w, 0 new OOS) — DONE, 1 Track B finalist
-├── stage-4/                           # Targeted Mechanism Ablation — PLANNED
+├── stage-4/                           # Targeted Mechanism Ablation — DONE (9 blocks, 41 rows)
 ├── stage-5/                           # Candidate Freeze & Dual-Track Twin 2 Latency — PLANNED
 ├── stage-6/                           # Pre-Registered Clean OOS (>= 300w fresh post-freeze) — PLANNED
 ├── stage-7/                           # Live-Readiness Tier 2, Fill-Rate Audit & Signed Relayer — PLANNED
@@ -40,7 +40,7 @@ tournament/
 | **Stage 1** | Split A Tournament | **Done** | `43` sweeps (`425` configs) across `350w` union. [Dashboard](stage-1/dashboard/stage-1-dashboard.html) · [Ledger](stage-1/ledger/stage1-directional-ledger.md) |
 | **Stage 2** | Holdback Validation | **Done** | `49` runs (`21` Tier A + `28` Tier B) on `553w` (`0%` overlap). `5/49` passed. [Dashboard](stage-2/dashboard/stage-2-dashboard.html) · [Plan](stage-2/plan.md) |
 | **Stage 3** | Full Chronological Confirmation | **Done** | `26` runs on `903w` (`11` UTC dates). `15/26` passed, `4` survived the tail bound. Track B finalist `S2-02a #2/4`. [Dashboard](stage-3/dashboard/stage-3-dashboard.html) · [Results](stage-3/ledger/results.md) |
-| **Stage 4** | Targeted Mechanism Ablation | **Next** | Single-variable ablation vs `S2-02a #2/4`. [Stage 4](stage-4/README.md) |
+| **Stage 4** | Targeted Mechanism Ablation | **Done** | `9` blocks, `41` rows on `903w`: cap `$100`, toxic neighbour, `100 ms`. `22` rows pass the gates, `10` flags cleared, `1` held, and `14` of `15` rows advance to Stage 5. [Dashboard](stage-4/dashboard/stage-4-dashboard.html) |
 | **Stage 5** | Candidate Freeze & `Twin 2` | **Planned** | Freeze Track A & B + `40 / 100 / 250 ms` latency replay. [Stage 5](stage-5/README.md) |
 | **Stage 6** | Pre-Registered Clean OOS | **Planned** | `>= 300` fresh post-freeze windows (`>= 3` UTC dates). [Stage 6](stage-6/README.md) |
 | **Stage 7** | `Live-Readiness Tier 2` & Relayer | **Planned** | Live paper, `fill_ratio` audit, signed ABI relayer. [Stage 7](stage-7/README.md) |

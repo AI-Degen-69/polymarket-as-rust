@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>שלב 4 — אבלציה ממוקדת של מנגנונים</title>
+<style>/* Shared dashboard design for Stage 1, Stage 2 and Stage 3.
+   One source for all three pages. The build scripts inline this file into each
+   the stage dashboard HTML files, so every page stays a single self-contained record.
+   The pages are Hebrew and run right-to-left. Use logical properties here
+   (inline-start / inline-end), never left / right, so the layout mirrors.
+   Palette, tokens and component look follow the Stage 1 design template. */
+
+:root{
+  --bg:#0b0e13; --panel:#12171f; --panel2:#171d27;
+  --line:#253040; --line2:#1d2634;
+  --ink:#e6ecf5; --dim:#8fa0b6;
+  --teal:#4fd1c5; --green:#56d364; --red:#ef6a6a; --amber:#e3b341; --blue:#7aa2f7; --purple:#b48ead;
+  --green-bg:#152a1c; --green-border:#2c5238;
+  --amber-bg:#221d12; --amber-border:#5a4a22;
+  --red-bg:#2a1a1c; --red-border:#55292c;
+  --teal-bg:rgba(79,209,197,.12); --teal-border:rgba(79,209,197,.34);
+  --blue-bg:rgba(122,162,247,.13); --blue-border:rgba(122,162,247,.36);
+  --grey:#7f8b9b; --grey-bg:#1c2430; --grey-border:#2c3a4c;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --ui:"Heebo","Segoe UI",Inter,system-ui,-apple-system,sans-serif;
+  --shadow:0 4px 18px rgba(0,0,0,.28);
+  /* stage 1 chart aliases, same values as the panel palette */
+  --surface:var(--panel); --surface2:var(--panel2); --muted:var(--dim);
+  --accent:var(--teal);
+  --f1:#4fd1c5; --f2:#7aa2f7; --f3:#9ece6a; --f4:#e3b341; --f5:#b48ead; --f6:#7f8b9b;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+body{padding:0 0 64px}
+.wrap{max-width:1440px;margin:0 auto;padding:0 22px}
+header{border-bottom:1px solid var(--line);background:linear-gradient(180deg,color-mix(in srgb, var(--panel) 85%, var(--bg)),var(--bg));padding:26px 0 24px}
+.header-top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.eyebrow{font-size:11.5px;letter-spacing:.08em;color:var(--teal);font-weight:700;display:flex;align-items:center;gap:8px}
+h1{font-size:30px;line-height:1.2;margin:6px 0 6px;font-weight:800;letter-spacing:-.01em}
+.sub{color:var(--dim);max-width:900px;font-size:13.5px}
+.sub a,.banner a{color:var(--teal)}
+.metaline{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 12px;font-size:12px;color:var(--dim);display:inline-flex;align-items:center;gap:6px}
+.chip b{color:var(--ink);font-weight:700;font-family:var(--mono);direction:ltr}
+.chip.status-done{border-color:var(--green-border);background:var(--green-bg);color:var(--green)}
+.chip.status-done b{color:var(--green)}
+h2{font-size:19px;margin:34px 0 6px;font-weight:700;display:flex;align-items:center;gap:10px;letter-spacing:-.01em}
+h2 .tag{font-family:var(--mono);font-size:11px;color:var(--teal);background:var(--teal-bg);border:1px solid var(--teal-border);border-radius:6px;padding:2px 8px;font-weight:600;direction:ltr;letter-spacing:0;text-transform:none;margin-inline-start:0}
+p.note{color:var(--dim);margin:4px 0 14px;max-width:980px;font-size:13.5px}
+.banner{display:flex;gap:12px;align-items:flex-start;margin-top:20px;background:color-mix(in srgb, var(--teal) 7%, var(--panel));border:1px solid var(--teal-border);border-inline-start:4px solid var(--teal);border-radius:10px;padding:13px 16px;font-size:13.5px;color:var(--ink)}
+.banner b{color:var(--teal)}
+.banner.warn{background:var(--amber-bg);border-color:var(--amber-border);border-inline-start-color:var(--amber)}
+.banner.warn b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:20px;margin-top:14px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:14px}
+@media(max-width:980px){.grid2{grid-template-columns:1fr}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px;margin-top:18px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+.kpi .k{font-size:11.5px;color:var(--dim);font-weight:600}
+.kpi .v{font-size:23px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.kpi .s{font-size:11.5px;color:var(--dim);margin-top:3px}
+.kpi-warn{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:12.5px;color:var(--amber);background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:8px;padding:7px 12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
+.card h3{margin:0 0 4px;font-size:13px;letter-spacing:.04em;color:var(--dim);font-weight:600}
+.card .big{font-size:30px;font-weight:700;margin-top:8px;letter-spacing:-.02em}
+.card .small{color:var(--dim);font-size:12.5px;margin-top:4px}
+.card h3,.card .big,.rec .ax,.rec .val,.kv .k,.kpi .k,.sub-lbl{letter-spacing:0}
+.trackA{border-top:3px solid var(--amber)}
+.trackB{border-top:3px solid var(--teal)}
+.trackR{border-top:3px solid var(--blue)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line2);vertical-align:top}
+th{font-size:11.5px;color:var(--dim);font-weight:600;position:sticky;top:0;background:var(--panel2);z-index:2;white-space:nowrap}
+th:hover{color:var(--ink)}
+th.num,td.num{text-align:end;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12.5px;unicode-bidi:isolate}
+tbody tr:hover{background:color-mix(in srgb, var(--teal) 6%, var(--panel))}
+#winners tbody tr,.tscroll tbody tr{cursor:pointer}
+.tblwrap{border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:760px;background:var(--panel)}
+.blockname{color:var(--dim);font-size:12px}
+.pill{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap}
+.pill.fail{background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)}
+.pill.pass{background:var(--green-bg);color:var(--green);border:1px solid var(--green-border)}
+.pill.n{background:var(--grey-bg);color:var(--grey);border:1px solid var(--grey-border)}
+.pill.warn{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)}
+.pill.g1{background:var(--green-bg);color:var(--green);border:1px solid var(--green-border);margin-inline-start:6px;font-size:10px}
+.pill.g2{background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border);margin-inline-start:6px;font-size:10px}
+.pill.tA{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)}
+.pill.tB{background:var(--teal-bg);color:var(--teal);border:1px solid var(--teal-border)}
+.pill.tR{background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border)}
+.pill.tD{background:var(--grey-bg);color:var(--grey);border:1px solid var(--grey-border)}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+select,input{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:7px 11px;font-size:13px;font-family:inherit;outline:none;transition:border-color .15s ease}
+select{direction:rtl}
+input{min-width:220px}
+select:focus,input:focus{border-color:var(--teal)}
+.muted{color:var(--dim)}
+.g{color:var(--green)}.r{color:var(--red)}.a{color:var(--amber)}.t{color:var(--teal)}.b{color:var(--blue)}
+.src{font-family:var(--mono);font-size:11px;color:var(--dim);unicode-bidi:isolate}
+.status{font-weight:600;font-size:12.5px}
+.st-done{color:var(--green)}.st-next{color:var(--amber)}.st-plan{color:var(--dim)}
+.roadmap td:nth-child(2){white-space:nowrap}
+footer{margin-top:44px;color:var(--dim);font-size:12px;border-top:1px solid var(--line);padding-top:16px}
+.backbtn{display:inline-flex;align-items:center;gap:8px;margin-bottom:14px;padding:7px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-size:13px;font-weight:500;text-decoration:none;transition:border-color .15s ease,color .15s ease}
+.backbtn:hover{border-color:var(--teal);color:var(--teal)}
+.sectionsep{border:0;border-top:1px solid var(--line);margin:44px 0 8px}
+code,.mono{font-family:var(--mono);font-size:12px;unicode-bidi:isolate}
+code{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--teal);direction:ltr;display:inline-block}
+bdi{unicode-bidi:isolate}
+.mini{width:64px;height:8px;background:color-mix(in srgb, var(--bg) 60%, var(--panel));border-radius:2px;display:inline-block;vertical-align:middle;overflow:hidden;margin-inline-start:6px}
+.mini span{display:block;height:100%;border-radius:2px}
+ol.steps{margin:8px 0 0;padding-inline-start:22px;color:var(--dim)}
+ol.steps li{margin:7px 0}
+ol.steps li b{color:var(--ink)}
+.chk td:first-child{font-family:var(--mono);color:var(--dim);width:34px}
+.badge-ok{color:var(--green);font-weight:700}
+.badge-no{color:var(--red);font-weight:700}
+.badge-wait{color:var(--amber);font-weight:700}
+.dt-sep{color:var(--dim);font-weight:400}
+/* stage 2: bars and sortable table */
+.bars{display:flex;flex-direction:column;gap:9px;margin-top:14px}
+.bar{display:grid;grid-template-columns:170px 1fr 78px;gap:10px;align-items:center;font-size:12.5px}
+.bar .lbl{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .track{height:16px;background:color-mix(in srgb, var(--bg) 60%, var(--panel));border-radius:4px;overflow:hidden;position:relative}
+.bar .fill{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#2f8f88,var(--teal));min-width:2px}
+.bar .fill.old{background:linear-gradient(90deg,#40587a,var(--blue))}
+.bar .num{text-align:end;font-family:var(--mono);font-size:12px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--dim);font-size:12px;margin-top:12px;align-items:center}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:5px;vertical-align:middle}
+.dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-inline-end:6px;vertical-align:middle}
+.verdicts .bar{grid-template-columns:76px 1fr 92px}
+.sortbtn{all:unset;cursor:pointer;display:block}
+.sortbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+#cfg th:first-child,#cfg td:first-child{min-width:158px}
+#cfg .src{white-space:nowrap}
+.grp-h{font-size:10px;color:var(--teal);font-weight:700;text-align:center;padding:6px 4px 2px;border-bottom:1px solid var(--line)}
+.grp-h.rand{color:var(--blue)}
+.sub-lbl{display:block;font-size:10px;color:var(--dim);font-weight:400}
+.chron-detail{display:block;font-size:11px;color:var(--dim);margin-top:2px;white-space:nowrap}
+td.dt-cell,td.dt-cell bdi{white-space:nowrap}
+.c-good{color:var(--green);font-weight:650}
+.c-ok{color:var(--amber);font-weight:650}
+.c-bad{color:var(--red);font-weight:650}
+.c-na{color:var(--dim)}
+th.grp{border-bottom:none;padding-bottom:0}
+/* stage 1: charts, cards, modal */
+html.embedded header{display:none}
+html.embedded .wrap{padding-top:8px}
+.small{font-size:12px;color:var(--dim)}
+.cap{font-size:12.5px;color:var(--dim);margin:0 0 10px}
+.badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:600;white-space:nowrap;border:1px solid transparent}
+.b-mat{background:var(--green-bg);color:var(--green);border-color:var(--green-border)}
+.b-risk{background:var(--amber-bg);color:var(--amber);border-color:var(--amber-border)}
+.b-below{background:var(--red-bg);color:var(--red);border-color:var(--red-border)}
+.b-noise{background:var(--grey-bg);color:var(--grey);border-color:var(--grey-border)}
+.s-strong{color:var(--green)}.s-medium{color:var(--amber)}.s-weak{color:var(--grey)}
+.rec{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:7px}
+.rec .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.rec .ax{font-family:var(--mono);font-size:12px;color:var(--dim);unicode-bidi:isolate}
+.rec .val{font-family:var(--mono);font-size:19px;font-weight:600;unicode-bidi:isolate}
+.rec .why{font-size:12.5px;color:var(--dim);line-height:1.55}
+.rec .why b{color:var(--ink);font-weight:500}
+.noise{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}
+.tscroll{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.tscroll table{min-width:1060px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+.thbtn,.rowbtn{all:unset;font:inherit;color:inherit;cursor:pointer;unicode-bidi:isolate}
+.thbtn:focus-visible,.rowbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel)}
+.seg button{font:inherit;font-size:12.5px;padding:6px 12px;border:0;background:transparent;color:var(--dim);cursor:pointer}
+.seg button.on{background:var(--teal);color:#08131a}
+.chartbox{direction:ltr;overflow-x:auto}
+svg{display:block;max-width:100%;height:auto;overflow:visible}
+#bars svg,#scatter svg{width:100%}
+.axis-item svg{max-width:100%;width:100%}
+#heat svg{max-width:100%}
+svg text{font-family:var(--ui)}
+svg .mono-t{font-family:var(--mono)}
+.hbar{cursor:pointer}
+.hbar:hover rect{opacity:.82}
+.tip{position:fixed;pointer-events:none;z-index:90;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.5;max-width:320px;box-shadow:0 6px 20px rgba(0,0,0,.45);opacity:0;transition:opacity .08s;direction:ltr;text-align:start}
+.tip.on{opacity:1}
+#axisCharts{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:12px}
+.axis-item{background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:11px 13px;min-width:0;overflow:hidden}
+.axis-head{display:flex;flex-wrap:wrap;gap:9px;align-items:baseline;margin-bottom:2px}
+.axis-head .sid{font-family:var(--mono);font-size:12px;color:var(--dim)}
+.axis-head .concl{font-size:12.5px;color:var(--dim)}
+@media(max-width:760px){#axisCharts{grid-template-columns:1fr}}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.68);display:none;z-index:90;align-items:flex-start;justify-content:center;padding:24px 16px;overflow:auto}
+.modal.on{display:flex}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;max-width:1000px;width:100%;max-height:86vh;overflow-y:auto;box-shadow:0 18px 48px rgba(0,0,0,.5)}
+.sheet h3{margin:0 0 6px;font-size:18px;font-family:var(--mono);direction:ltr}
+.sheet .close{float:inline-end;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+.sheet .close:hover{border-color:var(--teal)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
+.kv .k{font-size:11px;color:var(--dim)}
+.kv .v{font-family:var(--mono);font-size:15px;unicode-bidi:isolate}
+.paramgrid{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.paramgrid span{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);border-radius:6px;padding:3px 8px;color:var(--dim);background:var(--panel2);unicode-bidi:isolate}
+.paramgrid b{color:var(--ink);font-weight:600}
+details{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 14px;margin-top:10px}
+summary{cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:baseline;color:var(--ink)}
+details .body{margin-top:10px;color:var(--dim);font-size:13px;line-height:1.75}
+/* stage criteria card: one row per gate, formula on the left, note on the right */
+.crit-card{background:var(--panel);border:1px solid var(--line);border-inline-start:4px solid var(--green);border-radius:12px;padding:6px 18px 16px;box-shadow:var(--shadow)}
+.crit-list{display:flex;flex-direction:column;gap:0;margin-top:4px}
+.crit-row{display:grid;grid-template-columns:185px 1fr 270px;gap:16px;align-items:center;background:transparent;border:0;border-bottom:1px solid var(--line2);border-radius:0;padding:12px 4px}
+.crit-row:last-child{border-bottom:none;padding-bottom:2px}
+.crit-var{font-family:var(--ui);color:var(--ink);font-size:13.5px;font-weight:700;display:flex;flex-direction:column;gap:2px;unicode-bidi:isolate}
+.crit-var span.sub-en{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--teal);direction:ltr;text-align:right}
+.crit-val,.crit-math{direction:ltr;text-align:center;background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:8px 14px;overflow-x:auto;color:var(--ink);font-size:14px}
+.crit-math .katex-display{margin:.1em 0;text-align:center}
+.crit-val .katex-display{margin:.1em 0;text-align:center}
+.crit-val .katex,.crit-math .katex{font-size:1.02em;color:var(--ink)}
+.crit-note{direction:rtl;text-align:right;color:var(--dim);font-size:12.5px;line-height:1.5}
+.badge-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--green-bg);color:var(--green);border:1px solid var(--green-border)}
+@media(max-width:960px){.crit-row{grid-template-columns:1fr;gap:8px}.crit-note{text-align:start}}
+/* candidate parameter matrix: sticky header, frozen defaults row, sticky id columns */
+.matrix-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.matrix-wrap{overflow:auto;max-height:540px;border:1px solid var(--line);border-radius:12px;background:var(--panel);position:relative;box-shadow:var(--shadow)}
+.matrix-wrap table{border-collapse:separate;border-spacing:0;min-width:max-content}
+.matrix-wrap thead th{position:sticky;top:0;z-index:5;background:var(--panel2);border-bottom:1px solid var(--line);border-inline-start:1px solid var(--line2);height:37px;width:112px;min-width:112px;max-width:112px;font-family:var(--mono);font-size:10px;font-weight:700;color:var(--ink);text-align:center;padding:8px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.matrix-wrap thead th.param-col{border-top:2px solid var(--teal);color:var(--teal)}
+.matrix-wrap thead th.arg-col{border-top:2px solid var(--amber);color:var(--amber)}
+.matrix-wrap th.he-col{font-family:var(--ui);font-size:12px;color:var(--dim)}
+.matrix-wrap tr.defaults-row td{position:sticky;top:37px;z-index:4;background:color-mix(in srgb, var(--blue) 14%, var(--panel2));border-bottom:2px solid var(--blue);font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.22)}
+.matrix-wrap .col-stick-1{position:sticky;inset-inline-start:0;width:112px;min-width:112px;background:var(--panel)}
+.matrix-wrap .col-stick-2{position:sticky;inset-inline-start:112px;width:156px;min-width:156px;background:var(--panel)}
+.matrix-wrap .col-stick-3{position:sticky;inset-inline-start:268px;width:186px;min-width:186px;background:var(--panel)}
+.matrix-wrap thead th.col-stick-1,.matrix-wrap thead th.col-stick-2,.matrix-wrap thead th.col-stick-3{z-index:6;background:var(--panel2)}
+.matrix-wrap tr.defaults-row td.col-stick-1,.matrix-wrap tr.defaults-row td.col-stick-2,.matrix-wrap tr.defaults-row td.col-stick-3{z-index:5;background:color-mix(in srgb, var(--blue) 18%, var(--panel2))}
+.matrix-wrap tbody td.col-stick-1,.matrix-wrap tbody td.col-stick-2,.matrix-wrap tbody td.col-stick-3{z-index:3;border-inline-end:1px solid var(--line)}
+.matrix-wrap tbody tr:hover td.col-stick-1,.matrix-wrap tbody tr:hover td.col-stick-2,.matrix-wrap tbody tr:hover td.col-stick-3{background:color-mix(in srgb, var(--teal) 6%, var(--panel))}
+@media(max-width:700px){.matrix-wrap .col-stick-1,.matrix-wrap .col-stick-2,.matrix-wrap .col-stick-3{position:static;width:auto;min-width:auto}}
+.matrix-wrap td{height:36px;width:112px;min-width:112px;max-width:112px;white-space:nowrap;font-family:var(--mono);font-size:11px;padding:0 6px;text-align:center;vertical-align:middle;overflow:hidden;border-bottom:1px solid var(--line2);border-inline-start:1px solid var(--line2)}
+.matrix-wrap td .v{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;line-height:20px;font-size:10.5px}
+.cell-na{background-color:color-mix(in srgb, var(--bg) 52%, var(--panel));background-image:linear-gradient(to top left, transparent calc(50% - .6px), var(--line) 50%, transparent calc(50% + .6px));cursor:help}
+tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, var(--panel2));background-image:linear-gradient(to top left, transparent calc(50% - .6px), var(--blue-border) 50%, transparent calc(50% + .6px))}
+.def-badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:5px;font-family:var(--mono);font-size:11px;font-weight:700;background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border);direction:ltr}
+.cfg-btn{all:unset;cursor:pointer;color:var(--teal);font-weight:700;font-family:var(--mono);padding:2px 6px;border-radius:5px;transition:background-color .12s ease}
+.cfg-btn:hover{background:var(--teal-bg);text-decoration:underline}
+/* value tags stay inside the fixed cell: max 100% width, 20px high */
+.val-on,.val-off,.val-mod{display:inline-block;max-width:100%;height:20px;line-height:18px;direction:ltr;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.val-on{padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--green-bg);color:var(--green);border:1px solid var(--green-border)}
+.val-off{padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)}
+.val-default{color:var(--dim)}
+.val-mod{padding:1px 7px;border-radius:6px;font-size:11px;font-weight:700;color:var(--teal);background:var(--teal-bg);border:1px solid var(--teal-border)}
+.val-arg-base{color:var(--ink);font-weight:600}
+.cfg-btn{all:unset;cursor:pointer;color:var(--teal);font-weight:700;font-family:var(--mono);padding:2px 6px;border-radius:5px;transition:background-color .12s ease}
+.cfg-btn:hover{background:var(--teal-bg);text-decoration:underline}
+.legend-inline{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-bottom:10px}
+.legend-item{display:inline-flex;align-items:center;gap:5px}
+.na-swatch{width:22px;height:16px;border-radius:4px;border:1px solid var(--line);background-color:color-mix(in srgb, var(--bg) 65%, var(--panel));background-image:linear-gradient(to top left, transparent calc(50% - .6px), var(--dim) 50%, transparent calc(50% + .6px));opacity:.7;display:inline-block}
+.matrix-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.matrix-filters label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim);cursor:pointer}
+.chk-label{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);padding:6px 11px;border-radius:8px;cursor:pointer;user-select:none}
+.chk-label input[type=checkbox],.matrix-filters input[type=checkbox]{accent-color:var(--teal);width:15px;height:15px;min-width:0;padding:0;margin:0;cursor:pointer}
+/* cross-stage: verdict strip, chart cards, result filter buttons, pool bars */
+.verdict-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
+.vcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+.vcard .vk{font-size:12px;color:var(--dim);font-weight:600}
+.vcard .vv{font-size:25px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;unicode-bidi:isolate}
+.vcard .vs{font-size:12px;color:var(--dim);margin-top:4px;line-height:1.55}
+.vcard.ok{border-inline-start:3px solid var(--green)}
+.vcard.warn{border-inline-start:3px solid var(--amber)}
+.vcard.fail{border-inline-start:3px solid var(--red)}
+.vcard.info{border-inline-start:3px solid var(--blue)}
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+@media(max-width:1040px){.charts-grid{grid-template-columns:1fr}}
+.chart-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow)}
+.chart-card h3{margin:0;font-size:13.5px;color:var(--ink);font-weight:650;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.chart-cap{font-size:12.5px;color:var(--dim);margin:0}
+.chart-card .chartbox svg{width:100%;height:auto}
+.legend-row{display:flex;flex-wrap:wrap;gap:14px;font-size:11.5px;color:var(--dim);margin-top:2px}
+.legend-row span{display:inline-flex;align-items:center;gap:5px}
+.legend-row i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.legend-row i.g-mark{background:var(--green)}
+.legend-row i.a-mark{background:var(--amber)}
+.legend-row i.r-mark{background:var(--red)}
+.legend-row i.b-mark{background:var(--blue);opacity:.55}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 4px}
+.f-btn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:6px 13px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.f-btn:hover{border-color:var(--teal)}
+.f-btn.active{background:var(--teal-bg);color:var(--teal);border-color:var(--teal-border)}
+.poolbar{display:inline-block;width:72px;height:8px;background:color-mix(in srgb, var(--bg) 60%, var(--panel));border-radius:2px;overflow:hidden;margin-inline-start:8px;vertical-align:middle}
+.poolbar span{display:block;height:100%;background:linear-gradient(90deg,#2f8f88,var(--teal));border-radius:2px}
+</style>
+<style>.ci{display:block;font-size:10px;color:var(--dim);line-height:1.3}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script>document.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){renderMathInElement(document.body,{delimiters:[{left:"\\(",right:"\\)",display:false},{left:"\\[",right:"\\]",display:true}],throwOnError:false});}});</script>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="backbtn" href="../../tournament-hub.html">חזרה ללוח הטורניר</a>
+  <div class="eyebrow">טורניר · שלב 4</div>
+  <h1>אבלציה ממוקדת של מנגנונים</h1>
+  <div class="sub">חמש עשרה השורות שאושרו בשלב 3 נבדקות כאן במשתנה יחיד בכל הרצה, על אותו מאגר של <bdi dir="ltr">903</bdi> חלונות. אחד עשר דגלי <bdi dir="ltr">TAIL-REVIEW</bdi> מקבלים שלושה צירים: תקרת <bdi dir="ltr">Kelly $100</bdi>, מרווח רעילות שכן, וריפרליי <bdi dir="ltr">100ms</bdi>. השלב לא מוסיף חלונות חדשים. הוא מסביר את הזנב ומסמן מה עובר לשלב 5.</div>
+  <div class="metaline" id="metaline"></div>
+</div></header>
+
+<div class="wrap">
+  <div class="banner" id="statusBanner"></div>
+  <div class="kpis" id="kpis"></div>
+  <p class="kpi-warn"><b>השלב לא מוסיף חלונות.</b> כל <bdi dir="ltr">903</bdi> החלונות נראו בשלב 1 או 2.</p>
+
+  <h2>שערים וספי זכאות <span class="tag">01</span></h2>
+  <p class="note">התכנית נעולה. השערים <bdi dir="ltr">G1–G6</bdi> לא משתנים. הזנב לדיווח בלבד מאז <bdi dir="ltr">2026-12-11</bdi>. מקור: <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a> סעיפים <bdi dir="ltr">6.1</bdi> ו־<bdi dir="ltr">6.2</bdi>.</p>
+  <div class="crit-list">
+    <div class="crit-row"><span class="crit-var">G1 · Net IS</span><span class="crit-val">\(\text{IS Net} > \$0\)</span><span class="crit-note">חציון של 200 פיצולי 70/30 אקראיים, זרע 20261210.</span></div>
+    <div class="crit-row"><span class="crit-var">G2 · Net OOS</span><span class="crit-val">\(\text{OOS Net} > \$0\)</span><span class="crit-note">אותו חציון אקראי.</span></div>
+    <div class="crit-row"><span class="crit-var">G3 · שימור (שער)</span><span class="crit-val">\(\text{retention} \ge 50\%\)</span><span class="crit-note">זנב כרונולוגי, 30% האחרונים מסדר החלונות.</span></div>
+    <div class="crit-row"><span class="crit-var">G4 · MaxDD</span><span class="crit-val">\(\text{MaxDD} \le 25\%\)</span><span class="crit-note">נקרא רק כשער G1 עובר, אחרת GATED.</span></div>
+    <div class="crit-row"><span class="crit-var">G5 · Drag/Tail</span><span class="crit-val">\(\text{report only}\)</span><span class="crit-note">שני הערכים נשארים גלויים. אינו חוסם פסק דין.</span></div>
+    <div class="crit-row"><span class="crit-var">G6 · שכנים</span><span class="crit-val">\(\text{neighbours} \ge 60\%\)</span><span class="crit-note">שכנים רווחיים בתוך אותו בלוק, צעד ציר אחד.</span></div>
+    <div class="crit-row"><span class="crit-var">זכאות וריאנט</span><span class="crit-val">\(\text{APPROVED} \wedge \text{Net} > 0 \wedge \frac{\text{Net}}{\text{Net}_{parent}} \ge 50\%\)</span><span class="crit-note">ארבעה תנאים יחד. שימור יחסי להורה, לא לשער G3.</span></div>
+    <div class="crit-row"><span class="crit-var">סגירת דגל</span><span class="crit-val">\(\exists\ \text{variant} \in \text{eligible}\)</span><span class="crit-note">דגל נסגר כשווריאנט אחד לפחות עומד בתנאי הזכאות. אין דגל שנסגר מואריאנט של הורה אחר.</span></div>
+  </div>
+
+  <h2>מועמדים והגדרות שנבחנו <span class="tag">02</span></h2>
+  <p class="note">תשעה בלוקים, <bdi dir="ltr">41</bdi> הגדרות. כל שורה משנה משתנה אחד בלבד מול ההורה שלה. התאים נקראים מהתווית של הבלוק, ולכן הם זהים לתכנית גם לפני שהבלוק רץ. תא ריק אינו חל.</p>
+  <div class="matrix-filters">
+    <input type="text" id="cmQ" placeholder="חיפוש: בלוק, שורה או הגדרה…">
+    <select id="cmBlock"></select>
+    <select id="cmArm"></select>
+    <span class="small" id="cmCount"></span>
+  </div>
+  <div class="matrix-wrap">
+    <table id="candMatrix"><thead></thead><tbody></tbody></table>
+  </div>
+
+  <h2>תוצאות ומדידות <span class="tag">03</span></h2>
+  <p class="note">כל שורה נמדדת מול ההורה שלה בשלב <bdi dir="ltr">3</bdi>. עמודת «שימור Net מול הורה» היא <bdi dir="ltr">Net(variant) / Net(parent)</bdi>. המספר מתחת הוא רווח 95% של ההפרש המזווג לכל חלון, מחולק ב־<bdi dir="ltr">Net</bdi> של ההורה. רווח שמכיל <bdi dir="ltr">100%</bdi> פירושו שההפרש אינו מובחן מאפס. שער G3 נמדד בנפרד, מהזנב הכרונולוגי לכל חלון, ואינו מוצג בעמודה זו. שורה שטרם נמדדה מסומנת כממתינה. הזנב הוא דיווח בלבד.</p>
+  <div class="verdict-strip" id="verdictStrip"></div>
+  <div class="filters" id="resFilters"></div>
+  <div class="toolbar">
+    <select id="fBlock"><option value="">כל הבלוקים</option></select>
+    <select id="fArm"><option value="">כל הצירים</option><option value="cap">תקרת Kelly $100</option><option value="tox">מרווח רעילות שכן</option><option value="lat">ריפרליי 100ms</option></select>
+    <select id="fState"><option value="">הכול</option><option value="measured">נמדדו</option><option value="pending">ממתינות</option><option value="eligible">זכאיות</option></select>
+    <input id="search" placeholder="חיפוש לפי בלוק או הגדרה">
+    <span class="muted" id="count"></span>
+  </div>
+  <div class="tblwrap">
+    <table id="tbl">
+      <thead><tr>
+        <th>בלוק</th><th>ציר</th><th>הגדרה</th><th>הורה</th>
+        <th class="num">Net 0%</th><th class="num">Net הורה</th><th class="num">שימור Net מול הורה · 95%</th>
+        <th class="num">MaxDD</th><th>Drag / Tail</th><th class="num">חלון גרוע</th><th>פסק דין</th><th>זכאי</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h2>ניתוח השלב <span class="tag">04</span></h2>
+  <p class="note">שלושה צירים, כל אחד שינוי אחד. הציר הראשון בודק אם הזנב נובע מתקרת הגודל. הציר השני בודק אם הוא נובע מערך הרעילות. הציר השלישי בודק עמידות ל־<bdi dir="ltr">100ms</bdi>.</p>
+  <div class="grid3" id="armCards"></div>
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3><span>1. Net של הווריאנט מול ההורה</span><span class="pill n" id="cmpTag"></span></h3>
+      <p class="chart-cap">כל זוג עמודות הוא שורה נמדדת. העמודה הבהירה היא ההורה משלב <bdi dir="ltr">3</bdi>. העמודה הצבעונית היא הווריאנט בשלב <bdi dir="ltr">4</bdi>.</p>
+      <div class="chartbox" id="chartCmp"></div>
+      <div class="legend-row">
+        <span><i class="b-mark"></i>Net הורה</span>
+        <span><i class="g-mark"></i>וריאנט זכאי</span>
+        <span><i class="r-mark"></i>וריאנט לא זכאי</span>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3><span>2. החלון הגרוע ביותר</span><span class="pill warn">דיווח בלבד</span></h3>
+      <p class="chart-cap">העמודה הארוכה ביותר היא ההפסד הגדול בחלון אחד. הקו המקווקו הוא גבול הדיווח של מסלול B: <bdi dir="ltr">3.5%</bdi> מההון.</p>
+      <div class="chartbox" id="chartWorst"></div>
+    </div>
+  </div>
+
+  <h2>שיטה וכלל התקדמות <span class="tag">05</span></h2>
+  <div class="crit-list">
+    <div class="crit-row"><span class="crit-var">שימור Net מול הורה</span><span class="crit-val">\(\text{ret} = \dfrac{\text{Net}_{variant}}{\text{Net}_{parent}}\)</span><span class="crit-note">שני הצדדים על 903 חלונות. הורה עם Net שלילי אינו מגדיר שימור, והדגל נשאר. הרווח בסוגריים הוא 95% להפרש המזווג. רווח שמכיל 100% אינו מבדיל בין השניים.</span></div>
+    <div class="crit-row"><span class="crit-var">סדר העבודה</span><span class="crit-val">\(\text{cap} \to \text{tox} \to \text{lat}\)</span><span class="crit-note">אין סדר עדיפות בין הצירים. כל ציר נשפט לבד. דגל נסגר כשציר אחד זכאי.</span></div>
+    <div class="crit-row"><span class="crit-var">התקדמות לשלב 5</span><span class="crit-val">\(\text{4 unflagged} \cup \text{cleared} \cup \text{eligible lat}\)</span><span class="crit-note">אין תקרת מספר. שורה מתקדמת עם הגדרה אחת קבועה: הווריאנט הזכאי עם Net הגבוה.</span></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>סדר העבודה</h3>
+    <ol class="steps">
+      <li>להריץ תשעה בלוקים, אחד בכל פעם, עם <code>-G5ReportOnly</code>.</li>
+      <li>לחשב את החלון הגרוע מלוגי <code>window_end</code>. אם הסכום אינו שווה ל־Net, הבלוק בטל.</li>
+      <li>לסמן <b>TAIL-REVIEW</b> בחריגה מגבול המסלול. לא להוריד שורה על חלון אחד.</li>
+      <li>לבדוק זכאות לכל וריאנט: פסק דין, Net חיובי, ושימור Net מול הורה של 50% לפחות.</li>
+      <li>לסגור דגל רק מואריאנט זכאי של אותה שורה. אחרת לרשום <b>HOLDS-FLAG</b>.</li>
+      <li>להעביר לשלב 5 את האיחוד: ארבע השורות ללא דגל, כל שורה שדגלה נסגר, וכל וריאנט ריפרליי זכאי.</li>
+    </ol>
+  </div>
+
+  <hr class="sectionsep">
+
+  <h2>קלטים ויומן ריצה <span class="tag">06</span></h2>
+  <p class="note">המאגר זהה לשלב 3, ולכן הוא נושא <bdi dir="ltr">0</bdi> חלונות חדשים. חתימת קובץ המאגר היא העוגן. חתימה שונה היא רישום מוקדם חדש, לא הרצה חוזרת.</p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="recTbl">
+      <thead><tr><th>פריט</th><th>ערך</th><th>מקור</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:22px"><bdi dir="ltr">903</bdi> חלונות, אחד לשורה, הועברו עם <code>-InputList</code>. <bdi dir="ltr">75</bdi> החלונות של <bdi dir="ltr">9–10</bdi> בדצמבר נשארים בחוץ עד שלב <bdi dir="ltr">6</bdi>. <span id="poolSrc"></span></p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="poolTbl">
+      <thead><tr><th>תאריך UTC</th><th class="num">חלונות</th><th class="num">משקל</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:22px">רשימת הבדיקה שלפני הריצה:</p>
+  <div class="tblwrap" style="max-height:none">
+    <table class="chk" id="chkTbl">
+      <thead><tr><th>#</th><th>פריט</th><th>תוצאה</th><th>פירוט</th><th>מקור</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h2>מה כדאי לדעת <span class="tag">07</span></h2>
+  <div class="card" style="margin-top:10px">
+    <ul style="margin:0;padding-inline-start:20px;color:#c3cfdf">
+      <li><span class="pill fail">מגבלה</span> <b>אפס חלונות חדשים.</b> כל <bdi dir="ltr">903</bdi> החלונות נראו בשלב 1 או 2. רק שלב <bdi dir="ltr">6</bdi> נותן ראיות חדשות.</li>
+      <li><span class="pill warn">פירוש</span> <b>סגירת דגל אינה אישור רווח.</b> היא אומרת שהווריאנט שומר על ההתנהגות שנמדדה תחת השינוי הבודד.</li>
+      <li><span class="pill n">בחירה</span> <b>אין פיינליסט בשלב 4.</b> מועמד אחד ננעל לפני שלב <bdi dir="ltr">6</bdi> לפי כלל הקפיאה הרשום.</li>
+      <li><span class="pill pass">בדיקה</span> <b>החלון הגרוע מחושב מלוגים.</b> סכום שאינו שווה ל־Net פוסל את הבלוק.</li>
+      <li><span class="pill n">סיכון</span> <b>המילוי מדומה.</b> חלק המחירים ללא הדפסה נשאר סיכון פתוח עד שלב <bdi dir="ltr">7</bdi>.</li>
+      <li><span class="pill n">בנייה</span> לבנות מחדש עם <code>py -3 tournament/stage-4/dashboard/build_dashboard.py</code>. הדף שנשמר במאגר הוא התיעוד, כי הלוגים לא נשמרים ב־git.</li>
+    </ul>
+  </div>
+<footer>נבנה ב־<span id="built"></span>. הסכומים בדולרים. Net לא כולל החזר. <span id="srcFooter"></span> חתימת המקור <span class="src" id="sha"></span>.</footer>
+</div>
+
+<div class="tip" id="tip"></div>
+
+<script>
+const DATA = {"meta":{"status":"READ COMPLETE","statusNote":"לכל תשעת הבלוקים יש סיכום. שערים וספי זכאות נקראו.","source":"live","windows":903,"dates":11,"blocks":9,"blocksRun":9,"rows":41,"planned":41,"scored":41,"eligible":14,"cleared":10,"held":1,"pending":0,"best":387.74,"bestId":"S4-02b-tox20000 #4/4","armStat":{"cap":{"measured":15,"eligible":7},"tox":{"measured":7,"eligible":7},"lat":{"measured":19,"eligible":0}},"flagsCleared":["S2-01a #2/4","S2-01a #4/4","S2-01b #1/5","S2-01b #3/5","S2-01b #4/5","S2-01b #5/5","S2-02b #3/6","S2-02b #4/6","S2-02b #5/6","S2-02b #6/6"],"flagsHeld":["S2-01b #2/5"],"flagsPending":[],"pool":{"2026-11-28":117,"2026-11-29":70,"2026-11-30":90,"2026-12-01":147,"2026-12-02":89,"2026-12-03":69,"2026-12-04":30,"2026-12-05":53,"2026-12-06":104,"2026-12-07":110,"2026-12-08":24},"blocksInfo":[{"block":"S4-01a-cap100","arm":"cap","parentBlock":"S2-01a-anchor-and-kelly-prob","configs":4,"run":true,"windows":903,"latency":40},{"block":"S4-01b-cap100","arm":"cap","parentBlock":"S2-01b-kelly-ep07-toxic-plateau","configs":5,"run":true,"windows":903,"latency":40},{"block":"S4-02b-cap100","arm":"cap","parentBlock":"S2-02b-kelly-scale-grid","configs":6,"run":true,"windows":903,"latency":40},{"block":"S4-01c-ep08-toxic","arm":"tox","parentBlock":"S2-01a-anchor-and-kelly-prob","configs":3,"run":true,"windows":903,"latency":40},{"block":"S4-02b-tox20000","arm":"tox","parentBlock":"S2-02b-kelly-scale-grid","configs":4,"run":true,"windows":903,"latency":40},{"block":"S4-L01a-lat100","arm":"lat","parentBlock":"S2-01a-anchor-and-kelly-prob","configs":4,"run":true,"windows":903,"latency":100},{"block":"S4-L01b-lat100","arm":"lat","parentBlock":"S2-01b-kelly-ep07-toxic-plateau","configs":5,"run":true,"windows":903,"latency":100},{"block":"S4-L02a-lat100","arm":"lat","parentBlock":"S2-02a-kelly-ep07-cap100","configs":4,"run":true,"windows":903,"latency":100},{"block":"S4-L02b-lat100","arm":"lat","parentBlock":"S2-02b-kelly-scale-grid","configs":6,"run":true,"windows":903,"latency":100}],"checklist":[{"n":1,"item":"עץ העבודה נקי","ok":false,"detail":"git status מציג שינויים","src":"measured"},{"n":2,"item":"לא רץ תהליך poly-as.exe","ok":true,"detail":"לא נמצא תהליך","src":"measured"},{"n":3,"item":"הקובץ הבינארי תואם לקוד ה־Rust האחרון","ok":true,"detail":"72135cc8d585c501... מ־2026-12-10T01:34Z; הקובץ הבינארי חדש מהשינוי","src":"measured"},{"n":4,"item":"במאגר 903 שורות, החתימה תואמת וכל נתיב קיים","ok":true,"detail":"903 שורות, 0 חסרים, חתימה 8e75d610cc93","src":"measured"},{"n":5,"item":"חתימת התכנית נרשמה","ok":true,"detail":"dbe1017dd766c340","src":"measured"},{"n":6,"item":"תשעת הבלוקים הסתיימו","ok":true,"detail":"9 מתוך 9 בלוקים","src":"measured"},{"n":7,"item":"תשע פקודות, ולכל אחת -G5ReportOnly","ok":true,"detail":"9 פקודות נושאות את הדגל","src":"measured"}],"binary":{"hash":"72135cc8d585c501a5116ea6e3d3e99cb6878831909842709f4b1e240b24590a","time":"2026-12-10T01:34Z"},"record":{"head":"36c57f6","lastRust":"b417328 2026-12-10T02:10:16+02:00","poolSha":"8e75d610cc93743dfc2a120a2c9266192cfc0bc2ee60f00aa5c3b0bb13db0e1f","poolShaPinned":"8E75D610CC93743DFC2A120A2C9266192CFC0BC2EE60F00AA5C3B0BB13DB0E1F","planSha":"dbe1017dd766c340b5020aef857d34f8d19d273fb482361ed4b3d99cb0ffa115","poolRows":903,"manifest":1009,"runDir":"C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\logs\\sweeps\\stage-4","dataDir":"C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\data"},"built":"2026-12-12T20:15Z","sha":"62b5b369deeb"},"rows":[{"block":"S4-01a-cap100","arm":"cap","id":"#2/4","parent":"S2-01a #2/4","params":{"Bankroll":"large","EP":"0.7","Cap":"$100","c":"0.25","Lat":"40"},"measured":true,"net0":201.6,"net3":206.16,"parentNet":321.14,"retention":62.77635922027776,"gate":{"rank":1,"tier":"0%","is":143.6,"oos":58.0,"retention":186.0,"retentionR":94.0,"maxdd":7.0,"drag_tail":"36%/62%","neighbors":"100%","verdict":"APPROVED"},"worst":-19.83,"eligible":true,"paired":{"lo":-4.756425790033214,"hi":130.30467764885967,"n":903}},{"block":"S4-01a-cap100","arm":"cap","id":"#1/4","parent":"S2-01a #1/4","params":{"Bankroll":"off","EP":"0.7","Cap":"$100","Lat":"40"},"measured":true,"net0":95.54,"net3":98.51,"parentNet":95.54,"retention":100.0,"gate":{"rank":2,"tier":"0%","is":65.3,"oos":30.23,"retention":155.0,"retentionR":108.0,"maxdd":66.0,"drag_tail":"41%/65%","neighbors":"100%","verdict":"FAIL(G4)"},"worst":-12.39,"eligible":false,"paired":{"lo":100.0,"hi":100.0,"n":903}},{"block":"S4-01a-cap100","arm":"cap","id":"#3/4","parent":"S2-01a #3/4","params":{"Bankroll":"large","EP":"0.8","Cap":"$100","Lat":"40"},"measured":true,"net0":76.37,"net3":80.17,"parentNet":76.37,"retention":100.0,"gate":{"rank":3,"tier":"0%","is":51.44,"oos":24.93,"retention":107.0,"retentionR":113.0,"maxdd":38.0,"drag_tail":"50%/78%","neighbors":"100%","verdict":"FAIL(G4)"},"worst":-12.39,"eligible":false,"paired":{"lo":100.0,"hi":100.0,"n":903}},{"block":"S4-01a-cap100","arm":"cap","id":"#4/4","parent":"S2-01a #4/4","params":{"Bankroll":"large","EP":"0.8","Cap":"$100","c":"0.25","Lat":"40"},"measured":true,"net0":31.23,"net3":36.37,"parentNet":200.55,"retention":15.572176514584891,"gate":{"rank":4,"tier":"0%","is":28.16,"oos":3.07,"retention":8627.0,"retentionR":25.0,"maxdd":7.0,"drag_tail":"65%/94%","neighbors":"100%","verdict":"APPROVED"},"worst":-19.72,"eligible":false,"paired":{"lo":-79.2600654855095,"hi":110.4035399592726,"n":903}},{"block":"S4-01b-cap100","arm":"cap","id":"#2/5","parent":"S2-01b #2/5","params":{"Bankroll":"large","EP":"0.7","Tox":"$0.02","Cap":"$100","c":"0.25","Lat":"40"},"measured":true,"net0":257.83,"net3":262.56,"parentNet":572.09,"retention":45.0680836931252,"gate":{"rank":1,"tier":"0%","is":183.62,"oos":74.21,"retention":87.0,"retentionR":94.0,"maxdd":6.0,"drag_tail":"33%/56%","neighbors":"100%","verdict":"APPROVED"},"worst":-19.83,"eligible":false,"paired":{"lo":-12.794593965271206,"hi":102.92895634309225,"n":903}},{"block":"S4-01b-cap100","arm":"cap","id":"#3/5","parent":"S2-01b #3/5","params":{"Bankroll":"large","EP":"0.7","Tox":"$0.03","Cap":"$100","c":"0.25","Lat":"40"},"measured":true,"net0":220.11,"net3":224.59,"parentNet":326.33,"retention":67.45012717188123,"gate":{"rank":2,"tier":"0%","is":157.08,"oos":63.03,"retention":125.0,"retentionR":94.0,"maxdd":8.0,"drag_tail":"29%/59%","neighbors":"100%","verdict":"APPROVED"},"worst":-19.83,"eligible":true,"paired":{"lo":14.927472537851116,"hi":119.97254898359003,"n":903}},{"block":"S4-01b-cap100","arm":"cap","id":"#4/5","parent":"S2-01b #4/5","params":{"Bankroll":"large","EP":"0.7","Tox":"$0.04","Cap":"$100","c":"0.25","Lat":"40"},"measured":true,"net0":215.23,"net3":219.76,"parentNet":314.44,"retention":68.44867065258873,"gate":{"rank":3,"tier":"0%","is":152.97,"oos":62.26,"retention":181.0,"retentionR":95.0,"maxdd":9.0,"drag_tail":"28%/58%","neighbors":"100%","verdict":"APPROVED"},"worst":-19.83,"eligible":true,"paired":{"lo":12.713392672042541,"hi":124.18118658004633,"n":903}},{"block":"S4-01b-cap100","arm":"cap","id":"#1/5","parent":"S2-01b #1/5","params":{"Bankroll":"large","EP":"0.7","Tox":"off","Cap":"$100","c":"0.25","Lat":"40"},"measured":true,"net0":201.6,"net3":206.16,"parentNet":321.14,"retention":62.77635922027776,"gate":{"rank":4,"tier":"0%","is":143.6,"oos":58.0,"retention":186.0,"retentionR":94.0,"maxdd":7.0,"drag_tail":"36%/62%","neighbors":"100%","verdict":"APPROVED"},"worst":-19.83,"eligible":true,"paired":{"lo":-4.756425790033214,"hi":130.30467764885967,"n":903}},{"block":"S4-01b-cap100","arm":"cap","id":"#5/5","parent":"S2-01b #5/5","params":{"Bankroll":"large","EP":"0.7","Tox":"$0.05","Cap":"$100","c":"0.25","Lat":"40"},"measured":true,"net0":180.13,"net3":184.53,"parentNet":299.11,"retention":60.22199190933101,"gate":{"rank":5,"tier":"0%","is":130.38,"oos":49.74,"retention":209.0,"retentionR":89.0,"maxdd":8.0,"drag_tail":"34%/62%","neighbors":"100%","verdict":"APPROVED"},"worst":-19.83,"eligible":true,"paired":{"lo":5.351006258661096,"hi":115.09244916310298,"n":903}},{"block":"S4-02b-cap100","arm":"cap","id":"#3/6","parent":"S2-02b #3/6","params":{"Bankroll":"750","c":"0.25","Cap":"$100","EP":"0.8","Lat":"40"},"measured":true,"net0":88.13,"net3":93.81,"parentNet":162.24,"retention":54.32075936883629,"gate":{"rank":1,"tier":"0%","is":64.61,"oos":23.53,"retention":188.0,"retentionR":85.0,"maxdd":7.0,"drag_tail":"61%/85%","neighbors":"100%","verdict":"APPROVED"},"worst":-19.72,"eligible":true,"paired":{"lo":-19.108471218750527,"hi":127.75641290016038,"n":903}},{"block":"S4-02b-cap100","arm":"cap","id":"#4/6","parent":"S2-02b #4/6","params":{"Bankroll":"750","c":"0.3","Cap":"$100","EP":"0.8","Lat":"40"},"measured":true,"net0":85.96,"net3":91.39,"parentNet":139.4,"retention":61.664275466284074,"gate":{"rank":2,"tier":"0%","is":60.98,"oos":24.98,"retention":197.0,"retentionR":96.0,"maxdd":8.0,"drag_tail":"58%/85%","neighbors":"67%","verdict":"APPROVED"},"worst":-19.72,"eligible":true,"paired":{"lo":-41.52360847855973,"hi":164.8556589002168,"n":903}},{"block":"S4-02b-cap100","arm":"cap","id":"#6/6","parent":"S2-02b #6/6","params":{"Bankroll":"1000","c":"0.3","Cap":"$100","EP":"0.8","Lat":"40"},"measured":true,"net0":74.38,"net3":80.24,"parentNet":164.36,"retention":45.25431978583597,"gate":{"rank":3,"tier":"0%","is":54.86,"oos":19.52,"retention":262.0,"retentionR":83.0,"maxdd":8.0,"drag_tail":"60%/88%","neighbors":"100%","verdict":"APPROVED"},"worst":-19.72,"eligible":false,"paired":{"lo":-121.0533073010427,"hi":211.56538754680324,"n":903}},{"block":"S4-02b-cap100","arm":"cap","id":"#1/6","parent":"S2-02b #1/6","params":{"Bankroll":"500","c":"0.25","Cap":"$100","EP":"0.8","Lat":"40"},"measured":true,"net0":62.73,"net3":67.22,"parentNet":61.16,"retention":102.5670372792675,"gate":{"rank":4,"tier":"0%","is":47.49,"oos":15.24,"retention":194.0,"retentionR":75.0,"maxdd":14.0,"drag_tail":"60%/86%","neighbors":"50%","verdict":"FAIL(G6)"},"worst":-18.56,"eligible":false,"paired":{"lo":91.9777080052279,"hi":113.15039063660423,"n":903}},{"block":"S4-02b-cap100","arm":"cap","id":"#5/6","parent":"S2-02b #5/6","params":{"Bankroll":"1000","c":"0.25","Cap":"$100","EP":"0.8","Lat":"40"},"measured":true,"net0":31.23,"net3":36.37,"parentNet":200.55,"retention":15.572176514584891,"gate":{"rank":5,"tier":"0%","is":28.16,"oos":3.07,"retention":8627.0,"retentionR":25.0,"maxdd":7.0,"drag_tail":"65%/94%","neighbors":"100%","verdict":"APPROVED"},"worst":-19.72,"eligible":false,"paired":{"lo":-79.2600654855095,"hi":110.4035399592726,"n":903}},{"block":"S4-02b-cap100","arm":"cap","id":"#2/6","parent":"S2-02b #2/6","params":{"Bankroll":"500","c":"0.3","Cap":"$100","EP":"0.8","Lat":"40"},"measured":true,"net0":-3.08,"net3":0.65,"parentNet":-3.08,"retention":null,"gate":{"rank":6,"tier":"0%","is":1.28,"oos":-4.35,"retention":-664.0,"retentionR":-248.0,"maxdd":8.0,"drag_tail":"69%/101%","neighbors":"100%","verdict":"FAIL(G2)"},"worst":-15.64,"eligible":false,"paired":null},{"block":"S4-01c-ep08-toxic","arm":"tox","id":"#2/3","parent":"S2-01a #4/4","params":{"Bankroll":"large","EP":"0.8","Tox":"$0.02","c":"0.25","Lat":"40"},"measured":true,"net0":363.67,"net3":373.07,"parentNet":200.55,"retention":181.3363251059586,"gate":{"rank":1,"tier":"0%","is":254.22,"oos":109.45,"retention":187.0,"retentionR":100.0,"maxdd":16.0,"drag_tail":"60%/76%","neighbors":"100%","verdict":"APPROVED"},"worst":-51.9,"eligible":true,"paired":{"lo":10.68060125771226,"hi":351.9839854436767,"n":903}},{"block":"S4-01c-ep08-toxic","arm":"tox","id":"#3/3","parent":"S2-01a #4/4","params":{"Bankroll":"large","EP":"0.8","Tox":"$0.03","c":"0.25","Lat":"40"},"measured":true,"net0":238.46,"net3":244.72,"parentNet":200.55,"retention":118.90301670406382,"gate":{"rank":2,"tier":"0%","is":166.41,"oos":72.05,"retention":359.0,"retentionR":101.0,"maxdd":7.0,"drag_tail":"49%/70%","neighbors":"100%","verdict":"APPROVED"},"worst":-46.69,"eligible":true,"paired":{"lo":46.5715749840399,"hi":191.2296365860944,"n":903}},{"block":"S4-01c-ep08-toxic","arm":"tox","id":"#1/3","parent":"S2-01a #4/4","params":{"Bankroll":"large","EP":"0.8","Tox":"off","c":"0.25","Lat":"40"},"measured":true,"net0":200.55,"net3":206.77,"parentNet":200.55,"retention":100.0,"gate":{"rank":3,"tier":"0%","is":142.65,"oos":57.91,"retention":559.0,"retentionR":95.0,"maxdd":7.0,"drag_tail":"55%/76%","neighbors":"100%","verdict":"APPROVED"},"worst":-39.15,"eligible":true,"paired":{"lo":100.0,"hi":100.0,"n":903}},{"block":"S4-02b-tox20000","arm":"tox","id":"#4/4","parent":"S2-02b #6/6","params":{"Bankroll":"1000","c":"0.3","Tox":"$0.02","EP":"0.8","Lat":"40"},"measured":true,"net0":387.74,"net3":397.77,"parentNet":164.36,"retention":235.90898028717447,"gate":{"rank":1,"tier":"0%","is":261.99,"oos":125.75,"retention":225.0,"retentionR":112.0,"maxdd":16.0,"drag_tail":"59%/77%","neighbors":"100%","verdict":"APPROVED"},"worst":-59.73,"eligible":true,"paired":{"lo":6.754736718298577,"hi":465.0806368113333,"n":903}},{"block":"S4-02b-tox20000","arm":"tox","id":"#3/4","parent":"S2-02b #5/6","params":{"Bankroll":"1000","c":"0.25","Tox":"$0.02","EP":"0.8","Lat":"40"},"measured":true,"net0":363.67,"net3":373.07,"parentNet":200.55,"retention":181.3363251059586,"gate":{"rank":2,"tier":"0%","is":254.22,"oos":109.45,"retention":187.0,"retentionR":100.0,"maxdd":16.0,"drag_tail":"60%/76%","neighbors":"100%","verdict":"APPROVED"},"worst":-51.9,"eligible":true,"paired":{"lo":10.68060125771226,"hi":351.9839854436767,"n":903}},{"block":"S4-02b-tox20000","arm":"tox","id":"#2/4","parent":"S2-02b #4/6","params":{"Bankroll":"750","c":"0.3","Tox":"$0.02","EP":"0.8","Lat":"40"},"measured":true,"net0":303.75,"net3":312.29,"parentNet":139.4,"retention":217.89813486370156,"gate":{"rank":3,"tier":"0%","is":210.13,"oos":93.63,"retention":212.0,"retentionR":104.0,"maxdd":17.0,"drag_tail":"61%/77%","neighbors":"100%","verdict":"APPROVED"},"worst":-47.84,"eligible":true,"paired":{"lo":-3.288960379834135,"hi":439.10064711934587,"n":903}},{"block":"S4-02b-tox20000","arm":"tox","id":"#1/4","parent":"S2-02b #3/6","params":{"Bankroll":"750","c":"0.25","Tox":"$0.02","EP":"0.8","Lat":"40"},"measured":true,"net0":243.33,"net3":251.08,"parentNet":162.24,"retention":149.98150887573965,"gate":{"rank":4,"tier":"0%","is":165.92,"oos":77.4,"retention":227.0,"retentionR":109.0,"maxdd":16.0,"drag_tail":"61%/79%","neighbors":"100%","verdict":"APPROVED"},"worst":-38.56,"eligible":true,"paired":{"lo":12.280569910575235,"hi":287.68262624589795,"n":903}},{"block":"S4-L01a-lat100","arm":"lat","id":"#3/4","parent":"S2-01a #3/4","params":{"Bankroll":"large","EP":"0.8","Lat":"100"},"measured":true,"net0":49.4,"net3":53.56,"parentNet":76.37,"retention":64.6850857666623,"gate":{"rank":1,"tier":"0%","is":31.02,"oos":18.39,"retention":39.0,"retentionR":138.0,"maxdd":41.0,"drag_tail":"55%/86%","neighbors":"100%","verdict":"FAIL(G3)"},"worst":-12.39,"eligible":false,"paired":{"lo":-26.411239792771546,"hi":155.78582078665406,"n":903}},{"block":"S4-L01a-lat100","arm":"lat","id":"#1/4","parent":"S2-01a #1/4","params":{"Bankroll":"off","EP":"0.7","Lat":"100"},"measured":true,"net0":41.36,"net3":44.62,"parentNet":95.54,"retention":43.29076826460121,"gate":{"rank":2,"tier":"0%","is":29.21,"oos":12.16,"retention":87.0,"retentionR":97.0,"maxdd":53.0,"drag_tail":"51%/84%","neighbors":"100%","verdict":"FAIL(G4)"},"worst":-12.39,"eligible":false,"paired":{"lo":-26.516025981754296,"hi":113.1035751249153,"n":903}},{"block":"S4-L01a-lat100","arm":"lat","id":"#2/4","parent":"S2-01a #2/4","params":{"Bankroll":"large","EP":"0.7","Lat":"100","c":"0.25"},"measured":true,"net0":15.5,"net3":19.75,"parentNet":321.14,"retention":4.826555396400324,"gate":{"rank":3,"tier":"0%","is":10.73,"oos":4.77,"retention":null,"retentionR":null,"maxdd":7.0,"drag_tail":"59%/96%","neighbors":"0%","verdict":"FAIL(G6)"},"worst":-24.79,"eligible":false,"paired":{"lo":-82.41111754295088,"hi":92.06128690734639,"n":903}},{"block":"S4-L01a-lat100","arm":"lat","id":"#4/4","parent":"S2-01a #4/4","params":{"Bankroll":"large","EP":"0.8","Lat":"100","c":"0.25"},"measured":true,"net0":-21.67,"net3":-16.15,"parentNet":200.55,"retention":-10.805285464971329,"gate":{"rank":4,"tier":"0%","is":-11.29,"oos":-10.38,"retention":null,"retentionR":null,"maxdd":7.0,"drag_tail":"74%/104%","neighbors":"100%","verdict":"FAIL(G1)"},"worst":-19.93,"eligible":false,"paired":{"lo":-143.1809764349927,"hi":121.56918916286641,"n":903}},{"block":"S4-L01b-lat100","arm":"lat","id":"#3/5","parent":"S2-01b #3/5","params":{"Bankroll":"large","EP":"0.7","Tox":"$0.03","Lat":"100","c":"0.25"},"measured":true,"net0":86.28,"net3":90.74,"parentNet":326.33,"retention":26.439493763981247,"gate":{"rank":1,"tier":"0%","is":61.12,"oos":25.16,"retention":490.0,"retentionR":96.0,"maxdd":6.0,"drag_tail":"47%/80%","neighbors":"100%","verdict":"APPROVED"},"worst":-22.63,"eligible":false,"paired":{"lo":-39.32625493683592,"hi":92.20839205792656,"n":903}},{"block":"S4-L01b-lat100","arm":"lat","id":"#2/5","parent":"S2-01b #2/5","params":{"Bankroll":"large","EP":"0.7","Tox":"$0.02","Lat":"100","c":"0.25"},"measured":true,"net0":46.86,"net3":51.21,"parentNet":572.09,"retention":8.191018895628309,"gate":{"rank":2,"tier":"0%","is":34.16,"oos":12.7,"retention":2906.0,"retentionR":87.0,"maxdd":7.0,"drag_tail":"54%/89%","neighbors":"100%","verdict":"APPROVED"},"worst":-22.78,"eligible":false,"paired":{"lo":-59.64315951059033,"hi":76.02615502191593,"n":903}},{"block":"S4-L01b-lat100","arm":"lat","id":"#4/5","parent":"S2-01b #4/5","params":{"Bankroll":"large","EP":"0.7","Tox":"$0.04","Lat":"100","c":"0.25"},"measured":true,"net0":17.08,"net3":21.13,"parentNet":314.44,"retention":5.431878895814781,"gate":{"rank":3,"tier":"0%","is":13.08,"oos":4.0,"retention":null,"retentionR":null,"maxdd":7.0,"drag_tail":"56%/95%","neighbors":"50%","verdict":"FAIL(G6)"},"worst":-22.78,"eligible":false,"paired":{"lo":-71.37999727656542,"hi":82.24045993963644,"n":903}},{"block":"S4-L01b-lat100","arm":"lat","id":"#1/5","parent":"S2-01b #1/5","params":{"Bankroll":"large","EP":"0.7","Tox":"off","Lat":"100","c":"0.25"},"measured":true,"net0":15.5,"net3":19.75,"parentNet":321.14,"retention":4.826555396400324,"gate":{"rank":4,"tier":"0%","is":10.73,"oos":4.77,"retention":null,"retentionR":null,"maxdd":7.0,"drag_tail":"59%/96%","neighbors":"0%","verdict":"FAIL(G6)"},"worst":-24.79,"eligible":false,"paired":{"lo":-82.41111754295088,"hi":92.06128690734639,"n":903}},{"block":"S4-L01b-lat100","arm":"lat","id":"#5/5","parent":"S2-01b #5/5","params":{"Bankroll":"large","EP":"0.7","Tox":"$0.05","Lat":"100","c":"0.25"},"measured":true,"net0":4.34,"net3":8.35,"parentNet":299.11,"retention":1.4509712146033231,"gate":{"rank":5,"tier":"0%","is":5.6,"oos":-1.26,"retention":null,"retentionR":null,"maxdd":7.0,"drag_tail":"59%/99%","neighbors":"100%","verdict":"FAIL(G2)"},"worst":-22.64,"eligible":false,"paired":{"lo":-77.5645853815953,"hi":80.46883057125405,"n":903}},{"block":"S4-L02a-lat100","arm":"lat","id":"#1/4","parent":"S2-02a #1/4","params":{"Bankroll":"large","EP":"0.7","Tox":"off","Cap":"$100","Lat":"100","c":"0.25"},"measured":true,"net0":50.48,"net3":54.55,"parentNet":201.6,"retention":25.03968253968254,"gate":{"rank":1,"tier":"0%","is":33.21,"oos":17.27,"retention":1193.0,"retentionR":121.0,"maxdd":7.0,"drag_tail":"55%/87%","neighbors":"100%","verdict":"APPROVED"},"worst":-19.83,"eligible":false,"paired":{"lo":-39.29953921546588,"hi":89.3804783776094,"n":903}},{"block":"S4-L02a-lat100","arm":"lat","id":"#3/4","parent":"S2-02a #3/4","params":{"Bankroll":"large","EP":"0.7","Tox":"$0.03","Cap":"$100","Lat":"100","c":"0.25"},"measured":true,"net0":30.0,"net3":34.51,"parentNet":220.11,"retention":13.629548861932669,"gate":{"rank":2,"tier":"0%","is":22.81,"oos":7.19,"retention":26364.0,"retentionR":73.0,"maxdd":7.0,"drag_tail":"58%/93%","neighbors":"100%","verdict":"APPROVED"},"worst":-19.83,"eligible":false,"paired":{"lo":-54.42263683196628,"hi":81.68142045667493,"n":903}},{"block":"S4-L02a-lat100","arm":"lat","id":"#4/4","parent":"S2-02a #4/4","params":{"Bankroll":"large","EP":"0.7","Tox":"$0.04","Cap":"$100","Lat":"100","c":"0.25"},"measured":true,"net0":25.75,"net3":30.24,"parentNet":215.23,"retention":11.963945546624542,"gate":{"rank":3,"tier":"0%","is":18.79,"oos":6.96,"retention":null,"retentionR":null,"maxdd":9.0,"drag_tail":"61%/94%","neighbors":"100%","verdict":"NEEDS-OOS"},"worst":-19.83,"eligible":false,"paired":{"lo":-52.6973570947786,"hi":76.62490631861122,"n":903}},{"block":"S4-L02a-lat100","arm":"lat","id":"#2/4","parent":"S2-02a #2/4","params":{"Bankroll":"large","EP":"0.7","Tox":"$0.02","Cap":"$100","Lat":"100","c":"0.25"},"measured":true,"net0":8.09,"net3":12.45,"parentNet":257.83,"retention":3.1377264088740646,"gate":{"rank":4,"tier":"0%","is":7.99,"oos":0.11,"retention":null,"retentionR":null,"maxdd":8.0,"drag_tail":"63%/98%","neighbors":"100%","verdict":"NEEDS-OOS"},"worst":-19.83,"eligible":false,"paired":{"lo":-53.55655514815586,"hi":59.834588802368074,"n":903}},{"block":"S4-L02b-lat100","arm":"lat","id":"#3/6","parent":"S2-02b #3/6","params":{"Bankroll":"750","c":"0.25","Lat":"100","EP":"0.8"},"measured":true,"net0":63.18,"net3":68.11,"parentNet":162.24,"retention":38.94230769230769,"gate":{"rank":1,"tier":"0%","is":40.85,"oos":22.33,"retention":4824.0,"retentionR":128.0,"maxdd":6.0,"drag_tail":"63%/88%","neighbors":"0%","verdict":"FAIL(G6)"},"worst":-18.79,"eligible":false,"paired":{"lo":-78.9398867189155,"hi":156.82461062136306,"n":903}},{"block":"S4-L02b-lat100","arm":"lat","id":"#4/6","parent":"S2-02b #4/6","params":{"Bankroll":"750","c":"0.3","Lat":"100","EP":"0.8"},"measured":true,"net0":1.79,"net3":6.93,"parentNet":139.4,"retention":1.2840746054519367,"gate":{"rank":2,"tier":"0%","is":3.25,"oos":-1.46,"retention":-170.0,"retentionR":-105.0,"maxdd":7.0,"drag_tail":"71%/100%","neighbors":"33%","verdict":"FAIL(G2)"},"worst":-21.9,"eligible":false,"paired":{"lo":-146.56243665274204,"hi":149.1361176898129,"n":903}},{"block":"S4-L02b-lat100","arm":"lat","id":"#2/6","parent":"S2-02b #2/6","params":{"Bankroll":"500","c":"0.3","Lat":"100","EP":"0.8"},"measured":true,"net0":-10.1,"net3":-6.26,"parentNet":-3.08,"retention":null,"gate":{"rank":3,"tier":"0%","is":-5.04,"oos":-5.06,"retention":0.0,"retentionR":0.0,"maxdd":8.0,"drag_tail":"72%/103%","neighbors":"0%","verdict":"FAIL(G1)"},"worst":-14.78,"eligible":false,"paired":null},{"block":"S4-L02b-lat100","arm":"lat","id":"#5/6","parent":"S2-02b #5/6","params":{"Bankroll":"1000","c":"0.25","Lat":"100","EP":"0.8"},"measured":true,"net0":-21.67,"net3":-16.15,"parentNet":200.55,"retention":-10.805285464971329,"gate":{"rank":4,"tier":"0%","is":-11.29,"oos":-10.38,"retention":null,"retentionR":null,"maxdd":7.0,"drag_tail":"74%/104%","neighbors":"50%","verdict":"FAIL(G1)"},"worst":-19.93,"eligible":false,"paired":{"lo":-143.1809764349927,"hi":121.56918916286641,"n":903}},{"block":"S4-L02b-lat100","arm":"lat","id":"#1/6","parent":"S2-02b #1/6","params":{"Bankroll":"500","c":"0.25","Lat":"100","EP":"0.8"},"measured":true,"net0":-33.13,"net3":-28.61,"parentNet":61.16,"retention":-54.16939175931983,"gate":{"rank":5,"tier":"0%","is":-22.47,"oos":-10.66,"retention":0.0,"retentionR":0.0,"maxdd":13.0,"drag_tail":"74%/108%","neighbors":"50%","verdict":"FAIL(G1)"},"worst":-17.35,"eligible":false,"paired":{"lo":-264.7258227624859,"hi":156.39325107922394,"n":903}},{"block":"S4-L02b-lat100","arm":"lat","id":"#6/6","parent":"S2-02b #6/6","params":{"Bankroll":"1000","c":"0.3","Lat":"100","EP":"0.8"},"measured":true,"net0":-133.96,"net3":-128.17,"parentNet":164.36,"retention":-81.50401557556583,"gate":{"rank":6,"tier":"0%","is":-88.65,"oos":-45.31,"retention":0.0,"retentionR":0.0,"maxdd":20.0,"drag_tail":"87%/126%","neighbors":"0%","verdict":"FAIL(G1)"},"worst":-43.26,"eligible":false,"paired":{"lo":-286.04731470682094,"hi":123.03295129491588,"n":903}}]};
+const M = DATA.meta, ROWS = DATA.rows;
+const money = v => v==null ? "—" : `<bdi dir="ltr">${v<0?"−$":"+$"}${Math.abs(v).toFixed(2)}</bdi>`;
+const pp = v => v==null ? "—" : v.toFixed(0) + "%";
+const ci = p => p==null ? "" : `<bdi dir="ltr">${Math.round(p.lo)}…${Math.round(p.hi)}</bdi>`;
+/* In RTL, two numbers in one run swap order. Isolate each number and keep the Hebrew word between them. */
+const frac = (a,b) => `<bdi dir="ltr">${a}</bdi> מתוך <bdi dir="ltr">${b}</bdi>`;
+const cls = v => v==null ? "" : v>0 ? "g" : v<0 ? "r" : "";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtTime = s => (s||"").replace("T"," ").replace("Z"," UTC");
+const ARM = {cap:"תקרת Kelly $100", tox:"מרווח רעילות שכן", lat:"ריפרליי 100ms"};
+const STATUS_HE = {"READ COMPLETE":"הקריאה הושלמה", "NOT RUN":"לא רץ"};
+const statusHe = s => STATUS_HE[s] || String(s)
+  .replace(/^RUNNING - (\d+) of (\d+) blocks$/, "ריצה בעיצומה — $1 מתוך $2 בלוקים")
+  .replace(/^PARTIAL - (\d+) of (\d+) blocks$/, "חלקי — $1 מתוך $2 בלוקים");
+
+document.getElementById("metaline").innerHTML = [
+  ["חלונות", M.windows], ["תאריכי UTC", M.dates], ["בלוקים", M.blocks],
+  ["מצב", statusHe(M.status)]
+].map(([k,v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join("");
+document.getElementById("built").textContent = fmtTime(M.built);
+document.getElementById("sha").textContent = M.sha;
+document.getElementById("srcFooter").textContent = M.source === "archive"
+  ? "הערכים נרשמו מהריצה המקומית (record.json), כי לוגי summary.txt חסרים."
+  : "הערכים נקראו מ־summary.txt של כל בלוק.";
+
+const sb = document.getElementById("statusBanner");
+sb.className = "banner" + (M.status==="READ COMPLETE" ? "" : " warn");
+sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)} <b>נעול:</b> המאגר, תשעת הבלוקים, הדגלים, השערים וכלל ההתקדמות לא משתנים אחרי הסיכום הראשון.</div>`;
+
+const APPROVED_ROWS = ROWS.filter(r => r.measured && (r.gate || {}).verdict === "APPROVED").length;
+/* §05 rule: 4 rows carry no flag, every closed flag moves its row, and every eligible latency variant moves too. */
+const UNFLAGGED = 4;
+const FLAGS = M.cleared + M.held + (M.pending || 0);
+const TO_STAGE5 = UNFLAGGED + M.cleared + ROWS.filter(r => r.arm === "lat" && r.eligible).length;
+const TO_STAGE5_OF = UNFLAGGED + FLAGS;
+document.getElementById("kpis").innerHTML = [
+  ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocks} בלוקים · ${M.windows} חלונות`],
+  ["עברו שערי שלב", frac(APPROVED_ROWS, M.scored), "שערים G1–G6 · G5 מדווח בלבד"],
+  ["התקדמו", frac(TO_STAGE5, TO_STAGE5_OF), `${UNFLAGGED} ללא דגל (רשום בתכנית) · ${M.cleared} דגלים נסגרו · ${M.held} נשאר`],
+
+].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
+
+/* ---- 02 parameter matrix ---- */
+(function matrix(){
+  const tbl = document.getElementById("candMatrix");
+  const qEl = document.getElementById("cmQ"), bEl = document.getElementById("cmBlock"), aEl = document.getElementById("cmArm");
+  const cntEl = document.getElementById("cmCount");
+  const COLS = ["Bankroll","EP","c","Tox","Cap","Lat"];
+  const NAMES = {Bankroll:"Bankroll", EP:"Entry Prob", c:"Kelly c", Tox:"Toxic Spr", Cap:"KellyHardCap", Lat:"Latency ms"};
+  const blocks = [...new Set(ROWS.map(r=>r.block))];
+  bEl.innerHTML = '<option value="">כל הבלוקים</option>' + blocks.map(b=>`<option>${b}</option>`).join("");
+  aEl.innerHTML = '<option value="">כל הצירים</option>' + Object.entries(ARM).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+  function render(){
+    const q = (qEl.value||"").trim().toLowerCase(), b = bEl.value, a = aEl.value;
+    const shown = ROWS.filter(r => (!b || r.block===b) && (!a || r.arm===a) &&
+      (!q || (r.block+" "+r.id+" "+ARM[r.arm]+" "+JSON.stringify(r.params)).toLowerCase().includes(q)));
+    const head = `<thead><tr><th>בלוק</th><th>ציר</th><th>הגדרה</th>` +
+      COLS.map(k=>`<th>${NAMES[k]}</th>`).join("") + `<th>סטטוס</th></tr></thead>`;
+    const body = shown.map(r=>`<tr>
+      <td class="src">${r.block}</td><td>${ARM[r.arm]}</td><td class="src">${r.id}</td>` +
+      COLS.map(k=>r.params[k]!=null?`<td class="src">${esc(r.params[k])}</td>`:`<td class="cell-na"></td>`).join("") +
+      `<td>${r.measured?`<span class="pill pass">נמדד</span>`:`<span class="pill n">ממתין</span>`}</td></tr>`).join("");
+    tbl.innerHTML = head + `<tbody>${body}</tbody>`;
+    cntEl.textContent = `${shown.length} מתוך ${ROWS.length} הגדרות`;
+  }
+  qEl.oninput = render; bEl.onchange = render; aEl.onchange = render; render();
+})();
+
+/* ---- 03 results ---- */
+function verdictPill(v){
+  if(!v) return `<span class="pill n">ממתין</span>`;
+  const pass = v==="APPROVED", wait = v==="GATED" || v==="N/A";
+  return `<span class="pill ${pass?"pass":wait?"warn":"fail"}">${esc(v)}</span>`;
+}
+function dragTailHTML(s){
+  if(!s || s==="—") return "—";
+  const p = String(s).replace(/%/g,"").split("/").map(x=>parseFloat(x));
+  if(p.length!==2 || p.some(isNaN)) return esc(s);
+  const c = (v,hi) => v==null ? "" : v<=hi ? "g" : "r";
+  return `<bdi dir="ltr"><span class="${c(p[0],30)}">${p[0]}%</span><span class="dt-sep"> / </span><span class="${c(p[1],50)}">${p[1]}%</span></bdi>`;
+}
+const bf = document.getElementById("fBlock"), af = document.getElementById("fArm"),
+      sf = document.getElementById("fState"), q = document.getElementById("search");
+[...new Set(ROWS.map(r=>r.block))].forEach(b=>bf.insertAdjacentHTML("beforeend",`<option>${b}</option>`));
+const tblBody = document.querySelector("#tbl tbody");
+function rowHTML(r){
+  const g = r.gate || {}, dd = g.maxdd==null?0:Math.min(g.maxdd,100);
+  return `<tr>
+    <td class="src">${r.block}</td><td>${ARM[r.arm]}</td><td class="src">${r.id}</td>
+    <td class="src">${r.parent}</td>
+    <td class="num ${cls(r.net0)}">${r.measured?money(r.net0):"—"}</td>
+    <td class="num">${r.parentNet==null?"—":money(r.parentNet)}</td>
+    <td class="num">${r.retention==null?"—":pp(r.retention)+(r.paired?`<span class="ci">${ci(r.paired)}</span>`:"")}</td>
+    <td class="num">${r.measured?pp(g.maxdd):"—"}${r.measured?`<span class="mini"><span style="width:${dd}%;background:${(g.maxdd||0)>25?'#ef6a6a':'#56d364'}"></span></span>`:""}</td>
+    <td class="num dt-cell">${r.measured?dragTailHTML(g.drag_tail):"—"}</td>
+    <td class="num">${r.worst==null?"—":money(r.worst)}</td>
+    <td>${verdictPill(r.measured?(g.verdict||"n/a"):null)}</td>
+    <td>${r.measured?`<span class="pill ${r.eligible?"pass":"n"}">${r.eligible?"כן":"לא"}</span>`:"—"}</td></tr>`;
+}
+let stateFilter = "";
+function okState(r){
+  if(stateFilter==="measured") return r.measured;
+  if(stateFilter==="pending") return !r.measured;
+  if(stateFilter==="eligible") return r.eligible;
+  return true;
+}
+function render(){
+  const b = bf.value, a = af.value, s = (q.value||"").trim().toLowerCase();
+  const rows = ROWS.filter(r => (!b || r.block===b) && (!a || r.arm===a) && okState(r) &&
+    (!s || (r.block+" "+r.id+" "+r.parent+" "+ARM[r.arm]).toLowerCase().includes(s)));
+  tblBody.innerHTML = rows.map(rowHTML).join("");
+  document.getElementById("count").textContent = rows.length + " מתוך " + ROWS.length + " הגדרות";
+}
+bf.onchange = af.onchange = render; q.oninput = render;
+document.getElementById("resFilters").innerHTML = [["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]
+  .map(([v,t],i)=>`<button type="button" class="f-btn${i===0?" active":""}" data-v="${v}">${t}</button>`).join("");
+document.getElementById("resFilters").addEventListener("click", e=>{
+  const btn = e.target.closest(".f-btn"); if(!btn) return;
+  document.querySelectorAll("#resFilters .f-btn").forEach(x=>x.classList.remove("active"));
+  btn.classList.add("active"); stateFilter = btn.getAttribute("data-v"); render();
+});
+render();
+
+document.getElementById("verdictStrip").innerHTML = [
+  {c:"ok", k:"וריאנטים זכאים", v:M.eligible, s:"פסק דין, Net חיובי, שימור Net מול הורה 50%+"},
+  {c:"warn", k:"דגלים שנשארו", v:M.held, s:((M.flagsHeld||[]).join(", ") || "אין") + " · PENDING " + (M.pending||0)},
+  {c:"ok", k:"דגלים שנסגרו", v:M.cleared, s:(M.flagsCleared||[]).join(", ") || "אין עדיין"},
+  {c:"info", k:"מוביל Net (דיווח)", v:M.best==null?"—":money(M.best), s:M.bestId || "אין שורה נמדדת"}
+].map(o=>`<div class="vcard ${o.c}"><div class="vk"><span>${o.k}</span></div><div class="vv">${o.v}</div><div class="vs">${esc(o.s)}</div></div>`).join("");
+
+/* ---- 04 analysis ---- */
+document.getElementById("armCards").innerHTML = ["cap","tox","lat"].map(a=>{
+  const st = (M.armStat||{})[a] || {measured:0, eligible:0};
+  const blocks = [...new Set(ROWS.filter(r=>r.arm===a).map(r=>r.block))];
+  const done = blocks.filter(b => (M.blocksInfo||[]).find(x=>x.block===b&&x.run)).length;
+  return `<div class="card ${a==="cap"?"trackB":a==="tox"?"trackR":"trackA"}">
+    <h3>${ARM[a]}</h3>
+    <div class="big">${st.eligible} <span style="font-size:14px;color:var(--dim);font-weight:400">זכאים</span></div>
+    <div class="small">${st.measured} נמדדו · ${done} מתוך ${blocks.length} בלוקים</div>
+    <div class="small" style="margin-top:8px">${{cap:"משתנה: KellyHardCap $300 → $100. מבודד את השפעת הגודל על הזנב.",
+      tox:"משתנה: ToxicEntrySpread לערך שכן. מבודד את השפעת ספי הרעילות.",
+      lat:"משתנה: Latency 40ms → 100ms. בודק עמידות השהיה."}[a]}</div></div>`;
+}).join("");
+
+const tipEl = document.getElementById("tip");
+function bindTip(el, html){
+  if(!tipEl) return;
+  el.style.cursor = "pointer";
+  el.addEventListener("mouseenter", ()=>{ tipEl.innerHTML = html; tipEl.classList.add("on"); });
+  el.addEventListener("mousemove", e=>{ tipEl.style.left = (e.clientX+14)+"px"; tipEl.style.top = (e.clientY+14)+"px"; });
+  el.addEventListener("mouseleave", ()=>tipEl.classList.remove("on"));
+}
+const cmp = ROWS.filter(r=>r.measured && r.net0!=null);
+document.getElementById("cmpTag").textContent = cmp.length + " שורות";
+(function chartCmp(){
+  const box = document.getElementById("chartCmp");
+  if(!box) return;
+  if(!cmp.length){ box.innerHTML = `<p class="small">אין שורות נמדדות עדיין.</p>`; return; }
+  const W = 560, rowH = 26, padL = 120, padR = 46, padT = 8, H = padT + cmp.length*rowH + 12;
+  const vals = [0]; cmp.forEach(r=>{ vals.push(r.net0, r.parentNet||0); });
+  const maxV = Math.max(...vals), minV = Math.min(...vals), span = (maxV-minV)||1;
+  const X = v => padL + (v-minV)/span*(W-padL-padR), x0 = X(0);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+  svg += `<line x1="${x0}" x2="${x0}" y1="${padT}" y2="${padT+cmp.length*rowH}" stroke="var(--line2)"/>`;
+  cmp.forEach((r,i)=>{
+    const y = padT + i*rowH;
+    const bar = (v,c,op,yy,hh)=>{ const x1=Math.min(x0,X(v)), w=Math.abs(X(v)-x0);
+      return `<rect x="${x1.toFixed(1)}" y="${yy}" width="${Math.max(1,w).toFixed(1)}" height="${hh}" rx="2.5" fill="${c}" opacity="${op}"/>`; };
+    svg += `<g class="cwr" data-i="${i}">`;
+    svg += `<text x="${padL-8}" y="${y+13}" text-anchor="end" font-size="9.5" fill="var(--ink)" font-family="var(--mono)">${esc(r.block+" "+r.id)}</text>`;
+    svg += bar(r.parentNet||0,"var(--blue)","0.35",y+3,9);
+    svg += bar(r.net0, r.eligible?"var(--green)":"var(--red)","0.92",y+13,9);
+    svg += `<text x="${W-4}" y="${y+13}" text-anchor="end" font-size="9" fill="var(--dim)" font-family="var(--mono)">${r.net0.toFixed(0)}</text></g>`;
+  });
+  svg += `</svg>`;
+  box.innerHTML = svg;
+  box.querySelectorAll(".cwr").forEach(g=>{
+    const r = cmp[+g.getAttribute("data-i")];
+    bindTip(g, `<b>${esc(r.block)} ${esc(r.id)}</b><br>${ARM[r.arm]}<br>Net: ${r.net0.toFixed(2)}<br>הורה: ${r.parentNet==null?"—":r.parentNet.toFixed(2)}<br>שימור Net מול הורה: ${r.retention==null?"—":r.retention.toFixed(0)+"%"}${r.paired?` · 95% ${ci(r.paired)}`:""}<br>${((r.gate||{}).verdict)||"—"}`);
+  });
+})();
+
+const wrows = ROWS.filter(r=>r.worst!=null).sort((a,b)=>a.worst-b.worst);
+(function chartWorst(){
+  const box = document.getElementById("chartWorst");
+  if(!box) return;
+  if(!wrows.length){ box.innerHTML = `<p class="small">אין חלון גרוע מחושב עדיין.</p>`; return; }
+  const W = 520, rowH = 26, padL = 120, padR = 40, padT = 8, H = padT + wrows.length*rowH + 18;
+  // Keep the -$35 report bound inside the drawing area, even on a small sample.
+  const lo = Math.min(-40, ...wrows.map(r=>r.worst));
+  const X = v => padL + (v/lo)*(W-padL-padR);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+  svg += `<line x1="${X(-35)}" x2="${X(-35)}" y1="${padT}" y2="${padT+wrows.length*rowH}" stroke="var(--amber)" stroke-dasharray="5 3"/>`;
+  svg += `<text x="${X(-35)-4}" y="${padT+10}" text-anchor="end" font-size="9" fill="var(--amber)" font-family="var(--mono)">-35</text>`;
+  wrows.forEach((r,i)=>{
+    const y = padT + i*rowH, w = Math.abs(X(r.worst) - X(0));
+    svg += `<g class="wwr" data-i="${i}">`;
+    svg += `<text x="${padL-8}" y="${y+13}" text-anchor="end" font-size="9.5" fill="var(--ink)" font-family="var(--mono)">${esc(r.block+" "+r.id)}</text>`;
+    svg += `<rect x="${X(r.worst).toFixed(1)}" y="${y+6}" width="${Math.max(1,w).toFixed(1)}" height="11" rx="2.5" fill="var(--red)" opacity="0.75"/>`;
+    svg += `<text x="${W-4}" y="${y+14}" text-anchor="end" font-size="9" fill="var(--dim)" font-family="var(--mono)">${r.worst.toFixed(1)}</text></g>`;
+  });
+  svg += `</svg>`;
+  box.innerHTML = svg;
+  box.querySelectorAll(".wwr").forEach(g=>{
+    const r = wrows[+g.getAttribute("data-i")];
+    bindTip(g, `<b>${esc(r.block)} ${esc(r.id)}</b><br>חלון גרוע: ${r.worst.toFixed(2)}<br>Net: ${r.net0==null?"—":r.net0.toFixed(2)}`);
+  });
+})();
+
+/* ---- 06 record ---- */
+const rec = M.record || {};
+const rowsRec = [
+  ["קומיט הבנייה", rec.head],
+  ["שינוי ה־Rust האחרון", rec.lastRust],
+  ["חתימת SHA-256 של הקובץ הבינארי", (M.binary||{}).hash],
+  ["זמן הקובץ הבינארי", (M.binary||{}).time],
+  ["חתימת קובץ המאגר", rec.poolSha],
+  ["חתימת המאגר הקפואה", rec.poolShaPinned],
+  ["חתימת קובץ התכנית", rec.planSha],
+  ["שורות במאגר", rec.poolRows],
+  ["חלונות במניפסט", rec.manifest],
+  ["תיקיית הריצה", rec.runDir],
+];
+const srcBadge = s => s==="recorded" ? `<span class="pill warn">נרשם בקריאה</span>` : `<span class="pill n">נמדד בבנייה</span>`;
+document.querySelector("#recTbl tbody").innerHTML = rowsRec.map(([k,v]) =>
+  `<tr><td>${esc(k)}</td><td class="src" style="word-break:break-all">${esc(v==null?"—":v)}</td><td>${srcBadge(M.source==="archive"?"recorded":"measured")}</td></tr>`).join("");
+document.getElementById("poolSrc").textContent = M.source === "archive"
+  ? "מקור: הערכים נרשמו בקריאת הריצה המקומית."
+  : "מקור: הערכים נמדדו בזמן הבנייה מהקובץ המקומי.";
+
+document.querySelector("#chkTbl tbody").innerHTML = M.checklist.map(c => {
+  const [txt, cl] = c.ok===true ? ["עבר","badge-ok"] : c.ok===false ? ["נכשל","badge-no"] : ["לבדיקה","badge-wait"];
+  return `<tr><td>${c.n}</td><td>${esc(c.item)}</td><td><span class="${cl}">${txt}</span></td><td class="muted">${esc(c.detail)}</td><td>${srcBadge(c.src)}</td></tr>`;
+}).join("");
+
+const poolRows = Object.entries(M.pool || {});
+const poolMax = Math.max(1, ...poolRows.map(([,n])=>n));
+document.querySelector("#poolTbl tbody").innerHTML =
+  poolRows.map(([d,n]) => `<tr><td class="src">${d}</td><td class="num">${n}</td><td class="num">${(n/M.windows*100).toFixed(1)}%<span class="poolbar"><span style="width:${(n/poolMax*100).toFixed(1)}%"></span></span></td></tr>`).join("") +
+  `<tr><td><b>סך הכול</b></td><td class="num"><b>${poolRows.reduce((a,[,n])=>a+n,0)}</b></td><td class="num">100%</td></tr>`;
+</script>
+</body>
+</html>
