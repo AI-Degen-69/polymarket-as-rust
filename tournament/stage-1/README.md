@@ -1,12 +1,12 @@
 # Stage 1 — Split A Parameter Tournament (`DONE`)
 
-- **Status:** Completed (`43` sweeps, `425` configuration rows, `377` unique configs, `0` unmatched).
+- **Status:** Completed (`43` blocks, `425` rows, `377` unique configurations, `0` unmatched).
 - **Dataset:** `350` unique pristine windows (`7` capture sets across `5` UTC dates: `2026-12-03` through `2026-12-07`), `QueueDecay=conservative`, `G1–G4=DEFERRED`.
-- **Outcome:** `21` sweeps eliminated (`0` promoted), `22` sweeps survived -> **`49` promoted Stage 2 runs** (`21` Tier A + `28` Tier B).
+- **Outcome:** `21` blocks eliminated (`0` promoted), `22` blocks survived -> **`49` rows advanced to Stage 2** (`21` Tier A + `28` Tier B).
 
 ## Contents
 
-- [`dashboard/stage-1-dashboard.html`](dashboard/stage-1-dashboard.html) — Self-contained interactive Stage 1 Split A dashboard (`43` sweeps, `425` configs, MaxDD & ROMAD). Rebuild guide: [`dashboard/README.md`](dashboard/README.md).
+- [`dashboard/stage-1-dashboard.html`](dashboard/stage-1-dashboard.html) — Self-contained interactive Stage 1 Split A dashboard (`43` blocks, `425` rows, MaxDD & ROMAD). Rebuild guide: [`dashboard/README.md`](dashboard/README.md).
 - [`ledger/stage1-directional-ledger.md`](ledger/stage1-directional-ledger.md) — Persistent append-only Stage 1 ledger (`S1-01`..`S1-43`). (`stage1-directional-ledger.jsonl` is a local git-ignored artifact under `logs/sweeps/stage1/`.)
 - [`ledger/stage1-baseline.json`](ledger/stage1-baseline.json) — `DEFAULTS` reference (`+$62.21` / `+$0.2074/w`, `ROI +5.77%`, `Drag/Tail 21%/33%` on `300w` Set 7).
 - [`ledger/sweep-roadmap-checklist.md`](ledger/sweep-roadmap-checklist.md) — Stage 1 sweep execution checklist.

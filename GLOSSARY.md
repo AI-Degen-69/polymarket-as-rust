@@ -145,7 +145,7 @@ Tournament counting uses six nouns. Verdicts use three labels. Each has one name
 
 | Term | Meaning | Where it appears | Not to be confused with |
 | :--- | :--- | :--- | :--- |
-| **Block** (`בלוק`) | One sweep-runner invocation: one parameter grid over one pool, one summary directory. | `tournament/*/dashboard/`, `logs/sweeps/<run>/<block>/` | A row. One block scores many rows. |
+| **Block** (`בלוק`) | One `sweep-params.ps1` invocation: one parameter grid over one pool, one summary directory. | `tournament/*/dashboard/`, `logs/sweeps/<stage>/<block>/` | A row. One block scores many rows. |
 | **Row** (`שורה`) | One configuration scored inside one block over the whole pool. The unit that gates and tables rank. | stage dashboards, `data.json` | A block. A unique configuration. |
 | **Configuration** (`הגדרה`) | One full set of parameter values. The same configuration can appear as a row in several blocks. | `DEFAULTS.json`, run labels | A row. A block. |
 | **Unique configuration** (`הגדרה ייחודית`) | A configuration counted once after duplicates across blocks are removed. | stage READMEs, dashboard subtitles | A row. Rows can repeat a configuration. |
@@ -157,4 +157,6 @@ Tournament counting uses six nouns. Verdicts use three labels. Each has one name
 
 > **Counted nouns:** write `block`, `row`, `configuration`, `unique configuration`, `window` or `pool`. Do not write `sweep`, `scan`, `round`, `run`, `config` or `candidate` for any of them. `Candidate` keeps its meaning in §2.
 >
-> **Verdicts:** write `passed <gate>` with the gate named, for example `passed G1–G4`. `Passed` alone is not a verdict. The runner's `APPROVED` output stays a gate verdict and never labels promotion.
+> **Verdicts:** write `passed <gate>` with the gate named, for example `passed G1–G4`. `Passed` alone is not a verdict. Do not write `moved on`; write `advanced`. The runner's `APPROVED` output stays a gate verdict and never labels promotion.
+>
+> **Scope:** this section governs new and edited text. Stage ledgers, locked plans (`stage-2/plan.md`, `stage-4/PLAN.md`), changelog entries and roster lines written before it keep their wording, including `sweeps`, `runs` and `configs`. Fix a live summary the next time you edit it.
