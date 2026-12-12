@@ -77,9 +77,6 @@
     <table id="candMatrix"><thead></thead><tbody></tbody></table>
   </div>
 <h2>תוצאות <span class="tag">03</span></h2>
-  <p class="note">שלושה מספרים מסבירים את הסעיף. <bdi dir="ltr" id="fnRows"></bdi> שורות נמדדו, <bdi dir="ltr" id="fnMat"></bdi> מהן מעל רף הדלתא, ו־<bdi dir="ltr" id="fnProm"></bdi> הגדרות קודמו לשלב 2. אלה שלוש מדידות שונות. הכרטיס הראשון מראה למה.</p>
-  <div class="card" id="funnel"></div>
-
   <div class="card">
     <h3>חמישה מנצחים — הדלתה הגבוהה ביותר בלי הגדלת זנב</h3>
     <p class="small" style="margin:0">מסננת: <bdi dir="ltr">Delta/w ≥ +$0.03</bdi>, <bdi dir="ltr">Tail ≤ Tail בסיס + 5pp</bdi>, סבב אחד לכל שורה. המספר הראשון הוא הזנב של הבסיס, השני הוא הזנב של ההגדרה. ה־<bdi dir="ltr">pp</bdi> הוא שינוי הזנב: ירוק פירושו זנב קטן יותר.</p>
@@ -89,12 +86,6 @@
         <tbody></tbody>
       </table>
     </div>
-  </div>
-
-  <div class="card">
-    <h3>פרמטרים שהם רעש — להשאיר אותם כמו שהם</h3>
-    <p class="small" style="margin:0">הציר לא מזיז את <bdi dir="ltr">Net0/w</bdi> ביותר מ־<bdi dir="ltr">$0.01</bdi>, או שכל הערכים זהים.</p>
-    <div class="noise" id="noise"></div>
   </div>
 
   <p class="note" style="margin-top:22px">כל <bdi dir="ltr" id="metaCfg2">425</bdi> שורות ההגדרה. לחיצה על שורה פותחת את כל הפרמטרים שלה. מיון לפי <bdi dir="ltr">Net0</bdi> לבדו מטעה: כדאי לקרוא גם <bdi dir="ltr">Deployed</bdi> ו־<bdi dir="ltr">ROI−Base</bdi>.</p>
@@ -306,36 +297,6 @@ if (window.self !== window.top) {
   ];
   document.getElementById('kpis').innerHTML = k.map(([a,b,c])=>
     `<div class="kpi"><div class="k">${a}</div><div class="v">${b}</div><div class="s">${c}</div></div>`).join('');
-})();
-
-/* ---------- results funnel and noise ---------- */
-(function funnel(){
-  const total = CFG.length, mat = CFG.filter(c=>c.b==='material').length, prom = D.meta.promoted;
-  const pct = n => (100*n/total).toFixed(1)+'%';
-  const plain = n => n.toLocaleString('en-US');
-  document.getElementById('fnRows').textContent = plain(total);
-  document.getElementById('fnMat').textContent = plain(mat);
-  document.getElementById('fnProm').textContent = plain(prom);
-  const row = (lbl, n, style) =>
-    `<div class="bar"><span class="lbl">${lbl}</span><span class="track"><span class="fill" style="${style}"></span></span><span class="num">${int(n)}</span></div>`;
-  document.getElementById('funnel').innerHTML =
-    `<h3>מהשורות שנמדדו להגדרות שקודמו</h3>
-     <div class="bars">
-       ${row('שורות שנמדדו', total, 'width:100%')}
-       ${row('מעל רף הדלתא', mat, `width:${pct(mat)};background:linear-gradient(90deg,#8a6c1f,var(--amber))`)}
-       ${row('קודמו לשלב 2', prom, `width:${pct(prom)}`)}
-     </div>
-     <p class="small" style="margin:10px 0 0">שלושת המספרים מודדים דברים שונים. רף <bdi dir="ltr">Δ/w ≥ +$0.03</bdi> חל על כל שורה בנפרד, ולכן ${int(mat)} שורות עוברות אותו. הקידום בחר ${int(prom)} ריצות מתוך הסבבים: ${int(D.meta.promotedA)} Tier A (אישור ראשי) ו־${int(D.meta.promotedB)} Tier B (מחליפים משניים). שלב 2 בחן את ${int(prom)} ההגדרות על 553 חלונות חדשים, ו־${int(D.meta.stage2Approved)} עברו את השערים.</p>`;
-
-  // noise: no sweep where this axis was material or risk-control, and spread <= $0.01/w
-  const NOISE_BAR = 0.01;
-  const byAxis = {};
-  AX.forEach(a => {(byAxis[a.axis] ||= []).push(a);});
-  const noise = Object.entries(byAxis)
-    .filter(([k,arr]) => arr.every(a => a.spread <= NOISE_BAR) && !arr.some(a => a.verdict==='MATERIAL' || a.verdict==='RISK/TAIL'))
-    .sort((a,b)=>b[1].length-a[1].length)
-    .map(([k,arr])=>`<span class="chip">${k} · ${arr.length}</span>`);
-  document.getElementById('noise').innerHTML = noise.length ? noise.join('') : '<span class="small">לא נמצאו צירים שטוחים.</span>';
 })();
 
 
