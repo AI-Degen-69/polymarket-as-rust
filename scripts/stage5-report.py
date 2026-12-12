@@ -57,6 +57,8 @@ def norm_bank(text):
     low = (text or "").lower()
     if "off" in low or "flat" in low or not low:
         return "off"
+    if "large" in low:
+        return "large"
     v = num(text)
     return str(int(v)) if v is not None else low
 
