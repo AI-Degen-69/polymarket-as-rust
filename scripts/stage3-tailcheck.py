@@ -6,6 +6,9 @@ Usage:
     py -3 scripts/stage3-tailcheck.py --blocks S2-01a-anchor-and-kelly-prob
     py -3 scripts/stage3-tailcheck.py --stage 4
 
+`--stage 4` reads the Stage 4 blocks and defaults `--dir` to
+`logs/sweeps/stage-4`.
+
 For every configuration in every block it:
   1. reads the `window_end` rows of the run logs,
   2. sums `net_pnl_micro` over the rows where `complete` is true,
@@ -156,13 +159,14 @@ def collect(base, block):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dir", default=str(ROOT / "logs/sweeps/stage-3"))
+    ap.add_argument("--dir", default=None,
+                    help="run directory (default: logs/sweeps/stage-<stage>)")
     ap.add_argument("--blocks", nargs="*", default=None)
     ap.add_argument("--maxpair", default="980000", help="default max pair bid in micro")
     ap.add_argument("--stage", type=int, default=3, choices=(3, 4),
                     help="3 reads the stage-3 blocks, 4 reads the stage-4 blocks")
     a = ap.parse_args()
-    base = pathlib.Path(a.dir)
+    base = pathlib.Path(a.dir) if a.dir else ROOT / "logs/sweeps" / f"stage-{a.stage}"
     if not base.exists():
         sys.exit(f"no run directory at {base}")
 
