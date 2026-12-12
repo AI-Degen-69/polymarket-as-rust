@@ -36,8 +36,8 @@ POOL_SHA = "8E75D610CC93743DFC2A120A2C9266192CFC0BC2EE60F00AA5C3B0BB13DB0E1F"
 # block id, arm, parent block, config count, grid (one dict per config, sweep order)
 BLOCKS = [
     ("S4-01a-cap100", "cap", "S2-01a-anchor-and-kelly-prob", 4,
-     [dict(Bankroll="off", EP="0.7", Cap="$100"), dict(Bankroll="off", EP="0.8", Cap="$100"),
-      dict(Bankroll="large", EP="0.7", Cap="$100"), dict(Bankroll="large", EP="0.8", Cap="$100")]),
+     [dict(Bankroll="off", EP="0.7", Cap="$100"), dict(Bankroll="large", EP="0.7", Cap="$100"),
+      dict(Bankroll="off", EP="0.8", Cap="$100"), dict(Bankroll="large", EP="0.8", Cap="$100")]),
     ("S4-01b-cap100", "cap", "S2-01b-kelly-ep07-toxic-plateau", 5,
      [dict(Bankroll="large", EP="0.7", Tox="off", Cap="$100"),
       dict(Bankroll="large", EP="0.7", Tox="$0.02", Cap="$100"),
@@ -176,7 +176,11 @@ def live_params(p, head, fallback):
     out = dict(fallback)
     bank = (p.get("Bankroll") or "").strip()
     m = re.search(r"\$(\d+)", bank)
-    if bank.lower().startswith("large"):
+    # A flat row prints "off" (or "flat"). The static grid holds the sweep order,
+    # not the summary order, so a missed flat value would print the wrong sizing.
+    if bank.lower().startswith(("off", "flat")) or bank in ("", "-", "—"):
+        out["Bankroll"] = "off"
+    elif bank.lower().startswith("large"):
         out["Bankroll"] = "large"
     elif m:
         out["Bankroll"] = m.group(1)
@@ -374,7 +378,8 @@ def main():
     # The archive is the fallback only when the logs are absent. A run in
     # progress has real files, so it must never be overwritten by old values.
     no_logs = not run_dir.exists() or not any((run_dir / b[0]).exists() for b in BLOCKS)
-    if archive and not any(r["measured"] for r in rows) and no_logs:
+    used_archive = bool(archive and not any(r["measured"] for r in rows) and no_logs)
+    if used_archive:
         rows = archive["rows"]
         block_info = archive["meta"]["blocksInfo"]
 
@@ -499,7 +504,7 @@ def main():
 
     meta = {
         "status": status, "statusNote": note,
-        "source": "archive" if (archive and not measured and no_logs) else "live",
+        "source": "archive" if used_archive else "live",
         "windows": 903, "dates": len(pool_dates),
         "blocks": len(BLOCKS), "blocksRun": len(ran),
         "rows": len(rows), "planned": sum(b["configs"] for b in block_info),
@@ -521,16 +526,18 @@ def main():
         "sha": hashlib.sha256(json.dumps([str(p.stat().st_mtime) for p in (run_dir, parent_dir)
                                           if p.exists()]).encode()).hexdigest()[:12],
     }
-    if archive and not measured and no_logs:
-        for k in ("windows", "dates", "blocksRun", "scored", "eligible", "best", "bestId",
-                  "cleared", "held", "pending", "armStat", "flagsCleared", "flagsHeld",
-                  "flagsPending", "pool", "binary", "record"):
+    if used_archive:
+        for k in ("status", "statusNote", "windows", "dates", "blocksRun", "scored", "eligible",
+                  "best", "bestId", "cleared", "held", "pending", "armStat", "flagsCleared",
+                  "flagsHeld", "flagsPending", "pool", "binary", "record"):
             if k in archive["meta"]:
                 meta[k] = archive["meta"][k]
         rec = {c["n"]: c for c in archive["meta"].get("checklist", [])}
         for c in checklist:
             if c["n"] in rec:
-                c.update(ok=rec[c["n"]]["ok"], detail=rec[c["n"]]["detail"], src="recorded")
+                # Keep the original source label: a recorded item stays recorded.
+                c.update(ok=rec[c["n"]]["ok"], detail=rec[c["n"]]["detail"],
+                         src=rec[c["n"]].get("src", "recorded"))
 
     payload = {"meta": meta, "rows": rows}
     js = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))

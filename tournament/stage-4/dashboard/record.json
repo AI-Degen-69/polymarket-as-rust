@@ -2,7 +2,7 @@
  "meta": {
   "status": "READ COMPLETE",
   "statusNote": "לכל תשעת הבלוקים יש סיכום. שערים וספי זכאות נקראו.",
-  "source": "live",
+  "source": "archive",
   "windows": 903,
   "dates": 11,
   "blocks": 9,
@@ -208,8 +208,8 @@
    "runDir": "C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\logs\\sweeps\\stage-4",
    "dataDir": "C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\data"
   },
-  "built": "2026-12-12T20:15Z",
-  "sha": "62b5b369deeb"
+  "built": "2026-12-12T23:51Z",
+  "sha": "4f53cda18c2b"
  },
  "rows": [
   {
@@ -291,7 +291,7 @@
    "id": "#3/4",
    "parent": "S2-01a #3/4",
    "params": {
-    "Bankroll": "large",
+    "Bankroll": "off",
     "EP": "0.8",
     "Cap": "$100",
     "Lat": "40"
