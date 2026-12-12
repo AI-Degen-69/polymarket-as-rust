@@ -182,7 +182,7 @@ def parse(path):
         if mode == "g":
             fs = [x for x in re.split(r"\s{2,}", s) if x]
             if len(fs) == 9 and fs[0].isdigit() and fs[1] in ("0%", "3%"):
-                # Under the amended gates fs[4] is Retain C/R: chronological
+                # Under the amended gates fs[4] is G3 C/R: chronological
                 # tail retention per window (G3) / random-split median retention.
                 retain = nums(fs[4])
                 gates.append({

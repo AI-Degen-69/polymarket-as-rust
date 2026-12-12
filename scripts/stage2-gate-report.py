@@ -36,7 +36,8 @@ def read_block(path):
     with open(path, encoding="utf-8-sig", errors="replace") as f:
         lines = f.read().splitlines()
     perf, gates = [], []
-    new_style = any("Retain C/R" in ln for ln in lines)
+    # Both names: summaries written before 2026-12-12 print "Retain C/R".
+    new_style = any("Retain C/R" in ln or "G3 C/R" in ln for ln in lines)
     mode = None
     for ln in lines:
         if "CONFIG LEADERBOARD - PERFORMANCE METRICS" in ln:
@@ -100,7 +101,7 @@ def main():
                 "dragtail": g0["dragtail"] if g0 else "?", "verdict0": g0["verdict"] if g0 else "?",
                 "verdict3": g3["verdict"] if g3 else "?",
             })
-    hdr = ("| Block | Config | Net @0% | Net @3% | Retain C @0% | Retain R @0% | MaxDD new | MaxDD old "
+    hdr = ("| Block | Config | Net @0% | Net @3% | G3 tail @0% | G2 median @0% | MaxDD new | MaxDD old "
            "| Drag/Tail | First fail @0% | Verdict @0% | Verdict @3% |")
     print(hdr)
     print("| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- | :--- |")

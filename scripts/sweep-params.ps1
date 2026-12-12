@@ -3686,7 +3686,7 @@ try {
     $plainSummary.Add((Format-TableDashLine -Columns $metricCols -Colorize $false))
     $plainSummary.Add("  Win = windows won / windows with results at 0% floor; n/a = no window results")
     $plainSummary.Add("  Split = seeded random 70/30 over window order; Out Sample is the median of repeated shuffles, not the last 30% of the file. Max Drawdown is peak-to-trough on the chronological equity curve. The Method column names the split each row used: random-median, chronological when only capture totals existed, or none when the series was too short.")
-    $plainSummary.Add("  Retain C/R = chronological tail retention, per window (G3) / random-split median retention (diagnostic). G2 uses the random median. Two splits answer two questions: stability vs decay over time.")
+    $plainSummary.Add("  G3 C/R = chronological tail retention, per window (G3) / random-split median retention (diagnostic). G2 uses the random median. Two splits answer two questions: stability vs decay over time.")
     $plainSummary.Add("")
     $plainSummary.Add("  STRATEGY VERIFICATION - G1-G6 SURVIVAL GATES (Dual 0% Floor vs. 3% Tier-1)")
     $g5ModeText = if ($script:G5GateReportOnly) { "REPORT-ONLY (Stage 2 amendment)" } else { "enforced" }
@@ -3699,7 +3699,7 @@ try {
     $vWidths = @(4, 5, 10, 10, 13, 12, 11, 9, 12)
     $vFmtParts = for ($vi = 0; $vi -lt $vWidths.Count; $vi++) { "{$vi,$($vWidths[$vi])}" }
     $vFmt = $vFmtParts -join " "
-    $vHeaders = @("Rank", "Tier", "In Sample", "Out Sample", "Retain C/R", "Max Drawdown", "Drag / Tail", "Neighbors", "Verdict")
+    $vHeaders = @("Rank", "Tier", "In Sample", "Out Sample", "G3 C/R", "Max Drawdown", "Drag / Tail", "Neighbors", "Verdict")
     $vDashes = @($vWidths | ForEach-Object { "-" * $_ })
     $plainSummary.Add(("  " + ($vFmt -f $vHeaders)))
     $plainSummary.Add(("  " + ($vFmt -f $vDashes)))
@@ -3725,7 +3725,7 @@ try {
     $underpoweredCount = @($sorted | Where-Object { $_.Verdict -eq "UNDERPOWERED" -or $_.Verdict3 -eq "UNDERPOWERED" }).Count
     $plainSummary.Add(("  Verdicts: @0% {0}/{3} APPROVED | @3% {1}/{3} APPROVED | {2} UNDERPOWERED (<{4} windows) | FAIL(Gx) = first failed gate | NEEDS-OOS = re-run multi-capture | N/A = inputs incomplete" -f $approved0Count, $approved3Count, $underpoweredCount, $sorted.Count, $script:MinValidationWindows))
     # Split diagnostics: the inputs behind G2 (random median) and G3 (chronological tail).
-    # Saved so a reader can reproduce Retain C/R after the run ends.
+    # Saved so a reader can reproduce G3 C/R after the run ends.
     $plainSummary.Add("")
     $plainSummary.Add("  SPLIT DIAGNOSTICS - G2 random-median and G3 chronological-tail inputs, per config and tier")
     $diagCell = { param($v, $w) if ($null -eq $v -or [double]::IsNaN([double]$v) -or [double]::IsInfinity([double]$v)) { 'n/a'.PadLeft($w) } else { (Format-GateMoneyText -Value ([double]$v) -Culture $inv).PadLeft($w) } }
