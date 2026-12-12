@@ -188,7 +188,8 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       <button type="button" class="tabbtn" data-tab="stage-1">שלב 1 <span class="pill">הושלם · 425 שורות</span></button>
       <button type="button" class="tabbtn" data-tab="stage-2">שלב 2 <span class="pill">הושלם · 5 מתוך 49</span></button>
       <button type="button" class="tabbtn" data-tab="stage-3">שלב 3 <span class="pill">הושלם · 15 מתקדמים</span></button>
-      <button type="button" class="tabbtn" data-tab="stages-4-8">שלבים 4–8 <span class="pill">4 הושלם · 5–8 מפת דרכים</span></button>
+      <button type="button" class="tabbtn" data-tab="stage-4">שלב 4 <span class="pill">הושלם · 41 שורות</span></button>
+      <button type="button" class="tabbtn" data-tab="stages-5-8">שלבים 5–8 <span class="pill">מפת דרכים</span></button>
     </div>
   </div>
 </nav>
@@ -246,7 +247,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
         <div class="stage-card"><div class="hdr"><h3>שלב 1</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>350</code> חלונות · <code>425</code> שורות · <code>49</code> התקדמו</div><div class="links"><a href="#stage-1">דשבורד</a><a href="stage-1/ledger/stage1-directional-ledger.md">לדג'ר</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 2</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>553</code> חלונות · <code>49</code> שורות · <code>5</code> עברו שערי שלב</div><div class="links"><a href="#stage-2">דשבורד</a><a href="stage-2/plan.md">תוכנית</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 3</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>903</code> חלונות · <code>26</code> שורות (10 בשם + 16 שכנות) · 15 עברו שערים · 15 התקדמו · 11 TAIL-REVIEW</div><div class="links"><a href="#stage-3">דשבורד</a><a href="stage-3/ledger/results.md">תוצאות</a></div></div>
-        <div class="stage-card"><div class="hdr"><h3>שלב 4</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>903</code> חלונות · <code>41</code> שורות · <code>22</code> עברו שערי שלב · <bdi dir="ltr"><code>14</code></bdi> מתוך <bdi dir="ltr"><code>15</code></bdi> התקדמו</div><div class="links"><a href="stage-4/dashboard/stage-4-dashboard.html">דשבורד</a><a href="stage-4/README.md">README</a></div></div>
+        <div class="stage-card"><div class="hdr"><h3>שלב 4</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>903</code> חלונות · <code>41</code> שורות · <code>22</code> עברו שערי שלב · <bdi dir="ltr"><code>14</code></bdi> מתוך <bdi dir="ltr"><code>15</code></bdi> התקדמו</div><div class="links"><a href="#stage-4">דשבורד</a><a href="stage-4/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 5</h3><span class="badge b-purp">מתוכנן</span></div><div class="meta">הקפאה + <code>Twin 2</code> לייטנסי</div><div class="links"><a href="stage-5/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 6</h3><span class="badge b-purp">מתוכנן</span></div><div class="meta"><code>OOS</code> חדש · <code>&gt;= 300w</code></div><div class="links"><a href="stage-6/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 7</h3><span class="badge b-purp">מתוכנן</span></div><div class="meta"><code>Tier 2</code> · <code>fill_ratio</code> · <code>Relayer</code></div><div class="links"><a href="stage-7/README.md">README</a></div></div>
@@ -531,19 +532,53 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     </section>
   </div>
 
-  <!-- TAB 5: STAGES 4-8 ROADMAP -->
-  <div class="tab-panel" id="tab-stages-4-8">
+  <!-- TAB 5: STAGE 4 EMBEDDED DASHBOARD -->
+  <div class="tab-panel" id="tab-stage-4">
     <div class="subbar">
-      <div><strong>Stage 4 Dashboard</strong> · <code>903</code> חלונות · <code>41</code> שורות · <code>22</code> עברו שערי שלב · <bdi dir="ltr"><code>14</code></bdi> מתוך <bdi dir="ltr"><code>15</code></bdi> התקדמו</div>
+      <div><strong>Stage 4 Dashboard</strong> · <code>903</code> חלונות · <code>9</code> בלוקים · <code>41</code> שורות · <code>22</code> עברו שערי שלב · <bdi dir="ltr"><code>14</code></bdi> מתוך <bdi dir="ltr"><code>15</code></bdi> התקדמו</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><a class="navlink" href="stage-4/dashboard/stage-4-dashboard.html" target="_blank" rel="noopener">פתח במסך מלא ↗</a><a class="navlink" href="stage-4/README.md">README</a></div>
     </div>
 
     <div class="note ok">
       <span>ⓘ</span>
-      <div><b>ארכיטקטורת שני המסלולים:</b> <code>Track A</code> (ללא-Kelly עד <code>$25–$50</code>) עולה ראשון לייצור מוגבל ב-<code>Stage 8a</code>, ורק לאחר אימות מילוי חי נפתח <code>Track B</code> (<code>Kelly $500+</code>) ב-<code>Stage 8b</code>.</div>
+      <div><b>סטטוס <code>Stage 4</code>: הושלם.</b> תשעה בלוקים, <code>41</code> שורות, <code>22</code> עברו שערים, ו-<bdi dir="ltr"><code>14</code></bdi> מתוך <bdi dir="ltr"><code>15</code></bdi> מתקדמים לשלב 5. עשרה דגלי <code>TAIL-REVIEW</code> נסגרו, אחד נשאר. השלב לא מוסיף חלונות: כל <code>903</code> החלונות כבר נראו בשלבים 1–2.</div>
     </div>
 
-    <div class="grid2" style="margin-bottom:20px">
+    <div class="kpis">
+      <div class="kpi"><div class="k">שורות שנמדדו</div><div class="v num">41</div><div class="s"><code>9</code> בלוקים · שלושה צירים: תקרה, שכן, <code>100ms</code></div></div>
+      <div class="kpi"><div class="k">עברו שערי שלב</div><div class="v up"><bdi dir="ltr">22</bdi> מתוך <bdi dir="ltr">41</bdi></div><div class="s">זכאות: <code>APPROVED</code> + <code>Net &gt; 0</code> + שימור מול הורה <code>&gt;= 50%</code></div></div>
+      <div class="kpi"><div class="k">התקדמו</div><div class="v up"><bdi dir="ltr">14</bdi> מתוך <bdi dir="ltr">15</bdi></div><div class="s">10 דגלים נסגרו · דגל אחד נשאר</div></div>
+    </div>
+
+    <section>
+      <h2>דשבורד <code>Stage 4</code> <span class="n">01</span></h2>
+      <p class="lead">תשעת הבלוקים, <code>41</code> ההגדרות, כל שורה מול ההורה שלה משלב 3, ומצב כל דגל <code>TAIL-REVIEW</code>.</p>
+      <iframe id="stage4Frame" data-src="stage-4/dashboard/stage-4-dashboard.html" title="Stage 4 Dashboard" style="width:100%;height:calc(100vh - 190px);min-height:720px;border:1px solid var(--line);border-radius:14px;background:var(--bg)"></iframe>
+    </section>
+
+    <section>
+      <h2>הגדרות שנבחנו בשלב 4</h2>
+      <p class="lead">אותה טבלת פרמטרים של הדשבורד, עם ההגדרות של השלב הזה. שורת <code>DEFAULTS</code> קפואה בראש. תג צבעוני = ערך ששונה מ־<code>DEFAULTS</code>. קו אלכסוני = לא הוגדר.</p>
+      <div class="hub-matrix" id="mirror-stage-4"></div>
+    </section>
+  </div>
+
+  <!-- TAB 6: STAGES 5-8 ROADMAP -->
+  <div class="tab-panel" id="tab-stages-5-8">
+    <div class="subbar">
+      <div><strong>שלבים 5–8</strong> · <code>Stage 5</code> הקפאה + <code>Twin 2</code> · <code>Stage 6</code> <code>OOS</code> חדש · <code>Stage 7</code> <code>Tier 2</code> · <code>Stage 8a/8b</code> כסף אמיתי</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><a class="navlink" href="general/roadmap.md">מפת דרכים</a></div>
+    </div>
+
+    <section>
+      <h2>מסלולי הייצור (<bdi>Stage 8a / 8b</bdi>) <span class="n">01</span></h2>
+      <p class="lead">שני המסלולים נפתחים בשלב 8. שלב 4 אינו בוחר מסלול.</p>
+      <div class="note ok">
+        <span>ⓘ</span>
+        <div><b>ארכיטקטורת שני המסלולים:</b> <code>Track A</code> (ללא-Kelly עד <code>$25–$50</code>) עולה ראשון לייצור מוגבל ב-<code>Stage 8a</code>, ורק לאחר אימות מילוי חי נפתח <code>Track B</code> (<code>Kelly $500+</code>) ב-<code>Stage 8b</code>.</div>
+      </div>
+
+      <div class="grid2" style="margin-bottom:20px">
       <div class="stage-card">
         <div class="hdr"><h3><code>Track A</code> — Canary ללא Kelly</h3><span class="badge b-risk">פותח את Stage 8a</span></div>
         <div class="meta"><code>VMax &lt;= $25–$50</code> · דיווח זנב: <code>WorstWin &gt;= -$12.50</code></div>
@@ -554,22 +589,13 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
         <div class="meta"><code>Bankroll $250–$1000</code> · דיווח זנב: <code>WorstWin &gt;= -3.5%</code> מההון</div>
         <div>נפתח ב-<code>Stage 8b</code> (<code>&gt;= $500</code>) רק אחרי ש-<code>Stage 8a</code> מוכיח פאריטי מילוי ו-<code>wire &lt;= 100ms</code>.</div>
       </div>
-    </div>
+      </div>
+    </section>
 
     <section>
-      <h2>שלבי ההמשך (<bdi>Stage 4 -> Stage 8b</bdi>) <span class="n">01</span></h2>
-      <p class="lead">מפת הדרכים מהזוכים של <code>Stage 3</code> ועד כסף אמיתי.</p>
+      <h2>שלבי ההמשך (<bdi>Stage 5 -> Stage 8b</bdi>) <span class="n">02</span></h2>
+      <p class="lead">מפת הדרכים מהשורות שהתקדמו משלב 4 ועד כסף אמיתי.</p>
       <div class="grid3">
-        <div class="stage-card">
-          <div class="hdr"><h3>Stage 3 — אישור כרונולוגי</h3><span class="badge b-mat">הושלם</span></div>
-          <div class="meta"><code>903w</code> רצופים (<code>11</code> ימי <code>UTC</code>, <code>0</code> חלונות <code>OOS</code> חדשים)</div>
-          <div><code>26</code> הרצות · <code>15</code> עברו · <code>15</code> מתקדמים, מהן <code>11</code> עם <code>TAIL-REVIEW</code>. <code>Track A</code>: <code>0</code> מתקדמים. אין פיינליסט בשלב 3. <a href="#stage-3">לדשבורד</a>.</div>
-        </div>
-        <div class="stage-card">
-          <div class="hdr"><h3>Stage 4 — אבלציה ממוקדת</h3><span class="badge b-mat">הושלם · <bdi dir="ltr">9</bdi> מתוך <bdi dir="ltr">9</bdi></span></div>
-          <div class="meta"><code>903w</code> · משתנה יחיד בכל הרצה · <code>9</code> בלוקים · <code>41</code> שורות</div>
-          <div>בדק את <code>11</code> שורות ה-<code>TAIL-REVIEW</code> בשלושה צירים בודדים: תקרת <code>Kelly $100</code>, מרווח רעילות שכן, וריפליי <code>100ms</code>. <code>10</code> דגלים נסגרו, אחד נשאר, ו-<bdi dir="ltr"><code>14</code></bdi> מתוך <bdi dir="ltr"><code>15</code></bdi> מתקדמים לשלב 5. <a href="stage-4/dashboard/stage-4-dashboard.html">לדשבורד</a>.</div>
-        </div>
         <div class="stage-card">
           <div class="hdr"><h3>Stage 5 — הקפאה ו-<code>Twin 2</code></h3><span class="badge b-purp">תוכנית על</span></div>
           <div class="meta"><code>903w</code> בלייטנסי <code>40 / 100 / 250 ms</code></div>
@@ -596,7 +622,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
 
   <footer>
     <span>מרכז הטורניר המאוחד · <code>tournament/tournament-hub.html</code></span>
-    <span><code>Stage 1</code>: <code>350</code> חלונות, <code>425</code> הגדרות · <code>Stage 2</code>: <code>553</code> חלונות חדשים, <bdi dir="ltr">5</bdi> מתוך <bdi dir="ltr">49</bdi> עברו שערי שלב · <code>Stage 3</code>: <code>903</code> חלונות, 15 מתקדמים, 0 ב-<code>Track A</code></span>
+    <span><code>Stage 1</code>: <code>350</code> חלונות, <code>425</code> הגדרות · <code>Stage 2</code>: <code>553</code> חלונות חדשים, <bdi dir="ltr">5</bdi> מתוך <bdi dir="ltr">49</bdi> עברו שערי שלב · <code>Stage 3</code>: <code>903</code> חלונות, 15 מתקדמים, 0 ב-<code>Track A</code> · <code>Stage 4</code>: <code>41</code> שורות, 22 עברו שערים, 14 מתוך 15 מתקדמים</span>
   </footer>
 
 </div>
@@ -607,7 +633,8 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
   const FRAMES = {
     'stage-1': document.getElementById('stage1Frame'),
     'stage-2': document.getElementById('stage2Frame'),
-    'stage-3': document.getElementById('stage3Frame')
+    'stage-3': document.getElementById('stage3Frame'),
+    'stage-4': document.getElementById('stage4Frame')
   };
   function mirror(frameId) {
     const f = document.getElementById(frameId);
@@ -618,7 +645,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     const wrap = doc && doc.querySelector('.matrix-wrap');
     const legend = doc && doc.querySelector('.legend-inline');
     const styleEl = doc && doc.querySelector('style');
-    if (!wrap || !styleEl || !legend) {
+    if (!wrap || !styleEl) {
       if (!host.shadowRoot && !host.textContent.trim()) {
         const a = f.getAttribute('src') || f.dataset.src || '';
         host.innerHTML = '<div class="fallback">הטבלה מוצגת בתוך הדשבורד. <a href="' + a + '" target="_blank" rel="noopener">פתח את הדשבורד ↗</a></div>';
@@ -634,7 +661,8 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     const st = document.createElement('style');
     st.textContent = styleEl.textContent;
     const box = document.createElement('div');
-    box.append(legend.cloneNode(true), wrap.cloneNode(true));
+    if (legend) box.append(legend.cloneNode(true));
+    box.append(wrap.cloneNode(true));
     sr.append(st, box);
   }
 
@@ -657,10 +685,10 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     btn.addEventListener('click', () => activateTab(btn.dataset.tab, true));
   });
 
-  const validTabs = new Set(['board', 'stage-1', 'stage-2', 'stage-3', 'stages-4-8']);
+  const validTabs = new Set(['board', 'stage-1', 'stage-2', 'stage-3', 'stage-4', 'stages-5-8']);
   const tabFromHash = () => {
     let h = location.hash.replace('#', '');
-    if (h === 'stages-3-8') h = 'stages-4-8';
+    if (h === 'stages-3-8' || h === 'stages-4-8') h = 'stages-5-8';
     return validTabs.has(h) ? h : null;
   };
   const firstTab = tabFromHash();
@@ -687,9 +715,9 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       sub: "הוסבר: על כל 903 החלונות יחד, ברצף זמן. אין כאן חלונות חדשים — זו בדיקת דרך, לא הוכחה חדשה.",
     },
     {
-      id: 4, width: "58%", cls: "t-now", pill: "b-risk", badge: "הבא",
+      id: 4, width: "58%", cls: "t-now", pill: "b-risk", badge: "4 הושלם · 5 הבא",
       title: "Stages 4–5 — חצי הגמר (אבלציה + Twin 2 Latency)",
-      nums: "2 מנצחים -> 2 מועמדים קפואים (40 / 100 / 250 ms)",
+      nums: "14 מתוך 15 מתקדמים -> הקפאה + 40 / 100 / 250 ms",
       sub: "שינוי משתנה יחיד מול מנצחי שלב 3, הקפאת פרמטרים + Hash, ובדיקת עמידות ללייטנסי.",
     },
     {
@@ -710,7 +738,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     { x: 12,  cls: "h-done", txt: "Stage 1 · בתים (350w)" },
     { x: 200, cls: "h-done", txt: "Stage 2 · 553w (5 מתוך 49)" },
     { x: 388, cls: "h-done", txt: "Stage 3 · 903w (15 מתקדמים)" },
-    { x: 576, cls: "h-now",  txt: "Stage 4–5 · הבא ★" },
+    { x: 576, cls: "h-now",  txt: "Stage 4–5 · 4 הושלם · 5 הבא ★" },
     { x: 764, cls: "h-wait", txt: "Stage 6 · Clean OOS חדש" },
     { x: 952, cls: "h-cup",  txt: "Stage 7–8 · הגביע 🏆" }
   ];
@@ -734,7 +762,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     { id: "c3_1", rid: 3, x: 388, y: 124, h: 70, cls: "n-done", t: "🏅 Track B: S2-02a #2/4", s: "+$257.83 · MaxDD 6% · tail -$19.83" },
     { id: "c3_2", rid: 3, x: 388, y: 368, h: 70, cls: "n-out", t: "Track A: no winner", s: "canary failed G4 (33%/38%)" },
 
-    { id: "c4_1", rid: 4, x: 576, y: 124, h: 70, cls: "n-now", t: "Stage 4–5: Track B frozen", s: "ablation + Twin 2 (100ms >= 50%)" },
+    { id: "c4_1", rid: 4, x: 576, y: 124, h: 70, cls: "n-now", t: "Stage 4 done · Stage 5 next", s: "14/15 -> freeze + Twin 2 (100ms >= 50%)" },
     { id: "c4_2", rid: 4, x: 576, y: 368, h: 70, cls: "n-wait", t: "Stage 4–5: Track A blocked", s: "no Track A winner to carry" },
 
     { id: "c5_1", rid: 5, x: 764, y: 124, h: 70, cls: "n-wait", t: "Stage 6: OOS (>= 300w)", s: "Track B · WorstW >= -3.5%" },

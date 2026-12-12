@@ -2,13 +2,13 @@
 
 Central, consistent workspace for every stage of the `polymarket-as-rust` parameter tournament and validation pipeline.
 
-> **Unified Hub:** Open [`tournament-hub.html`](tournament-hub.html) for the single entry point. It holds `לוח הטורניר` (the bracket board and window progress), embedded dashboards for `שלב 1`, `שלב 2` and `שלב 3`, an access card for every stage, and `שלבים 4–8` as the roadmap.
+> **Unified Hub:** Open [`tournament-hub.html`](tournament-hub.html) for the single entry point. It holds `לוח הטורניר` (the bracket board and window progress), one tab per finished stage with its embedded dashboard (`שלב 1`, `שלב 2`, `שלב 3`, `שלב 4`), an access card for every stage, and `שלבים 5–8` as the roadmap.
 
 ## Directory Layout
 
 ```text
 tournament/
-├── tournament-hub.html                         # Unified Tournament Hub (Board + Stage 1 + Stage 2 + Stage 3 + Stages 4–8)
+├── tournament-hub.html                         # Unified Tournament Hub (Board + Stage 1 + Stage 2 + Stage 3 + Stage 4 + Stages 5–8)
 ├── README.md                          # Master index (this file)
 ├── general/
 │   └── roadmap.md                     # End-to-end Stages 0–8a/8b roadmap & dual-track governance
