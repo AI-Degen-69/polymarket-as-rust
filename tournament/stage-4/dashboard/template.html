@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>שלב 4 — אבלציה ממוקדת של מנגנונים</title>
+<style>__SHARED_CSS__</style>
+<style>.ci{display:block;font-size:10px;color:var(--dim);line-height:1.3}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script>document.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){renderMathInElement(document.body,{delimiters:[{left:"\\(",right:"\\)",display:false},{left:"\\[",right:"\\]",display:true}],throwOnError:false});}});</script>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="backbtn" href="../../tournament-hub.html">חזרה ללוח הטורניר</a>
+  <div class="eyebrow">טורניר · שלב 4</div>
+  <h1>אבלציה ממוקדת של מנגנונים</h1>
+  <div class="sub">חמש עשרה השורות שאושרו בשלב 3 נבדקות כאן במשתנה יחיד בכל הרצה, על אותו מאגר של <bdi dir="ltr">903</bdi> חלונות. אחד עשר דגלי <bdi dir="ltr">TAIL-REVIEW</bdi> מקבלים שלושה צירים: תקרת <bdi dir="ltr">Kelly $100</bdi>, מרווח רעילות שכן, וריפרליי <bdi dir="ltr">100ms</bdi>. השלב לא מוסיף חלונות חדשים. הוא מסביר את הזנב ומסמן מה עובר לשלב 5.</div>
+  <div class="metaline" id="metaline"></div>
+</div></header>
+
+<div class="wrap">
+  <div class="banner" id="statusBanner"></div>
+  <div class="kpis" id="kpis"></div>
+  <p class="kpi-warn"><b>השלב לא מוסיף חלונות.</b> כל <bdi dir="ltr">903</bdi> החלונות נראו בשלב 1 או 2.</p>
+
+  <h2>שערים וספי זכאות <span class="tag">01</span></h2>
+  <p class="note">התכנית נעולה. השערים <bdi dir="ltr">G1–G6</bdi> לא משתנים. הזנב לדיווח בלבד מאז <bdi dir="ltr">2026-12-11</bdi>. מקור: <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a> סעיפים <bdi dir="ltr">6.1</bdi> ו־<bdi dir="ltr">6.2</bdi>.</p>
+  <div class="crit-list">
+    <div class="crit-row"><span class="crit-var">G1 · Net IS</span><span class="crit-val">\(\text{IS Net} > \$0\)</span><span class="crit-note">חציון של 200 פיצולי 70/30 אקראיים, זרע 20261210.</span></div>
+    <div class="crit-row"><span class="crit-var">G2 · Net OOS</span><span class="crit-val">\(\text{OOS Net} > \$0\)</span><span class="crit-note">אותו חציון אקראי.</span></div>
+    <div class="crit-row"><span class="crit-var">G3 · שימור (שער)</span><span class="crit-val">\(\text{retention} \ge 50\%\)</span><span class="crit-note">זנב כרונולוגי, 30% האחרונים מסדר החלונות.</span></div>
+    <div class="crit-row"><span class="crit-var">G4 · MaxDD</span><span class="crit-val">\(\text{MaxDD} \le 25\%\)</span><span class="crit-note">נקרא רק כשער G1 עובר, אחרת GATED.</span></div>
+    <div class="crit-row"><span class="crit-var">G5 · Drag/Tail</span><span class="crit-val">\(\text{report only}\)</span><span class="crit-note">שני הערכים נשארים גלויים. אינו חוסם פסק דין.</span></div>
+    <div class="crit-row"><span class="crit-var">G6 · שכנים</span><span class="crit-val">\(\text{neighbours} \ge 60\%\)</span><span class="crit-note">שכנים רווחיים בתוך אותו בלוק, צעד ציר אחד.</span></div>
+    <div class="crit-row"><span class="crit-var">זכאות וריאנט</span><span class="crit-val">\(\text{APPROVED} \wedge \text{Net} > 0 \wedge \frac{\text{Net}}{\text{Net}_{parent}} \ge 50\%\)</span><span class="crit-note">ארבעה תנאים יחד. שימור יחסי להורה, לא לשער G3.</span></div>
+    <div class="crit-row"><span class="crit-var">סגירת דגל</span><span class="crit-val">\(\exists\ \text{variant} \in \text{eligible}\)</span><span class="crit-note">דגל נסגר כשווריאנט אחד לפחות עומד בתנאי הזכאות. אין דגל שנסגר מואריאנט של הורה אחר.</span></div>
+  </div>
+
+  <h2>מועמדים והגדרות שנבחנו <span class="tag">02</span></h2>
+  <p class="note">תשעה בלוקים, <bdi dir="ltr">41</bdi> הגדרות. כל שורה משנה משתנה אחד בלבד מול ההורה שלה. התאים נקראים מהתווית של הבלוק, ולכן הם זהים לתכנית גם לפני שהבלוק רץ. תא ריק אינו חל.</p>
+  <div class="matrix-filters">
+    <input type="text" id="cmQ" placeholder="חיפוש: בלוק, שורה או הגדרה…">
+    <select id="cmBlock"></select>
+    <select id="cmArm"></select>
+    <span class="small" id="cmCount"></span>
+  </div>
+  <div class="matrix-wrap">
+    <table id="candMatrix"><thead></thead><tbody></tbody></table>
+  </div>
+
+  <h2>תוצאות ומדידות <span class="tag">03</span></h2>
+  <p class="note">כל שורה נמדדת מול ההורה שלה בשלב <bdi dir="ltr">3</bdi>. עמודת «שימור Net מול הורה» היא <bdi dir="ltr">Net(variant) / Net(parent)</bdi>. המספר מתחת הוא רווח 95% של ההפרש המזווג לכל חלון, מחולק ב־<bdi dir="ltr">Net</bdi> של ההורה. רווח שמכיל <bdi dir="ltr">100%</bdi> פירושו שההפרש אינו מובחן מאפס. שער G3 נמדד בנפרד, מהזנב הכרונולוגי לכל חלון, ואינו מוצג בעמודה זו. שורה שטרם נמדדה מסומנת כממתינה. הזנב הוא דיווח בלבד.</p>
+  <div class="verdict-strip" id="verdictStrip"></div>
+  <div class="filters" id="resFilters"></div>
+  <div class="toolbar">
+    <select id="fBlock"><option value="">כל הבלוקים</option></select>
+    <select id="fArm"><option value="">כל הצירים</option><option value="cap">תקרת Kelly $100</option><option value="tox">מרווח רעילות שכן</option><option value="lat">ריפרליי 100ms</option></select>
+    <select id="fState"><option value="">הכול</option><option value="measured">נמדדו</option><option value="pending">ממתינות</option><option value="eligible">זכאיות</option></select>
+    <input id="search" placeholder="חיפוש לפי בלוק או הגדרה">
+    <span class="muted" id="count"></span>
+  </div>
+  <div class="tblwrap">
+    <table id="tbl">
+      <thead><tr>
+        <th>בלוק</th><th>ציר</th><th>הגדרה</th><th>הורה</th>
+        <th class="num">Net 0%</th><th class="num">Net הורה</th><th class="num">שימור Net מול הורה · 95%</th>
+        <th class="num">MaxDD</th><th>Drag / Tail</th><th class="num">חלון גרוע</th><th>פסק דין</th><th>זכאי</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h2>ניתוח השלב <span class="tag">04</span></h2>
+  <p class="note">שלושה צירים, כל אחד שינוי אחד. הציר הראשון בודק אם הזנב נובע מתקרת הגודל. הציר השני בודק אם הוא נובע מערך הרעילות. הציר השלישי בודק עמידות ל־<bdi dir="ltr">100ms</bdi>.</p>
+  <div class="grid3" id="armCards"></div>
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3><span>1. Net של הווריאנט מול ההורה</span><span class="pill n" id="cmpTag"></span></h3>
+      <p class="chart-cap">כל זוג עמודות הוא שורה נמדדת. העמודה הבהירה היא ההורה משלב <bdi dir="ltr">3</bdi>. העמודה הצבעונית היא הווריאנט בשלב <bdi dir="ltr">4</bdi>.</p>
+      <div class="chartbox" id="chartCmp"></div>
+      <div class="legend-row">
+        <span><i class="b-mark"></i>Net הורה</span>
+        <span><i class="g-mark"></i>וריאנט זכאי</span>
+        <span><i class="r-mark"></i>וריאנט לא זכאי</span>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3><span>2. החלון הגרוע ביותר</span><span class="pill warn">דיווח בלבד</span></h3>
+      <p class="chart-cap">העמודה הארוכה ביותר היא ההפסד הגדול בחלון אחד. הקו המקווקו הוא גבול הדיווח של מסלול B: <bdi dir="ltr">3.5%</bdi> מההון.</p>
+      <div class="chartbox" id="chartWorst"></div>
+    </div>
+  </div>
+
+  <h2>שיטה וכלל התקדמות <span class="tag">05</span></h2>
+  <div class="crit-list">
+    <div class="crit-row"><span class="crit-var">שימור Net מול הורה</span><span class="crit-val">\(\text{ret} = \dfrac{\text{Net}_{variant}}{\text{Net}_{parent}}\)</span><span class="crit-note">שני הצדדים על 903 חלונות. הורה עם Net שלילי אינו מגדיר שימור, והדגל נשאר. הרווח בסוגריים הוא 95% להפרש המזווג. רווח שמכיל 100% אינו מבדיל בין השניים.</span></div>
+    <div class="crit-row"><span class="crit-var">סדר העבודה</span><span class="crit-val">\(\text{cap} \to \text{tox} \to \text{lat}\)</span><span class="crit-note">אין סדר עדיפות בין הצירים. כל ציר נשפט לבד. דגל נסגר כשציר אחד זכאי.</span></div>
+    <div class="crit-row"><span class="crit-var">התקדמות לשלב 5</span><span class="crit-val">\(\text{4 unflagged} \cup \text{cleared} \cup \text{eligible lat}\)</span><span class="crit-note">אין תקרת מספר. שורה מתקדמת עם הגדרה אחת קבועה: הווריאנט הזכאי עם Net הגבוה.</span></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>סדר העבודה</h3>
+    <ol class="steps">
+      <li>להריץ תשעה בלוקים, אחד בכל פעם, עם <code>-G5ReportOnly</code>.</li>
+      <li>לחשב את החלון הגרוע מלוגי <code>window_end</code>. אם הסכום אינו שווה ל־Net, הבלוק בטל.</li>
+      <li>לסמן <b>TAIL-REVIEW</b> בחריגה מגבול המסלול. לא להוריד שורה על חלון אחד.</li>
+      <li>לבדוק זכאות לכל וריאנט: פסק דין, Net חיובי, ושימור Net מול הורה של 50% לפחות.</li>
+      <li>לסגור דגל רק מואריאנט זכאי של אותה שורה. אחרת לרשום <b>HOLDS-FLAG</b>.</li>
+      <li>להעביר לשלב 5 את האיחוד: ארבע השורות ללא דגל, כל שורה שדגלה נסגר, וכל וריאנט ריפרליי זכאי.</li>
+    </ol>
+  </div>
+
+  <hr class="sectionsep">
+
+  <h2>קלטים ויומן ריצה <span class="tag">06</span></h2>
+  <p class="note">המאגר זהה לשלב 3, ולכן הוא נושא <bdi dir="ltr">0</bdi> חלונות חדשים. חתימת קובץ המאגר היא העוגן. חתימה שונה היא רישום מוקדם חדש, לא הרצה חוזרת.</p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="recTbl">
+      <thead><tr><th>פריט</th><th>ערך</th><th>מקור</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:22px"><bdi dir="ltr">903</bdi> חלונות, אחד לשורה, הועברו עם <code>-InputList</code>. <bdi dir="ltr">75</bdi> החלונות של <bdi dir="ltr">9–10</bdi> בדצמבר נשארים בחוץ עד שלב <bdi dir="ltr">6</bdi>. <span id="poolSrc"></span></p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="poolTbl">
+      <thead><tr><th>תאריך UTC</th><th class="num">חלונות</th><th class="num">משקל</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:22px">רשימת הבדיקה שלפני הריצה:</p>
+  <div class="tblwrap" style="max-height:none">
+    <table class="chk" id="chkTbl">
+      <thead><tr><th>#</th><th>פריט</th><th>תוצאה</th><th>פירוט</th><th>מקור</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h2>מה כדאי לדעת <span class="tag">07</span></h2>
+  <div class="card" style="margin-top:10px">
+    <ul style="margin:0;padding-inline-start:20px;color:#c3cfdf">
+      <li><span class="pill fail">מגבלה</span> <b>אפס חלונות חדשים.</b> כל <bdi dir="ltr">903</bdi> החלונות נראו בשלב 1 או 2. רק שלב <bdi dir="ltr">6</bdi> נותן ראיות חדשות.</li>
+      <li><span class="pill warn">פירוש</span> <b>סגירת דגל אינה אישור רווח.</b> היא אומרת שהווריאנט שומר על ההתנהגות שנמדדה תחת השינוי הבודד.</li>
+      <li><span class="pill n">בחירה</span> <b>אין פיינליסט בשלב 4.</b> מועמד אחד ננעל לפני שלב <bdi dir="ltr">6</bdi> לפי כלל הקפיאה הרשום.</li>
+      <li><span class="pill pass">בדיקה</span> <b>החלון הגרוע מחושב מלוגים.</b> סכום שאינו שווה ל־Net פוסל את הבלוק.</li>
+      <li><span class="pill n">סיכון</span> <b>המילוי מדומה.</b> חלק המחירים ללא הדפסה נשאר סיכון פתוח עד שלב <bdi dir="ltr">7</bdi>.</li>
+      <li><span class="pill n">בנייה</span> לבנות מחדש עם <code>py -3 tournament/stage-4/dashboard/build_dashboard.py</code>. הדף שנשמר במאגר הוא התיעוד, כי הלוגים לא נשמרים ב־git.</li>
+    </ul>
+  </div>
+<footer>נבנה ב־<span id="built"></span>. הסכומים בדולרים. Net לא כולל החזר. <span id="srcFooter"></span> חתימת המקור <span class="src" id="sha"></span>.</footer>
+</div>
+
+<div class="tip" id="tip"></div>
+
+<script>
+const DATA = __DATA__;
+const M = DATA.meta, ROWS = DATA.rows;
+const money = v => v==null ? "—" : `<bdi dir="ltr">${v<0?"−$":"+$"}${Math.abs(v).toFixed(2)}</bdi>`;
+const pp = v => v==null ? "—" : v.toFixed(0) + "%";
+const ci = p => p==null ? "" : `<bdi dir="ltr">${Math.round(p.lo)}…${Math.round(p.hi)}</bdi>`;
+/* In RTL, two numbers in one run swap order. Isolate each number and keep the Hebrew word between them. */
+const frac = (a,b) => `<bdi dir="ltr">${a}</bdi> מתוך <bdi dir="ltr">${b}</bdi>`;
+const cls = v => v==null ? "" : v>0 ? "g" : v<0 ? "r" : "";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtTime = s => (s||"").replace("T"," ").replace("Z"," UTC");
+const ARM = {cap:"תקרת Kelly $100", tox:"מרווח רעילות שכן", lat:"ריפרליי 100ms"};
+const STATUS_HE = {"READ COMPLETE":"הקריאה הושלמה", "NOT RUN":"לא רץ"};
+const statusHe = s => STATUS_HE[s] || String(s)
+  .replace(/^RUNNING - (\d+) of (\d+) blocks$/, "ריצה בעיצומה — $1 מתוך $2 בלוקים")
+  .replace(/^PARTIAL - (\d+) of (\d+) blocks$/, "חלקי — $1 מתוך $2 בלוקים");
+
+document.getElementById("metaline").innerHTML = [
+  ["חלונות", M.windows], ["תאריכי UTC", M.dates], ["בלוקים", M.blocks],
+  ["מצב", statusHe(M.status)]
+].map(([k,v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join("");
+document.getElementById("built").textContent = fmtTime(M.built);
+document.getElementById("sha").textContent = M.sha;
+document.getElementById("srcFooter").textContent = M.source === "archive"
+  ? "הערכים נרשמו מהריצה המקומית (record.json), כי לוגי summary.txt חסרים."
+  : "הערכים נקראו מ־summary.txt של כל בלוק.";
+
+const sb = document.getElementById("statusBanner");
+sb.className = "banner" + (M.status==="READ COMPLETE" ? "" : " warn");
+sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)} <b>נעול:</b> המאגר, תשעת הבלוקים, הדגלים, השערים וכלל ההתקדמות לא משתנים אחרי הסיכום הראשון.</div>`;
+
+const APPROVED_ROWS = ROWS.filter(r => r.measured && (r.gate || {}).verdict === "APPROVED").length;
+/* §05 rule: 4 rows carry no flag, every closed flag moves its row, and every eligible latency variant moves too. */
+const UNFLAGGED = 4;
+const FLAGS = M.cleared + M.held + (M.pending || 0);
+const TO_STAGE5 = UNFLAGGED + M.cleared + ROWS.filter(r => r.arm === "lat" && r.eligible).length;
+const TO_STAGE5_OF = UNFLAGGED + FLAGS;
+document.getElementById("kpis").innerHTML = [
+  ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocks} בלוקים · ${M.windows} חלונות`],
+  ["עברו שערי שלב", frac(APPROVED_ROWS, M.scored), "שערים G1–G6 · G5 מדווח בלבד"],
+  ["התקדמו", frac(TO_STAGE5, TO_STAGE5_OF), `${UNFLAGGED} ללא דגל (רשום בתכנית) · ${M.cleared} דגלים נסגרו · ${M.held} נשאר`],
+
+].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
+
+/* ---- 02 parameter matrix ---- */
+(function matrix(){
+  const tbl = document.getElementById("candMatrix");
+  const qEl = document.getElementById("cmQ"), bEl = document.getElementById("cmBlock"), aEl = document.getElementById("cmArm");
+  const cntEl = document.getElementById("cmCount");
+  const COLS = ["Bankroll","EP","c","Tox","Cap","Lat"];
+  const NAMES = {Bankroll:"Bankroll", EP:"Entry Prob", c:"Kelly c", Tox:"Toxic Spr", Cap:"KellyHardCap", Lat:"Latency ms"};
+  const blocks = [...new Set(ROWS.map(r=>r.block))];
+  bEl.innerHTML = '<option value="">כל הבלוקים</option>' + blocks.map(b=>`<option>${b}</option>`).join("");
+  aEl.innerHTML = '<option value="">כל הצירים</option>' + Object.entries(ARM).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+  function render(){
+    const q = (qEl.value||"").trim().toLowerCase(), b = bEl.value, a = aEl.value;
+    const shown = ROWS.filter(r => (!b || r.block===b) && (!a || r.arm===a) &&
+      (!q || (r.block+" "+r.id+" "+ARM[r.arm]+" "+JSON.stringify(r.params)).toLowerCase().includes(q)));
+    const head = `<thead><tr><th>בלוק</th><th>ציר</th><th>הגדרה</th>` +
+      COLS.map(k=>`<th>${NAMES[k]}</th>`).join("") + `<th>סטטוס</th></tr></thead>`;
+    const body = shown.map(r=>`<tr>
+      <td class="src">${r.block}</td><td>${ARM[r.arm]}</td><td class="src">${r.id}</td>` +
+      COLS.map(k=>r.params[k]!=null?`<td class="src">${esc(r.params[k])}</td>`:`<td class="cell-na"></td>`).join("") +
+      `<td>${r.measured?`<span class="pill pass">נמדד</span>`:`<span class="pill n">ממתין</span>`}</td></tr>`).join("");
+    tbl.innerHTML = head + `<tbody>${body}</tbody>`;
+    cntEl.textContent = `${shown.length} מתוך ${ROWS.length} הגדרות`;
+  }
+  qEl.oninput = render; bEl.onchange = render; aEl.onchange = render; render();
+})();
+
+/* ---- 03 results ---- */
+function verdictPill(v){
+  if(!v) return `<span class="pill n">ממתין</span>`;
+  const pass = v==="APPROVED", wait = v==="GATED" || v==="N/A";
+  return `<span class="pill ${pass?"pass":wait?"warn":"fail"}">${esc(v)}</span>`;
+}
+function dragTailHTML(s){
+  if(!s || s==="—") return "—";
+  const p = String(s).replace(/%/g,"").split("/").map(x=>parseFloat(x));
+  if(p.length!==2 || p.some(isNaN)) return esc(s);
+  const c = (v,hi) => v==null ? "" : v<=hi ? "g" : "r";
+  return `<bdi dir="ltr"><span class="${c(p[0],30)}">${p[0]}%</span><span class="dt-sep"> / </span><span class="${c(p[1],50)}">${p[1]}%</span></bdi>`;
+}
+const bf = document.getElementById("fBlock"), af = document.getElementById("fArm"),
+      sf = document.getElementById("fState"), q = document.getElementById("search");
+[...new Set(ROWS.map(r=>r.block))].forEach(b=>bf.insertAdjacentHTML("beforeend",`<option>${b}</option>`));
+const tblBody = document.querySelector("#tbl tbody");
+function rowHTML(r){
+  const g = r.gate || {}, dd = g.maxdd==null?0:Math.min(g.maxdd,100);
+  return `<tr>
+    <td class="src">${r.block}</td><td>${ARM[r.arm]}</td><td class="src">${r.id}</td>
+    <td class="src">${r.parent}</td>
+    <td class="num ${cls(r.net0)}">${r.measured?money(r.net0):"—"}</td>
+    <td class="num">${r.parentNet==null?"—":money(r.parentNet)}</td>
+    <td class="num">${r.retention==null?"—":pp(r.retention)+(r.paired?`<span class="ci">${ci(r.paired)}</span>`:"")}</td>
+    <td class="num">${r.measured?pp(g.maxdd):"—"}${r.measured?`<span class="mini"><span style="width:${dd}%;background:${(g.maxdd||0)>25?'#ef6a6a':'#56d364'}"></span></span>`:""}</td>
+    <td class="num dt-cell">${r.measured?dragTailHTML(g.drag_tail):"—"}</td>
+    <td class="num">${r.worst==null?"—":money(r.worst)}</td>
+    <td>${verdictPill(r.measured?(g.verdict||"n/a"):null)}</td>
+    <td>${r.measured?`<span class="pill ${r.eligible?"pass":"n"}">${r.eligible?"כן":"לא"}</span>`:"—"}</td></tr>`;
+}
+let stateFilter = "";
+function okState(r){
+  if(stateFilter==="measured") return r.measured;
+  if(stateFilter==="pending") return !r.measured;
+  if(stateFilter==="eligible") return r.eligible;
+  return true;
+}
+function render(){
+  const b = bf.value, a = af.value, s = (q.value||"").trim().toLowerCase();
+  const rows = ROWS.filter(r => (!b || r.block===b) && (!a || r.arm===a) && okState(r) &&
+    (!s || (r.block+" "+r.id+" "+r.parent+" "+ARM[r.arm]).toLowerCase().includes(s)));
+  tblBody.innerHTML = rows.map(rowHTML).join("");
+  document.getElementById("count").textContent = rows.length + " מתוך " + ROWS.length + " הגדרות";
+}
+bf.onchange = af.onchange = render; q.oninput = render;
+document.getElementById("resFilters").innerHTML = [["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]
+  .map(([v,t],i)=>`<button type="button" class="f-btn${i===0?" active":""}" data-v="${v}">${t}</button>`).join("");
+document.getElementById("resFilters").addEventListener("click", e=>{
+  const btn = e.target.closest(".f-btn"); if(!btn) return;
+  document.querySelectorAll("#resFilters .f-btn").forEach(x=>x.classList.remove("active"));
+  btn.classList.add("active"); stateFilter = btn.getAttribute("data-v"); render();
+});
+render();
+
+document.getElementById("verdictStrip").innerHTML = [
+  {c:"ok", k:"וריאנטים זכאים", v:M.eligible, s:"פסק דין, Net חיובי, שימור Net מול הורה 50%+"},
+  {c:"warn", k:"דגלים שנשארו", v:M.held, s:((M.flagsHeld||[]).join(", ") || "אין") + " · PENDING " + (M.pending||0)},
+  {c:"ok", k:"דגלים שנסגרו", v:M.cleared, s:(M.flagsCleared||[]).join(", ") || "אין עדיין"},
+  {c:"info", k:"מוביל Net (דיווח)", v:M.best==null?"—":money(M.best), s:M.bestId || "אין שורה נמדדת"}
+].map(o=>`<div class="vcard ${o.c}"><div class="vk"><span>${o.k}</span></div><div class="vv">${o.v}</div><div class="vs">${esc(o.s)}</div></div>`).join("");
+
+/* ---- 04 analysis ---- */
+document.getElementById("armCards").innerHTML = ["cap","tox","lat"].map(a=>{
+  const st = (M.armStat||{})[a] || {measured:0, eligible:0};
+  const blocks = [...new Set(ROWS.filter(r=>r.arm===a).map(r=>r.block))];
+  const done = blocks.filter(b => (M.blocksInfo||[]).find(x=>x.block===b&&x.run)).length;
+  return `<div class="card ${a==="cap"?"trackB":a==="tox"?"trackR":"trackA"}">
+    <h3>${ARM[a]}</h3>
+    <div class="big">${st.eligible} <span style="font-size:14px;color:var(--dim);font-weight:400">זכאים</span></div>
+    <div class="small">${st.measured} נמדדו · ${done} מתוך ${blocks.length} בלוקים</div>
+    <div class="small" style="margin-top:8px">${{cap:"משתנה: KellyHardCap $300 → $100. מבודד את השפעת הגודל על הזנב.",
+      tox:"משתנה: ToxicEntrySpread לערך שכן. מבודד את השפעת ספי הרעילות.",
+      lat:"משתנה: Latency 40ms → 100ms. בודק עמידות השהיה."}[a]}</div></div>`;
+}).join("");
+
+const tipEl = document.getElementById("tip");
+function bindTip(el, html){
+  if(!tipEl) return;
+  el.style.cursor = "pointer";
+  el.addEventListener("mouseenter", ()=>{ tipEl.innerHTML = html; tipEl.classList.add("on"); });
+  el.addEventListener("mousemove", e=>{ tipEl.style.left = (e.clientX+14)+"px"; tipEl.style.top = (e.clientY+14)+"px"; });
+  el.addEventListener("mouseleave", ()=>tipEl.classList.remove("on"));
+}
+const cmp = ROWS.filter(r=>r.measured && r.net0!=null);
+document.getElementById("cmpTag").textContent = cmp.length + " שורות";
+(function chartCmp(){
+  const box = document.getElementById("chartCmp");
+  if(!box) return;
+  if(!cmp.length){ box.innerHTML = `<p class="small">אין שורות נמדדות עדיין.</p>`; return; }
+  const W = 560, rowH = 26, padL = 120, padR = 46, padT = 8, H = padT + cmp.length*rowH + 12;
+  const vals = [0]; cmp.forEach(r=>{ vals.push(r.net0, r.parentNet||0); });
+  const maxV = Math.max(...vals), minV = Math.min(...vals), span = (maxV-minV)||1;
+  const X = v => padL + (v-minV)/span*(W-padL-padR), x0 = X(0);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+  svg += `<line x1="${x0}" x2="${x0}" y1="${padT}" y2="${padT+cmp.length*rowH}" stroke="var(--line2)"/>`;
+  cmp.forEach((r,i)=>{
+    const y = padT + i*rowH;
+    const bar = (v,c,op,yy,hh)=>{ const x1=Math.min(x0,X(v)), w=Math.abs(X(v)-x0);
+      return `<rect x="${x1.toFixed(1)}" y="${yy}" width="${Math.max(1,w).toFixed(1)}" height="${hh}" rx="2.5" fill="${c}" opacity="${op}"/>`; };
+    svg += `<g class="cwr" data-i="${i}">`;
+    svg += `<text x="${padL-8}" y="${y+13}" text-anchor="end" font-size="9.5" fill="var(--ink)" font-family="var(--mono)">${esc(r.block+" "+r.id)}</text>`;
+    svg += bar(r.parentNet||0,"var(--blue)","0.35",y+3,9);
+    svg += bar(r.net0, r.eligible?"var(--green)":"var(--red)","0.92",y+13,9);
+    svg += `<text x="${W-4}" y="${y+13}" text-anchor="end" font-size="9" fill="var(--dim)" font-family="var(--mono)">${r.net0.toFixed(0)}</text></g>`;
+  });
+  svg += `</svg>`;
+  box.innerHTML = svg;
+  box.querySelectorAll(".cwr").forEach(g=>{
+    const r = cmp[+g.getAttribute("data-i")];
+    bindTip(g, `<b>${esc(r.block)} ${esc(r.id)}</b><br>${ARM[r.arm]}<br>Net: ${r.net0.toFixed(2)}<br>הורה: ${r.parentNet==null?"—":r.parentNet.toFixed(2)}<br>שימור Net מול הורה: ${r.retention==null?"—":r.retention.toFixed(0)+"%"}${r.paired?` · 95% ${ci(r.paired)}`:""}<br>${((r.gate||{}).verdict)||"—"}`);
+  });
+})();
+
+const wrows = ROWS.filter(r=>r.worst!=null).sort((a,b)=>a.worst-b.worst);
+(function chartWorst(){
+  const box = document.getElementById("chartWorst");
+  if(!box) return;
+  if(!wrows.length){ box.innerHTML = `<p class="small">אין חלון גרוע מחושב עדיין.</p>`; return; }
+  const W = 520, rowH = 26, padL = 120, padR = 40, padT = 8, H = padT + wrows.length*rowH + 18;
+  // Keep the -$35 report bound inside the drawing area, even on a small sample.
+  const lo = Math.min(-40, ...wrows.map(r=>r.worst));
+  const X = v => padL + (v/lo)*(W-padL-padR);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+  svg += `<line x1="${X(-35)}" x2="${X(-35)}" y1="${padT}" y2="${padT+wrows.length*rowH}" stroke="var(--amber)" stroke-dasharray="5 3"/>`;
+  svg += `<text x="${X(-35)-4}" y="${padT+10}" text-anchor="end" font-size="9" fill="var(--amber)" font-family="var(--mono)">-35</text>`;
+  wrows.forEach((r,i)=>{
+    const y = padT + i*rowH, w = Math.abs(X(r.worst) - X(0));
+    svg += `<g class="wwr" data-i="${i}">`;
+    svg += `<text x="${padL-8}" y="${y+13}" text-anchor="end" font-size="9.5" fill="var(--ink)" font-family="var(--mono)">${esc(r.block+" "+r.id)}</text>`;
+    svg += `<rect x="${X(r.worst).toFixed(1)}" y="${y+6}" width="${Math.max(1,w).toFixed(1)}" height="11" rx="2.5" fill="var(--red)" opacity="0.75"/>`;
+    svg += `<text x="${W-4}" y="${y+14}" text-anchor="end" font-size="9" fill="var(--dim)" font-family="var(--mono)">${r.worst.toFixed(1)}</text></g>`;
+  });
+  svg += `</svg>`;
+  box.innerHTML = svg;
+  box.querySelectorAll(".wwr").forEach(g=>{
+    const r = wrows[+g.getAttribute("data-i")];
+    bindTip(g, `<b>${esc(r.block)} ${esc(r.id)}</b><br>חלון גרוע: ${r.worst.toFixed(2)}<br>Net: ${r.net0==null?"—":r.net0.toFixed(2)}`);
+  });
+})();
+
+/* ---- 06 record ---- */
+const rec = M.record || {};
+const rowsRec = [
+  ["קומיט הבנייה", rec.head],
+  ["שינוי ה־Rust האחרון", rec.lastRust],
+  ["חתימת SHA-256 של הקובץ הבינארי", (M.binary||{}).hash],
+  ["זמן הקובץ הבינארי", (M.binary||{}).time],
+  ["חתימת קובץ המאגר", rec.poolSha],
+  ["חתימת המאגר הקפואה", rec.poolShaPinned],
+  ["חתימת קובץ התכנית", rec.planSha],
+  ["שורות במאגר", rec.poolRows],
+  ["חלונות במניפסט", rec.manifest],
+  ["תיקיית הריצה", rec.runDir],
+];
+const srcBadge = s => s==="recorded" ? `<span class="pill warn">נרשם בקריאה</span>` : `<span class="pill n">נמדד בבנייה</span>`;
+document.querySelector("#recTbl tbody").innerHTML = rowsRec.map(([k,v]) =>
+  `<tr><td>${esc(k)}</td><td class="src" style="word-break:break-all">${esc(v==null?"—":v)}</td><td>${srcBadge(M.source==="archive"?"recorded":"measured")}</td></tr>`).join("");
+document.getElementById("poolSrc").textContent = M.source === "archive"
+  ? "מקור: הערכים נרשמו בקריאת הריצה המקומית."
+  : "מקור: הערכים נמדדו בזמן הבנייה מהקובץ המקומי.";
+
+document.querySelector("#chkTbl tbody").innerHTML = M.checklist.map(c => {
+  const [txt, cl] = c.ok===true ? ["עבר","badge-ok"] : c.ok===false ? ["נכשל","badge-no"] : ["לבדיקה","badge-wait"];
+  return `<tr><td>${c.n}</td><td>${esc(c.item)}</td><td><span class="${cl}">${txt}</span></td><td class="muted">${esc(c.detail)}</td><td>${srcBadge(c.src)}</td></tr>`;
+}).join("");
+
+const poolRows = Object.entries(M.pool || {});
+const poolMax = Math.max(1, ...poolRows.map(([,n])=>n));
+document.querySelector("#poolTbl tbody").innerHTML =
+  poolRows.map(([d,n]) => `<tr><td class="src">${d}</td><td class="num">${n}</td><td class="num">${(n/M.windows*100).toFixed(1)}%<span class="poolbar"><span style="width:${(n/poolMax*100).toFixed(1)}%"></span></span></td></tr>`).join("") +
+  `<tr><td><b>סך הכול</b></td><td class="num"><b>${poolRows.reduce((a,[,n])=>a+n,0)}</b></td><td class="num">100%</td></tr>`;
+</script>
+</body>
+</html>

@@ -1,0 +1,1720 @@
+{
+ "meta": {
+  "status": "READ COMPLETE",
+  "statusNote": "לכל תשעת הבלוקים יש סיכום. שערים וספי זכאות נקראו.",
+  "source": "live",
+  "windows": 903,
+  "dates": 11,
+  "blocks": 9,
+  "blocksRun": 9,
+  "rows": 41,
+  "planned": 41,
+  "scored": 41,
+  "eligible": 14,
+  "cleared": 10,
+  "held": 1,
+  "pending": 0,
+  "best": 387.74,
+  "bestId": "S4-02b-tox20000 #4/4",
+  "armStat": {
+   "cap": {
+    "measured": 15,
+    "eligible": 7
+   },
+   "tox": {
+    "measured": 7,
+    "eligible": 7
+   },
+   "lat": {
+    "measured": 19,
+    "eligible": 0
+   }
+  },
+  "flagsCleared": [
+   "S2-01a #2/4",
+   "S2-01a #4/4",
+   "S2-01b #1/5",
+   "S2-01b #3/5",
+   "S2-01b #4/5",
+   "S2-01b #5/5",
+   "S2-02b #3/6",
+   "S2-02b #4/6",
+   "S2-02b #5/6",
+   "S2-02b #6/6"
+  ],
+  "flagsHeld": [
+   "S2-01b #2/5"
+  ],
+  "flagsPending": [],
+  "pool": {
+   "2026-11-28": 117,
+   "2026-11-29": 70,
+   "2026-11-30": 90,
+   "2026-12-01": 147,
+   "2026-12-02": 89,
+   "2026-12-03": 69,
+   "2026-12-04": 30,
+   "2026-12-05": 53,
+   "2026-12-06": 104,
+   "2026-12-07": 110,
+   "2026-12-08": 24
+  },
+  "blocksInfo": [
+   {
+    "block": "S4-01a-cap100",
+    "arm": "cap",
+    "parentBlock": "S2-01a-anchor-and-kelly-prob",
+    "configs": 4,
+    "run": true,
+    "windows": 903,
+    "latency": 40
+   },
+   {
+    "block": "S4-01b-cap100",
+    "arm": "cap",
+    "parentBlock": "S2-01b-kelly-ep07-toxic-plateau",
+    "configs": 5,
+    "run": true,
+    "windows": 903,
+    "latency": 40
+   },
+   {
+    "block": "S4-02b-cap100",
+    "arm": "cap",
+    "parentBlock": "S2-02b-kelly-scale-grid",
+    "configs": 6,
+    "run": true,
+    "windows": 903,
+    "latency": 40
+   },
+   {
+    "block": "S4-01c-ep08-toxic",
+    "arm": "tox",
+    "parentBlock": "S2-01a-anchor-and-kelly-prob",
+    "configs": 3,
+    "run": true,
+    "windows": 903,
+    "latency": 40
+   },
+   {
+    "block": "S4-02b-tox20000",
+    "arm": "tox",
+    "parentBlock": "S2-02b-kelly-scale-grid",
+    "configs": 4,
+    "run": true,
+    "windows": 903,
+    "latency": 40
+   },
+   {
+    "block": "S4-L01a-lat100",
+    "arm": "lat",
+    "parentBlock": "S2-01a-anchor-and-kelly-prob",
+    "configs": 4,
+    "run": true,
+    "windows": 903,
+    "latency": 100
+   },
+   {
+    "block": "S4-L01b-lat100",
+    "arm": "lat",
+    "parentBlock": "S2-01b-kelly-ep07-toxic-plateau",
+    "configs": 5,
+    "run": true,
+    "windows": 903,
+    "latency": 100
+   },
+   {
+    "block": "S4-L02a-lat100",
+    "arm": "lat",
+    "parentBlock": "S2-02a-kelly-ep07-cap100",
+    "configs": 4,
+    "run": true,
+    "windows": 903,
+    "latency": 100
+   },
+   {
+    "block": "S4-L02b-lat100",
+    "arm": "lat",
+    "parentBlock": "S2-02b-kelly-scale-grid",
+    "configs": 6,
+    "run": true,
+    "windows": 903,
+    "latency": 100
+   }
+  ],
+  "checklist": [
+   {
+    "n": 1,
+    "item": "עץ העבודה נקי",
+    "ok": false,
+    "detail": "git status מציג שינויים",
+    "src": "measured"
+   },
+   {
+    "n": 2,
+    "item": "לא רץ תהליך poly-as.exe",
+    "ok": true,
+    "detail": "לא נמצא תהליך",
+    "src": "measured"
+   },
+   {
+    "n": 3,
+    "item": "הקובץ הבינארי תואם לקוד ה־Rust האחרון",
+    "ok": true,
+    "detail": "72135cc8d585c501... מ־2026-12-10T01:34Z; הקובץ הבינארי חדש מהשינוי",
+    "src": "measured"
+   },
+   {
+    "n": 4,
+    "item": "במאגר 903 שורות, החתימה תואמת וכל נתיב קיים",
+    "ok": true,
+    "detail": "903 שורות, 0 חסרים, חתימה 8e75d610cc93",
+    "src": "measured"
+   },
+   {
+    "n": 5,
+    "item": "חתימת התכנית נרשמה",
+    "ok": true,
+    "detail": "dbe1017dd766c340",
+    "src": "measured"
+   },
+   {
+    "n": 6,
+    "item": "תשעת הבלוקים הסתיימו",
+    "ok": true,
+    "detail": "9 מתוך 9 בלוקים",
+    "src": "measured"
+   },
+   {
+    "n": 7,
+    "item": "תשע פקודות, ולכל אחת -G5ReportOnly",
+    "ok": true,
+    "detail": "9 פקודות נושאות את הדגל",
+    "src": "measured"
+   }
+  ],
+  "binary": {
+   "hash": "72135cc8d585c501a5116ea6e3d3e99cb6878831909842709f4b1e240b24590a",
+   "time": "2026-12-10T01:34Z"
+  },
+  "record": {
+   "head": "36c57f6",
+   "lastRust": "b417328 2026-12-10T02:10:16+02:00",
+   "poolSha": "8e75d610cc93743dfc2a120a2c9266192cfc0bc2ee60f00aa5c3b0bb13db0e1f",
+   "poolShaPinned": "8E75D610CC93743DFC2A120A2C9266192CFC0BC2EE60F00AA5C3B0BB13DB0E1F",
+   "planSha": "dbe1017dd766c340b5020aef857d34f8d19d273fb482361ed4b3d99cb0ffa115",
+   "poolRows": 903,
+   "manifest": 1009,
+   "runDir": "C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\logs\\sweeps\\stage-4",
+   "dataDir": "C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\data"
+  },
+  "built": "2026-12-12T20:15Z",
+  "sha": "62b5b369deeb"
+ },
+ "rows": [
+  {
+   "block": "S4-01a-cap100",
+   "arm": "cap",
+   "id": "#2/4",
+   "parent": "S2-01a #2/4",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Cap": "$100",
+    "c": "0.25",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 201.6,
+   "net3": 206.16,
+   "parentNet": 321.14,
+   "retention": 62.77635922027776,
+   "gate": {
+    "rank": 1,
+    "tier": "0%",
+    "is": 143.6,
+    "oos": 58.0,
+    "retention": 186.0,
+    "retentionR": 94.0,
+    "maxdd": 7.0,
+    "drag_tail": "36%/62%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -19.83,
+   "eligible": true,
+   "paired": {
+    "lo": -4.756425790033214,
+    "hi": 130.30467764885967,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-01a-cap100",
+   "arm": "cap",
+   "id": "#1/4",
+   "parent": "S2-01a #1/4",
+   "params": {
+    "Bankroll": "off",
+    "EP": "0.7",
+    "Cap": "$100",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 95.54,
+   "net3": 98.51,
+   "parentNet": 95.54,
+   "retention": 100.0,
+   "gate": {
+    "rank": 2,
+    "tier": "0%",
+    "is": 65.3,
+    "oos": 30.23,
+    "retention": 155.0,
+    "retentionR": 108.0,
+    "maxdd": 66.0,
+    "drag_tail": "41%/65%",
+    "neighbors": "100%",
+    "verdict": "FAIL(G4)"
+   },
+   "worst": -12.39,
+   "eligible": false,
+   "paired": {
+    "lo": 100.0,
+    "hi": 100.0,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-01a-cap100",
+   "arm": "cap",
+   "id": "#3/4",
+   "parent": "S2-01a #3/4",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.8",
+    "Cap": "$100",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 76.37,
+   "net3": 80.17,
+   "parentNet": 76.37,
+   "retention": 100.0,
+   "gate": {
+    "rank": 3,
+    "tier": "0%",
+    "is": 51.44,
+    "oos": 24.93,
+    "retention": 107.0,
+    "retentionR": 113.0,
+    "maxdd": 38.0,
+    "drag_tail": "50%/78%",
+    "neighbors": "100%",
+    "verdict": "FAIL(G4)"
+   },
+   "worst": -12.39,
+   "eligible": false,
+   "paired": {
+    "lo": 100.0,
+    "hi": 100.0,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-01a-cap100",
+   "arm": "cap",
+   "id": "#4/4",
+   "parent": "S2-01a #4/4",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.8",
+    "Cap": "$100",
+    "c": "0.25",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 31.23,
+   "net3": 36.37,
+   "parentNet": 200.55,
+   "retention": 15.572176514584891,
+   "gate": {
+    "rank": 4,
+    "tier": "0%",
+    "is": 28.16,
+    "oos": 3.07,
+    "retention": 8627.0,
+    "retentionR": 25.0,
+    "maxdd": 7.0,
+    "drag_tail": "65%/94%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -19.72,
+   "eligible": false,
+   "paired": {
+    "lo": -79.2600654855095,
+    "hi": 110.4035399592726,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-01b-cap100",
+   "arm": "cap",
+   "id": "#2/5",
+   "parent": "S2-01b #2/5",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Tox": "$0.02",
+    "Cap": "$100",
+    "c": "0.25",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 257.83,
+   "net3": 262.56,
+   "parentNet": 572.09,
+   "retention": 45.0680836931252,
+   "gate": {
+    "rank": 1,
+    "tier": "0%",
+    "is": 183.62,
+    "oos": 74.21,
+    "retention": 87.0,
+    "retentionR": 94.0,
+    "maxdd": 6.0,
+    "drag_tail": "33%/56%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -19.83,
+   "eligible": false,
+   "paired": {
+    "lo": -12.794593965271206,
+    "hi": 102.92895634309225,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-01b-cap100",
+   "arm": "cap",
+   "id": "#3/5",
+   "parent": "S2-01b #3/5",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Tox": "$0.03",
+    "Cap": "$100",
+    "c": "0.25",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 220.11,
+   "net3": 224.59,
+   "parentNet": 326.33,
+   "retention": 67.45012717188123,
+   "gate": {
+    "rank": 2,
+    "tier": "0%",
+    "is": 157.08,
+    "oos": 63.03,
+    "retention": 125.0,
+    "retentionR": 94.0,
+    "maxdd": 8.0,
+    "drag_tail": "29%/59%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -19.83,
+   "eligible": true,
+   "paired": {
+    "lo": 14.927472537851116,
+    "hi": 119.97254898359003,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-01b-cap100",
+   "arm": "cap",
+   "id": "#4/5",
+   "parent": "S2-01b #4/5",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Tox": "$0.04",
+    "Cap": "$100",
+    "c": "0.25",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 215.23,
+   "net3": 219.76,
+   "parentNet": 314.44,
+   "retention": 68.44867065258873,
+   "gate": {
+    "rank": 3,
+    "tier": "0%",
+    "is": 152.97,
+    "oos": 62.26,
+    "retention": 181.0,
+    "retentionR": 95.0,
+    "maxdd": 9.0,
+    "drag_tail": "28%/58%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -19.83,
+   "eligible": true,
+   "paired": {
+    "lo": 12.713392672042541,
+    "hi": 124.18118658004633,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-01b-cap100",
+   "arm": "cap",
+   "id": "#1/5",
+   "parent": "S2-01b #1/5",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Tox": "off",
+    "Cap": "$100",
+    "c": "0.25",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 201.6,
+   "net3": 206.16,
+   "parentNet": 321.14,
+   "retention": 62.77635922027776,
+   "gate": {
+    "rank": 4,
+    "tier": "0%",
+    "is": 143.6,
+    "oos": 58.0,
+    "retention": 186.0,
+    "retentionR": 94.0,
+    "maxdd": 7.0,
+    "drag_tail": "36%/62%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -19.83,
+   "eligible": true,
+   "paired": {
+    "lo": -4.756425790033214,
+    "hi": 130.30467764885967,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-01b-cap100",
+   "arm": "cap",
+   "id": "#5/5",
+   "parent": "S2-01b #5/5",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Tox": "$0.05",
+    "Cap": "$100",
+    "c": "0.25",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 180.13,
+   "net3": 184.53,
+   "parentNet": 299.11,
+   "retention": 60.22199190933101,
+   "gate": {
+    "rank": 5,
+    "tier": "0%",
+    "is": 130.38,
+    "oos": 49.74,
+    "retention": 209.0,
+    "retentionR": 89.0,
+    "maxdd": 8.0,
+    "drag_tail": "34%/62%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -19.83,
+   "eligible": true,
+   "paired": {
+    "lo": 5.351006258661096,
+    "hi": 115.09244916310298,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-02b-cap100",
+   "arm": "cap",
+   "id": "#3/6",
+   "parent": "S2-02b #3/6",
+   "params": {
+    "Bankroll": "750",
+    "c": "0.25",
+    "Cap": "$100",
+    "EP": "0.8",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 88.13,
+   "net3": 93.81,
+   "parentNet": 162.24,
+   "retention": 54.32075936883629,
+   "gate": {
+    "rank": 1,
+    "tier": "0%",
+    "is": 64.61,
+    "oos": 23.53,
+    "retention": 188.0,
+    "retentionR": 85.0,
+    "maxdd": 7.0,
+    "drag_tail": "61%/85%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -19.72,
+   "eligible": true,
+   "paired": {
+    "lo": -19.108471218750527,
+    "hi": 127.75641290016038,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-02b-cap100",
+   "arm": "cap",
+   "id": "#4/6",
+   "parent": "S2-02b #4/6",
+   "params": {
+    "Bankroll": "750",
+    "c": "0.3",
+    "Cap": "$100",
+    "EP": "0.8",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 85.96,
+   "net3": 91.39,
+   "parentNet": 139.4,
+   "retention": 61.664275466284074,
+   "gate": {
+    "rank": 2,
+    "tier": "0%",
+    "is": 60.98,
+    "oos": 24.98,
+    "retention": 197.0,
+    "retentionR": 96.0,
+    "maxdd": 8.0,
+    "drag_tail": "58%/85%",
+    "neighbors": "67%",
+    "verdict": "APPROVED"
+   },
+   "worst": -19.72,
+   "eligible": true,
+   "paired": {
+    "lo": -41.52360847855973,
+    "hi": 164.8556589002168,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-02b-cap100",
+   "arm": "cap",
+   "id": "#6/6",
+   "parent": "S2-02b #6/6",
+   "params": {
+    "Bankroll": "1000",
+    "c": "0.3",
+    "Cap": "$100",
+    "EP": "0.8",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 74.38,
+   "net3": 80.24,
+   "parentNet": 164.36,
+   "retention": 45.25431978583597,
+   "gate": {
+    "rank": 3,
+    "tier": "0%",
+    "is": 54.86,
+    "oos": 19.52,
+    "retention": 262.0,
+    "retentionR": 83.0,
+    "maxdd": 8.0,
+    "drag_tail": "60%/88%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -19.72,
+   "eligible": false,
+   "paired": {
+    "lo": -121.0533073010427,
+    "hi": 211.56538754680324,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-02b-cap100",
+   "arm": "cap",
+   "id": "#1/6",
+   "parent": "S2-02b #1/6",
+   "params": {
+    "Bankroll": "500",
+    "c": "0.25",
+    "Cap": "$100",
+    "EP": "0.8",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 62.73,
+   "net3": 67.22,
+   "parentNet": 61.16,
+   "retention": 102.5670372792675,
+   "gate": {
+    "rank": 4,
+    "tier": "0%",
+    "is": 47.49,
+    "oos": 15.24,
+    "retention": 194.0,
+    "retentionR": 75.0,
+    "maxdd": 14.0,
+    "drag_tail": "60%/86%",
+    "neighbors": "50%",
+    "verdict": "FAIL(G6)"
+   },
+   "worst": -18.56,
+   "eligible": false,
+   "paired": {
+    "lo": 91.9777080052279,
+    "hi": 113.15039063660423,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-02b-cap100",
+   "arm": "cap",
+   "id": "#5/6",
+   "parent": "S2-02b #5/6",
+   "params": {
+    "Bankroll": "1000",
+    "c": "0.25",
+    "Cap": "$100",
+    "EP": "0.8",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 31.23,
+   "net3": 36.37,
+   "parentNet": 200.55,
+   "retention": 15.572176514584891,
+   "gate": {
+    "rank": 5,
+    "tier": "0%",
+    "is": 28.16,
+    "oos": 3.07,
+    "retention": 8627.0,
+    "retentionR": 25.0,
+    "maxdd": 7.0,
+    "drag_tail": "65%/94%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -19.72,
+   "eligible": false,
+   "paired": {
+    "lo": -79.2600654855095,
+    "hi": 110.4035399592726,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-02b-cap100",
+   "arm": "cap",
+   "id": "#2/6",
+   "parent": "S2-02b #2/6",
+   "params": {
+    "Bankroll": "500",
+    "c": "0.3",
+    "Cap": "$100",
+    "EP": "0.8",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": -3.08,
+   "net3": 0.65,
+   "parentNet": -3.08,
+   "retention": null,
+   "gate": {
+    "rank": 6,
+    "tier": "0%",
+    "is": 1.28,
+    "oos": -4.35,
+    "retention": -664.0,
+    "retentionR": -248.0,
+    "maxdd": 8.0,
+    "drag_tail": "69%/101%",
+    "neighbors": "100%",
+    "verdict": "FAIL(G2)"
+   },
+   "worst": -15.64,
+   "eligible": false,
+   "paired": null
+  },
+  {
+   "block": "S4-01c-ep08-toxic",
+   "arm": "tox",
+   "id": "#2/3",
+   "parent": "S2-01a #4/4",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.8",
+    "Tox": "$0.02",
+    "c": "0.25",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 363.67,
+   "net3": 373.07,
+   "parentNet": 200.55,
+   "retention": 181.3363251059586,
+   "gate": {
+    "rank": 1,
+    "tier": "0%",
+    "is": 254.22,
+    "oos": 109.45,
+    "retention": 187.0,
+    "retentionR": 100.0,
+    "maxdd": 16.0,
+    "drag_tail": "60%/76%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -51.9,
+   "eligible": true,
+   "paired": {
+    "lo": 10.68060125771226,
+    "hi": 351.9839854436767,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-01c-ep08-toxic",
+   "arm": "tox",
+   "id": "#3/3",
+   "parent": "S2-01a #4/4",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.8",
+    "Tox": "$0.03",
+    "c": "0.25",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 238.46,
+   "net3": 244.72,
+   "parentNet": 200.55,
+   "retention": 118.90301670406382,
+   "gate": {
+    "rank": 2,
+    "tier": "0%",
+    "is": 166.41,
+    "oos": 72.05,
+    "retention": 359.0,
+    "retentionR": 101.0,
+    "maxdd": 7.0,
+    "drag_tail": "49%/70%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -46.69,
+   "eligible": true,
+   "paired": {
+    "lo": 46.5715749840399,
+    "hi": 191.2296365860944,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-01c-ep08-toxic",
+   "arm": "tox",
+   "id": "#1/3",
+   "parent": "S2-01a #4/4",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.8",
+    "Tox": "off",
+    "c": "0.25",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 200.55,
+   "net3": 206.77,
+   "parentNet": 200.55,
+   "retention": 100.0,
+   "gate": {
+    "rank": 3,
+    "tier": "0%",
+    "is": 142.65,
+    "oos": 57.91,
+    "retention": 559.0,
+    "retentionR": 95.0,
+    "maxdd": 7.0,
+    "drag_tail": "55%/76%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -39.15,
+   "eligible": true,
+   "paired": {
+    "lo": 100.0,
+    "hi": 100.0,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-02b-tox20000",
+   "arm": "tox",
+   "id": "#4/4",
+   "parent": "S2-02b #6/6",
+   "params": {
+    "Bankroll": "1000",
+    "c": "0.3",
+    "Tox": "$0.02",
+    "EP": "0.8",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 387.74,
+   "net3": 397.77,
+   "parentNet": 164.36,
+   "retention": 235.90898028717447,
+   "gate": {
+    "rank": 1,
+    "tier": "0%",
+    "is": 261.99,
+    "oos": 125.75,
+    "retention": 225.0,
+    "retentionR": 112.0,
+    "maxdd": 16.0,
+    "drag_tail": "59%/77%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -59.73,
+   "eligible": true,
+   "paired": {
+    "lo": 6.754736718298577,
+    "hi": 465.0806368113333,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-02b-tox20000",
+   "arm": "tox",
+   "id": "#3/4",
+   "parent": "S2-02b #5/6",
+   "params": {
+    "Bankroll": "1000",
+    "c": "0.25",
+    "Tox": "$0.02",
+    "EP": "0.8",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 363.67,
+   "net3": 373.07,
+   "parentNet": 200.55,
+   "retention": 181.3363251059586,
+   "gate": {
+    "rank": 2,
+    "tier": "0%",
+    "is": 254.22,
+    "oos": 109.45,
+    "retention": 187.0,
+    "retentionR": 100.0,
+    "maxdd": 16.0,
+    "drag_tail": "60%/76%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -51.9,
+   "eligible": true,
+   "paired": {
+    "lo": 10.68060125771226,
+    "hi": 351.9839854436767,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-02b-tox20000",
+   "arm": "tox",
+   "id": "#2/4",
+   "parent": "S2-02b #4/6",
+   "params": {
+    "Bankroll": "750",
+    "c": "0.3",
+    "Tox": "$0.02",
+    "EP": "0.8",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 303.75,
+   "net3": 312.29,
+   "parentNet": 139.4,
+   "retention": 217.89813486370156,
+   "gate": {
+    "rank": 3,
+    "tier": "0%",
+    "is": 210.13,
+    "oos": 93.63,
+    "retention": 212.0,
+    "retentionR": 104.0,
+    "maxdd": 17.0,
+    "drag_tail": "61%/77%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -47.84,
+   "eligible": true,
+   "paired": {
+    "lo": -3.288960379834135,
+    "hi": 439.10064711934587,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-02b-tox20000",
+   "arm": "tox",
+   "id": "#1/4",
+   "parent": "S2-02b #3/6",
+   "params": {
+    "Bankroll": "750",
+    "c": "0.25",
+    "Tox": "$0.02",
+    "EP": "0.8",
+    "Lat": "40"
+   },
+   "measured": true,
+   "net0": 243.33,
+   "net3": 251.08,
+   "parentNet": 162.24,
+   "retention": 149.98150887573965,
+   "gate": {
+    "rank": 4,
+    "tier": "0%",
+    "is": 165.92,
+    "oos": 77.4,
+    "retention": 227.0,
+    "retentionR": 109.0,
+    "maxdd": 16.0,
+    "drag_tail": "61%/79%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -38.56,
+   "eligible": true,
+   "paired": {
+    "lo": 12.280569910575235,
+    "hi": 287.68262624589795,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L01a-lat100",
+   "arm": "lat",
+   "id": "#3/4",
+   "parent": "S2-01a #3/4",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.8",
+    "Lat": "100"
+   },
+   "measured": true,
+   "net0": 49.4,
+   "net3": 53.56,
+   "parentNet": 76.37,
+   "retention": 64.6850857666623,
+   "gate": {
+    "rank": 1,
+    "tier": "0%",
+    "is": 31.02,
+    "oos": 18.39,
+    "retention": 39.0,
+    "retentionR": 138.0,
+    "maxdd": 41.0,
+    "drag_tail": "55%/86%",
+    "neighbors": "100%",
+    "verdict": "FAIL(G3)"
+   },
+   "worst": -12.39,
+   "eligible": false,
+   "paired": {
+    "lo": -26.411239792771546,
+    "hi": 155.78582078665406,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L01a-lat100",
+   "arm": "lat",
+   "id": "#1/4",
+   "parent": "S2-01a #1/4",
+   "params": {
+    "Bankroll": "off",
+    "EP": "0.7",
+    "Lat": "100"
+   },
+   "measured": true,
+   "net0": 41.36,
+   "net3": 44.62,
+   "parentNet": 95.54,
+   "retention": 43.29076826460121,
+   "gate": {
+    "rank": 2,
+    "tier": "0%",
+    "is": 29.21,
+    "oos": 12.16,
+    "retention": 87.0,
+    "retentionR": 97.0,
+    "maxdd": 53.0,
+    "drag_tail": "51%/84%",
+    "neighbors": "100%",
+    "verdict": "FAIL(G4)"
+   },
+   "worst": -12.39,
+   "eligible": false,
+   "paired": {
+    "lo": -26.516025981754296,
+    "hi": 113.1035751249153,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L01a-lat100",
+   "arm": "lat",
+   "id": "#2/4",
+   "parent": "S2-01a #2/4",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Lat": "100",
+    "c": "0.25"
+   },
+   "measured": true,
+   "net0": 15.5,
+   "net3": 19.75,
+   "parentNet": 321.14,
+   "retention": 4.826555396400324,
+   "gate": {
+    "rank": 3,
+    "tier": "0%",
+    "is": 10.73,
+    "oos": 4.77,
+    "retention": null,
+    "retentionR": null,
+    "maxdd": 7.0,
+    "drag_tail": "59%/96%",
+    "neighbors": "0%",
+    "verdict": "FAIL(G6)"
+   },
+   "worst": -24.79,
+   "eligible": false,
+   "paired": {
+    "lo": -82.41111754295088,
+    "hi": 92.06128690734639,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L01a-lat100",
+   "arm": "lat",
+   "id": "#4/4",
+   "parent": "S2-01a #4/4",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.8",
+    "Lat": "100",
+    "c": "0.25"
+   },
+   "measured": true,
+   "net0": -21.67,
+   "net3": -16.15,
+   "parentNet": 200.55,
+   "retention": -10.805285464971329,
+   "gate": {
+    "rank": 4,
+    "tier": "0%",
+    "is": -11.29,
+    "oos": -10.38,
+    "retention": null,
+    "retentionR": null,
+    "maxdd": 7.0,
+    "drag_tail": "74%/104%",
+    "neighbors": "100%",
+    "verdict": "FAIL(G1)"
+   },
+   "worst": -19.93,
+   "eligible": false,
+   "paired": {
+    "lo": -143.1809764349927,
+    "hi": 121.56918916286641,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L01b-lat100",
+   "arm": "lat",
+   "id": "#3/5",
+   "parent": "S2-01b #3/5",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Tox": "$0.03",
+    "Lat": "100",
+    "c": "0.25"
+   },
+   "measured": true,
+   "net0": 86.28,
+   "net3": 90.74,
+   "parentNet": 326.33,
+   "retention": 26.439493763981247,
+   "gate": {
+    "rank": 1,
+    "tier": "0%",
+    "is": 61.12,
+    "oos": 25.16,
+    "retention": 490.0,
+    "retentionR": 96.0,
+    "maxdd": 6.0,
+    "drag_tail": "47%/80%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -22.63,
+   "eligible": false,
+   "paired": {
+    "lo": -39.32625493683592,
+    "hi": 92.20839205792656,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L01b-lat100",
+   "arm": "lat",
+   "id": "#2/5",
+   "parent": "S2-01b #2/5",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Tox": "$0.02",
+    "Lat": "100",
+    "c": "0.25"
+   },
+   "measured": true,
+   "net0": 46.86,
+   "net3": 51.21,
+   "parentNet": 572.09,
+   "retention": 8.191018895628309,
+   "gate": {
+    "rank": 2,
+    "tier": "0%",
+    "is": 34.16,
+    "oos": 12.7,
+    "retention": 2906.0,
+    "retentionR": 87.0,
+    "maxdd": 7.0,
+    "drag_tail": "54%/89%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -22.78,
+   "eligible": false,
+   "paired": {
+    "lo": -59.64315951059033,
+    "hi": 76.02615502191593,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L01b-lat100",
+   "arm": "lat",
+   "id": "#4/5",
+   "parent": "S2-01b #4/5",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Tox": "$0.04",
+    "Lat": "100",
+    "c": "0.25"
+   },
+   "measured": true,
+   "net0": 17.08,
+   "net3": 21.13,
+   "parentNet": 314.44,
+   "retention": 5.431878895814781,
+   "gate": {
+    "rank": 3,
+    "tier": "0%",
+    "is": 13.08,
+    "oos": 4.0,
+    "retention": null,
+    "retentionR": null,
+    "maxdd": 7.0,
+    "drag_tail": "56%/95%",
+    "neighbors": "50%",
+    "verdict": "FAIL(G6)"
+   },
+   "worst": -22.78,
+   "eligible": false,
+   "paired": {
+    "lo": -71.37999727656542,
+    "hi": 82.24045993963644,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L01b-lat100",
+   "arm": "lat",
+   "id": "#1/5",
+   "parent": "S2-01b #1/5",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Tox": "off",
+    "Lat": "100",
+    "c": "0.25"
+   },
+   "measured": true,
+   "net0": 15.5,
+   "net3": 19.75,
+   "parentNet": 321.14,
+   "retention": 4.826555396400324,
+   "gate": {
+    "rank": 4,
+    "tier": "0%",
+    "is": 10.73,
+    "oos": 4.77,
+    "retention": null,
+    "retentionR": null,
+    "maxdd": 7.0,
+    "drag_tail": "59%/96%",
+    "neighbors": "0%",
+    "verdict": "FAIL(G6)"
+   },
+   "worst": -24.79,
+   "eligible": false,
+   "paired": {
+    "lo": -82.41111754295088,
+    "hi": 92.06128690734639,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L01b-lat100",
+   "arm": "lat",
+   "id": "#5/5",
+   "parent": "S2-01b #5/5",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Tox": "$0.05",
+    "Lat": "100",
+    "c": "0.25"
+   },
+   "measured": true,
+   "net0": 4.34,
+   "net3": 8.35,
+   "parentNet": 299.11,
+   "retention": 1.4509712146033231,
+   "gate": {
+    "rank": 5,
+    "tier": "0%",
+    "is": 5.6,
+    "oos": -1.26,
+    "retention": null,
+    "retentionR": null,
+    "maxdd": 7.0,
+    "drag_tail": "59%/99%",
+    "neighbors": "100%",
+    "verdict": "FAIL(G2)"
+   },
+   "worst": -22.64,
+   "eligible": false,
+   "paired": {
+    "lo": -77.5645853815953,
+    "hi": 80.46883057125405,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L02a-lat100",
+   "arm": "lat",
+   "id": "#1/4",
+   "parent": "S2-02a #1/4",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Tox": "off",
+    "Cap": "$100",
+    "Lat": "100",
+    "c": "0.25"
+   },
+   "measured": true,
+   "net0": 50.48,
+   "net3": 54.55,
+   "parentNet": 201.6,
+   "retention": 25.03968253968254,
+   "gate": {
+    "rank": 1,
+    "tier": "0%",
+    "is": 33.21,
+    "oos": 17.27,
+    "retention": 1193.0,
+    "retentionR": 121.0,
+    "maxdd": 7.0,
+    "drag_tail": "55%/87%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -19.83,
+   "eligible": false,
+   "paired": {
+    "lo": -39.29953921546588,
+    "hi": 89.3804783776094,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L02a-lat100",
+   "arm": "lat",
+   "id": "#3/4",
+   "parent": "S2-02a #3/4",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Tox": "$0.03",
+    "Cap": "$100",
+    "Lat": "100",
+    "c": "0.25"
+   },
+   "measured": true,
+   "net0": 30.0,
+   "net3": 34.51,
+   "parentNet": 220.11,
+   "retention": 13.629548861932669,
+   "gate": {
+    "rank": 2,
+    "tier": "0%",
+    "is": 22.81,
+    "oos": 7.19,
+    "retention": 26364.0,
+    "retentionR": 73.0,
+    "maxdd": 7.0,
+    "drag_tail": "58%/93%",
+    "neighbors": "100%",
+    "verdict": "APPROVED"
+   },
+   "worst": -19.83,
+   "eligible": false,
+   "paired": {
+    "lo": -54.42263683196628,
+    "hi": 81.68142045667493,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L02a-lat100",
+   "arm": "lat",
+   "id": "#4/4",
+   "parent": "S2-02a #4/4",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Tox": "$0.04",
+    "Cap": "$100",
+    "Lat": "100",
+    "c": "0.25"
+   },
+   "measured": true,
+   "net0": 25.75,
+   "net3": 30.24,
+   "parentNet": 215.23,
+   "retention": 11.963945546624542,
+   "gate": {
+    "rank": 3,
+    "tier": "0%",
+    "is": 18.79,
+    "oos": 6.96,
+    "retention": null,
+    "retentionR": null,
+    "maxdd": 9.0,
+    "drag_tail": "61%/94%",
+    "neighbors": "100%",
+    "verdict": "NEEDS-OOS"
+   },
+   "worst": -19.83,
+   "eligible": false,
+   "paired": {
+    "lo": -52.6973570947786,
+    "hi": 76.62490631861122,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L02a-lat100",
+   "arm": "lat",
+   "id": "#2/4",
+   "parent": "S2-02a #2/4",
+   "params": {
+    "Bankroll": "large",
+    "EP": "0.7",
+    "Tox": "$0.02",
+    "Cap": "$100",
+    "Lat": "100",
+    "c": "0.25"
+   },
+   "measured": true,
+   "net0": 8.09,
+   "net3": 12.45,
+   "parentNet": 257.83,
+   "retention": 3.1377264088740646,
+   "gate": {
+    "rank": 4,
+    "tier": "0%",
+    "is": 7.99,
+    "oos": 0.11,
+    "retention": null,
+    "retentionR": null,
+    "maxdd": 8.0,
+    "drag_tail": "63%/98%",
+    "neighbors": "100%",
+    "verdict": "NEEDS-OOS"
+   },
+   "worst": -19.83,
+   "eligible": false,
+   "paired": {
+    "lo": -53.55655514815586,
+    "hi": 59.834588802368074,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L02b-lat100",
+   "arm": "lat",
+   "id": "#3/6",
+   "parent": "S2-02b #3/6",
+   "params": {
+    "Bankroll": "750",
+    "c": "0.25",
+    "Lat": "100",
+    "EP": "0.8"
+   },
+   "measured": true,
+   "net0": 63.18,
+   "net3": 68.11,
+   "parentNet": 162.24,
+   "retention": 38.94230769230769,
+   "gate": {
+    "rank": 1,
+    "tier": "0%",
+    "is": 40.85,
+    "oos": 22.33,
+    "retention": 4824.0,
+    "retentionR": 128.0,
+    "maxdd": 6.0,
+    "drag_tail": "63%/88%",
+    "neighbors": "0%",
+    "verdict": "FAIL(G6)"
+   },
+   "worst": -18.79,
+   "eligible": false,
+   "paired": {
+    "lo": -78.9398867189155,
+    "hi": 156.82461062136306,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L02b-lat100",
+   "arm": "lat",
+   "id": "#4/6",
+   "parent": "S2-02b #4/6",
+   "params": {
+    "Bankroll": "750",
+    "c": "0.3",
+    "Lat": "100",
+    "EP": "0.8"
+   },
+   "measured": true,
+   "net0": 1.79,
+   "net3": 6.93,
+   "parentNet": 139.4,
+   "retention": 1.2840746054519367,
+   "gate": {
+    "rank": 2,
+    "tier": "0%",
+    "is": 3.25,
+    "oos": -1.46,
+    "retention": -170.0,
+    "retentionR": -105.0,
+    "maxdd": 7.0,
+    "drag_tail": "71%/100%",
+    "neighbors": "33%",
+    "verdict": "FAIL(G2)"
+   },
+   "worst": -21.9,
+   "eligible": false,
+   "paired": {
+    "lo": -146.56243665274204,
+    "hi": 149.1361176898129,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L02b-lat100",
+   "arm": "lat",
+   "id": "#2/6",
+   "parent": "S2-02b #2/6",
+   "params": {
+    "Bankroll": "500",
+    "c": "0.3",
+    "Lat": "100",
+    "EP": "0.8"
+   },
+   "measured": true,
+   "net0": -10.1,
+   "net3": -6.26,
+   "parentNet": -3.08,
+   "retention": null,
+   "gate": {
+    "rank": 3,
+    "tier": "0%",
+    "is": -5.04,
+    "oos": -5.06,
+    "retention": 0.0,
+    "retentionR": 0.0,
+    "maxdd": 8.0,
+    "drag_tail": "72%/103%",
+    "neighbors": "0%",
+    "verdict": "FAIL(G1)"
+   },
+   "worst": -14.78,
+   "eligible": false,
+   "paired": null
+  },
+  {
+   "block": "S4-L02b-lat100",
+   "arm": "lat",
+   "id": "#5/6",
+   "parent": "S2-02b #5/6",
+   "params": {
+    "Bankroll": "1000",
+    "c": "0.25",
+    "Lat": "100",
+    "EP": "0.8"
+   },
+   "measured": true,
+   "net0": -21.67,
+   "net3": -16.15,
+   "parentNet": 200.55,
+   "retention": -10.805285464971329,
+   "gate": {
+    "rank": 4,
+    "tier": "0%",
+    "is": -11.29,
+    "oos": -10.38,
+    "retention": null,
+    "retentionR": null,
+    "maxdd": 7.0,
+    "drag_tail": "74%/104%",
+    "neighbors": "50%",
+    "verdict": "FAIL(G1)"
+   },
+   "worst": -19.93,
+   "eligible": false,
+   "paired": {
+    "lo": -143.1809764349927,
+    "hi": 121.56918916286641,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L02b-lat100",
+   "arm": "lat",
+   "id": "#1/6",
+   "parent": "S2-02b #1/6",
+   "params": {
+    "Bankroll": "500",
+    "c": "0.25",
+    "Lat": "100",
+    "EP": "0.8"
+   },
+   "measured": true,
+   "net0": -33.13,
+   "net3": -28.61,
+   "parentNet": 61.16,
+   "retention": -54.16939175931983,
+   "gate": {
+    "rank": 5,
+    "tier": "0%",
+    "is": -22.47,
+    "oos": -10.66,
+    "retention": 0.0,
+    "retentionR": 0.0,
+    "maxdd": 13.0,
+    "drag_tail": "74%/108%",
+    "neighbors": "50%",
+    "verdict": "FAIL(G1)"
+   },
+   "worst": -17.35,
+   "eligible": false,
+   "paired": {
+    "lo": -264.7258227624859,
+    "hi": 156.39325107922394,
+    "n": 903
+   }
+  },
+  {
+   "block": "S4-L02b-lat100",
+   "arm": "lat",
+   "id": "#6/6",
+   "parent": "S2-02b #6/6",
+   "params": {
+    "Bankroll": "1000",
+    "c": "0.3",
+    "Lat": "100",
+    "EP": "0.8"
+   },
+   "measured": true,
+   "net0": -133.96,
+   "net3": -128.17,
+   "parentNet": 164.36,
+   "retention": -81.50401557556583,
+   "gate": {
+    "rank": 6,
+    "tier": "0%",
+    "is": -88.65,
+    "oos": -45.31,
+    "retention": 0.0,
+    "retentionR": 0.0,
+    "maxdd": 20.0,
+    "drag_tail": "87%/126%",
+    "neighbors": "0%",
+    "verdict": "FAIL(G1)"
+   },
+   "worst": -43.26,
+   "eligible": false,
+   "paired": {
+    "lo": -286.04731470682094,
+    "hi": 123.03295129491588,
+    "n": 903
+   }
+  }
+ ]
+}
