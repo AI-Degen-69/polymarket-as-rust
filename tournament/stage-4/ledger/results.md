@@ -294,6 +294,7 @@ Dated records of a change to a command or a record. None of these changes a rule
 - **PLAN text:** unchanged. §9 stays as locked `2026-12-12`. This note is the working correction.
 - **Effect on readings:** none. Every worst-window value in this file was read with `--dir logs/sweeps/stage-4`. The dashboard builder passes `--dir` itself.
 - **Owner action:** none needed. A future pre-registration can put the `--dir` form in the plan text.
+- **Resolved `2026-12-12`:** `scripts/stage3-tailcheck.py` now sets `--dir` to `logs/sweeps/stage-4` when `--stage 4` is given and `--dir` is absent. The command in PLAN §9 item 2 works as written. This note stays as the record of why the plan text is not edited.
 
 ### A2 — `2026-12-12` — column names for the two retention measures
 
