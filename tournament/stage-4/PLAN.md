@@ -6,6 +6,8 @@
 - **Runs:** `9` blocks, `41` configurations, single-variable arms only.
 - **Binding rule:** no threshold, pool, block or selection rule changes after the read. See §8.
 
+> **[Record — `2026-12-12`] Stage 4 ran and closed.** `9` of `9` blocks, `41` of `41` configurations, `14` eligible. The status line above records the lock, not the current state. Read: [ledger/results.md](ledger/results.md).
+
 > **Labels:** **[Decision]** a locked rule. **[Verified Fact]** checked against the repository or the Stage 3 record. **[Plan]** an execution step not yet performed.
 
 > **Terms:** an **arm** is one single-variable change to a parent configuration. A **parent** is one Stage 3 approved row. A **flag** is the `TAIL-REVIEW` marker. A **variant** is the parent plus one arm.
