@@ -2,15 +2,12 @@
 
 Usage:
     py -3 scripts/stage5-report.py
-    py -3 scripts/stage5-report.py --dir logs/sweeps/stage-5 --fast
+    py -3 scripts/stage5-report.py --dir logs/sweeps/stage-5
     py -3 scripts/stage5-report.py --json tournament/stage-5/dashboard/data.json
 
 Reads the six block summaries for Net, gates and parameters. Then reads every
 window log to check integrity, to sum settlement and fees, and to bootstrap the
 100 ms Net. The freeze rule is tournament/stage-5/PLAN.md section 5.
-
-`--fast` skips the window-log pass. Net, retention and gate checks still print,
-but F0 and F4 cannot pass, so no cell can freeze.
 """
 import argparse, importlib.util, json, math, pathlib, random, re, sys
 from collections import defaultdict
@@ -19,6 +16,19 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 TOL_MICRO = 5000
 BOOT_REPS = 10000
 BOOT_SEED = 20261212
+
+# Canonical cell ids from PLAN.md section 3, in plan order.
+IDS = [
+    ("C1", ("large", "0.25", "0.7", "off")),
+    ("C2", ("large", "0.25", "0.7", "20000")),
+    ("C3", ("large", "0.25", "0.7", "30000")),
+    ("C4", ("large", "0.25", "0.7", "40000")),
+    ("C5", ("large", "0.25", "0.7", "50000")),
+    ("C6", ("1000", "0.25", "0.8", "20000")),
+    ("C7", ("750", "0.25", "0.8", "20000")),
+    ("C8", ("750", "0.3", "0.8", "20000")),
+    ("C9", ("1000", "0.3", "0.8", "20000")),
+]
 
 BLOCKS = [
     ("S5-B1-lat40", "B1", 40, 5),
@@ -68,7 +78,10 @@ def norm_tox(text):
     if "off" in low or not low:
         return "off"
     v = num(text)
-    return str(int(round(v * 1e6))) if v is not None else low
+    if v is None:
+        return low
+    # Summaries print dollars ($0.02). Log file names print micro units (20000).
+    return str(int(round(v))) if v >= 1000 else str(int(round(v * 1e6)))
 
 
 def config_key(row):
@@ -86,6 +99,10 @@ def stem_key(stem):
         return None
     return (norm_bank(toks["bk"]), str(num(toks["kf"]) or "off"),
             str(num(toks["ep"])), norm_tox(toks["ts"]))
+
+
+def cell_id(key):
+    return next((cid for cid, want in IDS if want == key), "C?")
 
 
 def read_windows(block_dir):
@@ -133,7 +150,6 @@ def pnum(v):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default=str(ROOT / "logs/sweeps/stage-5"))
-    ap.add_argument("--fast", action="store_true")
     ap.add_argument("--json", default="")
     a = ap.parse_args()
     base = pathlib.Path(a.dir)
@@ -147,35 +163,33 @@ def main():
         rank_of = {rid: i + 1 for i, rid in enumerate(params)}
         by_id = {b["id"]: b for b in board}
         stem_by_key = {}
-        nets, extra = ({}, {})
-        if not a.fast:
-            nets, extra = read_windows(base / block)
-            for stem in nets:
-                sk = stem_key(stem)
-                if sk:
-                    stem_by_key.setdefault(sk, stem)
+        nets, extra = read_windows(base / block)
+        for stem in nets:
+            sk = stem_key(stem)
+            if sk:
+                stem_by_key.setdefault(sk, stem)
         for rid, prow in params.items():
             key = config_key(prow)
             gate = next((x for x in gates if x["rank"] == rank_of[rid] and x["tier"] == "0%"), {})
             b = by_id.get(f"#{rid}/{count}", {})
-            cell = {"block": block, "id": f"#{rid}/{count}", "net0": b.get("net0"),
-                    "net3": b.get("net3"), "gate": gate, "params": prow}
-            if not a.fast:
-                stem = stem_by_key.get(key)
-                cell["windows"] = nets.get(stem, {})
-                cell["settlement"] = extra[stem]["settlement"] if stem in extra else None
-                cell["fees"] = extra[stem]["fees"] if stem in extra else None
-                s = sum(cell["windows"].values())
-                n = len(cell["windows"])
-                ok = (n == 903 and cell["net0"] is not None
-                      and abs(s - round(cell["net0"] * 1e6)) <= TOL_MICRO)
-                integrity.append({"block": block, "id": cell["id"], "n": n,
-                                  "sum": s / 1e6, "net": cell["net0"], "ok": ok})
-            cells.setdefault((fam, key), {})[lat] = cell
+            stem = stem_by_key.get(key)
+            windows = nets.get(stem, {})
+            s = sum(windows.values())
+            n = len(windows)
+            ok = (n == 903 and b.get("net0") is not None
+                  and abs(s - round(b["net0"] * 1e6)) <= TOL_MICRO)
+            integrity.append({"block": block, "key": key, "id": f"#{rid}/{count}", "n": n,
+                              "sum": s / 1e6, "net": b.get("net0"), "ok": ok})
+            cells.setdefault((fam, key), {})[lat] = {
+                "block": block, "id": f"#{rid}/{count}", "net0": b.get("net0"),
+                "gate": gate, "windows": windows,
+                "settlement": extra[stem]["settlement"] if stem in extra else None,
+                "fees": extra[stem]["fees"] if stem in extra else None}
 
     if not cells:
         sys.exit(f"no Stage 5 summaries under {base}")
 
+    ok_rows = {(x["block"], x["key"]) for x in integrity if x["ok"]}
     rows = []
     for (fam, key), lat in sorted(cells.items()):
         r40, r100, r250 = lat.get(40), lat.get(100), lat.get(250)
@@ -186,17 +200,16 @@ def main():
         ret250 = 100.0 * n250 / n40 if n40 and n40 > 0 and n250 is not None else None
         g40, g100 = r40.get("gate") or {}, r100.get("gate") or {}
         checks = dict.fromkeys(("F0", "F1", "F2", "F3", "F4", "F5", "F6"), False)
-        boot_lo = None
-        if not a.fast:
-            boot_lo = bootstrap_lower(list(r100.get("windows", {}).values()))
-            trio = {r40["block"], r100["block"], r250["block"]}
-            checks["F0"] = len([x for x in integrity if x["block"] in trio and x["ok"]]) == 3
-            checks["F1"] = g40.get("verdict") == "APPROVED" and (n40 or 0) > 0
-            checks["F2"] = (n100 or 0) > 0
-            checks["F3"] = ret100 is not None and ret100 >= 50.0
-            checks["F4"] = boot_lo is not None and boot_lo > 0
-            checks["F5"] = (pct(g100.get("dd")) or 100) <= 25.0
-            checks["F6"] = (pct(g100.get("nbr")) or 0) >= 60.0
+        boot = bootstrap_lower(list(r100.get("windows", {}).values()))
+        boot_lo = None if boot is None else boot / 1e6
+        trio = {r40["block"], r100["block"], r250["block"]}
+        checks["F0"] = all((b, key) in ok_rows for b in trio)
+        checks["F1"] = g40.get("verdict") == "APPROVED" and (n40 or 0) > 0
+        checks["F2"] = (n100 or 0) > 0
+        checks["F3"] = ret100 is not None and ret100 >= 50.0
+        checks["F4"] = boot_lo is not None and boot_lo > 0
+        checks["F5"] = (pct(g100.get("dd")) or 100) <= 25.0
+        checks["F6"] = (pct(g100.get("nbr")) or 0) >= 60.0
         rows.append({"family": fam, "key": key, "net40": n40, "net100": n100, "net250": n250,
                      "ret100": ret100, "ret250": ret250, "gate100": g100, "checks": checks,
                      "boot_lo": boot_lo, "eligible": all(checks.values()),
@@ -205,28 +218,27 @@ def main():
 
     print("| Cell | Family | Bankroll | c | EP | Tox | Net40 | Net100 | Net250 | Ret100 | Ret250 | DD100 | Nbr100 | Boot lo 100 | F0 | F1 | F2 | F3 | F4 | F5 | F6 | Freeze |")
     print("| :--- | :--- | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |")
-    for i, r in enumerate(sorted(rows, key=lambda x: -(x["net100"] or -9e9)), 1):
+    for r in sorted(rows, key=lambda x: -(x["net100"] or -9e9)):
+        cid = cell_id(r["key"])
         b, c, ep, tox = r["key"]
         g, ch = r["gate100"], r["checks"]
         r100 = "-" if r["ret100"] is None else f"{r['ret100']:.0f}%"
         r250 = "-" if r["ret250"] is None else f"{r['ret250']:.0f}%"
         marks = ["Y" if ch[k] else "N" for k in ("F0", "F1", "F2", "F3", "F4", "F5", "F6")]
-        print(f"| C{i} | {r['family']} | {b} | {c} | {ep} | {tox} | {pnum(r['net40'])} | "
+        print(f"| {cid} | {r['family']} | {b} | {c} | {ep} | {tox} | {pnum(r['net40'])} | "
               f"{pnum(r['net100'])} | {pnum(r['net250'])} | {r100} | {r250} | "
               f"{g.get('dd', '-')} | {g.get('nbr', '-')} | {pnum(r['boot_lo'])} | "
               + " | ".join(marks) + f" | {'YES' if r['eligible'] else '-'} |")
 
     bad = [x for x in integrity if not x["ok"]]
-    print(f"\ncells={len(rows)} windows_checked={len(integrity)} integrity_failures={len(bad)} fast={a.fast}")
+    print(f"\ncells={len(rows)} windows_checked={len(integrity)} integrity_failures={len(bad)}")
     for b in bad[:20]:
         print(f"VOID: {b['block']} {b['id']} n={b['n']} sum={b['sum']:+.2f} net={b['net']}")
 
     winner = max((r for r in rows if r["eligible"]), key=lambda r: r["net100"] or -9e9, default=None)
-    if a.fast:
-        print("\nfreeze: PENDING-LOGS (--fast skipped the window-log pass)")
-    elif winner:
+    if winner:
         b, c, ep, tox = winner["key"]
-        print(f"\nfreeze: CANDIDATE bankroll={b} c={c} EP={ep} toxic={tox} "
+        print(f"\nfreeze: CANDIDATE {cell_id(winner['key'])} bankroll={b} c={c} EP={ep} toxic={tox} "
               f"net100={winner['net100']:+.2f} ret100={winner['ret100']:.0f}%")
         if winner["net250"] is None or winner["net250"] <= 0 or \
                 winner["ret250"] is None or winner["ret250"] < 50.0:
@@ -237,7 +249,7 @@ def main():
         print("track A: no candidate (recorded before the run).")
 
     if a.json:
-        out = [{"family": r["family"], "key": list(r["key"]), "net40": r["net40"],
+        out = [{"id": cell_id(r["key"]), "family": r["family"], "key": list(r["key"]), "net40": r["net40"],
                 "net100": r["net100"], "net250": r["net250"], "ret100": r["ret100"],
                 "ret250": r["ret250"], "checks": r["checks"], "eligible": r["eligible"],
                 "gate100": r["gate100"], "boot_lo": r["boot_lo"],

@@ -9,12 +9,13 @@ The measured values come from scripts/stage5-report.py. Run that first, or pass
 
 The page is static. It reads the shared style file and inlines it.
 """
-import argparse, datetime, hashlib, html, json, pathlib, subprocess, sys
+import argparse, datetime, hashlib, html, json, pathlib, re, subprocess, sys
 
 BASE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 CSS = ROOT / "tournament/dashboard.css"
 PLAN = ROOT / "tournament/stage-5/PLAN.md"
+PRERUN = ROOT / "tournament/stage-5/ledger/pre-run-record.md"
 POOL = ROOT / "tournament/stage-3/inputs/pristine-903w.txt"
 BIN = ROOT / "target/release/poly-as.exe"
 REPORT = ROOT / "scripts/stage5-report.py"
@@ -22,18 +23,8 @@ DATA = BASE / "data.json"
 TEMPLATE = BASE / "template.html"
 OUT = BASE / "stage-5-dashboard.html"
 
-# Fixed ids from PLAN.md section 3: (bankroll, c, entry prob, toxic micro).
-IDS = [
-    ("C1", ("large", "0.25", "0.7", "off")),
-    ("C2", ("large", "0.25", "0.7", "20000")),
-    ("C3", ("large", "0.25", "0.7", "30000")),
-    ("C4", ("large", "0.25", "0.7", "40000")),
-    ("C5", ("large", "0.25", "0.7", "50000")),
-    ("C6", ("1000", "0.25", "0.8", "20000")),
-    ("C7", ("750", "0.25", "0.8", "20000")),
-    ("C8", ("750", "0.3", "0.8", "20000")),
-    ("C9", ("1000", "0.3", "0.8", "20000")),
-]
+# Plan order, PLAN.md section 3. The report writes the same ids.
+ORDER = [f"C{i}" for i in range(1, 10)]
 PARENTS = {
     "C1": ("S2-02a #1/4, S2-01a #2/4, S2-01b #1/5", "201.60"),
     "C2": ("S2-02a #2/4", "257.83"),
@@ -45,19 +36,18 @@ PARENTS = {
     "C8": ("S2-02b #4/6", "303.75"),
     "C9": ("S2-02b #6/6", "387.74"),
 }
-CAP = {c: ("$100" if int(c[1:]) <= 5 else "$300") for c, _ in IDS}
+CAP = {c: ("$100" if int(c[1:]) <= 5 else "$300") for c in ORDER}
 
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest().upper() if path.exists() else "missing"
 
 
-def norm_key(key):
-    bank, c, ep, tox = [str(x) for x in key]
-    bank = "1000" if bank in ("large", "1000") else bank
-    c = c.rstrip("0").rstrip(".") if "." in c else c
-    ep = ep.rstrip("0").rstrip(".") if "." in ep else ep
-    return (bank, c, ep, tox)
+def recorded_bin_sha():
+    if not PRERUN.exists():
+        return ""
+    m = re.search(r"Binary SHA-256:\*\*\s*`?([0-9A-Fa-f]{64})", PRERUN.read_text(encoding="utf-8"))
+    return m.group(1).upper() if m else ""
 
 
 def money(v):
@@ -68,14 +58,6 @@ def pct(v):
     return "—" if v is None else f"{v:.0f}%"
 
 
-def value_id(key):
-    k = norm_key(key)
-    for cid, want in IDS:
-        if norm_key(want) == k:
-            return cid
-    return "C?"
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--refresh", action="store_true", help="run scripts/stage5-report.py first")
@@ -83,22 +65,22 @@ def main():
     if a.refresh or not DATA.exists():
         DATA.parent.mkdir(parents=True, exist_ok=True)
         proc = subprocess.run([sys.executable, str(REPORT), "--json", str(DATA)])
-        if proc.returncode != 0:
+        # Exit 1 means a void window row. The JSON is still written, so the page
+        # can show PARTIAL. Any other failure stops the build.
+        if proc.returncode not in (0, 1):
             sys.exit("stage-5-dashboard: the report failed; the page was not rebuilt")
     payload = json.loads(DATA.read_text(encoding="utf-8"))
     cells = payload.get("cells", [])
     if not cells:
         sys.exit("stage-5-dashboard: data.json holds no cells")
 
-    by_id = {}
-    for c in cells:
-        by_id[value_id(c["key"])] = c
-    order = [cid for cid, _ in IDS if cid in by_id] + [c["key"] for c in cells if value_id(c["key"]) == "C?"]
-    complete = len(by_id) == len(IDS) and payload.get("integrity_failures", 0) == 0
+    by_id = {c.get("id", "C?"): c for c in cells}
+    order = [cid for cid in ORDER if cid in by_id]
+    complete = len(by_id) == len(ORDER) and payload.get("integrity_failures", 0) == 0
 
     winners = [c for c in by_id.values() if c.get("eligible")]
     winner = max(winners, key=lambda c: c.get("net100") or -9e9) if winners else None
-    win_id = value_id(winner["key"]) if winner else None
+    win_id = winner.get("id") if winner else None
 
     chips = "".join([
         '<span class="chip">חלונות <b>903</b></span>',
@@ -124,7 +106,7 @@ def main():
                   'שלב 6 נשאר חסום. התוצאה השלילית נרשמת ואינה מוסתרת.')
 
     cand_rows = []
-    for cid, _want in IDS:
+    for cid in ORDER:
         if cid not in by_id:
             continue
         bank, c, ep, tox = by_id[cid]["key"]
@@ -167,7 +149,7 @@ def main():
                     f'<span class="num">{ret:.0f}%</span></div>')
 
     top = max(by_id.values(), key=lambda c: c.get("net100") or -9e9)
-    comp = (f'<table><tbody><tr><th>הגדרה</th><td class="id">{value_id(top["key"])}</td></tr>'
+    comp = (f'<table><tbody><tr><th>הגדרה</th><td class="id">{top.get("id", "—")}</td></tr>'
             f'<tr><th>Net 100</th><td>{money(top.get("net100"))}</td></tr>'
             f'<tr><th>הסדר (settlement)</th><td>{money(top.get("settlement100"))}</td></tr>'
             f'<tr><th>עמלות</th><td>{money(top.get("fees100"))}</td></tr>'
@@ -177,7 +159,7 @@ def main():
         ("מאגר", f'<code>tournament/stage-3/inputs/pristine-903w.txt</code>, 903 חלונות'),
         ("חתימת המאגר", f'<code>{sha(POOL)[:32]}…</code>'),
         ("חתימת התכנית", f'<code>{sha(PLAN)[:32]}…</code>'),
-        ("חתימת הבינארי", f'<code>{sha(BIN)[:32]}…</code>'),
+        ("חתימת הבינארי", f'<code>{(recorded_bin_sha() or sha(BIN))[:32]}…</code>'),
         ("בלוקים", "6 · S5-B1-lat40/100/250 · S5-B2-lat40/100/250"),
         ("כשלי שלמות", str(payload.get("integrity_failures", "—"))),
     ]

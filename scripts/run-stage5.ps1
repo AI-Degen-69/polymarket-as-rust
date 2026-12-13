@@ -59,14 +59,10 @@ function Stop-Run([string]$Message) {
     exit 1
 }
 
-if (-not ($Block.Count -eq 0)) {
+if ($Block.Count -gt 0) {
     $unknown = @($Block | Where-Object { $b = $_; -not ($blocks | Where-Object { $_.Name -eq $b }) })
     if ($unknown.Count -gt 0) { Stop-Run "unknown block name: $($unknown -join ', ')" }
-    $wanted = @($Block | Select-Object -Unique)
-    $blocks = @($blocks | Where-Object { $wanted -contains $_.Name })
-    if ($blocks.Count -ne $wanted.Count) {
-        Stop-Run "one or more block names repeat; a block runs once"
-    }
+    $blocks = @($blocks | Where-Object { $Block -contains $_.Name })
 }
 
 if (-not (Test-Path -LiteralPath $BinPath -PathType Leaf)) {
