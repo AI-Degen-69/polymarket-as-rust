@@ -208,6 +208,9 @@ const statusHe = s => STATUS_HE[s] || String(s)
 function eligOf(r){
   if(!r.measured) return false;
   const g = r.gate || {};
+  /* Displayed gate values are rounded (MaxDD 25.4% prints as 25%); the recorded
+     verdict is computed from exact values and overrides a rounded pass. */
+  if(g.verdict != null && g.verdict !== "APPROVED") return false;
   const n = parseFloat(g.neighbors);
   const approved = g.is != null && g.is > 0 && g.oos != null && g.oos > 0
     && g.retention != null && g.retention >= 50
@@ -465,7 +468,16 @@ document.querySelector("#poolTbl tbody").innerHTML =
   function show(op){ if(!modal.classList.contains("on")){ opener = op || document.activeElement; const mw = document.getElementById("main"); if(mw) mw.inert = true; } modal.classList.add("on"); const c = sheet.querySelector(".close"); if(c){ c.onclick = closeModal; c.focus(); } }
   function closeModal(){ modal.classList.remove("on"); const mw = document.getElementById("main"); if(mw) mw.inert = false; const t = opener; opener = null; if(t && t.isConnected && typeof t.focus === "function") t.focus(); }
   modal.addEventListener("click", e => { if(e.target === modal) closeModal(); });
-  document.addEventListener("keydown", e => { if(e.key === "Escape" && modal.classList.contains("on")) closeModal(); });
+  document.addEventListener("keydown", e => {
+    if(e.key === "Escape" && modal.classList.contains("on")) closeModal();
+    if(e.key === "Tab" && modal.classList.contains("on")){
+      const f = [...sheet.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')];
+      if(!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+      else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+    }
+  });
   document.addEventListener("click", e => { const tr = e.target.closest("tr[data-row]"); if(tr) openRow(ROWS[+tr.dataset.row], tr); });
   document.addEventListener("keydown", e => { if(e.key !== "Enter" && e.key !== " ") return; const tr = e.target.closest && e.target.closest("tr[data-row]"); if(tr){ e.preventDefault(); openRow(ROWS[+tr.dataset.row], tr); } });
   window.__rowModalShow = show; window.__rowModalKv = kv; window.__rowModalGrid = grid;
@@ -510,14 +522,16 @@ function openRow(r, op){
   function gatePass(r, id){
     if(!r.measured) return null;
     var g = r.gate || {};
-    if(id === "G1") return g.is == null ? null : g.is > 0;
-    if(id === "G2") return g.oos == null ? null : g.oos > 0;
-    if(id === "G3") return g.retention == null ? null : g.retention >= 50;
-    if(id === "G4"){ if(g.is == null || g.is <= 0) return null; return g.maxdd == null ? null : g.maxdd <= 25; }
-    if(id === "G5"){ var dt = parseDragTail(g.drag_tail); if(dt[0] == null || dt[1] == null) return null; return dt[0] <= 30 && dt[1] <= 50; }
-    if(id === "G6") return nbrNum(r) == null ? null : nbrNum(r) >= 60;
-    if(id === "ELIG") return eligOf(r);
-    return null;
+    var st = null;
+    if(id === "G1") st = g.is == null ? null : g.is > 0;
+    else if(id === "G2") st = g.oos == null ? null : g.oos > 0;
+    else if(id === "G3") st = g.retention == null ? null : g.retention >= 50;
+    else if(id === "G4"){ if(g.is != null && g.is > 0) st = g.maxdd == null ? null : g.maxdd <= 25; }
+    else if(id === "G5"){ var dt = parseDragTail(g.drag_tail); if(dt[0] != null && dt[1] != null) st = dt[0] <= 30 && dt[1] <= 50; }
+    else if(id === "G6") st = nbrNum(r) == null ? null : nbrNum(r) >= 60;
+    else if(id === "ELIG") st = eligOf(r);
+    if(st === true && (g.verdict || "") === "FAIL(" + id + ")") return false;
+    return st;
   }
   function gateVal(r, id){
     var g = r.gate || {};

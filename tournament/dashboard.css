@@ -312,7 +312,8 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
 .gates-wrap tbody td{padding:5px 8px;border-bottom:1px solid var(--line2);border-inline-start:1px solid var(--line2);vertical-align:middle;white-space:normal;min-width:112px;font-size:12px;text-align:center}
 .gates-wrap tbody td.gate-name{text-align:start;font-weight:600}
 .gates-wrap tbody td.gate-name .g-sub{display:block;font-size:10.5px;color:var(--dim);font-weight:400}
-.gates-wrap tr.gates-verdict-row td{position:sticky;top:36px;z-index:5;background:color-mix(in srgb, var(--blue) 14%, var(--panel2));border-bottom:2px solid var(--blue);font-weight:700}
+.gates-wrap tr.gates-verdict-row td{position:sticky;top:36px;z-index:5;border-bottom:2px solid var(--blue);font-weight:700}
+.gates-wrap tr.gates-verdict-row td:not(.g-pass):not(.g-fail){background:color-mix(in srgb, var(--blue) 14%, var(--panel2))}
 .gates-wrap tr.gates-verdict-row td:nth-child(1){z-index:7;background:color-mix(in srgb, var(--blue) 18%, var(--panel2))}
 .gates-wrap td.g-pass{background:var(--green-bg);color:var(--green);font-weight:650}
 .gates-wrap td.g-fail{background:var(--red-bg);color:var(--red);font-weight:650}

@@ -318,7 +318,8 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
 .gates-wrap tbody td{padding:5px 8px;border-bottom:1px solid var(--line2);border-inline-start:1px solid var(--line2);vertical-align:middle;white-space:normal;min-width:112px;font-size:12px;text-align:center}
 .gates-wrap tbody td.gate-name{text-align:start;font-weight:600}
 .gates-wrap tbody td.gate-name .g-sub{display:block;font-size:10.5px;color:var(--dim);font-weight:400}
-.gates-wrap tr.gates-verdict-row td{position:sticky;top:36px;z-index:5;background:color-mix(in srgb, var(--blue) 14%, var(--panel2));border-bottom:2px solid var(--blue);font-weight:700}
+.gates-wrap tr.gates-verdict-row td{position:sticky;top:36px;z-index:5;border-bottom:2px solid var(--blue);font-weight:700}
+.gates-wrap tr.gates-verdict-row td:not(.g-pass):not(.g-fail){background:color-mix(in srgb, var(--blue) 14%, var(--panel2))}
 .gates-wrap tr.gates-verdict-row td:nth-child(1){z-index:7;background:color-mix(in srgb, var(--blue) 18%, var(--panel2))}
 .gates-wrap td.g-pass{background:var(--green-bg);color:var(--green);font-weight:650}
 .gates-wrap td.g-fail{background:var(--red-bg);color:var(--red);font-weight:650}
@@ -356,7 +357,7 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
 
 <div class="wrap" id="main">
   <div class="banner">
-    <div><b>אלה תוצאות סינון, לא מסקנה סופית.</b> אין אימות על מדגם נשמר, אין מודל עלויות מלא ואין בדיקה קדימה. רף המעבר הוא <bdi dir="ltr">Δ ≥ +$0.03/w</bdi> והזנב בתוך <bdi dir="ltr">5pp</bdi> מהבסיס. ירידה של <bdi dir="ltr">5pp</bdi> ומעלה ב־<bdi dir="ltr">Drag/Tail</bdi> בלי הפסד מסומנת כבקרת סיכון ואינה מעבירה שורה. <b>השערים <bdi dir="ltr">G1–G4</bdi> נדחו</b> בשלב הזה, ולכן הדף מקדם שורות ולא מאשר אותן.</div>
+    <div><b>אלה תוצאות סינון, לא מסקנה סופית.</b> אין אימות על מדגם נשמר, אין מודל עלויות מלא ואין בדיקה קדימה. רף המעבר הוא <bdi dir="ltr">Δ ≥ +$0.03/w</bdi> והזנב בתוך <bdi dir="ltr">5pp</bdi> מהבסיס. ירידה של <bdi dir="ltr">5pp</bdi> ומעלה ב־<bdi dir="ltr">Drag/Tail</bdi> בלי הפסד מעבר ל־<bdi dir="ltr">$0.001/w</bdi> מסומנת כבקרת סיכון ואינה מעבירה שורה. <b>השערים <bdi dir="ltr">G1–G4</bdi> נדחו</b> בשלב הזה, ולכן הדף מקדם שורות ולא מאשר אותן.</div>
   </div>
 
   <div class="kpis" id="kpis"></div>
@@ -372,8 +373,8 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
     </div>
     <div class="crit-row">
       <span class="crit-var">מסלול סיכון/זנב</span>
-      <span class="crit-val">\((\text{Drag drop} \ge 5\text{pp} \;\text{OR}\; \text{Tail drop} \ge 5\text{pp}) \;\text{AND}\; \Delta \text{Net}_0/w \ge \$0.00/w\)</span>
-      <span class="crit-note">סיווג שני, לא מסלול מעבר: ירידת Drag או Tail של 5pp לפחות בלי הפסד ב־Net0. שורות בו מסומנות «בקרת סיכון» ואינן נמנות בעוברות.</span>
+      <span class="crit-val">\((\text{Drag drop} \ge 5\text{pp} \;\text{OR}\; \text{Tail drop} \ge 5\text{pp}) \;\text{AND}\; \Delta \text{Net}_0/w \ge -\$0.001/w\)</span>
+      <span class="crit-note">סיווג שני, לא מסלול מעבר: ירידת Drag או Tail של 5pp לפחות בלי הפסד מעבר ל־$0.001/w ב־Net0. שורות בו מסומנות «בקרת סיכון» ואינן נמנות בעוברות.</span>
     </div>
     <div class="crit-row">
       <span class="crit-var">G1–G4</span>
@@ -582,11 +583,14 @@ CFG.forEach(c => { c.droi = c.roi - SW[c.si].base.roi; c.tailDrop = SW[c.si].bas
 /* canonical IDs: block NN-mnemonic (global 01-43), config NN-letter by order in block */
 const BLOCKSHORT = ["bank-frac","slice-a010","slice-a035","kcap100","kcap600","gamma-var","spread-hyst","entry-price","entry-prob","cross-loss","leadlag-thr","leadlag-cd","hedge-skew","tier1-trig","toxic-spread","toxic-usd","toxic-flat","leg2-cross","k-gamma","shares5-v50","shares10-v50","shares35-v50","shares50-v100","shares10-v25","shares20-v100","notional10","notional20","notional35","notional50","notional-grid","k-bank-lo","k-bank-hi","k-fine-frac","k-entry-price","k-varprob","syn-price-var","syn-gamma-price","maxpair960","maxpair970","maxpair990","k-toxic-leg2","k-ep07-toxic","k-ep07-cap100"];
 const pad2 = n => String(n).padStart(2, "0");
-const canonBlock = i => pad2(i + 1) + "-" + BLOCKSHORT[i];
+const sweepNum = slug => { const m = /^S1-(\d+)-/.exec(slug || ""); return m ? +m[1] : null; };
+/* Block numbers come from the source sweep ID, never from record position,
+   so a reordered ledger rebuild keeps the same canonical IDs. */
+const canonBlock = i => { const n = sweepNum(IDS[i]); const num = n == null ? i + 1 : n; const short = BLOCKSHORT[num - 1]; return short == null ? String(IDS[i] || i) : pad2(num) + "-" + short; };
 const cfgLetter = n => String.fromCharCode(96 + n);
-const canonSlug = slug => { const m = /^S1-(\d+)-/.exec(slug || ""); return m ? canonBlock((+m[1]) - 1) : slug; };
+const canonSlug = slug => { const n = sweepNum(slug); const short = n == null ? null : BLOCKSHORT[n - 1]; return short == null ? slug : pad2(n) + "-" + short; };
 const canonCfgSlug = (slug, hashId) => { const m = /^#(\d+)\//.exec(hashId || ""); const b = /^S1-(\d+)-/.exec(slug || ""); return m && b ? pad2(+b[1]) + "-" + cfgLetter(+m[1]) : hashId; };
-CFG.forEach(c => { const m = /^#(\d+)\//.exec(c.id || ""); if (m) { c.rawId = c.id; c.id = pad2(c.si + 1) + "-" + cfgLetter(+m[1]); } });
+CFG.forEach(c => { const m = /^#(\d+)\//.exec(c.id || ""); if (m) { c.rawId = c.id; c.id = pad2(sweepNum(IDS[c.si]) ?? (c.si + 1)) + "-" + cfgLetter(+m[1]); } });
 const AX = D.axes.map(a => ({
   si:a[0], axis:a[1], col:a[2], best:a[3], bestD:a[4], spread:a[5], label:a[6], verdict:a[7],
   ledMat:a[8], ledSweet:a[9], sizing:a[10], interior:a[11], flat:a[12], single:a[13],
@@ -1125,7 +1129,8 @@ function drawTable(){
     const baseTxt = `זנב ${c.tail}% מול בסיס ${SW[c.si].base.tail}%`;
     if(c.d >= BAR && c.tail <= SW[c.si].base.tail + 5)
       return `עברה: Δ ${money(c.d)} מעל הרף $${BAR.toFixed(2)}/w · ${baseTxt}`;
-    if(c.b === 'risk') return `בקרת סיכון: ירידת Drag/Tail בלי הפסד · ${baseTxt}`;
+    if(c.d >= BAR) return `הזנב מעל הגבול: Δ ${money(c.d)} מעל הרף אך ${baseTxt} (מותר עד ${SW[c.si].base.tail + 5}%)`;
+    if(c.b === 'risk') return `בקרת סיכון: ירידת Drag/Tail בלי הפסד מעבר ל־$0.001/w · ${baseTxt}`;
     if(c.d < 0) return `מתחת לבסיס: Δ ${money(c.d)} · ${baseTxt}`;
     return `מתחת לרף: Δ ${money(c.d)} נדרש $${BAR.toFixed(2)}/w · ${baseTxt}`;
   };
@@ -1197,7 +1202,16 @@ function closeModal(){
   if(target && target.isConnected && typeof target.focus === 'function') target.focus();
 }
 modal.onclick=e=>{if(e.target===modal) closeModal();};
-document.addEventListener('keydown', e=>{if(e.key==='Escape' && modal.classList.contains('on')) closeModal();});
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape' && modal.classList.contains('on')) closeModal();
+  if(e.key==='Tab' && modal.classList.contains('on')){
+    const f=[...sheet.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')];
+    if(!f.length) return;
+    const first=f[0], last=f[f.length-1];
+    if(e.shiftKey && document.activeElement===first){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
+  }
+});
 function openCfg(si,id,opener){
   const c=CFG.find(x=>x.si===si&&x.id===id); if(!c) return;
   const s=SW[si];
@@ -1343,7 +1357,7 @@ function candRows(){
     p.MaxPair = s.maxpair != null ? String(s.maxpair) : null;
     p.KellyHardCap = s.kcap != null ? "$" + s.kcap : null;
     p.SliceAlpha = s.kalpha != null ? String(s.kalpha) : null;
-    return {g:[shortSweep(c.si), c.id], p:p, q:c.id};
+    return {g:[shortSweep(c.si), c.id], p:p, q:(c.id + " " + (c.rawId || "") + " " + IDS[c.si])};
   });
 }
 const CAND_STICKY = ["בלוק", "הגדרה"];
@@ -1423,7 +1437,7 @@ const CAND_STICKY = ["בלוק", "הגדרה"];
      val:c => money(c.d), st:c => c.d >= BAR},
     {name:'זנב מול הבסיס', sub:'לא יותר מ־5pp מעל הבסיס של הבלוק',
      val:c => SW[c.si].base.tail + '% → ' + c.tail + '%', st:c => c.tail <= SW[c.si].base.tail + 5},
-    {name:'מסלול סיכון / זנב', sub:'ירידת Drag או Tail של 5pp לפחות, Δ ≥ $0 · דיווח בלבד, אינו מעביר', report:true,
+    {name:'מסלול סיכון / זנב', sub:'ירידת Drag או Tail של 5pp לפחות, Δ ≥ −$0.001/w · דיווח בלבד, אינו מעביר', report:true,
      val:c => {
        const s = SW[c.si]; const ddv = s.base.drag - c.drag, tdv = s.base.tail - c.tail;
        const parts = [];
