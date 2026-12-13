@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>שלב 2 — אימות על מדגם נשמר</title>
-<style>/* Shared dashboard design for Stage 1, Stage 2 and Stage 3.
-   One source for all three pages. The build scripts inline this file into each
-   the stage dashboard HTML files, so every page stays a single self-contained record.
+<style>/* Shared dashboard design for Stage 1, Stage 2, Stage 3 and Stage 4.
+   One source for all four pages. The build scripts inline this file into each
+   stage dashboard HTML file, so every page stays a single self-contained record.
    The pages are Hebrew and run right-to-left. Use logical properties here
    (inline-start / inline-end), never left / right, so the layout mirrors.
    Palette, tokens and component look follow the Stage 1 design template. */
@@ -105,6 +105,9 @@ footer{margin-top:44px;color:var(--dim);font-size:12px;border-top:1px solid var(
 .backbtn{display:inline-flex;align-items:center;gap:8px;margin-bottom:14px;padding:7px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-size:13px;font-weight:500;text-decoration:none;transition:border-color .15s ease,color .15s ease}
 .backbtn:hover{border-color:var(--teal);color:var(--teal)}
 .sectionsep{border:0;border-top:1px solid var(--line);margin:44px 0 8px}
+/* direction stays inherited on cells: direction:ltr on a sticky cell resolves
+   inset-inline-start against LTR and unsticks it in the RTL layout. The `code`
+   rule below keeps direction:ltr for inline code runs only. */
 code,.mono{font-family:var(--mono);font-size:12px;unicode-bidi:isolate}
 code{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--teal);direction:ltr;display:inline-block}
 bdi{unicode-bidi:isolate}
@@ -132,7 +135,6 @@ ol.steps li b{color:var(--ink)}
 .verdicts .bar{grid-template-columns:76px 1fr 92px}
 .sortbtn{all:unset;cursor:pointer;display:block}
 .sortbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
-#cfg th:first-child,#cfg td:first-child{min-width:158px}
 #cfg .src{white-space:nowrap}
 .grp-h{font-size:10px;color:var(--teal);font-weight:700;text-align:center;padding:6px 4px 2px;border-bottom:1px solid var(--line)}
 .grp-h.rand{color:var(--blue)}
@@ -175,7 +177,7 @@ svg{display:block;max-width:100%;height:auto;overflow:visible}
 #bars svg,#scatter svg{width:100%}
 .axis-item svg{max-width:100%;width:100%}
 #heat svg{max-width:100%}
-svg text{font-family:var(--ui)}
+svg text{font-family:var(--ui);direction:ltr}
 svg .mono-t{font-family:var(--mono)}
 .hbar{cursor:pointer}
 .hbar:hover rect{opacity:.82}
@@ -225,13 +227,14 @@ details .body{margin-top:10px;color:var(--dim);font-size:13px;line-height:1.75}
 .matrix-wrap thead th.arg-col{border-top:2px solid var(--amber);color:var(--amber)}
 .matrix-wrap th.he-col{font-family:var(--ui);font-size:12px;color:var(--dim)}
 .matrix-wrap tr.defaults-row td{position:sticky;top:37px;z-index:4;background:color-mix(in srgb, var(--blue) 14%, var(--panel2));border-bottom:2px solid var(--blue);font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.22)}
-.matrix-wrap .col-stick-1{position:sticky;inset-inline-start:0;width:112px;min-width:112px;background:var(--panel)}
-.matrix-wrap .col-stick-2{position:sticky;inset-inline-start:112px;width:156px;min-width:156px;background:var(--panel)}
-.matrix-wrap .col-stick-3{position:sticky;inset-inline-start:268px;width:186px;min-width:186px;background:var(--panel)}
+.matrix-wrap .col-stick-1{position:sticky;inset-inline-start:0;width:156px;min-width:156px;max-width:156px;background:var(--panel)}
+.matrix-wrap .col-stick-2{position:sticky;inset-inline-start:156px;width:104px;min-width:104px;max-width:104px;background:var(--panel)}
+.matrix-wrap .col-stick-3{position:sticky;inset-inline-start:260px;width:186px;min-width:186px;max-width:186px;background:var(--panel)}
 .matrix-wrap thead th.col-stick-1,.matrix-wrap thead th.col-stick-2,.matrix-wrap thead th.col-stick-3{z-index:6;background:var(--panel2)}
 .matrix-wrap tr.defaults-row td.col-stick-1,.matrix-wrap tr.defaults-row td.col-stick-2,.matrix-wrap tr.defaults-row td.col-stick-3{z-index:5;background:color-mix(in srgb, var(--blue) 18%, var(--panel2))}
 .matrix-wrap tbody td.col-stick-1,.matrix-wrap tbody td.col-stick-2,.matrix-wrap tbody td.col-stick-3{z-index:3;border-inline-end:1px solid var(--line)}
 .matrix-wrap tbody tr:hover td.col-stick-1,.matrix-wrap tbody tr:hover td.col-stick-2,.matrix-wrap tbody tr:hover td.col-stick-3{background:color-mix(in srgb, var(--teal) 6%, var(--panel))}
+.matrix-wrap td.src{direction:ltr}
 @media(max-width:700px){.matrix-wrap .col-stick-1,.matrix-wrap .col-stick-2,.matrix-wrap .col-stick-3{position:static;width:auto;min-width:auto}}
 .matrix-wrap td{height:36px;width:112px;min-width:112px;max-width:112px;white-space:nowrap;font-family:var(--mono);font-size:11px;padding:0 6px;text-align:center;vertical-align:middle;overflow:hidden;border-bottom:1px solid var(--line2);border-inline-start:1px solid var(--line2)}
 .matrix-wrap td .v{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;line-height:20px;font-size:10.5px}
@@ -247,8 +250,6 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
 .val-default{color:var(--dim)}
 .val-mod{padding:1px 7px;border-radius:6px;font-size:11px;font-weight:700;color:var(--teal);background:var(--teal-bg);border:1px solid var(--teal-border)}
 .val-arg-base{color:var(--ink);font-weight:600}
-.cfg-btn{all:unset;cursor:pointer;color:var(--teal);font-weight:700;font-family:var(--mono);padding:2px 6px;border-radius:5px;transition:background-color .12s ease}
-.cfg-btn:hover{background:var(--teal-bg);text-decoration:underline}
 .legend-inline{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--dim);margin-bottom:10px}
 .legend-item{display:inline-flex;align-items:center;gap:5px}
 .na-swatch{width:22px;height:16px;border-radius:4px;border:1px solid var(--line);background-color:color-mix(in srgb, var(--bg) 65%, var(--panel));background-image:linear-gradient(to top left, transparent calc(50% - .6px), var(--dim) 50%, transparent calc(50% + .6px));opacity:.7;display:inline-block}
@@ -257,7 +258,9 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
 .chk-label{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);padding:6px 11px;border-radius:8px;cursor:pointer;user-select:none}
 .chk-label input[type=checkbox],.matrix-filters input[type=checkbox]{accent-color:var(--teal);width:15px;height:15px;min-width:0;padding:0;margin:0;cursor:pointer}
 /* cross-stage: verdict strip, chart cards, result filter buttons, pool bars */
-.verdict-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
+.verdict-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+@media(max-width:1100px){.verdict-strip{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){.verdict-strip{grid-template-columns:1fr}}
 .vcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
 .vcard .vk{font-size:12px;color:var(--dim);font-weight:600}
 .vcard .vv{font-size:25px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;unicode-bidi:isolate}
@@ -285,26 +288,47 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
 .f-btn.active{background:var(--teal-bg);color:var(--teal);border-color:var(--teal-border)}
 .poolbar{display:inline-block;width:72px;height:8px;background:color-mix(in srgb, var(--bg) 60%, var(--panel));border-radius:2px;overflow:hidden;margin-inline-start:8px;vertical-align:middle}
 .poolbar span{display:block;height:100%;background:linear-gradient(90deg,#2f8f88,var(--teal));border-radius:2px}
-/* results tables (all stages): frozen header, frozen identity columns, frozen DEFAULTS row */
+/* results tables (all stages): frozen header, frozen identity columns */
 .res-wrap{overflow:auto;max-height:600px;border:1px solid var(--line);border-radius:12px;background:var(--panel);position:relative;box-shadow:var(--shadow)}
 .res-wrap table{border-collapse:separate;border-spacing:0;min-width:max-content;width:100%}
 .res-wrap thead th{position:sticky;top:0;z-index:7;background:var(--panel2);border-bottom:1px solid var(--line);font-size:10.5px;font-weight:700;color:var(--ink);text-align:center;padding:7px 8px;height:36px;white-space:nowrap}
-.res-wrap tbody td{height:34px;padding:4px 8px;border-bottom:1px solid var(--line2);border-inline-start:1px solid var(--line2);vertical-align:middle;white-space:nowrap;font-size:12px}
-.res-wrap thead th:nth-child(1),.res-wrap tbody td:nth-child(1){position:sticky;inset-inline-start:0;width:86px;min-width:86px;max-width:86px;background:var(--panel);z-index:6;border-inline-end:1px solid var(--line)}
-.res-wrap thead th:nth-child(2),.res-wrap tbody td:nth-child(2){position:sticky;inset-inline-start:86px;width:150px;min-width:150px;max-width:150px;background:var(--panel);z-index:6;border-inline-end:1px solid var(--line)}
+.res-wrap tbody td{height:34px;padding:4px 10px;border-bottom:1px solid var(--line2);border-inline-start:1px solid var(--line2);vertical-align:middle;white-space:nowrap;font-size:12px}
+.res-wrap thead th:nth-child(1),.res-wrap tbody td:nth-child(1){position:sticky;inset-inline-start:0;width:156px;min-width:156px;max-width:156px;background:var(--panel);z-index:6;border-inline-end:1px solid var(--line)}
+.res-wrap thead th:nth-child(2),.res-wrap tbody td:nth-child(2){position:sticky;inset-inline-start:156px;width:84px;min-width:84px;max-width:84px;background:var(--panel);z-index:6;border-inline-end:1px solid var(--line)}
 .res-wrap thead th:nth-child(1),.res-wrap thead th:nth-child(2){z-index:8;background:var(--panel2)}
-.res-wrap tr.defaults-row td{position:sticky;top:36px;z-index:5;background:color-mix(in srgb, var(--blue) 14%, var(--panel2));border-bottom:2px solid var(--blue);font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.22)}
-.res-wrap tr.defaults-row td:nth-child(1),.res-wrap tr.defaults-row td:nth-child(2){z-index:7;background:color-mix(in srgb, var(--blue) 18%, var(--panel2))}
 .res-wrap td.why,.res-wrap th.why{white-space:normal;min-width:220px;max-width:340px;line-height:1.45;color:var(--dim);text-align:start}
 .res-wrap th.why{color:var(--ink)}
 .res-wrap tbody tr:hover td{background:color-mix(in srgb, var(--teal) 5%, var(--panel))}
 .res-wrap tbody tr:hover td:nth-child(1),.res-wrap tbody tr:hover td:nth-child(2){background:color-mix(in srgb, var(--teal) 8%, var(--panel))}
 .res-wrap td .val-mod{margin-inline-end:4px;font-family:var(--mono)}
-.res-wrap td:nth-child(3),.res-wrap th:nth-child(3){white-space:normal;min-width:210px;max-width:360px}
-.res-wrap tbody td:nth-child(1),.res-wrap tbody td:nth-child(2){overflow:hidden;text-overflow:ellipsis}
+.res-wrap td:has(> .val-mod){white-space:normal;min-width:210px;max-width:360px}
+.res-wrap tbody td:nth-child(1),.res-wrap tbody td:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res-wrap td .src{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top;direction:ltr;unicode-bidi:isolate}
+.res-wrap td.src{unicode-bidi:isolate;text-align:right}
 .res-wrap tbody tr{cursor:pointer}
 @media(max-width:700px){.res-wrap thead th:nth-child(1),.res-wrap tbody td:nth-child(1),.res-wrap thead th:nth-child(2),.res-wrap tbody td:nth-child(2){position:static;width:auto;min-width:auto;max-width:none}}
 
+/* ---- section 03: gates matrix ---- */
+.gates-wrap{overflow:auto;max-width:100%;max-height:540px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.gates-wrap table{border-collapse:separate;border-spacing:0;min-width:max-content;width:100%}
+.gates-wrap thead th:not(:nth-child(1)){position:sticky;top:0;z-index:7;background:var(--panel2);border-bottom:1px solid var(--line);font-size:10.5px;font-weight:700;color:var(--ink);text-align:center;padding:7px 8px;height:36px;white-space:nowrap;min-width:112px;direction:ltr}
+.gates-wrap thead th:nth-child(1){position:sticky;top:0;font-size:10.5px;font-weight:700;color:var(--ink);padding:7px 8px;height:36px;white-space:nowrap;min-width:112px}
+.gates-wrap thead th:nth-child(1),.gates-wrap tbody td:nth-child(1){position:sticky;inset-inline-start:0;min-width:170px;max-width:230px;background:var(--panel);z-index:6;border-inline-end:1px solid var(--line);text-align:start}
+.gates-wrap thead th:nth-child(1){z-index:8;background:var(--panel2)}
+.gates-wrap tbody td{padding:5px 8px;border-bottom:1px solid var(--line2);border-inline-start:1px solid var(--line2);vertical-align:middle;white-space:normal;min-width:112px;font-size:12px;text-align:center}
+.gates-wrap tbody td.gate-name{text-align:start;font-weight:600}
+.gates-wrap tbody td.gate-name .g-sub{display:block;font-size:10.5px;color:var(--dim);font-weight:400}
+.gates-wrap tr.gates-verdict-row td{position:sticky;top:36px;z-index:5;background:color-mix(in srgb, var(--blue) 14%, var(--panel2));border-bottom:2px solid var(--blue);font-weight:700}
+.gates-wrap tr.gates-verdict-row td:nth-child(1){z-index:7;background:color-mix(in srgb, var(--blue) 18%, var(--panel2))}
+.gates-wrap td.g-pass{background:var(--green-bg);color:var(--green);font-weight:650}
+.gates-wrap td.g-fail{background:var(--red-bg);color:var(--red);font-weight:650}
+.gates-wrap td.g-na{background:transparent;color:var(--dim)}
+.gates-wrap td .g-note{display:block;font-size:10px;color:var(--dim);font-weight:400}
+.gates-wrap td.g-pass .g-note,.gates-wrap td.g-fail .g-note{color:inherit;opacity:.75}
+.gates-wrap .gate-report{color:var(--dim);font-weight:600}
+tr[data-row]{cursor:pointer}
+tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
+.ci{display:block;font-size:10.5px;color:var(--dim);margin-top:1px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -323,7 +347,7 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
   <div class="metaline" id="metaline"></div>
 </div></header>
 
-<div class="wrap">
+<div class="wrap" id="main">
   <div class="banner" id="statusBanner"></div>
 
   <div class="kpis" id="kpis"></div>
@@ -361,67 +385,61 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
   <div class="matrix-wrap">
     <table id="candMatrix"><thead></thead><tbody></tbody></table>
   </div>
-<h2>תוצאות ודירוג <span class="tag">03</span></h2>
-  <p class="note">כל <bdi dir="ltr">49</bdi> ההגדרות נשפטו ב־<bdi dir="ltr">0%</bdi> ובעמודת <bdi dir="ltr">3%</bdi>. פסק דין נקרא <code>FAIL(Gx)</code> לפי השער הראשון שנכשל. הצבעים: <span class="c-good">ירוק = עומד בסף</span>, <span class="c-ok">ענבר = סביר</span>, <span class="c-bad">אדום = מתחת לסף</span>.</p>
+<h2>תוצאות <span class="tag">03</span></h2>
+  <p class="note">ארבעה סיכומים, אחריהם שתי טבלאות עם אותן שורות. ראשונה תוצאות רגילות של כל הגדרה בפני עצמה, בלי שערים. שנייה שערים מול הגדרות. סדר העמודות בכל הטבלאות: זהות, ביצועים, מדידות של השלב, והחלטה. כותרת הטבלה ושתי העמודות הראשונות נשארות במקומן בגלילה. לחיצה על שורה בטבלה הראשונה פותחת את כל הפרטים שלה.</p>
 
   <div class="verdict-strip" id="verdictStrip"></div>
 
   <div class="card" style="margin-top:14px">
-    <h3>הגדרות שקודמו לשלב 3 — <bdi dir="ltr" id="promCount2">10</bdi> מתוך <bdi dir="ltr" id="promTotal2">49</bdi></h3>
-    <p class="chart-cap">שורה אחת לכל הגדרה שקודמה. חמש עברו את שערי Tier A (<span class="pill g1">G1</span>) וחמש הן מובילי מדד (<span class="pill g2">G2</span>) — סט נפרד שאינו מחליף אישור. הסיבה בעמודה האחרונה. תג כחול הוא פרמטר ששונה מ־<bdi dir="ltr">DEFAULTS</bdi>, כמו בסעיף <bdi dir="ltr">02</bdi>.</p>
-    <p class="chart-cap">סדר העמודות: זהות, ביצועים, שערי השלב, והחלטה. כותרת הטבלה, שתי העמודות הראשונות ושורת <bdi dir="ltr">DEFAULTS</bdi> נשארות במקומן בגלילה.</p>
+    <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount2">5</bdi> מתוך <bdi dir="ltr" id="promTotal2">49</bdi></h3>
+    <p class="chart-cap">כל השורות, עם כל המדדים של כל הגדרה בפני עצמה. פסק דין <bdi dir="ltr">APPROVED</bdi> קורא את עמודת <bdi dir="ltr">0%</bdi>. קבוצה 1 עברה את שערי Tier A, קבוצה 2 היא מובילי מדד — סט נפרד שאינו מחליף אישור. הסיבה בעמודה האחרונה. תג כחול הוא פרמטר ששונה מ־<bdi dir="ltr">DEFAULTS</bdi>, כמו בסעיף <bdi dir="ltr">02</bdi>.</p>
+    <div class="filters" id="resFilters2"></div>
+    <div class="toolbar">
+      <select id="blockFilter"><option value="">כל הבלוקים</option></select>
+      <select id="groupFilter"><option value="">כל הקבוצות</option><option value="G1">קבוצה 1 — אושרו (5)</option><option value="G2">קבוצה 2 — מובילי מדד (5)</option></select>
+      <select id="verdictFilter"><option value="">כל פסקי הדין</option></select>
+      <input id="search" placeholder="חיפוש לפי הגדרה או פרמטרים">
+      <span class="muted" id="count"></span>
+    </div>
     <div class="res-wrap" style="margin-top:10px">
-      <table id="rosterTbl2">
+      <table id="cfg">
         <thead><tr>
-          <th>קבוצה</th>
-          <th>בלוק · הגדרה</th>
+          <th data-k="block" aria-sort="none"><button class="sortbtn" type="button">בלוק</button></th>
+          <th data-k="id" aria-sort="none"><button class="sortbtn" type="button">הגדרה</button></th>
+          <th class="num" data-k="net0" aria-sort="none"><button class="sortbtn" type="button">Net 0%</button></th>
+          <th class="num" data-k="net3" aria-sort="none"><button class="sortbtn" type="button">Net 3%</button></th>
+          <th class="num" data-k="roi" aria-sort="none"><button class="sortbtn" type="button">ROI</button></th>
+          <th class="num" data-k="win" aria-sort="none"><button class="sortbtn" type="button">Win</button></th>
+          <th class="num" data-k="retention" aria-sort="none"><button class="sortbtn" type="button">שימור G3</button></th>
+          <th class="num" data-k="retentionR" aria-sort="none"><button class="sortbtn" type="button">שימור R</button></th>
+          <th class="num" data-k="maxdd" aria-sort="none"><button class="sortbtn" type="button">MaxDD</button></th>
+          <th data-k="drag_tail" aria-sort="none"><button class="sortbtn" type="button">Drag / Tail</button></th>
+          <th class="num" data-k="neighbors" aria-sort="none"><button class="sortbtn" type="button">Nbr</button></th>
+          <th class="num" data-k="deployed" aria-sort="none"><button class="sortbtn" type="button">Deployed</button></th>
+          <th class="num" data-k="returned" aria-sort="none"><button class="sortbtn" type="button">Returned</button></th>
+          <th class="num" data-k="equity" aria-sort="none"><button class="sortbtn" type="button">Equity</button></th>
           <th>פרמטרים שהשתנו</th>
-          <th class="num">Net 0%</th>
-          <th class="num">Net 3%</th>
-          <th class="num">ROI</th>
-          <th class="num">Win</th>
-          <th class="num">MaxDD</th>
-          <th class="num">שימור G3</th>
-          <th class="num">Nbr</th>
-          <th class="num">Drag / Tail</th>
-          <th>פסק דין</th>
+          <th data-k="verdict" aria-sort="none"><button class="sortbtn" type="button">פסק דין</button></th>
           <th class="why">סיבת הקידום</th>
         </tr></thead>
         <tbody></tbody>
       </table>
     </div>
+    <p class="note"><b>קבוצות קידום.</b> <span class="pill g1">G1</span> קבוצה 1 מכילה את חמש ההגדרות שעברו את שערי Tier A המתוקנים. <span class="pill g2">G2</span> קבוצה 2 מכילה מוביל אחד לכל מדד של שלב 2: Net <bdi dir="ltr">0%</bdi>, Net <bdi dir="ltr">3%</bdi>, ROI, שימור (<bdi dir="ltr">G3</bdi>), שימור R ו־Tail. שתי הקבוצות עולות לשלב 3 על אותו מאגר של <bdi dir="ltr">903</bdi> חלונות. ראו <a href="../plan.md" style="color:var(--teal)">plan.md סעיף 3.4</a>. ערכי IS/OOS, שימור ושימור R מופיעים בטבלת השערים שמתחת.</p>
   </div>
 
-  <p class="note" style="margin-top:22px">כל <bdi dir="ltr">49</bdi> השורות המלאות. סננו לפי פסק דין, בלוק או קבוצה, מיינו בלחיצה על כותרת עמודה, וחפשו לפי הגדרה או פרמטר. שימור ושימור R: טוב <bdi dir="ltr">100%</bdi> ומעלה, סביר <bdi dir="ltr">50–99%</bdi>, גרוע מתחת ל־<bdi dir="ltr">50%</bdi>. Drag: טוב עד <bdi dir="ltr">30%</bdi>. Tail: טוב עד <bdi dir="ltr">50%</bdi>. Nbr: טוב <bdi dir="ltr">60%</bdi> ומעלה.</p>
-  <p class="note"><b>קבוצות קידום.</b> <span class="pill g1">G1</span> קבוצה 1 מכילה את חמש ההגדרות שעברו את שערי Tier A המתוקנים. <span class="pill g2">G2</span> קבוצה 2 מכילה מוביל אחד לכל מדד של שלב 2: Net <bdi dir="ltr">0%</bdi>, Net <bdi dir="ltr">3%</bdi>, ROI, שימור (<bdi dir="ltr">G3</bdi>), שימור R ו־Tail. שתי הקבוצות עולות לשלב 3 על אותו מאגר של <bdi dir="ltr">903</bdi> חלונות. ראו <a href="../plan.md" style="color:var(--teal)">plan.md סעיף 3.4</a>.</p>
-  <div class="filters" id="resFilters2"></div>
-  <div class="toolbar">
-    <select id="blockFilter"><option value="">כל הבלוקים</option></select>
-    <select id="groupFilter"><option value="">כל הקבוצות</option><option value="G1">קבוצה 1 — אושרו (5)</option><option value="G2">קבוצה 2 — מובילי מדד (5)</option></select>
-    <select id="verdictFilter"><option value="">כל פסקי הדין</option></select>
-    <input id="search" placeholder="חיפוש לפי הגדרה או פרמטרים">
-    <span class="muted" id="count"></span>
-  </div>
-  <div class="tblwrap">
-    <table id="cfg">
-      <thead><tr>
-        <th class="grp" colspan="6" aria-hidden="true"></th>
-        <th class="grp" colspan="2"><div class="grp-h rand">אקראי 70/30 · חלונות מעורבבים · G1 / G2</div></th>
-        <th class="grp" colspan="2"><div class="grp-h">סדר זמן · 387 ראשונים ואז 166 · G3</div></th>
-        <th class="grp" colspan="4" aria-hidden="true"></th>
-      </tr><tr>
-        <th data-k="block" aria-sort="none"><button class="sortbtn" type="button">בלוק</button></th><th data-k="id" aria-sort="none"><button class="sortbtn" type="button">הגדרה</button></th>
-        <th class="num" data-k="net0" aria-sort="none"><button class="sortbtn" type="button">Net 0%</button></th><th class="num" data-k="net3" aria-sort="none"><button class="sortbtn" type="button">Net 3%</button></th>
-        <th class="num" data-k="roi" aria-sort="none"><button class="sortbtn" type="button">ROI</button></th><th class="num" data-k="win" aria-sort="none"><button class="sortbtn" type="button">Win</button></th>
-        <th class="num" data-k="is" aria-sort="none"><button class="sortbtn" type="button">במדגם<span class="sub-lbl">אקראי · 387 חלונות</span></button></th><th class="num" data-k="oos" aria-sort="none"><button class="sortbtn" type="button">מחוץ למדגם<span class="sub-lbl">אקראי · 166 חלונות</span></button></th>
-        <th class="num" data-k="retention" aria-sort="none"><button class="sortbtn" type="button">שימור (G3)<span class="sub-lbl">רווח לחלון: מוקדם / מאוחר</span></button></th><th class="num" data-k="retentionR" aria-sort="none"><button class="sortbtn" type="button">שימור R</button></th><th class="num" data-k="maxdd" aria-sort="none"><button class="sortbtn" type="button">MaxDD</button></th>
-        <th data-k="drag_tail" aria-sort="none"><button class="sortbtn" type="button">Drag / Tail</button></th><th data-k="neighbors" aria-sort="none"><button class="sortbtn" type="button">Nbr</button></th><th data-k="verdict" aria-sort="none"><button class="sortbtn" type="button">פסק דין</button></th>
-      </tr></thead>
-      <tbody></tbody>
-    </table>
+  <div class="card" style="margin-top:14px">
+    <h3>שערים לפי הגדרה</h3>
+    <p class="chart-cap">שורות הן שערי <bdi dir="ltr">G1–G6</bdi>, עמודות הן ההגדרות. ירוק = עומד בסף, אדום = מתחת לסף. שורת הפסק הקפואה בראש נוסחה לפי תנאי השלב: <bdi dir="ltr">G1</bdi> ו־<bdi dir="ltr">G2</bdi>, <bdi dir="ltr">G3 ≥ 50%</bdi>, <bdi dir="ltr">G4 ≤ 25%</bdi> כשהוא נקרא, ו־<bdi dir="ltr">G6 ≥ 60%</bdi>. <bdi dir="ltr">G5</bdi> הוא דיווח בלבד — כשל בו אינו משנה את הפסק. הערכים של <bdi dir="ltr">0%</bdi> החזר. <bdi dir="ltr">GATED</bdi> פירושו שהשער לא נקרא כי <bdi dir="ltr">G1</bdi> לא עבר.</p>
+    <div class="gates-wrap" style="margin-top:10px">
+      <table id="gatesTbl">
+        <thead id="gatesHead"></thead>
+        <tbody id="gatesBody"></tbody>
+      </table>
+    </div>
   </div>
 
-  <h2>ניתוח השלב מכיוונים שונים <span class="tag">04</span></h2>
+<h2>ניתוח השלב מכיוונים שונים <span class="tag">04</span></h2>
   <p class="note">ארבעה מבטים משלימים על אותן <bdi dir="ltr">49</bdi> שורות: משפך הסינון, רווח <bdi dir="ltr">0%</bdi> מול <bdi dir="ltr">3%</bdi>, הפשרה בין רווח לירידה מקסימלית, ויציבות בין מדגם למחוץ למדגם. העבירו עכבר מעל העמודות והנקודות לפרטים.</p>
   <div class="charts-grid">
     <div class="chart-card">
@@ -486,7 +504,7 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
     <ul style="margin:0;padding-inline-start:20px;color:#c3cfdf">
       <li><span class="pill fail">לבדיקה</span> <b>לא לחלק את עמודת מחוץ למדגם בעמודת במדגם.</b> שתי העמודות משתמשות בחלונות מעורבבים. השימור משתמש בסדר זמן. אפשר לבדוק כל שורה: רווח מוקדם לחלון ורווח מאוחר לחלון נמצאים תחת עמודת השימור.</li>
       <li><span class="pill pass">תיקון</span> תיקון Kelly מסיר את העצירה הקבועה של יתרון אפס. כל <bdi dir="ltr">18</bdi> הגדרות Kelly עוברות עכשיו <bdi dir="ltr">100</bdi> חלונות נצפים ושומרות <code>f_eff</code> חיובי (<bdi dir="ltr">0.167</bdi> עד <bdi dir="ltr">0.832</bdi>) במקום לקפוא על <bdi dir="ltr">0.0</bdi>.</li>
-      <li><span class="pill warn">כשל נפוץ</span> רווח מחוץ למדגם חיובי ב־<bdi dir="ltr">43</bdi> מתוך <bdi dir="ltr">49</bdi> הגדרות. הכשלים הראשונים הנפוצים הם שימור כרונולוגי <bdi dir="ltr">G3</bdi> (<bdi dir="ltr">18</bdi>) וירידה מקסימלית <bdi dir="ltr">G4</bdi> (<bdi dir="ltr">17</bdi>). חמש הגדרות אושרו ב־<bdi dir="ltr">0%</bdi> וב־<bdi dir="ltr">3%</bdi>: <bdi dir="ltr">S2-01a #4/4</bdi>, <bdi dir="ltr">S2-01b #3/5</bdi>, ו־<bdi dir="ltr">S2-02a #2/4, #3/4, #4/4</bdi>.</li>
+      <li><span class="pill warn">כשל נפוץ</span> רווח מחוץ למדגם חיובי ב־<bdi dir="ltr">43</bdi> מתוך <bdi dir="ltr">49</bdi> הגדרות. הכשלים הראשונים הנפוצים הם שימור כרונולוגי <bdi dir="ltr">G3</bdi> (<bdi dir="ltr">18</bdi>) וירידה מקסימלית <bdi dir="ltr">G4</bdi> (<bdi dir="ltr">17</bdi>). חמש הגדרות אושרו ב־<bdi dir="ltr">0%</bdi> וב־<bdi dir="ltr">3%</bdi>: <bdi dir="ltr">44-d</bdi>, <bdi dir="ltr">45-c</bdi>, ו־<bdi dir="ltr">46-b, 46-c, 46-d</bdi>.</li>
       <li><span class="pill n">גודל</span> גודל Kelly הוא לא הסיבה לכשלים הקובעים. בלוקי לא Kelly נכשלים באותם שערים עם גודל קבוע, וכל חמשת האישורים הם הגדרות Kelly.</li>
       <li><span class="pill n">הערכה</span> עמודת ההחזר של <bdi dir="ltr">3%</bdi> היא הערכה. היא מוצגת ליד הרווח ולא נספרת בקופה. הקידום קורא את עמודת <bdi dir="ltr">0%</bdi>.</li>
       <li><span class="pill n">כיסוי</span> לשישה בלוקים יש הגדרה אחת, ולכן <code>G6</code> שלהם נקרא n/a לפי התכנון.</li>
@@ -497,13 +515,21 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
 </div>
 
 <div class="tip" id="tip"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="sheet" id="sheet"></div></div>
+
 
 <script>
 const DATA = {"meta":{"windows":553,"dates":7,"blocks":18,"configs":49,"kellyBlocks":5,"nonKellyBlocks":13,"approved0":5,"approved3":5,"positive":45,"best":291.62,"bestBlock":"S2-01b-kelly-ep07-toxic-plateau","bestId":"#2/5","oosPositive":43,"verdicts":{"G3":18,"APPROVED":5,"G4":17,"NEEDS-OOS":2,"G6":1,"G2":3,"G1":3},"groups":{"G1":5,"G2":5},"sources":{"new":49,"old":0,"blocks":{"gatefix":18}},"built":"2026-12-11T11:55Z","sha":"60468ebd620ca3b5"},"rows":[{"id":"#2/4","deployed":5513.28,"pairs":null,"returned":5560.8,"win":54.0,"roi":0.86,"net0":47.53,"net3":51.58,"equity":1047.53,"label":"BK $1000 · c 0.25 · EP 0.7 · Cut 120s","gate":{"rank":1,"tier":"0%","is":27.83,"oos":19.7,"retention":-88.0,"retentionR":165.0,"maxdd":9.0,"drag_tail":"62%/90%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":76.35,"chron_late":-28.82,"chron_early_pw":0.1973,"chron_late_pw":-0.1736,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":30.78,"oos":20.8,"retention":-81.0,"retentionR":158.0,"maxdd":9.0,"drag_tail":"62%/90%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":79.04,"chron_late":-27.46,"chron_early_pw":0.2042,"chron_late_pw":-0.1654,"chron_source":"derived"},"block":"S2-01a-anchor-and-kelly-prob","blockName":"עוגן Kelly + רשת EP","source":"gatefix","group":null,"metric":null},{"id":"#4/4","deployed":6330.04,"pairs":null,"returned":6363.07,"win":52.0,"roi":0.52,"net0":33.03,"net3":37.47,"equity":1033.03,"label":"BK $1000 · c 0.25 · EP 0.8 · Cut 120s","gate":{"rank":2,"tier":"0%","is":19.16,"oos":13.87,"retention":144.0,"retentionR":169.0,"maxdd":7.0,"drag_tail":"62%/93%","neighbors":"100%","verdict":"APPROVED","is_windows":387,"oos_windows":166,"chron_early":20.42,"chron_late":12.61,"chron_early_pw":0.0528,"chron_late_pw":0.076,"chron_source":"derived"},"gate3":{"rank":2,"tier":"3%","is":22.24,"oos":15.23,"retention":137.0,"retentionR":160.0,"maxdd":7.0,"drag_tail":"62%/93%","neighbors":"100%","verdict":"APPROVED","is_windows":387,"oos_windows":166,"chron_early":23.6,"chron_late":13.87,"chron_early_pw":0.061,"chron_late_pw":0.0835,"chron_source":"derived"},"block":"S2-01a-anchor-and-kelly-prob","blockName":"עוגן Kelly + רשת EP","source":"gatefix","group":"G1","metric":"אושר"},{"id":"#1/4","deployed":3043.02,"pairs":null,"returned":3074.68,"win":52.0,"roi":1.04,"net0":31.67,"net3":33.88,"equity":null,"label":"BK off · c off · EP 0.7 · Cut 120s","gate":{"rank":3,"tier":"0%","is":22.41,"oos":9.26,"retention":160.0,"retentionR":96.0,"maxdd":66.0,"drag_tail":"49%/82%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":18.78,"chron_late":12.89,"chron_early_pw":0.0485,"chron_late_pw":0.0776,"chron_source":"derived"},"gate3":{"rank":3,"tier":"3%","is":23.96,"oos":9.92,"retention":154.0,"retentionR":97.0,"maxdd":65.0,"drag_tail":"49%/82%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":20.4,"chron_late":13.48,"chron_early_pw":0.0527,"chron_late_pw":0.0812,"chron_source":"derived"},"block":"S2-01a-anchor-and-kelly-prob","blockName":"עוגן Kelly + רשת EP","source":"gatefix","group":null,"metric":null},{"id":"#3/4","deployed":4082.18,"pairs":null,"returned":4100.98,"win":51.0,"roi":0.46,"net0":18.8,"net3":21.65,"equity":null,"label":"BK off · c off · EP 0.8 · Cut 120s","gate":{"rank":4,"tier":"0%","is":14.1,"oos":4.7,"retention":-91.0,"retentionR":78.0,"maxdd":38.0,"drag_tail":"57%/92%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":30.84,"chron_late":-12.04,"chron_early_pw":0.0797,"chron_late_pw":-0.0725,"chron_source":"derived"},"gate3":{"rank":4,"tier":"3%","is":15.97,"oos":5.68,"retention":-80.0,"retentionR":83.0,"maxdd":37.0,"drag_tail":"57%/92%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":32.96,"chron_late":-11.31,"chron_early_pw":0.0852,"chron_late_pw":-0.0681,"chron_source":"derived"},"block":"S2-01a-anchor-and-kelly-prob","blockName":"עוגן Kelly + רשת EP","source":"gatefix","group":null,"metric":null},{"id":"#2/5","deployed":7099.49,"pairs":null,"returned":7391.11,"win":58.0,"roi":4.11,"net0":291.62,"net3":296.92,"equity":1291.62,"label":"BK $1000 · c 0.25 · EP 0.7 · Cut 120s · Tox $0.02","gate":{"rank":1,"tier":"0%","is":197.39,"oos":94.23,"retention":19.0,"retentionR":111.0,"maxdd":7.0,"drag_tail":"45%/65%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":269.64,"chron_late":21.98,"chron_early_pw":0.6968,"chron_late_pw":0.1324,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":201.2,"oos":95.72,"retention":20.0,"retentionR":111.0,"maxdd":7.0,"drag_tail":"45%/65%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":273.46,"chron_late":23.46,"chron_early_pw":0.7066,"chron_late_pw":0.1413,"chron_source":"derived"},"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","source":"gatefix","group":"G2","metric":"Net 0% + ROI"},{"id":"#3/5","deployed":5112.76,"pairs":null,"returned":5182.25,"win":52.0,"roi":1.36,"net0":69.49,"net3":73.22,"equity":1069.49,"label":"BK $1000 · c 0.25 · EP 0.7 · Cut 120s · Tox $0.03","gate":{"rank":2,"tier":"0%","is":51.13,"oos":18.37,"retention":181.0,"retentionR":84.0,"maxdd":9.0,"drag_tail":"44%/82%","neighbors":"100%","verdict":"APPROVED","is_windows":387,"oos_windows":166,"chron_early":39.12,"chron_late":30.37,"chron_early_pw":0.1011,"chron_late_pw":0.183,"chron_source":"derived"},"gate3":{"rank":2,"tier":"3%","is":53.81,"oos":19.42,"retention":176.0,"retentionR":84.0,"maxdd":9.0,"drag_tail":"44%/82%","neighbors":"100%","verdict":"APPROVED","is_windows":387,"oos_windows":166,"chron_early":41.72,"chron_late":31.5,"chron_early_pw":0.1078,"chron_late_pw":0.1897,"chron_source":"derived"},"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","source":"gatefix","group":"G1","metric":"אושר"},{"id":"#1/5","deployed":5513.28,"pairs":null,"returned":5560.8,"win":54.0,"roi":0.86,"net0":47.53,"net3":51.58,"equity":1047.53,"label":"BK $1000 · c 0.25 · EP 0.7 · Cut 120s · Tox off","gate":{"rank":3,"tier":"0%","is":27.83,"oos":19.7,"retention":-88.0,"retentionR":165.0,"maxdd":9.0,"drag_tail":"62%/90%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":76.35,"chron_late":-28.82,"chron_early_pw":0.1973,"chron_late_pw":-0.1736,"chron_source":"derived"},"gate3":{"rank":3,"tier":"3%","is":30.78,"oos":20.8,"retention":-81.0,"retentionR":158.0,"maxdd":9.0,"drag_tail":"62%/90%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":79.04,"chron_late":-27.46,"chron_early_pw":0.2042,"chron_late_pw":-0.1654,"chron_source":"derived"},"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","source":"gatefix","group":null,"metric":null},{"id":"#5/5","deployed":4780.24,"pairs":null,"returned":4802.77,"win":54.0,"roi":0.47,"net0":22.53,"net3":25.99,"equity":1022.53,"label":"BK $1000 · c 0.25 · EP 0.7 · Cut 120s · Tox $0.05","gate":{"rank":4,"tier":"0%","is":16.0,"oos":6.53,"retention":null,"retentionR":null,"maxdd":9.0,"drag_tail":"49%/93%","neighbors":"100%","verdict":"NEEDS-OOS","is_windows":387,"oos_windows":166,"chron_early":null,"chron_late":null,"chron_early_pw":null,"chron_late_pw":null,"chron_source":"unavailable"},"gate3":{"rank":4,"tier":"3%","is":18.46,"oos":7.53,"retention":null,"retentionR":null,"maxdd":9.0,"drag_tail":"49%/93%","neighbors":"100%","verdict":"NEEDS-OOS","is_windows":387,"oos_windows":166,"chron_early":null,"chron_late":null,"chron_early_pw":null,"chron_late_pw":null,"chron_source":"unavailable"},"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","source":"gatefix","group":null,"metric":null},{"id":"#4/5","deployed":4862.24,"pairs":null,"returned":4879.35,"win":55.0,"roi":0.35,"net0":17.11,"net3":20.65,"equity":1017.11,"label":"BK $1000 · c 0.25 · EP 0.7 · Cut 120s · Tox $0.04","gate":{"rank":5,"tier":"0%","is":12.47,"oos":4.64,"retention":null,"retentionR":null,"maxdd":10.0,"drag_tail":"54%/95%","neighbors":"100%","verdict":"NEEDS-OOS","is_windows":387,"oos_windows":166,"chron_early":null,"chron_late":null,"chron_early_pw":null,"chron_late_pw":null,"chron_source":"unavailable"},"gate3":{"rank":5,"tier":"3%","is":15.03,"oos":5.62,"retention":null,"retentionR":null,"maxdd":10.0,"drag_tail":"54%/95%","neighbors":"100%","verdict":"NEEDS-OOS","is_windows":387,"oos_windows":166,"chron_early":null,"chron_late":null,"chron_early_pw":null,"chron_late_pw":null,"chron_source":"unavailable"},"block":"S2-01b-kelly-ep07-toxic-plateau","blockName":"Kelly EP 0.7, מישור ספרדים רעילים","source":"gatefix","group":null,"metric":null},{"id":"#2/4","deployed":4691.4,"pairs":null,"returned":4794.81,"win":55.0,"roi":2.2,"net0":103.41,"net3":106.87,"equity":1103.41,"label":"BK $1000 · c 0.25 · EP 0.7 · Cut 120s · Tox $0.02","gate":{"rank":1,"tier":"0%","is":72.11,"oos":31.3,"retention":59.0,"retentionR":101.0,"maxdd":6.0,"drag_tail":"43%/72%","neighbors":"100%","verdict":"APPROVED","is_windows":387,"oos_windows":166,"chron_early":82.52,"chron_late":20.89,"chron_early_pw":0.2132,"chron_late_pw":0.1258,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":74.47,"oos":32.39,"retention":60.0,"retentionR":101.0,"maxdd":5.0,"drag_tail":"43%/72%","neighbors":"100%","verdict":"APPROVED","is_windows":387,"oos_windows":166,"chron_early":85.0,"chron_late":21.87,"chron_early_pw":0.2196,"chron_late_pw":0.1318,"chron_source":"derived"},"block":"S2-02a-kelly-ep07-cap100","blockName":"Kelly EP 0.7, תקרה $100","source":"gatefix","group":"G1","metric":"אושר"},{"id":"#3/4","deployed":4484.5,"pairs":null,"returned":4555.45,"win":53.0,"roi":1.58,"net0":70.95,"net3":74.22,"equity":1070.95,"label":"BK $1000 · c 0.25 · EP 0.7 · Cut 120s · Tox $0.03","gate":{"rank":2,"tier":"0%","is":53.61,"oos":17.35,"retention":346.0,"retentionR":75.0,"maxdd":8.0,"drag_tail":"41%/79%","neighbors":"100%","verdict":"APPROVED","is_windows":387,"oos_windows":166,"chron_early":28.56,"chron_late":42.39,"chron_early_pw":0.0738,"chron_late_pw":0.2554,"chron_source":"derived"},"gate3":{"rank":2,"tier":"3%","is":55.99,"oos":18.24,"retention":326.0,"retentionR":76.0,"maxdd":8.0,"drag_tail":"41%/79%","neighbors":"100%","verdict":"APPROVED","is_windows":387,"oos_windows":166,"chron_early":30.95,"chron_late":43.27,"chron_early_pw":0.08,"chron_late_pw":0.2607,"chron_source":"derived"},"block":"S2-02a-kelly-ep07-cap100","blockName":"Kelly EP 0.7, תקרה $100","source":"gatefix","group":"G1","metric":"אושר"},{"id":"#1/4","deployed":4530.8,"pairs":null,"returned":4588.34,"win":54.0,"roi":1.27,"net0":57.54,"net3":60.86,"equity":1057.54,"label":"BK $1000 · c 0.25 · EP 0.7 · Cut 120s · Tox off","gate":{"rank":3,"tier":"0%","is":39.42,"oos":18.12,"retention":41.0,"retentionR":107.0,"maxdd":7.0,"drag_tail":"50%/83%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":48.93,"chron_late":8.61,"chron_early_pw":0.1264,"chron_late_pw":0.0518,"chron_source":"derived"},"gate3":{"rank":3,"tier":"3%","is":41.77,"oos":19.1,"retention":43.0,"retentionR":107.0,"maxdd":7.0,"drag_tail":"50%/83%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":51.38,"chron_late":9.48,"chron_early_pw":0.1328,"chron_late_pw":0.0571,"chron_source":"derived"},"block":"S2-02a-kelly-ep07-cap100","blockName":"Kelly EP 0.7, תקרה $100","source":"gatefix","group":null,"metric":null},{"id":"#4/4","deployed":4475.97,"pairs":null,"returned":4527.55,"win":53.0,"roi":1.15,"net0":51.58,"net3":54.84,"equity":1051.58,"label":"BK $1000 · c 0.25 · EP 0.7 · Cut 120s · Tox $0.04","gate":{"rank":4,"tier":"0%","is":37.04,"oos":14.55,"retention":1020.0,"retentionR":92.0,"maxdd":9.0,"drag_tail":"42%/83%","neighbors":"100%","verdict":"APPROVED","is_windows":387,"oos_windows":166,"chron_early":9.6,"chron_late":41.98,"chron_early_pw":0.0248,"chron_late_pw":0.2529,"chron_source":"derived"},"gate3":{"rank":4,"tier":"3%","is":39.39,"oos":15.46,"retention":829.0,"retentionR":91.0,"maxdd":9.0,"drag_tail":"42%/83%","neighbors":"100%","verdict":"APPROVED","is_windows":387,"oos_windows":166,"chron_early":12.04,"chron_late":42.8,"chron_early_pw":0.0311,"chron_late_pw":0.2578,"chron_source":"derived"},"block":"S2-02a-kelly-ep07-cap100","blockName":"Kelly EP 0.7, תקרה $100","source":"gatefix","group":"G1","metric":"אושר"},{"id":"#5/6","deployed":6330.04,"pairs":null,"returned":6363.07,"win":52.0,"roi":0.52,"net0":33.03,"net3":37.47,"equity":1033.03,"label":"BK $1000 · c 0.25 · EP 0.8 · Cut 120s","gate":{"rank":1,"tier":"0%","is":19.16,"oos":13.87,"retention":144.0,"retentionR":169.0,"maxdd":7.0,"drag_tail":"62%/93%","neighbors":"50%","verdict":"FAIL(G6)","is_windows":387,"oos_windows":166,"chron_early":20.42,"chron_late":12.61,"chron_early_pw":0.0528,"chron_late_pw":0.076,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":22.24,"oos":15.23,"retention":137.0,"retentionR":160.0,"maxdd":7.0,"drag_tail":"62%/93%","neighbors":"50%","verdict":"FAIL(G6)","is_windows":387,"oos_windows":166,"chron_early":23.6,"chron_late":13.87,"chron_early_pw":0.061,"chron_late_pw":0.0835,"chron_source":"derived"},"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","source":"gatefix","group":null,"metric":null},{"id":"#3/6","deployed":5710.71,"pairs":null,"returned":5730.66,"win":53.0,"roi":0.35,"net0":19.95,"net3":23.97,"equity":769.95,"label":"BK $750 · c 0.25 · EP 0.8 · Cut 120s","gate":{"rank":2,"tier":"0%","is":14.32,"oos":5.63,"retention":-53.0,"retentionR":92.0,"maxdd":7.0,"drag_tail":"67%/95%","neighbors":"67%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":25.82,"chron_late":-5.87,"chron_early_pw":0.0667,"chron_late_pw":-0.0354,"chron_source":"derived"},"gate3":{"rank":2,"tier":"3%","is":17.27,"oos":6.7,"retention":-38.0,"retentionR":90.0,"maxdd":7.0,"drag_tail":"67%/95%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":28.64,"chron_late":-4.67,"chron_early_pw":0.074,"chron_late_pw":-0.0281,"chron_source":"derived"},"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","source":"gatefix","group":null,"metric":null},{"id":"#6/6","deployed":8463.24,"pairs":null,"returned":8471.63,"win":55.0,"roi":0.1,"net0":8.39,"net3":14.35,"equity":1008.39,"label":"BK $1000 · c 0.3 · EP 0.8 · Cut 120s","gate":{"rank":3,"tier":"0%","is":15.86,"oos":-7.47,"retention":-186.0,"retentionR":-110.0,"maxdd":15.0,"drag_tail":"69%/99%","neighbors":"50%","verdict":"FAIL(G2)","is_windows":387,"oos_windows":166,"chron_early":41.5,"chron_late":-33.11,"chron_early_pw":0.1072,"chron_late_pw":-0.1995,"chron_source":"derived"},"gate3":{"rank":3,"tier":"3%","is":20.16,"oos":-5.81,"retention":-160.0,"retentionR":-67.0,"maxdd":15.0,"drag_tail":"69%/99%","neighbors":"100%","verdict":"FAIL(G2)","is_windows":387,"oos_windows":166,"chron_early":45.75,"chron_late":-31.4,"chron_early_pw":0.1182,"chron_late_pw":-0.1891,"chron_source":"derived"},"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","source":"gatefix","group":null,"metric":null},{"id":"#1/6","deployed":4895.54,"pairs":null,"returned":4901.94,"win":53.0,"roi":0.13,"net0":6.4,"net3":9.83,"equity":506.4,"label":"BK $500 · c 0.25 · EP 0.8 · Cut 120s","gate":{"rank":4,"tier":"0%","is":3.42,"oos":2.99,"retention":-127.0,"retentionR":204.0,"maxdd":14.0,"drag_tail":"64%/98%","neighbors":"50%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":14.06,"chron_late":-7.66,"chron_early_pw":0.0363,"chron_late_pw":-0.0461,"chron_source":"derived"},"gate3":{"rank":4,"tier":"3%","is":6.01,"oos":3.82,"retention":-97.0,"retentionR":148.0,"maxdd":14.0,"drag_tail":"64%/98%","neighbors":"50%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":16.83,"chron_late":-7.0,"chron_early_pw":0.0435,"chron_late_pw":-0.0422,"chron_source":"derived"},"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","source":"gatefix","group":"G2","metric":"שימור R"},{"id":"#4/6","deployed":5589.74,"pairs":null,"returned":5589.07,"win":53.0,"roi":-0.01,"net0":-0.67,"net3":3.23,"equity":749.33,"label":"BK $750 · c 0.3 · EP 0.8 · Cut 120s","gate":{"rank":5,"tier":"0%","is":0.05,"oos":-0.72,"retention":-242.0,"retentionR":-235.0,"maxdd":7.0,"drag_tail":"68%/100%","neighbors":"33%","verdict":"FAIL(G2)","is_windows":387,"oos_windows":166,"chron_early":17.61,"chron_late":-18.28,"chron_early_pw":0.0455,"chron_late_pw":-0.1101,"chron_source":"derived"},"gate3":{"rank":5,"tier":"3%","is":2.84,"oos":0.38,"retention":-197.0,"retentionR":32.0,"maxdd":7.0,"drag_tail":"68%/100%","neighbors":"33%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":20.84,"chron_late":-17.61,"chron_early_pw":0.0539,"chron_late_pw":-0.1061,"chron_source":"derived"},"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","source":"gatefix","group":null,"metric":null},{"id":"#2/6","deployed":4265.94,"pairs":null,"returned":4255.29,"win":53.0,"roi":-0.25,"net0":-10.65,"net3":-7.68,"equity":489.35,"label":"BK $500 · c 0.3 · EP 0.8 · Cut 120s","gate":{"rank":6,"tier":"0%","is":-4.52,"oos":-6.12,"retention":-1046.0,"retentionR":0.0,"maxdd":8.0,"drag_tail":"68%/104%","neighbors":"50%","verdict":"FAIL(G1)","is_windows":387,"oos_windows":166,"chron_early":3.05,"chron_late":-13.7,"chron_early_pw":0.0079,"chron_late_pw":-0.0826,"chron_source":"derived"},"gate3":{"rank":6,"tier":"3%","is":-2.35,"oos":-5.33,"retention":-563.0,"retentionR":0.0,"maxdd":8.0,"drag_tail":"68%/104%","neighbors":"100%","verdict":"FAIL(G1)","is_windows":387,"oos_windows":166,"chron_early":5.43,"chron_late":-13.11,"chron_early_pw":0.014,"chron_late_pw":-0.079,"chron_source":"derived"},"block":"S2-02b-kelly-scale-grid","blockName":"רשת גדלים של Kelly","source":"gatefix","group":null,"metric":null},{"id":"#1/1","deployed":3472.95,"pairs":null,"returned":3484.8,"win":51.0,"roi":0.34,"net0":11.85,"net3":14.28,"equity":261.85,"label":"BK $250 · c 0.35 · EP 0.8 · Cut 120s","gate":{"rank":1,"tier":"0%","is":9.32,"oos":2.53,"retention":-111.0,"retentionR":63.0,"maxdd":12.0,"drag_tail":"60%/94%","neighbors":"n/a","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":22.62,"chron_late":-10.77,"chron_early_pw":0.0584,"chron_late_pw":-0.0649,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":10.88,"oos":3.4,"retention":-98.0,"retentionR":73.0,"maxdd":12.0,"drag_tail":"60%/94%","neighbors":"n/a","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":24.64,"chron_late":-10.36,"chron_early_pw":0.0637,"chron_late_pw":-0.0624,"chron_source":"derived"},"block":"S2-02c-kelly-250-c35","blockName":"Kelly $250 c=0.35","source":"gatefix","group":null,"metric":null},{"id":"#3/6","deployed":9564.68,"pairs":null,"returned":9637.62,"win":54.0,"roi":0.76,"net0":72.94,"net3":79.29,"equity":null,"label":"EP 0.8 · Px $0.75","gate":{"rank":1,"tier":"0%","is":50.35,"oos":22.59,"retention":70.0,"retentionR":105.0,"maxdd":45.0,"drag_tail":"42%/88%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":56.1,"chron_late":16.84,"chron_early_pw":0.145,"chron_late_pw":0.1015,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":54.43,"oos":24.86,"retention":71.0,"retentionR":106.0,"maxdd":43.0,"drag_tail":"42%/88%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":60.78,"chron_late":18.51,"chron_early_pw":0.1571,"chron_late_pw":0.1115,"chron_source":"derived"},"block":"S2-03a-nonkelly-price-cutoff-core","blockName":"לא Kelly, מחיר וקיטוע","source":"gatefix","group":null,"metric":null},{"id":"#2/6","deployed":7465.69,"pairs":null,"returned":7528.66,"win":54.0,"roi":0.84,"net0":62.98,"net3":68.0,"equity":null,"label":"EP 0.8 · Px $0.75 · Cut 180s","gate":{"rank":2,"tier":"0%","is":45.26,"oos":17.72,"retention":-20.0,"retentionR":91.0,"maxdd":27.0,"drag_tail":"50%/85%","neighbors":"67%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":68.89,"chron_late":-5.91,"chron_early_pw":0.178,"chron_late_pw":-0.0356,"chron_source":"derived"},"gate3":{"rank":2,"tier":"3%","is":48.95,"oos":19.05,"retention":-15.0,"retentionR":91.0,"maxdd":27.0,"drag_tail":"50%/85%","neighbors":"67%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":72.68,"chron_late":-4.68,"chron_early_pw":0.1878,"chron_late_pw":-0.0282,"chron_source":"derived"},"block":"S2-03a-nonkelly-price-cutoff-core","blockName":"לא Kelly, מחיר וקיטוע","source":"gatefix","group":null,"metric":null},{"id":"#5/6","deployed":7878.68,"pairs":null,"returned":7938.99,"win":54.0,"roi":0.77,"net0":60.3,"net3":65.47,"equity":null,"label":"EP 0.8 · Px off · Cut 180s","gate":{"rank":3,"tier":"0%","is":42.74,"oos":17.57,"retention":109.0,"retentionR":96.0,"maxdd":38.0,"drag_tail":"49%/87%","neighbors":"67%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":41.09,"chron_late":19.21,"chron_early_pw":0.1062,"chron_late_pw":0.1157,"chron_source":"derived"},"gate3":{"rank":3,"tier":"3%","is":46.14,"oos":19.32,"retention":107.0,"retentionR":98.0,"maxdd":37.0,"drag_tail":"49%/87%","neighbors":"67%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":44.87,"chron_late":20.6,"chron_early_pw":0.116,"chron_late_pw":0.1241,"chron_source":"derived"},"block":"S2-03a-nonkelly-price-cutoff-core","blockName":"לא Kelly, מחיר וקיטוע","source":"gatefix","group":null,"metric":null},{"id":"#6/6","deployed":10012.42,"pairs":null,"returned":10060.0,"win":53.0,"roi":0.48,"net0":47.58,"net3":54.07,"equity":null,"label":"EP 0.8 · Px off","gate":{"rank":4,"tier":"0%","is":30.45,"oos":17.13,"retention":302.0,"retentionR":131.0,"maxdd":61.0,"drag_tail":"43%/92%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":20.73,"chron_late":26.85,"chron_early_pw":0.0536,"chron_late_pw":0.1618,"chron_source":"derived"},"gate3":{"rank":4,"tier":"3%","is":35.1,"oos":18.97,"retention":260.0,"retentionR":126.0,"maxdd":58.0,"drag_tail":"43%/92%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":25.56,"chron_late":28.51,"chron_early_pw":0.0661,"chron_late_pw":0.1717,"chron_source":"derived"},"block":"S2-03a-nonkelly-price-cutoff-core","blockName":"לא Kelly, מחיר וקיטוע","source":"gatefix","group":null,"metric":null},{"id":"#1/6","deployed":4834.56,"pairs":null,"returned":4823.88,"win":49.0,"roi":-0.22,"net0":-10.68,"net3":-7.43,"equity":null,"label":"EP 0.8 · Px $0.75 · Cut 120s","gate":{"rank":5,"tier":"0%","is":-6.48,"oos":-4.2,"retention":0.0,"retentionR":0.0,"maxdd":56.0,"drag_tail":"64%/104%","neighbors":"50%","verdict":"FAIL(G1)","is_windows":387,"oos_windows":166,"chron_early":null,"chron_late":null,"chron_early_pw":null,"chron_late_pw":null,"chron_source":"unavailable"},"gate3":{"rank":5,"tier":"3%","is":-4.04,"oos":-3.39,"retention":0.0,"retentionR":0.0,"maxdd":55.0,"drag_tail":"64%/104%","neighbors":"50%","verdict":"FAIL(G1)","is_windows":387,"oos_windows":166,"chron_early":null,"chron_late":null,"chron_early_pw":null,"chron_late_pw":null,"chron_source":"unavailable"},"block":"S2-03a-nonkelly-price-cutoff-core","blockName":"לא Kelly, מחיר וקיטוע","source":"gatefix","group":null,"metric":null},{"id":"#4/6","deployed":5121.13,"pairs":null,"returned":5103.3,"win":48.0,"roi":-0.35,"net0":-17.83,"net3":-14.48,"equity":null,"label":"EP 0.8 · Px off · Cut 120s","gate":{"rank":6,"tier":"0%","is":-13.18,"oos":-4.65,"retention":null,"retentionR":null,"maxdd":68.0,"drag_tail":"68%/107%","neighbors":"50%","verdict":"FAIL(G1)","is_windows":387,"oos_windows":166,"chron_early":null,"chron_late":null,"chron_early_pw":null,"chron_late_pw":null,"chron_source":"unavailable"},"gate3":{"rank":6,"tier":"3%","is":-10.95,"oos":-3.52,"retention":null,"retentionR":null,"maxdd":66.0,"drag_tail":"68%/107%","neighbors":"50%","verdict":"FAIL(G1)","is_windows":387,"oos_windows":166,"chron_early":null,"chron_late":null,"chron_early_pw":null,"chron_late_pw":null,"chron_source":"unavailable"},"block":"S2-03a-nonkelly-price-cutoff-core","blockName":"לא Kelly, מחיר וקיטוע","source":"gatefix","group":null,"metric":null},{"id":"#2/4","deployed":14194.19,"pairs":null,"returned":14361.32,"win":57.0,"roi":1.18,"net0":167.13,"net3":176.54,"equity":null,"label":"EP 0.8 · Px off · γ 0.04","gate":{"rank":1,"tier":"0%","is":114.79,"oos":52.35,"retention":145.0,"retentionR":106.0,"maxdd":84.0,"drag_tail":"38%/81%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":103.04,"chron_late":64.09,"chron_early_pw":0.2663,"chron_late_pw":0.3861,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":121.27,"oos":55.27,"retention":141.0,"retentionR":106.0,"maxdd":80.0,"drag_tail":"38%/81%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":110.01,"chron_late":66.53,"chron_early_pw":0.2843,"chron_late_pw":0.4008,"chron_source":"derived"},"block":"S2-03b1-nonkelly-gamma","blockName":"לא Kelly, גמא","source":"gatefix","group":null,"metric":null},{"id":"#1/4","deployed":13518.61,"pairs":null,"returned":13672.75,"win":55.0,"roi":1.14,"net0":154.14,"net3":163.31,"equity":null,"label":"EP 0.8 · Px $0.75 · γ 0.04","gate":{"rank":2,"tier":"0%","is":109.88,"oos":44.26,"retention":76.0,"retentionR":94.0,"maxdd":70.0,"drag_tail":"40%/82%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":116.24,"chron_late":37.9,"chron_early_pw":0.3004,"chron_late_pw":0.2283,"chron_source":"derived"},"gate3":{"rank":2,"tier":"3%","is":116.38,"oos":46.93,"retention":77.0,"retentionR":94.0,"maxdd":67.0,"drag_tail":"40%/82%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":122.76,"chron_late":40.55,"chron_early_pw":0.3172,"chron_late_pw":0.2443,"chron_source":"derived"},"block":"S2-03b1-nonkelly-gamma","blockName":"לא Kelly, גמא","source":"gatefix","group":null,"metric":null},{"id":"#4/4","deployed":12204.38,"pairs":null,"returned":12268.52,"win":53.0,"roi":0.53,"net0":64.13,"net3":72.07,"equity":null,"label":"EP 0.8 · Px off · γ 0.08","gate":{"rank":3,"tier":"0%","is":42.95,"oos":21.19,"retention":86.0,"retentionR":115.0,"maxdd":97.0,"drag_tail":"42%/91%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":46.85,"chron_late":17.28,"chron_early_pw":0.1211,"chron_late_pw":0.1041,"chron_source":"derived"},"gate3":{"rank":3,"tier":"3%","is":48.52,"oos":23.55,"retention":86.0,"retentionR":113.0,"maxdd":93.0,"drag_tail":"42%/91%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":52.65,"chron_late":19.42,"chron_early_pw":0.136,"chron_late_pw":0.117,"chron_source":"derived"},"block":"S2-03b1-nonkelly-gamma","blockName":"לא Kelly, גמא","source":"gatefix","group":null,"metric":null},{"id":"#3/4","deployed":11646.95,"pairs":null,"returned":11702.2,"win":51.0,"roi":0.47,"net0":55.26,"net3":63.02,"equity":null,"label":"EP 0.8 · Px $0.75 · γ 0.08","gate":{"rank":4,"tier":"0%","is":34.74,"oos":20.51,"retention":-60.0,"retentionR":138.0,"maxdd":70.0,"drag_tail":"44%/92%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":74.41,"chron_late":-19.15,"chron_early_pw":0.1923,"chron_late_pw":-0.1154,"chron_source":"derived"},"gate3":{"rank":4,"tier":"3%","is":40.24,"oos":22.78,"retention":-50.0,"retentionR":132.0,"maxdd":67.0,"drag_tail":"44%/92%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":80.23,"chron_late":-17.21,"chron_early_pw":0.2073,"chron_late_pw":-0.1037,"chron_source":"derived"},"block":"S2-03b1-nonkelly-gamma","blockName":"לא Kelly, גמא","source":"gatefix","group":null,"metric":null},{"id":"#2/2","deployed":14841.08,"pairs":null,"returned":14995.34,"win":56.0,"roi":1.04,"net0":154.26,"net3":164.14,"equity":null,"label":"EP 0.8 · Px off · Var false","gate":{"rank":1,"tier":"0%","is":105.08,"oos":49.18,"retention":327.0,"retentionR":109.0,"maxdd":100.0,"drag_tail":"42%/84%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":64.2,"chron_late":90.06,"chron_early_pw":0.1659,"chron_late_pw":0.5425,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":111.98,"oos":52.16,"retention":301.0,"retentionR":109.0,"maxdd":100.0,"drag_tail":"42%/84%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":71.64,"chron_late":92.5,"chron_early_pw":0.1851,"chron_late_pw":0.5572,"chron_source":"derived"},"block":"S2-03b2-nonkelly-varfalse","blockName":"לא Kelly, שונות כבויה","source":"gatefix","group":null,"metric":null},{"id":"#1/2","deployed":14381.38,"pairs":null,"returned":14531.66,"win":53.0,"roi":1.04,"net0":150.28,"net3":160.06,"equity":null,"label":"EP 0.8 · Px $0.75 · Var false","gate":{"rank":2,"tier":"0%","is":104.68,"oos":45.6,"retention":132.0,"retentionR":102.0,"maxdd":69.0,"drag_tail":"44%/84%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":95.95,"chron_late":54.33,"chron_early_pw":0.2479,"chron_late_pw":0.3273,"chron_source":"derived"},"gate3":{"rank":2,"tier":"3%","is":111.37,"oos":48.69,"retention":128.0,"retentionR":102.0,"maxdd":68.0,"drag_tail":"44%/84%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":103.33,"chron_late":56.73,"chron_early_pw":0.267,"chron_late_pw":0.3418,"chron_source":"derived"},"block":"S2-03b2-nonkelly-varfalse","blockName":"לא Kelly, שונות כבויה","source":"gatefix","group":null,"metric":null},{"id":"#1/1","deployed":8804.68,"pairs":null,"returned":8902.93,"win":54.0,"roi":1.12,"net0":98.24,"net3":104.52,"equity":null,"label":"EP 0.8 · Cut 120s · γ 0.25 · Var false","gate":{"rank":1,"tier":"0%","is":70.3,"oos":27.94,"retention":74.0,"retentionR":93.0,"maxdd":45.0,"drag_tail":"51%/82%","neighbors":"n/a","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":74.57,"chron_late":23.67,"chron_early_pw":0.1927,"chron_late_pw":0.1426,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":74.65,"oos":29.87,"retention":74.0,"retentionR":93.0,"maxdd":45.0,"drag_tail":"51%/82%","neighbors":"n/a","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":79.34,"chron_late":25.18,"chron_early_pw":0.205,"chron_late_pw":0.1517,"chron_source":"derived"},"block":"S2-03b3-nonkelly-g25-varfalse","blockName":"לא Kelly, גמא .25 ושונות כבויה","source":"gatefix","group":null,"metric":null},{"id":"#2/2","deployed":6527.91,"pairs":null,"returned":6584.07,"win":55.0,"roi":0.86,"net0":56.16,"net3":60.4,"equity":null,"label":"EP 0.8 · Px off","gate":{"rank":1,"tier":"0%","is":38.78,"oos":17.38,"retention":316.0,"retentionR":104.0,"maxdd":38.0,"drag_tail":"34%/84%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":23.84,"chron_late":32.32,"chron_early_pw":0.0616,"chron_late_pw":0.1947,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":41.84,"oos":18.55,"retention":288.0,"retentionR":103.0,"maxdd":36.0,"drag_tail":"34%/84%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":27.02,"chron_late":33.38,"chron_early_pw":0.0698,"chron_late_pw":0.2011,"chron_source":"derived"},"block":"S2-04a-small-safe-canary","blockName":"קנרית VMax $25","source":"gatefix","group":null,"metric":null},{"id":"#1/2","deployed":6139.98,"pairs":null,"returned":6195.66,"win":54.0,"roi":0.91,"net0":55.68,"net3":59.77,"equity":null,"label":"EP 0.8 · Px $0.75","gate":{"rank":2,"tier":"0%","is":38.29,"oos":17.4,"retention":41.0,"retentionR":106.0,"maxdd":33.0,"drag_tail":"35%/84%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":47.35,"chron_late":8.33,"chron_early_pw":0.1224,"chron_late_pw":0.0502,"chron_source":"derived"},"gate3":{"rank":2,"tier":"3%","is":41.21,"oos":18.57,"retention":43.0,"retentionR":105.0,"maxdd":32.0,"drag_tail":"35%/84%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":50.46,"chron_late":9.31,"chron_early_pw":0.1304,"chron_late_pw":0.0561,"chron_source":"derived"},"block":"S2-04a-small-safe-canary","blockName":"קנרית VMax $25","source":"gatefix","group":"G2","metric":"שער הזנב"},{"id":"#1/1","deployed":6434.69,"pairs":null,"returned":6450.45,"win":55.0,"roi":0.24,"net0":15.76,"net3":20.27,"equity":null,"label":"EP 0.8 · Cut 120s","gate":{"rank":1,"tier":"0%","is":13.58,"oos":2.17,"retention":-141.0,"retentionR":37.0,"maxdd":53.0,"drag_tail":"66%/96%","neighbors":"n/a","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":39.88,"chron_late":-24.12,"chron_early_pw":0.103,"chron_late_pw":-0.1453,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":17.02,"oos":3.25,"retention":-124.0,"retentionR":45.0,"maxdd":52.0,"drag_tail":"66%/96%","neighbors":"n/a","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":43.3,"chron_late":-23.03,"chron_early_pw":0.1119,"chron_late_pw":-0.1387,"chron_source":"derived"},"block":"S2-04b-large-flat-50sh","blockName":"גודל קבוע VMax $100, 50 פיסות","source":"gatefix","group":null,"metric":null},{"id":"#1/2","deployed":9565.78,"pairs":null,"returned":9643.89,"win":54.0,"roi":0.82,"net0":78.11,"net3":84.46,"equity":null,"label":"EP 0.8 · Px $0.75","gate":{"rank":1,"tier":"0%","is":54.02,"oos":24.09,"retention":68.0,"retentionR":104.0,"maxdd":28.0,"drag_tail":"41%/87%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":60.47,"chron_late":17.64,"chron_early_pw":0.1563,"chron_late_pw":0.1063,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":58.45,"oos":26.01,"retention":69.0,"retentionR":104.0,"maxdd":27.0,"drag_tail":"41%/87%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":65.17,"chron_late":19.29,"chron_early_pw":0.1684,"chron_late_pw":0.1162,"chron_source":"derived"},"block":"S2-04c-vmax100-20sh","blockName":"גודל קבוע VMax $100, 20 פיסות","source":"gatefix","group":null,"metric":null},{"id":"#2/2","deployed":10013.25,"pairs":null,"returned":10065.97,"win":53.0,"roi":0.53,"net0":52.72,"net3":59.21,"equity":null,"label":"EP 0.8 · Px off","gate":{"rank":2,"tier":"0%","is":34.5,"oos":18.21,"retention":258.0,"retentionR":123.0,"maxdd":36.0,"drag_tail":"43%/91%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":25.03,"chron_late":27.69,"chron_early_pw":0.0647,"chron_late_pw":0.1668,"chron_source":"derived"},"gate3":{"rank":2,"tier":"3%","is":39.18,"oos":20.03,"retention":229.0,"retentionR":119.0,"maxdd":35.0,"drag_tail":"43%/91%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":29.87,"chron_late":29.34,"chron_early_pw":0.0772,"chron_late_pw":0.1767,"chron_source":"derived"},"block":"S2-04c-vmax100-20sh","blockName":"גודל קבוע VMax $100, 20 פיסות","source":"gatefix","group":null,"metric":null},{"id":"#4/4","deployed":15242.88,"pairs":null,"returned":15531.55,"win":53.0,"roi":1.89,"net0":288.67,"net3":299.19,"equity":null,"label":"EP 0.8 · Leg1 $25","gate":{"rank":1,"tier":"0%","is":202.59,"oos":86.08,"retention":-10.0,"retentionR":99.0,"maxdd":41.0,"drag_tail":"47%/80%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":301.61,"chron_late":-12.94,"chron_early_pw":0.7793,"chron_late_pw":-0.0779,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":210.26,"oos":88.93,"retention":-7.0,"retentionR":99.0,"maxdd":40.0,"drag_tail":"47%/80%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":308.45,"chron_late":-9.26,"chron_early_pw":0.797,"chron_late_pw":-0.0558,"chron_source":"derived"},"block":"S2-04d-leg1-const-notional","blockName":"רגל 1 בגודל קבוע","source":"gatefix","group":"G2","metric":"Net 3%"},{"id":"#3/4","deployed":13391.04,"pairs":null,"returned":13620.01,"win":53.0,"roi":1.71,"net0":228.97,"net3":238.13,"equity":null,"label":"EP 0.8 · Leg1 $18","gate":{"rank":2,"tier":"0%","is":157.99,"oos":70.98,"retention":11.0,"retentionR":105.0,"maxdd":34.0,"drag_tail":"45%/80%","neighbors":"50%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":218.65,"chron_late":10.32,"chron_early_pw":0.565,"chron_late_pw":0.0621,"chron_source":"derived"},"gate3":{"rank":2,"tier":"3%","is":164.54,"oos":73.59,"retention":13.0,"retentionR":104.0,"maxdd":33.0,"drag_tail":"45%/80%","neighbors":"50%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":225.55,"chron_late":12.58,"chron_early_pw":0.5828,"chron_late_pw":0.0758,"chron_source":"derived"},"block":"S2-04d-leg1-const-notional","blockName":"רגל 1 בגודל קבוע","source":"gatefix","group":null,"metric":null},{"id":"#2/4","deployed":7075.03,"pairs":null,"returned":7098.99,"win":55.0,"roi":0.34,"net0":23.96,"net3":28.94,"equity":null,"label":"EP 0.8 · Cut 120s · Leg1 $25","gate":{"rank":3,"tier":"0%","is":21.13,"oos":2.83,"retention":-124.0,"retentionR":31.0,"maxdd":61.0,"drag_tail":"69%/96%","neighbors":"50%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":51.18,"chron_late":-27.22,"chron_early_pw":0.1323,"chron_late_pw":-0.164,"chron_source":"derived"},"gate3":{"rank":3,"tier":"3%","is":24.49,"oos":4.45,"retention":-110.0,"retentionR":42.0,"maxdd":60.0,"drag_tail":"69%/96%","neighbors":"50%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":54.79,"chron_late":-25.85,"chron_early_pw":0.1416,"chron_late_pw":-0.1557,"chron_source":"derived"},"block":"S2-04d-leg1-const-notional","blockName":"רגל 1 בגודל קבוע","source":"gatefix","group":null,"metric":null},{"id":"#1/4","deployed":6221.66,"pairs":null,"returned":6227.86,"win":54.0,"roi":0.1,"net0":6.2,"net3":10.55,"equity":null,"label":"EP 0.8 · Cut 120s · Leg1 $18","gate":{"rank":4,"tier":"0%","is":8.02,"oos":-1.82,"retention":-204.0,"retentionR":-53.0,"maxdd":47.0,"drag_tail":"70%/99%","neighbors":"100%","verdict":"FAIL(G2)","is_windows":387,"oos_windows":166,"chron_early":49.62,"chron_late":-43.42,"chron_early_pw":0.1282,"chron_late_pw":-0.2615,"chron_source":"derived"},"gate3":{"rank":4,"tier":"3%","is":11.24,"oos":-0.69,"retention":-186.0,"retentionR":-14.0,"maxdd":46.0,"drag_tail":"70%/99%","neighbors":"100%","verdict":"FAIL(G2)","is_windows":387,"oos_windows":166,"chron_early":52.18,"chron_late":-41.63,"chron_early_pw":0.1348,"chron_late_pw":-0.2508,"chron_source":"derived"},"block":"S2-04d-leg1-const-notional","blockName":"רגל 1 בגודל קבוע","source":"gatefix","group":null,"metric":null},{"id":"#1/1","deployed":7635.98,"pairs":null,"returned":7764.61,"win":52.0,"roi":1.68,"net0":128.63,"net3":134.03,"equity":null,"label":"EP 0.8 · Cut 120s · γ 0.08","gate":{"rank":1,"tier":"0%","is":94.57,"oos":34.06,"retention":28.0,"retentionR":84.0,"maxdd":35.0,"drag_tail":"46%/76%","neighbors":"n/a","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":114.84,"chron_late":13.79,"chron_early_pw":0.2967,"chron_late_pw":0.0831,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":98.39,"oos":35.64,"retention":30.0,"retentionR":84.0,"maxdd":34.0,"drag_tail":"46%/76%","neighbors":"n/a","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":118.75,"chron_late":15.28,"chron_early_pw":0.3068,"chron_late_pw":0.0921,"chron_source":"derived"},"block":"S2-04e-base35-gamma08","blockName":"גודל בינוני VMax $50","source":"gatefix","group":null,"metric":null},{"id":"#1/2","deployed":3618.96,"pairs":null,"returned":3655.92,"win":53.0,"roi":1.02,"net0":36.96,"net3":39.5,"equity":null,"label":"EP 0.8 · Cut 120s · Skew 0.25","gate":{"rank":1,"tier":"0%","is":25.52,"oos":11.43,"retention":-35.0,"retentionR":104.0,"maxdd":41.0,"drag_tail":"55%/83%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":43.49,"chron_late":-6.53,"chron_early_pw":0.1124,"chron_late_pw":-0.0393,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":27.4,"oos":12.1,"retention":-30.0,"retentionR":103.0,"maxdd":41.0,"drag_tail":"55%/83%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":45.33,"chron_late":-5.83,"chron_early_pw":0.1171,"chron_late_pw":-0.0351,"chron_source":"derived"},"block":"S2-05a-hedge-skew","blockName":"הטיית גידור","source":"gatefix","group":null,"metric":null},{"id":"#2/2","deployed":3753.61,"pairs":null,"returned":3789.47,"win":53.0,"roi":0.96,"net0":35.86,"net3":38.49,"equity":null,"label":"EP 0.8 · Cut 120s · Skew 0.5","gate":{"rank":2,"tier":"0%","is":25.69,"oos":10.17,"retention":-38.0,"retentionR":92.0,"maxdd":38.0,"drag_tail":"55%/84%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":42.84,"chron_late":-6.98,"chron_early_pw":0.1107,"chron_late_pw":-0.0421,"chron_source":"derived"},"gate3":{"rank":2,"tier":"3%","is":27.72,"oos":10.77,"retention":-33.0,"retentionR":91.0,"maxdd":37.0,"drag_tail":"55%/84%","neighbors":"100%","verdict":"FAIL(G3)","is_windows":387,"oos_windows":166,"chron_early":44.84,"chron_late":-6.35,"chron_early_pw":0.1159,"chron_late_pw":-0.0382,"chron_source":"derived"},"block":"S2-05a-hedge-skew","blockName":"הטיית גידור","source":"gatefix","group":null,"metric":null},{"id":"#1/1","deployed":3076.72,"pairs":null,"returned":3106.7,"win":53.0,"roi":0.97,"net0":29.98,"net3":32.21,"equity":null,"label":"EP 0.7 · Cut 120s · Delay 0s","gate":{"rank":1,"tier":"0%","is":21.12,"oos":8.86,"retention":209.0,"retentionR":98.0,"maxdd":65.0,"drag_tail":"49%/83%","neighbors":"n/a","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":15.81,"chron_late":14.17,"chron_early_pw":0.0408,"chron_late_pw":0.0854,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":22.56,"oos":9.65,"retention":197.0,"retentionR":100.0,"maxdd":64.0,"drag_tail":"49%/83%","neighbors":"n/a","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":17.46,"chron_late":14.75,"chron_early_pw":0.0451,"chron_late_pw":0.0889,"chron_source":"derived"},"block":"S2-05b-ep07-delay0","blockName":"EP 0.7, השהיה 0 שניות","source":"gatefix","group":null,"metric":null},{"id":"#1/2","deployed":4115.07,"pairs":null,"returned":4170.65,"win":53.0,"roi":1.35,"net0":55.58,"net3":58.47,"equity":null,"label":"EP 0.8 · Cut 120s · Tox $0.02","gate":{"rank":1,"tier":"0%","is":40.37,"oos":15.21,"retention":102.0,"retentionR":88.0,"maxdd":32.0,"drag_tail":"41%/77%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":38.66,"chron_late":16.92,"chron_early_pw":0.0999,"chron_late_pw":0.1019,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":42.31,"oos":16.16,"retention":101.0,"retentionR":89.0,"maxdd":32.0,"drag_tail":"41%/77%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":40.8,"chron_late":17.67,"chron_early_pw":0.1054,"chron_late_pw":0.1065,"chron_source":"derived"},"block":"S2-05c-nonkelly-toxic","blockName":"לא Kelly, ספרדים רעילים","source":"gatefix","group":null,"metric":null},{"id":"#2/2","deployed":3948.3,"pairs":null,"returned":3979.88,"win":51.0,"roi":0.8,"net0":31.58,"net3":34.33,"equity":null,"label":"EP 0.8 · Cut 120s · Tox $0.04","gate":{"rank":2,"tier":"0%","is":22.88,"oos":8.7,"retention":111.0,"retentionR":89.0,"maxdd":43.0,"drag_tail":"45%/85%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":21.39,"chron_late":10.19,"chron_early_pw":0.0553,"chron_late_pw":0.0614,"chron_source":"derived"},"gate3":{"rank":2,"tier":"3%","is":24.88,"oos":9.45,"retention":110.0,"retentionR":89.0,"maxdd":42.0,"drag_tail":"45%/85%","neighbors":"100%","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":23.32,"chron_late":11.01,"chron_early_pw":0.0603,"chron_late_pw":0.0663,"chron_source":"derived"},"block":"S2-05c-nonkelly-toxic","blockName":"לא Kelly, ספרדים רעילים","source":"gatefix","group":null,"metric":null},{"id":"#1/1","deployed":9810.69,"pairs":null,"returned":9852.73,"win":53.0,"roi":0.43,"net0":42.04,"net3":48.39,"equity":null,"label":"EP 0.8 · Px off","gate":{"rank":1,"tier":"0%","is":26.26,"oos":15.78,"retention":1254.0,"retentionR":140.0,"maxdd":53.0,"drag_tail":"45%/93%","neighbors":"n/a","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":6.59,"chron_late":35.45,"chron_early_pw":0.017,"chron_late_pw":0.2136,"chron_source":"derived"},"gate3":{"rank":1,"tier":"3%","is":30.74,"oos":17.65,"retention":763.0,"retentionR":134.0,"maxdd":51.0,"drag_tail":"45%/93%","neighbors":"n/a","verdict":"FAIL(G4)","is_windows":387,"oos_windows":166,"chron_early":11.33,"chron_late":37.06,"chron_early_pw":0.0293,"chron_late_pw":0.2233,"chron_source":"derived"},"block":"S2-05d-maxpair-970k","blockName":"זוג מקסימלי $0.97","source":"gatefix","group":"G2","metric":"שימור"}]};
 const M = DATA.meta, ROWS = DATA.rows;
+/* canonical IDs: block NN-mnemonic (global 44-61), config NN-letter by order in block */
+const BLOCKCANON = {"S2-01a-anchor-and-kelly-prob":[44,"anchor-kelly"],"S2-01b-kelly-ep07-toxic-plateau":[45,"kelly-toxic"],"S2-02a-kelly-ep07-cap100":[46,"kelly-cap100"],"S2-02b-kelly-scale-grid":[47,"kelly-scale"],"S2-02c-kelly-250-c35":[48,"kelly-250"],"S2-03a-nonkelly-price-cutoff-core":[49,"price-core"],"S2-03b1-nonkelly-gamma":[50,"nk-gamma"],"S2-03b2-nonkelly-varfalse":[51,"nk-varoff"],"S2-03b3-nonkelly-g25-varfalse":[52,"nk-g25-varoff"],"S2-04a-small-safe-canary":[53,"canary"],"S2-04b-large-flat-50sh":[54,"flat50"],"S2-04c-vmax100-20sh":[55,"vmax100-20"],"S2-04d-leg1-const-notional":[56,"notional-leg1"],"S2-04e-base35-gamma08":[57,"base35-g08"],"S2-05a-hedge-skew":[58,"hedge-skew"],"S2-05b-ep07-delay0":[59,"ep07-delay0"],"S2-05c-nonkelly-toxic":[60,"nk-toxic"],"S2-05d-maxpair-970k":[61,"maxpair970"]};
+const bnum = slug => { const m = BLOCKCANON[slug]; return m ? String(m[0]).padStart(2,"0") : null; };
+const bcodeOf = slug => { const m = BLOCKCANON[slug]; return m ? String(m[0]).padStart(2,"0") + "-" + m[1] : slug; };
+const bcode = r => bcodeOf(r.block);
+const ccode = r => { const m = /^#(\d+)\//.exec(r.id || ""); const n = bnum(r.block); return m && n ? n + "-" + String.fromCharCode(96 + (+m[1])) : r.id; };
 const money = v => v==null ? "—" : "<bdi dir=\"ltr\">" + (v<0?"−$":"+$") + Math.abs(v).toFixed(2) + "</bdi>";
 const plain = v => v==null ? "—" : "$" + v.toFixed(2);
-const pp = v => v==null ? "—" : v.toFixed(0) + "%";
+const pp = v => v==null ? "—" : "<bdi dir=\"ltr\">" + v.toFixed(0) + "%</bdi>";
 const cls = v => v==null ? "" : v>0 ? "g" : v<0 ? "r" : "";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmtTime = s => (s||"").replace("T"," ").replace("Z"," UTC");
@@ -541,83 +567,6 @@ const recRows = [
 ];
 document.querySelector("#recTbl tbody").innerHTML = recRows.map(([k,v]) =>
   `<tr><td>${esc(k)}</td><td class="src">${esc(v==null?"—":v)}</td></tr>`).join("");
-
-const blocks = [...new Set(ROWS.map(r=>r.block))];
-const vk = Object.keys(M.verdicts).sort((a,b)=>M.verdicts[b]-M.verdicts[a]);
-
-// filters
-const bf = document.getElementById("blockFilter"), vf = document.getElementById("verdictFilter"), gf = document.getElementById("groupFilter");
-blocks.forEach(b => bf.insertAdjacentHTML("beforeend", `<option value="${b}">${b.replace(/^S2-/,"")} — ${esc(ROWS.find(r=>r.block===b).blockName)}</option>`));
-vk.forEach(v => vf.insertAdjacentHTML("beforeend", `<option value="${v}">${v}</option>`));
-
-let sortK="net0", sortDir=-1;
-const tbl = document.querySelector("#cfg tbody");
-const pw = v => v==null ? "—" : "$"+Number(v).toFixed(2);
-function chronDetail(g){
-  if(!g || g.chron_early_pw==null || g.chron_late_pw==null) return '<span class="chron-detail"><bdi dir="ltr">—</bdi> / <bdi dir="ltr">—</bdi></span>';
-  return '<span class="chron-detail"><bdi dir="ltr">'+pw(g.chron_early_pw)+'</bdi> / <bdi dir="ltr">'+pw(g.chron_late_pw)+'</bdi></span>';
-}
-function retClass(v){ return v==null ? "c-na" : v>=100 ? "c-good" : v>=50 ? "c-ok" : "c-bad"; }
-function dragClass(v){ return v==null ? "c-na" : v<=30 ? "c-good" : v<=50 ? "c-ok" : "c-bad"; }
-function tailClass(v){ return v==null ? "c-na" : v<=50 ? "c-good" : v<=80 ? "c-ok" : "c-bad"; }
-function nbrClass(s){ const v=parseFloat(s); return Number.isFinite(v) ? (v>=60 ? "c-good" : v>=50 ? "c-ok" : "c-bad") : "c-na"; }
-function dragTailHTML(s){
-  if(!s || s==="—") return "—";
-  const parts=String(s).replace(/%/g,"").split("/").map(x=>parseFloat(x));
-  if(parts.length!==2 || parts.some(isNaN)) return esc(s);
-  return '<bdi dir="ltr"><span class="'+dragClass(parts[0])+'">'+parts[0]+'%</span><span class="dt-sep"> / </span><span class="'+tailClass(parts[1])+'">'+parts[1]+'%</span></bdi>';
-}
-function grpPill(r){
-  if(!r.group) return "";
-  const t = r.group + (r.metric ? " · " + r.metric : "");
-  return `<span class="pill ${r.group==="G1"?"g1":"g2"}" title="קבוצת קידום">${esc(t)}</span>`;
-}
-function rowHTML(r){
-  const g = r.gate || {}, v = g.verdict || "n/a";
-  const pass = v==="APPROVED";
-  const ddW = g.maxdd==null?0:Math.min(g.maxdd,100);
-  return `<tr>
-    <td><span class="src">${r.block.replace(/^S2-/,"")}</span>${grpPill(r)}<div class="blockname">${esc(r.blockName)}</div></td>
-    <td class="num" style="text-align:start">${r.id}</td>
-
-    <td class="num ${cls(r.net0)}">${money(r.net0)}</td>
-    <td class="num ${cls(r.net3)}">${money(r.net3)}</td>
-    <td class="num">${r.roi==null?"—":r.roi.toFixed(2)+"%"}</td>
-    <td class="num">${pp(r.win)}</td>
-    <td class="num ${cls(g.is)}">${money(g.is)}</td>
-    <td class="num ${cls(g.oos)}">${money(g.oos)}</td>
-    <td class="num"><span class="${retClass(g.retention)}">${pp(g.retention)}</span>${chronDetail(g)}</td>
-    <td class="num ${retClass(g.retentionR)}">${pp(g.retentionR)}</td>
-    <td class="num">${pp(g.maxdd)}<span class="mini"><span style="width:${ddW}%;background:${g.maxdd>25?'#ef6a6a':'#56d364'}"></span></span></td>
-    <td class="num dt-cell">${dragTailHTML(g.drag_tail)}</td>
-    <td class="num ${nbrClass(g.neighbors)}">${g.neighbors||"—"}</td>
-    <td><span class="pill ${pass?'pass':v==='n/a'?'n':'fail'}">${v}</span></td></tr>`;
-}
-function render(){
-  const b = bf.value, v = vf.value, gr = gf.value, q = document.getElementById("search").value.trim().toLowerCase();
-  const rows = ROWS.filter(r => (!b || r.block===b) && (!gr || r.group===gr) && okV(r) &&
-    (!v || ((r.gate||{}).verdict||"n/a").includes(v)) &&
-    (!q || (r.id+" "+r.block+" "+r.blockName+" "+(r.group||"")+" "+(r.metric||"")+" "+(r.label||"")).toLowerCase().includes(q)));
-  const val = r => {
-    const g = r.gate || {};
-    let v = r[sortK]; if (v == null) v = g[sortK];
-    if (sortK === "neighbors") { const n = v == null ? NaN : parseFloat(String(v)); return Number.isFinite(n) ? n : null; }
-    return v;
-  };
-  rows.sort((a,b2)=>{ const x=val(a), y=val(b2);
-    if(x==null) return 1; if(y==null) return -1;
-    return (typeof x==="string" ? String(x).localeCompare(y) : x-y)*sortDir; });
-  tbl.innerHTML = rows.map(rowHTML).join("");
-  document.querySelectorAll("#cfg thead tr:last-child th").forEach(th =>
-    th.setAttribute("aria-sort", th.dataset.k===sortK ? (sortDir===1?"ascending":"descending") : "none"));
-  document.getElementById("count").textContent = rows.length + " מתוך " + ROWS.length + " הגדרות";
-}
-bf.onchange = vf.onchange = gf.onchange = render;
-document.getElementById("search").oninput = render;
-document.querySelectorAll("#cfg thead tr:last-child th").forEach(th => { const b=th.querySelector("button"); if(b) b.onclick = () => {
-  const k = th.dataset.k; sortDir = (k===sortK) ? -sortDir : 1; sortK = k; render();
-}; });
-render();
 
 /* ---------- candidate parameter matrix ---------- */
 const CAND_DEFAULTS = {
@@ -660,10 +609,10 @@ function parseCandLabel(label){
 function candRows(){
   return ROWS.map(r => {
     const p = parseCandLabel(r.label);
-    const key = r.block.split("-").slice(0, 2).join("-");
-    Object.assign(p, CAND_BLOCK_OVR[key] || {});
+    const okey = r.block.split("-").slice(0, 2).join("-");
+    Object.assign(p, CAND_BLOCK_OVR[okey] || {});
     const grp = r.group ? (r.group + (r.metric ? " · " + r.metric : "")) : "—";
-    return {g:[key, r.id, grp], p:p, q:(r.label || "")};
+    return {g:[bcode(r), ccode(r), grp], p:p, q:(bcode(r) + " " + ccode(r) + " " + (r.label || ""))};
   });
 }
 const CAND_STICKY = ["סבב/בלוק", "הגדרה", "מסלול/קבוצה"];
@@ -674,23 +623,22 @@ const CAND_STICKY = ["סבב/בלוק", "הגדרה", "מסלול/קבוצה"];
   const qEl = document.getElementById("cmQ"), bEl = document.getElementById("cmBlock");
   const chEl = document.getElementById("cmChanged"), naEl = document.getElementById("cmHideNA");
   const cntEl = document.getElementById("cmCount");
-  const esc2 = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const rows = candRows();
   const blocks = [...new Set(rows.map(r => r.g[0]))];
   bEl.innerHTML = '<option value="">כל הבלוקים</option>' +
-    blocks.map(b => `<option value="${esc2(b)}">${esc2(b)}</option>`).join("");
+    blocks.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
   const eff = (p, k) => { const v = p[k]; return (v == null || v === "") ? CAND_DEFAULTS[k] : v; };
   const isOn = v => { const s = String(v).toLowerCase(); return s === "true" || s === "on" || s === "yes"; };
   const isOff = v => { const s = String(v).toLowerCase(); return s === "false" || s === "off"; };
   function cellHTML(k, p){
     const v = eff(p, k);
-    if(v == null || v === "") return `<td class="cell-na" data-k="${esc2(k)}"></td>`;
+    if(v == null || v === "") return `<td class="cell-na" data-k="${esc(k)}"></td>`;
     const s = String(v);
-    if(isOn(s)) return `<td data-k="${esc2(k)}"><span class="v val-on">on</span></td>`;
-    if(isOff(s)) return `<td data-k="${esc2(k)}"><span class="v val-off">off</span></td>`;
+    if(isOn(s)) return `<td data-k="${esc(k)}"><span class="v val-on">on</span></td>`;
+    if(isOff(s)) return `<td data-k="${esc(k)}"><span class="v val-off">off</span></td>`;
     const d = CAND_DEFAULTS[k];
     const mod = d == null || String(d) !== s;
-    return `<td data-k="${esc2(k)}"><span class="v${mod ? " val-mod" : ""}">${esc2(s)}</span></td>`;
+    return `<td data-k="${esc(k)}"><span class="v${mod ? " val-mod" : ""}">${esc(s)}</span></td>`;
   }
   function render(){
     const q = (qEl.value || "").trim().toLowerCase(), b = bEl.value;
@@ -707,13 +655,13 @@ const CAND_STICKY = ["סבב/בלוק", "הגדרה", "מסלול/קבוצה"];
     if(chEl.checked) cols = cols.filter(changed);
     if(naEl.checked) cols = cols.filter(defined);
     const head = `<thead><tr>${CAND_STICKY.map((h, i) =>
-      `<th class="col-stick-${i + 1}">${esc2(h)}</th>`).join("")}${cols.map(k =>
-      `<th data-k="${esc2(k)}" class="${CAND_RUN.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc2(k)}</th>`).join("")}</tr></thead>`;
+      `<th class="col-stick-${i + 1}">${esc(h)}</th>`).join("")}${cols.map(k =>
+      `<th data-k="${esc(k)}" class="${CAND_RUN.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc(k)}</th>`).join("")}</tr></thead>`;
     const defRow = `<tr class="defaults-row">${CAND_STICKY.map((_, i) =>
       `<td class="col-stick-${i + 1}">${i === 0 ? "DEFAULTS" : i === 1 ? "DEFAULTS.json" : "—"}</td>`).join("")}${cols.map(k =>
       cellHTML(k, {})).join("")}</tr>`;
     const body = shown.map(r => `<tr>${r.g.map((v, i) =>
-      `<td class="col-stick-${i + 1}">${esc2(v)}</td>`).join("")}${cols.map(k =>
+      `<td class="col-stick-${i + 1}">${esc(v)}</td>`).join("")}${cols.map(k =>
       cellHTML(k, r.p)).join("")}</tr>`).join("");
     tbl.innerHTML = head + `<tbody>${defRow}${body}</tbody>`;
     cntEl.textContent = `${shown.length} מתוך ${rows.length} שורות · ${cols.length} עמודות פרמטר`;
@@ -721,10 +669,93 @@ const CAND_STICKY = ["סבב/בלוק", "הגדרה", "מסלול/קבוצה"];
   qEl.oninput = render; bEl.onchange = render; chEl.onchange = render; naEl.onchange = render;
   render();
 })();
+function vdOf(r){ return ((r.gate||{}).verdict) || "n/a"; }
+const blocks = [...new Set(ROWS.map(r=>r.block))];
+const vk = Object.keys(M.verdicts).sort((a,b)=>M.verdicts[b]-M.verdicts[a]);
+
+// filters
+const bf = document.getElementById("blockFilter"), vf = document.getElementById("verdictFilter"), gf = document.getElementById("groupFilter");
+blocks.forEach(b => bf.insertAdjacentHTML("beforeend", `<option value="${esc(b)}">${esc(bcodeOf(b))}</option>`));
+vk.forEach(v => vf.insertAdjacentHTML("beforeend", `<option value="${esc(v)}">${esc(v)}</option>`));
+
+let sortK="net0", sortDir=-1;
+const tbl = document.querySelector("#cfg tbody");
+const pw = v => v==null ? "—" : "$"+Number(v).toFixed(2);
+function chronDetail(g){
+  if(!g || g.chron_early_pw==null || g.chron_late_pw==null) return '<span class="chron-detail"><bdi dir="ltr">—</bdi> / <bdi dir="ltr">—</bdi></span>';
+  return '<span class="chron-detail"><bdi dir="ltr">'+pw(g.chron_early_pw)+'</bdi> / <bdi dir="ltr">'+pw(g.chron_late_pw)+'</bdi></span>';
+}
+function retClass(v){ return v==null ? "c-na" : v>=100 ? "c-good" : v>=50 ? "c-ok" : "c-bad"; }
+function dragClass(v){ return v==null ? "c-na" : v<=30 ? "c-good" : v<=50 ? "c-ok" : "c-bad"; }
+function tailClass(v){ return v==null ? "c-na" : v<=50 ? "c-good" : v<=80 ? "c-ok" : "c-bad"; }
+function nbrClass(s){ const v=parseFloat(s); return Number.isFinite(v) ? (v>=60 ? "c-good" : v>=50 ? "c-ok" : "c-bad") : "c-na"; }
+function ddClass(v){ return v==null ? "c-na" : v>25 ? "c-bad" : "c-good"; }
+function dragTailHTML(s){
+  if(!s || s==="—") return "—";
+  const parts=String(s).replace(/%/g,"").split("/").map(x=>parseFloat(x));
+  if(parts.length!==2 || parts.some(isNaN)) return esc(s);
+  return '<bdi dir="ltr"><span class="'+dragClass(parts[0])+'">'+parts[0]+'%</span><span class="dt-sep"> / </span><span class="'+tailClass(parts[1])+'">'+parts[1]+'%</span></bdi>';
+}
+function rowHTML(r){
+  const g = r.gate || {}, v = vdOf(r);
+  const pass = v==="APPROVED";
+  const ddW = g.maxdd==null?0:Math.min(g.maxdd,100);
+  const p = parseCandLabel(r.label || "");
+  Object.assign(p, CAND_BLOCK_OVR[r.block.split("-").slice(0, 2).join("-")] || {});
+  const mod = Object.keys(p).filter(k => String(p[k]) !== String(CAND_DEFAULTS[k]));
+  const chips = mod.length ? mod.map(k => '<span class="val-mod" title="' + esc(k) + '">' + esc(k) + ' ' + esc(p[k]) + '</span>').join(" ") : '<span class="val-default">—</span>';
+  const why = r.group === "G2" ? "מוביל מדד: " + esc(r.metric || "")
+    : r.group === "G1" ? "עברה G1–G4 ו־G6 בשני שערי החזר"
+    : (v === "NEEDS-OOS" ? "ממתינה ל־OOS" : "לא קודמה: " + esc(v));
+  const ddBar = g.maxdd == null ? "" : '<span class="mini"><span style="width:' + ddW + '%;background:' + (g.maxdd > 25 ? '#ef6a6a' : '#56d364') + '"></span></span>';
+  return `<tr tabindex="0" data-row="${ROWS.indexOf(r)}">
+    <td><span class="src">${esc(bcode(r))}</span></td>
+    <td class="num" style="text-align:start"><bdi dir="ltr">${esc(ccode(r))}</bdi></td>
+    <td class="num ${cls(r.net0)}">${money(r.net0)}</td>
+    <td class="num ${cls(r.net3)}">${money(r.net3)}</td>
+    <td class="num">${r.roi==null?"—":r.roi.toFixed(2)+"%"}</td>
+    <td class="num">${pp(r.win)}</td>
+    <td class="num"><span class="${retClass(g.retention)}">${pp(g.retention)}</span>${chronDetail(g)}</td>
+    <td class="num ${retClass(g.retentionR)}">${pp(g.retentionR)}</td>
+    <td class="num"><span class="${ddClass(g.maxdd)}">${pp(g.maxdd)}</span>${ddBar}</td>
+    <td class="num dt-cell">${dragTailHTML(g.drag_tail)}</td>
+    <td class="num ${nbrClass(g.neighbors)}">${esc(g.neighbors||"—")}</td>
+    <td class="num">${r.deployed==null?"—":money(r.deployed)}</td>
+    <td class="num">${r.returned==null?"—":money(r.returned)}</td>
+    <td class="num">${r.equity==null?"—":money(r.equity)}</td>
+    <td>${chips}</td>
+    <td><span class="pill ${pass?'pass':v==='n/a'?'n':'fail'}">${esc(v)}</span></td>
+    <td class="why">${why}</td></tr>`;
+}
+function render(){
+  const b = bf.value, v = vf.value, gr = gf.value, q = document.getElementById("search").value.trim().toLowerCase();
+  const rows = ROWS.filter(r => (!b || r.block===b) && (!gr || r.group===gr) && okV(r) &&
+    (!v || ((r.gate||{}).verdict||"n/a").includes(v)) &&
+    (!q || (ccode(r)+" "+bcode(r)+" "+r.block+" "+r.id+" "+r.blockName+" "+(r.group||"")+" "+(r.metric||"")+" "+(r.label||"")).toLowerCase().includes(q)));
+  const val = r => {
+    const g = r.gate || {};
+    let v = r[sortK]; if (v == null) v = g[sortK];
+    if (sortK === "neighbors") { const n = v == null ? NaN : parseFloat(String(v)); return Number.isFinite(n) ? n : null; }
+    return v;
+  };
+  rows.sort((a,b2)=>{ const x=val(a), y=val(b2);
+    if(x==null) return 1; if(y==null) return -1;
+    return (typeof x==="string" ? String(x).localeCompare(y) : x-y)*sortDir; });
+  tbl.innerHTML = rows.map(rowHTML).join("");
+  document.querySelectorAll("#cfg thead tr:last-child th").forEach(th =>
+    th.setAttribute("aria-sort", th.dataset.k===sortK ? (sortDir===1?"ascending":"descending") : "none"));
+  document.getElementById("count").textContent = rows.length + " מתוך " + ROWS.length + " הגדרות";
+}
+bf.onchange = vf.onchange = gf.onchange = render;
+document.getElementById("search").oninput = render;
+document.querySelectorAll("#cfg thead tr:last-child th").forEach(th => { const b=th.querySelector("button"); if(b) b.onclick = () => {
+  const k = th.dataset.k; sortDir = (k===sortK) ? -sortDir : 1; sortK = k; render();
+}; });
+var resV = "";
+render();
+
 
 /* cross-stage additions: verdict strip, named roster, result filters, charts */
-var resV = "";
-function vdOf(r){ return ((r.gate||{}).verdict) || "n/a"; }
 function okV(r){
   if(!resV) return true;
   var v = vdOf(r);
@@ -747,18 +778,21 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
   var g2 = ROWS.filter(function(r){ return r.group === "G2"; }).length;
   var f = {};
   ROWS.forEach(function(r){ var v = vdOf(r); if(v.indexOf("FAIL(") === 0){ var k = v.slice(5, -1); f[k] = (f[k]||0)+1; } });
+  var failsTxt = Object.keys(f).sort().map(function(k){ return k + " " + f[k]; }).join(" · ") || "אין";
+  var failAll = Object.keys(f).reduce(function(a,k){ return a + f[k]; }, 0);
+  var g2fail = ROWS.filter(function(r){ return r.group === "G2" && vdOf(r).indexOf("FAIL(") === 0; }).length;
+  var needsOos = ROWS.filter(function(r){ return vdOf(r) === "NEEDS-OOS"; }).length;
   var top = ROWS.filter(function(r){ return r.net0 != null; }).sort(function(a,b){ return b.net0 - a.net0; })[0];
   var cards = [
-    { c:"ok", k:"קבוצה 1 — שערי Tier A", v:g1 + " מתוך " + M.configs, s:"אושרו ב־0% וב־3% החזר. קידום ישיר." },
-    { c:"info", k:"קבוצה 2 — מובילי מדד", v:String(g2), s:"Net 0%, Net 3%, ROI, שימור, שימור R, שער הזנב. סט נפרד." },
-    { c:"fail", k:"נפסלו בשער", v:String(ROWS.filter(function(r){ return vdOf(r).indexOf("FAIL(") === 0; }).length), s:"G3 " + (f.G3||0) + " · G4 " + (f.G4||0) + " · G1 " + (f.G1||0) + " · G2 " + (f.G2||0) + " · G6 " + (f.G6||0) },
-    { c:"warn", k:"מוביל הרווח",    v:top ? money(top.net0) : "—", s:top ? top.block.replace(/^S2-/,"") + " " + top.id + " · Net 0%" : "אין שורה עם Net" }
+    { c:"ok", k:"שערי Tier A", v:g1 + " מתוך " + M.configs, s:"אושרו ב־0% וב־3% החזר. קידום ישיר." },
+    { c:"info", k:"מובילי מדד", v:String(g2), s:"Net 0%, Net 3%, ROI, שימור, שימור R, שער הזנב. סט נפרד." },
+    { c:"fail", k:"לא קודמו", v:String(M.configs - g1 - g2), s:(failAll - g2fail) + " FAIL שלא נבחרו · " + needsOos + " NEEDS-OOS · פירוט כל ה־FAIL: " + failsTxt },
+    { c:"info", k:"מוביל הרווח", v: top ? money(top.net0) : "—", s: top ? "<bdi dir=\"ltr\">" + esc(bcode(top)) + " " + esc(ccode(top)) + "</bdi>" + " · Net 0%" : "אין שורה עם Net" }
   ];
-  el.innerHTML = cards.map(function(o){
+    el.innerHTML = cards.map(function(o){
     return '<div class="vcard ' + o.c + '"><div class="vk"><span>' + o.k + '</span></div><div class="vv">' + o.v + '</div><div class="vs">' + o.s + '</div></div>';
   }).join("");
 })();
-
 
 (function filters(){
   var box = document.getElementById("resFilters2");
@@ -842,7 +876,7 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
     top.forEach(function(r, i){
       var y = padT + i * rowH;
       svg += '<g class="brow2" data-i="' + i + '">';
-      svg += '<text x="' + (padL - 8) + '" y="' + (y + 13) + '" text-anchor="end" font-size="10" fill="var(--ink)" font-family="var(--mono)">' + esc(r.block.split("-").slice(0,2).join("-") + " " + r.id) + '</text>';
+      svg += '<text x="' + (padL - 8) + '" y="' + (y + 13) + '" text-anchor="end" font-size="10" fill="var(--ink)" font-family="var(--mono)">' + esc(ccode(r)) + '</text>';
       svg += bar(r.net3 || 0, "var(--blue)", "0.3", y + 3, 12);
       svg += bar(r.net0, vcol(r), "0.92", y + 3, 12);
       svg += '<text x="' + (W - 4) + '" y="' + (y + 13) + '" text-anchor="end" font-size="9" fill="var(--dim)" font-family="var(--mono)">' + r.net0.toFixed(0) + '</text></g>';
@@ -851,7 +885,7 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
     box.innerHTML = svg;
     box.querySelectorAll(".brow2").forEach(function(g){
       var r = top[+g.getAttribute("data-i")];
-      bindTip(g, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>Net 3%: " + (r.net3||0).toFixed(2) + "<br>" + stTxt(r));
+      bindTip(g, "<b>" + esc(bcode(r)) + " · " + esc(ccode(r)) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>Net 3%: " + (r.net3||0).toFixed(2) + "<br>" + esc(stTxt(r)));
     });
   })();
 
@@ -894,7 +928,7 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
     box.innerHTML = svg;
     box.querySelectorAll(".sp2").forEach(function(c){
       var r = ROWS[+c.getAttribute("data-i")], g = r.gate || {};
-      bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>MaxDD: " + g.maxdd + "%<br>שימור: " + (g.retention==null?"—":g.retention + "%") + "<br>" + stTxt(r));
+      bindTip(c, "<b>" + esc(bcode(r)) + " · " + esc(ccode(r)) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>MaxDD: " + g.maxdd + "%<br>שימור: " + (g.retention==null?"—":g.retention + "%") + "<br>" + esc(stTxt(r)));
     });
   })();
 
@@ -929,68 +963,125 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
     box.innerHTML = svg;
     box.querySelectorAll(".st2").forEach(function(c){
       var r = ROWS[+c.getAttribute("data-i")], g = r.gate || {};
-      bindTip(c, "<b>" + esc(r.block) + " " + esc(r.id) + "</b><br>IS: " + g.is.toFixed(2) + "<br>OOS: " + g.oos.toFixed(2) + "<br>" + stTxt(r));
+      bindTip(c, "<b>" + esc(bcode(r)) + " · " + esc(ccode(r)) + "</b><br>IS: " + g.is.toFixed(2) + "<br>OOS: " + g.oos.toFixed(2) + "<br>" + esc(stTxt(r)));
     });
   })();
 })();
-/* ---------- promoted table: one row per configuration that moved to Stage 3 ---------- */
-(function roster2(){
-  const body = document.querySelector("#rosterTbl2 tbody");
-  if(!body) return;
-  const list = ROWS.filter(r => r.group).slice().sort((a, b) =>
-    a.group !== b.group ? (a.group < b.group ? -1 : 1) : (b.net0 || 0) - (a.net0 || 0));
-  const params = r => {
-    const p = parseCandLabel(r.label || "");
-    Object.assign(p, CAND_BLOCK_OVR[r.block.split("-").slice(0, 2).join("-")] || {});
-    return p;
-  };
-  const isDefaultRow = r => {
-    if(CAND_BLOCK_OVR[r.block.split("-").slice(0, 2).join("-")]) return false;
-    const p = params(r);
-    return Object.keys(p).every(k => String(p[k]) === String(CAND_DEFAULTS[k]));
-  };
-  const chips = r => {
-    const p = params(r);
-    const mod = Object.keys(p).filter(k => String(p[k]) !== String(CAND_DEFAULTS[k]));
-    if(!mod.length) return '<span class="val-default">—</span>';
-    return mod.map(k => '<span class="val-mod" title="' + esc(k) + '">' + esc(k) + ' ' + esc(p[k]) + '</span>').join(" ");
-  };
-  const why = r => r.group === "G2"
-    ? "מוביל מדד: " + esc(r.metric || "")
-    : "עבר G1–G4 ו־G6 בשני שערי החזר";
-  const cells = (g, net0, net3, roi, win) =>
-    '<td class="num ' + cls(net0) + '">' + money(net0) + '</td>' +
-    '<td class="num ' + cls(net3) + '">' + money(net3) + '</td>' +
-    '<td class="num">' + (roi == null ? "—" : roi.toFixed(2) + "%") + '</td>' +
-    '<td class="num">' + pp(win) + '</td>' +
-    '<td class="num"><span class="' + (g.maxdd > 25 ? "c-bad" : "c-good") + '">' + pp(g.maxdd) + '</span></td>' +
-    '<td class="num"><span class="' + retClass(g.retention) + '">' + pp(g.retention) + '</span></td>' +
-    '<td class="num ' + nbrClass(g.neighbors) + '">' + (g.neighbors || "—") + '</td>' +
-    '<td class="num dt-cell">' + dragTailHTML(g.drag_tail) + '</td>';
-  const dflt = ROWS.find(isDefaultRow);
-  let dh = "";
-  if(dflt && dflt.gate){
-    dh = '<tr class="defaults-row">' +
-      '<td><span class="pill n">DEFAULTS</span></td>' +
-      '<td><span class="src">' + esc(dflt.block.split("-").slice(0,2).join("-")) + ' ' + esc(dflt.id) + '</span><div class="blockname">שורת הבסיס</div></td>' +
-      '<td><span class="val-default">ללא שינוי פרמטרים</span></td>' +
-      cells(dflt.gate, dflt.net0, dflt.net3, dflt.roi, dflt.win) +
-      '<td><span class="pill ' + (dflt.gate.verdict === "APPROVED" ? "pass" : "fail") + '">' + esc(dflt.gate.verdict || "n/a") + '</span></td>' +
-      '<td class="why">שורת הבסיס של השלב. כל שורה מושווית אליה.</td></tr>';
-  }
-  body.innerHTML = dh + list.map(r => {
-    const g = r.gate || {}, v = vdOf(r);
-    return '<tr>' +
-      '<td><span class="pill ' + (r.group === "G1" ? "g1" : "g2") + '">' + r.group + '</span></td>' +
-      '<td><span class="src">' + esc(r.block.split("-").slice(0,2).join("-")) + ' ' + esc(r.id) + '</span><div class="blockname">' + esc(r.blockName) + '</div></td>' +
-      '<td>' + chips(r) + '</td>' +
-      cells(g, r.net0, r.net3, r.roi, r.win) +
-      '<td><span class="pill ' + (v === "APPROVED" ? "pass" : "fail") + '">' + esc(v) + '</span></td>' +
-      '<td class="why">' + why(r) + '</td></tr>';
-  }).join("");
-  document.getElementById("promCount2").textContent = String(list.length);
-  document.getElementById("promTotal2").textContent = String(M.configs);
+/* ---- row detail modal (shared pattern, Stage 1) ---- */
+(function rowModal(){
+  const modal = document.getElementById("modal"), sheet = document.getElementById("sheet");
+  if(!modal || !sheet) return;
+  let opener = null;
+  const kv = items => '<div class="kv">' + items.map(([k,v]) => '<div><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div></div>').join("") + '</div>';
+  const grid = p => '<div class="paramgrid">' + Object.entries(p).sort((a,b) => a[0].localeCompare(b[0])).map(([k,v]) => '<span><b>' + esc(k) + '</b> ' + esc(v) + '</span>').join("") + '</div>';
+  function show(op){ if(!modal.classList.contains("on")){ opener = op || document.activeElement; const mw = document.getElementById("main"); if(mw) mw.inert = true; } modal.classList.add("on"); const c = sheet.querySelector(".close"); if(c){ c.onclick = closeModal; c.focus(); } }
+  function closeModal(){ modal.classList.remove("on"); const mw = document.getElementById("main"); if(mw) mw.inert = false; const t = opener; opener = null; if(t && t.isConnected && typeof t.focus === "function") t.focus(); }
+  modal.addEventListener("click", e => { if(e.target === modal) closeModal(); });
+  document.addEventListener("keydown", e => { if(e.key === "Escape" && modal.classList.contains("on")) closeModal(); });
+  document.addEventListener("click", e => { const tr = e.target.closest("tr[data-row]"); if(tr) openRow(ROWS[+tr.dataset.row], tr); });
+  document.addEventListener("keydown", e => { if(e.key !== "Enter" && e.key !== " ") return; const tr = e.target.closest && e.target.closest("tr[data-row]"); if(tr){ e.preventDefault(); openRow(ROWS[+tr.dataset.row], tr); } });
+  window.__rowModalShow = show; window.__rowModalKv = kv; window.__rowModalGrid = grid;
 })();
+
+function openRow(r, op){
+  if(!r) return;
+  const g = r.gate || {}, v = vdOf(r);
+  const p = parseCandLabel(r.label || "");
+  Object.assign(p, CAND_BLOCK_OVR[r.block.split("-").slice(0,2).join("-")] || {});
+  const items = [
+    ["Block", "<bdi dir=\"ltr\">" + esc(bcode(r)) + "</bdi>"], ["Config", "<bdi dir=\"ltr\">" + esc(ccode(r)) + "</bdi>"], ["Group", esc(r.group ? (r.group + (r.metric ? " · " + r.metric : "")) : "—")],
+    ["Verdict", esc(v)],
+    ["Net 0%", money(r.net0)], ["Net 3%", money(r.net3)],
+    ["ROI", r.roi == null ? "—" : r.roi.toFixed(2) + "%"], ["Win", pp(r.win)],
+    ["In sample", money(g.is)], ["Out sample", money(g.oos)],
+    ["Retention G3", '<span class="' + retClass(g.retention) + '">' + pp(g.retention) + '</span>'],
+    ["Retention R", '<span class="' + retClass(g.retentionR) + '">' + pp(g.retentionR) + '</span>'],
+    ["Chron early / late per window", esc(pw(g.chron_early_pw)) + " / " + esc(pw(g.chron_late_pw))],
+    ["MaxDD", '<span class="' + ddClass(g.maxdd) + '">' + pp(g.maxdd) + "</span>"],
+    ["Drag / Tail", dragTailHTML(g.drag_tail)],
+    ["Nbr", '<span class="' + nbrClass(g.neighbors) + '">' + esc(g.neighbors || "—") + "</span>"],
+    ["Deployed", plain(r.deployed)], ["Equity end", plain(r.equity)],
+  ];
+  sheet.innerHTML = '<button type="button" class="close">✕ סגירה</button>' +
+    '<h3 id="modalTitle"><span class="mono">' + esc(ccode(r)) + '</span> · <span class="mono">' + esc(bcode(r)) + '</span></h3>' +
+    '<div class="small">' + esc(r.blockName || "") + (r.group ? " · " + esc(r.group) + (r.metric ? " · " + esc(r.metric) : "") : "") + '</div>' +
+    window.__rowModalKv(items) + window.__rowModalGrid(p) +
+    '<p class="small" style="margin-top:10px">כל פרמטר שנרשם לשורה הזו ב־<code>summary.txt</code>.</p>';
+  window.__rowModalShow(op);
+}
+
+/* ---------- gates matrix (section 03, table 2) ---------- */
+(function gatesMatrix(){
+  var headEl = document.getElementById("gatesHead");
+  var bodyEl = document.getElementById("gatesBody");
+  if(!headEl || !bodyEl) return;
+  function parseDragTail(s){
+    if(!s) return [null, null];
+    var p = String(s).replace(/%/g, "").split("/").map(function(x){ return parseFloat(x); });
+    return [isNaN(p[0]) ? null : p[0], isNaN(p[1]) ? null : p[1]];
+  }
+  function nbrNum(r){ var n = parseFloat(((r.gate || {}).neighbors)); return isNaN(n) ? null : n; }
+  function gatePass(r, id){
+    var g = r.gate || {};
+    if(id === "G1") return g.is == null ? null : g.is > 0;
+    if(id === "G2") return g.oos == null ? null : g.oos > 0;
+    if(id === "G3") return g.retention == null ? null : g.retention >= 50;
+    if(id === "G4"){ if(g.is == null || g.is <= 0) return null; return g.maxdd == null ? null : g.maxdd <= 25; }
+    if(id === "G5"){ var dt = parseDragTail(g.drag_tail); if(dt[0] == null || dt[1] == null) return null; return dt[0] <= 30 && dt[1] <= 50; }
+    if(id === "G6") return nbrNum(r) == null ? null : nbrNum(r) >= 60;
+    return null;
+  }
+  /* Verdict and heading counts are derived from the gate values (null never passes);
+     the payload verdict string stays as the displayed text. */
+  function approvedOf(r){ return ["G1","G2","G3","G4","G6"].every(function(id){ return gatePass(r, id) === true; }); }
+  function gateVal(r, id){
+    var g = r.gate || {};
+    switch(id){
+      case "G1": return g.is == null ? "—" : money(g.is);
+      case "G2": return g.oos == null ? "—" : money(g.oos);
+      case "G3": return pp(g.retention);
+      case "G4": return pp(g.maxdd);
+      case "G5": return dragTailHTML(g.drag_tail);
+      case "G6": return g.neighbors || "—";
+    }
+    return "—";
+  }
+  var gates = [
+    {id:"G1", sub:"IS Net > $0 · חציון פיצולי 70/30"},
+    {id:"G2", sub:"OOS Net > $0 · אותו חציון"},
+    {id:"G3", sub:"שימור ≥ 50% · זנב לפי סדר זמן"},
+    {id:"G4", sub:"MaxDD ≤ 25% · נקרא רק כש־G1 עובר"},
+    {id:"G5", sub:"Drag ≤ 30% ו־Tail ≤ 50% · דיווח בלבד, אינו חוסם"},
+    {id:"G6", sub:"Nbr ≥ 60% · שכנים בצעד ציר אחד"}
+  ];
+  var cols = ROWS;
+  headEl.innerHTML = "<tr><th>שער \\ הגדרה</th>" + cols.map(function(r){
+    return "<th>" + esc(ccode(r)) + "</th>";
+  }).join("") + "</tr>";
+  var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">G1+G2+G3+G4+G6 · G5 מדווח</span></td>' + cols.map(function(r){
+    var v = vdOf(r);
+    var ok = approvedOf(r);
+    var wait = !ok && ["G1","G2","G3","G4","G6"].every(function(id){ return gatePass(r, id) !== false; });
+    var cls = ok ? "g-pass" : wait ? "g-na" : "g-fail";
+    var txt = ok ? "עובר" : wait ? "ממתין" : "נכשל";
+    return '<td class="' + cls + '">' + esc(v) + '<span class="g-note">' + txt + '</span></td>';
+  }).join("") + "</tr>";
+  bodyEl.innerHTML = verdictRow + gates.map(function(gt){
+    return '<tr><td class="gate-name">' + gt.id + '<span class="g-sub">' + gt.sub + '</span></td>' + cols.map(function(r){
+      var st = gatePass(r, gt.id);
+      var cls = st === true ? "g-pass" : st === false ? "g-fail" : "g-na";
+      var txt = gt.id === "G5" ? (st === true ? "עומד · דיווח" : st === false ? "מתחת · דיווח" : "—")
+        : st === true ? "עובר" : st === false ? "לא עובר" : (gt.id === "G4" && (r.gate||{}).is != null && (r.gate||{}).is <= 0 ? "GATED" : "—");
+      if(gt.id === "G5") return '<td class="gate-report">' + gateVal(r, "G5") + '<span class="g-note">' + txt + '</span></td>';
+      return '<td class="' + cls + '">' + gateVal(r, gt.id) + '<span class="g-note">' + txt + '</span></td>';
+    }).join("") + "</tr>";
+  }).join("");
+  var pc = document.getElementById("promCount2");
+  if(pc) pc.textContent = String(ROWS.filter(approvedOf).length);
+  var pt = document.getElementById("promTotal2");
+  if(pt) pt.textContent = String(ROWS.length);
+})();
+
 </script>
 </body>
 </html>
