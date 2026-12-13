@@ -18,7 +18,7 @@
 
 **[Decision] One question.** Does a Stage 2 configuration keep its measured behaviour when replayed in one unbroken chronological path over all `903` pristine windows?
 
-**[Verified Fact] It supplies `0` new out-of-sample windows.** Stage 1 spent `350` windows. Stage 2 spent the complementary `553`. Stage 3 reads all `903`, so every window here was already seen by an earlier stage. Stage 3 measures path behaviour, not new evidence. Only Stage 6, on windows recorded after the Stage 5 freeze, supplies new evidence.
+**[Verified Fact] It supplies `0` new out-of-sample windows.** Stage 1 spent `350` windows. Stage 2 spent the complementary `553`. Stage 3 reads all `903`, so every window here was already seen by an earlier stage. Stage 3 measures path behaviour, not new evidence. Only Stage 6, on virgin windows that no earlier stage or configuration has seen, replayed, or used for selection, supplies new evidence (amended `2026-12-13`: virginity replaces the capture-after-freeze condition).
 
 **[Decision] Stage 3 therefore claims three things only:**
 
