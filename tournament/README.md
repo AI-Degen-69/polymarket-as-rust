@@ -27,7 +27,7 @@ tournament/
 │   └── artifacts/                     # Stage 2 scorecards & analysis artifacts
 ├── stage-3/                           # Full Chronological Confirmation (903w, 0 new OOS) — DONE, 1 Track B finalist
 ├── stage-4/                           # Targeted Mechanism Ablation — DONE (9 blocks, 41 rows)
-├── stage-5/                           # Candidate Freeze & Dual-Track Twin 2 Latency — PLANNED
+├── stage-5/                           # Candidate Freeze & Dual-Track Twin 2 Latency — READ COMPLETE, NO-FREEZE
 ├── stage-6/                           # Pre-Registered Clean OOS (>= 300w fresh post-freeze) — PLANNED
 ├── stage-7/                           # Live-Readiness Tier 2, Fill-Rate Audit & Signed Relayer — PLANNED
 └── stage-8/                           # Live Rollout: 8a Canary (<= $25) -> 8b Kelly Scale (>= $500) — HARD-GATED
@@ -41,7 +41,7 @@ tournament/
 | **Stage 2** | Holdback Validation | **Done** | `49` rows (`21` Tier A + `28` Tier B) on `553w` (`0%` overlap). `5/49` passed. [Dashboard](stage-2/dashboard/stage-2-dashboard.html) · [Plan](stage-2/plan.md) |
 | **Stage 3** | Full Chronological Confirmation | **Done** | `26` rows on `903w` (`11` UTC dates). `15/26` passed, `4` survived the tail bound. Track B finalist `S2-02a #2/4`. [Dashboard](stage-3/dashboard/stage-3-dashboard.html) · [Results](stage-3/ledger/results.md) |
 | **Stage 4** | Targeted Mechanism Ablation | **Done** | `9` blocks, `41` rows on `903w`: cap `$100`, toxic neighbour, `100 ms`. `22` rows pass the gates, `10` flags cleared, `1` held, and `14` of `15` rows advance to Stage 5. [Dashboard](stage-4/dashboard/stage-4-dashboard.html) |
-| **Stage 5** | Candidate Freeze & `Twin 2` | **Planned** | Freeze Track A & B + `40 / 100 / 250 ms` latency replay. [Stage 5](stage-5/README.md) |
+| **Stage 5** | Candidate Freeze & `Twin 2` | **Done** | `6` blocks, `9` cells, `27` rows on `903w` at `40 / 100 / 250 ms`. `NO-FREEZE`: no cell passes `F0–F6`; `F3` fails `9/9`. Track A has no candidate. [Stage 5](stage-5/README.md) · [Dashboard](stage-5/dashboard/stage-5-dashboard.html) |
 | **Stage 6** | Pre-Registered Clean OOS | **Planned** | `>= 300` fresh post-freeze windows (`>= 3` UTC dates). [Stage 6](stage-6/README.md) |
 | **Stage 7** | `Live-Readiness Tier 2` & Relayer | **Planned** | Live paper, `fill_ratio` audit, signed ABI relayer. [Stage 7](stage-7/README.md) |
 | **Stage 8** | Canary Live (`8a`) & Scale (`8b`) | **Hard-Gated** | Track A `<= $25` (`8a`) -> Track B Kelly `>= $500` (`8b`). [Stage 8](stage-8/README.md) |
