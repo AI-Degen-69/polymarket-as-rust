@@ -86,7 +86,11 @@ if ($binHash -ne $BinSha256.ToUpperInvariant()) {
     Stop-Run "binary SHA-256 $binHash does not match the Stage 4 binary $BinSha256"
 }
 
-$running = @(Get-CimInstance Win32_Process -Filter "Name = 'poly-as.exe'" -ErrorAction SilentlyContinue)
+try {
+    $running = @(Get-CimInstance Win32_Process -Filter "Name = 'poly-as.exe'" -ErrorAction Stop)
+} catch {
+    Stop-Run ("Could not check for a running poly-as.exe: {0}" -f $_.Exception.Message)
+}
 if ($running.Count -gt 0) {
     Stop-Run ("poly-as.exe is running (pid {0}). A capture is protected; wait for it to finish." -f (($running | ForEach-Object { $_.ProcessId }) -join ", "))
 }

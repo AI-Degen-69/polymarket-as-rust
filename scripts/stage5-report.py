@@ -154,11 +154,12 @@ def main():
     a = ap.parse_args()
     base = pathlib.Path(a.dir)
 
-    cells, integrity = {}, []
+    cells, integrity, blocks_seen = {}, [], []
     for block, fam, lat, count in BLOCKS:
         path = base / block / "summary.txt"
         if not path.exists():
             continue
+        blocks_seen.append(block)
         params, board, gates, _ = s3.parse(path)
         rank_of = {rid: i + 1 for i, rid in enumerate(params)}
         by_id = {b["id"]: b for b in board}
@@ -208,7 +209,8 @@ def main():
         checks["F2"] = (n100 or 0) > 0
         checks["F3"] = ret100 is not None and ret100 >= 50.0
         checks["F4"] = boot_lo is not None and boot_lo > 0
-        checks["F5"] = (pct(g100.get("dd")) or 100) <= 25.0
+        dd = pct(g100.get("dd"))
+        checks["F5"] = (100.0 if dd is None else dd) <= 25.0
         checks["F6"] = (pct(g100.get("nbr")) or 0) >= 60.0
         rows.append({"family": fam, "key": key, "net40": n40, "net100": n100, "net250": n250,
                      "ret100": ret100, "ret250": ret250, "gate100": g100, "checks": checks,
@@ -231,11 +233,20 @@ def main():
               + " | ".join(marks) + f" | {'YES' if r['eligible'] else '-'} |")
 
     bad = [x for x in integrity if not x["ok"]]
+    complete = (len(blocks_seen) == len(BLOCKS) and len(cells) == len(IDS)
+                and all(len(lat) == 3 for lat in cells.values()))
     print(f"\ncells={len(rows)} windows_checked={len(integrity)} integrity_failures={len(bad)}")
     for b in bad[:20]:
         print(f"VOID: {b['block']} {b['id']} n={b['n']} sum={b['sum']:+.2f} net={b['net']}")
+    incomplete = not complete or len(rows) != len(IDS)
+    if incomplete:
+        print(f"read=INCOMPLETE blocks={len(blocks_seen)}/{len(BLOCKS)} rows={len(rows)}/{len(IDS)}")
+        print("freeze: INCOMPLETE (no decision without all six blocks and nine cells)")
 
-    winner = max((r for r in rows if r["eligible"]), key=lambda r: r["net100"] or -9e9, default=None)
+    winner = None if incomplete else max((r for r in rows if r["eligible"]),
+                                         key=lambda r: (r["net100"] if r["net100"] is not None else -9e9,
+                                                        r["net250"] if r["net250"] is not None else -9e9),
+                                         default=None)
     if winner:
         b, c, ep, tox = winner["key"]
         print(f"\nfreeze: CANDIDATE {cell_id(winner['key'])} bankroll={b} c={c} EP={ep} toxic={tox} "
@@ -244,7 +255,7 @@ def main():
                 winner["ret250"] is None or winner["ret250"] < 50.0:
             print("label: LATENCY-250 (250 ms Net <= 0 or retention < 50%)")
         print(f"settlement@100ms={winner['settlement100']:+.2f} fees@100ms={winner['fees100']:+.2f}")
-    else:
+    elif not incomplete:
         print("\nfreeze: NO-FREEZE (no cell passes F0-F6). Stage 6 stays blocked.")
         print("track A: no candidate (recorded before the run).")
 
@@ -256,10 +267,13 @@ def main():
                 "settlement100": r["settlement100"], "fees100": r["fees100"]} for r in rows]
         p = pathlib.Path(a.json)
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps({"cells": out, "integrity_failures": len(bad)},
+        p.write_text(json.dumps({"cells": out, "integrity_failures": len(bad),
+                                 "complete": not incomplete},
                                 ensure_ascii=False, indent=1), encoding="utf-8")
     if bad:
         sys.exit(1)
+    if incomplete:
+        sys.exit(2)
 
 
 if __name__ == "__main__":

@@ -535,9 +535,9 @@ def main():
         rec = {c["n"]: c for c in archive["meta"].get("checklist", [])}
         for c in checklist:
             if c["n"] in rec:
-                # Keep the original source label: a recorded item stays recorded.
+                # A restored item was not measured by this build, so it is recorded.
                 c.update(ok=rec[c["n"]]["ok"], detail=rec[c["n"]]["detail"],
-                         src=rec[c["n"]].get("src", "recorded"))
+                         src="recorded")
 
     payload = {"meta": meta, "rows": rows}
     js = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))

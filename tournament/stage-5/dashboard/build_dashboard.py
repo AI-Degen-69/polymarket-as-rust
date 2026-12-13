@@ -64,11 +64,17 @@ def main():
     a = ap.parse_args()
     if a.refresh or not DATA.exists():
         DATA.parent.mkdir(parents=True, exist_ok=True)
-        proc = subprocess.run([sys.executable, str(REPORT), "--json", str(DATA)])
-        # Exit 1 means a void window row. The JSON is still written, so the page
-        # can show PARTIAL. Any other failure stops the build.
-        if proc.returncode not in (0, 1):
+        fresh = DATA.with_name(".data.tmp.json")
+        fresh.unlink(missing_ok=True)
+        proc = subprocess.run([sys.executable, str(REPORT), "--json", str(fresh)])
+        # Exit 1 means a void window row. Exit 2 means an incomplete read. Both
+        # still write JSON, so the page can show PARTIAL. Any other failure, or
+        # no payload from this run, stops the build. An old data.json is never
+        # accepted after a failed refresh.
+        if proc.returncode not in (0, 1, 2) or not fresh.exists():
+            fresh.unlink(missing_ok=True)
             sys.exit("stage-5-dashboard: the report failed; the page was not rebuilt")
+        fresh.replace(DATA)
     payload = json.loads(DATA.read_text(encoding="utf-8"))
     cells = payload.get("cells", [])
     if not cells:
@@ -76,10 +82,17 @@ def main():
 
     by_id = {c.get("id", "C?"): c for c in cells}
     order = [cid for cid in ORDER if cid in by_id]
-    complete = len(by_id) == len(ORDER) and payload.get("integrity_failures", 0) == 0
+    complete = (len(by_id) == len(ORDER) and payload.get("integrity_failures", 0) == 0
+                and payload.get("complete", False))
+
+    def rank(c):
+        n100 = c.get("net100")
+        n250 = c.get("net250")
+        return (n100 if n100 is not None else -9e9,
+                n250 if n250 is not None else -9e9)
 
     winners = [c for c in by_id.values() if c.get("eligible")]
-    winner = max(winners, key=lambda c: c.get("net100") or -9e9) if winners else None
+    winner = max(winners, key=rank) if winners and complete else None
     win_id = winner.get("id") if winner else None
 
     chips = "".join([
@@ -148,7 +161,7 @@ def main():
                     f'<span class="track"><span class="fill" style="width:{w:.1f}%"></span></span>'
                     f'<span class="num">{ret:.0f}%</span></div>')
 
-    top = max(by_id.values(), key=lambda c: c.get("net100") or -9e9)
+    top = max(by_id.values(), key=rank)
     comp = (f'<table><tbody><tr><th>הגדרה</th><td class="id">{top.get("id", "—")}</td></tr>'
             f'<tr><th>Net 100</th><td>{money(top.get("net100"))}</td></tr>'
             f'<tr><th>הסדר (settlement)</th><td>{money(top.get("settlement100"))}</td></tr>'

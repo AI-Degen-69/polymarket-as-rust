@@ -52,8 +52,9 @@ def window_end(path):
 
 
 def load(block, match):
-    """{utc_date: {metric: micro}} for the rows whose file name holds `match`."""
+    """{utc_date: {metric: micro}} plus {window_id: net} for the rows whose file name holds `match`."""
     days = {}
+    wins = {}
     n = 0
     for cap in sorted(p for p in block.iterdir() if p.is_dir()):
         date = cap.name[:10]
@@ -64,10 +65,11 @@ def load(block, match):
             if w is None:
                 continue
             n += 1
+            wins[cap.name] = w["net"]
             d = days.setdefault(date, {"net": 0, "settle": 0, "fees": 0, "fills": 0})
             for k in ("net", "settle", "fees", "fills"):
                 d[k] += w[k]
-    return days, n
+    return days, n, wins
 
 
 def survey(block, match):
@@ -97,7 +99,7 @@ def survey(block, match):
     print(f"Settlement inside residual windows: `{settle_res / 1e6:+.2f}`  "
           f"outside: `{(tot['settle'] - settle_res) / 1e6:+.2f}`")
     print(f"Flatten attempts `{tot['flatten_try']}`, executed `{tot['flatten_done']}`, "
-          f"stranded shares `{tot['stranded']}`, dust shares `{tot['dust']}`")
+          f"stranded shares `{tot['stranded'] / 1e6:.1f}`, dust shares `{tot['dust'] / 1e6:.1f}`")
 
 
 def q(vals, p):
@@ -132,27 +134,33 @@ def main():
     if not all((a.a_dir, a.a_match, a.b_dir, a.b_match)):
         ap.error("pass --survey-block/--match, or all four A/B arguments")
 
-    da, na = load(pathlib.Path(a.a_dir), a.a_match)
-    db, nb = load(pathlib.Path(a.b_dir), a.b_match)
+    da, na, wa = load(pathlib.Path(a.a_dir), a.a_match)
+    db, nb, wb = load(pathlib.Path(a.b_dir), a.b_match)
+    if set(wa) != set(wb):
+        only_a = len(set(wa) - set(wb))
+        only_b = len(set(wb) - set(wa))
+        raise SystemExit(f"window sets differ (baseline {na}, cutoff {nb}; "
+                         f"only in A {only_a}, only in B {only_b}). A paired change needs the same windows.")
     dates = sorted(set(da) & set(db))
     if not dates:
         raise SystemExit("no shared days")
-    print(f"days={len(dates)}  baseline_windows={na}  cutoff_windows={nb}")
+    print(f"days={len(dates)}  baseline_windows={na}  cutoff_windows={nb}  same_windows=yes")
 
-    ta = {k: sum(d[k] for d in da.values()) for k in ("net", "settle", "fees", "fills")}
-    tb = {k: sum(d[k] for d in db.values()) for k in ("net", "settle", "fees", "fills")}
+    ta = {k: sum(da[d][k] for d in dates) for k in ("net", "settle", "fees", "fills")}
+    tb = {k: sum(db[d][k] for d in dates) for k in ("net", "settle", "fees", "fills")}
     print(f"days with a nonzero settlement: baseline {sum(1 for v in da.values() if v['settle'])}, "
           f"cutoff {sum(1 for v in db.values() if v['settle'])}")
-    print("\n| Metric | Cutoff off | Cutoff 180 s | Change |")
+    print("\n| Metric | Baseline | Cutoff | Change |")
     print("| :--- | ---: | ---: | ---: |")
-    for k, label in (("net", "Net"), ("settle", "Settlement"), ("fees", "Fees"), ("fills", "Fills")):
+    for k, label in (("net", "Net"), ("settle", "Settlement"), ("fees", "Fees")):
         print(f"| {label} | `{ta[k] / 1e6:+.2f}` | `{tb[k] / 1e6:+.2f}` | `{(tb[k] - ta[k]) / 1e6:+.2f}` |")
+    print(f"| Fills | `{ta['fills']}` | `{tb['fills']}` | `{tb['fills'] - ta['fills']:+d}` |")
 
     gross_a = ta["net"] + ta["fees"] - ta["settle"]
     gross_b = tb["net"] + tb["fees"] - tb["settle"]
-    print(f"\nGross trade profit: off `{gross_a / 1e6:+.2f}`, cutoff `{gross_b / 1e6:+.2f}`.")
+    print(f"\nGross trade profit: baseline `{gross_a / 1e6:+.2f}`, cutoff `{gross_b / 1e6:+.2f}`.")
     if gross_a:
-        print(f"Settlement as a share of gross, off: `{100 * -ta['settle'] / gross_a:.0f}%`.")
+        print(f"Settlement as a share of gross, baseline: `{100 * -ta['settle'] / gross_a:.0f}%`.")
     if gross_b:
         print(f"Settlement as a share of gross, cutoff: `{100 * -tb['settle'] / gross_b:.0f}%`.")
 

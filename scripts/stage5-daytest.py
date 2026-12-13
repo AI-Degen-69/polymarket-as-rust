@@ -108,8 +108,9 @@ def window_net(path):
 
 
 def load(base):
-    """{(cell, latency, utc_date): net_micro}."""
+    """{(cell, latency, utc_date): net_micro} plus the window ids seen per row."""
     sums = defaultdict(int)
+    seen = defaultdict(set)
     for block, lat in BLOCKS:
         bdir = base / block
         if not (bdir / "summary.txt").exists():
@@ -123,7 +124,22 @@ def load(base):
                 v = window_net(f)
                 if v is not None:
                     sums[(cid, lat, date)] += v
-    return sums
+                    seen[(cid, lat)].add(cap.name)
+    return sums, seen
+
+
+def check_complete(seen):
+    """Stop unless every cell at every delay holds the same 903 windows."""
+    keys = [(cid, lat) for cid, _ in IDS for lat in (40, 100)]
+    bad = sorted(k for k in keys if len(seen.get(k, ())) != 903)
+    if bad:
+        detail = ", ".join(f"{cid}@{lat} {len(seen.get((cid, lat), ()))}" for cid, lat in bad)
+        raise SystemExit(f"incomplete window sets ({detail}); expected 903 each. No interval is reported.")
+    for lat in (40, 100):
+        ref = seen[(IDS[0][0], lat)]
+        for cid, _ in IDS[1:]:
+            if seen[(cid, lat)] != ref:
+                raise SystemExit(f"window sets differ at {lat} ms for {cid} and {IDS[0][0]}. No interval is reported.")
 
 
 def boot(v40, v100, reps, seed):
@@ -160,14 +176,15 @@ def main():
         for c in json.loads(pathlib.Path(a.data).read_text(encoding="utf-8"))["cells"]:
             window[c["id"]] = c
 
-    sums = load(base)
+    sums, seen = load(base)
     if not sums:
         raise SystemExit(f"no Stage 5 logs under {base}")
+    check_complete(seen)
     dates = sorted({d for (_, _, d) in sums})
     print(f"days={len(dates)}  ({dates[0]} to {dates[-1]})  cells=9  reps={a.reps}")
 
     out = []
-    print("\n| Cell | Net40 | Net100 | Days+ 40 | Days+ 100 | CI95 Net100 (day) | CI95 Net100 (window) | CI95 retention (day) | Window retention |")
+    print("\n| Cell | Net40 | Net100 | Days+ 40 | Days+ 100 | CI95 Net100 (day, pool) | CI95 Net100 (window, per window) | CI95 retention (day) | Window retention |")
     print("| :--- | ---: | ---: | ---: | ---: | :--- | :--- | :--- | :--- |")
     for cid, want in IDS:
         v40 = [sums.get((cid, 40, d), 0) for d in dates]

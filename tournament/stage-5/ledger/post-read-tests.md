@@ -23,7 +23,7 @@ The Stage 5 read resamples the `903` windows as if each one were a new draw. The
 
 Days `2026-11-28` to `2026-12-08`, `11` days, `9` cells.
 
-| Cell | Net `40` | Net `100` | Days `+` at `40` | Days `+` at `100` | CI95 Net `100` (day) | CI95 Net `100` (window) | CI95 retention (day) | Window retention |
+| Cell | Net `40` | Net `100` | Days `+` at `40` | Days `+` at `100` | CI95 Net `100` (day, pool) | CI95 Net `100` (window, per window) | CI95 retention (day) | Window retention |
 | :--- | ---: | ---: | :--- | :--- | :--- | ---: | :--- | ---: |
 | `C1` | `+$201.60` | `+$50.48` | `9/11` | `6/11` | `-$64`…`+$162` | `-$0.10` | `-67%`…`103%` | `25%` |
 | `C2` | `+$257.83` | `+$8.09` | `10/11` | `6/11` | `-$113`…`+$130` | `-$0.16` | `-112%`…`42%` | `3%` |
@@ -44,7 +44,7 @@ Days `2026-11-28` to `2026-12-08`, `11` days, `9` cells.
 
 ### Reading
 
-- **The window interval is far too tight.** `C8` reads a window lower bound of `-$0.12` and a day lower bound of `-$65`. The window figure is smaller by two orders of magnitude. Treating `903` windows as independent invented most of the precision.
+- **The window interval is far too tight.** The two columns use different units. The window column is a per-window mean. The day column is a pool total. On one scale, `C8` reads a window lower bound of `-$0.12` per window, about `-$108` across the pool, against a day lower bound of `-$65`. The window interval is still narrower. Treating `903` windows as independent invented most of the precision.
 - **The `50%` bar is unresolvable at day level.** For `C8` the day interval runs `-40%` to `144%`. No run of `11` days can separate `41%` from `50%`.
 - **No cell shows a day-level positive Net at `100 ms`.** The best point estimate is `C8` at `+$125.45`, and its day interval still holds zero.
 - **The `40 ms` base is stronger but not proven.** `C2` and `C3` win on `10` of `11` days. Their day intervals still hold zero, because one day carries a large loss.

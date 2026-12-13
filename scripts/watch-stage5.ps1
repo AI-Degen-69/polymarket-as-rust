@@ -17,7 +17,8 @@ $expected = [ordered]@{
 
 function Get-JsonlCount([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { return 0 }
-    return @([System.IO.Directory]::GetFiles($Path, "*.jsonl", [System.IO.SearchOption]::AllDirectories) |
+    $resolved = (Resolve-Path -LiteralPath $Path).ProviderPath
+    return @([System.IO.Directory]::GetFiles($resolved, "*.jsonl", [System.IO.SearchOption]::AllDirectories) |
         Where-Object { -not $_.EndsWith(".inprogress.jsonl", [System.StringComparison]::OrdinalIgnoreCase) }).Count
 }
 
