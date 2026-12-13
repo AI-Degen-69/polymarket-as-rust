@@ -31,6 +31,16 @@
 - **PLAN text:** unchanged. Its `SHA-256` `72929AFF…439C5` is recorded above, so an edit would void this record.
 - **Effect on the run:** none. The pool, the blocks, the gates and the freeze rule did not change.
 
+### A2 — `2026-12-13` — `F4` rule text and the interval unit
+
+- **What PLAN §5.1 says:** `F4` tests a paired `95%` interval of `Net(100) - Net(40)` that excludes zero. The interval uses `t` with `902` degrees of freedom.
+- **Why that text cannot stand:** `F2` requires `Net(100) > 0` and `F3` requires retention `>= 50%`. With both, `Net(100) - Net(40)` is always negative. So the text can only pass when the loss is large and certain. It fails a cell that keeps its Net. The rule rewards latency damage.
+- **What the code ran:** [`scripts/stage5-report.py`](../../../scripts/stage5-report.py) resamples the `903` per-window `net_pnl_micro` values of the `100 ms` row `10,000` times. It uses seed `20261212`. `F4` passes when the `2.5%` quantile is above `0`.
+- **Ruling:** `F4` means "the `100 ms` Net has a bootstrap lower bound above `0`". The code is correct. The PLAN text is superseded on this point. The gate keeps its name, its place and its purpose. No gate is added, removed or relaxed.
+- **Second defect:** the bootstrap treats the windows as independent. `903` five-minute windows over `11` UTC days are not independent. The correct unit is the UTC day. A future stage must resample the `11` days, not the `903` windows. A window-level interval is too narrow, so it passes too easily. Stage 6 already uses `Day CI95`.
+- **Effect on the read:** none. All `9` cells read a lower bound of `-0.10` to `-0.20`. `F4` passes `0/9`. `F3` fails `9/9`. The freeze result stays `NO-FREEZE`. The pool, the blocks and `F0`–`F6` do not change.
+- **Plan text:** unchanged. Its `SHA-256` `72929AFF…439C5` stands. A new pre-registration is needed before anyone applies `F4` to a new decision.
+
 ## Notes
 
 - The `988w` roadmap pool is not used. The `2026-12-09` to `2026-12-11` windows stay out of the read (PLAN §2). See amendment A1: the reason is the per-window pairing, not a saved reserve.

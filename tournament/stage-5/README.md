@@ -4,7 +4,7 @@
 - **Pool:** `903` pristine windows, [../stage-3/inputs/pristine-903w.txt](../stage-3/inputs/pristine-903w.txt). No new windows. The read keeps the same windows as Stage 3 and Stage 4, so the paired `40 ms` values match to the cent.
 - **Set:** the `14` Stage 4 advancing rows, reduced to `9` unique configurations.
 - **Design:** every configuration replays at `40 / 100 / 250 ms` wire delay. `6` blocks, `27` rows.
-- **Gate:** `F0`–`F6` in [PLAN.md](PLAN.md) §5. `100 ms` Net `> $0`, retention `>= 50%`, a paired interval that excludes zero, `MaxDD <= 25%`, and `G6` neighbours. `250 ms` is reported.
+- **Gate:** `F0`–`F6` in [PLAN.md](PLAN.md) §5, with `F4` read as amendment `A2` in the [pre-run record](ledger/pre-run-record.md). `100 ms` Net `> $0`, retention `>= 50%`, a bootstrap lower bound of the `100 ms` Net above zero, `MaxDD <= 25%`, and `G6` neighbours. `250 ms` is reported.
 - **Outcome:** `FREEZE` one Track B candidate, or `NO-FREEZE`. Track A freezes nothing.
 
 ## Files
