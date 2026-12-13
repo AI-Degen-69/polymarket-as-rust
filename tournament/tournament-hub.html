@@ -323,7 +323,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">WorstWin (דיווח)</div>
-                  <div class="crit-val">$$\text{TAIL-REVIEW if } \text{WorstWin} < -\max(\$12.50,\; 3.5\% \cdot B)$$</div>
+                  <div class="crit-val">$$\text{TAIL-REVIEW if } \text{WorstWin} < \begin{cases} -\$12.50 & \text{Track A} \\ -3.5\% \cdot B & \text{Track B} \end{cases}$$</div>
                   <div class="crit-note">לא שער (תיקון 2026-12-11). חריגה מסמנת לבדיקת מנגנון. אינה מורידה שורה</div>
                 </div>
                 <div class="crit-row">
@@ -355,7 +355,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">WorstWin (דיווח)</div>
-                  <div class="crit-val">$$\text{TAIL-REVIEW if } \text{WorstWin} < -\max(\$12.50,\; 3.5\% \cdot B)$$</div>
+                  <div class="crit-val">$$\text{TAIL-REVIEW if } \text{WorstWin} < \begin{cases} -\$12.50 & \text{Track A} \\ -3.5\% \cdot B & \text{Track B} \end{cases}$$</div>
                   <div class="crit-note">לא שער (תיקון 2026-12-11). חריגה מסמנת שורה לבדיקת מנגנון בשלב 4</div>
                 </div>
                 <div class="crit-row">
@@ -372,13 +372,107 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
             </div>
           </details>
 
+          <!-- STAGE 4 -> 5 -->
+          <details class="stage-acc">
+            <summary>
+              <div class="acc-title">
+                <span class="acc-chev">&#9664;</span>
+                <span class="purp"><bdi dir="ltr">Stage 4 &rarr; Stage 5</bdi></span>
+                <span class="badge b-mat">הושלם · 903w מנגנון · 0 חדש</span>
+              </div>
+              <div class="acc-preview">Verdict = APPROVED @ 0% &nbsp;&middot;&nbsp; Net &gt; &#36;0 &nbsp;&middot;&nbsp; שימור מול הורה &ge; 50% &nbsp;&middot;&nbsp; שלמות חלונות &nbsp;&middot;&nbsp; דגל נסגר</div>
+            </summary>
+            <div class="acc-body">
+              <div class="crit-subhdr">תנאי זכאות של גרסה (כל הארבעה חייבים להתקיים) + סגירת דגל</div>
+              <div class="crit-list">
+                <div class="crit-row">
+                  <div class="crit-var">Verdict</div>
+                  <div class="crit-val">$$\text{Verdict} = \texttt{APPROVED} \quad @ \; 0\% \text{ rebate}$$</div>
+                  <div class="crit-note">שערי <bdi dir="ltr">G1–G6</bdi> בלי שינוי (ראו למטה). רצפת <bdi dir="ltr">0%</bdi> קובעת</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">Net</div>
+                  <div class="crit-val">$$\text{Net}_{0\%} > \$0$$</div>
+                  <div class="crit-note">נטו חיובי ב-<bdi dir="ltr">0%</bdi> על <code>903w</code></div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">שימור מול הורה</div>
+                  <div class="crit-val">$$\text{Retention} = \frac{\text{Net}_{\text{variant}}}{\text{Net}_{\text{parent}}} \ge 50\%$$</div>
+                  <div class="crit-note">יחסית להורה שלב 3, לכל חלון. <bdi dir="ltr">Net</bdi> הורה &le; &#36;0 פוסל</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">שלמות חלונות</div>
+                  <div class="crit-val">$$903 \text{ complete} \quad \text{AND} \quad \sum \text{net\_pnl\_micro} = \text{Net}$$</div>
+                  <div class="crit-note">פחות מ-<code>903</code> או סכום לא תואם = <code>VOID</code>. מריצים שוב באותה פקודה</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">סגירת דגל</div>
+                  <div class="crit-val">$$\text{TAIL-REVIEW cleared} \iff \ge 1 \text{ eligible variant of same parent}$$</div>
+                  <div class="crit-note">אין גרסה זכאית מאותו הורה = <code>HOLDS-FLAG</code>, לא מתקדמת. שורת <code>46-kelly-cap100</code> הלא-מסומנת מתקדמת בלי בדיקה</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">מכסת עולים</div>
+                  <div class="crit-val">$$\text{union: unflagged} \cup \text{flag-cleared} \cup \text{eligible lat}, \; \text{no cap}$$</div>
+                  <div class="crit-note">הגדרה אחת קבועה לשורה: הזכאית עם <bdi dir="ltr">Net</bdi> גבוה ביותר. אין דירוג ואין פיינליסט. מתוכם נפלטו בשלב 5 שלוש שורות שלא עברו את <bdi dir="ltr">G7</bdi></div>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <!-- STAGE 5 -> 6 -->
+          <details class="stage-acc">
+            <summary>
+              <div class="acc-title">
+                <span class="acc-chev">&#9664;</span>
+                <span class="info"><bdi dir="ltr">Stage 5 &rarr; Stage 6</bdi></span>
+                <span class="badge b-purp">מתוכנן · הקפאה · Twin 2 לייטנסי</span>
+              </div>
+              <div class="acc-preview">F1 APPROVED &nbsp;&middot;&nbsp; F2 גבול חלון גרוע (G7) &nbsp;&middot;&nbsp; F4 DayCI95_Lo &gt; &#36;0 &nbsp;&middot;&nbsp; F5 Drag &le; 30% / Tail &le; 50%</div>
+            </summary>
+            <div class="acc-body">
+              <div class="crit-subhdr">כלל הקפאה F1–F5 (כל החמישה חייבים להתקיים, ב-40ms וב-100ms היכן שצוין). טרם רץ</div>
+              <div class="crit-list">
+                <div class="crit-row">
+                  <div class="crit-var">F1 · Verdict</div>
+                  <div class="crit-val">$$\text{Verdict} = \texttt{APPROVED} \quad (G1\text{–}G4,\; G6)$$</div>
+                  <div class="crit-note">ממקור <code>summary.txt</code>. <bdi dir="ltr">G5</bdi> אינו חלק מהפסק — הוא נבדק בנפרד ב-<bdi dir="ltr">F5</bdi></div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">F2 · גבול חלון גרוע (G7)</div>
+                  <div class="crit-val">$$\text{WorstWin} \ge \begin{cases} -\$12.50 & \text{Track A} \\ -3.5\% \cdot B & \text{Track B} \end{cases} \quad @ \; 40\text{ms},\; 100\text{ms}$$</div>
+                  <div class="crit-note">מ-<bdi dir="ltr">2026-12-13</bdi> גבול ולא דיווח. <code>-$12.50</code> למסלול <code>A</code>, <code>-3.5%</code> מהבנק למסלול <code>B</code></div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">F3 · שלמות חלונות</div>
+                  <div class="crit-val">$$903 \text{ complete} \quad \text{AND} \quad \sum \text{logs} = \text{Net} \quad \text{at each latency}$$</div>
+                  <div class="crit-note">נבדק בכל לייטנסי בנפרד</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">F4 · גבול תחתון Net</div>
+                  <div class="crit-val">$$\text{DayCI95\_Lo}(\text{Net}) > \$0 \quad @ \; 40\text{ms},\; 100\text{ms}$$</div>
+                  <div class="crit-note">רווח יומי מקובץ, <code>10,000</code> דגימות. יחס השימור מול הורה בוטל ב-<bdi dir="ltr">2026-12-13</bdi> — נשאר כהקשר בלבד</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">F5 · Drag / Tail (G5)</div>
+                  <div class="crit-val">$$\text{Drag} \le 30\% \quad \text{AND} \quad \text{Tail} \le 50\% \quad @ \; 40\text{ms}$$</div>
+                  <div class="crit-note">מ-<bdi dir="ltr">2026-12-13</bdi> <bdi dir="ltr">G5</bdi> שער ולא דיווח. נמדד ראשון, לפני כל ריפליי לייטנסי. כשל כאן עוצר את ההגדרה</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">מכסת מקפיאים</div>
+                  <div class="crit-val">$$\text{all passing F1–F5 freeze}, \; \text{no cap, no ranking}$$</div>
+                  <div class="crit-note">המועמד האחד לשלב 6 נבחר רק בכלל שלב 6. כיום כל 7 ההגדרות נכשלות ב-<bdi dir="ltr">F5</bdi>, ולכן דבר לא קפא עדיין</div>
+                </div>
+              </div>
+            </div>
+          </details>
+
           <!-- SHARED GATES G1-G6 -->
           <details class="stage-acc">
             <summary>
               <div class="acc-title">
                 <span class="acc-chev">&#9664;</span>
                 <span>שערי חובה משותפים (<bdi dir="ltr">G1 – G6</bdi>)</span>
-                <span class="badge b-noise">חל על שלבים 2 ו-3</span>
+                <span class="badge b-noise">חל על שלבים 2–5</span>
               </div>
               <div class="acc-preview">G1: IS Net &gt; 0 &middot; G2: OOS Net &gt; 0 &middot; G3: ret &ge; 50% &middot; G4: MaxDD &le; 25% &middot; G6: neigh &ge; 60%</div>
             </summary>
@@ -428,7 +522,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
 
     <div class="kpis">
       <div class="kpi"><div class="k">שורות שנמדדו</div><div class="v num">49</div><div class="s"><code>18</code> בלוקים · <code>47</code> הגדרות ייחודיות</div></div>
-      <div class="kpi"><div class="k">עברו שערי שלב</div><div class="v up"><bdi dir="ltr">5</bdi> מתוך <bdi dir="ltr">49</bdi></div><div class="s"><code>S2-01a #4/4</code> · <code>S2-01b #3/5</code> · <code>S2-02a #2/4, #3/4, #4/4</code></div></div>
+      <div class="kpi"><div class="k">עברו שערי שלב</div><div class="v up"><bdi dir="ltr">5</bdi> מתוך <bdi dir="ltr">49</bdi></div><div class="s"><code>44-d</code> · <code>45-c</code> · <code>46-b, 46-c, 46-d</code></div></div>
       <div class="kpi"><div class="k">התקדמו</div><div class="v up"><bdi dir="ltr">10</bdi> מתוך <bdi dir="ltr">49</bdi></div><div class="s">5 עברו שערים · 5 נבחרו ידנית למעבר</div></div>
     </div>
 
@@ -485,21 +579,21 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
         <table>
           <thead><tr><th>#</th><th>שורה</th><th><code>Net 0%</code></th><th><code>MaxDD</code></th><th>חלון גרוע</th><th>גבול</th></tr></thead>
           <tbody>
-            <tr><td class="num">1</td><td><code>S2-01b #2/5</code></td><td class="num up">+$572.09</td><td class="num">7%</td><td class="num dn">-$55.79</td><td class="num">-$35.00</td></tr>
-            <tr><td class="num">2</td><td><code>S2-01b #3/5</code></td><td class="num up">+$326.33</td><td class="num">9%</td><td class="num dn">-$47.19</td><td class="num">-$35.00</td></tr>
-            <tr><td class="num">3</td><td><code>S2-01a #2/4</code></td><td class="num up">+$321.14</td><td class="num">9%</td><td class="num dn">-$45.04</td><td class="num">-$35.00</td></tr>
-            <tr><td class="num">4</td><td><code>S2-01b #1/5</code></td><td class="num up">+$321.14</td><td class="num">9%</td><td class="num dn">-$45.04</td><td class="num">-$35.00</td></tr>
-            <tr><td class="num">5</td><td><code>S2-01b #4/5</code></td><td class="num up">+$314.44</td><td class="num">10%</td><td class="num dn">-$45.04</td><td class="num">-$35.00</td></tr>
-            <tr><td class="num">6</td><td><code>S2-01b #5/5</code></td><td class="num up">+$299.11</td><td class="num">9%</td><td class="num dn">-$44.18</td><td class="num">-$35.00</td></tr>
-            <tr><td class="num">7</td><td><code>S2-01a #4/4</code></td><td class="num up">+$200.55</td><td class="num">7%</td><td class="num dn">-$39.15</td><td class="num">-$35.00</td></tr>
-            <tr><td class="num">8</td><td><code>S2-02b #5/6</code></td><td class="num up">+$200.55</td><td class="num">7%</td><td class="num dn">-$39.15</td><td class="num">-$35.00</td></tr>
-            <tr><td class="num">9</td><td><code>S2-02b #6/6</code></td><td class="num up">+$164.36</td><td class="num">15%</td><td class="num dn">-$40.60</td><td class="num">-$35.00</td></tr>
-            <tr><td class="num">10</td><td><code>S2-02b #3/6</code></td><td class="num up">+$162.24</td><td class="num">7%</td><td class="num dn">-$34.80</td><td class="num">-$26.25</td></tr>
-            <tr><td class="num">11</td><td><code>S2-02b #4/6</code></td><td class="num up">+$139.40</td><td class="num">7%</td><td class="num dn">-$31.61</td><td class="num">-$26.25</td></tr>
+            <tr><td class="num">1</td><td><code>45-b</code></td><td class="num up">+$572.09</td><td class="num">7%</td><td class="num dn">-$55.79</td><td class="num">-$35.00</td></tr>
+            <tr><td class="num">2</td><td><code>45-c</code></td><td class="num up">+$326.33</td><td class="num">9%</td><td class="num dn">-$47.19</td><td class="num">-$35.00</td></tr>
+            <tr><td class="num">3</td><td><code>44-b</code></td><td class="num up">+$321.14</td><td class="num">9%</td><td class="num dn">-$45.04</td><td class="num">-$35.00</td></tr>
+            <tr><td class="num">4</td><td><code>45-a</code></td><td class="num up">+$321.14</td><td class="num">9%</td><td class="num dn">-$45.04</td><td class="num">-$35.00</td></tr>
+            <tr><td class="num">5</td><td><code>45-d</code></td><td class="num up">+$314.44</td><td class="num">10%</td><td class="num dn">-$45.04</td><td class="num">-$35.00</td></tr>
+            <tr><td class="num">6</td><td><code>45-e</code></td><td class="num up">+$299.11</td><td class="num">9%</td><td class="num dn">-$44.18</td><td class="num">-$35.00</td></tr>
+            <tr><td class="num">7</td><td><code>44-d</code></td><td class="num up">+$200.55</td><td class="num">7%</td><td class="num dn">-$39.15</td><td class="num">-$35.00</td></tr>
+            <tr><td class="num">8</td><td><code>47-e</code></td><td class="num up">+$200.55</td><td class="num">7%</td><td class="num dn">-$39.15</td><td class="num">-$35.00</td></tr>
+            <tr><td class="num">9</td><td><code>47-f</code></td><td class="num up">+$164.36</td><td class="num">15%</td><td class="num dn">-$40.60</td><td class="num">-$35.00</td></tr>
+            <tr><td class="num">10</td><td><code>47-c</code></td><td class="num up">+$162.24</td><td class="num">7%</td><td class="num dn">-$34.80</td><td class="num">-$26.25</td></tr>
+            <tr><td class="num">11</td><td><code>47-d</code></td><td class="num up">+$139.40</td><td class="num">7%</td><td class="num dn">-$31.61</td><td class="num">-$26.25</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="lead" style="margin-top:10px">השורה הטובה ביותר ב-<code>Net</code> (<code>S2-01b #2/5</code>, <code>+$572.09</code>) היא גם בעלת החלון הגרוע ביותר (<code>-$55.79</code>). היא אינה נפסלת. היא נכנסת לבדיקת מנגנון בשלב 4. <code>903</code> החלונות כבר נראו בקמפיינים סגורים, ולכן השלב הזה מוסיף <code>0</code> חלונות <code>OOS</code> חדשים.</p>
+      <p class="lead" style="margin-top:10px">השורה הטובה ביותר ב-<code>Net</code> (<code>45-b</code>, <code>+$572.09</code>) היא גם בעלת החלון הגרוע ביותר (<code>-$55.79</code>). היא אינה נפסלת. היא נכנסת לבדיקת מנגנון בשלב 4. <code>903</code> החלונות כבר נראו בקמפיינים סגורים, ולכן השלב הזה מוסיף <code>0</code> חלונות <code>OOS</code> חדשים.</p>
     </section>
 
     <section>
@@ -510,11 +604,11 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
           <thead><tr><th>הגדרה</th><th>קודמה מ</th><th>למה היא לא ודאית</th><th>מה יצא בסוף</th></tr></thead>
           <tbody>
             <tr><td><code>Tier B</code> — <code>28</code> הגדרות (למשל <code>Gamma 0.04</code>, <code>Var=false</code>, <code>Leg1Cap $25</code>)</td><td><code>Stage 1</code> &#8594; <code>Stage 2</code></td><td>מועמדים משניים ולא ודאיים. קודמו להיבחן על <code>553w</code> בלי לעבור את רף ה-<code>Tier A</code>.</td><td>אף אחת לא עברה ל-<code>Stage 3</code>. כל <code>5</code> שעברו את <code>Stage 2</code> היו <code>Tier A</code> (<code>Kelly</code>).</td></tr>
-            <tr><td><code>S2-01b #2/5</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל <code>Net 0%</code> ו-<code>ROI</code> ב-<code>Stage 2</code>, אבל נכשל ב-<code>G3</code> (<code>FAIL(G3)</code>). הוחרג לפי הנחיית בעלים.</td><td>עבר את השערים ב-<code>903w</code> (<code>APPROVED</code>, <code>Net +$572.09</code>), וחריגה מגבול הדיווח: <code>-$55.79</code> מול <code>-$35.00</code>. מתקדם עם <code>TAIL-REVIEW</code>.</td></tr>
-            <tr><td><code>S2-04d #4/4</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל <code>Net 3%</code> ב-<code>Stage 2</code>, אבל נכשל ב-<code>G2</code> (<code>FAIL(G2)</code>).</td><td>נכשל ב-<code>G4</code> ב-<code>903w</code> (<code>FAIL(G4)</code>). גם כך הוא <code>diagnostic</code> — לא במסלול <code>Track A/B</code>.</td></tr>
-            <tr><td><code>S2-05d #1/1</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל שימור <code>G3</code> ב-<code>Stage 2</code>, אבל נכשל ב-<code>G4</code> (<code>FAIL(G4)</code>).</td><td>נכשל שוב ב-<code>G4</code> ב-<code>903w</code>.</td></tr>
-            <tr><td><code>S2-02b #1/6</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל שימור אקראי (<code>Retain R</code>) ב-<code>Stage 2</code>, אבל נכשל ב-<code>G3</code> (<code>FAIL(G3)</code>).</td><td>נכשל ב-<code>G6</code> ב-<code>903w</code> (<code>FAIL(G6)</code>, שכנים מתחת ל-<code>60%</code>).</td></tr>
-            <tr><td><code>S2-04a #1/2</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל גבול זנב ב-<code>Stage 2</code> (חלון גרוע <code>-$6.24</code>), אבל נכשל ב-<code>G3</code> (<code>FAIL(G3)</code>).</td><td>נכשל ב-<code>G4</code> ב-<code>903w</code> (<code>MaxDD 33%</code>). לכן <code>Track A</code> רושם <code>0</code> מתקדמים.</td></tr>
+            <tr><td><code>45-b</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל <code>Net 0%</code> ו-<code>ROI</code> ב-<code>Stage 2</code>, אבל נכשל ב-<code>G3</code> (<code>FAIL(G3)</code>). הוחרג לפי הנחיית בעלים.</td><td>עבר את השערים ב-<code>903w</code> (<code>APPROVED</code>, <code>Net +$572.09</code>), וחריגה מגבול הדיווח: <code>-$55.79</code> מול <code>-$35.00</code>. מתקדם עם <code>TAIL-REVIEW</code>.</td></tr>
+            <tr><td><code>56-d</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל <code>Net 3%</code> ב-<code>Stage 2</code>, אבל נכשל ב-<code>G2</code> (<code>FAIL(G2)</code>).</td><td>נכשל ב-<code>G4</code> ב-<code>903w</code> (<code>FAIL(G4)</code>). גם כך הוא <code>diagnostic</code> — לא במסלול <code>Track A/B</code>.</td></tr>
+            <tr><td><code>61-a</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל שימור <code>G3</code> ב-<code>Stage 2</code>, אבל נכשל ב-<code>G4</code> (<code>FAIL(G4)</code>).</td><td>נכשל שוב ב-<code>G4</code> ב-<code>903w</code>.</td></tr>
+            <tr><td><code>47-a</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל שימור אקראי (<code>Retain R</code>) ב-<code>Stage 2</code>, אבל נכשל ב-<code>G3</code> (<code>FAIL(G3)</code>).</td><td>נכשל ב-<code>G6</code> ב-<code>903w</code> (<code>FAIL(G6)</code>, שכנים מתחת ל-<code>60%</code>).</td></tr>
+            <tr><td><code>53-a</code></td><td><code>Stage 2</code> &#8594; <code>Stage 3</code> (Group 2)</td><td>מוביל גבול זנב ב-<code>Stage 2</code> (חלון גרוע <code>-$6.24</code>), אבל נכשל ב-<code>G3</code> (<code>FAIL(G3)</code>).</td><td>נכשל ב-<code>G4</code> ב-<code>903w</code> (<code>MaxDD 33%</code>). לכן <code>Track A</code> רושם <code>0</code> מתקדמים.</td></tr>
           </tbody>
         </table>
       </div>
@@ -599,12 +693,12 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
         <div class="stage-card">
           <div class="hdr"><h3>Stage 5 — הקפאה ו-<code>Twin 2</code></h3><span class="badge b-purp">תוכנית על</span></div>
           <div class="meta"><code>903w</code> בלייטנסי <code>40 / 100 / 250 ms</code></div>
-          <div>הקפאת פרמטרים + Hash לשני המסלולים, ובדיקת עמידות ל-<code>100ms</code> (במיוחד ל-<code>EntryCutoff=off</code>): חובה <code>Net &gt; $0</code> ושימור <code>&gt;= 50%</code> מול <code>40ms</code>.</div>
+          <div>הקפאת פרמטרים + Hash לשני המסלולים, ובדיקת עמידות ל-<code>100ms</code> (במיוחד ל-<code>EntryCutoff=off</code>): חובה <code>DayCI95_Lo &gt; $0</code> ב־<code>40ms</code> וב־<code>100ms</code>. יחס השימור מול <code>40ms</code> בוטל ב־<code>2026-12-13</code>.</div>
         </div>
         <div class="stage-card">
           <div class="hdr"><h3>Stage 6 — Clean OOS חדש</h3><span class="badge b-purp">דורש דאטה חדש</span></div>
-          <div class="meta"><code>&gt;= 300w</code> חדשים (<code>&gt;= 3</code> ימי <code>UTC</code> אחרי הקפאת <code>Stage 5</code>)</div>
-          <div>מבחן ירייה אחת חתום מראש על דאטה בתולי: <code>Net &gt; $0</code>, <code>DayCI95_Lo &gt; $0</code>, שימור <code>100ms &gt;= 50%</code>, <code>MaxDD &lt; 25%</code>, ו-<code>0</code> שגיאות.</div>
+          <div class="meta"><code>&gt;= 300w</code> בתולות (<code>&gt;= 3</code> ימי <code>UTC</code>, מעולם לא נראו)</div>
+          <div>מבחן ירייה אחת חתום מראש על דאטה בתולי: <code>Net &gt; $0</code>, <code>DayCI95_Lo &gt; $0</code> ב־<code>40ms</code> וב־<code>100ms</code>, <code>MaxDD &lt; 25%</code>, גבול חלון גרוע (<code>G7</code>), ו-<code>0</code> שגיאות.</div>
         </div>
         <div class="stage-card">
           <div class="hdr"><h3>Stage 7 — <code>Tier 2</code> וביקורת <code>Relayer</code></h3><span class="badge b-purp">תוכנית על</span></div>
@@ -744,25 +838,25 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
   ];
 
   const NODES = [
-    { id: "c1_1", rid: 1, x: 12, y: 50,  h: 54, cls: "n-done", t: "S1-42 Kelly EP0.7", s: "9 קונפיגים · עד +$247.30" },
-    { id: "c1_2", rid: 1, x: 12, y: 114, h: 54, cls: "n-done", t: "S1-41/35/34 ליבה", s: "+$216 / +$65 / +$208" },
-    { id: "c1_3", rid: 1, x: 12, y: 178, h: 54, cls: "n-done", t: "S1-31..33 + S1-43 Cap-100", s: "$250..$1k + Cap100 (+$146)" },
-    { id: "c1_4", rid: 1, x: 12, y: 242, h: 54, cls: "n-done", t: "S1-37/36 NonK גלישה", s: "Price/Cutoff · עד +$220" },
-    { id: "c1_5", rid: 1, x: 12, y: 306, h: 54, cls: "n-done", t: "S1-24 Canary V25/B10", s: "+$111.52 · 3%/27% · ROMAD 12.8" },
-    { id: "c1_6", rid: 1, x: 12, y: 370, h: 54, cls: "n-done", t: "S1-22/23/25/30 מידות", s: "V100 / Leg1Cap · עד +$196" },
-    { id: "c1_7", rid: 1, x: 12, y: 434, h: 54, cls: "n-done", t: "S1-06/09/13/15/39", s: "Gamma/Skew/Toxic/970k" },
+    { id: "c1_1", rid: 1, x: 12, y: 50,  h: 54, cls: "n-done", t: "42-k-ep07-toxic", s: "9 קונפיגים · עד +$247.30" },
+    { id: "c1_2", rid: 1, x: 12, y: 114, h: 54, cls: "n-done", t: "41/35/34 · ליבת Kelly", s: "+$216 / +$65 / +$208" },
+    { id: "c1_3", rid: 1, x: 12, y: 178, h: 54, cls: "n-done", t: "31..33 + 43-k-ep07-cap100", s: "$250..$1k + Cap100 (+$146)" },
+    { id: "c1_4", rid: 1, x: 12, y: 242, h: 54, cls: "n-done", t: "37/36 · synergy", s: "Price/Cutoff · עד +$220" },
+    { id: "c1_5", rid: 1, x: 12, y: 306, h: 54, cls: "n-done", t: "24-shares10-v25 · Canary", s: "+$111.52 · 3%/27% · ROMAD 12.8" },
+    { id: "c1_6", rid: 1, x: 12, y: 370, h: 54, cls: "n-done", t: "22/23/25/30 · shares/notional", s: "V100 / Leg1Cap · עד +$196" },
+    { id: "c1_7", rid: 1, x: 12, y: 434, h: 54, cls: "n-done", t: "06/09/13/15/39", s: "Gamma/Skew/Toxic/970k" },
     { id: "c1_8", rid: 1, x: 12, y: 506, h: 54, cls: "n-out",  t: "Eliminated (330 unique)", s: "Leg2, AdmitCxl, LeadLag, USD" },
 
-    { id: "c2_1", rid: 2, x: 200, y: 78,  h: 64, cls: "n-done", t: "S2-01a/b (Tier A · 7)", s: "2 passed · #2/5 failed tail" },
-    { id: "c2_2", rid: 2, x: 200, y: 172, h: 64, cls: "n-done", t: "S2-02a/b/c (A+B · 11)", s: "3 passed · Cap-100 + $250..$1k" },
-    { id: "c2_3", rid: 2, x: 200, y: 274, h: 64, cls: "n-done", t: "S2-01a(2)+03a+04a (A · 10)", s: "0 passed · canary failed G4" },
-    { id: "c2_4", rid: 2, x: 200, y: 374, h: 64, cls: "n-done", t: "S2-03b + S2-04b..e (B · 15)", s: "0 passed · Gamma/Var/size" },
-    { id: "c2_5", rid: 2, x: 200, y: 462, h: 58, cls: "n-done", t: "S2-05a..d (Tier B · 6)", s: "0 passed · side mechanisms" },
+    { id: "c2_1", rid: 2, x: 200, y: 78,  h: 64, cls: "n-done", t: "44(2)/45 (Tier A · 7)", s: "2 passed · 45-b failed tail" },
+    { id: "c2_2", rid: 2, x: 200, y: 172, h: 64, cls: "n-done", t: "46/47/48 (A+B · 11)", s: "3 passed · Cap-100 + $250..$1k" },
+    { id: "c2_3", rid: 2, x: 200, y: 274, h: 64, cls: "n-done", t: "44(2)+49+53 (A · 10)", s: "0 passed · canary failed G4" },
+    { id: "c2_4", rid: 2, x: 200, y: 374, h: 64, cls: "n-done", t: "50..52 + 54..57 (B · 15)", s: "0 passed · Gamma/Var/size" },
+    { id: "c2_5", rid: 2, x: 200, y: 462, h: 58, cls: "n-done", t: "58..61 (Tier B · 6)", s: "0 passed · side mechanisms" },
 
-    { id: "c3_1", rid: 3, x: 388, y: 124, h: 70, cls: "n-done", t: "🏅 Track B: S2-02a #2/4", s: "+$257.83 · MaxDD 6% · tail -$19.83" },
+    { id: "c3_1", rid: 3, x: 388, y: 124, h: 70, cls: "n-done", t: "🏅 Track B: 46-b", s: "+$257.83 · MaxDD 6% · tail -$19.83" },
     { id: "c3_2", rid: 3, x: 388, y: 368, h: 70, cls: "n-out", t: "Track A: no winner", s: "canary failed G4 (33%/38%)" },
 
-    { id: "c4_1", rid: 4, x: 576, y: 124, h: 70, cls: "n-now", t: "Stage 4 done · Stage 5 next", s: "14/15 -> freeze + Twin 2 (100ms >= 50%)" },
+    { id: "c4_1", rid: 4, x: 576, y: 124, h: 70, cls: "n-now", t: "Stage 4 done · Stage 5 next", s: "14/15 -> freeze F1-F5 + Twin 2 · DayCI95_Lo > $0" },
     { id: "c4_2", rid: 4, x: 576, y: 368, h: 70, cls: "n-wait", t: "Stage 4–5: Track A blocked", s: "no Track A winner to carry" },
 
     { id: "c5_1", rid: 5, x: 764, y: 124, h: 70, cls: "n-wait", t: "Stage 6: OOS (>= 300w)", s: "Track B · WorstW >= -3.5%" },

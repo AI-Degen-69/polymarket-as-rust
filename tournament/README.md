@@ -55,7 +55,7 @@ Every stage dashboard uses the same seven sections, in the same order, with the 
 | Header | Title and status | Stage number, title, one-line scope, four fact chips, status banner, three KPI cards, one warning line |
 | `01` | Gates and thresholds | Stage-only rules, rendered with KaTeX formulas and a short reading |
 | `02` | Candidates and tested settings | Full candidate parameter matrix, with a frozen `DEFAULTS` row |
-| `03` | Results | The promoted rows first, then the full row table with filters |
+| `03` | Results | Verdict tiles, then the plain results table (all rows), then the gates matrix |
 | `04` | Stage analysis | Charts and track cards that belong to this stage only |
 | `05` | Method and selection rule | How the stage selects, promotes or ranks |
 | `06` | Inputs and run record | Pool, hashes, plan hash, binary, checklist |
@@ -69,24 +69,44 @@ The header keeps one shape on every stage page.
 
 A stage level number never mixes with a per-row metric. Interpretation, best values and round counts belong in the sections below, not in the KPI row. A metric that the run did not record shows a dash and a short reason, never `0`. A number that no field holds is marked as a recorded constant in the card or the footer.
 
-### Results table
+### Results (section `03`)
 
-All three dashboards use one results table design in section `03`. Each row is one configuration that passed the stage. The row count equals the count in the KPI card and in the section heading.
+Section `03` has three parts, in this order, on every stage page:
+
+1. Tiles in `.verdict-strip`: passed / advanced / failed / best Net, mirroring the Stage 2 reading. The Stage 1 screen reads `עברו את השלב`, `נשלחו לשלב 2`, `לא עברו`, `מוביל הרווח`.
+2. The plain results table: every row of the stage, with all metrics that belong to that row alone (Net at each fee, ROI, Win, MaxDD, retention, Drag / Tail, deployed / equity, worst window), plus the changed parameters, the verdict and the reason. Filters and sort headers work as before. The heading keeps one phrasing on all four pages: `הגדרות שעברו את השלב — X מתוך Y`.
+3. The gates matrix (`#gatesTbl`): gates are the vertical axis, configurations the horizontal axis, in the same order as table 2. Each cell shows the value the row reached, green where it passes and red where it fails, with the pass text under the value. The first row is frozen and shows the stage verdict: pass only when the stage's own conditions hold. Report-only gates never change the verdict: in Stages 2–4 that is `G5`; Stage 3 also reports `TAIL-REVIEW`; Stage 4 adds a separate eligibility row (`APPROVED` + positive Net + 50%+ retention versus parent); Stage 1 is a screen, so its matrix rows are Δ versus base, tail versus base, the risk path (report-only, never passes a row), and `Nbr` (G6, report-only); the verdict row passes only the profit path (Δ at or above the bar and tail within 5pp of base), and `G1`–`G4` were deferred, so they do not appear as values.
 
 The columns keep one order in every dashboard, grouped by meaning:
 
-1. Identity: the stage unit (`סבב`, `בלוק`, `קבוצה`), the configuration id, and the parameters that differ from `DEFAULTS`. The first two columns stay in place at the side.
-2. Performance: `Net`, `ROI`, `Win`, `MaxDD`, `ROMAD`, `Drag / Tail`.
+1. Identity: `בלוק`, the configuration id (`הגדרה`). The first two columns stay in place at the side (`156px` + `84px`, code only). The Stage 3 track pill sits inside the block cell, never in its own column. The changed-parameters column sits third in Stage 4 and just before the verdict in Stages 1–3 (recorded exception below).
+2. Performance: `Net`, `ROI`, `Win`, `MaxDD`, `ROMAD`, `Drag / Tail` — in this relative order where the stage measures them, in every later fee or window column. `ROMAD` exists only in Stage 1; Stage 4 measures no `ROI` or `Win` (exceptions below).
 3. Stage gates: the columns that belong to that stage only, such as `Δ/w`, retention, `Nbr` or the worst window.
-4. Decision: the verdict, then the reason in the last column.
+4. Decision: the verdict (`פסק דין`), then the reason (`סיבת …`) in the last column.
+
+Section titles are identical in Stages 1–4: `01` gates and thresholds, `03` results (`תוצאות`), `04` stage analysis from different angles, `05` method and selection rule, `06` inputs and run record. Do not add `ודירוג`, `ומדידות` or `זכאות` to a title; put that detail in the section note.
+
+Recorded exceptions — the only columns a stage may omit, each with a note on the page:
+
+- `ROMAD` is shown only in Stage 1; Stages 2–4 omit the column.
+- Stage 1 has no `Win` column (the unit was computed two ways before a fix), its screening verdict reads `עבר סינון`, its `MaxDD` is in dollars, `Net לחלון` sits right after `Net 0%`, and `Δ לחלון מול הבסיס`, `ROI מול הבסיס`, `זנב מול הבסיס` and `Nbr (G6)` sit after the shared columns, before the changed parameters.
+- Stage 4 is an ablation: it measures no `ROI`, `Win` or `ROMAD`, puts the changed parameters third, and inserts parent `Net`, retention versus parent with the paired 95% interval, and worst window between `Net 3%` and `MaxDD`, then verdict, eligibility (`זכאי`) and the eligibility reason. It has no single `DEFAULTS` row.
+
+Number formats and colours are shared: `Net` totals `$255.00` with two decimals and a sign (`+$18.80`), `ROI` two decimals (signed in Stage 1, unsigned in Stages 2–3), percents whole (`51%`), `Drag / Tail` as `57% / 92%`. Colour is by meaning, green / amber / red: `Net` by sign, retention good at 100%+ / ok 50–99% / bad below 50%, `Nbr` good at 60+ / ok 50–59%, `Drag` good at 30% or less / ok to 50%, `Tail` good at 50% or less / ok to 80%, `MaxDD` bad above 25%, `ROMAD` (Stage 1 only) green above 0 / red below. Stage 1 per-window money keeps four decimals (`+$0.8243`) because window means are near zero.
+
+Every row in section `03` is clickable (and keyboard-focusable): it opens one shared modal with the full row detail — identity, all measured metrics, gates and every parameter. Stage 1 opened this modal before; Stages 2–4 now use the same `#modal` / `#sheet` pattern and the shared `.modal` / `.sheet` / `.kv` classes in `dashboard.css`.
+
+### Block and configuration IDs
+
+Every dashboard and the hub show one canonical ID form. A block code is `NN-mnemonic`: a two-digit global number plus a short English name for the block's salient feature (for example `42-k-ep07-toxic`, `45-kelly-toxic`, `66-tox20-scale`). Numbers run in stage order with no gaps: Stage 1 takes `01`–`43`, Stage 2 takes `44`–`61`, Stage 4 takes `62`–`70`. Stage 3 introduces no new blocks. It reuses the Stage 2 numbers, so a setting keeps one code across both pages. A configuration code is `NN-letter`: the block number plus a letter by the configuration's order inside the block (`#1` is `a`, `#2` is `b`). For example, block `45-kelly-toxic` holds settings `45-a` to `45-e`, and a Stage 4 parent reads `44-b`. Source sweep names (`S1-42-...`, `S2-01b-...`) stay unchanged in sweep folders, build inputs and historical plan and ledger documents. The canonical codes map from those source names in each template, so a rebuild keeps the same display. Identity columns are uniform in every results table: block `156px`, config `84px`, one line, code only. Badges and descriptions stay out of the identity cells (the Stage 3 track pill sits inside the block cell). The §02 candidate matrices keep one stage badge column of their own: track/group third in Stages 2–3, arm second in Stage 4. The row modal carries the full detail, including the Stage 4 parent code.
 
 The header row, the two identity columns and the `DEFAULTS` row stay fixed while the table scrolls. The `DEFAULTS` row prints the baseline measurements, so a reader can compare each row against it. The class is `.res-wrap` in [`dashboard.css`](dashboard.css).
 
-All three stage pages share one style file: [`dashboard.css`](dashboard.css). Each build script reads that file and inlines it into the page through the `__SHARED_CSS__` placeholder, so the committed `tournament-hub.html` stays self-contained and the pages cannot drift apart. Edit only `dashboard.css` for style.
+All four stage pages share one style file: [`dashboard.css`](dashboard.css). Each build script reads that file and inlines it into the page through the `__SHARED_CSS__` placeholder, so the committed `tournament-hub.html` stays self-contained and the pages cannot drift apart. Edit only `dashboard.css` for style.
 
-All three stage pages are in Hebrew and read right to left: `<html lang="he" dir="rtl">`. The style file uses logical properties (`inline-start`, `inline-end`), so the layout mirrors without a second sheet. Numbers, config ids and gate names stay in Latin script inside `<bdi dir="ltr">`, so each one reads left to right and does not move in the run. One number, one `<bdi>`. A Hebrew word such as מתוך stays outside the two. Do not put the whole phrase `5 מתוך 49` inside one `<bdi dir="ltr">`: the two numbers swap.
+All four stage pages are in Hebrew and read right to left: `<html lang="he" dir="rtl">`. The style file uses logical properties (`inline-start`, `inline-end`), so the layout mirrors without a second sheet. Numbers, config ids and gate names stay in Latin script inside `<bdi dir="ltr">`, so each one reads left to right and does not move in the run. One number, one `<bdi>`. A Hebrew word such as מתוך stays outside the two. Do not put the whole phrase `5 מתוך 49` inside one `<bdi dir="ltr">`: the two numbers swap.
 
-Stage 1 states that it has no gates: `G1`–`G4` were deferred, so it screens and promotes. Stage 2 lists the six amended gates. Stage 3 adds the two track tail bounds.
+Stage 1 states that it has no gates: `G1`–`G4` were deferred, so it screens and promotes. Stage 2 lists the six amended gates. Stage 3 adds the two track tail bounds. Stage 4 lists its eligibility rule (APPROVED verdict, positive Net, 50%+ retention versus parent).
 
 ## Quick Links
 
