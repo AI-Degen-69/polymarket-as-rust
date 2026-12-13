@@ -106,7 +106,7 @@ To prove PnL is structural spread-capture edge rather than favorable drift or bi
 ### 3.2 Twin 2: The Jittered-Timing Twin `[Implemented at fixed delay; seeded jitter Planned]`
 * **Purpose:** Tests whether edge survives WebSocket jitter and REST roundtrip spikes.
 * **Mechanism:** Uses identical pricing math at the wire delay set by `--latency-ms`. The `2026-12-06` run compared `40 / 100 / 250 ms` on `769` windows across `9` UTC dates (`20261206_lat-stress-769w`). Seeded randomized order/cancel jitter remains `[Planned]`.
-* **Requirement:** The candidate must keep net PnL positive at `<= 100 ms` wire latency and retain at least `50%` of its `40 ms` net PnL. Treat `250 ms` as an outage case, not a deployment target.
+* **Requirement:** The candidate must keep net PnL positive at `<= 100 ms` wire latency, and the day-clustered `95%` lower bound on its `Net` must stay above zero at `40 ms` and `100 ms`. The retention against `40 ms` is reported as context and is not gated (`2026-12-13`). Treat `250 ms` as an outage case, not a deployment target.
 
 ---
 
@@ -184,6 +184,8 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
 > **`[Observed]` Why `Dec 07+` gates promotion:** the `769w` pool holds `9` day-clusters, and the UTC day is the independent unit. The `100 ms` day `95%` CI is `[-$0.0078, +$0.2052]`, which contains zero. Extra windows inside those `9` days narrow neither bound. New UTC dates do.
 
 > **`[Amendment — 2026-12-11, operator directive]` Worst-window bound is report-only:** the former pre-registered tail gate (worst single window `>= -$12.50`) is superseded at every stage. A single bad window never disqualifies a configuration. `WorstWin` is reported beside Net and flags a Stage 4 mechanism review. Provenance retained: on `769w` the worst window was `-$12.39`, a `$0.11` margin under the former bound.
+
+> **`[Amendment — 2026-12-13, Stage 5 pre-registration]` Two ratios are retired and the bound becomes a gate.** The report-only reading above holds through Stage 4. From Stage 5 a setting freezes only when all hold: the `0%` verdict is `APPROVED`; the worst window sits inside the `stage3-tailcheck.py` bound (`G7`); window integrity passes; the day-clustered `95%` lower bound on `Net` is above zero at `40 ms` and `100 ms`; and drag is `<= 30%` with tail `<= 50%` (`G5`, back to a gate with its existing caps). The `>= 50%` parent-relative retention bar and the `>= 50%` latency-retention bar are no longer read: the first sits inside its own noise band, and both reward a smaller stake. `G3` keeps its own chronological `50%` bar, which is a different measure. Stage 4 and earlier verdicts stand as published. Source: [stage-5/PLAN.md](../tournament/stage-5/PLAN.md) §3.
 
 #### Diagnostics — reported, never a filter
 
