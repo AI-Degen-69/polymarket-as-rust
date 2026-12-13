@@ -225,7 +225,7 @@ Readings in runbook order:
 
 **[Verified Fact] Why `Dec 07+` gates promotion:** two conditions bind. The pool holds `9` day-clusters, and the UTC day is the independent unit. The `100 ms` day `95%` CI is `[-$0.0078, +$0.2052]`, which contains zero. More windows inside the same `9` days fix neither condition. New UTC dates do.
 
-**[Verified Fact] Next gate:** the pre-Stage-1 `Dec 07+` OOS pre-registration was purged as void and superseded by the Stage 1 -> Stage 2 tournament on the `553` clean windows in `tournament/stage-2/inputs/stage1-unseen-553w.txt`. Five promotion gates still bind before live canary: expectancy and CI, `100 ms` latency retention, tail and hygiene, live-readiness tier 2, and operator sign-off. Markout is reported only.
+**[Verified Fact] Next gate:** the pre-Stage-1 `Dec 07+` OOS pre-registration was purged as void and superseded by the Stage 1 -> Stage 2 tournament on the `553` clean windows in `tournament/stage-2/inputs/stage1-unseen-553w.txt`. Five promotion gates still bind before live canary: expectancy and CI, `100 ms` latency survival (the retention ratio is retired, `2026-12-13`), tail and hygiene, live-readiness tier 2, and operator sign-off. Markout is reported only.
 
 ## 4. Forward-Testing Campaign Audit
 

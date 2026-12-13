@@ -283,9 +283,11 @@ All nine blocks have run and this read is complete. Three items need a decision,
 
 No Stage 4 row is a Stage 5 candidate on its own record. The eligible rows that hold the tail bound keep `54–68%` of parent Net, which is a size cut, not a mechanism gain. The rows with the best Net breach the bound. The next test is the settlement drag, then a cap and toxic-spread freeze on fresh windows.
 
+> **[Decision — `2026-12-13`] All three items are closed.** See §9 `A4`. The [Stage 5 pre-registration](../../stage-5/PLAN.md) adopts an absolute rule, makes the worst-window bound a gate (`G7`), and puts the settlement drag first (`G5` back to a gate). Item 1 is not adopted exactly as suggested: the interval is the day-clustered interval on the row's own `Net`, not the parent-relative interval, because a size cut would fail a parent-relative test by construction.
+
 ## 9. Amendments
 
-Dated records of a change to a command or a record. None of these changes a rule, a threshold, a gate or a pool.
+Dated records of a change to a command or a record. `A1`–`A3` change no rule, threshold, gate or pool, and change no number in this file. `A4` records the three decisions taken on `2026-12-13`. They apply from Stage 5 onward and change no Stage 4 value.
 
 ### A1 — `2026-12-12` — run command for the tail check
 
@@ -311,3 +313,12 @@ Dated records of a change to a command or a record. None of these changes a rule
 - **Check:** `S4-L02b-lat100` `#3/6` reads a paired difference of `-$99.06`, the same value as §4.1. `S4-01b-cap100` `#2/5` reads `-$314.27`, the same value as §7.
 - **Numbers and thresholds:** unchanged. Every Net, ratio, verdict and eligibility value stands as it was. A row whose parent Net is not positive keeps `—`.
 - **Dashboard:** the column `שימור Net מול הורה` shows the same interval, read from `paired.json`.
+
+### A4 — `2026-12-13` — the three Stage 5 decisions
+
+- **What these close:** the three open items in §8. The rules themselves live in [`../../stage-5/PLAN.md`](../../stage-5/PLAN.md) §3. This note records the decision and its effect on this file.
+- **Item 1 — retention rule.** The parent-relative `Retention >= 50%` bar is retired from Stage 5 onward. A row now needs the lower bound of its own day-clustered `95%` interval on `Net` above zero, at `40 ms` and at `100 ms`. Reason: §7 puts the `50%` bar inside its own interval (`45%` reads `-13…103%`), and the bar rewards a size cut. Gate `G3` keeps its own `50%` bar; the two measures were never the same one (see `A2`).
+- **Item 2 — worst-window bound.** The bound is a gate from Stage 5 onward (`G7`). The value is the one `scripts/stage3-tailcheck.py` already prints: `-$12.50` on Track A, `-3.5%` of the bankroll on Track B. No threshold changed. Stage 4 verdicts stay as published: `G7` is not applied back to them, and `9` Stage 4 rows keep their `APPROVED` reading beside a breached bound.
+- **Item 3 — settlement drag.** `G5` returns to a gate with its existing caps (drag `<= 30%`, tail `<= 50%`), and it is measured before any latency replay. On the `7` Stage 5 candidate settings it reads drag `28–61%` and tail `56–85%`, so all `7` fail. The next work is the settlement mechanism (dust trap and pre-expiry book collapse), not parameter tuning.
+- **Stage 5 set.** `14` rows advance under `PLAN.md` §6.4. `G7` removes `S2-01a` `#4/4`, `S2-02b` `#5/6` and `S2-02b` `#6/6`, whose only variants breach the bound. `11` rows remain, and they collapse to `7` unique settings, because `V1`, `V3` and `V4` each appear under two or three row names.
+- **Effect on this file:** none. No `Net`, ratio, gate, verdict, eligibility value or flag state changes. Every number in §2–§7 stands as read on `2026-12-12`.
