@@ -94,7 +94,7 @@ Settlement is the largest single cost at every cell. Fees are near zero in this 
 ## 7. Next step
 
 1. **Do not rerun Stage 5 and do not change a gate.** The rule is locked and the result stands.
-2. **Test the settlement drag next.** It costs `43%` of gross trade profit at `40 ms`, and no arm has touched it. This is the largest unresolved cost.
+2. **Test the settlement drag next.** It costs `40–74%` of gross trade profit at `40 ms`, and no arm has touched it. This is the largest unresolved cost. The share is not flat. It reads `40–48%` on the five cap-`$100` cells and `71–74%` on the four scale cells. See [`post-read-tests.md`](post-read-tests.md) §2.1 for the measured values.
 3. **Replace `F3` with the day-level test before the next freeze.** One positive-Net test on `11` UTC-day blocks, plus `MaxDD`. Keep the `50%` bar as a report, not a gate.
 4. **Stage 6 stays blocked.** Do not open the `Dec 09–11` windows for a freeze decision. They are pre-freeze data and cannot serve Stage 6.
 
