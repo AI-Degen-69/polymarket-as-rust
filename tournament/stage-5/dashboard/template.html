@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>שלב 5 — הקפאת מועמד וריפרליי Twin 2</title>
+<style>__SHARED_CSS__</style>
+<style>
+  .crit-list{display:grid;gap:8px;margin-top:12px}
+  .crit-row{display:grid;grid-template-columns:190px minmax(220px,1fr) 1.4fr;gap:12px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+  .crit-var{font-weight:700;font-size:13px}
+  .crit-val{font-family:var(--mono);font-size:12px;color:var(--teal);direction:ltr;text-align:start}
+  .crit-note{color:var(--dim);font-size:12.5px}
+  @media(max-width:900px){.crit-row{grid-template-columns:1fr}}
+  .bar{display:grid;grid-template-columns:150px 1fr 64px;gap:10px;align-items:center;font-size:12.5px;margin:7px 0}
+  .bar .track{height:14px;background:var(--panel2);border-radius:4px;overflow:hidden}
+  .bar .fill{display:block;height:100%;background:linear-gradient(90deg,#2f8f88,var(--teal));border-radius:4px}
+  .bar.neg .fill{background:linear-gradient(90deg,#8a3030,var(--red))}
+  .scroll{overflow:auto;max-height:760px;border:1px solid var(--line);border-radius:12px}
+  .freeze{background:var(--green-bg);border:1px solid var(--green-border);border-radius:12px;padding:14px 18px;margin-top:14px}
+  .nofreeze{background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:12px;padding:14px 18px;margin-top:14px}
+  td.id{font-family:var(--mono);white-space:nowrap}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="backbtn" href="../../tournament-hub.html">חזרה ללוח הטורניר</a>
+  <div class="eyebrow">טורניר · שלב 5</div>
+  <h1>הקפאת מועמד וריפרליי <bdi dir="ltr">Twin 2</bdi></h1>
+  <div class="sub">תשע ההגדרות שעלו משלב <bdi dir="ltr">4</bdi> נבדקות כאן בשלושה עיכובי רשת: <bdi dir="ltr">40 / 100 / 250 ms</bdi>, על מאגר של <bdi dir="ltr">903</bdi> חלונות. השלב מקפיא מועמד יחיד למסלול <bdi dir="ltr">B</bdi>, או רושם <bdi dir="ltr">NO-FREEZE</bdi>. אין חלונות חדשים.</div>
+  <div class="metaline">__CHIPS__</div>
+</div></header>
+
+<div class="wrap">
+  <div class="banner __BANNER_CLASS__">__BANNER__</div>
+  <div class="kpis">__KPIS__</div>
+  <p class="kpi-warn"><b>הזנב לדיווח בלבד.</b> חלון גרוע אחד אינו פוסל שורה. שער <bdi dir="ltr">F4</bdi> הוא רווח בוטסטרפ על <bdi dir="ltr">Net</bdi> של <bdi dir="ltr">100 ms</bdi>, ולא רווח על ההפרש מול <bdi dir="ltr">40 ms</bdi>.</p>
+
+  <h2>שערים וכלל הקפאה <span class="tag">01</span></h2>
+  <p class="note">התכנית נעולה. מקור: <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a> §5.</p>
+  <div class="crit-list">
+    <div class="crit-row"><span class="crit-var">F0 · שלמות חלונות</span><span class="crit-val">n = 903 ∧ Σ net = Net</span><span class="crit-note">כל שורה בכל בלוק. סכום <code>window_end</code> חייב להתאים ל־<code>Net</code> בסיכום.</span></div>
+    <div class="crit-row"><span class="crit-var">F1 · בסיס 40ms</span><span class="crit-val">G1–G6 = APPROVED ∧ Net &gt; 0</span><span class="crit-note">פסק הדין ב־<code>0%</code> על אותו מאגר.</span></div>
+    <div class="crit-row"><span class="crit-var">F2 · Net ב־100ms</span><span class="crit-val">Net(100) &gt; 0</span><span class="crit-note">הערך הנקי, לא השימור.</span></div>
+    <div class="crit-row"><span class="crit-var">F3 · שימור</span><span class="crit-val">Net(100) / Net(40) ≥ 50%</span><span class="crit-note">אותה הגדרה, אותם <code>903</code> חלונות.</span></div>
+    <div class="crit-row"><span class="crit-var">F4 · מובהקות</span><span class="crit-val">CI95(Net 100) &gt; 0</span><span class="crit-note">בוטסטרפ על <code>10,000</code> דגימות, זרע <code>20261212</code>. רווח שמכיל אפס אינו עובר.</span></div>
+    <div class="crit-row"><span class="crit-var">F5 · MaxDD</span><span class="crit-val">MaxDD(100) ≤ 25%</span><span class="crit-note">נמדד מההון בשיא.</span></div>
+    <div class="crit-row"><span class="crit-var">F6 · שכנים</span><span class="crit-val">neighbours(100) ≥ 60%</span><span class="crit-note">שכנים רווחיים באותו בלוק.</span></div>
+    <div class="crit-row"><span class="crit-var">הקפאה</span><span class="crit-val">max Net(100) among eligible</span><span class="crit-note">מועמד יחיד. תיקו הולך ל־<code>Net(250)</code>. <code>250 ms</code> נמדד ומדווח, לא חוסם. ערך שלילי מסמן <code>LATENCY-250</code>.</span></div>
+  </div>
+
+  <h2>ההגדרות שקפאו לבדיקה <span class="tag">02</span></h2>
+  <p class="note">איחוד שלבי <bdi dir="ltr">4</bdi> §6.4: <bdi dir="ltr">14</bdi> שורות מתקדמות שהופכות ל־<bdi dir="ltr">9</bdi> הגדרות ייחודיות. שלוש שורות חוזרות על אותה הגדרה, וכך גם שתי שורות נוספות.</p>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>מזהה</th><th>בנק</th><th>Kelly c</th><th>EP</th><th>רעילות</th><th>תקרה</th><th>הורי שלב 3</th><th class="num">Net שלב 4</th></tr></thead>
+      <tbody>__CAND_ROWS__</tbody>
+    </table>
+  </div>
+
+  <h2>תוצאות <span class="tag">03</span></h2>
+  <p class="note">כל הגדרה מופיעה שלוש פעמים, בעיכוב אחר. «שימור» הוא <bdi dir="ltr">Net(latency) / Net(40 ms)</bdi>. העמודות <bdi dir="ltr">F0–F6</bdi> נקראות כדי לקבוע הקפאה. <bdi dir="ltr">250 ms</bdi> מדווח בלבד.</p>
+  __FREEZE__
+  <div class="scroll" style="margin-top:12px">
+    <table>
+      <thead><tr><th>מזהה</th><th>בנק</th><th>c</th><th>EP</th><th>רעילות</th>
+        <th class="num">Net 40</th><th class="num">Net 100</th><th class="num">Net 250</th>
+        <th class="num">שימור 100</th><th class="num">שימור 250</th>
+        <th class="num">MaxDD 100</th><th class="num">שכנים 100</th><th>פסק דין 40</th>
+        <th class="num">CI95 תחתון 100</th><th>F0–F6</th><th>הקפאה</th></tr></thead>
+      <tbody>__RES_ROWS__</tbody>
+    </table>
+  </div>
+
+  <h2>ניתוח השלב <span class="tag">04</span></h2>
+  <p class="note">שימור ה־<bdi dir="ltr">Net</bdi> בכל עיכוב מול <bdi dir="ltr">40 ms</bdi>. עמודה שלילית פירושה שההגדרה הפסידה כסף בעיכוב הזה.</p>
+  <div class="card"><h3>שימור Net ב־100ms</h3>__BARS100__</div>
+  <div class="card" style="margin-top:14px"><h3>הרכב Net אצל המועמד המוביל ב־100ms</h3>__COMP__</div>
+
+  <h2>שיטה וכלל הקפאה <span class="tag">05</span></h2>
+  <div class="crit-list">
+    <div class="crit-row"><span class="crit-var">איחוד שלב 4</span><span class="crit-val">4 unflagged ∪ cleared parents</span><span class="crit-note">כל שורה מתקדמת עם הווריאנט הזכאי בעל ה־Net הגבוה. שלב 4 סימן 10 דגלים כנקיים ושורה אחת כ־<code>HOLDS-FLAG</code>.</span></div>
+    <div class="crit-row"><span class="crit-var">ללא חלונות חדשים</span><span class="crit-val">pool = 903w</span><span class="crit-note">חלונות <code>2026-12-09</code> עד <code>2026-12-11</code> שמורים לשלב 6. שלב 5 אינו קונה ראיה חדשה.</span></div>
+    <div class="crit-row"><span class="crit-var">מסלול A</span><span class="crit-val">no candidate</span><span class="crit-note">שתי שורות ה־canary נכשלו ב־<code>G4</code> (MaxDD ‎33%, 38%). אין הקפאה למסלול A.</span></div>
+    <div class="crit-row"><span class="crit-var">תוצאה שלילית</span><span class="crit-val">NO-FREEZE</span><span class="crit-note">אם אין תא שעובר את F0–F6, שלב 6 נשאר חסום. אין שינוי שער ואין סבב חוזר.</span></div>
+  </div>
+
+  <hr class="sectionsep">
+
+  <h2>קלטים ויומן ריצה <span class="tag">06</span></h2>
+  <div class="scroll">
+    <table><tbody>__RECORD__</tbody></table>
+  </div>
+
+  <h2>לקרוא בזהירות <span class="tag">07</span></h2>
+  <ul class="muted" style="line-height:1.9">
+    <li>המאגר זהה לשלב 3 ולשלב 4. הוא אינו ראיה חדשה, ואינו מכריע לגבי משטר עתידי.</li>
+    <li>הדמיה של תור ומילוי. נתח ה־trade-through של <bdi dir="ltr">20.23%</bdi> נשאר סיכון פתוח עד שלב 7.</li>
+    <li>הזנב מדווח בלבד. <bdi dir="ltr">C6</bdi> ו־<bdi dir="ltr">C9</bdi> חרגו מגבול שלב 4 (‎-$51.90 ו־-$59.73).</li>
+    <li>תא אחד בכל עיכוב הוא מדידה אחת. אין לספור ארבע הצלחות משפחתיות כעדויות בלתי תלויות.</li>
+  </ul>
+
+  <footer>נבנה מ־<code>__DATA_SOURCE__</code>. עמוד סטטי. <span class="src">__BUILT__</span></footer>
+</div>
+</body>
+</html>
