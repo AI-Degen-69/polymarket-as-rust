@@ -14,6 +14,7 @@
 | [`PLAN.md`](PLAN.md) | Locked pre-registration: set, commands, gates, freeze rule, deviations |
 | `ledger/pre-run-record.md` | Commit, binary hash, pool hash, plan hash, checklist |
 | `ledger/results.md` | Read sheet and freeze decision |
+| `ledger/post-read-tests.md` | Day-level retest and settlement drag |
 | `dashboard/` | Result page in the Stage 3 style |
 | `inputs/` | Empty. The pool is the Stage 3 list |
 
