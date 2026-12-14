@@ -189,6 +189,8 @@ Candidate configurations generated from `scripts/sweep-params.ps1` must pass all
 
 > **`[Amendment — 2026-12-14, operator decision]` `G5` leaves the blocking gates.** The `G5` clause of the 2026-12-13 amendment is superseded. From Stage 5 onward `Drag` and `TailDrag` are measured statistics only: they print in every summary and never block a verdict or a freeze. Rationale: the settlement mechanism that could repair stranded residuals is permanently `NO_GO`, and drawdown risk is already bounded by `G4` on the opening-balance equity curve. The 2026-12-13 caps (`30%`/`50%`) remain readable as diagnostics. Stages 1–4 verdicts stand as published.
 
+> **`[Amendment — 2026-12-14, operator decision]` `G7` leaves the blocking gates.** The `G7` clause of the 2026-12-13 amendment, and Stage 5 PLAN §3.2/F2 for any future freeze, are superseded. The 2026-12-11 reading is restored: `WorstWin` is a reported statistic beside Net and never disqualifies a configuration. Rationale: one window among hundreds cannot override a profitable run that passes every other gate; cumulative risk is already bounded by `G4`. The Stage 5 read stands as published (the bound removed `0` of its `7` settings).
+
 #### Diagnostics — reported, never a filter
 
 The markout telemetry does not sit on the ladder. It reports, and it rejects nothing. `scripts/sweep-params.ps1` ranks and prints `MO1s`/`MO5s` but holds no markout verdict path, so no markout value can block a promotion.
