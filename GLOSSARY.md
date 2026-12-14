@@ -52,6 +52,8 @@ An experiment compares configurations. Four words name them.
 | **Retired baseline engine** | The removed naive engine that produced `Baseline PnL` and `AlphaEdge`. | [project-glossary.html](docs/explanations/project-glossary.html) | The strategy baseline. That engine no longer runs. |
 | **Twin 1** | The removed `NaiveBaselineEngine` that quoted `mid − 1 tick`. Nothing runs it now. | [spec §3.1](docs/strategy-verification-spec.md) | Twin 2. Twin 1 measured `AlphaEdge`. |
 | **Twin 2** | The same strategy replayed at a fixed `--latency-ms` wire delay. | [spec §3.2](docs/strategy-verification-spec.md), `docs/experiments/` | Live latency. Twin 2 is a replay stress, not a connectivity test. |
+| **Canonical block ID** | Global two-digit block code plus short mnemonic (`NN-mnemonic`, e.g. `62-cap100-anchor`, `53-canary`). | [tournament/README.md](tournament/README.md), all dashboards | Legacy sweep folder names (`S1-*`, `S2-*`, `S4-*`). Always use canonical IDs with the operator. |
+| **Canonical configuration ID** | Block number plus zero-gap order letter (`NN-letter`, e.g. `62-b`, `65-a`). | [tournament/README.md](tournament/README.md), all dashboards | Row indices (`#2/4`) or ad-hoc nicknames. One configuration keeps one canonical ID. |
 
 > `Baseline` alone is ambiguous in prose. Write `control arm`, `strategy baseline`, or `retired baseline engine`. The pre-registration header keeps the literal marker `**Baseline:**`. `scripts/prereg_contract.py` reads that marker as a lookup key, never as a meaning.
 

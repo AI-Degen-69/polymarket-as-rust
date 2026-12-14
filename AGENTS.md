@@ -100,6 +100,16 @@ Treat implementation plans as technical specifications, not as proof that their 
 
 Historical phase gates must not automatically block unrelated current research after those phases have been completed. Apply a gate when its scope is relevant.
 
+### Canonical Tournament IDs (Mandatory)
+
+Always name tournament blocks and configurations using their **canonical dashboard IDs** (`NN-mnemonic` for blocks, `NN-letter` for configurations; full convention in `tournament/README.md` §Block and configuration IDs):
+
+* Stage 1: `01`–`43` (e.g., `42-k-ep07-toxic`, `42-b`)
+* Stage 2 & Stage 3: `44`–`61` (e.g., `46-kelly-cap100`, `46-b`, `53-canary`, `53-a`)
+* Stage 4: `62`–`70` (e.g., `62-cap100-anchor`, `62-b`, `65-ep08-toxic`, `65-a`)
+
+Never address the operator using legacy source-sweep prefixes (`S1-*`, `S2-*`, `S4-*`) or ad-hoc ledger nicknames unless directly quoting a literal log directory path.
+
 ## 4. Project State and Continuity
 
 You are responsible for maintaining accurate project continuity.
