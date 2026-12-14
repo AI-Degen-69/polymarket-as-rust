@@ -438,9 +438,8 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
   </div>
 
   <h2>דרישות מעבר (תנאים למעבר שלב / קידום) <span class="tag">02</span></h2>
-  <p class="note">שלב 2 הוא מסננת, לא דירוג. כל 6 התנאים נדרשים יחד (<code>AND</code>) ב־<bdi dir="ltr">0%</bdi> וב־<bdi dir="ltr">3%</bdi> החזר (הקידום קורא את עמודת <bdi dir="ltr">0%</bdi>). הספים רשומים מראש ב־<a href="../plan.md" style="color:var(--teal)">plan.md סעיף 3.3</a> (<bdi dir="ltr">PR #219</bdi>) ואינם זזים אחרי הקריאה. קבוצה 2 מוסיפה מוביל אחד לכל מדד כסט נפרד שאינו מחליף אישור Tier A.</p>
   <div class="crit-list">
-      <div class="crit-row"><span class="crit-var">MIN_WIN_N</span><span class="crit-val">\(\text{Complete Windows} \ge 400\)</span><span class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</span></div>
+      <div class="crit-row"><span class="crit-var">MIN_SAMPLE_N</span><span class="crit-val">\(\text{Sample Size} \ge 400\)</span><span class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</span></div>
       <div class="crit-row"><span class="crit-var">IS_NET_0_USD</span><span class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in }70\%\text{ of windows}\right] > \$0\)</span><span class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</span></div>
       <div class="crit-row"><span class="crit-var">OOS_NET_0_USD</span><span class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in remaining }30\%\right] > \$0\)</span><span class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</span></div>
       <div class="crit-row"><span class="crit-var">CHRON_RET_PCT</span><span class="crit-val">\(\frac{\text{Avg PnL/w (last 30\%)}}{\text{Avg PnL/w (first 70\%)}}\times100\% \ge 50\% \mid \text{Avg PnL/w (first 70\%)} > \$0\)</span><span class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</span></div>
@@ -498,7 +497,7 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
 
   <div class="card" style="margin-top:14px">
     <div class="gates-hdr"><h3>תנאי מעבר</h3><span class="small" id="gatesCount"></span></div>
-    <p class="chart-cap">שורות הן 6 תנאי המעבר הפעילים (<code>MIN_WIN_N</code>, <code>IS_NET_0_USD</code>, <code>OOS_NET_0_USD</code>, <code>CHRON_RET_PCT</code>, <code>MAX_DD_PCT</code>, <code>NBR_PCT</code>), ועמודות הן ההגדרות (מושפע מהסינון והמיון של הטבלה למעלה). ירוק = עומד בסף, אדום = מתחת לסף. שורת הפסק הקפואה בראש דורשת מעבר של כל 6 התנאים יחד (<code>AND</code>) ב־<bdi dir="ltr">0%</bdi> החזר. <bdi dir="ltr">GATED</bdi> פירושו ש־<code>MAX_DD_PCT</code> לא נקרא כי <code>IS_NET_0_USD</code> לא עבר.</p>
+    <p class="chart-cap">שורות הן 6 תנאי המעבר הפעילים (<code>MIN_SAMPLE_N</code>, <code>IS_NET_0_USD</code>, <code>OOS_NET_0_USD</code>, <code>CHRON_RET_PCT</code>, <code>MAX_DD_PCT</code>, <code>NBR_PCT</code>), ועמודות הן ההגדרות (מושפע מהסינון והמיון של הטבלה למעלה). ירוק = עומד בסף, אדום = מתחת לסף. שורת הפסק הקפואה בראש דורשת מעבר של כל 6 התנאים יחד (<code>AND</code>) ב־<bdi dir="ltr">0%</bdi> החזר. <bdi dir="ltr">GATED</bdi> פירושו ש־<code>MAX_DD_PCT</code> לא נקרא כי <code>IS_NET_0_USD</code> לא עבר.</p>
     <div class="gates-wrap" style="margin-top:10px">
       <table id="gatesTbl">
         <thead id="gatesHead"></thead>
@@ -948,7 +947,7 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
     var box = document.getElementById("chartFunnel2");
     if(!box) return;
     var steps = [
-      { label:"נכנסו למבחן", n:M.configs, c:"var(--blue)", note:"כל 49 ההגדרות (MIN_WIN_N ≥ 400 מתקיים בכולן)" },
+      { label:"נכנסו למבחן", n:M.configs, c:"var(--blue)", note:"כל 49 ההגדרות (MIN_SAMPLE_N ≥ 400 מתקיים בכולן)" },
       { label:"עברו רווח IS ו־OOS (IS_NET + OOS_NET)", n:survived(2), c:"var(--blue)", note:"נפסלו ב־IS_NET / OOS_NET: " + (M.configs - survived(2)) },
       { label:"עברו שימור כרונולוגי (CHRON_RET_PCT)", n:survived(3), c:"var(--teal)", note:"לא עברו CHRON_RET_PCT או ללא שימור מדויק: " + (survived(2) - survived(3)) },
       { label:"עברו ירידה מקסימלית (MAX_DD_PCT)", n:survived(4), c:"var(--teal)", note:"נפסלו ב־MAX_DD_PCT: " + (survived(3) - survived(4)) },
@@ -1189,12 +1188,12 @@ function openRow(r, op){
     if(g.is_windows != null && g.oos_windows != null) return (+g.is_windows) + (+g.oos_windows);
     return M.windows != null ? +M.windows : null;
   }
-  var ACTIVE_GATES = ["MIN_WIN_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT"];
+  var ACTIVE_GATES = ["MIN_SAMPLE_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT"];
   function gatePass(r, id){
     var g = r.gate || {};
     var st = null;
     var legacy = null;
-    if(id === "MIN_WIN_N"){
+    if(id === "MIN_SAMPLE_N"){
       var w = winCount(r);
       st = w == null ? null : w >= 400;
     } else if(id === "IS_NET_0_USD" || id === "G1"){
@@ -1225,7 +1224,7 @@ function openRow(r, op){
   function gateVal(r, id){
     var g = r.gate || {};
     switch(id){
-      case "MIN_WIN_N": { var w = winCount(r); return w == null ? "—" : '<bdi dir="ltr">' + w + 'w</bdi>'; }
+      case "MIN_SAMPLE_N": { var w = winCount(r); return w == null ? "—" : '<bdi dir="ltr">' + w + 'w</bdi>'; }
       case "IS_NET_0_USD": return g.is == null ? "—" : money(g.is);
       case "OOS_NET_0_USD": return g.oos == null ? "—" : money(g.oos);
       case "CHRON_RET_PCT": return pp(g.retention);
@@ -1235,7 +1234,7 @@ function openRow(r, op){
     return "—";
   }
   var gates = [
-    {id:"MIN_WIN_N", sub:"חלונות שלמים ≥ 400 (300 שניות לחלון)"},
+    {id:"MIN_SAMPLE_N", sub:"חלונות שלמים ≥ 400 (300 שניות לחלון)"},
     {id:"IS_NET_0_USD", sub:"חציון רווח 70% פנימי (200 פיצולים) > $0"},
     {id:"OOS_NET_0_USD", sub:"חציון רווח 30% חיצוני (200 פיצולים) > $0"},
     {id:"CHRON_RET_PCT", sub:"שימור כרונולוגי (30% אחרונים / 70% ראשונים) ≥ 50%"},

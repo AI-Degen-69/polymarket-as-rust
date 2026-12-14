@@ -437,17 +437,16 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
   </div>
 
   <h2>דרישות מעבר (תנאים למעבר שלב / קידום) <span class="tag">02</span></h2>
-  <p class="note">כל 9 התנאים נדרשים יחד (<code>AND</code>). הגדרה זכאית רק אם היא עומדת בכל התנאים וגם פסק הדין שלה <bdi dir="ltr">APPROVED</bdi>: <code>IS_NET_0_USD</code>, ‏<code>OOS_NET_0_USD</code>, ‏<code>CHRON_RET_PCT</code>, ‏<code>MAX_DD_PCT</code> ו־<code>NBR_PCT</code> עוברים, וגם <code>NET_0_USD &gt; $0</code> ו־<code>PARENT_RET_PCT ≥ 50%</code>. התכנית נעולה והתנאים לא משתנים. מקור: <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a> סעיפים <bdi dir="ltr">6.1</bdi> ו־<bdi dir="ltr">6.2</bdi>.</p>
   <div class="crit-list">
-      <div class="crit-row"><span class="crit-var">MIN_WIN_N</span><span class="crit-val">\(\text{Complete Windows} \ge 400\)</span><span class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</span></div>
+      <div class="crit-row"><span class="crit-var">MIN_SAMPLE_N</span><span class="crit-val">\(\text{Sample Size} \ge 400\)</span><span class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</span></div>
+      <div class="crit-row"><span class="crit-var">LOG_SYNC_N</span><span class="crit-val">\(\text{Sample Size} = 903\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\)</span><span class="crit-note">כל 903 החלונות הושלמו, וההפרש בין סכום רווחי החלונות בלוגים לבין <code>NET_0_USD</code> בסיכום הוא <code>$0.005</code> לכל היותר.</span></div>
       <div class="crit-row"><span class="crit-var">IS_NET_0_USD</span><span class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in }70\%\text{ of windows}\right] > \$0\)</span><span class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</span></div>
       <div class="crit-row"><span class="crit-var">OOS_NET_0_USD</span><span class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in remaining }30\%\right] > \$0\)</span><span class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</span></div>
+      <div class="crit-row"><span class="crit-var">NET_0_USD</span><span class="crit-val">\(\text{Sum of PnL (all 903 windows)} > \$0\)</span><span class="crit-note">סך הרווח הנקי ב-<code>0%</code> החזר על פני כל 903 החלונות גדול מ-<code>$0</code>.</span></div>
       <div class="crit-row"><span class="crit-var">CHRON_RET_PCT</span><span class="crit-val">\(\frac{\text{Avg PnL/w (last 30\%)}}{\text{Avg PnL/w (first 70\%)}}\times100\% \ge 50\% \mid \text{Avg PnL/w (first 70\%)} > \$0\)</span><span class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</span></div>
+      <div class="crit-row"><span class="crit-var">PARENT_RET_PCT</span><span class="crit-val">\(\frac{\text{Variant NET\_0\_USD}}{\text{Parent NET\_0\_USD (Stage 3)}}\times100\% \ge 50\% \mid \text{Parent NET\_0\_USD} > \$0\)</span><span class="crit-note">הרווח הנקי של הגרסה ב-<code>0%</code> החזר הוא 50% לפחות מרווח ההורה שלה משלב 3 (בהינתן רווח הורה חיובי).</span></div>
       <div class="crit-row"><span class="crit-var">MAX_DD_PCT</span><span class="crit-val">\(\max_{\text{time}}\frac{\text{Peak Equity}-\text{Current Equity}}{\text{Peak Equity}}\times100\% \le 25\% \mid \text{IS\_NET\_0\_USD} > \$0\)</span><span class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר (מהון פתיחה של בנקרול או <code>$250</code>) היא 25% לכל היותר (בהינתן מעבר <code>IS_NET_0_USD</code>).</span></div>
       <div class="crit-row"><span class="crit-var">NBR_PCT</span><span class="crit-val">\(\frac{\text{Passing adjacent configs (1 step, 1 param)}}{\text{Total adjacent configs in block}}\times100\% \ge 60\% \mid \text{Adjacent configs} \ge 1\)</span><span class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק (צעד אחד בפרמטר אחד) עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code> (בהינתן שכן אחד לפחות בבלוק).</span></div>
-      <div class="crit-row"><span class="crit-var">NET_0_USD</span><span class="crit-val">\(\text{Sum of PnL (all 903 windows)} > \$0\)</span><span class="crit-note">סך הרווח הנקי ב-<code>0%</code> החזר על פני כל 903 החלונות גדול מ-<code>$0</code>.</span></div>
-      <div class="crit-row"><span class="crit-var">PARENT_RET_PCT</span><span class="crit-val">\(\frac{\text{Variant NET\_0\_USD}}{\text{Parent NET\_0\_USD (Stage 3)}}\times100\% \ge 50\% \mid \text{Parent NET\_0\_USD} > \$0\)</span><span class="crit-note">הרווח הנקי של הגרסה ב-<code>0%</code> החזר הוא 50% לפחות מרווח ההורה שלה משלב 3 (בהינתן רווח הורה חיובי).</span></div>
-      <div class="crit-row"><span class="crit-var">LOG_SYNC_N</span><span class="crit-val">\(\text{Complete Windows} = 903\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\)</span><span class="crit-note">כל 903 החלונות הושלמו, וההפרש בין סכום רווחי החלונות בלוגים לבין <code>NET_0_USD</code> בסיכום הוא <code>$0.005</code> לכל היותר.</span></div>
   </div>
 
   <h2>תוצאות <span class="tag">03</span></h2>
@@ -493,7 +492,7 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
 
   <div class="card" style="margin-top:14px">
     <div class="gates-hdr"><h3>תנאי מעבר</h3><span class="small" id="gatesCount"></span></div>
-    <p class="chart-cap">שורות הן 9 תנאי המעבר הפעילים (<code>MIN_WIN_N</code>, <code>IS_NET_0_USD</code>, <code>OOS_NET_0_USD</code>, <code>CHRON_RET_PCT</code>, <code>MAX_DD_PCT</code>, <code>NBR_PCT</code>, <code>NET_0_USD</code>, <code>PARENT_RET_PCT</code>, <code>LOG_SYNC_N</code>), ועמודות הן ההגדרות (מושפע מהסינון של הטבלה למעלה). ירוק = עומד בסף, אדום = מתחת לסף. שורת הפסק הקפואה בראש דורשת מעבר של כל 9 התנאים יחד (<code>AND</code>). <bdi dir="ltr">GATED</bdi> פירושו ש־<code>MAX_DD_PCT</code> לא נקרא כי <code>IS_NET_0_USD</code> לא עבר. ערכי <bdi dir="ltr">Drag/Tail</bdi> בטבלה הראשית הם נתון מדווח בלבד ואינם תנאי מעבר.</p>
+    <p class="chart-cap">שורות הן 9 תנאי המעבר הפעילים (<code>MIN_SAMPLE_N</code>, <code>LOG_SYNC_N</code>, <code>IS_NET_0_USD</code>, <code>OOS_NET_0_USD</code>, <code>NET_0_USD</code>, <code>CHRON_RET_PCT</code>, <code>PARENT_RET_PCT</code>, <code>MAX_DD_PCT</code>, <code>NBR_PCT</code>), ועמודות הן ההגדרות (מושפע מהסינון של הטבלה למעלה). ירוק = עומד בסף, אדום = מתחת לסף. שורת הפסק הקפואה בראש דורשת מעבר של כל 9 התנאים יחד (<code>AND</code>). <bdi dir="ltr">GATED</bdi> פירושו ש־<code>MAX_DD_PCT</code> לא נקרא כי <code>IS_NET_0_USD</code> לא עבר. ערכי <bdi dir="ltr">Drag/Tail</bdi> בטבלה הראשית הם נתון מדווח בלבד ואינם תנאי מעבר.</p>
     <div class="gates-wrap" style="margin-top:10px">
       <table id="gatesTbl">
         <thead id="gatesHead"></thead>
@@ -624,7 +623,7 @@ function logSyncPass(r){
   return s.n === want && s.diff <= 0.005;
 }
 /* Eligibility is derived from the gate values, never from the payload flag alone:
-   APPROVED (IS/OOS/Chron/MaxDD/Nbr, null fails) + MIN_WIN_N + LOG_SYNC_N
+   APPROVED (IS/OOS/Chron/MaxDD/Nbr, null fails) + MIN_SAMPLE_N + LOG_SYNC_N
    + NET_0_USD > 0 + PARENT_RET_PCT >= 50%. */
 function eligOf(r){
   if(!r.measured) return false;
@@ -980,12 +979,12 @@ function openRow(r, op){
   var countEl = document.getElementById("gatesCount");
   if(!headEl || !bodyEl) return;
   function nbrNum(r){ var n = parseFloat(((r.gate || {}).neighbors)); return isNaN(n) ? null : n; }
-  var ACTIVE_GATES = ["MIN_WIN_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT","NET_0_USD","PARENT_RET_PCT","LOG_SYNC_N"];
+  var ACTIVE_GATES = ["MIN_SAMPLE_N","LOG_SYNC_N","IS_NET_0_USD","OOS_NET_0_USD","NET_0_USD","CHRON_RET_PCT","PARENT_RET_PCT","MAX_DD_PCT","NBR_PCT"];
   function gatePass(r, id){
     if(!r.measured) return null;
     var g = r.gate || {};
     var st = null, legacy = null;
-    if(id === "MIN_WIN_N"){ var w = winCount(r); st = w == null ? null : w >= 400; }
+    if(id === "MIN_SAMPLE_N"){ var w = winCount(r); st = w == null ? null : w >= 400; }
     else if(id === "IS_NET_0_USD" || id === "G1"){ legacy = "G1"; st = g.is == null ? null : g.is > 0; }
     else if(id === "OOS_NET_0_USD" || id === "G2"){ legacy = "G2"; st = g.oos == null ? null : g.oos > 0; }
     else if(id === "CHRON_RET_PCT" || id === "G3"){ legacy = "G3"; st = g.retention == null ? null : g.retention >= 50; }
@@ -1008,7 +1007,7 @@ function openRow(r, op){
     var g = r.gate || {};
     if(!r.measured) return "—";
     switch(id){
-      case "MIN_WIN_N": { var w = winCount(r); return w == null ? "—" : '<bdi dir="ltr">' + w + 'w</bdi>'; }
+      case "MIN_SAMPLE_N": { var w = winCount(r); return w == null ? "—" : '<bdi dir="ltr">' + w + 'w</bdi>'; }
       case "IS_NET_0_USD": return g.is == null ? "—" : money(g.is);
       case "OOS_NET_0_USD": return g.oos == null ? "—" : money(g.oos);
       case "CHRON_RET_PCT": return pp(g.retention);
@@ -1021,15 +1020,15 @@ function openRow(r, op){
     return "—";
   }
   var gates = [
-    {id:"MIN_WIN_N", sub:"חלונות שלמים ≥ 400 (300 שניות לחלון)"},
+    {id:"MIN_SAMPLE_N", sub:"חלונות שלמים ≥ 400 (300 שניות לחלון)"},
+    {id:"LOG_SYNC_N", sub:"903 חלונות שלמים ו-|סכום יומני חלונות − NET_0_USD| ≤ $0.005"},
     {id:"IS_NET_0_USD", sub:"חציון רווח 70% פנימי (200 פיצולים) > $0"},
     {id:"OOS_NET_0_USD", sub:"חציון רווח 30% חיצוני (200 פיצולים) > $0"},
-    {id:"CHRON_RET_PCT", sub:"שימור כרונולוגי (30% אחרונים / 70% ראשונים) ≥ 50%"},
-    {id:"MAX_DD_PCT", sub:"ירידה מקסימלית ≤ 25% | בהינתן IS_NET_0_USD > $0"},
-    {id:"NBR_PCT", sub:"שכנים צמודים עוברים ≥ 60% | בהינתן ≥ 1 שכן"},
     {id:"NET_0_USD", sub:"סך רווח ב-0% החזר על פני כל 903 החלונות > $0"},
+    {id:"CHRON_RET_PCT", sub:"שימור כרונולוגי (30% אחרונים / 70% ראשונים) ≥ 50%"},
     {id:"PARENT_RET_PCT", sub:"שימור Net מול הורה ≥ 50% | בהינתן Net הורה חיובי"},
-    {id:"LOG_SYNC_N", sub:"903 חלונות שלמים ו-|סכום יומני חלונות − NET_0_USD| ≤ $0.005"}
+    {id:"MAX_DD_PCT", sub:"ירידה מקסימלית ≤ 25% | בהינתן IS_NET_0_USD > $0"},
+    {id:"NBR_PCT", sub:"שכנים צמודים עוברים ≥ 60% | בהינתן ≥ 1 שכן"}
   ];
   function renderGates(cols){
     cols = cols || ROWS;
