@@ -6,12 +6,12 @@ Do not invent a new layout. Copy the
 canonical implementation in `tournament/stage-4/dashboard/template.html`
 (shared styles: `tournament/dashboard.css`) and adapt only stage-specific data.
 
-Aligned on main: Stage 2 dashboard (PR #277), Stage 4 dashboard (PR #278),
-hub accordions + KaTeX restore + conditions order/rename + paragraph cleanup
-(PR #280). Pending: Stage 1 dashboard (PR #280 applied only the Section 3.4
-crit-list layout; its section order, formulas, and results are still the old
-layout) and Stage 3 dashboard (PR #279, still open). Stages 5–8 have no
-dashboard yet.
+This document is a static design specification. It describes how every
+tournament dashboard is built — in every case, at every stage, present and
+future. It does not track migration state: which dashboards have been
+aligned, when a change landed, or what remains open. That history lives in
+git and pull requests, not here. When a dashboard and this document
+disagree, this document governs and the dashboard is brought into line.
 
 ## 1. Page structure (all stage dashboards)
 
@@ -194,9 +194,8 @@ else `M.windows`. `LOG_SYNC_N` comes from `eq` length plus
   existing verdict logic; Stage 4 `stateFilter="eligible"`, Stage 2
   `resV="APPROVED"`). It is the first/active button in the `.filters`
   button group; the `""`/all button views every row. No text search
-  input in the results toolbar (remove the element and all JS wiring —
-  Stage 4 is the pattern; Stage 2 still has a dead `q=""` branch, do not
-  copy it. Block/arm/state filters stay.)
+  input in the results toolbar (remove the element and all JS wiring.
+  Block/arm/state filters stay.)
 - Frozen `DEFAULTS` reference row on top of tbody: copy Stage 4
   `defaultsRowHTML()` cell-for-cell (`def-badge` DEFAULTS, `בסיס`,
   baseline note, `—` cells, pill `בסיס`), column-count matched.
