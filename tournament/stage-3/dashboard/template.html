@@ -348,7 +348,7 @@ function candRows(){
     Object.assign(p, CAND_BLOCK_OVR[okey] || {});
     const tr = (typeof TRACK !== "undefined" && TRACK[r.track]) ? TRACK[r.track][1] : (r.track || "—");
     const grp = tr + (r.group ? " · " + r.group : "");
-    return {g:[bcode(r), ccode(r), grp], p:p, q:(bcode(r) + " " + ccode(r) + " " + r.block + " " + r.id + " " + (r.label || ""))};
+    return {g:[bcode(r), ccode(r), grp], p:p, m:!!r.stage3, q:(bcode(r) + " " + ccode(r) + " " + r.block + " " + r.id + " " + (r.label || ""))};
   });
 }
 const CAND_STICKY = ["סבב/בלוק", "הגדרה", "מסלול/קבוצה"];
@@ -392,13 +392,13 @@ const CAND_STICKY = ["סבב/בלוק", "הגדרה", "מסלול/קבוצה"];
     if(naEl.checked) cols = cols.filter(defined);
     const head = `<thead><tr>${CAND_STICKY.map((h, i) =>
       `<th class="col-stick-${i + 1}">${esc(h)}</th>`).join("")}${cols.map(k =>
-      `<th data-k="${esc(k)}" class="${CAND_RUN.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc(k)}</th>`).join("")}</tr></thead>`;
+      `<th data-k="${esc(k)}" class="${CAND_RUN.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc(k)}</th>`).join("")}<th class="he-col">סטטוס</th></tr></thead>`;
     const defRow = `<tr class="defaults-row">${CAND_STICKY.map((_, i) =>
       `<td class="col-stick-${i + 1}">${i === 0 ? "DEFAULTS" : i === 1 ? "DEFAULTS.json" : "—"}</td>`).join("")}${cols.map(k =>
-      cellHTML(k, {})).join("")}</tr>`;
+      cellHTML(k, {})).join("")}<td>—</td></tr>`;
     const body = shown.map(r => `<tr>${r.g.map((v, i) =>
       `<td class="col-stick-${i + 1}">${esc(v)}</td>`).join("")}${cols.map(k =>
-      cellHTML(k, r.p)).join("")}</tr>`).join("");
+      cellHTML(k, r.p)).join("")}<td>${r.m?`<span class="pill pass">נמדד</span>`:`<span class="pill n">ממתין</span>`}</td></tr>`).join("");
     tbl.innerHTML = head + `<tbody>${defRow}${body}</tbody>`;
     cntEl.textContent = `${shown.length} מתוך ${rows.length} שורות · ${cols.length} עמודות פרמטר`;
   }
@@ -422,7 +422,7 @@ function rowHTML(r){
   const chips = mod.length ? mod.map(k => '<span class="val-mod" title="' + esc(k) + '">' + esc(k) + ' ' + esc(p[k]) + '</span>').join(" ") : '<span class="val-default">—</span>';
   const v = vd3(r);
   const why = !r.stage3 ? "טרם נמדדה בשלב 3"
-    : v === "APPROVED" ? ((r.track === "A" ? "אושרה במסלול A" : "אושרה: כל שבעת התנאים עברו") + (r.tailFlag === "FLAG" ? " · TAIL-REVIEW לבדיקה בשלב 4" : ""))
+    : v === "APPROVED" ? ((r.track === "A" ? "אושרה במסלול A" : "אושרה: כל 7 התנאים עברו") + (r.tailFlag === "FLAG" ? " · TAIL-REVIEW לבדיקה בשלב 4" : ""))
     : "לא קודמה: " + esc(v);
   const ddBar = r.stage3 ? '<span class="mini"><span style="width:' + ddW + '%;background:' + ((g.maxdd||0) > 25 ? '#ef6a6a' : '#56d364') + '"></span></span>' : "";
   return `<tr tabindex="0" data-row="${ROWS.indexOf(r)}">
@@ -443,10 +443,12 @@ function rowHTML(r){
     <td class="cg-verdict">${verdictPill(r.stage3?(g.verdict||"n/a"):null)}</td>
     <td class="why cg-verdict">${why}</td></tr>`;
 }
-const DEFAULTS_ROW = '<tr class="defaults-row"><td class="cg-id">DEFAULTS</td><td class="cg-id">DEFAULTS.json</td><td class="cg-id">—</td>' +
-  '<td class="num cg-perf">—</td><td class="num cg-perf">—</td><td class="num cg-perf">—</td><td class="num cg-perf">—</td><td class="num cg-perf">—</td>' +
-  '<td class="num cg-gate">—</td><td class="num cg-gate">—</td><td class="num cg-gate">—</td><td class="num cg-gate">—</td>' +
-  '<td class="num cg-perf">—</td><td class="cg-verdict">—</td><td class="cg-verdict">—</td><td class="why cg-verdict">—</td></tr>';
+function defaultsRowHTML(){
+  return '<tr class="defaults-row"><td class="cg-id"><span class="def-badge">DEFAULTS</span></td><td class="cg-id num" style="text-align:start">בסיס</td><td class="cg-id"><span class="val-default">ללא וריאנט — ערכי ברירת מחדל</span></td>' +
+    '<td class="num cg-perf c-na">—</td><td class="num cg-perf c-na">—</td><td class="num cg-perf c-na">—</td><td class="num cg-perf c-na">—</td><td class="num cg-perf c-na">—</td>' +
+    '<td class="num cg-gate c-na">—</td><td class="num cg-gate c-na">—</td><td class="num cg-gate c-na">—</td><td class="num cg-gate c-na">—</td>' +
+    '<td class="num cg-perf c-na">—</td><td class="cg-verdict"><span class="pill n">—</span></td><td class="cg-verdict"><span class="pill n">בסיס</span></td><td class="why cg-verdict">שורת ייחוס קפואה — ערכי DEFAULTS להשוואה; לא נמדדה בשלב 3</td></tr>';
+}
 var resV3 = "APPROVED";
 let lastFilteredRows = ROWS;
 function render(){
@@ -454,7 +456,7 @@ function render(){
   const rows = ROWS.filter(r =>
     (!b || r.block===b) && (!t || r.track===t) &&
     (gr==="roster" ? !!r.group : gr==="ctx" ? !r.group : (!gr || r.group===gr)) && okV3(r));
-  tblBody.innerHTML = DEFAULTS_ROW + rows.map(rowHTML).join("");
+  tblBody.innerHTML = defaultsRowHTML() + (rows.length ? rows.map(rowHTML).join("") : '<tr><td colspan="16" class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>');
   document.getElementById("count").textContent = rows.length + " מתוך " + ROWS.length + " שורות";
   lastFilteredRows = rows;
   if(window.__renderGates) window.__renderGates(rows);
@@ -507,8 +509,8 @@ function okV3(r){
   if(!resV3) return true;
   var v = vd3(r);
   if(resV3 === "APPROVED") return v === "APPROVED";
+  if(resV3 === "MEASURED") return !!r.stage3;
   if(resV3 === "PENDING") return v === "PENDING";
-  if(resV3 === "FAIL") return v !== "APPROVED" && v !== "PENDING";
   return true;
 }
 function gateIdx3(v){
@@ -539,11 +541,9 @@ function vcol3(r){ var v = vd3(r); return v === "APPROVED" ? "var(--green)" : v 
 (function filters3(){
   var box = document.getElementById("resFilters3");
   if(!box) return;
-  var approved = ROWS.filter(function(r){ return vd3(r) === "APPROVED"; }).length;
-  var pending = ROWS.filter(function(r){ return vd3(r) === "PENDING"; }).length;
-  var defs = [["","הכול",M.rows],["APPROVED","אושרו",approved],["FAIL","נפסלו",M.rows-approved-pending],["PENDING","ממתינות",pending]];
+  var defs = [["APPROVED","הגדרות שאושרו"],["","הכול"],["MEASURED","נמדדו"],["PENDING","ממתינות"]];
   box.innerHTML = defs.map(function(d){
-    return '<button type="button" class="f-btn' + (d[0] === resV3 ? " active" : "") + '" data-v="' + d[0] + '">' + d[1] + ' (<bdi dir="ltr">' + d[2] + '</bdi>)</button>';
+    return '<button type="button" class="f-btn' + (d[0] === resV3 ? " active" : "") + '" data-v="' + d[0] + '">' + d[1] + '</button>';
   }).join("");
   box.addEventListener("click", function(e){
     var b = e.target.closest(".f-btn"); if(!b) return;
@@ -836,7 +836,8 @@ function openRow(r, op){
   }
   /* Verdict and heading counts are derived from the gate values (null never passes);
      the payload verdict string stays as the displayed text. */
-  function approvedOf(r){ return ["MIN_SAMPLE_N","LOG_SYNC_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT"].every(function(id){ return gatePass(r, id) === true; }); }
+  var ACTIVE_GATES = ["MIN_SAMPLE_N","LOG_SYNC_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT"];
+  function approvedOf(r){ return ACTIVE_GATES.every(function(id){ return gatePass(r, id) === true; }); }
   function gateVal(r, id){
     var g = r.gate || {};
     if(!r.stage3) return "—";
@@ -871,10 +872,10 @@ function openRow(r, op){
     headEl.innerHTML = "<tr><th>תנאי מעבר</th>" + cols.map(function(r){
       return "<th>" + esc(ccode(r)) + "</th>";
     }).join("") + "</tr>";
-    var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">כל שבעת התנאים</span></td>' + cols.map(function(r){
+    var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">כל 7 התנאים יחד (AND)</span></td>' + cols.map(function(r){
       var v = vd3(r);
       var ok = approvedOf(r);
-      var wait = !ok && ["MIN_SAMPLE_N","LOG_SYNC_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT"].every(function(id){ return gatePass(r, id) !== false; });
+      var wait = !ok && ACTIVE_GATES.every(function(id){ return gatePass(r, id) !== false; });
       var cls = ok ? "g-pass" : wait ? "g-na" : "g-fail";
       var txt = ok ? "עובר" : wait ? "ממתין" : "נכשל";
       return '<td class="' + cls + '">' + esc(v) + '<span class="g-note">' + txt + '</span></td>';
