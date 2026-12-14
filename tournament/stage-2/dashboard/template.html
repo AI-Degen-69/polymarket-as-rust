@@ -290,7 +290,8 @@ function candRows(){
     const okey = r.block.split("-").slice(0, 2).join("-");
     Object.assign(p, CAND_BLOCK_OVR[okey] || {});
     const grp = r.group ? (r.group + (r.metric ? " · " + r.metric : "")) : "—";
-    return {g:[bcode(r), ccode(r), grp], p:p, q:(bcode(r) + " " + ccode(r) + " " + r.block + " " + r.id + " " + (r.label || ""))};
+    /* Stage 2 rows carry no measured flag; a recorded gate verdict is the measured marker. */
+    return {g:[bcode(r), ccode(r), grp], p:p, m:!!((r.gate || {}).verdict), q:(bcode(r) + " " + ccode(r) + " " + r.block + " " + r.id + " " + (r.label || ""))};
   });
 }
 const CAND_STICKY = ["סבב/בלוק", "הגדרה", "מסלול/קבוצה"];
@@ -334,13 +335,13 @@ const CAND_STICKY = ["סבב/בלוק", "הגדרה", "מסלול/קבוצה"];
     if(naEl.checked) cols = cols.filter(defined);
     const head = `<thead><tr>${CAND_STICKY.map((h, i) =>
       `<th class="col-stick-${i + 1}">${esc(h)}</th>`).join("")}${cols.map(k =>
-      `<th data-k="${esc(k)}" class="${CAND_RUN.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc(k)}</th>`).join("")}</tr></thead>`;
+      `<th data-k="${esc(k)}" class="${CAND_RUN.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc(k)}</th>`).join("")}<th class="he-col">סטטוס</th></tr></thead>`;
     const defRow = `<tr class="defaults-row">${CAND_STICKY.map((_, i) =>
       `<td class="col-stick-${i + 1}">${i === 0 ? "DEFAULTS" : i === 1 ? "DEFAULTS.json" : "—"}</td>`).join("")}${cols.map(k =>
-      cellHTML(k, {})).join("")}</tr>`;
+      cellHTML(k, {})).join("")}<td>—</td></tr>`;
     const body = shown.map(r => `<tr>${r.g.map((v, i) =>
       `<td class="col-stick-${i + 1}">${esc(v)}</td>`).join("")}${cols.map(k =>
-      cellHTML(k, r.p)).join("")}</tr>`).join("");
+      cellHTML(k, r.p)).join("")}<td>${r.m ? '<span class="pill pass">נמדד</span>' : '<span class="pill n">ממתין</span>'}</td></tr>`).join("");
     tbl.innerHTML = head + `<tbody>${defRow}${body}</tbody>`;
     cntEl.textContent = `${shown.length} מתוך ${rows.length} שורות · ${cols.length} עמודות פרמטר`;
   }
@@ -474,8 +475,9 @@ function okV(r){
   if(!resV) return true;
   var v = vdOf(r);
   if(resV === "APPROVED") return v === "APPROVED";
-  if(resV === "other") return !/^(APPROVED|FAIL\(G3\)|FAIL\(G4\))$/.test(v);
-  return v === "FAIL(" + resV + ")";
+  if(resV === "measured") return v !== "n/a";
+  if(resV === "pending") return v === "n/a";
+  return true;
 }
 function gateIdx(v){
   if(v === "APPROVED") return 99;
@@ -511,18 +513,14 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
 (function filters(){
   var box = document.getElementById("resFilters2");
   if(!box) return;
-  var c = {};
-  ROWS.forEach(function(r){ var v = vdOf(r); c[v] = (c[v]||0)+1; });
-  var other = M.configs - (c.APPROVED||0) - (c["FAIL(G3)"]||0) - (c["FAIL(G4)"]||0);
   var defs = [
-    ["APPROVED","הגדרות שאושרו",c.APPROVED||0],
-    ["","הכול",M.configs],
-    ["G3","נפסלו ב־CHRON_RET_PCT",c["FAIL(G3)"]||0],
-    ["G4","נפסלו ב־MAX_DD_PCT",c["FAIL(G4)"]||0],
-    ["other","אחר / ממתין",other]
+    ["APPROVED","הגדרות שאושרו"],
+    ["","הכול"],
+    ["measured","נמדדו"],
+    ["pending","ממתינות"]
   ];
   box.innerHTML = defs.map(function(d){
-    return '<button type="button" class="f-btn' + (d[0] === resV ? " active" : "") + '" data-v="' + d[0] + '">' + d[1] + ' (<bdi dir="ltr">' + d[2] + '</bdi>)</button>';
+    return '<button type="button" class="f-btn' + (d[0] === resV ? " active" : "") + '" data-v="' + d[0] + '">' + d[1] + '</button>';
   }).join("");
   box.addEventListener("click", function(e){
     var b = e.target.closest(".f-btn"); if(!b) return;
