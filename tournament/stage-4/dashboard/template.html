@@ -5,13 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>שלב 4 — אבלציה ממוקדת של מנגנונים</title>
 <style>__SHARED_CSS__</style>
+<style>
+.crit-list{direction:ltr;text-align:left}
+.crit-row{grid-template-columns:185px 1fr 320px}
+.crit-var{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--teal);letter-spacing:.01em}
+.crit-val{background:transparent;border:0;border-radius:0;padding:0;overflow:visible}
+.res-wrap tbody tr.defaults-row{cursor:default}
+@media(max-width:960px){.crit-row{grid-template-columns:1fr;gap:8px}}
+</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
-<script>document.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){renderMathInElement(document.body,{delimiters:[{left:"\\(",right:"\\)",display:false},{left:"\\[",right:"\\]",display:true}],throwOnError:false});}});</script>
 </head>
 <body>
 <header><div class="wrap">
@@ -27,20 +31,7 @@
   <div class="kpis" id="kpis"></div>
   <p class="kpi-warn"><b>השלב לא מוסיף חלונות.</b> כל <bdi dir="ltr">903</bdi> החלונות נראו בשלב 1 או 2.</p>
 
-  <h2>שערים וספים <span class="tag">01</span></h2>
-  <p class="note">התכנית נעולה. השערים <bdi dir="ltr">G1–G6</bdi> לא משתנים. הזנב לדיווח בלבד מאז <bdi dir="ltr">2026-12-11</bdi>. מקור: <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a> סעיפים <bdi dir="ltr">6.1</bdi> ו־<bdi dir="ltr">6.2</bdi>.</p>
-  <div class="crit-list">
-    <div class="crit-row"><span class="crit-var">G1 · Net IS</span><span class="crit-val">\(\text{IS Net} > \$0\)</span><span class="crit-note">חציון של 200 פיצולי 70/30 אקראיים, זרע 20261210.</span></div>
-    <div class="crit-row"><span class="crit-var">G2 · Net OOS</span><span class="crit-val">\(\text{OOS Net} > \$0\)</span><span class="crit-note">אותו חציון אקראי.</span></div>
-    <div class="crit-row"><span class="crit-var">G3 · שימור (שער)</span><span class="crit-val">\(\text{retention} \ge 50\%\)</span><span class="crit-note">זנב כרונולוגי, 30% האחרונים מסדר החלונות.</span></div>
-    <div class="crit-row"><span class="crit-var">G4 · MaxDD</span><span class="crit-val">\(\text{MaxDD} \le 25\%\)</span><span class="crit-note">נקרא רק כשער G1 עובר, אחרת GATED.</span></div>
-    <div class="crit-row"><span class="crit-var">G5 · Drag/Tail</span><span class="crit-val">\(\text{report only}\)</span><span class="crit-note">שני הערכים נשארים גלויים. אינו חוסם פסק דין.</span></div>
-    <div class="crit-row"><span class="crit-var">G6 · שכנים</span><span class="crit-val">\(\text{neighbours} \ge 60\%\)</span><span class="crit-note">שכנים רווחיים בתוך אותו בלוק, צעד ציר אחד.</span></div>
-    <div class="crit-row"><span class="crit-var">זכאות וריאנט</span><span class="crit-val">\(\text{APPROVED} \wedge \text{Net} > 0 \wedge \frac{\text{Net}}{\text{Net}_{parent}} \ge 50\%\)</span><span class="crit-note">ארבעה תנאים יחד. שימור יחסי להורה, לא לשער G3.</span></div>
-    <div class="crit-row"><span class="crit-var">סגירת דגל</span><span class="crit-val">\(\exists\ \text{variant} \in \text{eligible}\)</span><span class="crit-note">דגל נסגר כשווריאנט אחד לפחות עומד בתנאי הזכאות. אין דגל שנסגר מואריאנט של הורה אחר.</span></div>
-  </div>
-
-  <h2>מועמדים והגדרות שנבחנו <span class="tag">02</span></h2>
+  <h2>מועמדים והגדרות שנבחנו <span class="tag">01</span></h2>
   <p class="note">תשעה בלוקים, <bdi dir="ltr">41</bdi> הגדרות. כל שורה משנה משתנה אחד בלבד מול ההורה שלה. התאים נקראים מהתווית של הבלוק, ולכן הם זהים לתכנית גם לפני שהבלוק רץ. תא ריק אינו חל.</p>
   <div class="matrix-filters">
     <input type="text" id="cmQ" placeholder="חיפוש: בלוק, שורה או הגדרה…">
@@ -52,32 +43,71 @@
     <table id="candMatrix"><thead></thead><tbody></tbody></table>
   </div>
 
-  <h2>שיטה וכלל בחירה <span class="tag">03</span></h2>
-  <div class="crit-list">
-    <div class="crit-row"><span class="crit-var">שימור Net מול הורה</span><span class="crit-val">\(\text{ret} = \dfrac{\text{Net}_{variant}}{\text{Net}_{parent}}\)</span><span class="crit-note">שני הצדדים על 903 חלונות. הורה עם Net שלילי אינו מגדיר שימור, והדגל נשאר. הרווח בסוגריים הוא 95% להפרש המזווג. רווח שמכיל 100% אינו מבדיל בין השניים.</span></div>
-    <div class="crit-row"><span class="crit-var">סדר העבודה</span><span class="crit-val">\(\text{cap} \to \text{tox} \to \text{lat}\)</span><span class="crit-note">אין סדר עדיפות בין הצירים. כל ציר נשפט לבד. דגל נסגר כשציר אחד זכאי.</span></div>
-    <div class="crit-row"><span class="crit-var">התקדמות לשלב 5</span><span class="crit-val">\(\text{4 unflagged} \cup \text{cleared} \cup \text{eligible lat}\)</span><span class="crit-note">אין תקרת מספר. שורה מתקדמת עם הגדרה אחת קבועה: הווריאנט הזכאי עם Net הגבוה.</span></div>
+  <h2>דרישות מעבר (תנאים למעבר שלב / קידום) <span class="tag">02</span></h2>
+  <p class="note">כל 9 התנאים נדרשים יחד (<code>AND</code>). הגדרה זכאית רק אם היא עומדת בכל התנאים וגם פסק הדין שלה <bdi dir="ltr">APPROVED</bdi>: <code>IS_NET_0_USD</code>, ‏<code>OOS_NET_0_USD</code>, ‏<code>CHRON_RET_PCT</code>, ‏<code>MAX_DD_PCT</code> ו־<code>NBR_PCT</code> עוברים, וגם <code>NET_0_USD &gt; $0</code> ו־<code>PARENT_RET_PCT ≥ 50%</code>. התכנית נעולה והתנאים לא משתנים. מקור: <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a> סעיפים <bdi dir="ltr">6.1</bdi> ו־<bdi dir="ltr">6.2</bdi>.</p>
+  <div class="legend-bar">
+    <span><b>מקרא קצר:</b></span>
+    <span><code>PnL</code> = רווח נטו לחלון ב-<code>0%</code> החזר</span>
+    <span><code>Equity</code> = הון פתיחה (<code>Bankroll</code> או <code>$250</code>) + סכום <code>PnL</code> מצטבר</span>
+    <span><code style="color:var(--purple)">|</code> = <b>בהינתן שמתקיים</b> (תנאי מוקדם לבדיקה)</span>
   </div>
-  <div class="card" style="margin-top:14px">
-    <h3>סדר העבודה</h3>
-    <ol class="steps">
-      <li>להריץ תשעה בלוקים, אחד בכל פעם, עם <code>-G5ReportOnly</code>.</li>
-      <li>לחשב את החלון הגרוע מלוגי <code>window_end</code>. אם הסכום אינו שווה ל־Net, הבלוק בטל.</li>
-      <li>לסמן <b>TAIL-REVIEW</b> בחריגה מגבול המסלול. לא להוריד שורה על חלון אחד.</li>
-      <li>לבדוק זכאות לכל וריאנט: פסק דין, Net חיובי, ושימור Net מול הורה של 50% לפחות.</li>
-      <li>לסגור דגל רק מואריאנט זכאי של אותה שורה. אחרת לרשום <b>HOLDS-FLAG</b>.</li>
-      <li>להעביר לשלב 5 את האיחוד: ארבע השורות ללא דגל, כל שורה שדגלה נסגר, וכל וריאנט ריפרליי זכאי.</li>
-    </ol>
+  <div class="crit-card">
+    <div class="crit-head"><span>מזהה תנאי (ID)</span><span>נוסחת מעבר</span><span>תיאור התנאי</span></div>
+    <div class="crit-list">
+      <div class="crit-row">
+        <div class="crit-var">MIN_WIN_N</div>
+        <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">&ge;</span><span class="num">400</span></span></div>
+        <div class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</div>
+      </div>
+      <div class="crit-row">
+        <div class="crit-var">IS_NET_0_USD</div>
+        <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in 70% of windows ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+        <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
+      </div>
+      <div class="crit-row">
+        <div class="crit-var">OOS_NET_0_USD</div>
+        <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in remaining 30% ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+        <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
+      </div>
+      <div class="crit-row">
+        <div class="crit-var">CHRON_RET_PCT</div>
+        <div class="crit-val"><span class="math"><span class="frac"><span class="top">Avg PnL/w (last 30%)</span><span class="bot">Avg PnL/w (first 70%)</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">50%</span><span class="given">Avg PnL/w (first 70%) &gt; $0</span></span></div>
+        <div class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</div>
+      </div>
+      <div class="crit-row">
+        <div class="crit-var">MAX_DD_PCT</div>
+        <div class="crit-val"><span class="math"><span class="fn">max</span><span class="sub">(time)</span><span class="frac"><span class="top">Peak Equity &minus; Current Equity</span><span class="bot">Peak Equity</span></span><span>&times; 100%</span><span class="op">&le;</span><span class="num">25%</span><span class="given"><span class="v">IS_NET_0_USD</span> &gt; $0</span></span></div>
+        <div class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר (מהון פתיחה של בנקרול או <code>$250</code>) היא 25% לכל היותר (בהינתן מעבר <code>IS_NET_0_USD</code>).</div>
+      </div>
+      <div class="crit-row">
+        <div class="crit-var">NBR_PCT</div>
+        <div class="crit-val"><span class="math"><span class="frac"><span class="top">Passing adjacent configs (1 step, 1 param)</span><span class="bot">Total adjacent configs in block</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">60%</span><span class="given">Adjacent configs &ge; 1</span></span></div>
+        <div class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק (צעד אחד בפרמטר אחד) עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code> (בהינתן שכן אחד לפחות בבלוק).</div>
+      </div>
+      <div class="crit-row">
+        <div class="crit-var">NET_0_USD</div>
+        <div class="crit-val"><span class="math"><span class="v">Sum of PnL (all 903 windows)</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+        <div class="crit-note">סך הרווח הנקי ב-<code>0%</code> החזר על פני כל 903 החלונות גדול מ-<code>$0</code>.</div>
+      </div>
+      <div class="crit-row">
+        <div class="crit-var">PARENT_RET_PCT</div>
+        <div class="crit-val"><span class="math"><span class="frac"><span class="top">Variant NET_0_USD</span><span class="bot">Parent NET_0_USD (Stage 3)</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">50%</span><span class="given"><span class="v">Parent NET_0_USD</span> &gt; $0</span></span></div>
+        <div class="crit-note">הרווח הנקי של הגרסה ב-<code>0%</code> החזר הוא 50% לפחות מרווח ההורה שלה משלב 3 (בהינתן רווח הורה חיובי).</div>
+      </div>
+      <div class="crit-row">
+        <div class="crit-var">LOG_SYNC_N</div>
+        <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">=</span><span class="num">903</span><span class="logic">&and;</span><span>| Sum of window logs &minus; NET_0_USD |</span><span class="op">&le;</span><span class="num">$0.005</span></span></div>
+        <div class="crit-note">כל 903 החלונות הושלמו, וההפרש בין סכום רווחי החלונות בלוגים לבין <code>NET_0_USD</code> בסיכום הוא <code>$0.005</code> לכל היותר.</div>
+      </div>
+    </div>
   </div>
 
-  <h2>תוצאות <span class="tag">04</span></h2>
-  <p class="note">ארבעה סיכומים, אחריהם שתי טבלאות עם אותן שורות. ראשונה תוצאות רגילות של כל הגדרה בפני עצמה, בלי שערים. שנייה שערים מול הגדרות. סדר העמודות בכל הטבלאות: זהות, ביצועים, מדידות של השלב, והחלטה. כותרת הטבלה ושתי העמודות הראשונות נשארות במקומן בגלילה. לחיצה על שורה בטבלה הראשונה פותחת את כל הפרטים שלה. אין שורת <bdi dir="ltr">DEFAULTS</bdi> אחת בשלב 4, כי כל וריאנט נמדד מול ההורה שלו.</p>
-
-  <div class="verdict-strip" id="verdictStrip"></div>
+  <h2>תוצאות <span class="tag">03</span></h2>
+  <p class="note">שתי טבלאות מסונכרנות: ראשונה תוצאות ההגדרות (מסוננות כברירת מחדל להגדרות שאושרו, עם שורת <code>DEFAULTS</code> קפואה בראש ועמודות זהות קבועות בגלילה), ושנייה טבלת תנאי המעבר. לחיצה על שורה בטבלה הראשונה פותחת את כל הפרטים שלה. שורת הייחוס <bdi dir="ltr">DEFAULTS</bdi> אינה תוצאה נמדדת בשלב 4 — כל וריאנט נמדד מול ההורה שלו — והיא מוצגת רק כעוגן קפוא בראש הטבלה, בדומה לסעיף <bdi dir="ltr">01</bdi>.</p>
 
   <div class="card" style="margin-top:14px">
     <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount4">14</bdi> מתוך <bdi dir="ltr" id="promTotal4">41</bdi></h3>
-    <p class="chart-cap">כל השורות, עם כל המדדים של כל הגדרה בפני עצמה. «עברו את השלב» פירושו זכאות לשלב 5: פסק דין <bdi dir="ltr">APPROVED</bdi>, <bdi dir="ltr">Net</bdi> חיובי, ושימור <bdi dir="ltr">Net</bdi> מול הורה של <bdi dir="ltr">50%</bdi> ומעלה. הסיבה בעמודה האחרונה.</p>
+    <p class="chart-cap">ברירת המחדל מציגה את ההגדרות שאושרו: פסק דין <bdi dir="ltr">APPROVED</bdi>, <bdi dir="ltr">Net</bdi> חיובי, ושימור <bdi dir="ltr">Net</bdi> מול הורה של <bdi dir="ltr">50%</bdi> ומעלה. בכפתורי הסינון אפשר לעבור ל־<b>הכול</b> או לפילוחי מדידה אחרים. הסיבה בעמודה האחרונה.</p>
     <div class="filters" id="resFilters"></div>
     <div class="toolbar">
       <select id="fBlock"><option value="">כל הבלוקים</option></select>
@@ -85,28 +115,37 @@
       <input id="search" placeholder="חיפוש לפי בלוק או הגדרה">
       <span class="muted" id="count"></span>
     </div>
-    <div class="res-wrap" style="margin-top:10px">
+    <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
+      <span class="muted">קבוצות עמודות:</span>
+      <span class="cg-pill cg-id">זהות ופרמטרים</span>
+      <span class="cg-pill cg-perf">ביצועים</span>
+      <span class="cg-pill cg-gate">מדידות מעבר</span>
+      <span class="cg-pill cg-verdict">פסק דין וזכאות</span>
+    </div>
+    <div class="res-wrap" style="margin-top:6px">
       <table id="tbl">
         <thead><tr>
-          <th>בלוק</th><th>הגדרה</th><th>פרמטרים</th>
-          <th class="num">Net 0%</th>
-          <th class="num">Net 3%</th>
-          <th class="num">Net הורה</th>
-          <th class="num">שימור Net מול הורה · 95%</th>
-          <th class="num">חלון גרוע</th>
-          <th class="num">MaxDD</th>
-          <th>Drag / Tail</th>
-          <th>פסק דין</th><th>זכאי</th><th class="why">סיבת זכאות</th>
+          <th class="cg-id">בלוק</th><th class="cg-id">הגדרה</th><th class="cg-id">פרמטרים</th>
+          <th class="num cg-perf">Net 0%</th>
+          <th class="num cg-perf">Net 3%</th>
+          <th class="num cg-perf">Net הורה</th>
+          <th class="num cg-perf">חלון גרוע</th>
+          <th class="num cg-perf">MaxDD</th>
+          <th class="cg-perf">Drag / Tail</th>
+          <th class="num cg-gate">שימור כרונולוגי</th>
+          <th class="num cg-gate">שימור Net מול הורה · 95%</th>
+          <th class="num cg-gate">שכנים (Nbr)</th>
+          <th class="cg-verdict">פסק דין</th><th class="cg-verdict">זכאי</th><th class="why cg-verdict">סיבת זכאות</th>
         </tr></thead>
         <tbody></tbody>
       </table>
     </div>
-    <p class="small" style="margin-top:8px">עמודת שימור מול הורה היא <bdi dir="ltr">Net(variant) / Net(parent)</bdi>. המספר מתחת הוא רווח 95% של ההפרש המזווג לכל חלון, מחולק ב־<bdi dir="ltr">Net</bdi> של ההורה. שער G3 נמדד בנפרד מהזנב הכרונולוגי ומופיע בטבלת השערים. הזנב הוא דיווח בלבד.</p>
+    <p class="small" style="margin-top:8px">עמודת שימור מול הורה היא <bdi dir="ltr">Net(variant) / Net(parent)</bdi> (<code>PARENT_RET_PCT</code>). המספר מתחת הוא רווח 95% של ההפרש המזווג לכל חלון, מחולק ב־<bdi dir="ltr">Net</bdi> של ההורה. שימור כרונולוגי (<code>CHRON_RET_PCT</code>) ושכנים (<code>NBR_PCT</code>) הם מדידות המעבר של השלב. הזנב (<code>Drag / Tail</code>) הוא דיווח בלבד.</p>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <div class="gates-hdr"><h3>שערים לפי הגדרה</h3><span class="small" id="gatesCount"></span></div>
-    <p class="chart-cap">שורות הן שערי השלב ותנאי הזכאות, עמודות הן ההגדרות (מושפע מהסינון של הטבלה למעלה). ירוק = עומד בסף, אדום = מתחת לסף. שורת הפסק הקפואה בראש נוסחה לפי תנאי השלב: <bdi dir="ltr">G1</bdi> ו־<bdi dir="ltr">G2</bdi>, <bdi dir="ltr">G3 ≥ 50%</bdi>, <bdi dir="ltr">G4 ≤ 25%</bdi> כשהוא נקרא, ו־<bdi dir="ltr">G6 ≥ 60%</bdi>. ערכי <bdi dir="ltr">Drag/Tail</bdi> בטבלה הראשית הם נתון מדווח בלבד. אין להם שורת שער במטריצה. שורת הזכאות נפרדת: ההגדרה זכאית רק אם הפסק הוא <bdi dir="ltr">APPROVED</bdi>, ה־<bdi dir="ltr">Net</bdi> חיובי, והשימור מול ההורה <bdi dir="ltr">50%</bdi> ומעלה.</p>
+    <div class="gates-hdr"><h3>תנאי מעבר</h3><span class="small" id="gatesCount"></span></div>
+    <p class="chart-cap">שורות הן 9 תנאי המעבר הפעילים (<code>MIN_WIN_N</code>, <code>IS_NET_0_USD</code>, <code>OOS_NET_0_USD</code>, <code>CHRON_RET_PCT</code>, <code>MAX_DD_PCT</code>, <code>NBR_PCT</code>, <code>NET_0_USD</code>, <code>PARENT_RET_PCT</code>, <code>LOG_SYNC_N</code>), ועמודות הן ההגדרות (מושפע מהסינון של הטבלה למעלה). ירוק = עומד בסף, אדום = מתחת לסף. שורת הפסק הקפואה בראש דורשת מעבר של כל 9 התנאים יחד (<code>AND</code>). <bdi dir="ltr">GATED</bdi> פירושו ש־<code>MAX_DD_PCT</code> לא נקרא כי <code>IS_NET_0_USD</code> לא עבר. ערכי <bdi dir="ltr">Drag/Tail</bdi> בטבלה הראשית הם נתון מדווח בלבד ואינם תנאי מעבר.</p>
     <div class="gates-wrap" style="margin-top:10px">
       <table id="gatesTbl">
         <thead id="gatesHead"></thead>
@@ -115,7 +154,9 @@
     </div>
   </div>
 
-<h2>ניתוח השלב מכיוונים שונים <span class="tag">05</span></h2>
+  <div class="verdict-strip" id="verdictStrip"></div>
+
+  <h2>ניתוח השלב מכיוונים שונים <span class="tag">04</span></h2>
   <p class="note">שלושה צירים, כל אחד שינוי אחד. הציר הראשון בודק אם הזנב נובע מתקרת הגודל. הציר השני בודק אם הוא נובע מערך הרעילות. הציר השלישי בודק עמידות ל־<bdi dir="ltr">100ms</bdi>.</p>
   <div class="grid3" id="armCards"></div>
 
@@ -151,7 +192,7 @@
 
   <hr class="sectionsep">
 
-  <h2>קלטים ויומן ריצה <span class="tag">06</span></h2>
+  <h2>קלטים ויומן ריצה <span class="tag">05</span></h2>
   <p class="note">המאגר זהה לשלב 3, ולכן הוא נושא <bdi dir="ltr">0</bdi> חלונות חדשים. חתימת קובץ המאגר היא העוגן. חתימה שונה היא רישום מוקדם חדש, לא הרצה חוזרת.</p>
   <div class="tblwrap" style="max-height:none">
     <table id="recTbl">
@@ -174,7 +215,7 @@
     </table>
   </div>
 
-  <h2>מה כדאי לדעת <span class="tag">07</span></h2>
+  <h2>מה כדאי לדעת <span class="tag">06</span></h2>
   <div class="card" style="margin-top:10px">
     <ul style="margin:0;padding-inline-start:20px;color:#c3cfdf">
       <li><span class="pill fail">מגבלה</span> <b>אפס חלונות חדשים.</b> כל <bdi dir="ltr">903</bdi> החלונות נראו בשלב 1 או 2. רק שלב <bdi dir="ltr">6</bdi> נותן ראיות חדשות.</li>
@@ -216,8 +257,27 @@ const STATUS_HE = {"READ COMPLETE":"הקריאה הושלמה", "NOT RUN":"לא 
 const statusHe = s => STATUS_HE[s] || String(s)
   .replace(/^RUNNING - (\d+) of (\d+) blocks$/, "ריצה בעיצומה — $1 מתוך $2 בלוקים")
   .replace(/^PARTIAL - (\d+) of (\d+) blocks$/, "חלקי — $1 מתוך $2 בלוקים");
+/* Complete-window count and log-sync check, derived from record.json fields
+   (eq is the cumulative per-window PnL series; its last value is Net0). */
+function winCount(r){
+  const g = r.gate || {};
+  if(r.eq && r.eq.length) return r.eq.length;
+  if(g.is_windows != null && g.oos_windows != null) return (+g.is_windows) + (+g.oos_windows);
+  return M.windows != null ? +M.windows : null;
+}
+function logSyncOf(r){
+  if(!r.measured || !r.eq || !r.eq.length || r.net0 == null) return null;
+  return {n: r.eq.length, diff: Math.abs(r.eq[r.eq.length - 1] - r.net0)};
+}
+function logSyncPass(r){
+  const s = logSyncOf(r);
+  if(!s) return null;
+  const want = M.windows != null ? +M.windows : 903;
+  return s.n === want && s.diff <= 0.005;
+}
 /* Eligibility is derived from the gate values, never from the payload flag alone:
-   APPROVED (G1+G2+G3+G4+G6, null fails) + Net0 > 0 + retention vs parent >= 50%. */
+   APPROVED (IS/OOS/Chron/MaxDD/Nbr, null fails) + MIN_WIN_N + LOG_SYNC_N
+   + NET_0_USD > 0 + PARENT_RET_PCT >= 50%. */
 function eligOf(r){
   if(!r.measured) return false;
   const g = r.gate || {};
@@ -225,11 +285,14 @@ function eligOf(r){
      verdict is computed from exact values and overrides a rounded pass. */
   if(g.verdict != null && g.verdict !== "APPROVED") return false;
   const n = parseFloat(g.neighbors);
-  const approved = g.is != null && g.is > 0 && g.oos != null && g.oos > 0
+  const w = winCount(r);
+  const approved = w != null && w >= 400
+    && g.is != null && g.is > 0 && g.oos != null && g.oos > 0
     && g.retention != null && g.retention >= 50
     && g.maxdd != null && g.maxdd <= 25
     && Number.isFinite(n) && n >= 60;
-  return approved && r.net0 != null && r.net0 > 0 && r.retention != null && r.retention >= 50;
+  return approved && logSyncPass(r) === true
+    && r.net0 != null && r.net0 > 0 && r.retention != null && r.retention >= 50;
 }
 const ELIG_COUNT = ROWS.filter(eligOf).length;
 
@@ -245,10 +308,10 @@ document.getElementById("srcFooter").textContent = M.source === "archive"
 
 const sb = document.getElementById("statusBanner");
 sb.className = "banner" + (M.status==="READ COMPLETE" ? "" : " warn");
-sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)} <b>נעול:</b> המאגר, תשעת הבלוקים, הדגלים, השערים וכלל ההתקדמות לא משתנים אחרי הסיכום הראשון.</div>`;
+sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)} <b>נעול:</b> המאגר, תשעת הבלוקים, הדגלים, תנאי המעבר וכלל ההתקדמות לא משתנים אחרי הסיכום הראשון.</div>`;
 
 const APPROVED_ROWS = ROWS.filter(r => r.measured && (r.gate || {}).verdict === "APPROVED").length;
-/* §05 rule: 4 rows carry no flag, every closed flag moves its row, and every eligible latency variant moves too. */
+/* Advancement rule: 4 rows carry no flag, every closed flag moves its row, and every eligible latency variant moves too. */
 const UNFLAGGED = 4;
 const FLAGS = M.cleared + M.held + (M.pending || 0);
 /* One advancing config per parent row: an eligible latency row whose parent already
@@ -258,12 +321,12 @@ const TO_STAGE5 = UNFLAGGED + ADV_PARENTS.size;
 const TO_STAGE5_OF = UNFLAGGED + FLAGS;
 document.getElementById("kpis").innerHTML = [
   ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocks} בלוקים · ${M.windows} חלונות`],
-  ["עברו שערי שלב", frac(APPROVED_ROWS, M.scored), "שערים G1–G6 · G5 מדווח בלבד"],
+  ["עברו שערי שלב", frac(APPROVED_ROWS, M.scored), "9 תנאי מעבר · Drag/Tail מדווח בלבד"],
   ["התקדמו", frac(TO_STAGE5, TO_STAGE5_OF), `${UNFLAGGED} ללא דגל (רשום בתכנית) · ${M.cleared} דגלים נסגרו · ${M.held} נשאר`],
 
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
 
-/* ---- 02 parameter matrix ---- */
+/* ---- 01 parameter matrix ---- */
 (function matrix(){
   const tbl = document.getElementById("candMatrix");
   const qEl = document.getElementById("cmQ"), bEl = document.getElementById("cmBlock"), aEl = document.getElementById("cmArm");
@@ -310,6 +373,24 @@ const bf = document.getElementById("fBlock"), af = document.getElementById("fArm
       q = document.getElementById("search");
 [...new Set(ROWS.map(r=>r.block))].forEach(b=>bf.insertAdjacentHTML("beforeend",`<option value="${esc(b)}">${esc(bcodeOf(b))}</option>`));
 const tblBody = document.querySelector("#tbl tbody");
+function defaultsRowHTML(){
+  return `<tr class="defaults-row">
+    <td><span class="def-badge">DEFAULTS</span></td>
+    <td class="num" style="text-align:start">בסיס</td>
+    <td><span class="val-default">ללא וריאנט — נמדד מול ההורה</span></td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td><span class="pill n">בסיס</span></td>
+    <td><span class="pill n">—</span></td>
+    <td class="why">שורת ייחוס קפואה — לא נמדדה בשלב 4; כל וריאנט נמדד מול ההורה שלו</td></tr>`;
+}
 function rowHTML(r){
   const g = r.gate || {}, dd = g.maxdd==null?0:Math.min(g.maxdd,100);
   const chips = Object.entries(r.params || {}).map(([k,v]) => '<span class="val-mod" title="' + esc(k) + '">' + esc(k) + ' ' + esc(v) + '</span>').join(" ");
@@ -317,19 +398,21 @@ function rowHTML(r){
     : eligOf(r) ? "זכאית: APPROVED, Net חיובי, שימור מול הורה 50%+"
     : "לא זכאית: נדרש APPROVED, Net חיובי ושימור מול הורה 50%+";
   return `<tr tabindex="0" data-row="${ROWS.indexOf(r)}">
-    <td class="src">${esc(bcode(r))}</td><td><span class="src">${esc(ccode(r))}</span></td><td>${chips}</td>
-    <td class="num ${cls(r.net0)}">${r.measured?money(r.net0):"—"}</td>
-    <td class="num ${r.measured?cls(r.net3):""}">${r.measured?(r.net3==null?"—":money(r.net3)):"—"}</td>
-    <td class="num">${r.parentNet==null?"—":money(r.parentNet)}</td>
-    <td class="num"><span class="${retClass(r.retention)}">${r.retention==null?"—":pp(r.retention)}</span>${r.retention==null?"":(r.paired?`<span class="ci">${ci(r.paired)}</span>`:"")}</td>
-    <td class="num">${r.worst==null?"—":money(r.worst)}</td>
-    <td class="num"><span class="${ddClass(g.maxdd)}">${r.measured?pp(g.maxdd):"—"}</span>${r.measured?`<span class="mini"><span style="width:${dd}%;background:${(g.maxdd||0)>25?'#ef6a6a':'#56d364'}"></span></span>`:""}</td>
-    <td class="num dt-cell">${r.measured?dragTailHTML(g.drag_tail):"—"}</td>
-    <td>${verdictPill(r.measured?(g.verdict||"n/a"):null)}</td>
-    <td>${r.measured?`<span class="pill ${eligOf(r)?"pass":"n"}">${eligOf(r)?"כן":"לא"}</span>`:"—"}</td>
-    <td class="why">${why}</td></tr>`;
+    <td class="src cg-id">${esc(bcode(r))}</td><td class="cg-id"><span class="src">${esc(ccode(r))}</span></td><td class="cg-id">${chips}</td>
+    <td class="num cg-perf ${cls(r.net0)}">${r.measured?money(r.net0):"—"}</td>
+    <td class="num cg-perf ${r.measured?cls(r.net3):""}">${r.measured?(r.net3==null?"—":money(r.net3)):"—"}</td>
+    <td class="num cg-perf">${r.parentNet==null?"—":money(r.parentNet)}</td>
+    <td class="num cg-perf">${r.worst==null?"—":money(r.worst)}</td>
+    <td class="num cg-perf"><span class="${ddClass(g.maxdd)}">${r.measured?pp(g.maxdd):"—"}</span>${r.measured?`<span class="mini"><span style="width:${dd}%;background:${(g.maxdd||0)>25?'#ef6a6a':'#56d364'}"></span></span>`:""}</td>
+    <td class="num cg-perf dt-cell">${r.measured?dragTailHTML(g.drag_tail):"—"}</td>
+    <td class="num cg-gate"><span class="${retClass(g.retention)}">${r.measured?pp(g.retention):"—"}</span></td>
+    <td class="num cg-gate"><span class="${retClass(r.retention)}">${r.retention==null?"—":pp(r.retention)}</span>${r.retention==null?"":(r.paired?`<span class="ci">${ci(r.paired)}</span>`:"")}</td>
+    <td class="num cg-gate ${nbrClass(g.neighbors)}">${r.measured?esc(g.neighbors||"—"):"—"}</td>
+    <td class="cg-verdict">${verdictPill(r.measured?(g.verdict||"n/a"):null)}</td>
+    <td class="cg-verdict">${r.measured?`<span class="pill ${eligOf(r)?"pass":"n"}">${eligOf(r)?"כן":"לא"}</span>`:"—"}</td>
+    <td class="why cg-verdict">${why}</td></tr>`;
 }
-let stateFilter = "", lastFilteredRows = ROWS;
+let stateFilter = "eligible", lastFilteredRows = ROWS;
 function okState(r){
   if(stateFilter==="measured") return r.measured;
   if(stateFilter==="pending") return !r.measured;
@@ -340,13 +423,13 @@ function render(){
   const b = bf.value, a = af.value, s = (q.value||"").trim().toLowerCase();
   const rows = ROWS.filter(r => (!b || r.block===b) && (!a || r.arm===a) && okState(r) &&
     (!s || (bcode(r)+" "+ccode(r)+" "+r.block+" "+r.id+" "+pcode(r.parent)+" "+ARM[r.arm]).toLowerCase().includes(s)));
-  tblBody.innerHTML = rows.map(rowHTML).join("");
+  tblBody.innerHTML = defaultsRowHTML() + (rows.length ? rows.map(rowHTML).join("") : '<tr><td colspan="15" class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>');
   document.getElementById("count").textContent = rows.length + " מתוך " + ROWS.length + " הגדרות";
   lastFilteredRows = rows;
   if(window.__renderGates) window.__renderGates(rows);
 }
 bf.onchange = af.onchange = render; q.oninput = render;
-document.getElementById("resFilters").innerHTML = [["","הכול"],["measured","נמדדו"],["pending","ממתינות"],["eligible","זכאיות"]]
+document.getElementById("resFilters").innerHTML = [["eligible","הגדרות שאושרו"],["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]
   .map(([v,t],i)=>`<button type="button" class="f-btn${i===0?" active":""}" data-v="${v}">${t}</button>`).join("");
 document.getElementById("resFilters").addEventListener("click", e=>{
   const btn = e.target.closest(".f-btn"); if(!btn) return;
@@ -422,7 +505,7 @@ document.getElementById("cmpTag").textContent = cmp.length + " שורות";
   });
 })();
 
-/* ---- 06 record ---- */
+/* ---- 05 record ---- */
 const rec = M.record || {};
 const rowsRec = [
   ["קומיט הבנייה", rec.head],
@@ -493,8 +576,8 @@ function openRow(r, op){
     ["Drag / Tail", r.measured ? dragTailHTML(g.drag_tail) : "—"],
     ["Worst window", r.worst == null ? "—" : money(r.worst)],
     ["In sample", money(g.is)], ["Out sample", money(g.oos)],
-    ["Retention G3", '<span class="' + retClass(g.retention) + '">' + pp(g.retention) + '</span>'],
-    ["Nbr", '<span class="' + nbrClass(g.neighbors) + '">' + esc(g.neighbors || "—") + "</span>"],
+    ["Retention (CHRON_RET_PCT)", '<span class="' + retClass(g.retention) + '">' + pp(g.retention) + '</span>'],
+    ["Nbr (NBR_PCT)", '<span class="' + nbrClass(g.neighbors) + '">' + esc(g.neighbors || "—") + "</span>"],
   ];
   sheet.innerHTML = '<button type="button" class="close">✕ סגירה</button>' +
     '<h3 id="modalTitle"><span class="mono">' + esc(ccode(r)) + '</span> · <span class="mono">' + esc(bcode(r)) + '</span></h3>' +
@@ -504,62 +587,79 @@ function openRow(r, op){
   window.__rowModalShow(op);
 }
 
-/* ---------- gates matrix (section 04, table 2) ---------- */
+/* ---------- pass conditions matrix (section 03, table 2) ---------- */
 (function gatesMatrix(){
   var headEl = document.getElementById("gatesHead");
   var bodyEl = document.getElementById("gatesBody");
   var countEl = document.getElementById("gatesCount");
   if(!headEl || !bodyEl) return;
   function nbrNum(r){ var n = parseFloat(((r.gate || {}).neighbors)); return isNaN(n) ? null : n; }
+  var ACTIVE_GATES = ["MIN_WIN_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT","NET_0_USD","PARENT_RET_PCT","LOG_SYNC_N"];
   function gatePass(r, id){
     if(!r.measured) return null;
     var g = r.gate || {};
-    var st = null;
-    if(id === "G1") st = g.is == null ? null : g.is > 0;
-    else if(id === "G2") st = g.oos == null ? null : g.oos > 0;
-    else if(id === "G3") st = g.retention == null ? null : g.retention >= 50;
-    else if(id === "G4"){ if(g.is != null && g.is > 0) st = g.maxdd == null ? null : g.maxdd <= 25; }
-    else if(id === "G6") st = nbrNum(r) == null ? null : nbrNum(r) >= 60;
+    var st = null, legacy = null;
+    if(id === "MIN_WIN_N"){ var w = winCount(r); st = w == null ? null : w >= 400; }
+    else if(id === "IS_NET_0_USD" || id === "G1"){ legacy = "G1"; st = g.is == null ? null : g.is > 0; }
+    else if(id === "OOS_NET_0_USD" || id === "G2"){ legacy = "G2"; st = g.oos == null ? null : g.oos > 0; }
+    else if(id === "CHRON_RET_PCT" || id === "G3"){ legacy = "G3"; st = g.retention == null ? null : g.retention >= 50; }
+    else if(id === "MAX_DD_PCT" || id === "G4"){ legacy = "G4"; if(g.is != null && g.is > 0) st = g.maxdd == null ? null : g.maxdd <= 25; }
+    else if(id === "NBR_PCT" || id === "G6"){ legacy = "G6"; st = nbrNum(r) == null ? null : nbrNum(r) >= 60; }
+    else if(id === "NET_0_USD") st = r.net0 == null ? null : r.net0 > 0;
+    else if(id === "PARENT_RET_PCT"){
+      if(r.parentNet != null && r.parentNet > 0) st = r.retention == null ? null : r.retention >= 50;
+      else if(r.retention != null) st = r.retention >= 50;
+    }
+    else if(id === "LOG_SYNC_N") st = logSyncPass(r);
     else if(id === "ELIG") st = eligOf(r);
-    if(st === true && (g.verdict || "") === "FAIL(" + id + ")") return false;
+    /* Displayed gate values are rounded (MaxDD 25.4% prints as 25%); the recorded
+       verdict is computed from exact values, so it overrides a rounded pass. */
+    var vd = g.verdict || "";
+    if(st === true && (vd === "FAIL(" + id + ")" || (legacy && vd === "FAIL(" + legacy + ")"))) return false;
     return st;
   }
   function gateVal(r, id){
     var g = r.gate || {};
     if(!r.measured) return "—";
     switch(id){
-      case "G1": return g.is == null ? "—" : money(g.is);
-      case "G2": return g.oos == null ? "—" : money(g.oos);
-      case "G3": return pp(g.retention);
-      case "G4": return pp(g.maxdd);
-      case "G6": return g.neighbors || "—";
-      case "ELIG": return eligOf(r) ? "כן" : "לא";
+      case "MIN_WIN_N": { var w = winCount(r); return w == null ? "—" : '<bdi dir="ltr">' + w + 'w</bdi>'; }
+      case "IS_NET_0_USD": return g.is == null ? "—" : money(g.is);
+      case "OOS_NET_0_USD": return g.oos == null ? "—" : money(g.oos);
+      case "CHRON_RET_PCT": return pp(g.retention);
+      case "MAX_DD_PCT": return pp(g.maxdd);
+      case "NBR_PCT": return esc(g.neighbors || "—");
+      case "NET_0_USD": return r.net0 == null ? "—" : money(r.net0);
+      case "PARENT_RET_PCT": return pp(r.retention);
+      case "LOG_SYNC_N": { var s = logSyncOf(r); return s == null ? "—" : '<bdi dir="ltr">' + s.n + 'w · Δ$' + s.diff.toFixed(2) + '</bdi>'; }
     }
     return "—";
   }
   var gates = [
-    {id:"G1", sub:"IS Net > $0 · חציון 200 פיצולים"},
-    {id:"G2", sub:"OOS Net > $0 · אותו חציון"},
-    {id:"G3", sub:"שימור ≥ 50% · זנב כרונולוגי"},
-    {id:"G4", sub:"MaxDD ≤ 25% · נקרא רק כש־G1 עובר"},
-    {id:"G6", sub:"Nbr ≥ 60% · שכנים בצעד אחד"},
-    {id:"ELIG", sub:"APPROVED + Net חיובי + שימור מול הורה ≥ 50%"}
+    {id:"MIN_WIN_N", sub:"חלונות שלמים ≥ 400 (300 שניות לחלון)"},
+    {id:"IS_NET_0_USD", sub:"חציון רווח 70% פנימי (200 פיצולים) > $0"},
+    {id:"OOS_NET_0_USD", sub:"חציון רווח 30% חיצוני (200 פיצולים) > $0"},
+    {id:"CHRON_RET_PCT", sub:"שימור כרונולוגי (30% אחרונים / 70% ראשונים) ≥ 50%"},
+    {id:"MAX_DD_PCT", sub:"ירידה מקסימלית ≤ 25% | בהינתן IS_NET_0_USD > $0"},
+    {id:"NBR_PCT", sub:"שכנים צמודים עוברים ≥ 60% | בהינתן ≥ 1 שכן"},
+    {id:"NET_0_USD", sub:"סך רווח ב-0% החזר על פני כל 903 החלונות > $0"},
+    {id:"PARENT_RET_PCT", sub:"שימור Net מול הורה ≥ 50% | בהינתן Net הורה חיובי"},
+    {id:"LOG_SYNC_N", sub:"903 חלונות שלמים ו-|סכום יומני חלונות − NET_0_USD| ≤ $0.005"}
   ];
   function renderGates(cols){
     cols = cols || ROWS;
     if(countEl) countEl.textContent = cols.length + " מתוך " + ROWS.length + " עמודות";
     if(!cols.length){
-      headEl.innerHTML = "<tr><th>שער \\ הגדרה</th></tr>";
+      headEl.innerHTML = "<tr><th>תנאי מעבר</th></tr>";
       bodyEl.innerHTML = '<tr><td class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>';
       return;
     }
-    headEl.innerHTML = "<tr><th>שער \\ הגדרה</th>" + cols.map(function(r){
+    headEl.innerHTML = "<tr><th>תנאי מעבר</th>" + cols.map(function(r){
       return "<th>" + esc(ccode(r)) + "</th>";
     }).join("") + "</tr>";
-    var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">G1+G2+G3+G4+G6</span></td>' + cols.map(function(r){
+    var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">כל 9 התנאים יחד (AND)</span></td>' + cols.map(function(r){
       if(!r.measured) return '<td class="g-na">ממתין<span class="g-note">ממתין</span></td>';
       var v = (r.gate || {}).verdict || "n/a";
-      var states = ["G1","G2","G3","G4","G6"].map(function(id){ return gatePass(r, id); });
+      var states = ACTIVE_GATES.map(function(id){ return gatePass(r, id); });
       var ok = states.every(function(s){ return s === true; });
       var wait = !ok && states.indexOf(false) === -1;
       var cls = ok ? "g-pass" : wait ? "g-na" : "g-fail";
@@ -569,7 +669,7 @@ function openRow(r, op){
     bodyEl.innerHTML = verdictRow + gates.map(function(gt){
       return '<tr><td class="gate-name">' + gt.id + '<span class="g-sub">' + gt.sub + '</span></td>' + cols.map(function(r){
         var st = gatePass(r, gt.id);
-        var txt = st === true ? "עובר" : st === false ? "לא עובר" : (gt.id === "G4" && r.measured && (r.gate||{}).is != null && (r.gate||{}).is <= 0 ? "GATED" : "—");
+        var txt = st === true ? "עובר" : st === false ? "לא עובר" : (gt.id === "MAX_DD_PCT" && r.measured && (r.gate||{}).is != null && (r.gate||{}).is <= 0 ? "GATED" : "—");
         var cls = st === true ? "g-pass" : st === false ? "g-fail" : "g-na";
         return '<td class="' + cls + '">' + gateVal(r, gt.id) + '<span class="g-note">' + txt + '</span></td>';
       }).join("") + "</tr>";
@@ -583,7 +683,7 @@ function openRow(r, op){
   if(pt) pt.textContent = String(ROWS.length);
 })();
 
-/* ---- §05 account-value chart: opening -> closing per window ---- */
+/* ---- §04 account-value chart: opening -> closing per window ---- */
 (function eqChart(){
   const box = document.getElementById("eqChart4"); if(!box) return;
   const S = ROWS.filter(r => r.eq && r.eq.length).map(r => ({
