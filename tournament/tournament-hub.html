@@ -209,6 +209,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       <button type="button" class="tabbtn" data-tab="stage-2">שלב 2 <span class="pill">הושלם · 5 מתוך 49</span></button>
       <button type="button" class="tabbtn" data-tab="stage-3">שלב 3 <span class="pill">הושלם · 15 מתקדמים</span></button>
       <button type="button" class="tabbtn" data-tab="stage-4">שלב 4 <span class="pill">הושלם · 41 שורות</span></button>
+      <button type="button" class="tabbtn" data-tab="stage-5">שלב 5 <span class="pill">נעול · 42 שורות</span></button>
       <button type="button" class="tabbtn" data-tab="stages-5-8">שלבים 5–8 <span class="pill">מפת דרכים</span></button>
     </div>
   </div>
@@ -268,7 +269,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
         <div class="stage-card"><div class="hdr"><h3>שלב 2</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>553</code> חלונות · <code>49</code> שורות · <code>5</code> עברו שערי שלב</div><div class="links"><a href="#stage-2">דשבורד</a><a href="stage-2/plan.md">תוכנית</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 3</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>903</code> חלונות · <code>26</code> שורות (10 בשם + 16 שכנות) · 15 עברו שערים · 15 התקדמו · 11 TAIL-REVIEW</div><div class="links"><a href="#stage-3">דשבורד</a><a href="stage-3/ledger/results.md">תוצאות</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 4</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>903</code> חלונות · <code>41</code> שורות · <code>22</code> עברו שערי שלב · <bdi dir="ltr"><code>14</code></bdi> מתוך <bdi dir="ltr"><code>15</code></bdi> התקדמו</div><div class="links"><a href="#stage-4">דשבורד</a><a href="stage-4/README.md">README</a></div></div>
-        <div class="stage-card"><div class="hdr"><h3>שלב 5</h3><span class="badge b-purp">מתוכנן</span></div><div class="meta">הקפאה + <code>Twin 2</code> לייטנסי</div><div class="links"><a href="stage-5/README.md">README</a></div></div>
+        <div class="stage-card"><div class="hdr"><h3>שלב 5</h3><span class="badge b-purp">נעול · מוכן להרצה</span></div><div class="meta"><code>903</code> חלונות · <code>42</code> שורות · <code>5 / 20 / 40 / 60ms</code></div><div class="links"><a href="#stage-5">דשבורד</a><a href="stage-5/PLAN.md">תוכנית</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 6</h3><span class="badge b-purp">מתוכנן</span></div><div class="meta"><code>OOS</code> חדש · <code>&gt;= 300w</code></div><div class="links"><a href="stage-6/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 7</h3><span class="badge b-purp">מתוכנן</span></div><div class="meta"><code>Tier 2</code> · <code>fill_ratio</code> · <code>Relayer</code></div><div class="links"><a href="stage-7/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 8</h3><span class="badge b-below">נעול</span></div><div class="meta"><code>8a</code> Canary -> <code>8b</code> Kelly</div><div class="links"><a href="stage-8/README.md">README</a></div></div>
@@ -486,9 +487,9 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
               <div class="acc-title">
                 <span class="acc-chev">&#9664;</span>
                 <span class="info">שלב 5</span>
-                <span class="badge b-purp">מתוכנן · 903w · הקפאה ודיליי · 8 תנאים</span>
+                <span class="badge b-purp">נעול · 903w · טווח 5–60ms · 9 תנאים</span>
               </div>
-              <div class="acc-preview">MIN_SAMPLE_N &middot; LOG_SYNC_N &middot; IS_NET_0_USD &middot; OOS_NET_0_USD &middot; DAY_CI95_LO_USD_W &middot; CHRON_RET_PCT &middot; MAX_DD_PCT &middot; NBR_PCT</div>
+              <div class="acc-preview">MIN_SAMPLE_N &middot; LOG_SYNC_N &middot; IS_NET_0_USD &middot; OOS_NET_0_USD &middot; NET_0_USD &middot; DAY_CI95_LO_USD_W &middot; CHRON_RET_PCT &middot; MAX_DD_PCT &middot; NBR_PCT</div>
             </summary>
             <div class="acc-body">
               <div class="crit-head"><span>מזהה תנאי (ID)</span><span>נוסחת מעבר</span><span>תיאור התנאי</span></div>
@@ -500,38 +501,43 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">LOG_SYNC_N</div>
-                  <div class="crit-val">\(\text{Sample Size} = 903\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\ \text{@ 40ms, 100ms}\)</div>
-                  <div class="crit-note">כל 903 החלונות הושלמו בכל דיליי בנפרד (<code>40ms</code> ו-<code>100ms</code>), וסכום רווחי החלונות בלוגים תואם ל-<code>NET_0_USD</code> בסיכום עד <code>$0.005</code>.</div>
+                  <div class="crit-val">\(\text{Sample Size} = 903\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\ \text{@ 5–60ms}\)</div>
+                  <div class="crit-note">כל 903 החלונות הושלמו בכל רמת דיליי (<code>5ms</code>, <code>20ms</code>, <code>40ms</code>, <code>60ms</code>), וסכום הלוגים תואם ל-<code>NET_0_USD</code> עד <code>$0.005</code>.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">IS_NET_0_USD</div>
                   <div class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in }70\%\text{ of windows}\right] > \$0\)</div>
-                  <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
+                  <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות, 200 פיצולים) גדול מ-<code>$0</code> ב-<code>Ireland delay</code> (<code>20ms</code>).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">OOS_NET_0_USD</div>
                   <div class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in remaining }30\%\right] > \$0\)</div>
-                  <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
+                  <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים, 200 פיצולים) גדול מ-<code>$0</code> ב-<code>Ireland delay</code> (<code>20ms</code>).</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">NET_0_USD</div>
+                  <div class="crit-val">\(\text{Sum of PnL (all 903 windows)} > \$0\ \text{@ 5, 20, 40, 60ms}\)</div>
+                  <div class="crit-note">סך הרווח הנקי ב-<code>0%</code> החזר על פני כל 903 החלונות גדול מ-<code>$0</code> בכל ארבע רמות הדיליי, מלונדון ועד לחץ <code>60ms</code>.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">DAY_CI95_LO_USD_W</div>
-                  <div class="crit-val">\(\text{Lower }95\%\text{ CI (10,000 UTC-day resamples)} > \$0/\text{w}\ \text{@ 40ms, 100ms}\)</div>
-                  <div class="crit-note">הגבול התחתון של רווח הסמך 95% היומי (10,000 דגימות מקובצות לפי ימי <code>UTC</code>) גדול מ-<code>$0/w</code>, גם ב-<code>40ms</code> וגם ב-<code>100ms</code>.</div>
+                  <div class="crit-val">\(\text{Lower }95\%\text{ CI (10,000 UTC-day resamples)} > \$0/\text{w}\ \text{@ 20ms, 40ms}\)</div>
+                  <div class="crit-note">הגבול התחתון של רווח הסמך 95% היומי (10,000 דגימות לפי ימי <code>UTC</code>) גדול מ-<code>$0/w</code> ב-<code>20ms</code> וב-<code>40ms</code>.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">CHRON_RET_PCT</div>
                   <div class="crit-val">\(\frac{\text{Avg PnL/w (last 30\%)}}{\text{Avg PnL/w (first 70\%)}}\times100\% \ge 50\% \mid \text{Avg PnL/w (first 70\%)} > \$0\)</div>
-                  <div class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</div>
+                  <div class="crit-note">בסידור כרונולוגי ב-<code>20ms</code>, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהממוצע ב-70% הראשונים.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">MAX_DD_PCT</div>
                   <div class="crit-val">\(\max_{\text{time}}\frac{\text{Peak Equity}-\text{Current Equity}}{\text{Peak Equity}}\times100\% \le 25\% \mid \text{IS\_NET\_0\_USD} > \$0\)</div>
-                  <div class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר (מהון פתיחה של בנקרול או <code>$250</code>) היא 25% לכל היותר (בהינתן מעבר <code>IS_NET_0_USD</code>).</div>
+                  <div class="crit-note">הירידה המקסימלית מהשיא המצטבר היא 25% לכל היותר ב-<code>20ms</code>, ב-<code>40ms</code> וב-<code>60ms</code> (בהינתן מעבר <code>IS_NET_0_USD</code>).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">NBR_PCT</div>
                   <div class="crit-val">\(\frac{\text{Passing adjacent configs (1 step, 1 param)}}{\text{Total adjacent configs in block}}\times100\% \ge 60\% \mid \text{Adjacent configs} \ge 1\)</div>
-                  <div class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק (צעד אחד בפרמטר אחד) עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code> (בהינתן שכן אחד לפחות בבלוק).</div>
+                  <div class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק ב-<code>20ms</code> עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code>.</div>
                 </div>
               </div>
             </div>
@@ -706,6 +712,28 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     </section>
   </div>
 
+  <!-- TAB 5B: STAGE 5 EMBEDDED DASHBOARD -->
+  <div class="tab-panel" id="tab-stage-5">
+    <div class="subbar">
+      <div><strong>Stage 5 Dashboard</strong> · <code>12</code> בלוקים (<code>71</code>–<code>82</code>) · <code>42</code> שורות · <code>903w</code> · <code>5 / 20 / 40 / 60ms</code></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <a class="navlink" href="stage-5/PLAN.md">תוכנית נעולה</a>
+        <a class="navlink" href="stage-5/dashboard/stage-5-dashboard.html" target="_blank" rel="noopener">פתח במסך מלא ↗</a>
+      </div>
+    </div>
+
+    <div class="note warn">
+      <span>ⓘ</span>
+      <div><b>סטטוס <code>Stage 5</code>: נעול ומוכן להרצה.</b> <code>13</code> הגדרות ייחודיות (<code>12</code> משלב 4 + <code>46-b</code> משלב 3) על <code>903</code> חלונות, ללא מגע ב-<code>171</code> החלונות הבתולים של שלב 6. להרצה: <code>pwsh -NoProfile -File scripts/run-stage5.ps1</code>.</div>
+    </div>
+
+    <section>
+      <h2>דשבורד <code>Stage 5</code> <span class="n">01</span></h2>
+      <p class="lead">שלד שלב 5: <code>12</code> בלוקים ב-<code>20ms</code> (אירלנד), <code>5ms</code> (לונדון) ו-<code>60ms</code> (לחץ) מול עוגן ה-<code>40ms</code> משלב 4.</p>
+      <iframe id="stage5Frame" data-src="stage-5/dashboard/stage-5-dashboard.html" title="Stage 5 Dashboard" style="width:100%;height:calc(100vh - 190px);min-height:720px;border:1px solid var(--line);border-radius:14px;background:var(--bg)"></iframe>
+    </section>
+  </div>
+
   <!-- TAB 6: STAGES 5-8 ROADMAP -->
   <div class="tab-panel" id="tab-stages-5-8">
     <div class="subbar">
@@ -740,9 +768,9 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       <p class="lead">מפת הדרכים מהשורות שהתקדמו משלב 4 ועד כסף אמיתי.</p>
       <div class="grid3">
         <div class="stage-card">
-          <div class="hdr"><h3>Stage 5 — הקפאה ו-<code>Twin 2</code></h3><span class="badge b-purp">תוכנית על</span></div>
-          <div class="meta"><code>903w</code> בלייטנסי <code>40 / 100 / 250 ms</code></div>
-          <div>הקפאת פרמטרים + Hash לשני המסלולים, ובדיקת עמידות ל-<code>100ms</code> (במיוחד ל-<code>EntryCutoff=off</code>): חובה <code>DayCI95_Lo &gt; $0</code> ב־<code>40ms</code> וב־<code>100ms</code>. יחס השימור מול <code>40ms</code> בוטל ב־<code>2026-12-13</code>.</div>
+          <div class="hdr"><h3>Stage 5 — הקפאה וטווח דיליי</h3><span class="badge b-purp">נעול · מוכן להרצה</span></div>
+          <div class="meta"><code>903w</code> בדיליי <code>5 / 20 / 40 / 60 ms</code> · <code>12</code> בלוקים (<code>71</code>–<code>82</code>)</div>
+          <div>בדיקת <code>13</code> הגדרות ייחודיות (<code>12</code> משלב 4 + <code>46-b</code> משלב 3) על <code>5ms</code> (לונדון), <code>20ms</code> (אירלנד לפי <code>smoke test</code>), <code>40ms</code> (עוגן) ו-<code>60ms</code> (לחץ). חובה <code>DAY_CI95_LO &gt; $0/w</code> ב-<code>20ms</code> וב-<code>40ms</code>, ו-<code>NET &gt; $0</code> + <code>MaxDD &lt;= 25%</code> לכל אורך <code>5–60ms</code>. הקפאת מועמד <code>Track B</code> יחיד לפני שלב 6.</div>
         </div>
         <div class="stage-card">
           <div class="hdr"><h3>Stage 6 — Clean OOS חדש</h3><span class="badge b-purp">דורש דאטה חדש</span></div>
@@ -777,7 +805,8 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     'stage-1': document.getElementById('stage1Frame'),
     'stage-2': document.getElementById('stage2Frame'),
     'stage-3': document.getElementById('stage3Frame'),
-    'stage-4': document.getElementById('stage4Frame')
+    'stage-4': document.getElementById('stage4Frame'),
+    'stage-5': document.getElementById('stage5Frame')
   };
   function mirror(frameId) {
     const f = document.getElementById(frameId);
@@ -905,7 +934,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     { id: "c3_1", rid: 3, x: 388, y: 124, h: 70, cls: "n-done", t: "🏅 Track B: 46-b", s: "+$257.83 · MaxDD 6% · tail -$19.83" },
     { id: "c3_2", rid: 3, x: 388, y: 368, h: 70, cls: "n-out", t: "Track A: no winner", s: "canary failed G4 (33%/38%)" },
 
-    { id: "c4_1", rid: 4, x: 576, y: 124, h: 70, cls: "n-now", t: "Stage 4 done · Stage 5 next", s: "14 זכאים (7 תקרת $100 + 7 רעילות) · שלב 5 טרם התחיל" },
+    { id: "c4_1", rid: 4, x: 576, y: 124, h: 70, cls: "n-now", t: "Stage 5 locked · ready to run", s: "12 בלוקים (71–82) · 5/20/40/60ms · 42 שורות" },
     { id: "c4_2", rid: 4, x: 576, y: 368, h: 70, cls: "n-wait", t: "Stage 4–5: Track A blocked", s: "no Track A winner to carry" },
 
     { id: "c5_1", rid: 5, x: 764, y: 124, h: 70, cls: "n-wait", t: "Stage 6: OOS (>= 300w)", s: "Track B · DayCI95_Lo > $0" },

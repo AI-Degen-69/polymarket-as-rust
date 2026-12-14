@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>שלב 5 — הקפאת מועמדים וטווח דיליי (לונדון עד לחץ רשת)</title>
+<style>__SHARED_CSS__</style>
+<style>
+.crit-list{direction:ltr;text-align:left}
+.crit-row{grid-template-columns:185px 1fr 320px}
+.crit-row>:nth-child(1){text-align:center}
+.crit-row>:nth-child(2){text-align:center;align-self:stretch;display:flex;align-items:center;justify-content:center;border-inline-start:1px solid var(--line);border-inline-end:1px solid var(--line)}
+.crit-var{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--teal);letter-spacing:.01em}
+.crit-val{background:transparent;border:0;border-radius:0;padding:0;overflow:visible}
+.crit-val .katex{font-size:1.35em}
+.res-wrap tbody tr.defaults-row{cursor:default}
+@media(max-width:960px){.crit-row{grid-template-columns:1fr;gap:8px}.crit-row>:nth-child(2){border:0;align-self:auto}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script>document.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){renderMathInElement(document.body,{delimiters:[{left:"\\(",right:"\\)",display:false},{left:"\\[",right:"\\]",display:true}],throwOnError:false});}});</script>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="backbtn" href="../../tournament-hub.html">חזרה ללוח הטורניר</a>
+  <div class="eyebrow">טורניר · שלב 5</div>
+  <h1>הקפאת מועמדים וטווח דיליי (<bdi dir="ltr">5ms–60ms</bdi>)</h1>
+  <div class="sub">בדיקת מועמדי שלב <bdi dir="ltr">4</bdi> על אותו מאגר של <bdi dir="ltr">903</bdi> חלונות לאורך ארבע רמות דיליי: <bdi dir="ltr">London delay (5ms)</bdi>, <bdi dir="ltr">Ireland delay (20ms)</bdi> לפי בדיקת ה־<bdi dir="ltr">smoke test</bdi>, עוגן ברירת המחדל (<bdi dir="ltr">40ms</bdi> משלב 4), ולחץ רשת עליון (<bdi dir="ltr">60ms</bdi>) לפני הקפאה לשלב <bdi dir="ltr">6</bdi>.</div>
+  <div class="metaline" id="metaline"></div>
+</div></header>
+
+<div class="wrap" id="main">
+  <div class="banner" id="statusBanner"></div>
+  <div class="kpis" id="kpis"></div>
+
+  <h2>מועמדים והגדרות שנבחנו <span class="tag">01</span></h2>
+  <div class="matrix-filters">
+    <input type="text" id="cmQ" placeholder="חיפוש: בלוק, שורה או הגדרה…">
+    <select id="cmBlock"></select>
+    <label><input type="checkbox" id="cmChanged"> הצג רק פרמטרים שהשתנו</label>
+    <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
+    <span class="small" id="cmCount"></span>
+  </div>
+  <div class="matrix-wrap">
+    <table id="candMatrix"><thead></thead><tbody></tbody></table>
+  </div>
+
+  <h2>דרישות מעבר (תנאים למעבר שלב / קידום) <span class="tag">02</span></h2>
+  <div class="crit-list">
+    <div class="crit-row"><span class="crit-var">MIN_SAMPLE_N</span><span class="crit-val">\(\text{Sample Size} \ge 400\)</span><span class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</span></div>
+    <div class="crit-row"><span class="crit-var">LOG_SYNC_N</span><span class="crit-val">\(\text{Sample Size} = 903\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\ \text{@ 5–60ms}\)</span><span class="crit-note">כל 903 החלונות הושלמו בכל רמת דיליי (<code>5ms</code>, <code>20ms</code>, <code>40ms</code>, <code>60ms</code>), וסכום הלוגים תואם ל-<code>NET_0_USD</code> עד <code>$0.005</code>.</span></div>
+    <div class="crit-row"><span class="crit-var">IS_NET_0_USD</span><span class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in }70\%\text{ of windows}\right] > \$0\)</span><span class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות, 200 פיצולים) גדול מ-<code>$0</code> ב-<code>Ireland delay</code> (<code>20ms</code>).</span></div>
+    <div class="crit-row"><span class="crit-var">OOS_NET_0_USD</span><span class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in remaining }30\%\right] > \$0\)</span><span class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים, 200 פיצולים) גדול מ-<code>$0</code> ב-<code>Ireland delay</code> (<code>20ms</code>).</span></div>
+    <div class="crit-row"><span class="crit-var">NET_0_USD</span><span class="crit-val">\(\text{Sum of PnL (all 903 windows)} > \$0\ \text{@ 5, 20, 40, 60ms}\)</span><span class="crit-note">סך הרווח הנקי ב-<code>0%</code> החזר על פני כל 903 החלונות גדול מ-<code>$0</code> בכל ארבע רמות הדיליי, מלונדון ועד לחץ <code>60ms</code>.</span></div>
+    <div class="crit-row"><span class="crit-var">DAY_CI95_LO_USD_W</span><span class="crit-val">\(\text{Lower }95\%\text{ CI (10,000 UTC-day resamples)} > \$0/\text{w}\ \text{@ 20ms, 40ms}\)</span><span class="crit-note">הגבול התחתון של רווח הסמך 95% היומי (10,000 דגימות לפי ימי <code>UTC</code>) גדול מ-<code>$0/w</code> ב-<code>20ms</code> וב-<code>40ms</code>.</span></div>
+    <div class="crit-row"><span class="crit-var">CHRON_RET_PCT</span><span class="crit-val">\(\frac{\text{Avg PnL/w (last 30\%)}}{\text{Avg PnL/w (first 70\%)}}\times100\% \ge 50\% \mid \text{Avg PnL/w (first 70\%)} > \$0\)</span><span class="crit-note">בסידור כרונולוגי ב-<code>20ms</code>, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהממוצע ב-70% הראשונים.</span></div>
+    <div class="crit-row"><span class="crit-var">MAX_DD_PCT</span><span class="crit-val">\(\max_{\text{time}}\frac{\text{Peak Equity}-\text{Current Equity}}{\text{Peak Equity}}\times100\% \le 25\% \mid \text{IS\_NET\_0\_USD} > \$0\)</span><span class="crit-note">הירידה המקסימלית מהשיא המצטבר היא 25% לכל היותר ב-<code>20ms</code>, ב-<code>40ms</code> וב-<code>60ms</code> (בהינתן מעבר <code>IS_NET_0_USD</code>).</span></div>
+    <div class="crit-row"><span class="crit-var">NBR_PCT</span><span class="crit-val">\(\frac{\text{Passing adjacent configs (1 step, 1 param)}}{\text{Total adjacent configs in block}}\times100\% \ge 60\% \mid \text{Adjacent configs} \ge 1\)</span><span class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק ב-<code>20ms</code> עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code>.</span></div>
+  </div>
+
+  <h2>תוצאות <span class="tag">03</span></h2>
+
+  <div class="card" style="margin-top:14px">
+    <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount5">0</bdi> מתוך <bdi dir="ltr" id="promTotal5">42</bdi></h3>
+    <div class="filters" id="resFilters"></div>
+    <div class="toolbar">
+      <select id="fBlock"><option value="">כל הבלוקים</option></select>
+      <select id="fArm">
+        <option value="">כל רמות הדיליי</option>
+        <option value="lat20">Ireland delay (20ms)</option>
+        <option value="lat5">London delay (5ms)</option>
+        <option value="lat60">לחץ רשת עליון (60ms)</option>
+      </select>
+      <select id="fFam">
+        <option value="">כל המשפחות</option>
+        <option value="cap100">משפחה A — תקרת $100</option>
+        <option value="tox300">משפחה B — רעילות / $300</option>
+      </select>
+      <span class="muted" id="count"></span>
+    </div>
+    <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
+      <span class="muted">קבוצות עמודות:</span>
+      <span class="cg-pill cg-id">זהות ופרמטרים</span>
+      <span class="cg-pill cg-perf">ביצועים</span>
+      <span class="cg-pill cg-gate">מדידות מעבר</span>
+      <span class="cg-pill cg-verdict">פסק דין והקפאה</span>
+    </div>
+    <div class="res-wrap" style="margin-top:6px">
+      <table id="tbl">
+        <thead><tr>
+          <th class="cg-id">בלוק</th>
+          <th class="cg-id">הגדרה</th>
+          <th class="cg-id">פרמטרים</th>
+          <th class="num cg-perf">Net 0%</th>
+          <th class="num cg-perf">עוגן 40ms</th>
+          <th class="num cg-perf">Δ מול 40ms</th>
+          <th class="num cg-perf">חלון גרוע</th>
+          <th class="num cg-perf">MaxDD</th>
+          <th class="cg-perf">Drag / Tail</th>
+          <th class="num cg-gate">DayCI95 Lo</th>
+          <th class="num cg-gate">שימור כרונולוגי</th>
+          <th class="num cg-gate">שכנים (Nbr)</th>
+          <th class="cg-verdict">פסק דין</th>
+          <th class="cg-verdict">כשיר להקפאה</th>
+          <th class="why cg-verdict">סיבה / הערה</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="gates-hdr"><h3>תנאי מעבר</h3><span class="small" id="gatesCount"></span></div>
+    <div class="gates-wrap" style="margin-top:10px">
+      <table id="gatesTbl">
+        <thead id="gatesHead"></thead>
+        <tbody id="gatesBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="verdict-strip" id="verdictStrip"></div>
+
+  <h2>ניתוח השלב מכיוונים שונים <span class="tag">04</span></h2>
+  <p class="note">שלוש רמות דיליי חדשות מול עוגן ה־<bdi dir="ltr">40ms</bdi> שכבר נמדד בשלב <bdi dir="ltr">4</bdi>: <bdi dir="ltr">London delay (5ms)</bdi> (שרת לונדון <bdi dir="ltr">eu-west-2</bdi> לאחר <bdi dir="ltr">KYC/KYB</bdi>), <bdi dir="ltr">Ireland delay (20ms)</bdi> (לפי בדיקת <bdi dir="ltr">smoke test</bdi> מ־<bdi dir="ltr">2026-12-14</bdi>: <bdi dir="ltr">11.7ms</bdi> ב־<bdi dir="ltr">WS</bdi> ו־<bdi dir="ltr">22.2ms</bdi> ב־<bdi dir="ltr">REST</bdi>), ולחץ רשת עליון (<bdi dir="ltr">60ms</bdi>, רמת <bdi dir="ltr">p95</bdi> מהבית או יום עמוס).</p>
+  <div class="grid3" id="armCards"></div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="gates-hdr"><h3>ערך החשבון לאורך החלונות</h3><span class="small" id="eqCount5"></span></div>
+    <div class="toolbar" style="margin-top:8px">
+      <select id="eqVerdict5" aria-label="סינון לפי פסק דין"></select>
+      <select id="eqGroup5" aria-label="קיבוץ צבעים">
+        <option value="config">צבע לפי הגדרה</option>
+        <option value="verdict">צבע לפי פסק דין</option>
+        <option value="grp">צבע לפי רמת דיליי</option>
+        <option value="block">צבע לפי בלוק</option>
+      </select>
+      <span class="muted" id="eqShown5"></span>
+    </div>
+    <div class="chartbox" id="eqChart5"></div>
+    <div class="legend-row" id="eqLegend5" style="margin-top:8px;max-height:130px;overflow:auto"></div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3><span>1. עקומת דיליי לפי הגדרה (5 → 20 → 40 → 60ms)</span><span class="pill n" id="latTag"></span></h3>
+      <p class="chart-cap">השוואת <bdi dir="ltr">Net 0%</bdi> של כל הגדרה ייחודית לאורך ארבע רמות הדיליי: לונדון (<bdi dir="ltr">5ms</bdi>), אירלנד (<bdi dir="ltr">20ms</bdi>), ברירת מחדל (<bdi dir="ltr">40ms</bdi>) ולחץ רשת (<bdi dir="ltr">60ms</bdi>).</p>
+      <div class="chartbox" id="chartLatCurve"></div>
+      <div class="legend-row">
+        <span><i class="g-mark"></i>משפחה A — תקרת $100</span>
+        <span><i class="b-mark"></i>משפחה B — רעילות / $300</span>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3><span>2. רווח מול סיכון ב־Ireland delay 20ms (DayCI95_Lo מול MaxDD)</span><span class="pill n" id="riskTag"></span></h3>
+      <p class="chart-cap">בחירת ההקפאה מתבססת על יחס גבול סמך תחתון יומי לירידה המקסימלית ב־<bdi dir="ltr">20ms</bdi>, לא על מקסימום רווח גולמי.</p>
+      <div class="chartbox" id="chartRiskScatter"></div>
+      <div class="legend-row">
+        <span><i class="g-mark"></i>עובר כל השערים</span>
+        <span><i class="r-mark"></i>נכשל בשער</span>
+        <span><i class="a-mark"></i>ממתין למדידה</span>
+      </div>
+    </div>
+  </div>
+
+  <hr class="sectionsep">
+
+  <h2>קלטים ויומן ריצה <span class="tag">05</span></h2>
+  <p class="note">המאגר זהה לשלב <bdi dir="ltr">3</bdi> ולשלב <bdi dir="ltr">4</bdi> (<bdi dir="ltr">903</bdi> חלונות, <bdi dir="ltr">0</bdi> חלונות בתולים). כל החלונות הבתולים מ־<bdi dir="ltr">2026-12-09</bdi> ואילך נשארים סגורים לשלב <bdi dir="ltr">6</bdi>.</p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="recTbl">
+      <thead><tr><th>פריט</th><th>ערך</th><th>מקור</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:22px"><bdi dir="ltr">903</bdi> חלונות, אחד לשורה, דרך <code>-InputList</code>. חלונות בתולים מוכנים כרגע ב־<code>data/pristine/</code> לשלב <bdi dir="ltr">6</bdi>: <bdi dir="ltr" id="virginCountInline">—</bdi> מתוך <bdi dir="ltr">300</bdi> נדרשים. <span id="poolSrc"></span></p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="poolTbl">
+      <thead><tr><th>תאריך UTC</th><th class="num">חלונות</th><th class="num">משקל</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:22px">רשימת הבדיקה שלפני הריצה:</p>
+  <div class="tblwrap" style="max-height:none">
+    <table class="chk" id="chkTbl">
+      <thead><tr><th>#</th><th>פריט</th><th>תוצאה</th><th>פירוט</th><th>מקור</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h2>מה כדאי לדעת <span class="tag">06</span></h2>
+  <div class="card" style="margin-top:10px">
+    <ul style="margin:0;padding-inline-start:20px;color:#c3cfdf">
+      <li><span class="pill warn">מצב</span> <b>שלב <bdi dir="ltr">5</bdi> נעול ומוכן להרצה.</b> להפעלה עם פלט התקדמות חי: <code>pwsh -NoProfile -File scripts/run-stage5.ps1</code>.</li>
+      <li><span class="pill fail">מגבלה</span> <b>אפס חלונות בתולים.</b> כל <bdi dir="ltr">903</bdi> החלונות כבר נראו בשלבים 1–4. רק שלב <bdi dir="ltr">6</bdi> יספק הוכחת <bdi dir="ltr">OOS</bdi> נקייה.</li>
+      <li><span class="pill pass">מדידה</span> <b><bdi dir="ltr">Ireland delay (20ms)</bdi> מבוסס על ה־<bdi dir="ltr">smoke test</bdi> של <bdi dir="ltr">2026-12-14</bdi>:</b> <bdi dir="ltr">11.7ms</bdi> חציון ב־<bdi dir="ltr">WS</bdi> (<bdi dir="ltr">~6ms</bdi> לכיוון) ו־<bdi dir="ltr">22.2ms</bdi> ב־<bdi dir="ltr">REST</bdi> (<bdi dir="ltr">~11–14ms</bdi> לכיוון) מול <bdi dir="ltr">64.2ms / 87.9ms</bdi> מהבית בישראל.</li>
+      <li><span class="pill pass">לונדון</span> <b><bdi dir="ltr">London delay (5ms)</bdi> מייצג שרת <bdi dir="ltr">AWS eu-west-2</bdi> (<bdi dir="ltr">euw2-az1</bdi>) לאחר אישור <bdi dir="ltr">KYC/KYB</bdi>.</b> הפער בין <bdi dir="ltr">5ms</bdi> ל־<bdi dir="ltr">20ms</bdi> יראה בדיוק כמה דולרים שווה בקשת הגישה ללונדון.</li>
+      <li><span class="pill n">דיווח בלבד</span> <b><bdi dir="ltr">G5</bdi> (<bdi dir="ltr">Drag/Tail</bdi>) ו־<bdi dir="ltr">G7</bdi> (חלון גרוע) אינם חוסמים.</b> הם נמדדים ומדווחים לצד הרווח כדי לראות אם ירידת הדיליי מקטינה את הפסדי הסליקה.</li>
+      <li><span class="pill n">המלצה</span> <b>שורה <bdi dir="ltr">46-b</bdi> (<bdi dir="ltr">63-b</bdi>) מוצעת להכללה מפורשת.</b> היא נשרה בשלב <bdi dir="ltr">4</bdi> רק בגלל יחס שימור הורה שבוטל, אף שהייתה נקייה מדגלים בשלב <bdi dir="ltr">3</bdi>.</li>
+      <li><span class="pill n">נדחה</span> <b>בניית <bdi dir="ltr">Linux ARM64</bdi> ומדידת <bdi dir="ltr">24</bdi> שעות ב־<bdi dir="ltr">AWS</bdi> נדחו לאחר מעבר שלב <bdi dir="ltr">6</bdi>.</b></li>
+      <li><span class="pill n">בנייה</span> לבנות מחדש עם <code>py -3 tournament/stage-5/dashboard/build_dashboard.py</code>.</li>
+    </ul>
+  </div>
+<footer>נבנה ב־<span id="built"></span>. הסכומים בדולרים. <bdi dir="ltr">Net</bdi> לא כולל החזר. <span id="srcFooter"></span> חתימת המקור <span class="src" id="sha"></span>.</footer>
+</div>
+
+<div class="tip" id="tip"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="sheet" id="sheet"></div></div>
+
+<script>
+const DATA = __DATA__;
+const M = DATA.meta, ROWS = DATA.rows;
+
+/* Canonical IDs: Stage 5 blocks continue after Stage 4 (62-70) -> 71-82 */
+const BLOCKCANON = {
+  "S5-01b-lat20":[71,"ie20-ktoxic"],  "S5-02b-lat20":[72,"ie20-capscale"],
+  "S5-01c-lat20":[73,"ie20-ep08tox"], "S5-02c-lat20":[74,"ie20-toxscale"],
+  "S5-01b-lat5":[75,"lon5-ktoxic"],   "S5-02b-lat5":[76,"lon5-capscale"],
+  "S5-01c-lat5":[77,"lon5-ep08tox"],  "S5-02c-lat5":[78,"lon5-toxscale"],
+  "S5-01b-lat60":[79,"s60-ktoxic"],   "S5-02b-lat60":[80,"s60-capscale"],
+  "S5-01c-lat60":[81,"s60-ep08tox"],  "S5-02c-lat60":[82,"s60-toxscale"]
+};
+const bnum = slug => { const m = BLOCKCANON[slug]; return m ? String(m[0]).padStart(2,"0") : null; };
+const bcodeOf = slug => { const m = BLOCKCANON[slug]; return m ? String(m[0]).padStart(2,"0") + "-" + m[1] : slug; };
+const bcode = r => bcodeOf(r.block);
+const ccode = r => { const m = /^#(\d+)\//.exec(r.id || ""); const n = bnum(r.block); return m && n ? n + "-" + String.fromCharCode(96 + (+m[1])) : r.id; };
+
+const money = v => v==null ? "—" : `<bdi dir="ltr">${v<0?"−$":"+$"}${Math.abs(v).toFixed(2)}</bdi>`;
+const money4 = v => v==null ? "—" : `<bdi dir="ltr">${v<0?"−$":"+$"}${Math.abs(v).toFixed(4)}/w</bdi>`;
+const pp = v => v==null ? "—" : `<bdi dir="ltr">${v.toFixed(0)}%</bdi>`;
+const frac = (a,b) => `<bdi dir="ltr">${a}</bdi> מתוך <bdi dir="ltr">${b}</bdi>`;
+const cls = v => v==null ? "" : v>0 ? "g" : v<0 ? "r" : "";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtTime = s => (s||"").replace("T"," ").replace("Z"," UTC");
+
+const ARM = {lat20:"Ireland delay (20ms)", lat5:"London delay (5ms)", lat60:"לחץ רשת עליון (60ms)"};
+const FAM = {cap100:"משפחה A — תקרת $100", tox300:"משפחה B — רעילות / $300"};
+const STATUS_HE = {"READ COMPLETE":"הקריאה הושלמה", "NOT RUN":"נעול — מוכן להרצה"};
+const statusHe = s => STATUS_HE[s] || String(s)
+  .replace(/^RUNNING - (\d+) of (\d+) blocks$/, "ריצה בעיצומה — $1 מתוך $2 בלוקים")
+  .replace(/^PARTIAL - (\d+) of (\d+) blocks$/, "חלקי — $1 מתוך $2 בלוקים");
+
+function winCount(r){
+  const g = r.gate || {};
+  if(r.eq && r.eq.length) return r.eq.length;
+  if(g.is_windows != null && g.oos_windows != null) return (+g.is_windows) + (+g.oos_windows);
+  return M.windows != null ? +M.windows : null;
+}
+function logSyncOf(r){
+  if(!r.measured || !r.eq || !r.eq.length || r.net0 == null) return null;
+  return {n: r.eq.length, diff: Math.abs(r.eq[r.eq.length - 1] - r.net0)};
+}
+function logSyncPass(r){
+  const s = logSyncOf(r);
+  if(!s) return null;
+  const want = M.windows != null ? +M.windows : 903;
+  return s.n === want && s.diff <= 0.005;
+}
+function eligOf(r){
+  if(!r.measured) return false;
+  const g = r.gate || {};
+  if(g.verdict != null && g.verdict !== "APPROVED") return false;
+  const n = parseFloat(g.neighbors);
+  const w = winCount(r);
+  const envOk = r.envNetOk === true;
+  const ciOk = r.dayCiLo != null && r.dayCiLo > 0 && r.base40DayCiLo != null && r.base40DayCiLo > 0;
+  return w != null && w >= 400
+    && logSyncPass(r) === true
+    && g.is != null && g.is > 0
+    && g.oos != null && g.oos > 0
+    && r.net0 != null && r.net0 > 0 && envOk
+    && ciOk
+    && g.retention != null && g.retention >= 50
+    && g.maxdd != null && g.maxdd <= 25
+    && Number.isFinite(n) && n >= 60;
+}
+
+const ELIG_COUNT = ROWS.filter(eligOf).length;
+const APPROVED_ROWS = ROWS.filter(r => r.measured && (r.gate || {}).verdict === "APPROVED").length;
+
+document.getElementById("metaline").innerHTML = [
+  ["חלונות", M.windows], ["תאריכי UTC", M.dates], ["בלוקים", M.blocks],
+  ["מצב", statusHe(M.status)]
+].map(([k,v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join("");
+document.getElementById("built").textContent = fmtTime(M.built);
+document.getElementById("sha").textContent = M.sha;
+document.getElementById("srcFooter").textContent = M.scored === 0
+  ? "הדף במצב שלד טרום־ריצה (עוגן 40ms נקרא משלב 4)."
+  : "הערכים נקראו מ־summary.txt של כל בלוק.";
+document.getElementById("virginCountInline").textContent = M.virginReady != null ? String(M.virginReady) : "—";
+
+const sb = document.getElementById("statusBanner");
+sb.className = "banner" + (M.status === "READ COMPLETE" ? "" : " warn");
+sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)}</div>`;
+
+document.getElementById("kpis").innerHTML = [
+  ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocks} בלוקים (3 רמות דיליי × 14 שורות) · ${M.windows} חלונות`],
+  ["עברו שערי שלב", frac(APPROVED_ROWS, M.scored || M.planned), "9 תנאי מעבר · G5 ו־G7 לדיווח בלבד"],
+  ["כשירות להקפאה", frac(M.uniqueFreezeEligible || 0, M.uniqueCandidates || 13), '12 ייחודיות משלב 4 + <bdi dir="ltr">46-b</bdi> מוצעת משלב 3']
+].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+
+/* ---- 01 parameter matrix ---- */
+const CAND_DEFAULTS = {"Bankroll":"off","EP":"0.8","c":"off","Tox":"off","Cap":"$300","Lat":"40"};
+const CAND_ARG = ["Lat"];
+const CAND_COLS = ["Bankroll","EP","c","Tox","Cap","Lat"];
+const CAND_NAMES = {Bankroll:"Bankroll", EP:"Entry Prob", c:"Kelly c", Tox:"Toxic Spr", Cap:"KellyHardCap", Lat:"Latency ms"};
+const CAND_STICKY = ["בלוק", "הגדרה", "רמת דיליי"];
+function candRows(){
+  return ROWS.map(r => ({
+    g:[bcode(r), ccode(r), ARM[r.arm] || r.arm],
+    p:r.params || {},
+    m:r.measured,
+    q:(bcode(r) + " " + ccode(r) + " " + r.block + " " + r.id + " " + (r.sourceId || "") + " " + (ARM[r.arm] || "") + " " + (FAM[r.family] || "") + " " + JSON.stringify(r.params || {}))
+  }));
+}
+(function candMatrix(){
+  const tbl = document.getElementById("candMatrix");
+  if(!tbl) return;
+  const qEl = document.getElementById("cmQ"), bEl = document.getElementById("cmBlock");
+  const chEl = document.getElementById("cmChanged"), naEl = document.getElementById("cmHideNA");
+  const cntEl = document.getElementById("cmCount");
+  const rows = candRows();
+  const blocks = [...new Set(rows.map(r => r.g[0]))];
+  bEl.innerHTML = '<option value="">כל הבלוקים</option>' +
+    blocks.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
+  const eff = (p, k) => p[k];
+  const isOn = v => { const s = String(v).toLowerCase(); return s === "true" || s === "on" || s === "yes"; };
+  const isOff = v => { const s = String(v).toLowerCase(); return s === "false" || s === "off"; };
+  function cellHTML(k, p){
+    const v = eff(p, k);
+    if(v == null || v === "") return `<td class="cell-na" data-k="${esc(k)}"></td>`;
+    const s = String(v);
+    if(isOn(s)) return `<td data-k="${esc(k)}"><span class="v val-on">on</span></td>`;
+    if(isOff(s)) return `<td data-k="${esc(k)}"><span class="v val-off">off</span></td>`;
+    const d = CAND_DEFAULTS[k];
+    const mod = d == null || String(d) !== s;
+    return `<td data-k="${esc(k)}"><span class="v${mod ? " val-mod" : ""}">${esc(s)}</span></td>`;
+  }
+  function render(){
+    const q = (qEl.value || "").trim().toLowerCase(), b = bEl.value;
+    const shown = rows.filter(r => {
+      if(b && r.g[0] !== b) return false;
+      if(!q) return true;
+      return (r.g.join(" ") + " " + (r.q || "")).toLowerCase().includes(q);
+    });
+    const changed = k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== "" && String(v) !== String(CAND_DEFAULTS[k] ?? ""); });
+    const defined = k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== ""; });
+    let cols = CAND_COLS;
+    if(chEl.checked) cols = cols.filter(changed);
+    if(naEl.checked) cols = cols.filter(defined);
+    const head = `<thead><tr>${CAND_STICKY.map((h, i) =>
+      `<th class="col-stick-${i + 1}">${esc(h)}</th>`).join("")}${cols.map(k =>
+      `<th data-k="${esc(k)}" class="${CAND_ARG.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc(CAND_NAMES[k])}</th>`).join("")}<th class="he-col">סטטוס</th></tr></thead>`;
+    const defRow = `<tr class="defaults-row">${CAND_STICKY.map((_, i) =>
+      `<td class="col-stick-${i + 1}">${i === 0 ? "DEFAULTS" : i === 1 ? "DEFAULTS.json" : "—"}</td>`).join("")}${cols.map(k =>
+      cellHTML(k, CAND_DEFAULTS)).join("")}<td>—</td></tr>`;
+    const body = shown.map(r => `<tr>${r.g.map((v, i) =>
+      `<td class="col-stick-${i + 1}">${i < 2 || /^[A-Za-z]/.test(v) ? `<bdi dir="ltr">${esc(v)}</bdi>` : esc(v)}</td>`).join("")}${cols.map(k =>
+      cellHTML(k, r.p)).join("")}<td>${r.m?`<span class="pill pass">נמדד</span>`:`<span class="pill n">ממתין</span>`}</td></tr>`).join("");
+    tbl.innerHTML = head + `<tbody>${defRow}${body}</tbody>`;
+    cntEl.textContent = `${shown.length} מתוך ${rows.length} שורות · ${cols.length} עמודות פרמטר`;
+  }
+  qEl.oninput = render; bEl.onchange = render; chEl.onchange = render; naEl.onchange = render;
+  render();
+})();
+
+/* ---- 03 results ---- */
+function verdictPill(v){
+  if(!v) return `<span class="pill n">ממתין</span>`;
+  const pass = v === "APPROVED", wait = v === "GATED" || v === "N/A";
+  return `<span class="pill ${pass?"pass":wait?"warn":"fail"}">${esc(v)}</span>`;
+}
+function retClass(v){ return v==null ? "c-na" : v>=100 ? "c-good" : v>=50 ? "c-ok" : "c-bad"; }
+function dragClass(v){ return v==null ? "c-na" : v<=30 ? "c-good" : v<=50 ? "c-ok" : "c-bad"; }
+function tailClass(v){ return v==null ? "c-na" : v<=50 ? "c-good" : v<=80 ? "c-ok" : "c-bad"; }
+function nbrClass(s){ const v=parseFloat(s); return Number.isFinite(v) ? (v>=60 ? "c-good" : v>=50 ? "c-ok" : "c-bad") : "c-na"; }
+function ddClass(v){ return v==null ? "c-na" : v>25 ? "c-bad" : "c-good"; }
+function dragTailHTML(s){
+  if(!s || s==="—") return "—";
+  const p = String(s).replace(/%/g,"").split("/").map(x=>parseFloat(x));
+  if(p.length!==2 || p.some(isNaN)) return esc(s);
+  return `<bdi dir="ltr"><span class="${dragClass(p[0])}">${p[0]}%</span><span class="dt-sep"> / </span><span class="${tailClass(p[1])}">${p[1]}%</span></bdi>`;
+}
+
+const bf = document.getElementById("fBlock"), af = document.getElementById("fArm"), ff = document.getElementById("fFam");
+[...new Set(ROWS.map(r=>r.block))].forEach(b=>bf.insertAdjacentHTML("beforeend",`<option value="${esc(b)}">${esc(bcodeOf(b))}</option>`));
+const tblBody = document.querySelector("#tbl tbody");
+
+function defaultsRowHTML(){
+  return `<tr class="defaults-row">
+    <td><span class="def-badge">DEFAULTS</span></td>
+    <td class="num" style="text-align:start">בסיס</td>
+    <td><span class="val-default">עוגן 40ms משלב 4 · ללא ריצת שלב 5</span></td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td class="num c-na">—</td>
+    <td><span class="pill n">בסיס</span></td>
+    <td><span class="pill n">—</span></td>
+    <td class="why">שורת ייחוס קפואה — כל הגדרה נמדדת מול עוגן ה־40ms שלה משלב 4</td></tr>`;
+}
+
+function rowHTML(r){
+  const g = r.gate || {}, dd = g.maxdd == null ? 0 : Math.min(g.maxdd, 100);
+  const chips = Object.entries(r.params || {}).map(([k,v]) => '<span class="val-mod" title="' + esc(k) + '">' + esc(k) + ' ' + esc(v) + '</span>').join(" ");
+  const delta40 = (r.measured && r.net0 != null && r.base40Net != null) ? (r.net0 - r.base40Net) : null;
+  const why = !r.measured
+    ? (r.note || "ממתין לריצת שלב 5 (מקור שלב 4: " + (r.sourceId || "—") + ")")
+    : eligOf(r) ? "כשיר להקפאה: עומד בכל 9 התנאים כולל DayCI95_Lo ו־60ms"
+    : "לא כשיר להקפאה: נכשל באחד מתנאי שלב 5";
+  return `<tr tabindex="0" data-row="${ROWS.indexOf(r)}">
+    <td class="cg-id"><span class="src">${esc(bcode(r))}</span></td>
+    <td class="cg-id"><span class="src">${esc(ccode(r))}</span></td>
+    <td class="cg-id">${chips}</td>
+    <td class="num cg-perf ${cls(r.net0)}">${r.measured?money(r.net0):"—"}</td>
+    <td class="num cg-perf ${cls(r.base40Net)}">${r.base40Net==null?"—":money(r.base40Net)}</td>
+    <td class="num cg-perf ${cls(delta40)}">${delta40==null?"—":money(delta40)}</td>
+    <td class="num cg-perf">${r.measured?(r.worst==null?"—":money(r.worst)):"—"}</td>
+    <td class="num cg-perf"><span class="${ddClass(g.maxdd)}">${r.measured?pp(g.maxdd):"—"}</span>${r.measured?`<span class="mini"><span style="width:${dd}%;background:${(g.maxdd||0)>25?'#ef6a6a':'#56d364'}"></span></span>`:""}</td>
+    <td class="num cg-perf dt-cell">${r.measured?dragTailHTML(g.drag_tail):"—"}</td>
+    <td class="num cg-gate ${cls(r.dayCiLo)}">${r.measured?money4(r.dayCiLo):"—"}</td>
+    <td class="num cg-gate"><span class="${retClass(g.retention)}">${r.measured?pp(g.retention):"—"}</span></td>
+    <td class="num cg-gate ${nbrClass(g.neighbors)}">${r.measured?esc(g.neighbors||"—"):"—"}</td>
+    <td class="cg-verdict">${verdictPill(r.measured?(g.verdict||"n/a"):null)}</td>
+    <td class="cg-verdict">${r.measured?`<span class="pill ${eligOf(r)?"pass":"n"}">${eligOf(r)?"כן":"לא"}</span>`:`<span class="pill n">ממתין</span>`}</td>
+    <td class="why cg-verdict">${esc(why)}</td></tr>`;
+}
+
+let stateFilter = M.scored > 0 ? "eligible" : "";
+let lastFilteredRows = ROWS;
+function okState(r){
+  if(stateFilter === "measured") return r.measured;
+  if(stateFilter === "pending") return !r.measured;
+  if(stateFilter === "eligible") return eligOf(r);
+  return true;
+}
+function render(){
+  const b = bf.value, a = af.value, f = ff.value;
+  const rows = ROWS.filter(r => (!b || r.block===b) && (!a || r.arm===a) && (!f || r.family===f) && okState(r));
+  tblBody.innerHTML = defaultsRowHTML() + (rows.length ? rows.map(rowHTML).join("") : '<tr><td colspan="15" class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>');
+  document.getElementById("count").textContent = rows.length + " מתוך " + ROWS.length + " הגדרות";
+  lastFilteredRows = rows;
+  if(window.__renderGates) window.__renderGates(rows);
+}
+bf.onchange = af.onchange = ff.onchange = render;
+
+document.getElementById("resFilters").innerHTML = [["eligible","הגדרות שאושרו"],["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]
+  .map(([v,t])=>`<button type="button" class="f-btn${v===stateFilter?" active":""}" data-v="${v}">${t}</button>`).join("");
+document.getElementById("resFilters").addEventListener("click", e=>{
+  const btn = e.target.closest(".f-btn"); if(!btn) return;
+  document.querySelectorAll("#resFilters .f-btn").forEach(x=>x.classList.remove("active"));
+  btn.classList.add("active"); stateFilter = btn.getAttribute("data-v"); render();
+});
+render();
+
+document.getElementById("verdictStrip").innerHTML = [
+  {c:"ok", k:"כשירות להקפאה", v:ELIG_COUNT, s:"עומדות בכל 9 התנאים יחד (AND)"},
+  {c:"warn", k:"ממתינות למדידה", v:M.planned - M.scored, s:"12 בלוקים מתוכננים (20ms / 5ms / 60ms)"},
+  {c:"info", k:"חלונות בתולים לשלב 6", v:frac(M.virginReady ?? 0, 300), s:`${M.virginDates ?? 0} ימי UTC מוכנים · חסרים ${Math.max(0, 300 - (M.virginReady ?? 0))} חלונות`},
+  {c:"info", k:"מוביל Ireland 20ms", v:M.best20==null?"—":money(M.best20), s:M.best20Id ? `<bdi dir="ltr">${esc(M.best20Id)}</bdi>` : "יחושב לאחר ריצת 20ms"}
+].map(o=>`<div class="vcard ${o.c}"><div class="vk"><span>${o.k}</span></div><div class="vv">${o.v}</div><div class="vs">${o.s}</div></div>`).join("");
+
+/* ---- 04 analysis ---- */
+document.getElementById("armCards").innerHTML = ["lat5","lat20","lat60"].map(a=>{
+  const st = (M.armStat||{})[a] || {measured:0, eligible:0};
+  const blocks = [...new Set(ROWS.filter(r=>r.arm===a).map(r=>r.block))];
+  const done = blocks.filter(b => (M.blocksInfo||[]).find(x=>x.block===b&&x.run)).length;
+  return `<div class="card ${a==="lat20"?"trackB":a==="lat5"?"trackR":"trackA"}">
+    <h3><bdi dir="ltr">${ARM[a]}</bdi></h3>
+    <div class="big">${ROWS.filter(r=>r.arm===a && eligOf(r)).length} <span style="font-size:14px;color:var(--dim);font-weight:400">כשירות</span></div>
+    <div class="small">${st.measured} נמדדו · ${done} מתוך ${blocks.length} בלוקים</div>
+    <div class="small" style="margin-top:8px">${{
+      lat5:"שרת AWS לונדון (eu-west-2 / euw2-az1) לאחר אישור KYC/KYB. מראה את הגבול המהיר ביותר וכמה דולרים שווה הגישה ללונדון.",
+      lat20:"שרת AWS אירלנד (eu-west-1) לפי מדידת ה־smoke test (11.7ms WS · 22.2ms REST). נקודת הבדיקה הראשית שפתוחה לנו כבר היום.",
+      lat60:"גבול עליון של לחץ רשת (עומס חריג או דיליי ביתי גבוה p95). בודק שהרווח לא מתרסק מיד מעל עוגן 40ms."
+    }[a]}</div></div>`;
+}).join("");
+
+document.getElementById("latTag").textContent = M.scored === 0 ? "ממתין לנתונים" : (M.scored + " מדידות");
+document.getElementById("riskTag").textContent = M.scored === 0 ? "ממתין ל־20ms" : (ROWS.filter(r=>r.arm==="lat20"&&r.measured).length + " שורות");
+document.getElementById("chartLatCurve").innerHTML = M.scored === 0
+  ? '<p class="small" style="padding:18px 8px">גרף עקומות הדיליי (<bdi dir="ltr">5ms → 20ms → 40ms → 60ms</bdi>) יתמלא אוטומטית עם סיום הבלוקים.</p>'
+  : '<p class="small">טוען נתוני דיליי…</p>';
+document.getElementById("chartRiskScatter").innerHTML = M.scored === 0
+  ? '<p class="small" style="padding:18px 8px">מפת <bdi dir="ltr">DayCI95_Lo</bdi> מול <bdi dir="ltr">MaxDD</bdi> ב־<bdi dir="ltr">20ms</bdi> תתמלא לאחר ריצת שלב 5A.</p>'
+  : '<p class="small">טוען מפת סיכון…</p>';
+
+/* ---- 05 record ---- */
+const rec = M.record || {};
+const rowsRec = [
+  ["קומיט הבנייה", rec.head],
+  ["שינוי ה־Rust האחרון", rec.lastRust],
+  ["חתימת SHA-256 של הקובץ הבינארי", (M.binary||{}).hash],
+  ["זמן הקובץ הבינארי", (M.binary||{}).time],
+  ["חתימת קובץ המאגר (903w)", rec.poolSha],
+  ["חתימת המאגר הקפואה", rec.poolShaPinned],
+  ["חתימת קובץ התכנית (PLAN.md)", rec.planSha || "טרם ננעל — ממתין לאישור"],
+  ["שורות במאגר שלב 5", rec.poolRows],
+  ["חלונות במניפסט data/pristine", rec.manifest],
+  ["חלונות בתולים שמורים לשלב 6", M.virginReady != null ? `${M.virginReady} (${M.virginDates} ימי UTC)` : "—"],
+  ["תיקיית הריצה", rec.runDir],
+];
+const srcBadge = s => s==="recorded" ? `<span class="pill warn">נרשם בקריאה</span>` : `<span class="pill n">נמדד בבנייה</span>`;
+document.querySelector("#recTbl tbody").innerHTML = rowsRec.map(([k,v]) =>
+  `<tr><td>${esc(k)}</td><td class="src" style="word-break:break-all">${esc(v==null?"—":v)}</td><td>${srcBadge(M.source==="archive"?"recorded":"measured")}</td></tr>`).join("");
+document.getElementById("poolSrc").textContent = "מקור: הערכים נמדדו בזמן הבנייה מהקובץ המקומי.";
+
+document.querySelector("#chkTbl tbody").innerHTML = M.checklist.map(c => {
+  const [txt, cl] = c.ok===true ? ["עבר","badge-ok"] : c.ok===false ? ["נכשל","badge-no"] : ["ממתין","badge-wait"];
+  return `<tr><td>${esc(c.n)}</td><td>${esc(c.item)}</td><td><span class="${cl}">${txt}</span></td><td class="muted">${esc(c.detail)}</td><td>${srcBadge(c.src)}</td></tr>`;
+}).join("");
+
+const poolRows = Object.entries(M.pool || {});
+const poolMax = Math.max(1, ...poolRows.map(([,n])=>n));
+document.querySelector("#poolTbl tbody").innerHTML =
+  poolRows.map(([d,n]) => `<tr><td class="src">${esc(d)}</td><td class="num">${n}</td><td class="num">${(n/M.windows*100).toFixed(1)}%<span class="poolbar"><span style="width:${(n/poolMax*100).toFixed(1)}%"></span></span></td></tr>`).join("") +
+  `<tr><td><b>סך הכול</b></td><td class="num"><b>${poolRows.reduce((a,[,n])=>a+n,0)}</b></td><td class="num">100%</td></tr>`;
+
+/* ---- row detail modal ---- */
+(function rowModal(){
+  const modal = document.getElementById("modal"), sheet = document.getElementById("sheet");
+  if(!modal || !sheet) return;
+  let opener = null;
+  const kv = items => '<div class="kv">' + items.map(([k,v]) => '<div><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div></div>').join("") + '</div>';
+  const grid = p => '<div class="paramgrid">' + Object.entries(p).sort((a,b) => a[0].localeCompare(b[0])).map(([k,v]) => '<span><b>' + esc(k) + '</b> ' + esc(v) + '</span>').join("") + '</div>';
+  function show(op){ if(!modal.classList.contains("on")){ opener = op || document.activeElement; const mw = document.getElementById("main"); if(mw) mw.inert = true; } modal.classList.add("on"); const c = sheet.querySelector(".close"); if(c){ c.onclick = closeModal; c.focus(); } }
+  function closeModal(){ modal.classList.remove("on"); const mw = document.getElementById("main"); if(mw) mw.inert = false; const t = opener; opener = null; if(t && t.isConnected && typeof t.focus === "function") t.focus(); }
+  modal.addEventListener("click", e => { if(e.target === modal) closeModal(); });
+  document.addEventListener("keydown", e => {
+    if(e.key === "Escape" && modal.classList.contains("on")) closeModal();
+  });
+  document.addEventListener("click", e => { const tr = e.target.closest("tr[data-row]"); if(tr) openRow(ROWS[+tr.dataset.row], tr); });
+  document.addEventListener("keydown", e => { if(e.key !== "Enter" && e.key !== " ") return; const tr = e.target.closest && e.target.closest("tr[data-row]"); if(tr){ e.preventDefault(); openRow(ROWS[+tr.dataset.row], tr); } });
+  window.__rowModalShow = show; window.__rowModalKv = kv; window.__rowModalGrid = grid;
+})();
+
+function openRow(r, op){
+  if(!r) return;
+  const g = r.gate || {};
+  const sheet = document.getElementById("sheet");
+  const items = [
+    ["Block", `<bdi dir="ltr">${esc(bcode(r))}</bdi>`],
+    ["Config", `<bdi dir="ltr">${esc(ccode(r))}</bdi>`],
+    ["רמת דיליי", `<bdi dir="ltr">${esc(ARM[r.arm] || r.arm)}</bdi>`],
+    ["משפחה", esc(FAM[r.family] || r.family)],
+    ["מקור שלב 4/3", `<bdi dir="ltr">${esc(r.sourceId || "—")}</bdi>`],
+    ["סטטוס", r.measured ? "נמדד" : "ממתין לריצה"],
+    ["עוגן 40ms (שלב 4)", r.base40Net == null ? "—" : money(r.base40Net)],
+    ["MaxDD ב־40ms", r.base40DD == null ? "—" : pp(r.base40DD)],
+    ["חלון גרוע ב־40ms", r.base40Worst == null ? "—" : money(r.base40Worst)],
+    ["Net 0% (שלב 5)", r.measured ? money(r.net0) : "—"],
+    ["DayCI95_Lo", r.measured ? money4(r.dayCiLo) : "—"],
+    ["MaxDD (שלב 5)", r.measured ? pp(g.maxdd) : "—"],
+    ["Drag / Tail", r.measured ? dragTailHTML(g.drag_tail) : "—"],
+    ["שימור כרונולוגי", r.measured ? pp(g.retention) : "—"],
+    ["שכנים (Nbr)", r.measured ? esc(g.neighbors || "—") : "—"],
+  ];
+  sheet.innerHTML = '<button type="button" class="close">✕ סגירה</button>' +
+    '<h3 id="modalTitle"><span class="mono">' + esc(ccode(r)) + '</span> · <span class="mono">' + esc(bcode(r)) + '</span></h3>' +
+    '<div class="small"><bdi dir="ltr">' + esc(ARM[r.arm] || "") + '</bdi> · מקור <bdi dir="ltr">' + esc(r.sourceId || "—") + '</bdi></div>' +
+    window.__rowModalKv(items) + window.__rowModalGrid(r.params || {}) +
+    '<p class="small" style="margin-top:10px">' + esc(r.note || "פרמטרי הריצה המתוכננים לשלב 5.") + '</p>';
+  window.__rowModalShow(op);
+}
+
+/* ---- pass conditions matrix (section 03, table 2) ---- */
+(function gatesMatrix(){
+  var headEl = document.getElementById("gatesHead");
+  var bodyEl = document.getElementById("gatesBody");
+  var countEl = document.getElementById("gatesCount");
+  if(!headEl || !bodyEl) return;
+  function nbrNum(r){ var n = parseFloat(((r.gate || {}).neighbors)); return isNaN(n) ? null : n; }
+  var ACTIVE_GATES = ["MIN_SAMPLE_N","LOG_SYNC_N","IS_NET_0_USD","OOS_NET_0_USD","NET_0_USD","DAY_CI95_LO_USD_W","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT"];
+  function gatePass(r, id){
+    if(!r.measured) return null;
+    var g = r.gate || {};
+    var st = null;
+    if(id === "MIN_SAMPLE_N"){ var w = winCount(r); st = w == null ? null : w >= 400; }
+    else if(id === "LOG_SYNC_N") st = logSyncPass(r);
+    else if(id === "IS_NET_0_USD") st = g.is == null ? null : g.is > 0;
+    else if(id === "OOS_NET_0_USD") st = g.oos == null ? null : g.oos > 0;
+    else if(id === "NET_0_USD") st = (r.net0 == null) ? null : (r.net0 > 0 && r.envNetOk !== false);
+    else if(id === "DAY_CI95_LO_USD_W") st = (r.dayCiLo == null) ? null : (r.dayCiLo > 0 && (r.base40DayCiLo == null || r.base40DayCiLo > 0));
+    else if(id === "CHRON_RET_PCT") st = g.retention == null ? null : g.retention >= 50;
+    else if(id === "MAX_DD_PCT"){ if(g.is != null && g.is > 0) st = g.maxdd == null ? null : g.maxdd <= 25; }
+    else if(id === "NBR_PCT") st = nbrNum(r) == null ? null : nbrNum(r) >= 60;
+    return st;
+  }
+  function gateVal(r, id){
+    var g = r.gate || {};
+    if(!r.measured) return "—";
+    switch(id){
+      case "MIN_SAMPLE_N": { var w = winCount(r); return w == null ? "—" : '<bdi dir="ltr">' + w + 'w</bdi>'; }
+      case "LOG_SYNC_N": { var s = logSyncOf(r); return s == null ? "—" : '<bdi dir="ltr">' + s.n + 'w · Δ$' + s.diff.toFixed(2) + '</bdi>'; }
+      case "IS_NET_0_USD": return g.is == null ? "—" : money(g.is);
+      case "OOS_NET_0_USD": return g.oos == null ? "—" : money(g.oos);
+      case "NET_0_USD": return r.net0 == null ? "—" : money(r.net0);
+      case "DAY_CI95_LO_USD_W": return r.dayCiLo == null ? "—" : money4(r.dayCiLo);
+      case "CHRON_RET_PCT": return pp(g.retention);
+      case "MAX_DD_PCT": return pp(g.maxdd);
+      case "NBR_PCT": return esc(g.neighbors || "—");
+    }
+    return "—";
+  }
+  var gates = [
+    {id:"MIN_SAMPLE_N", sub:"חלונות שלמים ≥ 400 (300 שניות לחלון)"},
+    {id:"LOG_SYNC_N", sub:"903 חלונות שלמים ותאימות לוגים ≤ $0.005 (5–60ms)"},
+    {id:"IS_NET_0_USD", sub:"חציון רווח 70% פנימי (200 פיצולים) > $0 ב־20ms"},
+    {id:"OOS_NET_0_USD", sub:"חציון רווח 30% חיצוני (200 פיצולים) > $0 ב־20ms"},
+    {id:"NET_0_USD", sub:"סך רווח 0% חיובי בכל רמות הדיליי (5/20/40/60ms)"},
+    {id:"DAY_CI95_LO_USD_W", sub:"גבול תחתון 95% יומי > $0/w ב־20ms וב־40ms"},
+    {id:"CHRON_RET_PCT", sub:"שימור כרונולוגי (30% אחרונים / 70% ראשונים) ≥ 50%"},
+    {id:"MAX_DD_PCT", sub:"ירידה מקסימלית ≤ 25% (20/40/60ms) | IS > $0"},
+    {id:"NBR_PCT", sub:"שכנים צמודים עוברים ≥ 60% | בהינתן ≥ 1 שכן"}
+  ];
+  function renderGates(cols){
+    cols = cols || ROWS;
+    if(countEl) countEl.textContent = cols.length + " מתוך " + ROWS.length + " עמודות";
+    if(!cols.length){
+      headEl.innerHTML = "<tr><th>תנאי מעבר</th></tr>";
+      bodyEl.innerHTML = '<tr><td class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>';
+      return;
+    }
+    headEl.innerHTML = "<tr><th>תנאי מעבר</th>" + cols.map(function(r){ return "<th>" + esc(ccode(r)) + "</th>"; }).join("") + "</tr>";
+    var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">כל 9 התנאים יחד (AND)</span></td>' + cols.map(function(r){
+      if(!r.measured) return '<td class="g-na">ממתין<span class="g-note">טרם רץ</span></td>';
+      var v = (r.gate || {}).verdict || "n/a";
+      var states = ACTIVE_GATES.map(function(id){ return gatePass(r, id); });
+      var ok = states.every(function(s){ return s === true; });
+      var wait = !ok && states.indexOf(false) === -1;
+      var cls = ok ? "g-pass" : wait ? "g-na" : "g-fail";
+      var txt = ok ? "עובר" : wait ? "ממתין" : "נכשל";
+      return '<td class="' + cls + '">' + esc(v) + '<span class="g-note">' + txt + '</span></td>';
+    }).join("") + "</tr>";
+    bodyEl.innerHTML = verdictRow + gates.map(function(gt){
+      return '<tr><td class="gate-name">' + gt.id + '<span class="g-sub">' + gt.sub + '</span></td>' + cols.map(function(r){
+        var st = gatePass(r, gt.id);
+        var txt = st === true ? "עובר" : st === false ? "לא עובר" : "ממתין";
+        var cls = st === true ? "g-pass" : st === false ? "g-fail" : "g-na";
+        return '<td class="' + cls + '">' + gateVal(r, gt.id) + '<span class="g-note">' + txt + '</span></td>';
+      }).join("") + "</tr>";
+    }).join("");
+  }
+  window.__renderGates = renderGates;
+  renderGates(lastFilteredRows);
+  var pc = document.getElementById("promCount5");
+  if(pc) pc.textContent = String(ELIG_COUNT);
+  var pt = document.getElementById("promTotal5");
+  if(pt) pt.textContent = String(ROWS.length);
+})();
+
+/* ---- §04 account-value chart (empty state until Stage 5 runs) ---- */
+(function eqChart(){
+  const box = document.getElementById("eqChart5"); if(!box) return;
+  const S = ROWS.filter(r => r.eq && r.eq.length);
+  const cnt = document.getElementById("eqCount5");
+  const shownEl = document.getElementById("eqShown5");
+  const vSel = document.getElementById("eqVerdict5");
+  if(vSel) vSel.innerHTML = '<option value="">כל פסקי הדין</option>';
+  if(cnt) cnt.textContent = S.length + " הגדרות עם נתוני חלונות";
+  if(shownEl) shownEl.textContent = S.length + " מתוך " + ROWS.length + " קווים";
+  if(!S.length){
+    box.innerHTML = '<p class="small" style="padding:18px 8px">אין נתוני ערך חשבון עדיין — שלב <bdi dir="ltr">5</bdi> טרם רץ. עם סיום הריצה, כל סדרת חלונות תאומת מול <bdi dir="ltr">Net 0%</bdi> ותוצג כאן אוטומטית.</p>';
+  }
+})();
+</script>
+</body>
+</html>
