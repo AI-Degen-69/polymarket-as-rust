@@ -162,7 +162,7 @@ Iron rules (learned from mistakes):
 ### 3.5 Canonical formulas (copy verbatim)
 
 - `MIN_SAMPLE_N`: `\(\text{Sample Size} \ge 400\)`
-- `LOG_SYNC_N`: `\(\text{Sample Size} = 903\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\)`
+- `LOG_SYNC_N`: `\(\text{Sample Size} = 903\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\ \text{@ 40ms, 100ms}\)`
 - `IS_NET_0_USD`: `\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in }70\%\text{ of windows}\right] > \$0\)`
 - `OOS_NET_0_USD`: `\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in remaining }30\%\right] > \$0\)`
 - `NET_0_USD`: `\(\text{Sum of PnL (all 903 windows)} > \$0\)`
