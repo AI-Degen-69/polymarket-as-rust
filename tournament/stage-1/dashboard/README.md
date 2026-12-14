@@ -15,7 +15,7 @@ py -3 tournament/stage-1/dashboard/drawdown.py
 py -3 tournament/stage-1/dashboard/build_data.py
 ```
 
-`drawdown.py` reads the `summary` event at the tail of every replay jsonl and prints `sweeps N | matched N | unmatched N`. It takes about four minutes, because it reads every replay file under the sweep root. Without it, `build_data.py` still renders the page, but `MaxDD` and `ROMAD` stay empty.
+`drawdown.py` reads the `summary` event at the tail of every replay jsonl and prints `sweeps N | matched N | unmatched N`. It takes about four minutes, because it reads every replay file under the sweep root. Without it, `build_data.py` still renders the page, but `MaxDD`, `ROMAD` and the section `05` account-value series stay empty. The replay jsonls were cleaned after the Stage 1 runs, so a rebuild today matches `0` sweeps and the chart shows its empty state; with logs present the chart fills from the same cache.
 
 `build_data.py` takes seconds. It writes `data.json` and renders `stage-1-dashboard.html` from `template.html`.
 
@@ -44,11 +44,11 @@ Committing them would duplicate `stage-1-dashboard.html`, add roughly `217` KB o
 
 The three KPI cards read stage-level counts only: configurations measured, configurations that passed the stage, and the pass rate. `80` of the `425` rows pass the stage filter, across `22` of `43` sweeps, so the pass rate is `18.8%`. Those sweeps supplied the `49` runs that went to Stage 2 (`21` Tier A + `28` Tier B), and the second card prints that count. Round counts and per-row statistics stay out of the KPI row.
 
-Section `03` lists every configuration that passed, one row per configuration, with the reason in the last column. The section heading prints the same count as the KPI card. The frozen `DEFAULTS` row holds the median of the `22` sweep baselines, because each sweep measures against its own baseline. The `bucket` filter in the full table shows the material rows.
+Section `04` lists every configuration that passed, one row per configuration, with the reason in the last column. The section heading prints the same count as the KPI card. The frozen `DEFAULTS` row holds the median of the `22` sweep baselines, because each sweep measures against its own baseline. The `bucket` filter in the full table shows the material rows.
 
-`MaxDD` and `ROMAD` need `drawdown.json`. When that cache is missing at build time, the page hides both columns and the second toggle mode in section `04` shows the sweep's median `Δ/w`. Section `04` lays four charts in two columns.
+`MaxDD` and `ROMAD` need `drawdown.json`. When that cache is missing at build time, the page hides both columns and the second toggle mode in section `05` shows the sweep's median `Δ/w`. Section `05` lays four charts in two columns.
 
-The page uses the shared stage design and the shared seven-section order: gates, candidates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left, as in the Stage 2 and Stage 3 dashboards. The page reads one sweep layer at a time in section 04.
+The page uses the shared stage design and the shared seven-section order: gates, candidates, method, results, analysis, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left, as in the Stage 2 and Stage 3 dashboards. The page reads one sweep layer at a time in section 05.
 
 The style comes from [`../../dashboard.css`](../../dashboard.css), inlined at build time. The page source holds a `<style>__SHARED_CSS__</style>` placeholder and no local CSS.
 

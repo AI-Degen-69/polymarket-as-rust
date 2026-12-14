@@ -55,9 +55,9 @@ Every stage dashboard uses the same seven sections, in the same order, with the 
 | Header | Title and status | Stage number, title, one-line scope, four fact chips, status banner, three KPI cards, one warning line |
 | `01` | Gates and thresholds | Stage-only rules, rendered with KaTeX formulas and a short reading |
 | `02` | Candidates and tested settings | Full candidate parameter matrix, with a frozen `DEFAULTS` row |
-| `03` | Results | Verdict tiles, then the plain results table (all rows), then the gates matrix |
-| `04` | Stage analysis | Charts and track cards that belong to this stage only |
-| `05` | Method and selection rule | How the stage selects, promotes or ranks |
+| `03` | Method and selection rule | How the stage selects, promotes or ranks |
+| `04` | Results | Verdict tiles, then the plain results table (all rows), then the gates matrix |
+| `05` | Stage analysis | Charts and track cards that belong to this stage only |
 | `06` | Inputs and run record | Pool, hashes, plan hash, binary, checklist |
 | `07` | Read this with care | Limits and open risks |
 
@@ -69,32 +69,34 @@ The header keeps one shape on every stage page.
 
 A stage level number never mixes with a per-row metric. Interpretation, best values and round counts belong in the sections below, not in the KPI row. A metric that the run did not record shows a dash and a short reason, never `0`. A number that no field holds is marked as a recorded constant in the card or the footer.
 
-### Results (section `03`)
+### Results (section `04`)
 
-Section `03` has three parts, in this order, on every stage page:
+Section `04` has three parts, in this order, on every stage page:
 
 1. Tiles in `.verdict-strip`: passed / advanced / failed / best Net, mirroring the Stage 2 reading. The Stage 1 screen reads `עברו את השלב`, `נשלחו לשלב 2`, `לא עברו`, `מוביל הרווח`.
 2. The plain results table: every row of the stage, with all metrics that belong to that row alone (Net at each fee, ROI, Win, MaxDD, retention, Drag / Tail, deployed / equity, worst window), plus the changed parameters, the verdict and the reason. Filters and sort headers work as before. The heading keeps one phrasing on all four pages: `הגדרות שעברו את השלב — X מתוך Y`.
-3. The gates matrix (`#gatesTbl`): gates are the vertical axis, configurations the horizontal axis, in the same order as table 2. Each cell shows the value the row reached, green where it passes and red where it fails, with the pass text under the value. The first row is frozen and shows the stage verdict: pass only when the stage's own conditions hold. Report-only gates never change the verdict: in Stages 2–4 that is `G5`; Stage 3 also reports `TAIL-REVIEW`; Stage 4 adds a separate eligibility row (`APPROVED` + positive Net + 50%+ retention versus parent); Stage 1 is a screen, so its matrix rows are Δ versus base, tail versus base, the risk path (report-only, never passes a row), and `Nbr` (G6, report-only); the verdict row passes only the profit path (Δ at or above the bar and tail within 5pp of base), and `G1`–`G4` were deferred, so they do not appear as values.
+3. The gates matrix (`#gatesTbl`): gates are the vertical axis, configurations the horizontal axis, matching the filtered and sorted rows of table 1. Each cell shows the value the row reached, green where it passes and red where it fails, with the pass text under the value. The first row is frozen and shows the stage verdict: pass only when the stage's own conditions hold. Report-only gates never change the verdict: in Stages 2–4 that is `G5`; Stage 3 also reports `TAIL-REVIEW`; Stage 4 adds a separate eligibility row (`APPROVED` + positive Net + 50%+ retention versus parent); Stage 1 is a screen, so its matrix rows are Δ versus base, tail versus base, the risk path (report-only, never passes a row), and `Nbr` (G6, report-only); the verdict row passes only the profit path (Δ at or above the bar and tail within 5pp of base), and `G1`–`G4` were deferred, so they do not appear as values.
 
 The columns keep one order in every dashboard, grouped by meaning:
 
-1. Identity: `בלוק`, the configuration id (`הגדרה`). The first two columns stay in place at the side (`156px` + `84px`, code only). The Stage 3 track pill sits inside the block cell, never in its own column. The changed-parameters column sits third in Stage 4 and just before the verdict in Stages 1–3 (recorded exception below).
+1. Identity: `בלוק`, the configuration id (`הגדרה`). The first two columns stay in place at the side (`156px` + `84px`, code only). The Stage 3 track pill sits inside the block cell, never in its own column. The changed-parameters column sits third in every stage (identity incl. changed parameters, then performance, stage gates, decision).
 2. Performance: `Net`, `ROI`, `Win`, `MaxDD`, `ROMAD`, `Drag / Tail` — in this relative order where the stage measures them, in every later fee or window column. `ROMAD` exists only in Stage 1; Stage 4 measures no `ROI` or `Win` (exceptions below).
 3. Stage gates: the columns that belong to that stage only, such as `Δ/w`, retention, `Nbr` or the worst window.
 4. Decision: the verdict (`פסק דין`), then the reason (`סיבת …`) in the last column.
 
-Section titles are identical in Stages 1–4: `01` gates and thresholds, `03` results (`תוצאות`), `04` stage analysis from different angles, `05` method and selection rule, `06` inputs and run record. Do not add `ודירוג`, `ומדידות` or `זכאות` to a title; put that detail in the section note.
+Section titles are identical in Stages 1–4: `01` gates and thresholds, `03` method and selection rule, `04` results (`תוצאות`), `05` stage analysis from different angles, `06` inputs and run record. Do not add `ודירוג`, `ומדידות` or `זכאות` to a title; put that detail in the section note.
 
 Recorded exceptions — the only columns a stage may omit, each with a note on the page:
 
 - `ROMAD` is shown only in Stage 1; Stages 2–4 omit the column.
-- Stage 1 has no `Win` column (the unit was computed two ways before a fix), its screening verdict reads `עבר סינון`, its `MaxDD` is in dollars, `Net לחלון` sits right after `Net 0%`, and `Δ לחלון מול הבסיס`, `ROI מול הבסיס`, `זנב מול הבסיס` and `Nbr (G6)` sit after the shared columns, before the changed parameters.
-- Stage 4 is an ablation: it measures no `ROI`, `Win` or `ROMAD`, puts the changed parameters third, and inserts parent `Net`, retention versus parent with the paired 95% interval, and worst window between `Net 3%` and `MaxDD`, then verdict, eligibility (`זכאי`) and the eligibility reason. It has no single `DEFAULTS` row.
+- Stage 1 has no `Win` column (the unit was computed two ways before a fix), its screening verdict reads `עבר סינון`, its `MaxDD` is in dollars, `Net לחלון` sits right after `Net 0%`, and `Δ לחלון מול הבסיס`, `ROI מול הבסיס`, `זנב מול הבסיס` and `Nbr (G6)` sit after the shared columns, before the verdict.
+- Stage 4 is an ablation: it measures no `ROI`, `Win` or `ROMAD`, and inserts parent `Net`, retention versus parent with the paired 95% interval, and worst window between `Net 3%` and `MaxDD`, then verdict, eligibility (`זכאי`) and the eligibility reason. It has no single `DEFAULTS` row.
 
 Number formats and colours are shared: `Net` totals `$255.00` with two decimals and a sign (`+$18.80`), `ROI` two decimals (signed in Stage 1, unsigned in Stages 2–3), percents whole (`51%`), `Drag / Tail` as `57% / 92%`. Colour is by meaning, green / amber / red: `Net` by sign, retention good at 100%+ / ok 50–99% / bad below 50%, `Nbr` good at 60+ / ok 50–59%, `Drag` good at 30% or less / ok to 50%, `Tail` good at 50% or less / ok to 80%, `MaxDD` bad above 25%, `ROMAD` (Stage 1 only) green above 0 / red below. Stage 1 per-window money keeps four decimals (`+$0.8243`) because window means are near zero.
 
-Every row in section `03` is clickable (and keyboard-focusable): it opens one shared modal with the full row detail — identity, all measured metrics, gates and every parameter. Stage 1 opened this modal before; Stages 2–4 now use the same `#modal` / `#sheet` pattern and the shared `.modal` / `.sheet` / `.kv` classes in `dashboard.css`.
+Every row in section `04` is clickable (and keyboard-focusable): it opens one shared modal with the full row detail — identity, all measured metrics, gates and every parameter. Stage 1 opened this modal before; Stages 2–4 now use the same `#modal` / `#sheet` pattern and the shared `.modal` / `.sheet` / `.kv` classes in `dashboard.css`.
+
+Section `05` opens in every stage with the account-value chart: `X` is the window number `0..n` (`0` = opening of window 1, `n` = closing of the last window), `Y` is account value in dollars (opening bankroll + cumulative Net; a window's opening value is the previous window's closing value). Each configuration is its own coloured line. The filter narrows by verdict (Stage 4 also offers eligible-only); the grouping recolours by configuration, verdict, block, and the stage group (Stage 2 promotion group, Stage 3 track, Stage 4 arm). Hovering pins a window and reads opening, closing and per-window Net for the nearest lines; legend chips toggle lines. Builders verify every series against its row Net before charting it ([`scripts/equity_series.py`](../scripts/equity_series.py)); Stage 1 currently shows the empty state because its per-window logs were cleaned after the runs, and the chart fills automatically when a rebuild reads a valid `drawdown.json`. The Stage 4 worst-window chart is not part of section `05` (operator request, 2026-12-14); the worst-window value stays in the section `04` table as report-only.
 
 ### Block and configuration IDs
 

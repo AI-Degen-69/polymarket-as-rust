@@ -276,6 +276,14 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
 .legend-row i.a-mark{background:var(--amber)}
 .legend-row i.r-mark{background:var(--red)}
 .legend-row i.b-mark{background:var(--blue);opacity:.55}
+.legend-row .star-legend{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-weight:600}
+.eq-chip{display:inline-flex;align-items:center;gap:5px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:2px 9px;font:inherit;font-size:11px;color:var(--dim);cursor:pointer}
+.eq-chip i{width:9px;height:9px;border-radius:50%;flex:none}
+.eq-chip.off{opacity:.35}
+.eq-chip:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.gates-empty{padding:18px 14px;text-align:center;color:var(--dim);font-size:13px}
+.gates-hdr{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.gates-hdr h3{margin:0}
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 4px}
 .f-btn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:6px 13px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .f-btn:hover{border-color:var(--teal)}

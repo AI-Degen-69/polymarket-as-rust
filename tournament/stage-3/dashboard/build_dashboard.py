@@ -12,16 +12,26 @@ Sources, in order of preference:
 
 The committed stage-3-dashboard.html is the durable record. Logs are git-ignored.
 """
-import json, pathlib, re, hashlib, datetime, subprocess
+import argparse, importlib.util, json, pathlib, re, hashlib, datetime, subprocess
+
+_ap = argparse.ArgumentParser()
+_ap.add_argument("--logs-dir", default=None,
+                 help="logs/sweeps parent (default: <root>/logs/sweeps)")
+_ap.add_argument("--data-dir", default=None,
+                 help="data dir holding pristine/ (default: <root>/data)")
+_ap.add_argument("--bin", default=None, help="poly-as.exe path (default: <root>/target/release/poly-as.exe)")
+A = _ap.parse_args()
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 BASE = pathlib.Path(__file__).resolve().parent
-S3 = ROOT / "logs/sweeps/stage-3"
-S2 = ROOT / "logs/sweeps/stage2-gatefix"
+LOGS = pathlib.Path(A.logs_dir) if A.logs_dir else ROOT / "logs/sweeps"
+DATA_DIR = pathlib.Path(A.data_dir) if A.data_dir else ROOT / "data"
+S3 = LOGS / "stage-3"
+S2 = LOGS / "stage2-gatefix"
 PLAN = ROOT / "tournament/stage-3/PLAN.md"
 POOL = ROOT / "tournament/stage-3/inputs/pristine-903w.txt"
-MANIFEST = ROOT / "data/pristine/manifest.json"
-BIN = ROOT / "target/release/poly-as.exe"
+MANIFEST = DATA_DIR / "pristine/manifest.json"
+BIN = pathlib.Path(A.bin) if A.bin else ROOT / "target/release/poly-as.exe"
 CSS = ROOT / "tournament/dashboard.css"
 
 # Block id, short name, track class. "mixed" holds Kelly rows and flat $50 rows.
@@ -212,6 +222,32 @@ def label_of(p):
     return " | ".join(out)
 
 
+def load_eq_module():
+    script = ROOT / "scripts/equity_series.py"
+    if not script.exists():
+        return None
+    spec = importlib.util.spec_from_file_location("equity_series", script)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+EQS_MOD = load_eq_module()
+
+
+def equity_for_block(block, src):
+    """Per-window account series {cid: {b0, eq}} from the Stage 3 run logs."""
+    bdir = S3 / block
+    if EQS_MOD is None or not bdir.is_dir():
+        return {}
+    series = EQS_MOD.block_series(bdir)
+    text = (bdir / "summary.txt").read_text(encoding="utf-8-sig", errors="replace")
+    mx = re.search(r"MaxPair=\$([\d.]+)", text)
+    maxpair = f"{float(mx.group(1)) * 1e6:.0f}" if mx else "980000"
+    net0 = {cid: b.get("net0") for cid, b in src["board"].items()}
+    return EQS_MOD.attach(series, src["params"], net0, maxpair)
+
+
 def build_rows(block, name):
     """Rows for one block, with Stage 3 values when a Stage 3 summary exists."""
     s3p = S3 / block / "summary.txt"
@@ -247,6 +283,11 @@ def build_rows(block, name):
         })
     for r in rows:
         r["cand"] = cand_params(block, r["label"])
+    eqs = equity_for_block(block, src) if s3 else {}
+    for r in rows:
+        cid = r["id"].split("/")[0].lstrip("#")
+        hit = eqs.get(cid) or {}
+        r["eq"], r["b0"] = hit.get("eq"), hit.get("b0")
     return rows, {"block": block, "name": name, "run": bool(s3),
                   "windows": head.get("windows"), "vmax": head.get("vmax")}
 
@@ -264,7 +305,7 @@ if POOL.exists():
         d = line.split()[0]
         pool_dates[d] = pool_dates.get(d, 0) + 1
         m = re.match(r"^(\d{4}-\d{2}-\d{2})\s+(\S+)", line)
-        if m and not (ROOT / "data/pristine" / f"{m.group(1)}_{m.group(2)}_1w.jsonl").exists():
+        if m and not (DATA_DIR / "pristine" / f"{m.group(1)}_{m.group(2)}_1w.jsonl").exists():
             pool_missing += 1
 
 manifest_n = None
@@ -470,6 +511,12 @@ if arch_meta:
             c["detail"] = rec_items[c["n"]]["detail"]
             c["src"] = "recorded"
 payload = {"meta": meta, "rows": out}
+# Keep the durable record's rows current (with per-window equity), so an
+# archive rebuild without logs keeps the account-value chart.
+if not arch_meta and ARCHIVE.exists() and any(r.get("eq") for r in out):
+    rec = json.loads(ARCHIVE.read_text(encoding="utf-8"))
+    rec["rows"] = out
+    ARCHIVE.write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
 js = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 (BASE / "data.json").write_text(js, encoding="utf-8")
 tpl = (BASE / "template.html").read_text(encoding="utf-8")

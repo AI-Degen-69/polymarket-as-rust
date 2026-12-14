@@ -4,6 +4,7 @@ Static page for the mechanism ablation. It shows the locked plan, the nine block
 
 - **Sections:** the same seven sections as Stage 1–3, in the same order, with the shared style file.
 - **Style:** [`../../dashboard.css`](../../dashboard.css), inlined by the build script.
+- **Account chart:** section `05` opens with account value by window (`0..n`); the build reads per-window `window_end` tails through [`scripts/equity_series.py`](../../../scripts/equity_series.py) and verifies each series against its row Net.
 - **Output:** `stage-4-dashboard.html` is the committed record. `data.json` is derived and git-ignored.
 - **Archive:** `record.json` keeps the measured values, so the page rebuilds when the run logs are absent.
 - **Paired interval:** `paired.json` holds the 95% interval for every Net-vs-parent figure. It is a measured record, not a value typed by hand. The tooling writes it with [`scripts/stage4-paired.py`](../../../scripts/stage4-paired.py).
