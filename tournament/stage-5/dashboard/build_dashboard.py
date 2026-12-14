@@ -691,9 +691,12 @@ def main():
         note = ("תכנית שלב 5 נעולה (15 בלוקים, 48 שורות כולל בלוק בקרה DEFAULTS + Flat EP=0.7, 9 תנאי מעבר) ומוכנה להרצה מול עוגני ה־40ms משלב 4. "
                 "להפעלה: .\\scripts\\run-stage5.ps1")
     elif len(ran_blocks) < len(block_info):
+        done_5a = sum(1 for b in block_info if b["arm"] == "lat20" and b["run"])
+        done_5b = sum(1 for b in block_info if b["arm"] == "lat5" and b["run"])
+        done_5c = sum(1 for b in block_info if b["arm"] == "lat60" and b["run"])
         status = f"PARTIAL - {len(ran_blocks)} of {len(block_info)} blocks"
-        note = (f"ריצת שלב 5 חלקית: {len(ran_blocks)} מתוך {len(block_info)} בלוקים הסתיימו ({len(measured)} מתוך {len(rows)} שורות נמדדו). "
-                f"כל 5 בלוקי Ireland 20ms ובלוק הבקרה של London 5ms הושלמו; נשארו {len(block_info) - len(ran_blocks)} בלוקים להשלמת 5ms ו־60ms.")
+        note = (f"ריצת שלב 5 חלקית: {len(ran_blocks)} מתוך {len(block_info)} בלוקים הסתיימו ({len(measured)} מתוך {len(rows)} שורות נמדדו) · "
+                f"Ireland 20ms: {done_5a}/5 · London 5ms: {done_5b}/5 · Stress 60ms: {done_5c}/5.")
     else:
         status = "READ COMPLETE"
         note = "כל 15 הבלוקים הסתיימו (48 שורות · 43,344 חלונות). כל 9 תנאי המעבר ו־DAY_CI95_LO חושבו; ממתין להחלטת מפעיל על ההקפאה לשלב 6."
