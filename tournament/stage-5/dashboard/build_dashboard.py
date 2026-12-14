@@ -15,14 +15,21 @@ import argparse, collections, datetime, hashlib, json, pathlib, re, subprocess
 BASE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 CSS = ROOT / "tournament/dashboard.css"
+TABLE_SORT = ROOT / "tournament/dashboard-table-sort.js"
 PLAN = ROOT / "tournament/stage-5/PLAN.md"
 POOL = ROOT / "tournament/stage-3/inputs/pristine-903w.txt"
 BIN = ROOT / "target/release/poly-as.exe"
 POOL_SHA = "8E75D610CC93743DFC2A120A2C9266192CFC0BC2EE60F00AA5C3B0BB13DB0E1F"
 
 # Verified Stage 4 (40ms) anchor values per parameter grid.
-# Each grid runs once per new delay level (25ms primary, 15ms upside, 60ms stress).
+# Each grid runs once per new delay level (20ms Ireland, 5ms London, 60ms stress).
 GRIDS = [
+    ("00-bench", "bench", [
+        dict(sourceId="44-a (Flat EP=0.7)", params=dict(Bankroll="off", EP="0.7", c="off", Tox="off", Cap="$300"),
+             base40Net=95.54, base40DD=66.0, base40Worst=-12.39, note="בקרה (Benchmark): Flat $50 עם EP=0.7 ללא Kelly"),
+        dict(sourceId="44-c (DEFAULTS.json)", params=dict(Bankroll="off", EP="0.8", c="off", Tox="off", Cap="$300"),
+             base40Net=76.37, base40DD=38.0, base40Worst=-12.39, note="בקרה ראשית (Benchmark): DEFAULTS.json טהור ללא Kelly וללא רעילות"),
+    ]),
     ("01b", "cap100", [
         dict(sourceId="63-a (=62-b)", params=dict(Bankroll="large", EP="0.7", c="0.25", Tox="off", Cap="$100"),
              base40Net=201.60, base40DD=7.0, base40Worst=-19.83, note="זכאית משלב 4 (זהה ל־62-b)"),
@@ -190,14 +197,14 @@ def main():
              ok=(bool(bin_hash) if bin_hash else None),
              detail=(f"{bin_hash[:16]}... מ־{bin_time}" if bin_hash else "יוודא לפני הפעלת הריצה"),
              src="measured"),
-        dict(n=5, item="12 הבלוקים הסתיימו (20ms / 5ms / 60ms)",
+        dict(n=5, item="15 הבלוקים הסתיימו (20ms / 5ms / 60ms · כולל Benchmark)",
              ok=(True if len(ran_blocks) == len(block_info) else None),
              detail=f"{len(ran_blocks)} מתוך {len(block_info)} בלוקים", src="measured"),
     ]
 
     status = "NOT RUN"
-    note = ("תכנית שלב 5 נעולה (12 בלוקים, 42 שורות, 9 תנאי מעבר) ומוכנה להרצה מול עוגני ה־40ms משלב 4. "
-            "אף בלוק טרם הסתיים; להפעלה: pwsh -NoProfile -File scripts/run-stage5.ps1")
+    note = ("תכנית שלב 5 נעולה (15 בלוקים, 48 שורות כולל בלוק בקרה DEFAULTS + Flat EP=0.7, 9 תנאי מעבר) ומוכנה להרצה מול עוגני ה־40ms משלב 4. "
+            "בחירת ההקפאה לשלב 6 תתקבל רק אחרי קריאת התוצאות; להפעלה: pwsh -NoProfile -File scripts/run-stage5.ps1")
 
     arm_stat = {a_k: {"measured": 0, "eligible": 0} for a_k, _ in ARMS}
     meta = {
@@ -211,7 +218,7 @@ def main():
         "rows": len(rows),
         "planned": len(rows),
         "scored": len(measured),
-        "uniqueCandidates": 13,
+        "uniqueCandidates": 15,
         "uniqueFreezeEligible": 0,
         "virginReady": virgin_ready,
         "virginDates": virgin_dates,
@@ -242,6 +249,7 @@ def main():
     (BASE / "data.json").write_text(js, encoding="utf-8")
     tpl = (BASE / "template.html").read_text(encoding="utf-8")
     page = (tpl.replace("__SHARED_CSS__", CSS.read_text(encoding="utf-8"))
+               .replace("__TABLE_SORT__", TABLE_SORT.read_text(encoding="utf-8"))
                .replace("__DATA__", js.replace("<", "\\u003c")))
     (BASE / "stage-5-dashboard.html").write_text(page, encoding="utf-8")
 
