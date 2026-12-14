@@ -190,15 +190,19 @@ else `M.windows`. `LOG_SYNC_N` comes from `eq` length plus
 
 - Starts directly with the main results table. The verdict strip goes below
   the gates table, before Section 04.
-- Default filter on load: approved/eligible configs (per that stage's
-  existing verdict logic; Stage 4 `stateFilter="eligible"`, Stage 2
-  `resV="APPROVED"`). It is the first/active button in the `.filters`
+- Default filter on load: passed configs in Stage 1 and approved/eligible
+  configs in Stages 2–4 (per that stage's existing verdict logic; Stage 4
+  `stateFilter="eligible"`, Stage 2 `resV="APPROVED"`). It is the
+  first/active button in the `.filters`
   button group; the `""`/all button views every row. No text search
   input in the results toolbar (remove the element and all JS wiring.
   Block/arm/state filters stay.)
 - Frozen `DEFAULTS` reference row on top of tbody: copy Stage 4
   `defaultsRowHTML()` cell-for-cell (`def-badge` DEFAULTS, `בסיס`,
   baseline note, `—` cells, pill `בסיס`), column-count matched.
+- The status banner must match the current stage record. Use canonical
+  condition IDs when naming gates. Keep legacy `FAIL(Gx)` values only where
+  the page is displaying a historical recorded verdict.
 - Column groups, contiguous, classes on both `th` and `td`:
   - `.cg-id` — block, config, params
   - `.cg-perf` — Net 0%, Net 3% (where reported), parent Net and worst
@@ -211,6 +215,32 @@ else `M.windows`. `LOG_SYNC_N` comes from `eq` length plus
 - Sticky header and sticky first two identity columns come from
   `dashboard.css` (`.res-wrap`). The table must sit inside `.res-wrap`; do
   not add page-local CSS for this.
+- Put block/track/group selectors and the row-count text first inside one
+  `.result-controls` panel. Put the status-filter pills below them in the
+  same panel. Keep all pills on one horizontal row; narrow screens may scroll
+  that row horizontally.
+- Every status-filter pill shows its count in parentheses. Compute counts
+  from the full stage row set, independent of the selected block, track, arm,
+  or group. Stage 1 shows passed, all, and risk counts. Stages 2–4 show
+  approved/eligible, all, measured, and pending counts. Derive every count
+  from the same predicate that applies that filter.
+- Put the default active pill first, mark the selected pill visually, and set
+  `aria-pressed` to match. Give each control group an accessible Hebrew label.
+  Do not hardcode counts.
+- Make each meaningful data column sortable with a native button inside its
+  `<th scope="col">`. Use a pointer cursor, a visible `↕` indicator, and a
+  minimum 24px target with a visible keyboard focus outline. Set
+  `aria-description="Sortable"` on the button. Show `↑` or `↓` for the
+  active direction. The first click on a new column sorts ascending; clicking
+  it again reverses the order. Set `aria-sort` on the active header only and
+  keep the column label as the button text.
+- Compare numeric, money, percentage, and date cells by their underlying
+  values; compare text with `Intl.Collator` using numeric sorting. Move the
+  existing rows instead of rebuilding them. Keep every `DEFAULTS` row pinned
+  above sorted data and any summary row pinned below it.
+- Keep gate matrices in condition order and checklists in review order. Those
+  tables are intentionally fixed because their row order carries meaning.
+  Other simple data tables with a one-row header are sortable.
 - Second table: heading and first column header are both `תנאי מעבר`. Rows
   are the active conditions only (Section 3.2 order). The frozen verdict row
   on top requires all conditions (AND); its subtitle states the actual
@@ -242,8 +272,9 @@ are stage-specific meta: keep the names the stage template reads.
 
 - The committed built HTML is the durable record. Sync it from the template
   by expanding placeholders only: `__SHARED_CSS__` → the contents of
-  `tournament/dashboard.css`; `__DATA__` → the RHS object literal only,
-  copied byte-for-byte from the current built HTML. Keep the template's
+  `tournament/dashboard.css`; `__TABLE_SORT__` → the contents of
+  `tournament/dashboard-table-sort.js`; `__DATA__` → the RHS object literal
+  only, copied byte-for-byte from the current built HTML. Keep the template's
   own prefix (`const D =` for Stage 1, `const DATA =` for Stages 2/3/4):
   never nest a second `const`, and never re-serialize the JSON.
 - Do not run a stage builder blindly (`build_data.py` for Stage 1,
@@ -252,7 +283,9 @@ are stage-specific meta: keep the names the stage template reads.
   If you must rebuild from logs, follow that stage's script instructions
   and treat any `data.json`/`record.json` change as a deliberate, reviewed
   part of the PR.
-- Never change data values, meta values, or counts as part of a layout PR.
+- Never change quantitative data, run metadata, or counts as part of a layout
+  PR. A verified status-copy correction may change `statusNote`; keep the
+  builder, fallback record, and built HTML consistent without changing results.
 
 ## 7. Verification (required evidence in every dashboard PR)
 
@@ -262,15 +295,18 @@ are stage-specific meta: keep the names the stage template reads.
    horizontal overflow. (961–1150px wrapping is the known limitation in
    3.4, not a new failure.)
 2. Counts unchanged: approved/eligible and scored row counts identical
-   before/after (state the numbers).
+   before/after (state the numbers). Every pill count matches its filter
+   predicate and stays fixed when the other selectors change.
 3. `node --check` passes on each synced HTML main script: extract the
    inline `<script>` containing `const DATA =`/`const D =` to a temp `.js`
    file first (never check the `.html` file itself).
-4. Sync proof: built HTML equals template + `dashboard.css` + byte-identical
-   DATA payload. Prove it by reconstructing the expected file (both
-   placeholders replaced) and diffing it against the built HTML
+4. Sort proof: click each sortable header in both directions. Verify numeric
+   order, exactly one `aria-sort`, and a pinned `DEFAULTS` row after every sort.
+5. Sync proof: built HTML equals template + `dashboard.css` + the sorter source
+   + byte-identical DATA payload. Reconstruct the expected file (all three
+   placeholders replaced) and diff it against the built HTML
    (`git diff --no-index`).
-5. `git diff --check` clean; diff touches only the intended dashboard files.
+6. `git diff --check` clean; diff touches only the intended dashboard files.
 
 ## 8. Future stage checklist
 
@@ -290,3 +326,5 @@ are stage-specific meta: keep the names the stage template reads.
    if the stage has `LOG_SYNC_N` or an equity chart. `MIN_SAMPLE_N` alone
    can use `gate.is_windows`/`oos_windows` or `M.windows` instead.
 5. Run Section 7 verification before opening the PR.
+6. Include `.result-controls` counts and the shared sortable-table helper in
+   every new dashboard. Keep gate matrices and ordered checklists fixed.

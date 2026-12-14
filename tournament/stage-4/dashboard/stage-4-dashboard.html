@@ -133,8 +133,7 @@ ol.steps li b{color:var(--ink)}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:5px;vertical-align:middle}
 .dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-inline-end:6px;vertical-align:middle}
 .verdicts .bar{grid-template-columns:76px 1fr 92px}
-.sortbtn{all:unset;cursor:pointer;display:block}
-.sortbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.sortbtn{display:inline-flex}
 #cfg .src{white-space:nowrap}
 .grp-h{font-size:10px;color:var(--teal);font-weight:700;text-align:center;padding:6px 4px 2px;border-bottom:1px solid var(--line)}
 .grp-h.rand{color:var(--blue)}
@@ -167,8 +166,8 @@ html.embedded .wrap{padding-top:8px}
 .tscroll{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .tscroll table{min-width:1060px}
 .controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
-.thbtn,.rowbtn{all:unset;font:inherit;color:inherit;cursor:pointer;unicode-bidi:isolate}
-.thbtn:focus-visible,.rowbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:4px}
+.rowbtn{all:unset;font:inherit;color:inherit;cursor:pointer;unicode-bidi:isolate}
+.rowbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:4px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel)}
 .seg button{font:inherit;font-size:12.5px;padding:6px 12px;border:0;background:transparent;color:var(--dim);cursor:pointer}
 .seg button.on{background:var(--teal);color:#08131a}
@@ -294,6 +293,20 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
 .f-btn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:6px 13px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .f-btn:hover{border-color:var(--teal)}
 .f-btn.active{background:var(--teal-bg);color:var(--teal);border-color:var(--teal-border)}
+.result-controls{display:flex;flex-direction:column;gap:8px;margin:12px 0 8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--panel2) 55%,var(--panel))}
+.result-controls .toolbar,.result-controls .filters{margin:0;min-width:0}
+.result-controls .toolbar{gap:8px}
+.result-controls .filters{flex-wrap:nowrap;overflow-x:auto;padding:1px 0 4px;scrollbar-width:thin}
+.result-controls .f-btn{flex:none;white-space:nowrap}
+.f-count{font-family:var(--mono);font-size:11px;opacity:.78;unicode-bidi:isolate}
+.dashboard-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
+.sortable-head,.sortbtn,.thbtn{all:unset;box-sizing:border-box;display:inline-flex;min-inline-size:24px;min-block-size:24px;align-items:center;justify-content:center;gap:5px;font:inherit;color:inherit;cursor:pointer;unicode-bidi:isolate}
+.sort-icon{display:inline-block;flex:none;font:600 12px/1 var(--ui);color:currentColor}
+.sort-icon::before{content:"↕";opacity:.72}
+th[aria-sort="ascending"] .sort-icon::before{content:"↑";opacity:1}
+th[aria-sort="descending"] .sort-icon::before{content:"↓";opacity:1}
+.sortable-head:focus-visible,.sortbtn:focus-visible,.thbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:4px}
+.res-wrap tbody tr.defaults-row,.matrix-wrap tbody tr.defaults-row{cursor:default}
 .poolbar{display:inline-block;width:72px;height:8px;background:color-mix(in srgb, var(--bg) 60%, var(--panel));border-radius:2px;overflow:hidden;margin-inline-start:8px;vertical-align:middle}
 .poolbar span{display:block;height:100%;background:linear-gradient(90deg,#2f8f88,var(--teal));border-radius:2px}
 /* results tables (all stages): frozen header, frozen identity columns */
@@ -443,11 +456,13 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
 
   <div class="card" style="margin-top:14px">
     <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount4">14</bdi> מתוך <bdi dir="ltr" id="promTotal4">41</bdi></h3>
-    <div class="filters" id="resFilters"></div>
-    <div class="toolbar">
+    <div class="result-controls">
+    <div class="toolbar" role="group" aria-label="סינון לפי בלוק וציר">
       <select id="fBlock"><option value="">כל הבלוקים</option></select>
       <select id="fArm"><option value="">כל הצירים</option><option value="cap">תקרת Kelly $100</option><option value="tox">מרווח רעילות שכן</option><option value="lat">ריפרליי 100ms</option></select>
       <span class="muted" id="count"></span>
+    </div>
+    <div class="filters" id="resFilters" role="group" aria-label="סינון לפי מצב המדידה"></div>
     </div>
     <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
       <span class="muted">קבוצות עמודות:</span>
@@ -797,11 +812,14 @@ function render(){
 }
 bf.onchange = af.onchange = render;
 document.getElementById("resFilters").innerHTML = [["eligible","הגדרות שאושרו"],["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]
-  .map(([v,t],i)=>`<button type="button" class="f-btn${i===0?" active":""}" data-v="${v}">${t}</button>`).join("");
+  .map(([v,t],i)=>{
+    const count=v==="eligible"?ROWS.filter(eligOf).length:v===""?ROWS.length:v==="measured"?ROWS.filter(r=>r.measured).length:ROWS.filter(r=>!r.measured).length;
+    return `<button type="button" class="f-btn${i===0?" active":""}" aria-pressed="${i===0}" data-v="${v}">${t} <span class="f-count">(${count})</span></button>`;
+  }).join("");
 document.getElementById("resFilters").addEventListener("click", e=>{
   const btn = e.target.closest(".f-btn"); if(!btn) return;
-  document.querySelectorAll("#resFilters .f-btn").forEach(x=>x.classList.remove("active"));
-  btn.classList.add("active"); stateFilter = btn.getAttribute("data-v"); render();
+  document.querySelectorAll("#resFilters .f-btn").forEach(x=>{x.classList.remove("active");x.setAttribute("aria-pressed","false");});
+  btn.classList.add("active");btn.setAttribute("aria-pressed","true");stateFilter = btn.getAttribute("data-v");render();
 });
 render();
 
@@ -902,7 +920,7 @@ const poolRows = Object.entries(M.pool || {});
 const poolMax = Math.max(1, ...poolRows.map(([,n])=>n));
 document.querySelector("#poolTbl tbody").innerHTML =
   poolRows.map(([d,n]) => `<tr><td class="src">${esc(d)}</td><td class="num">${n}</td><td class="num">${(n/M.windows*100).toFixed(1)}%<span class="poolbar"><span style="width:${(n/poolMax*100).toFixed(1)}%"></span></span></td></tr>`).join("") +
-  `<tr><td><b>סך הכול</b></td><td class="num"><b>${poolRows.reduce((a,[,n])=>a+n,0)}</b></td><td class="num">100%</td></tr>`;
+  `<tr class="summary-row"><td><b>סך הכול</b></td><td class="num"><b>${poolRows.reduce((a,[,n])=>a+n,0)}</b></td><td class="num">100%</td></tr>`;
 
 /* ---- row detail modal (shared pattern, Stage 1) ---- */
 (function rowModal(){
@@ -1139,6 +1157,158 @@ function openRow(r, op){
   render();
 })();
 
+</script>
+<script>(() => {
+  const fixedOrderTables = new Set(["gatesTbl", "chkTbl"]);
+  const states = new WeakMap();
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  let status = document.getElementById("tableSortStatus");
+  if (!status) {
+    status = document.createElement("span");
+    status.id = "tableSortStatus";
+    status.className = "dashboard-visually-hidden";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    document.body.append(status);
+  }
+
+  function supported(table) {
+    if (fixedOrderTables.has(table.id) || !table.tHead || !table.tBodies.length) return false;
+    if (table.querySelector("th > .thbtn, th > .sortbtn")) return false;
+    const rows = table.tHead.rows;
+    return rows.length === 1 && [...rows[0].cells].every(th => th.colSpan === 1 && th.rowSpan === 1);
+  }
+
+  function stateFor(table) {
+    let state = states.get(table);
+    if (!state) {
+      state = { index: -1, direction: "ascending", seenRows: new WeakSet() };
+      states.set(table, state);
+    }
+    return state;
+  }
+
+  function addSortIcon(button) {
+    if (button.querySelector(":scope > .sort-icon")) return;
+    const icon = document.createElement("span");
+    icon.className = "sort-icon";
+    icon.setAttribute("aria-hidden", "true");
+    button.append(icon);
+  }
+
+  function enhance(table) {
+    if (!supported(table)) return;
+    const state = stateFor(table);
+    [...table.tHead.rows[0].cells].forEach((th, index) => {
+      th.scope = "col";
+      let button = th.querySelector(":scope > button[data-dashboard-sort]");
+      if (!button && !th.querySelector(":scope > button")) {
+        button = document.createElement("button");
+        button.type = "button";
+        button.className = "sortable-head";
+        button.setAttribute("aria-description", "Sortable");
+        while (th.firstChild) button.append(th.firstChild);
+        th.append(button);
+      }
+      if (button) {
+        addSortIcon(button);
+        button.dataset.dashboardSort = "true";
+        button.dataset.sortIndex = String(index);
+        button.setAttribute("aria-description", "Sortable");
+      }
+    });
+    if (state.index >= 0 && [...table.tBodies[0].rows].some(row => !state.seenRows.has(row))) {
+      sort(table, state, state.direction, state.index, false);
+    }
+  }
+
+  function valueOf(row, index) {
+    const cell = row.cells[index];
+    if (!cell) return null;
+    const raw = (cell.dataset.sortValue || cell.dataset.value || cell.textContent || "").trim();
+    if (!raw || raw === "—" || raw === "–") return null;
+    if (/^\d{4}-\d{2}-\d{2}(?:[T ].*)?$/.test(raw)) {
+      const date = Date.parse(raw);
+      if (Number.isFinite(date)) return { type: "number", value: date };
+    }
+    const numeric = raw.replace(/[$€£,%\s]/g, "").replace(/^\+/, "").match(/^([\-−]?)(\d+(?:\.\d+)?)$/);
+    if (numeric) {
+      const sign = numeric[1] === "-" || numeric[1] === "−" ? -1 : 1;
+      return { type: "number", value: sign * Number(numeric[2]) };
+    }
+    return { type: "text", value: raw };
+  }
+
+  function isDefault(row) {
+    return row.classList.contains("defaults-row") || !!row.querySelector(".def-badge") ||
+      [...row.cells].some(cell => /^DEFAULTS(?:\.json)?$/i.test(cell.textContent.trim()));
+  }
+
+  function isSummary(row) { return row.classList.contains("summary-row"); }
+
+  function sort(table, state, direction, index, announce) {
+    const tbody = table.tBodies[0];
+    const headers = [...table.tHead.rows[0].cells];
+    const factor = direction === "ascending" ? 1 : -1;
+    const pinned = [...tbody.rows].filter(isDefault);
+    const summary = [...tbody.rows].filter(row => !isDefault(row) && isSummary(row));
+    const rows = [...tbody.rows].filter(row => !isDefault(row) && !isSummary(row));
+    rows.sort((a, b) => {
+      const left = valueOf(a, index), right = valueOf(b, index);
+      if (left == null && right == null) return 0;
+      if (left == null) return 1;
+      if (right == null) return -1;
+      if (left.type === "number" && right.type === "number") return factor * (left.value - right.value);
+      return factor * collator.compare(String(left.value), String(right.value));
+    });
+    [...pinned, ...rows, ...summary].forEach(row => {
+      state.seenRows.add(row);
+      tbody.append(row);
+    });
+    headers.forEach((header, i) => {
+      if (i === index) header.setAttribute("aria-sort", direction);
+      else header.removeAttribute("aria-sort");
+    });
+    state.index = index;
+    state.direction = direction;
+    if (announce) {
+      const label = headers[index]?.textContent.trim() || "עמודה";
+      status.textContent = `מיון לפי ${label}, ${direction === "ascending" ? "עולה" : "יורד"}, ${rows.length} שורות`;
+    }
+  }
+
+  document.addEventListener("click", event => {
+    const button = event.target.closest("button[data-dashboard-sort]");
+    if (!button) return;
+    const table = button.closest("table");
+    if (!table) return;
+    const state = stateFor(table);
+    const index = Number(button.dataset.sortIndex);
+    const direction = state.index === index
+      ? (state.direction === "ascending" ? "descending" : "ascending")
+      : "ascending";
+    sort(table, state, direction, index, true);
+  });
+
+  function scan() {
+    document.querySelectorAll("th > .thbtn, th > .sortbtn").forEach(button => {
+      button.closest("th").scope = "col";
+      button.setAttribute("aria-description", "Sortable");
+      addSortIcon(button);
+    });
+    document.querySelectorAll("table").forEach(enhance);
+  }
+  scan();
+  let queued = false;
+  new MutationObserver(records => {
+    const tableChanged = records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
+      node.nodeType === Node.ELEMENT_NODE &&
+      (node.matches("table, thead, tbody, tr") || node.querySelector("table, thead, tbody, tr"))));
+    if (!tableChanged || queued) return;
+    queued = true;
+    queueMicrotask(() => { queued = false; scan(); });
+  }).observe(document.body, { childList: true, subtree: true });
+})();
 </script>
 </body>
 </html>

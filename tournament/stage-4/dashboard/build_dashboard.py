@@ -569,7 +569,9 @@ def main():
         (BASE / "record.json").write_text(json.dumps(payload, ensure_ascii=False, indent=1),
                                          encoding="utf-8")
     tpl = (BASE / "template.html").read_text(encoding="utf-8")
+    table_sorter = (ROOT / "tournament/dashboard-table-sort.js").read_text(encoding="utf-8")
     page = (tpl.replace("__SHARED_CSS__", CSS.read_text(encoding="utf-8"))
+               .replace("__TABLE_SORT__", table_sorter)
                .replace("__DATA__", js.replace("<", "\\u003c")))
     (BASE / "stage-4-dashboard.html").write_text(page, encoding="utf-8")
 

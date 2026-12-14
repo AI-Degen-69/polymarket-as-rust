@@ -64,12 +64,14 @@
 
   <div class="card" style="margin-top:14px">
     <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount2">5</bdi> מתוך <bdi dir="ltr" id="promTotal2">49</bdi></h3>
-    <div class="filters" id="resFilters2"></div>
-    <div class="toolbar">
+    <div class="result-controls">
+    <div class="toolbar" role="group" aria-label="סינון לפי בלוק, קבוצה ופסק דין">
       <select id="blockFilter"><option value="">כל הבלוקים</option></select>
       <select id="groupFilter"><option value="">כל הקבוצות</option><option value="G1">קבוצה 1 — אושרו (5)</option><option value="G2">קבוצה 2 — מובילי מדד (5)</option></select>
       <select id="verdictFilter"><option value="">כל פסקי הדין</option></select>
       <span class="muted" id="count"></span>
+    </div>
+    <div class="filters" id="resFilters2" role="group" aria-label="סינון לפי מצב המדידה"></div>
     </div>
     <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
       <span class="muted">קבוצות עמודות:</span>
@@ -81,23 +83,23 @@
     <div class="res-wrap" style="margin-top:6px">
       <table id="cfg">
         <thead><tr>
-          <th class="cg-id" data-k="block" aria-sort="none"><button class="sortbtn" type="button">בלוק</button></th>
-          <th class="cg-id" data-k="id" aria-sort="none"><button class="sortbtn" type="button">הגדרה</button></th>
-          <th class="cg-id">פרמטרים שהשתנו</th>
-          <th class="num cg-perf" data-k="net0" aria-sort="none"><button class="sortbtn" type="button">Net 0%</button></th>
-          <th class="num cg-perf" data-k="net3" aria-sort="none"><button class="sortbtn" type="button">Net 3%</button></th>
-          <th class="num cg-perf" data-k="roi" aria-sort="none"><button class="sortbtn" type="button">ROI</button></th>
-          <th class="num cg-perf" data-k="win" aria-sort="none"><button class="sortbtn" type="button">Win</button></th>
-          <th class="num cg-perf" data-k="maxdd" aria-sort="none"><button class="sortbtn" type="button">MaxDD</button></th>
-          <th class="num cg-perf" data-k="deployed" aria-sort="none"><button class="sortbtn" type="button">Deployed</button></th>
-          <th class="num cg-perf" data-k="returned" aria-sort="none"><button class="sortbtn" type="button">Returned</button></th>
-          <th class="num cg-perf" data-k="equity" aria-sort="none"><button class="sortbtn" type="button">Equity</button></th>
-          <th class="cg-perf" data-k="drag_tail" aria-sort="none"><button class="sortbtn" type="button">Drag / Tail</button></th>
-          <th class="num cg-gate" data-k="retention" aria-sort="none"><button class="sortbtn" type="button">שימור כרונולוגי</button></th>
-          <th class="num cg-gate" data-k="retentionR" aria-sort="none"><button class="sortbtn" type="button">שימור R</button></th>
-          <th class="num cg-gate" data-k="neighbors" aria-sort="none"><button class="sortbtn" type="button">שכנים (Nbr)</button></th>
-          <th class="cg-verdict" data-k="verdict" aria-sort="none"><button class="sortbtn" type="button">פסק דין</button></th>
-          <th class="why cg-verdict">סיבת הקידום</th>
+          <th class="cg-id" data-k="block"><button class="sortbtn" type="button">בלוק</button></th>
+          <th class="cg-id" data-k="id"><button class="sortbtn" type="button">הגדרה</button></th>
+          <th class="cg-id" data-k="params"><button class="sortbtn" type="button">פרמטרים שהשתנו</button></th>
+          <th class="num cg-perf" data-k="net0"><button class="sortbtn" type="button">Net 0%</button></th>
+          <th class="num cg-perf" data-k="net3"><button class="sortbtn" type="button">Net 3%</button></th>
+          <th class="num cg-perf" data-k="roi"><button class="sortbtn" type="button">ROI</button></th>
+          <th class="num cg-perf" data-k="win"><button class="sortbtn" type="button">Win</button></th>
+          <th class="num cg-perf" data-k="maxdd"><button class="sortbtn" type="button">MaxDD</button></th>
+          <th class="num cg-perf" data-k="deployed"><button class="sortbtn" type="button">Deployed</button></th>
+          <th class="num cg-perf" data-k="returned"><button class="sortbtn" type="button">Returned</button></th>
+          <th class="num cg-perf" data-k="equity"><button class="sortbtn" type="button">Equity</button></th>
+          <th class="cg-perf" data-k="drag_tail"><button class="sortbtn" type="button">Drag / Tail</button></th>
+          <th class="num cg-gate" data-k="retention"><button class="sortbtn" type="button">שימור כרונולוגי</button></th>
+          <th class="num cg-gate" data-k="retentionR"><button class="sortbtn" type="button">שימור R</button></th>
+          <th class="num cg-gate" data-k="neighbors"><button class="sortbtn" type="button">שכנים (Nbr)</button></th>
+          <th class="cg-verdict" data-k="verdict"><button class="sortbtn" type="button">פסק דין</button></th>
+          <th class="why cg-verdict" data-k="why"><button class="sortbtn" type="button">סיבת הקידום</button></th>
         </tr></thead>
         <tbody></tbody>
       </table>
@@ -357,6 +359,7 @@ const bf = document.getElementById("blockFilter"), vf = document.getElementById(
 blocks.forEach(b => bf.insertAdjacentHTML("beforeend", `<option value="${esc(b)}">${esc(bcodeOf(b))}</option>`));
 vk.forEach(v => vf.insertAdjacentHTML("beforeend", `<option value="${esc(v)}">${esc(v)}</option>`));
 
+const resultCollator=new Intl.Collator(undefined,{numeric:true,sensitivity:"base"});
 let sortK="net0", sortDir=-1, lastFilteredRows=ROWS;
 const tbl = document.querySelector("#cfg tbody");
 const pw = v => v==null ? "—" : "$"+Number(v).toFixed(2);
@@ -369,6 +372,12 @@ function dragClass(v){ return v==null ? "c-na" : v<=30 ? "c-good" : v<=50 ? "c-o
 function tailClass(v){ return v==null ? "c-na" : v<=50 ? "c-good" : v<=80 ? "c-ok" : "c-bad"; }
 function nbrClass(s){ const v=parseFloat(s); return Number.isFinite(v) ? (v>=60 ? "c-good" : v>=50 ? "c-ok" : "c-bad") : "c-na"; }
 function ddClass(v){ return v==null ? "c-na" : v>25 ? "c-bad" : "c-good"; }
+function reasonText(r){
+  const v=vdOf(r);
+  if(r.group==="G2") return "מוביל מדד: "+(r.metric||"");
+  if(r.group==="G1") return "עברה את כל 6 תנאי המעבר בשני שערי החזר";
+  return v==="NEEDS-OOS" ? "ממתינה ל־OOS" : "לא קודמה: "+v;
+}
 function dragTailHTML(s){
   if(!s || s==="—") return "—";
   const parts=String(s).replace(/%/g,"").split("/").map(x=>parseFloat(x));
@@ -408,9 +417,7 @@ function rowHTML(r){
   Object.assign(p, CAND_BLOCK_OVR[r.block.split("-").slice(0, 2).join("-")] || {});
   const mod = Object.keys(p).filter(k => String(p[k]) !== String(CAND_DEFAULTS[k]));
   const chips = mod.length ? mod.map(k => '<span class="val-mod" title="' + esc(k) + '">' + esc(k) + ' ' + esc(p[k]) + '</span>').join(" ") : '<span class="val-default">—</span>';
-  const why = r.group === "G2" ? "מוביל מדד: " + esc(r.metric || "")
-    : r.group === "G1" ? "עברה את כל 6 תנאי המעבר בשני שערי החזר"
-    : (v === "NEEDS-OOS" ? "ממתינה ל־OOS" : "לא קודמה: " + esc(v));
+  const why = esc(reasonText(r));
   const ddBar = g.maxdd == null ? "" : '<span class="mini"><span style="width:' + ddW + '%;background:' + (g.maxdd > 25 ? '#ef6a6a' : '#56d364') + '"></span></span>';
   return `<tr tabindex="0" data-row="${ROWS.indexOf(r)}">
     <td class="cg-id"><span class="src">${esc(bcode(r))}</span></td>
@@ -435,7 +442,9 @@ function syncFilterButtons(){
   var box = document.getElementById("resFilters2");
   if(!box) return;
   box.querySelectorAll(".f-btn").forEach(function(x){
-    x.classList.toggle("active", x.getAttribute("data-v") === resV);
+    var active=x.getAttribute("data-v") === resV;
+    x.classList.toggle("active",active);
+    x.setAttribute("aria-pressed",String(active));
   });
 }
 function render(){
@@ -445,6 +454,8 @@ function render(){
     (!q || (ccode(r)+" "+bcode(r)+" "+r.block+" "+r.id+" "+resolvedSearchText(r)+" "+r.blockName+" "+(r.group||"")+" "+(r.metric||"")+" "+(r.label||"")).toLowerCase().includes(q)));
   const val = r => {
     if (sortK === "id") return ccode(r);
+    if (sortK === "params") return resolvedSearchText(r);
+    if (sortK === "why") return reasonText(r);
     const g = r.gate || {};
     let v = r[sortK]; if (v == null) v = g[sortK];
     if (sortK === "neighbors") { const n = v == null ? NaN : parseFloat(String(v)); return Number.isFinite(n) ? n : null; }
@@ -452,10 +463,12 @@ function render(){
   };
   rows.sort((a,b2)=>{ const x=val(a), y=val(b2);
     if(x==null) return 1; if(y==null) return -1;
-    return (typeof x==="string" ? String(x).localeCompare(y) : x-y)*sortDir; });
+    return (typeof x==="string" ? resultCollator.compare(String(x),String(y)) : x-y)*sortDir; });
   tbl.innerHTML = defaultsRowHTML() + (rows.length ? rows.map(rowHTML).join("") : '<tr><td colspan="17" class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>');
-  document.querySelectorAll("#cfg thead tr:last-child th").forEach(th =>
-    th.setAttribute("aria-sort", th.dataset.k===sortK ? (sortDir===1?"ascending":"descending") : "none"));
+  document.querySelectorAll("#cfg thead tr:last-child th").forEach(th => {
+    if(th.dataset.k===sortK) th.setAttribute("aria-sort",sortDir===1?"ascending":"descending");
+    else th.removeAttribute("aria-sort");
+  });
   document.getElementById("count").textContent = rows.length + " מתוך " + ROWS.length + " הגדרות";
   lastFilteredRows = rows;
   if(window.__renderGates) window.__renderGates(rows);
@@ -463,9 +476,9 @@ function render(){
 bf.onchange = render;
 vf.onchange = () => { if(vf.value && resV){ resV = ""; syncFilterButtons(); } render(); };
 gf.onchange = () => { if(gf.value === "G2" && resV){ resV = ""; syncFilterButtons(); } render(); };
-document.querySelectorAll("#cfg thead tr:last-child th").forEach(th => { const b=th.querySelector("button"); if(b) b.onclick = () => {
+document.querySelectorAll("#cfg thead tr:last-child th").forEach(th => { th.scope="col"; const b=th.querySelector("button"); if(b) { b.setAttribute("aria-description","Sortable"); b.onclick = () => {
   const k = th.dataset.k; sortDir = (k===sortK) ? -sortDir : 1; sortK = k; render();
-}; });
+}; } });
 var resV = "APPROVED";
 render();
 
@@ -519,8 +532,10 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
     ["measured","נמדדו"],
     ["pending","ממתינות"]
   ];
+  var counts={APPROVED:ROWS.filter(function(r){return vdOf(r)==="APPROVED";}).length,"":ROWS.length,measured:ROWS.filter(function(r){return vdOf(r)!=="n/a";}).length,pending:ROWS.filter(function(r){return vdOf(r)==="n/a";}).length};
   box.innerHTML = defs.map(function(d){
-    return '<button type="button" class="f-btn' + (d[0] === resV ? " active" : "") + '" data-v="' + d[0] + '">' + d[1] + '</button>';
+    var active=d[0]===resV;
+    return '<button type="button" class="f-btn' + (active ? " active" : "") + '" aria-pressed="' + active + '" data-v="' + d[0] + '">' + d[1] + ' <span class="f-count">(' + counts[d[0]] + ')</span></button>';
   }).join("");
   box.addEventListener("click", function(e){
     var b = e.target.closest(".f-btn"); if(!b) return;
@@ -970,5 +985,6 @@ function openRow(r, op){
 })();
 
 </script>
+<script>__TABLE_SORT__</script>
 </body>
 </html>
