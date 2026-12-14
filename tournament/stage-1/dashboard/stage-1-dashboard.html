@@ -423,30 +423,7 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
   </div>
 
   <div class="kpis" id="kpis"></div>
-  <p class="kpi-warn"><b>השלב מסנן ולא מאשר.</b> שערים <bdi dir="ltr">G1–G4</bdi> לא הוחלו.</p>
-
-    <h2>שערים וספים <span class="tag">01</span></h2>
-  <p class="note">שלב 1 הוא מסננת, לא שער. הוא מדרג כל ציר מול הבסיס של הבלוק ומסמן את השורות ששווה להביט בהן שוב. השערים המלאים מתחילים בשלב 2.</p>
-  <div class="crit-list">
-    <div class="crit-row">
-      <span class="crit-var">מסלול רווח</span>
-      <span class="crit-val">\(\Delta \text{Net}_0/w \ge +\$0.03/w\) <span class="muted">·</span> \(\text{Tail} \le \text{Tail}_{\text{base}} + 5\text{pp}\)</span>
-      <span class="crit-note">שורה שמנצחת את הבסיס של הבלוק בלי להגדיל את הזנב.</span>
-    </div>
-    <div class="crit-row">
-      <span class="crit-var">מסלול סיכון/זנב</span>
-      <span class="crit-val">\((\text{Drag drop} \ge 5\text{pp} \;\text{OR}\; \text{Tail drop} \ge 5\text{pp}) \;\text{AND}\; \Delta \text{Net}_0/w \ge -\$0.001/w\)</span>
-      <span class="crit-note">סיווג שני, לא מסלול מעבר: ירידת Drag או Tail של 5pp לפחות בלי הפסד מעבר ל־$0.001/w ב־Net0. שורות בו מסומנות «בקרת סיכון» ואינן נמנות בעוברות.</span>
-    </div>
-    <div class="crit-row">
-      <span class="crit-var">G1–G4</span>
-      <span class="crit-val">\(G_1\text{–}G_4 = \text{DEFERRED}\)</span>
-      <span class="crit-note">שערי ההישרדות נדחו לשלב 2. שלב 1 לא מאשר שורות.</span>
-    </div>
-  </div>
-
-  <h2>מועמדים והגדרות שנבחנו <span class="tag">02</span></h2>
-  <p class="note">כל הגדרה שנבחנה, עם פרמטרים של כניסה בלבד. שורת DEFAULTS קפואה בראש הטבלה. תא מודגש שונה מ־DEFAULTS.json, ותא עם קו אלכסוני אינו חל.</p>
+  <h2>מועמדים והגדרות שנבחנו <span class="tag">01</span></h2>
   <div class="matrix-filters">
     <input type="text" id="cmQ" placeholder="חיפוש: בלוק, הגדרה או פרמטר…">
     <select id="cmBlock"></select>
@@ -454,84 +431,62 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
     <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
     <span class="small" id="cmCount"></span>
   </div>
-  <div class="legend-inline">
-    <span class="legend-item"><span class="def-badge">DEFAULTS</span> שורת בסיס קפואה</span>
-    <span class="legend-item"><span class="val-mod">0.08</span> ערך שונה מ־<bdi dir="ltr">DEFAULTS</bdi></span>
-    <span class="legend-item"><span class="val-default">0.12</span> תואם ל־<bdi dir="ltr">DEFAULTS</bdi></span>
-    <span class="legend-item"><span class="val-on">on</span> דלוק</span>
-    <span class="legend-item"><span class="val-off">off</span> כבוי</span>
-    <span class="legend-item"><span class="na-swatch"></span> לא הוגדר</span>
-  </div>
   <div class="matrix-wrap">
     <table id="candMatrix"><thead></thead><tbody></tbody></table>
   </div>
 
-<h2>שיטה וכלל בחירה <span class="tag">03</span></h2>
-  <p class="note">שלב 1 מריץ ציר אחד בכל פעם מול בסיס ברירת מחדל, ואז שומר את השורות שעוברות את המסננת.</p>
-  <div class="card" style="margin-top:10px">
-    <ol class="steps">
-      <li>להריץ <bdi dir="ltr">43</bdi> בלוקים על מאגר Split A: <bdi dir="ltr">350</bdi> חלונות נקיים על <bdi dir="ltr">5</bdi> תאריכי UTC, <bdi dir="ltr">285–300</bdi> חלונות בכל בלוק, זרע <bdi dir="ltr">42</bdi>.</li>
-      <li>כל בלוק משווה את השורות שלו עם הבסיס של אותו בלוק. הדלתא היא השינוי ברווח לחלון מול הבסיס הזה.</li>
-      <li>מסננת <b>משמעותיות</b>: <bdi dir="ltr">Δ/w ≥ +$0.03</bdi>, בלי הגדלת זנב מעל <bdi dir="ltr">5pp</bdi>.</li>
-      <li>מסננת נוספת לבחינת <b>בקרת סיכון</b>: ירידה של <bdi dir="ltr">5pp</bdi> לפחות ב־Drag/Tail, בלי הפסד ב־Net0.</li>
-      <li>לפסול בלוק כשאין בו שורה שעוברת את המסננת. לקדם את השורדים לשלב 2: <bdi dir="ltr">21</bdi> ריצות Tier A ו־<bdi dir="ltr">28</bdi> ריצות Tier B.</li>
-      <li>לא לקרוא מעבר כאן כאישור. השערים רצים בשלב 2.</li>
-    </ol>
+  <h2>דרישות מעבר (תנאים למעבר שלב / קידום) <span class="tag">02</span></h2>
+  <div class="crit-list">
+    <div class="crit-row"><span class="crit-var">DELTA_NET_0_USD_W</span><span class="crit-val">\(\text{Avg PnL/w}-\text{Base Avg PnL/w} \ge +\$0.03/\text{w}\)</span><span class="crit-note">הרווח הממוצע לחלון ב-<code>0%</code> החזר גבוה ב-<code>$0.03/w</code> לפחות מהרווח הממוצע של בסיס הבלוק.</span></div>
+    <div class="crit-row"><span class="crit-var">TAIL_DELTA_PP</span><span class="crit-val">\(\text{Tail\%}-\text{Base Tail\%} \le +5\text{pp}\)</span><span class="crit-note">אחוז הזנב של ההגדרה אינו גבוה ביותר מ-5 נקודות אחוז מאחוז הזנב של בסיס הבלוק.</span></div>
   </div>
 
-<h2>תוצאות <span class="tag">04</span></h2>
-  <p class="note">ארבעה סיכומים, אחריהם שתי טבלאות עם אותן שורות. ראשונה תוצאות רגילות של כל הגדרה בפני עצמה, בלי שערים. שנייה שערים מול הגדרות. סדר העמודות בכל הטבלאות: זהות, ביצועים, מדידות של השלב, והחלטה. כותרת הטבלה ושתי העמודות הראשונות נשארות במקומן בגלילה. לחיצה על שורה בטבלה הראשונה פותחת את כל הפרמטרים שלה. אין עמודת <bdi dir="ltr">Win</bdi>: שיעור הניצחון של שלב 1 חושב בשתי שיטות שונות לפני תיקון השיטה, ולכן לא הוצג. עמודת <bdi dir="ltr">MaxDD</bdi> היא בדולרים, לא באחוזים.</p>
-
-  <div class="verdict-strip" id="verdictStrip"></div>
-
+<h2>תוצאות <span class="tag">03</span></h2>
   <div class="card" style="margin-top:14px">
     <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount">80</bdi> מתוך <bdi dir="ltr" id="promTotal">425</bdi></h3>
-    <p class="chart-cap">כל השורות, עם כל המדדים של כל הגדרה בפני עצמה. שורה שעברה את השלב מסומנת בעמודת «פסק דין» ובסיבת המעבר. תג כחול הוא פרמטר ששונה מ־<bdi dir="ltr">DEFAULTS</bdi>, כמו בסעיף <bdi dir="ltr">02</bdi>. המעבר הוא מסננת, לא אישור: Δ לחלון לפחות <bdi dir="ltr">+$0.03/w</bdi> והזנב לא עלה יותר מ־<bdi dir="ltr">5pp</bdi> על הבסיס של אותו בלוק. מסלול הסיכון מסומן בדף אך אינו מעביר שורה. שערי <bdi dir="ltr">G1–G4</bdi> לא הוחלו בשלב 1.</p>
+    <div class="filters" id="resFilters"></div>
     <div class="toolbar" style="margin-top:10px">
-      <input type="text" id="q" placeholder="חיפוש: בלוק, הגדרה או פרמטר…">
       <select id="fSweep"></select>
       <select id="fWin"><option value="">כל החלונות</option><option value="300">300 חלונות</option><option value="295">295 חלונות</option><option value="285">285 חלונות</option></select>
-      <select id="fBucket">
-        <option value="">כל התוצאות</option>
-        <option value="material">מעל הרף</option>
-        <option value="risk">בקרת סיכון</option>
-        <option value="below">מתחת לבסיס</option>
-        <option value="noise">רעש</option>
-      </select>
       <label class="small">זנב מקסימלי <input type="number" id="fTail" placeholder="—" style="width:80px;min-width:80px" min="0" max="200"></label>
       <span class="small" id="rowcount"></span>
       <span class="small" id="winHint"></span>
     </div>
+    <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
+      <span class="muted">קבוצות עמודות:</span>
+      <span class="cg-pill cg-id">זהות ופרמטרים</span>
+      <span class="cg-pill cg-perf">ביצועים</span>
+      <span class="cg-pill cg-gate">מדידות מעבר</span>
+      <span class="cg-pill cg-verdict">פסק דין וזכאות</span>
+    </div>
     <div class="res-wrap" style="margin-top:10px">
       <table id="tbl">
         <thead><tr>
-          <th data-k="sweep"><button type="button" class="thbtn" data-k="sweep">בלוק</button></th>
-          <th data-k="id"><button type="button" class="thbtn" data-k="id">הגדרה</button></th>
-          <th>פרמטרים שהשתנו</th>
-          <th data-k="net0"><button type="button" class="thbtn" data-k="net0">Net 0%</button></th>
-          <th data-k="w"><button type="button" class="thbtn" data-k="w">Net לחלון</button></th>
-          <th data-k="roi"><button type="button" class="thbtn" data-k="roi">ROI</button></th>
-          <th data-k="dd"><button type="button" class="thbtn" data-k="dd">MaxDD</button></th>
-          <th data-k="romad"><button type="button" class="thbtn" data-k="romad">ROMAD</button></th>
-          <th data-k="drag"><button type="button" class="thbtn" data-k="drag">Drag / Tail</button></th>
-          <th data-k="dep"><button type="button" class="thbtn" data-k="dep">Deployed</button></th>
-          <th data-k="eq"><button type="button" class="thbtn" data-k="eq">Equity</button></th>
-          <th data-k="d"><button type="button" class="thbtn" data-k="d">Δ לחלון מול הבסיס</button></th>
-          <th data-k="droi"><button type="button" class="thbtn" data-k="droi">ROI מול הבסיס</button></th>
-          <th data-k="tail"><button type="button" class="thbtn" data-k="tail">זנב מול הבסיס</button></th>
-          <th data-k="nbr"><button type="button" class="thbtn" data-k="nbr">Nbr (G6)</button></th>
-          <th data-k="b"><button type="button" class="thbtn" data-k="b">פסק דין</button></th>
-          <th class="why">סיבת המעבר</th>
+          <th class="cg-id" data-k="sweep"><button type="button" class="thbtn" data-k="sweep">בלוק</button></th>
+          <th class="cg-id" data-k="id"><button type="button" class="thbtn" data-k="id">הגדרה</button></th>
+          <th class="cg-id">פרמטרים שהשתנו</th>
+          <th class="num cg-perf" data-k="net0"><button type="button" class="thbtn" data-k="net0">Net 0%</button></th>
+          <th class="num cg-perf" data-k="w"><button type="button" class="thbtn" data-k="w">Net לחלון</button></th>
+          <th class="num cg-perf" data-k="roi"><button type="button" class="thbtn" data-k="roi">ROI</button></th>
+          <th class="num cg-perf" data-k="dd"><button type="button" class="thbtn" data-k="dd">MaxDD</button></th>
+          <th class="num cg-perf" data-k="romad"><button type="button" class="thbtn" data-k="romad">ROMAD</button></th>
+          <th class="num cg-perf" data-k="drag"><button type="button" class="thbtn" data-k="drag">Drag / Tail</button></th>
+          <th class="num cg-perf" data-k="dep"><button type="button" class="thbtn" data-k="dep">Deployed</button></th>
+          <th class="num cg-perf" data-k="eq"><button type="button" class="thbtn" data-k="eq">Equity</button></th>
+          <th class="num cg-gate" data-k="d"><button type="button" class="thbtn" data-k="d">Δ לחלון מול הבסיס</button></th>
+          <th class="num cg-gate" data-k="droi"><button type="button" class="thbtn" data-k="droi">ROI מול הבסיס</button></th>
+          <th class="num cg-gate" data-k="tail"><button type="button" class="thbtn" data-k="tail">זנב מול הבסיס</button></th>
+          <th class="num cg-gate" data-k="nbr"><button type="button" class="thbtn" data-k="nbr">Nbr (G6)</button></th>
+          <th class="cg-verdict" data-k="b"><button type="button" class="thbtn" data-k="b">פסק דין</button></th>
+          <th class="why cg-verdict">סיבת המעבר</th>
         </tr></thead>
         <tbody></tbody>
       </table>
     </div>
-    <p class="small" style="margin-top:8px">ה־<bdi dir="ltr">pp</bdi> בעמודת הזנב הוא השינוי מול הבסיס של הבלוק. ירוק פירושו זנב קטן יותר. מיון לפי <bdi dir="ltr">Net 0%</bdi> לבדו מטעה: כדאי לקרוא גם <bdi dir="ltr">Deployed</bdi> ו־<bdi dir="ltr">ROI מול הבסיס</bdi>.</p>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <div class="gates-hdr"><h3>שערים לפי הגדרה</h3><span class="small" id="gatesCount"></span></div>
-    <p class="chart-cap">שורות הן השערים והמסננות של שלב 1, עמודות הן ההגדרות (מושפע מהסינון והמיון של הטבלה למעלה). ירוק = עומד בתנאי, אדום = לא עומד. שורת הפסק הקפואה בראש אומרת אם ההגדרה עברה את השלב. שלב 1 הוא מסננת, לא שער: שערי <bdi dir="ltr">G1–G4</bdi> נדחו, ולכן הם לא מופיעים כאן כערכים. <bdi dir="ltr">G6</bdi> הוא דיווח בלבד בשלב הזה.</p>
+    <div class="gates-hdr"><h3>תנאי מעבר</h3><span class="small" id="gatesCount"></span></div>
     <div class="gates-wrap" style="margin-top:10px">
       <table id="gatesTbl">
         <thead id="gatesHead"></thead>
@@ -540,7 +495,9 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
     </div>
   </div>
 
-<h2>ניתוח השלב מכיוונים שונים <span class="tag">05</span></h2>
+  <div class="verdict-strip" id="verdictStrip"></div>
+
+<h2>ניתוח השלב מכיוונים שונים <span class="tag">04</span></h2>
   <p class="note">גרף ערך החשבון ראשון, אחריו ארבעה מבטים על אותן שורות, בשתי עמודות: כל בלוק, הפיזור בתוך בלוק, תשואה מול סיכון, ומפת חום. אחר כך סייר הצירים מציג את אותו ציר בכל הבלוקים.</p>
 
   <div class="card" style="margin-top:14px">
@@ -616,8 +573,19 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
 
   <hr class="sectionsep">
 
-  <h2>קלטים ויומן ריצה <span class="tag">06</span></h2>
+  <h2>קלטים ויומן ריצה <span class="tag">05</span></h2>
   <p class="note">המספרים של שלב <bdi dir="ltr">1</bdi> נקראים מהלוג ומבניית הדשבורד. מספרי השלבים המאוחרים ברשימת המסלול הוקלדו ביד.</p>
+  <p class="note">שלב 1 מריץ ציר אחד בכל פעם מול בסיס ברירת מחדל, ואז שומר את השורות שעוברות את המסננת.</p>
+  <div class="card" style="margin-top:10px">
+    <ol class="steps">
+      <li>להריץ <bdi dir="ltr">43</bdi> בלוקים על מאגר Split A: <bdi dir="ltr">350</bdi> חלונות נקיים על <bdi dir="ltr">5</bdi> תאריכי UTC, <bdi dir="ltr">285–300</bdi> חלונות בכל בלוק, זרע <bdi dir="ltr">42</bdi>.</li>
+      <li>כל בלוק משווה את השורות שלו עם הבסיס של אותו בלוק. הדלתא היא השינוי ברווח לחלון מול הבסיס הזה.</li>
+      <li>מסננת <b>משמעותיות</b>: <bdi dir="ltr">Δ/w ≥ +$0.03</bdi>, בלי הגדלת זנב מעל <bdi dir="ltr">5pp</bdi>.</li>
+      <li>מסננת נוספת לבחינת <b>בקרת סיכון</b>: ירידה של <bdi dir="ltr">5pp</bdi> לפחות ב־Drag/Tail, בלי הפסד ב־Net0.</li>
+      <li>לפסול בלוק כשאין בו שורה שעוברת את המסננת. לקדם את השורדים לשלב 2: <bdi dir="ltr">21</bdi> ריצות Tier A ו־<bdi dir="ltr">28</bdi> ריצות Tier B.</li>
+      <li>לא לקרוא מעבר כאן כאישור. השערים רצים בשלב 2.</li>
+    </ol>
+  </div>
   <div class="tblwrap" style="max-height:none">
     <table id="recTbl">
       <thead><tr><th>פריט</th><th>ערך</th></tr></thead>
@@ -637,8 +605,11 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
     </table>
   </div>
 
-  <h2>מה כדאי לדעת <span class="tag">07</span></h2>
+  <h2>מה כדאי לדעת <span class="tag">06</span></h2>
   <p class="note">תוצאות שצריכות בדיקה נוספת לפני שמישהו סומך עליהן.</p>
+  <p class="note">עמודת <bdi dir="ltr">Win</bdi> לא מוצגת: שיעור הניצחון של שלב 1 חושב בשתי שיטות שונות לפני תיקון השיטה. עמודת <bdi dir="ltr">MaxDD</bdi> היא בדולרים, לא באחוזים.</p>
+  <p class="note">ה־<bdi dir="ltr">pp</bdi> בעמודת הזנב הוא השינוי מול הבסיס של הבלוק, וירוק פירושו זנב קטן יותר. מיון לפי <bdi dir="ltr">Net 0%</bdi> לבדו מטעה: כדאי לקרוא גם <bdi dir="ltr">Deployed</bdi> ו־<bdi dir="ltr">ROI מול הבסיס</bdi>.</p>
+  <p class="note">מסלול הסיכון וה־<bdi dir="ltr">G6</bdi> הם דיווח בלבד בשלב 1 ואינם מעבירים שורה. שערי <bdi dir="ltr">G1–G4</bdi> נדחו לשלב 2, ולכן אינם מופיעים בטבלת התנאים כערכים.</p>
   <div id="suspects"></div>
 
   <footer>מקור: <span class="mono">stage1-directional-ledger.jsonl</span> + <span class="mono">stage1-directional-ledger.md</span> + <span class="mono">drawdown.json</span>. רוב המספרים מחושבים מהלוג. ערכי השלב (<bdi dir="ltr">350</bdi> חלונות, <bdi dir="ltr">49</bdi> שורות, <bdi dir="ltr">21</bdi>/<bdi dir="ltr">28</bdi> Tier) נרשמו ב־<code>build_data.py</code>, ו־<bdi dir="ltr">377</bdi> הגדרות ייחודיות נרשם בלדג'ר. לבנות מחדש עם <code>py -3 tournament/stage-1/dashboard/build_data.py</code>.</footer>
@@ -1189,22 +1160,23 @@ function drawHeat(){
 }
 
 /* ---------- table ---------- */
-let sortK='d', sortDir=-1, filtered=[];
+let sortK='d', sortDir=-1, filtered=[], resF='passed';
+function defaultsRowHTML(){
+  return `<tr class="defaults-row"><td><span class="def-badge">DEFAULTS</span></td><td class="num" style="text-align:start">בסיס</td><td><span class="val-default">ללא וריאנט — נמדד מול בסיס הבלוק</span></td>` +
+    '<td class="num c-na">—</td>'.repeat(8) +
+    '<td class="num c-na">—</td>'.repeat(4) +
+    '<td><span class="pill n">בסיס</span></td><td class="why">שורת ייחוס קפואה — בסיס הבלוק; כל הגדרה נמדדת מול הבסיס של הבלוק שלה</td></tr>';
+}
 function drawTable(){
-  const q=document.getElementById('q').value.trim().toLowerCase();
   const fs=document.getElementById('fSweep').value;
   const fw=document.getElementById('fWin').value;
-  const fb=document.getElementById('fBucket').value;
   const ft=document.getElementById('fTail').value;
   filtered=CFG.filter(c=>{
     if(fs && String(c.si)!==fs) return false;
     if(fw && String(SW[c.si].W)!==fw) return false;
-    if(fb && c.b!==fb) return false;
+    if(resF==='passed' && !(c.d>=BAR && c.tail<=SW[c.si].base.tail+5)) return false;
+    if(resF==='risk' && c.b!=='risk') return false;
     if(ft && c.tail>+ft) return false;
-    if(q){
-      const hay=(shortSweep(c.si)+' '+IDS[c.si]+' '+c.id+' '+(c.rawId||'')+' '+Object.entries(c.p).map(([k,v])=>k+' '+v).join(' ')).toLowerCase();
-      if(!hay.includes(q)) return false;
-    }
     return true;
   });
   const dir=sortDir;
@@ -1235,31 +1207,32 @@ function drawTable(){
     if(c.d < 0) return `מתחת לבסיס: Δ ${money(c.d)} · ${baseTxt}`;
     return `מתחת לרף: Δ ${money(c.d)} נדרש $${BAR.toFixed(2)}/w · ${baseTxt}`;
   };
-  document.querySelector('#tbl tbody').innerHTML=filtered.map(c=>`
+  document.querySelector('#tbl tbody').innerHTML=defaultsRowHTML()+(filtered.length?filtered.map(c=>`
     <tr data-si="${c.si}" data-id="${c.id}">
-      <td class="mono">${shortSweep(c.si)}</td>
-      <td class="mono"><button type="button" class="rowbtn" data-si="${c.si}" data-id="${c.id}">${c.id}</button></td>
-      <td>${chipsOf(c.p)}</td>
-      <td class="mono" style="color:${c.net0>=0?'var(--green)':'var(--red)'}">${usd(c.net0)}</td>
-      <td class="mono">${money(c.w)}</td>
-      <td class="mono">${pct(c.roi,2)}</td>
-      <td class="mono">${usd(c.dd)}</td>
-      <td class="mono">${romadCell(c)}</td>
-      <td class="mono">${dragTxt(c)}</td>
-      <td class="mono">${usd(c.dep,0)}</td>
-      <td class="mono">${usd(c.eq,0)}</td>
-      <td class="mono" style="color:${c.d>=BAR?'var(--green)':c.d<0?'var(--red)':'var(--muted)'}">${money(c.d)}</td>
-      <td class="mono" style="color:${c.droi>=0?'var(--green)':'var(--red)'}">${ppGap(c.droi)}</td>
-      <td class="mono">${bdi(c.tail+'%')} <span style="color:${c.tailDrop>0.05?'var(--green)':c.tailDrop<-0.05?'var(--red)':'var(--muted)'}">${bdi(c.tailDrop===0?'0pp':`${c.tailDrop>0?'−':'+'}${Math.abs(c.tailDrop).toFixed(1)}pp`)}</span></td>
-      <td class="mono">${c.nbr==null?'—':bdi(c.nbr+'%')}</td>
-      <td>${BADGE[c.b]}${(c.d>=BAR && c.tail<=SW[c.si].base.tail+5) ? ' <span class="pill pass">עבר סינון</span>' : ''}</td>
-      <td class="why">${whyOf(c)}</td>
-    </tr>`).join('');
+      <td class="mono cg-id">${shortSweep(c.si)}</td>
+      <td class="mono cg-id"><button type="button" class="rowbtn" data-si="${c.si}" data-id="${c.id}">${c.id}</button></td>
+      <td class="cg-id">${chipsOf(c.p)}</td>
+      <td class="mono num cg-perf" style="color:${c.net0>=0?'var(--green)':'var(--red)'}">${usd(c.net0)}</td>
+      <td class="mono num cg-perf">${money(c.w)}</td>
+      <td class="mono num cg-perf">${pct(c.roi,2)}</td>
+      <td class="mono num cg-perf">${usd(c.dd)}</td>
+      <td class="mono num cg-perf">${romadCell(c)}</td>
+      <td class="mono num cg-perf">${dragTxt(c)}</td>
+      <td class="mono num cg-perf">${usd(c.dep,0)}</td>
+      <td class="mono num cg-perf">${usd(c.eq,0)}</td>
+      <td class="mono num cg-gate" style="color:${c.d>=BAR?'var(--green)':c.d<0?'var(--red)':'var(--muted)'}">${money(c.d)}</td>
+      <td class="mono num cg-gate" style="color:${c.droi>=0?'var(--green)':'var(--red)'}">${ppGap(c.droi)}</td>
+      <td class="mono num cg-gate">${bdi(c.tail+'%')} <span style="color:${c.tailDrop>0.05?'var(--green)':c.tailDrop<-0.05?'var(--red)':'var(--muted)'}">${bdi(c.tailDrop===0?'0pp':`${c.tailDrop>0?'−':'+'}${Math.abs(c.tailDrop).toFixed(1)}pp`)}</span></td>
+      <td class="mono num cg-gate">${c.nbr==null?'—':bdi(c.nbr+'%')}</td>
+      <td class="cg-verdict">${BADGE[c.b]}${(c.d>=BAR && c.tail<=SW[c.si].base.tail+5) ? ' <span class="pill pass">עבר סינון</span>' : ''}</td>
+      <td class="why cg-verdict">${whyOf(c)}</td>
+    </tr>`).join(''):'<tr><td colspan="17" class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>');
   document.getElementById('rowcount').textContent=`${filtered.length} מתוך ${CFG.length} שורות`;
   if(window.__renderGates) window.__renderGates(filtered);
   hideRomadCols();
   document.querySelectorAll('#tbl tbody .rowbtn').forEach(btn=>btn.onclick=()=>openCfg(+btn.dataset.si,btn.dataset.id,btn));
   document.querySelectorAll('#tbl tbody tr').forEach(tr=>tr.onclick=e=>{
+    if(tr.classList.contains('defaults-row')) return;
     if(e.target.closest('button')) return;
     openCfg(+tr.dataset.si,tr.dataset.id,tr.querySelector('.rowbtn'));
   });
@@ -1267,7 +1240,7 @@ function drawTable(){
 function initTable(){
   const sel=document.getElementById('fSweep'), fw=document.getElementById('fWin');
   sel.innerHTML='<option value="">כל הבלוקים</option>'+IDS.map((id,i)=>`<option value="${i}">${shortSweep(i)}</option>`).join('');
-  ['q','fSweep','fBucket','fTail'].forEach(id=>document.getElementById(id).addEventListener('input',drawTable));
+  ['fSweep','fTail'].forEach(id=>document.getElementById(id).addEventListener('input',drawTable));
   fw.addEventListener('input', ()=>{
     if(!fw.value && sortK==='romad'){ sortK='d'; sortDir=-1; }
     drawTable();
@@ -1277,6 +1250,13 @@ function initTable(){
     if(k==='romad' && !fw.value) fw.value='300';
     if(sortK===k) sortDir=-sortDir; else {sortK=k; sortDir=['d','w','net0','roi','dep','eq','droi','dd','romad'].includes(k)?-1:1;}
     drawTable();
+  });
+  document.getElementById('resFilters').innerHTML=[['passed','עברו את השלב'],['','הכול'],['risk','בקרת סיכון']]
+    .map(([v,t],i)=>`<button type="button" class="f-btn${i===0?' active':''}" data-v="${v}">${t}</button>`).join('');
+  document.getElementById('resFilters').addEventListener('click',e=>{
+    const btn=e.target.closest('.f-btn'); if(!btn) return;
+    document.querySelectorAll('#resFilters .f-btn').forEach(x=>x.classList.remove('active'));
+    btn.classList.add('active'); resF=btn.getAttribute('data-v'); drawTable();
   });
   drawTable();
 }
@@ -1505,13 +1485,13 @@ const CAND_STICKY = ["בלוק", "הגדרה"];
     if(naEl.checked) cols = cols.filter(defined);
     const head = `<thead><tr>${CAND_STICKY.map((h, i) =>
       `<th class="col-stick-${i + 1}">${esc2(h)}</th>`).join("")}${cols.map(k =>
-      `<th data-k="${esc2(k)}" class="${CAND_RUN.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc2(k)}</th>`).join("")}</tr></thead>`;
+      `<th data-k="${esc2(k)}" class="${CAND_RUN.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc2(k)}</th>`).join("")}<th class="he-col">סטטוס</th></tr></thead>`;
     const defRow = `<tr class="defaults-row">${CAND_STICKY.map((_, i) =>
       `<td class="col-stick-${i + 1}">${i === 0 ? "DEFAULTS" : i === 1 ? "DEFAULTS.json" : "—"}</td>`).join("")}${cols.map(k =>
-      cellHTML(k, {})).join("")}</tr>`;
+      cellHTML(k, {})).join("")}<td>—</td></tr>`;
     const body = shown.map(r => `<tr>${r.g.map((v, i) =>
       `<td class="col-stick-${i + 1}">${esc2(v)}</td>`).join("")}${cols.map(k =>
-      cellHTML(k, r.p)).join("")}</tr>`).join("");
+      cellHTML(k, r.p)).join("")}<td><span class="pill pass">נמדד</span></td></tr>`).join("");
     tbl.innerHTML = head + `<tbody>${defRow}${body}</tbody>`;
     cntEl.textContent = `${shown.length} מתוך ${rows.length} שורות · ${cols.length} עמודות פרמטר`;
   }
@@ -1521,7 +1501,7 @@ const CAND_STICKY = ["בלוק", "הגדרה"];
 
 
 
-/* ---------- gates matrix (section 04, table 2) ---------- */
+/* ---------- gates matrix (section 03, table 2) ---------- */
 (function gatesMatrix(){
   const headEl = document.getElementById('gatesHead');
   const bodyEl = document.getElementById('gatesBody');
@@ -1536,52 +1516,37 @@ const CAND_STICKY = ["בלוק", "הגדרה"];
     return `<td class="${cls}">${vhtml}<span class="g-note">${txt}</span></td>`;
   };
   const rowsDef = [
-    {name:'Δ לחלון מול הבסיס', sub:'מסלול רווח · ≥ +$' + BAR.toFixed(2) + '/w',
+    {name:'DELTA_NET_0_USD_W', sub:'Δ לחלון ≥ +$' + BAR.toFixed(2) + '/w מול בסיס הבלוק',
      val:c => money(c.d), st:c => c.d >= BAR},
-    {name:'זנב מול הבסיס', sub:'לא יותר מ־5pp מעל הבסיס של הבלוק',
+    {name:'TAIL_DELTA_PP', sub:'לא יותר מ־5pp מעל בסיס הבלוק',
      val:c => SW[c.si].base.tail + '% → ' + c.tail + '%', st:c => c.tail <= SW[c.si].base.tail + 5},
-    {name:'מסלול סיכון / זנב', sub:'ירידת Drag או Tail של 5pp לפחות, Δ ≥ −$0.001/w · דיווח בלבד, אינו מעביר', report:true,
-     val:c => {
-       const s = SW[c.si]; const ddv = s.base.drag - c.drag, tdv = s.base.tail - c.tail;
-       const parts = [];
-       if(ddv >= 5) parts.push('Drag −' + Math.abs(ddv).toFixed(1) + 'pp');
-       if(tdv >= 5) parts.push('Tail −' + Math.abs(tdv).toFixed(1) + 'pp');
-       return parts.length ? parts.join(' · ') : 'אין ירידה של 5pp';
-     },
-     st:c => { const s = SW[c.si]; return ((s.base.drag - c.drag) >= 5 || (s.base.tail - c.tail) >= 5) && c.d >= -0.001; }},
-    {name:'Nbr (G6) — דיווח בלבד', sub:'שכנים רווחיים · אינו חוסם בשלב 1', report:true,
-     val:c => c.nbr == null ? '—' : c.nbr + '%',
-     st:c => c.nbr == null ? null : c.nbr >= 60},
   ];
   function renderGates(cols){
     cols = cols || CFG;
     if(countEl) countEl.textContent = cols.length + ' מתוך ' + CFG.length + ' עמודות';
     if(!cols.length){
-      headEl.innerHTML = '<tr><th>שער \\ הגדרה</th></tr>';
+      headEl.innerHTML = '<tr><th>תנאי מעבר</th></tr>';
       bodyEl.innerHTML = '<tr><td class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>';
       return;
     }
-    headEl.innerHTML = '<tr><th>שער \\ הגדרה</th>' + cols.map(c =>
+    headEl.innerHTML = '<tr><th>תנאי מעבר</th>' + cols.map(c =>
       `<th><span class="mono">${c.id}</span></th>`).join('') + '</tr>';
     bodyEl.innerHTML =
-      '<tr class="gates-verdict-row"><td class="gate-name">פסק דין — עבר את השלב?<span class="g-sub">מסננת שלב 1 · G1–G4 נדחו</span></td>' +
+      '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">כל 2 התנאים יחד (AND)</span></td>' +
       cols.map(c => {
         const ok = passed(c);
         return `<td class="${ok ? 'g-pass' : 'g-fail'}">${ok ? 'עבר' : 'לא עבר'}<span class="g-note">${BADGE[c.b].replace(/<[^>]+>/g, '')}</span></td>`;
       }).join('') + '</tr>' +
       rowsDef.map(g => '<tr><td class="gate-name">' + g.name + '<span class="g-sub">' + g.sub + '</span></td>' +
-        cols.map(c => {
-          if(g.report) return `<td class="gate-report">${g.val(c)}<span class="g-note">${g.st(c) === true ? 'עומד · דיווח' : g.st(c) === false ? 'מתחת · דיווח' : '—'}</span></td>`;
-          return cell(g.st(c), g.val(c));
-        }).join('') + '</tr>').join('');
+        cols.map(c => cell(g.st(c), g.val(c))).join('') + '</tr>').join('');
   }
   window.__renderGates = renderGates;
-  renderGates(filtered.length || document.getElementById('q').value || document.getElementById('fSweep').value || document.getElementById('fWin').value || document.getElementById('fBucket').value || document.getElementById('fTail').value ? filtered : CFG);
+  renderGates(filtered);
   const pc = document.getElementById('promCount'); if(pc) pc.textContent = String(PROM_ROWS.length);
   const pt = document.getElementById('promTotal'); if(pt) pt.textContent = String(CFG.length);
 })();
 
-/* ---- §05 account-value chart: opening -> closing per window ---- */
+/* ---- §04 account-value chart: opening -> closing per window ---- */
 (function eqChart(){
   const box = document.getElementById("eqChart1"); if(!box) return;
   const BKHE = {material:"מעל הרף", risk:"בקרת סיכון", below:"מתחת לבסיס", noise:"רעש"};
