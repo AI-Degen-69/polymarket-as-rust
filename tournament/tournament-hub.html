@@ -8,6 +8,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script>document.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){renderMathInElement(document.body,{delimiters:[{left:"\\(",right:"\\)",display:false},{left:"\\[",right:"\\]",display:true}],throwOnError:false});}});</script>
 <style>
 :root{
   --bg:#111318; --surface:#191c22; --surface2:#1e222a; --ink:#e7e5df; --muted:#98a1ac;
@@ -296,12 +300,12 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
               <div class="crit-list">
                 <div class="crit-row">
                   <div class="crit-var">DELTA_NET_0_USD_W</div>
-                  <div class="crit-val"><span class="math"><span class="v">Avg PnL/w</span><span class="op">&minus;</span><span class="v">Base Avg PnL/w</span><span class="op">&ge;</span><span class="num">+$0.03/w</span></span></div>
+                  <div class="crit-val">\(\text{Avg PnL/w}-\text{Base Avg PnL/w} \ge +\$0.03/\text{w}\)</div>
                   <div class="crit-note">הרווח הממוצע לחלון ב-<code>0%</code> החזר גבוה ב-<code>$0.03/w</code> לפחות מהרווח הממוצע של בסיס הבלוק.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">TAIL_DELTA_PP</div>
-                  <div class="crit-val"><span class="math"><span class="v">Tail%</span><span class="op">&minus;</span><span class="v">Base Tail%</span><span class="op">&le;</span><span class="num">+5pp</span></span></div>
+                  <div class="crit-val">\(\text{Tail\%}-\text{Base Tail\%} \le +5\text{pp}\)</div>
                   <div class="crit-note">אחוז הזנב של ההגדרה אינו גבוה ביותר מ-5 נקודות אחוז מאחוז הזנב של בסיס הבלוק.</div>
                 </div>
               </div>
@@ -323,32 +327,32 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
               <div class="crit-list">
                 <div class="crit-row">
                   <div class="crit-var">MIN_WIN_N</div>
-                  <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">&ge;</span><span class="num">400</span></span></div>
+                  <div class="crit-val">\(\text{Complete Windows} \ge 400\)</div>
                   <div class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">IS_NET_0_USD</div>
-                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in 70% of windows ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in }70\%\text{ of windows}\right] > \$0\)</div>
                   <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">OOS_NET_0_USD</div>
-                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in remaining 30% ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in remaining }30\%\right] > \$0\)</div>
                   <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">CHRON_RET_PCT</div>
-                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Avg PnL/w (last 30%)</span><span class="bot">Avg PnL/w (first 70%)</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">50%</span><span class="given">Avg PnL/w (first 70%) &gt; $0</span></span></div>
+                  <div class="crit-val">\(\frac{\text{Avg PnL/w (last 30\%)}}{\text{Avg PnL/w (first 70\%)}}\times100\% \ge 50\% \mid \text{Avg PnL/w (first 70\%)} > \$0\)</div>
                   <div class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">MAX_DD_PCT</div>
-                  <div class="crit-val"><span class="math"><span class="fn">max</span><span class="sub">(time)</span><span class="frac"><span class="top">Peak Equity &minus; Current Equity</span><span class="bot">Peak Equity</span></span><span>&times; 100%</span><span class="op">&le;</span><span class="num">25%</span><span class="given"><span class="v">IS_NET_0_USD</span> &gt; $0</span></span></div>
+                  <div class="crit-val">\(\max_{\text{time}}\frac{\text{Peak Equity}-\text{Current Equity}}{\text{Peak Equity}}\times100\% \le 25\% \mid \text{IS\_NET\_0\_USD} > \$0\)</div>
                   <div class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר (מהון פתיחה של בנקרול או <code>$250</code>) היא 25% לכל היותר (בהינתן מעבר <code>IS_NET_0_USD</code>).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">NBR_PCT</div>
-                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Passing adjacent configs (1 step, 1 param)</span><span class="bot">Total adjacent configs in block</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">60%</span><span class="given">Adjacent configs &ge; 1</span></span></div>
+                  <div class="crit-val">\(\frac{\text{Passing adjacent configs (1 step, 1 param)}}{\text{Total adjacent configs in block}}\times100\% \ge 60\% \mid \text{Adjacent configs} \ge 1\)</div>
                   <div class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק (צעד אחד בפרמטר אחד) עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code> (בהינתן שכן אחד לפחות בבלוק).</div>
                 </div>
               </div>
@@ -370,37 +374,37 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
               <div class="crit-list">
                 <div class="crit-row">
                   <div class="crit-var">MIN_WIN_N</div>
-                  <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">&ge;</span><span class="num">400</span></span></div>
+                  <div class="crit-val">\(\text{Complete Windows} \ge 400\)</div>
                   <div class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">IS_NET_0_USD</div>
-                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in 70% of windows ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in }70\%\text{ of windows}\right] > \$0\)</div>
                   <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">OOS_NET_0_USD</div>
-                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in remaining 30% ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in remaining }30\%\right] > \$0\)</div>
                   <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">CHRON_RET_PCT</div>
-                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Avg PnL/w (last 30%)</span><span class="bot">Avg PnL/w (first 70%)</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">50%</span><span class="given">Avg PnL/w (first 70%) &gt; $0</span></span></div>
+                  <div class="crit-val">\(\frac{\text{Avg PnL/w (last 30\%)}}{\text{Avg PnL/w (first 70\%)}}\times100\% \ge 50\% \mid \text{Avg PnL/w (first 70\%)} > \$0\)</div>
                   <div class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">MAX_DD_PCT</div>
-                  <div class="crit-val"><span class="math"><span class="fn">max</span><span class="sub">(time)</span><span class="frac"><span class="top">Peak Equity &minus; Current Equity</span><span class="bot">Peak Equity</span></span><span>&times; 100%</span><span class="op">&le;</span><span class="num">25%</span><span class="given"><span class="v">IS_NET_0_USD</span> &gt; $0</span></span></div>
+                  <div class="crit-val">\(\max_{\text{time}}\frac{\text{Peak Equity}-\text{Current Equity}}{\text{Peak Equity}}\times100\% \le 25\% \mid \text{IS\_NET\_0\_USD} > \$0\)</div>
                   <div class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר (מהון פתיחה של בנקרול או <code>$250</code>) היא 25% לכל היותר (בהינתן מעבר <code>IS_NET_0_USD</code>).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">NBR_PCT</div>
-                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Passing adjacent configs (1 step, 1 param)</span><span class="bot">Total adjacent configs in block</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">60%</span><span class="given">Adjacent configs &ge; 1</span></span></div>
+                  <div class="crit-val">\(\frac{\text{Passing adjacent configs (1 step, 1 param)}}{\text{Total adjacent configs in block}}\times100\% \ge 60\% \mid \text{Adjacent configs} \ge 1\)</div>
                   <div class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק (צעד אחד בפרמטר אחד) עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code> (בהינתן שכן אחד לפחות בבלוק).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">LOG_SYNC_N</div>
-                  <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">=</span><span class="num">903</span><span class="logic">&and;</span><span>| Sum of window logs &minus; NET_0_USD |</span><span class="op">&le;</span><span class="num">$0.005</span></span></div>
+                  <div class="crit-val">\(\text{Complete Windows} = 903\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\)</div>
                   <div class="crit-note">כל 903 החלונות הושלמו, וההפרש בין סכום רווחי החלונות בלוגים לבין <code>NET_0_USD</code> בסיכום הוא <code>$0.005</code> לכל היותר.</div>
                 </div>
               </div>
@@ -422,47 +426,47 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
               <div class="crit-list">
                 <div class="crit-row">
                   <div class="crit-var">MIN_WIN_N</div>
-                  <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">&ge;</span><span class="num">400</span></span></div>
+                  <div class="crit-val">\(\text{Complete Windows} \ge 400\)</div>
                   <div class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">IS_NET_0_USD</div>
-                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in 70% of windows ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in }70\%\text{ of windows}\right] > \$0\)</div>
                   <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">OOS_NET_0_USD</div>
-                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in remaining 30% ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in remaining }30\%\right] > \$0\)</div>
                   <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">CHRON_RET_PCT</div>
-                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Avg PnL/w (last 30%)</span><span class="bot">Avg PnL/w (first 70%)</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">50%</span><span class="given">Avg PnL/w (first 70%) &gt; $0</span></span></div>
+                  <div class="crit-val">\(\frac{\text{Avg PnL/w (last 30\%)}}{\text{Avg PnL/w (first 70\%)}}\times100\% \ge 50\% \mid \text{Avg PnL/w (first 70\%)} > \$0\)</div>
                   <div class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">MAX_DD_PCT</div>
-                  <div class="crit-val"><span class="math"><span class="fn">max</span><span class="sub">(time)</span><span class="frac"><span class="top">Peak Equity &minus; Current Equity</span><span class="bot">Peak Equity</span></span><span>&times; 100%</span><span class="op">&le;</span><span class="num">25%</span><span class="given"><span class="v">IS_NET_0_USD</span> &gt; $0</span></span></div>
+                  <div class="crit-val">\(\max_{\text{time}}\frac{\text{Peak Equity}-\text{Current Equity}}{\text{Peak Equity}}\times100\% \le 25\% \mid \text{IS\_NET\_0\_USD} > \$0\)</div>
                   <div class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר (מהון פתיחה של בנקרול או <code>$250</code>) היא 25% לכל היותר (בהינתן מעבר <code>IS_NET_0_USD</code>).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">NBR_PCT</div>
-                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Passing adjacent configs (1 step, 1 param)</span><span class="bot">Total adjacent configs in block</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">60%</span><span class="given">Adjacent configs &ge; 1</span></span></div>
+                  <div class="crit-val">\(\frac{\text{Passing adjacent configs (1 step, 1 param)}}{\text{Total adjacent configs in block}}\times100\% \ge 60\% \mid \text{Adjacent configs} \ge 1\)</div>
                   <div class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק (צעד אחד בפרמטר אחד) עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code> (בהינתן שכן אחד לפחות בבלוק).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">NET_0_USD</div>
-                  <div class="crit-val"><span class="math"><span class="v">Sum of PnL (all 903 windows)</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-val">\(\text{Sum of PnL (all 903 windows)} > \$0\)</div>
                   <div class="crit-note">סך הרווח הנקי ב-<code>0%</code> החזר על פני כל 903 החלונות גדול מ-<code>$0</code>.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">PARENT_RET_PCT</div>
-                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Variant NET_0_USD</span><span class="bot">Parent NET_0_USD (Stage 3)</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">50%</span><span class="given"><span class="v">Parent NET_0_USD</span> &gt; $0</span></span></div>
+                  <div class="crit-val">\(\frac{\text{Variant NET\_0\_USD}}{\text{Parent NET\_0\_USD (Stage 3)}}\times100\% \ge 50\% \mid \text{Parent NET\_0\_USD} > \$0\)</div>
                   <div class="crit-note">הרווח הנקי של הגרסה ב-<code>0%</code> החזר הוא 50% לפחות מרווח ההורה שלה משלב 3 (בהינתן רווח הורה חיובי).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">LOG_SYNC_N</div>
-                  <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">=</span><span class="num">903</span><span class="logic">&and;</span><span>| Sum of window logs &minus; NET_0_USD |</span><span class="op">&le;</span><span class="num">$0.005</span></span></div>
+                  <div class="crit-val">\(\text{Complete Windows} = 903\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\)</div>
                   <div class="crit-note">כל 903 החלונות הושלמו, וההפרש בין סכום רווחי החלונות בלוגים לבין <code>NET_0_USD</code> בסיכום הוא <code>$0.005</code> לכל היותר.</div>
                 </div>
               </div>
@@ -484,42 +488,42 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
               <div class="crit-list">
                 <div class="crit-row">
                   <div class="crit-var">MIN_WIN_N</div>
-                  <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">&ge;</span><span class="num">400</span></span></div>
+                  <div class="crit-val">\(\text{Complete Windows} \ge 400\)</div>
                   <div class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">IS_NET_0_USD</div>
-                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in 70% of windows ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in }70\%\text{ of windows}\right] > \$0\)</div>
                   <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">OOS_NET_0_USD</div>
-                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in remaining 30% ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in remaining }30\%\right] > \$0\)</div>
                   <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">CHRON_RET_PCT</div>
-                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Avg PnL/w (last 30%)</span><span class="bot">Avg PnL/w (first 70%)</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">50%</span><span class="given">Avg PnL/w (first 70%) &gt; $0</span></span></div>
+                  <div class="crit-val">\(\frac{\text{Avg PnL/w (last 30\%)}}{\text{Avg PnL/w (first 70\%)}}\times100\% \ge 50\% \mid \text{Avg PnL/w (first 70\%)} > \$0\)</div>
                   <div class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">MAX_DD_PCT</div>
-                  <div class="crit-val"><span class="math"><span class="fn">max</span><span class="sub">(time)</span><span class="frac"><span class="top">Peak Equity &minus; Current Equity</span><span class="bot">Peak Equity</span></span><span>&times; 100%</span><span class="op">&le;</span><span class="num">25%</span><span class="given"><span class="v">IS_NET_0_USD</span> &gt; $0</span></span></div>
+                  <div class="crit-val">\(\max_{\text{time}}\frac{\text{Peak Equity}-\text{Current Equity}}{\text{Peak Equity}}\times100\% \le 25\% \mid \text{IS\_NET\_0\_USD} > \$0\)</div>
                   <div class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר (מהון פתיחה של בנקרול או <code>$250</code>) היא 25% לכל היותר (בהינתן מעבר <code>IS_NET_0_USD</code>).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">NBR_PCT</div>
-                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Passing adjacent configs (1 step, 1 param)</span><span class="bot">Total adjacent configs in block</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">60%</span><span class="given">Adjacent configs &ge; 1</span></span></div>
+                  <div class="crit-val">\(\frac{\text{Passing adjacent configs (1 step, 1 param)}}{\text{Total adjacent configs in block}}\times100\% \ge 60\% \mid \text{Adjacent configs} \ge 1\)</div>
                   <div class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק (צעד אחד בפרמטר אחד) עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code> (בהינתן שכן אחד לפחות בבלוק).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">LOG_SYNC_N</div>
-                  <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">=</span><span class="num">903</span><span class="logic">&and;</span><span>| Sum of window logs &minus; NET_0_USD |</span><span class="op">&le;</span><span class="num">$0.005</span><span class="at">@ 40ms, 100ms</span></span></div>
+                  <div class="crit-val">\(\text{Complete Windows} = 903\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\ \text{@ 40ms, 100ms}\)</div>
                   <div class="crit-note">כל 903 החלונות הושלמו, וסכום רווחי החלונות בלוגים תואם ל-<code>NET_0_USD</code> בסיכום עד <code>$0.005</code>, בכל דיליי בנפרד (<code>40ms</code> ו-<code>100ms</code>).</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">DAY_CI95_LO_USD_W</div>
-                  <div class="crit-val"><span class="math"><span class="fn">Lower 95% CI</span><span class="sub">(10,000 UTC-day resamples)</span><span class="op">&gt;</span><span class="num">$0/w</span><span class="at">@ 40ms, 100ms</span></span></div>
+                  <div class="crit-val">\(\text{Lower }95\%\text{ CI (10,000 UTC-day resamples)} > \$0/\text{w}\ \text{@ 40ms, 100ms}\)</div>
                   <div class="crit-note">הגבול התחתון של רווח הסמך 95% היומי (10,000 דגימות מקובצות לפי ימי <code>UTC</code>) גדול מ-<code>$0/w</code>, גם ב-<code>40ms</code> וגם ב-<code>100ms</code>.</div>
                 </div>
               </div>
