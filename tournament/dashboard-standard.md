@@ -215,10 +215,11 @@ else `M.windows`. `LOG_SYNC_N` comes from `eq` length plus
 - Sticky header and sticky first two identity columns come from
   `dashboard.css` (`.res-wrap`). The table must sit inside `.res-wrap`; do
   not add page-local CSS for this.
-- Put block/track/group selectors and the row-count text first inside one
-  `.result-controls` panel. Put the status-filter pills below them in the
-  same panel. Keep all pills on one horizontal row; narrow screens may scroll
-  that row horizontally.
+- Put the status-filter pills first and the block/track/group selectors plus
+  row-count text right next to them on **one single horizontal row** inside one
+  `.result-controls` panel (pills at `inline-start`, subtle vertical divider,
+  dropdowns, and row-count pushed to `inline-end`). Narrow screens may wrap
+  the toolbar below the pills cleanly.
 - Every status-filter pill shows its count in parentheses. Compute counts
   from the full stage row set, independent of the selected block, track, arm,
   or group. Stage 1 shows passed, all, and risk counts. Stages 2–4 show
@@ -272,10 +273,12 @@ are stage-specific meta: keep the names the stage template reads.
 
 - The committed built HTML is the durable record. Sync it from the template
   by expanding placeholders only: `__SHARED_CSS__` → the contents of
-  `tournament/dashboard.css`; `__TABLE_SORT__` → the contents of
+  `tournament/dashboard.css`; `__CHARTS_JS__` → the contents of
+  `tournament/dashboard-charts.js` (TradingView-style equity chart with nice
+  round axis intervals and dual crosshair); `__TABLE_SORT__` → the contents of
   `tournament/dashboard-table-sort.js`; `__DATA__` → the RHS object literal
   only, copied byte-for-byte from the current built HTML. Keep the template's
-  own prefix (`const D =` for Stage 1, `const DATA =` for Stages 2/3/4):
+  own prefix (`const D =` for Stage 1, `const DATA =` for Stages 2/3/4/5):
   never nest a second `const`, and never re-serialize the JSON.
 - Do not run a stage builder blindly (`build_data.py` for Stage 1,
   `build_dashboard.py` for Stages 2–4): it recomputes meta and rewrites

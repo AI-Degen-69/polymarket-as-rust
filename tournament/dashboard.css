@@ -287,11 +287,16 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
 .f-btn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:6px 13px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .f-btn:hover{border-color:var(--teal)}
 .f-btn.active{background:var(--teal-bg);color:var(--teal);border-color:var(--teal-border)}
-.result-controls{display:flex;flex-direction:column;gap:8px;margin:12px 0 8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--panel2) 55%,var(--panel))}
-.result-controls .toolbar,.result-controls .filters{margin:0;min-width:0}
-.result-controls .toolbar{gap:8px}
-.result-controls .filters{flex-wrap:nowrap;overflow-x:auto;padding:1px 0 4px;scrollbar-width:thin}
-.result-controls .f-btn{flex:none;white-space:nowrap}
+.result-controls{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0 8px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--panel2) 55%,var(--panel))}
+.result-controls .filters{order:1;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin:0;padding:0;min-width:0;overflow-x:auto;max-width:100%;scrollbar-width:thin}
+.result-controls .toolbar{order:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;min-width:0;flex:1 1 auto;padding-inline-start:12px;border-inline-start:1px solid var(--line)}
+.result-controls .toolbar .muted:last-child,.result-controls .toolbar #count,.result-controls .toolbar #rowcount{margin-inline-start:auto;font-size:12px;white-space:nowrap}
+.result-controls .f-btn{flex:none;white-space:nowrap;padding:5px 12px;font-size:12px}
+@media(max-width:980px){.result-controls .toolbar{padding-inline-start:0;border-inline-start:0;flex-basis:100%}.result-controls .toolbar .muted:last-child,.result-controls .toolbar #count,.result-controls .toolbar #rowcount{margin-inline-start:0}}
+/* TradingView-style equity chart container */
+.tv-chart-wrap{background:#0b0f17;border:1px solid #1e293b;border-radius:10px;padding:6px 4px 2px;overflow:hidden}
+.tv-chart-wrap svg{display:block;width:100%;height:auto}
+.tv-chart-wrap .eq-hit{cursor:crosshair}
 .f-count{font-family:var(--mono);font-size:11px;opacity:.78;unicode-bidi:isolate}
 .dashboard-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
 .sortable-head,.sortbtn,.thbtn{all:unset;box-sizing:border-box;display:inline-flex;min-inline-size:24px;min-block-size:24px;align-items:center;justify-content:center;gap:5px;font:inherit;color:inherit;cursor:pointer;unicode-bidi:isolate}
