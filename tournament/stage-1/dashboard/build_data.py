@@ -343,7 +343,11 @@ if os.path.exists(tpl_path):
 if tpl:
     with open(CSS_PATH, encoding="utf-8") as f:
         shared_css = f.read()
-    page = tpl.replace("__SHARED_CSS__", shared_css).replace("__DATA__", js.replace("<", "\\u003c"))
+    with open(os.path.join(BASE, "..", "..", "dashboard-table-sort.js"), encoding="utf-8") as f:
+        table_sorter = f.read()
+    page = (tpl.replace("__SHARED_CSS__", shared_css)
+            .replace("__TABLE_SORT__", table_sorter)
+            .replace("__DATA__", js.replace("<", "\\u003c")))
     with open(os.path.join(BASE, "stage-1-dashboard.html"), "w", encoding="utf-8") as f:
         f.write(page)
     print("stage-1-dashboard.html bytes", os.path.getsize(os.path.join(BASE, "stage-1-dashboard.html")))

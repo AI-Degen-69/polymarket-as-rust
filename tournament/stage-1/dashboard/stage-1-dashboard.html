@@ -133,8 +133,7 @@ ol.steps li b{color:var(--ink)}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:5px;vertical-align:middle}
 .dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-inline-end:6px;vertical-align:middle}
 .verdicts .bar{grid-template-columns:76px 1fr 92px}
-.sortbtn{all:unset;cursor:pointer;display:block}
-.sortbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.sortbtn{display:inline-flex}
 #cfg .src{white-space:nowrap}
 .grp-h{font-size:10px;color:var(--teal);font-weight:700;text-align:center;padding:6px 4px 2px;border-bottom:1px solid var(--line)}
 .grp-h.rand{color:var(--blue)}
@@ -167,8 +166,8 @@ html.embedded .wrap{padding-top:8px}
 .tscroll{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .tscroll table{min-width:1060px}
 .controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
-.thbtn,.rowbtn{all:unset;font:inherit;color:inherit;cursor:pointer;unicode-bidi:isolate}
-.thbtn:focus-visible,.rowbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:4px}
+.rowbtn{all:unset;font:inherit;color:inherit;cursor:pointer;unicode-bidi:isolate}
+.rowbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:4px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel)}
 .seg button{font:inherit;font-size:12.5px;padding:6px 12px;border:0;background:transparent;color:var(--dim);cursor:pointer}
 .seg button.on{background:var(--teal);color:#08131a}
@@ -294,6 +293,20 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
 .f-btn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:6px 13px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .f-btn:hover{border-color:var(--teal)}
 .f-btn.active{background:var(--teal-bg);color:var(--teal);border-color:var(--teal-border)}
+.result-controls{display:flex;flex-direction:column;gap:8px;margin:12px 0 8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--panel2) 55%,var(--panel))}
+.result-controls .toolbar,.result-controls .filters{margin:0;min-width:0}
+.result-controls .toolbar{gap:8px}
+.result-controls .filters{flex-wrap:nowrap;overflow-x:auto;padding:1px 0 4px;scrollbar-width:thin}
+.result-controls .f-btn{flex:none;white-space:nowrap}
+.f-count{font-family:var(--mono);font-size:11px;opacity:.78;unicode-bidi:isolate}
+.dashboard-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
+.sortable-head,.sortbtn,.thbtn{all:unset;box-sizing:border-box;display:inline-flex;min-inline-size:24px;min-block-size:24px;align-items:center;justify-content:center;gap:5px;font:inherit;color:inherit;cursor:pointer;unicode-bidi:isolate}
+.sort-icon{display:inline-block;flex:none;font:600 12px/1 var(--ui);color:currentColor}
+.sort-icon::before{content:"↕";opacity:.72}
+th[aria-sort="ascending"] .sort-icon::before{content:"↑";opacity:1}
+th[aria-sort="descending"] .sort-icon::before{content:"↓";opacity:1}
+.sortable-head:focus-visible,.sortbtn:focus-visible,.thbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:4px}
+.res-wrap tbody tr.defaults-row,.matrix-wrap tbody tr.defaults-row{cursor:default}
 .poolbar{display:inline-block;width:72px;height:8px;background:color-mix(in srgb, var(--bg) 60%, var(--panel));border-radius:2px;overflow:hidden;margin-inline-start:8px;vertical-align:middle}
 .poolbar span{display:block;height:100%;background:linear-gradient(90deg,#2f8f88,var(--teal));border-radius:2px}
 /* results tables (all stages): frozen header, frozen identity columns */
@@ -419,7 +432,7 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
 
 <div class="wrap" id="main">
   <div class="banner">
-    <div><b>אלה תוצאות סינון, לא מסקנה סופית.</b> אין אימות על מדגם נשמר, אין מודל עלויות מלא ואין בדיקה קדימה. רף המעבר הוא <bdi dir="ltr">Δ ≥ +$0.03/w</bdi> והזנב בתוך <bdi dir="ltr">5pp</bdi> מהבסיס. ירידה של <bdi dir="ltr">5pp</bdi> ומעלה ב־<bdi dir="ltr">Drag/Tail</bdi> בלי הפסד מעבר ל־<bdi dir="ltr">$0.001/w</bdi> מסומנת כבקרת סיכון ואינה מעבירה שורה. <b>השערים <bdi dir="ltr">G1–G4</bdi> נדחו</b> בשלב הזה, ולכן הדף מקדם שורות ולא מאשר אותן.</div>
+    <div><b>אלה תוצאות סינון, לא מסקנה סופית.</b> אין אימות על מדגם נשמר, אין מודל עלויות מלא ואין בדיקה קדימה. רף המעבר הוא <bdi dir="ltr">Δ ≥ +$0.03/w</bdi> והזנב בתוך <bdi dir="ltr">5pp</bdi> מהבסיס. ירידה של <bdi dir="ltr">5pp</bdi> ומעלה ב־<bdi dir="ltr">Drag/Tail</bdi> בלי הפסד מעבר ל־<bdi dir="ltr">$0.001/w</bdi> מסומנת כבקרת סיכון ואינה מעבירה שורה. הדף מדרג שורות לפי שינוי הרווח הממוצע לחלון ואחוז הזנב מול בסיס הבלוק.</div>
   </div>
 
   <div class="kpis" id="kpis"></div>
@@ -444,13 +457,15 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
 <h2>תוצאות <span class="tag">03</span></h2>
   <div class="card" style="margin-top:14px">
     <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount">80</bdi> מתוך <bdi dir="ltr" id="promTotal">425</bdi></h3>
-    <div class="filters" id="resFilters"></div>
-    <div class="toolbar" style="margin-top:10px">
+    <div class="result-controls">
+    <div class="toolbar" role="group" aria-label="סינון לפי בלוק וחלונות">
       <select id="fSweep"></select>
       <select id="fWin"><option value="">כל החלונות</option><option value="300">300 חלונות</option><option value="295">295 חלונות</option><option value="285">285 חלונות</option></select>
       <label class="small">זנב מקסימלי <input type="number" id="fTail" placeholder="—" style="width:80px;min-width:80px" min="0" max="200"></label>
       <span class="small" id="rowcount"></span>
       <span class="small" id="winHint"></span>
+    </div>
+    <div class="filters" id="resFilters" role="group" aria-label="סינון לפי פסק דין"></div>
     </div>
     <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
       <span class="muted">קבוצות עמודות:</span>
@@ -464,7 +479,7 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
         <thead><tr>
           <th class="cg-id" data-k="sweep"><button type="button" class="thbtn" data-k="sweep">בלוק</button></th>
           <th class="cg-id" data-k="id"><button type="button" class="thbtn" data-k="id">הגדרה</button></th>
-          <th class="cg-id">פרמטרים שהשתנו</th>
+          <th class="cg-id" data-k="params"><button type="button" class="thbtn" data-k="params">פרמטרים שהשתנו</button></th>
           <th class="num cg-perf" data-k="net0"><button type="button" class="thbtn" data-k="net0">Net 0%</button></th>
           <th class="num cg-perf" data-k="w"><button type="button" class="thbtn" data-k="w">Net לחלון</button></th>
           <th class="num cg-perf" data-k="roi"><button type="button" class="thbtn" data-k="roi">ROI</button></th>
@@ -476,9 +491,9 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
           <th class="num cg-gate" data-k="d"><button type="button" class="thbtn" data-k="d">Δ לחלון מול הבסיס</button></th>
           <th class="num cg-gate" data-k="droi"><button type="button" class="thbtn" data-k="droi">ROI מול הבסיס</button></th>
           <th class="num cg-gate" data-k="tail"><button type="button" class="thbtn" data-k="tail">זנב מול הבסיס</button></th>
-          <th class="num cg-gate" data-k="nbr"><button type="button" class="thbtn" data-k="nbr">Nbr (G6)</button></th>
+          <th class="num cg-gate" data-k="nbr"><button type="button" class="thbtn" data-k="nbr">שכנים (Nbr)</button></th>
           <th class="cg-verdict" data-k="b"><button type="button" class="thbtn" data-k="b">פסק דין</button></th>
-          <th class="why cg-verdict">סיבת המעבר</th>
+          <th class="why cg-verdict" data-k="reason"><button type="button" class="thbtn" data-k="reason">סיבת המעבר</button></th>
         </tr></thead>
         <tbody></tbody>
       </table>
@@ -598,7 +613,7 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
         <tr><td>חלונות בכל בלוק</td><td><bdi dir="ltr">285 / 295 / 300</bdi></td></tr>
         <tr><td>זרע</td><td><bdi dir="ltr">42</bdi></td></tr>
         <tr><td>מצב תור</td><td>שמרן</td></tr>
-        <tr><td>שערים</td><td><bdi dir="ltr">G1–G4</bdi> נדחו</td></tr>
+        <tr><td>תנאי המעבר בשלב 2</td><td><bdi dir="ltr">MIN_SAMPLE_N</bdi>, <bdi dir="ltr">IS_NET_0_USD</bdi>, <bdi dir="ltr">OOS_NET_0_USD</bdi>, <bdi dir="ltr">CHRON_RET_PCT</bdi>, <bdi dir="ltr">MAX_DD_PCT</bdi>, <bdi dir="ltr">NBR_PCT</bdi></td></tr>
         <tr><td>בסיס DEFAULTS</td><td><bdi dir="ltr">+$62.21</bdi> · <bdi dir="ltr">+$0.2074</bdi> לחלון · ROI <bdi dir="ltr">+5.77%</bdi> · Drag/Tail <bdi dir="ltr">21% / 33%</bdi> על סט 7 של <bdi dir="ltr">300</bdi> חלונות</td></tr>
         <tr><td>קודמו</td><td><bdi dir="ltr">49</bdi> ריצות לשלב 2 (<bdi dir="ltr">21</bdi> Tier A, <bdi dir="ltr">28</bdi> Tier B)</td></tr>
       </tbody>
@@ -609,7 +624,7 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
   <p class="note">תוצאות שצריכות בדיקה נוספת לפני שמישהו סומך עליהן.</p>
   <p class="note">עמודת <bdi dir="ltr">Win</bdi> לא מוצגת: שיעור הניצחון של שלב 1 חושב בשתי שיטות שונות לפני תיקון השיטה. עמודת <bdi dir="ltr">MaxDD</bdi> היא בדולרים, לא באחוזים.</p>
   <p class="note">ה־<bdi dir="ltr">pp</bdi> בעמודת הזנב הוא השינוי מול הבסיס של הבלוק, וירוק פירושו זנב קטן יותר. מיון לפי <bdi dir="ltr">Net 0%</bdi> לבדו מטעה: כדאי לקרוא גם <bdi dir="ltr">Deployed</bdi> ו־<bdi dir="ltr">ROI מול הבסיס</bdi>.</p>
-  <p class="note">מסלול הסיכון וה־<bdi dir="ltr">G6</bdi> הם דיווח בלבד בשלב 1 ואינם מעבירים שורה. שערי <bdi dir="ltr">G1–G4</bdi> נדחו לשלב 2, ולכן אינם מופיעים בטבלת התנאים כערכים.</p>
+  <p class="note">מדד השכנים והסיכון ב־<bdi dir="ltr">Drag/Tail</bdi> הם דיווח בלבד בשלב 1 ואינם מעבירים שורה. תנאי המדגם, הרווח במדגם ובמחוץ למדגם, השימור הכרונולוגי, הירידה המקסימלית והשכנים נבדקים בשלב 2.</p>
   <div id="suspects"></div>
 
   <footer>מקור: <span class="mono">stage1-directional-ledger.jsonl</span> + <span class="mono">stage1-directional-ledger.md</span> + <span class="mono">drawdown.json</span>. רוב המספרים מחושבים מהלוג. ערכי השלב (<bdi dir="ltr">350</bdi> חלונות, <bdi dir="ltr">49</bdi> שורות, <bdi dir="ltr">21</bdi>/<bdi dir="ltr">28</bdi> Tier) נרשמו ב־<code>build_data.py</code>, ו־<bdi dir="ltr">377</bdi> הגדרות ייחודיות נרשם בלדג'ר. לבנות מחדש עם <code>py -3 tournament/stage-1/dashboard/build_data.py</code>.</footer>
@@ -949,7 +964,7 @@ function drawScatter(){
     el.addEventListener('mouseenter',e=>{
       const c=CFG.find(c=>c.si==el.dataset.si&&c.id===el.dataset.id);
       const isBest = best && c === best;
-      tip.innerHTML = `${isBest?'<span style="color:#b8860b;font-weight:700">★ התצפית הטובה ביותר</span><br>':''}<b>${shortSweep(c.si)}</b><br>${c.id} · ${money(c.d)}/w<br>Net0 ${usd(c.net0)} · Net0/w ${money(c.w)}<br>ROI ${pct(c.roi,2)} · Drag/Tail ${c.drag}/${c.tail}%<br>G6 ${c.nbr==null?'n/a':c.nbr+'%'}`;
+      tip.innerHTML = `${isBest?'<span style="color:#b8860b;font-weight:700">★ התצפית הטובה ביותר</span><br>':''}<b>${shortSweep(c.si)}</b><br>${c.id} · ${money(c.d)}/w<br>Net0 ${usd(c.net0)} · Net0/w ${money(c.w)}<br>ROI ${pct(c.roi,2)} · Drag/Tail ${c.drag}/${c.tail}%<br>שיעור שכנים ${c.nbr==null?'n/a':c.nbr+'%'}`;
       tip.classList.add('on');
     });
     el.addEventListener('mousemove',e=>{ tip.style.left=(e.clientX+14)+'px'; tip.style.top=(e.clientY+14)+'px'; });
@@ -1149,18 +1164,27 @@ function drawHeat(){
     <div class="legend">
       <span>${BADGE.material} התא הטוב</span>
       <span>${bdi(`${SW[i].base.drag}% / ${SW[i].base.tail}%`)} = בסיס</span>
-      <span><bdi dir="ltr">G6</bdi> של התא הטוב: <b>${g6==null?'n/a':bdi(g6+'%')}</b></span>
+      <span>שיעור השכנים של התא הטוב: <b>${g6==null?'n/a':bdi(g6+'%')}</b></span>
       <span>${stable?'<span class="badge b-mat">✓ יציב</span>':'<span class="badge b-risk">◑ לא יציב</span>'}</span>
     </div>`;
   document.getElementById('heatcap').innerHTML =
     `התא הטוב הוא <bdi dir="ltr">${A.col}=${br}</bdi> × <bdi dir="ltr">${B.col}=${bc}</bdi> עם <bdi dir="ltr">$${bestV.toFixed(3)}/w</bdi>${stable?', והוא מחזיק עם השכנים שלו':', אבל הוא מבודד'}.`;
   document.getElementById('heatHint').innerHTML=
     `התא הטוב: <span class="mono">${A.col}=${br}</span> × <span class="mono">${B.col}=${bc}</span> עם ${money(bestV)} לחלון. ` +
-    (stable?'G6 גבוה: הפסגה מחזיקה עם השכנים שלה.':'G6 נמוך: הפסגה מבודדת.');
+    (stable?'שיעור שכנים גבוה: הפסגה מחזיקה עם השכנים שלה.':'שיעור שכנים נמוך: הפסגה מבודדת.');
 }
 
 /* ---------- table ---------- */
+const resultCollator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
 let sortK='d', sortDir=-1, filtered=[], resF='passed';
+function reasonOf(c){
+  const baseTxt = `זנב ${c.tail}% מול בסיס ${SW[c.si].base.tail}%`;
+  if(c.d >= BAR && c.tail <= SW[c.si].base.tail + 5) return `עברה: Δ ${money(c.d)} מעל הרף $${BAR.toFixed(2)}/w · ${baseTxt}`;
+  if(c.d >= BAR) return `הזנב מעל הגבול: Δ ${money(c.d)} מעל הרף אך ${baseTxt} (מותר עד ${SW[c.si].base.tail + 5}%)`;
+  if(c.b === 'risk') return `בקרת סיכון: ירידת Drag/Tail בלי הפסד מעבר ל־$0.001/w · ${baseTxt}`;
+  if(c.d < 0) return `מתחת לבסיס: Δ ${money(c.d)} · ${baseTxt}`;
+  return `מתחת לרף: Δ ${money(c.d)} נדרש $${BAR.toFixed(2)}/w · ${baseTxt}`;
+}
 function defaultsRowHTML(){
   return `<tr class="defaults-row"><td><span class="def-badge">DEFAULTS</span></td><td class="num" style="text-align:start">בסיס</td><td><span class="val-default">ללא וריאנט — נמדד מול בסיס הבלוק</span></td>` +
     '<td class="num c-na">—</td>'.repeat(8) +
@@ -1181,15 +1205,17 @@ function drawTable(){
   });
   const dir=sortDir;
   filtered.sort((a,b)=>{
-    const va=sortK==='sweep'?IDS[a.si]:a[sortK], vb=sortK==='sweep'?IDS[b.si]:b[sortK];
+    const value=c=>sortK==='sweep'?IDS[c.si]:sortK==='params'?Object.entries(c.p||{}).sort(([x],[y])=>resultCollator.compare(x,y)).map(([k,v])=>k+' '+v).join(' '):sortK==='reason'?reasonOf(c):c[sortK];
+    const va=value(a), vb=value(b);
     if(va==null && vb==null) return 0;
     if(va==null) return 1;
     if(vb==null) return -1;
-    if(typeof va==='string') return dir*va.localeCompare(vb);
+    if(typeof va==='string') return dir*resultCollator.compare(va,vb);
     return dir*(va-vb);
   });
   document.querySelectorAll('#tbl thead th').forEach(th=>{
-    th.setAttribute('aria-sort', th.dataset.k===sortK ? (sortDir===-1?'descending':'ascending') : 'none');
+    if(th.dataset.k===sortK) th.setAttribute('aria-sort',sortDir===-1?'descending':'ascending');
+    else th.removeAttribute('aria-sort');
   });
   document.getElementById('winHint').textContent = sortK==='romad' ? `מיון לפי ROMAD מסנן למספר חלונות שווה (${fw||'300'} חלונות)` : '';
     const DEFp = D.meta.defaults || {};
@@ -1197,15 +1223,6 @@ function drawTable(){
     const mod = Object.keys(p).filter(k => String(p[k]) !== String(DEFp[k]));
     if(!mod.length) return '<span class="val-default">—</span>';
     return mod.map(k => `<span class="val-mod" title="${esc(k)}">${esc(k)} ${esc(p[k])}</span>`).join(' ');
-  };
-  const whyOf = c => {
-    const baseTxt = `זנב ${c.tail}% מול בסיס ${SW[c.si].base.tail}%`;
-    if(c.d >= BAR && c.tail <= SW[c.si].base.tail + 5)
-      return `עברה: Δ ${money(c.d)} מעל הרף $${BAR.toFixed(2)}/w · ${baseTxt}`;
-    if(c.d >= BAR) return `הזנב מעל הגבול: Δ ${money(c.d)} מעל הרף אך ${baseTxt} (מותר עד ${SW[c.si].base.tail + 5}%)`;
-    if(c.b === 'risk') return `בקרת סיכון: ירידת Drag/Tail בלי הפסד מעבר ל־$0.001/w · ${baseTxt}`;
-    if(c.d < 0) return `מתחת לבסיס: Δ ${money(c.d)} · ${baseTxt}`;
-    return `מתחת לרף: Δ ${money(c.d)} נדרש $${BAR.toFixed(2)}/w · ${baseTxt}`;
   };
   document.querySelector('#tbl tbody').innerHTML=defaultsRowHTML()+(filtered.length?filtered.map(c=>`
     <tr data-si="${c.si}" data-id="${c.id}">
@@ -1225,7 +1242,7 @@ function drawTable(){
       <td class="mono num cg-gate">${bdi(c.tail+'%')} <span style="color:${c.tailDrop>0.05?'var(--green)':c.tailDrop<-0.05?'var(--red)':'var(--muted)'}">${bdi(c.tailDrop===0?'0pp':`${c.tailDrop>0?'−':'+'}${Math.abs(c.tailDrop).toFixed(1)}pp`)}</span></td>
       <td class="mono num cg-gate">${c.nbr==null?'—':bdi(c.nbr+'%')}</td>
       <td class="cg-verdict">${BADGE[c.b]}${(c.d>=BAR && c.tail<=SW[c.si].base.tail+5) ? ' <span class="pill pass">עבר סינון</span>' : ''}</td>
-      <td class="why cg-verdict">${whyOf(c)}</td>
+      <td class="why cg-verdict">${reasonOf(c)}</td>
     </tr>`).join(''):'<tr><td colspan="17" class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>');
   document.getElementById('rowcount').textContent=`${filtered.length} מתוך ${CFG.length} שורות`;
   if(window.__renderGates) window.__renderGates(filtered);
@@ -1245,18 +1262,19 @@ function initTable(){
     if(!fw.value && sortK==='romad'){ sortK='d'; sortDir=-1; }
     drawTable();
   });
-  document.querySelectorAll('#tbl th .thbtn').forEach(btn=>btn.onclick=()=>{
+  document.querySelectorAll('#tbl th .thbtn').forEach(btn=>{ btn.setAttribute('aria-description','Sortable'); btn.closest('th').scope='col'; btn.onclick=()=>{
     const k=btn.dataset.k;
     if(k==='romad' && !fw.value) fw.value='300';
-    if(sortK===k) sortDir=-sortDir; else {sortK=k; sortDir=['d','w','net0','roi','dep','eq','droi','dd','romad'].includes(k)?-1:1;}
+    if(sortK===k) sortDir=-sortDir; else {sortK=k; sortDir=1;}
     drawTable();
-  });
+  }; });
+  const filterCounts={passed:CFG.filter(c=>c.d>=BAR&&c.tail<=SW[c.si].base.tail+5).length,'':CFG.length,risk:CFG.filter(c=>c.b==='risk').length};
   document.getElementById('resFilters').innerHTML=[['passed','עברו את השלב'],['','הכול'],['risk','בקרת סיכון']]
-    .map(([v,t],i)=>`<button type="button" class="f-btn${i===0?' active':''}" data-v="${v}">${t}</button>`).join('');
+    .map(([v,t],i)=>`<button type="button" class="f-btn${i===0?' active':''}" aria-pressed="${i===0}" data-v="${v}">${t} <span class="f-count">(${filterCounts[v]})</span></button>`).join('');
   document.getElementById('resFilters').addEventListener('click',e=>{
     const btn=e.target.closest('.f-btn'); if(!btn) return;
-    document.querySelectorAll('#resFilters .f-btn').forEach(x=>x.classList.remove('active'));
-    btn.classList.add('active'); resF=btn.getAttribute('data-v'); drawTable();
+    document.querySelectorAll('#resFilters .f-btn').forEach(x=>{x.classList.remove('active');x.setAttribute('aria-pressed','false');});
+    btn.classList.add('active');btn.setAttribute('aria-pressed','true');resF=btn.getAttribute('data-v');drawTable();
   });
   drawTable();
 }
@@ -1312,7 +1330,7 @@ function openCfg(si,id,opener){
      <div><div class="k">ROMAD (יחידות)</div><div class="v" style="color:${romadColor(c.romad)}">${romadTxt(c.romad)}</div></div>
      <div><div class="k">ROMAD (%)</div><div class="v" style="color:${romadColor(c.romadPct)}">${c.romadPct==null?'—':romadTxt(c.romadPct)}</div></div>
      <div><div class="k">Drag / Tail</div><div class="v">${bdi(c.drag+'% / '+c.tail+'%')}</div></div>
-     <div><div class="k">שכני G6</div><div class="v">${c.nbr==null?'n/a':bdi(c.nbr+'%')}</div></div>
+     <div><div class="k">שיעור שכנים</div><div class="v">${c.nbr==null?'n/a':bdi(c.nbr+'%')}</div></div>
      <div><div class="k">Deployed</div><div class="v">${usd(c.dep,0)}</div></div>
      <div><div class="k">ROI של הבסיס</div><div class="v">${pct(s.base.roi,2)}</div></div>
      <div><div class="k">הון בסוף</div><div class="v">${c.eq==null?'n/a':usd(c.eq,0)}</div></div>
@@ -1633,6 +1651,158 @@ const CAND_STICKY = ["בלוק", "הגדרה"];
   render();
 })();
 
+</script>
+<script>(() => {
+  const fixedOrderTables = new Set(["gatesTbl", "chkTbl"]);
+  const states = new WeakMap();
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  let status = document.getElementById("tableSortStatus");
+  if (!status) {
+    status = document.createElement("span");
+    status.id = "tableSortStatus";
+    status.className = "dashboard-visually-hidden";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    document.body.append(status);
+  }
+
+  function supported(table) {
+    if (fixedOrderTables.has(table.id) || !table.tHead || !table.tBodies.length) return false;
+    if (table.querySelector("th > .thbtn, th > .sortbtn")) return false;
+    const rows = table.tHead.rows;
+    return rows.length === 1 && [...rows[0].cells].every(th => th.colSpan === 1 && th.rowSpan === 1);
+  }
+
+  function stateFor(table) {
+    let state = states.get(table);
+    if (!state) {
+      state = { index: -1, direction: "ascending", seenRows: new WeakSet() };
+      states.set(table, state);
+    }
+    return state;
+  }
+
+  function addSortIcon(button) {
+    if (button.querySelector(":scope > .sort-icon")) return;
+    const icon = document.createElement("span");
+    icon.className = "sort-icon";
+    icon.setAttribute("aria-hidden", "true");
+    button.append(icon);
+  }
+
+  function enhance(table) {
+    if (!supported(table)) return;
+    const state = stateFor(table);
+    [...table.tHead.rows[0].cells].forEach((th, index) => {
+      th.scope = "col";
+      let button = th.querySelector(":scope > button[data-dashboard-sort]");
+      if (!button && !th.querySelector(":scope > button")) {
+        button = document.createElement("button");
+        button.type = "button";
+        button.className = "sortable-head";
+        button.setAttribute("aria-description", "Sortable");
+        while (th.firstChild) button.append(th.firstChild);
+        th.append(button);
+      }
+      if (button) {
+        addSortIcon(button);
+        button.dataset.dashboardSort = "true";
+        button.dataset.sortIndex = String(index);
+        button.setAttribute("aria-description", "Sortable");
+      }
+    });
+    if (state.index >= 0 && [...table.tBodies[0].rows].some(row => !state.seenRows.has(row))) {
+      sort(table, state, state.direction, state.index, false);
+    }
+  }
+
+  function valueOf(row, index) {
+    const cell = row.cells[index];
+    if (!cell) return null;
+    const raw = (cell.dataset.sortValue || cell.dataset.value || cell.textContent || "").trim();
+    if (!raw || raw === "—" || raw === "–") return null;
+    if (/^\d{4}-\d{2}-\d{2}(?:[T ].*)?$/.test(raw)) {
+      const date = Date.parse(raw);
+      if (Number.isFinite(date)) return { type: "number", value: date };
+    }
+    const numeric = raw.replace(/[$€£,%\s]/g, "").replace(/^\+/, "").match(/^([\-−]?)(\d+(?:\.\d+)?)$/);
+    if (numeric) {
+      const sign = numeric[1] === "-" || numeric[1] === "−" ? -1 : 1;
+      return { type: "number", value: sign * Number(numeric[2]) };
+    }
+    return { type: "text", value: raw };
+  }
+
+  function isDefault(row) {
+    return row.classList.contains("defaults-row") || !!row.querySelector(".def-badge") ||
+      [...row.cells].some(cell => /^DEFAULTS(?:\.json)?$/i.test(cell.textContent.trim()));
+  }
+
+  function isSummary(row) { return row.classList.contains("summary-row"); }
+
+  function sort(table, state, direction, index, announce) {
+    const tbody = table.tBodies[0];
+    const headers = [...table.tHead.rows[0].cells];
+    const factor = direction === "ascending" ? 1 : -1;
+    const pinned = [...tbody.rows].filter(isDefault);
+    const summary = [...tbody.rows].filter(row => !isDefault(row) && isSummary(row));
+    const rows = [...tbody.rows].filter(row => !isDefault(row) && !isSummary(row));
+    rows.sort((a, b) => {
+      const left = valueOf(a, index), right = valueOf(b, index);
+      if (left == null && right == null) return 0;
+      if (left == null) return 1;
+      if (right == null) return -1;
+      if (left.type === "number" && right.type === "number") return factor * (left.value - right.value);
+      return factor * collator.compare(String(left.value), String(right.value));
+    });
+    [...pinned, ...rows, ...summary].forEach(row => {
+      state.seenRows.add(row);
+      tbody.append(row);
+    });
+    headers.forEach((header, i) => {
+      if (i === index) header.setAttribute("aria-sort", direction);
+      else header.removeAttribute("aria-sort");
+    });
+    state.index = index;
+    state.direction = direction;
+    if (announce) {
+      const label = headers[index]?.textContent.trim() || "עמודה";
+      status.textContent = `מיון לפי ${label}, ${direction === "ascending" ? "עולה" : "יורד"}, ${rows.length} שורות`;
+    }
+  }
+
+  document.addEventListener("click", event => {
+    const button = event.target.closest("button[data-dashboard-sort]");
+    if (!button) return;
+    const table = button.closest("table");
+    if (!table) return;
+    const state = stateFor(table);
+    const index = Number(button.dataset.sortIndex);
+    const direction = state.index === index
+      ? (state.direction === "ascending" ? "descending" : "ascending")
+      : "ascending";
+    sort(table, state, direction, index, true);
+  });
+
+  function scan() {
+    document.querySelectorAll("th > .thbtn, th > .sortbtn").forEach(button => {
+      button.closest("th").scope = "col";
+      button.setAttribute("aria-description", "Sortable");
+      addSortIcon(button);
+    });
+    document.querySelectorAll("table").forEach(enhance);
+  }
+  scan();
+  let queued = false;
+  new MutationObserver(records => {
+    const tableChanged = records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
+      node.nodeType === Node.ELEMENT_NODE &&
+      (node.matches("table, thead, tbody, tr") || node.querySelector("table, thead, tbody, tr"))));
+    if (!tableChanged || queued) return;
+    queued = true;
+    queueMicrotask(() => { queued = false; scan(); });
+  }).observe(document.body, { childList: true, subtree: true });
+})();
 </script>
 </body>
 </html>

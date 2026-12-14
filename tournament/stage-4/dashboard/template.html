@@ -66,11 +66,13 @@
 
   <div class="card" style="margin-top:14px">
     <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount4">14</bdi> מתוך <bdi dir="ltr" id="promTotal4">41</bdi></h3>
-    <div class="filters" id="resFilters"></div>
-    <div class="toolbar">
+    <div class="result-controls">
+    <div class="toolbar" role="group" aria-label="סינון לפי בלוק וציר">
       <select id="fBlock"><option value="">כל הבלוקים</option></select>
       <select id="fArm"><option value="">כל הצירים</option><option value="cap">תקרת Kelly $100</option><option value="tox">מרווח רעילות שכן</option><option value="lat">ריפרליי 100ms</option></select>
       <span class="muted" id="count"></span>
+    </div>
+    <div class="filters" id="resFilters" role="group" aria-label="סינון לפי מצב המדידה"></div>
     </div>
     <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
       <span class="muted">קבוצות עמודות:</span>
@@ -420,11 +422,14 @@ function render(){
 }
 bf.onchange = af.onchange = render;
 document.getElementById("resFilters").innerHTML = [["eligible","הגדרות שאושרו"],["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]
-  .map(([v,t],i)=>`<button type="button" class="f-btn${i===0?" active":""}" data-v="${v}">${t}</button>`).join("");
+  .map(([v,t],i)=>{
+    const count=v==="eligible"?ROWS.filter(eligOf).length:v===""?ROWS.length:v==="measured"?ROWS.filter(r=>r.measured).length:ROWS.filter(r=>!r.measured).length;
+    return `<button type="button" class="f-btn${i===0?" active":""}" aria-pressed="${i===0}" data-v="${v}">${t} <span class="f-count">(${count})</span></button>`;
+  }).join("");
 document.getElementById("resFilters").addEventListener("click", e=>{
   const btn = e.target.closest(".f-btn"); if(!btn) return;
-  document.querySelectorAll("#resFilters .f-btn").forEach(x=>x.classList.remove("active"));
-  btn.classList.add("active"); stateFilter = btn.getAttribute("data-v"); render();
+  document.querySelectorAll("#resFilters .f-btn").forEach(x=>{x.classList.remove("active");x.setAttribute("aria-pressed","false");});
+  btn.classList.add("active");btn.setAttribute("aria-pressed","true");stateFilter = btn.getAttribute("data-v");render();
 });
 render();
 
@@ -525,7 +530,7 @@ const poolRows = Object.entries(M.pool || {});
 const poolMax = Math.max(1, ...poolRows.map(([,n])=>n));
 document.querySelector("#poolTbl tbody").innerHTML =
   poolRows.map(([d,n]) => `<tr><td class="src">${esc(d)}</td><td class="num">${n}</td><td class="num">${(n/M.windows*100).toFixed(1)}%<span class="poolbar"><span style="width:${(n/poolMax*100).toFixed(1)}%"></span></span></td></tr>`).join("") +
-  `<tr><td><b>סך הכול</b></td><td class="num"><b>${poolRows.reduce((a,[,n])=>a+n,0)}</b></td><td class="num">100%</td></tr>`;
+  `<tr class="summary-row"><td><b>סך הכול</b></td><td class="num"><b>${poolRows.reduce((a,[,n])=>a+n,0)}</b></td><td class="num">100%</td></tr>`;
 
 /* ---- row detail modal (shared pattern, Stage 1) ---- */
 (function rowModal(){
@@ -763,5 +768,6 @@ function openRow(r, op){
 })();
 
 </script>
+<script>__TABLE_SORT__</script>
 </body>
 </html>

@@ -456,7 +456,7 @@ elif len(ran) < len(BLOCKS):
     status_note = "ריצה של שלב 3 בעיצומה או נעצרה. רק בלוקים שהסתיימו נמדדים. שורה שאושרה מתקדמת רק כשכל השבעה קיימים."
 else:
     status = "READ COMPLETE"
-    status_note = "לכל שבעת הבלוקים יש סיכום. שערים G1–G6 נקראו. כל שורה שאושרה מתקדמת לשלב 4. אין פיינליסט בשלב 3."
+    status_note = f"סוכמו {len(BLOCKS)} בלוקים. נמדדו {len(scored)} הגדרות, מהן {len(approved)} אושרו. כל ההגדרות שאושרו מתקדמות לשלב 4. לא נבחר פיינליסט בשלב 3."
 
 meta = {
     "status": status, "statusNote": status_note,
@@ -521,7 +521,9 @@ js = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 (BASE / "data.json").write_text(js, encoding="utf-8")
 tpl = (BASE / "template.html").read_text(encoding="utf-8")
 shared_css = CSS.read_text(encoding="utf-8")
-page = tpl.replace("__SHARED_CSS__", shared_css).replace("__DATA__", js.replace("<", "\\u003c"))
+table_sorter = (ROOT / "tournament/dashboard-table-sort.js").read_text(encoding="utf-8")
+page = (tpl.replace("__SHARED_CSS__", shared_css).replace("__TABLE_SORT__", table_sorter)
+        .replace("__DATA__", js.replace("<", "\\u003c")))
 (BASE / "stage-3-dashboard.html").write_text(page, encoding="utf-8")
 print(f"status={status} blocks={len(BLOCKS)} run={len(ran)} rows={len(out)} roster={len(ROSTER)}")
 print(f"approved={len(approved)} best={meta['best']} {meta['bestId']} tracks={meta['tracks']}")

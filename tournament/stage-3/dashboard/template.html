@@ -65,12 +65,14 @@
 
   <div class="card" style="margin-top:14px">
     <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount3">15</bdi> מתוך <bdi dir="ltr" id="promTotal3">26</bdi></h3>
-    <div class="filters" id="resFilters3"></div>
-    <div class="toolbar">
+    <div class="result-controls">
+    <div class="toolbar" role="group" aria-label="סינון לפי בלוק, מסלול וקבוצה">
       <select id="fBlock"><option value="">כל הבלוקים</option></select>
       <select id="fTrack"><option value="">כל המסלולים</option><option value="A">מסלול A</option><option value="B">מסלול B</option><option value="reserve">עתודה</option><option value="diag">אבחון</option></select>
       <select id="fGroup"><option value="">כל השורות</option><option value="roster">הרשימה בשם (10)</option><option value="G1">קבוצה 1</option><option value="G2">קבוצה 2</option><option value="ctx">שורות הקשר</option></select>
       <span class="muted" id="count"></span>
+    </div>
+    <div class="filters" id="resFilters3" role="group" aria-label="סינון לפי מצב המדידה"></div>
     </div>
     <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
       <span class="muted">קבוצות עמודות:</span>
@@ -90,7 +92,7 @@
           <th class="num cg-perf">ROI</th>
           <th class="num cg-perf">Win</th>
           <th class="num cg-perf">MaxDD</th>
-          <th class="num cg-gate">שימור G3</th>
+          <th class="num cg-gate">שימור כרונולוגי</th>
           <th class="num cg-gate">שימור R</th>
           <th class="num cg-gate">Nbr</th>
           <th class="num cg-gate">Drag / Tail</th>
@@ -139,7 +141,7 @@
   <div class="charts-grid">
     <div class="chart-card">
       <h3><span>1. משפך הסינון לשלב 4</span><span class="pill n" id="funnelTag3"></span></h3>
-      <p class="chart-cap">כמה שורות שרדו כל תחנה. רוב השדה נופל בשער הירידה <bdi dir="ltr">G4</bdi>.</p>
+      <p class="chart-cap">כמה שורות שרדו בכל תנאי. רוב השדה נופל בתנאי הירידה המקסימלית <code>MAX_DD_PCT</code>.</p>
       <div class="chartbox" id="chartFunnel3"></div>
     </div>
     <div class="chart-card">
@@ -154,12 +156,12 @@
     </div>
     <div class="chart-card">
       <h3><span>3. תשואה מול ירידה מקסימלית</span><span class="pill warn">סף 25%</span></h3>
-      <p class="chart-cap">ציר X הוא <bdi dir="ltr">MaxDD%</bdi>. הקו המקווקו הוא תקרת השער <bdi dir="ltr">25%</bdi>. כל נקודה מעל הקו נפסלה ב־<bdi dir="ltr">G4</bdi>.</p>
+      <p class="chart-cap">ציר X הוא <bdi dir="ltr">MaxDD%</bdi>. הקו המקווקו הוא תקרת התנאי <bdi dir="ltr">25%</bdi>. כל נקודה מעל הקו נפסלה ב־<code>MAX_DD_PCT</code>.</p>
       <div class="chartbox" id="chartScatter3"></div>
       <div class="legend-row" id="legendScatter3"></div>
     </div>
     <div class="chart-card">
-      <h3><span>4. יציבות: במדגם מול מחוץ למדגם</span><span class="pill n">G1 &amp; G2</span></h3>
+      <h3><span>4. יציבות: במדגם מול מחוץ למדגם</span><span class="pill n"><code>IS_NET_0_USD</code> + <code>OOS_NET_0_USD</code></span></h3>
       <p class="chart-cap">הקו המקווקו הוא יחס <bdi dir="ltr">30/70</bdi> מדויק. נקודה מעליו שומרת קצב מחוץ למדגם גבוה מהחלק שלו בחלונות.</p>
       <div class="chartbox" id="chartStability3"></div>
       <div class="legend-row" id="legendStability3"></div>
@@ -501,7 +503,7 @@ const poolRows = Object.entries(M.pool);
 const poolMax = Math.max(...poolRows.map(([,n])=>n));
 document.querySelector("#poolTbl tbody").innerHTML =
   poolRows.map(([d,n]) => `<tr><td class="src">${esc(d)}</td><td class="num">${n}</td><td class="num">${(n/M.windows*100).toFixed(1)}%<span class="poolbar"><span style="width:${(n/poolMax*100).toFixed(1)}%"></span></span></td></tr>`).join("") +
-  `<tr><td><b>סך הכול</b></td><td class="num"><b>${poolRows.reduce((a,[,n])=>a+n,0)}</b></td><td class="num">100%</td></tr>`;
+  `<tr class="summary-row"><td><b>סך הכול</b></td><td class="num"><b>${poolRows.reduce((a,[,n])=>a+n,0)}</b></td><td class="num">100%</td></tr>`;
 
 
 /* cross-stage additions: result filters, charts */
@@ -541,14 +543,16 @@ function vcol3(r){ var v = vd3(r); return v === "APPROVED" ? "var(--green)" : v 
 (function filters3(){
   var box = document.getElementById("resFilters3");
   if(!box) return;
+  var counts={APPROVED:ROWS.filter(function(r){return vd3(r)==="APPROVED";}).length,"":ROWS.length,MEASURED:ROWS.filter(function(r){return !!r.stage3;}).length,PENDING:ROWS.filter(function(r){return vd3(r)==="PENDING";}).length};
   var defs = [["APPROVED","הגדרות שאושרו"],["","הכול"],["MEASURED","נמדדו"],["PENDING","ממתינות"]];
   box.innerHTML = defs.map(function(d){
-    return '<button type="button" class="f-btn' + (d[0] === resV3 ? " active" : "") + '" data-v="' + d[0] + '">' + d[1] + '</button>';
+    var active=d[0]===resV3;
+    return '<button type="button" class="f-btn' + (active ? " active" : "") + '" aria-pressed="' + active + '" data-v="' + d[0] + '">' + d[1] + ' <span class="f-count">(' + counts[d[0]] + ')</span></button>';
   }).join("");
   box.addEventListener("click", function(e){
     var b = e.target.closest(".f-btn"); if(!b) return;
-    box.querySelectorAll(".f-btn").forEach(function(x){ x.classList.remove("active"); });
-    b.classList.add("active");
+    box.querySelectorAll(".f-btn").forEach(function(x){ x.classList.remove("active");x.setAttribute("aria-pressed","false"); });
+    b.classList.add("active");b.setAttribute("aria-pressed","true");
     resV3 = b.getAttribute("data-v");
     render();
   });
@@ -572,10 +576,10 @@ function vcol3(r){ var v = vd3(r); return v === "APPROVED" ? "var(--green)" : v 
     if(!box) return;
     var steps = [
       { label:"נכנסו למבחן", n:M.rows, c:"var(--blue)", note:"7 בלוקים, 903 חלונות" },
-      { label:"עברו רווח IS ו־OOS (G1+G2)", n:survived3(2), c:"var(--blue)", note:"נפסלו ב־G1/G2: " + (M.rows - survived3(2)) },
-      { label:"עברו שימור כרונולוגי (G3)", n:survived3(3), c:"var(--teal)", note:"נפסלו ב־G3: " + (survived3(2) - survived3(3)) },
-      { label:"עברו ירידה מקסימלית (G4)", n:survived3(4), c:"var(--teal)", note:"נפסלו ב־G4: " + (survived3(3) - survived3(4)) },
-      { label:"עברו שכנים (G6)", n:survived3(6), c:"var(--green)", note:"נפסלו ב־G6: " + (survived3(4) - survived3(6)) },
+      { label:"עברו רווח IS ו־OOS (IS_NET_0_USD + OOS_NET_0_USD)", n:survived3(2), c:"var(--blue)", note:"נפסלו בתנאי הרווח IS/OOS: " + (M.rows - survived3(2)) },
+      { label:"עברו שימור כרונולוגי (CHRON_RET_PCT)", n:survived3(3), c:"var(--teal)", note:"נפסלו בתנאי השימור הכרונולוגי: " + (survived3(2) - survived3(3)) },
+      { label:"עברו ירידה מקסימלית (MAX_DD_PCT)", n:survived3(4), c:"var(--teal)", note:"נפסלו בתנאי הירידה המקסימלית: " + (survived3(3) - survived3(4)) },
+      { label:"עברו שכנים (NBR_PCT)", n:survived3(6), c:"var(--green)", note:"נפסלו בתנאי השכנים: " + (survived3(4) - survived3(6)) },
       { label:"אושרו — מתקדמים לשלב 4", n:ROWS.filter(function(r){ return vd3(r) === "APPROVED"; }).length, c:"var(--amber)", note:"ללא תקרת מספר · אין פיינליסט בשלב 3 · מועמד אחד ננעל לפני שלב 6" }
     ];
     var W = 520, rowH = 36, H = 12 + steps.length * rowH;
@@ -682,7 +686,7 @@ function vcol3(r){ var v = vd3(r); return v === "APPROVED" ? "var(--green)" : v 
     var x25 = X(25);
     svg += '<rect x="' + padL + '" y="' + padT + '" width="' + (x25-padL) + '" height="' + (H-padT-padB) + '" fill="var(--green)" opacity="0.05"/>';
     svg += '<line x1="' + x25 + '" x2="' + x25 + '" y1="' + padT + '" y2="' + (H-padB) + '" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="5 3"/>';
-    svg += '<text x="' + (x25 + 5) + '" y="' + (padT + 11) + '" font-size="9.5" font-weight="700" fill="var(--amber)">G4 · 25%</text>';
+    svg += '<text x="' + (x25 + 5) + '" y="' + (padT + 11) + '" font-size="9.5" font-weight="700" fill="var(--amber)">MAX_DD_PCT · 25%</text>';
     svg += '<line x1="' + padL + '" x2="' + (W-padR) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="var(--line2)" stroke-dasharray="3 3"/>';
     svg += '<text x="' + ((padL + W - padR)/2) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="var(--dim)">MaxDD %</text>';
     svg += '<text transform="translate(12 ' + ((padT + H - padB)/2) + ') rotate(-90)" text-anchor="middle" font-size="10" fill="var(--dim)">Net 0% ($)</text>';
@@ -784,7 +788,7 @@ function openRow(r, op){
     ["Net 0%", r.stage3 ? money(r.net0) : "—"], ["Net 3%", r.stage3 ? money(r.net3) : "—"],
     ["ROI", r.roi == null ? "—" : r.roi.toFixed(2) + "%"], ["Win", pp(r.win)],
     ["In sample", money(g.is)], ["Out sample", money(g.oos)],
-    ["Retention G3", '<span class="' + retClass(g.retention) + '">' + pp(g.retention) + '</span>'],
+    ["שימור כרונולוגי", '<span class="' + retClass(g.retention) + '">' + pp(g.retention) + '</span>'],
     ["Retention R", '<span class="' + retClass(g.retentionR) + '">' + pp(g.retentionR) + '</span>'],
     ["MaxDD", '<span class="' + ddClass(g.maxdd) + '">' + (r.stage3 ? pp(g.maxdd) : "—") + "</span>"],
     ["Drag / Tail", r.stage3 ? dragTailHTML(g.drag_tail) : "—"],
@@ -986,5 +990,6 @@ function openRow(r, op){
 })();
 
 </script>
+<script>__TABLE_SORT__</script>
 </body>
 </html>
