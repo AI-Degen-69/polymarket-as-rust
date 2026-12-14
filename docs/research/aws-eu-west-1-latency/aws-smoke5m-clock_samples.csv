@@ -1,0 +1,4 @@
+ts_utc,tool,offset_ms,stratum,root_delay_ms,root_dispersion_ms,error
+2026-12-14T10:36:31.698626Z,chronyc,0.0116,4,0.4019,0.3122,
+2026-12-14T10:39:02.025449Z,chronyc,0.0016,4,0.379,0.2606,
+2026-12-14T10:41:32.912283Z,chronyc,-0.0021,4,0.379,0.2402,

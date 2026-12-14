@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "label": "baseline-win-smoke5m",
+  "utc_start": "2026-12-14T10:36:35.367228Z",
+  "utc_end": "2026-12-14T10:41:40.639142Z",
+  "duration_requested_secs": 300.0,
+  "duration_actual_secs": 305.27,
+  "rest_interval_secs": 3.0,
+  "ws_ping_interval_secs": 5.0,
+  "host": {
+    "system": "Windows",
+    "release": "11",
+    "machine": "AMD64",
+    "python": "3.12.10",
+    "cpu_count": 16
+  },
+  "dns_snapshot": {
+    "clob.polymarket.com": [
+      "104.18.34.205",
+      "172.64.153.51",
+      "2606:4700:4408::ac40:9933",
+      "2606:4700:440d::6812:22cd"
+    ],
+    "ws-subscriptions-clob.polymarket.com": [
+      "13.224.245.101",
+      "13.224.245.2",
+      "13.224.245.34",
+      "13.224.245.38",
+      "2600:9000:21b3:1800:1:73d8:1840:93a1",
+      "2600:9000:21b3:1c00:1:73d8:1840:93a1",
+      "2600:9000:21b3:5400:1:73d8:1840:93a1",
+      "2600:9000:21b3:5e00:1:73d8:1840:93a1",
+      "2600:9000:21b3:7a00:1:73d8:1840:93a1",
+      "2600:9000:21b3:a800:1:73d8:1840:93a1",
+      "2600:9000:21b3:ee00:1:73d8:1840:93a1",
+      "2600:9000:21b3:fe00:1:73d8:1840:93a1"
+    ],
+    "stream.binance.com": [
+      "13.196.249.153",
+      "3.115.50.111",
+      "35.73.213.42",
+      "52.192.92.156",
+      "52.197.110.37",
+      "52.68.241.131",
+      "54.238.233.242",
+      "57.180.115.118"
+    ]
+  },
+  "geoblock": {
+    "blocked": false,
+    "ip": "<redacted>",
+    "country": "IL",
+    "region": "TA"
+  },
+  "clock_start": {
+    "tool": "w32tm",
+    "offset_ms": -78.8219,
+    "stratum": 2,
+    "root_delay_ms": 59.998,
+    "root_dispersion_ms": 101.726,
+    "source": "time.google.com,0x9",
+    "offset_samples_ms": [
+      -78.8219,
+      -79.0727,
+      -78.0867
+    ],
+    "ts_utc": "2026-12-14T10:36:35.879255Z"
+  },
+  "clock_end": {
+    "tool": "w32tm",
+    "offset_ms": -102.6181,
+    "stratum": 2,
+    "root_delay_ms": 60.5666,
+    "root_dispersion_ms": 132.4715,
+    "source": "time.google.com,0x9",
+    "offset_samples_ms": [
+      -77.5489,
+      -103.8651,
+      -102.6181
+    ],
+    "ts_utc": "2026-12-14T10:41:36.142842Z"
+  },
+  "clock_median_offset_ms": -79.4056,
+  "compat_check": {
+    "system": "Windows",
+    "release": "11",
+    "machine": "AMD64",
+    "python": "3.12.10",
+    "cpu_count": 16,
+    "disk_seq_write_16mb_mbs": 747.83,
+    "disk_4k_fsync_iops": 3104.9
+  },
+  "polymarket_clob_rest": {
+    "url": "https://clob.polymarket.com/time",
+    "interval_secs": 3.0,
+    "cf_pops_observed": [
+      "FRA"
+    ],
+    "cold_failures": 0,
+    "warm_failures": 0,
+    "warm_drops": 0,
+    "cold_tcp_connect_ms": {
+      "count": 99,
+      "min": 57.182,
+      "p50": 65.958,
+      "p95": 93.578,
+      "p99": 185.076,
+      "max": 233.789,
+      "mean": 72.651,
+      "jitter_stdev": 23.676
+    },
+    "cold_tls_handshake_ms": {
+      "count": 99,
+      "min": 60.039,
+      "p50": 64.459,
+      "p95": 85.05,
+      "p99": 131.865,
+      "max": 141.567,
+      "mean": 67.762,
+      "jitter_stdev": 13.303
+    },
+    "cold_http_get_ms": {
+      "count": 99,
+      "min": 85.441,
+      "p50": 92.9,
+      "p95": 146.503,
+      "p99": 215.764,
+      "max": 244.706,
+      "mean": 102.126,
+      "jitter_stdev": 27.513
+    },
+    "cold_total_rtt_ms": {
+      "count": 99,
+      "min": 204.575,
+      "p50": 227.475,
+      "p95": 369.522,
+      "p99": 416.018,
+      "max": 558.543,
+      "mean": 242.539,
+      "jitter_stdev": 52.313
+    },
+    "warm_rtt_ms": {
+      "count": 99,
+      "min": 83.481,
+      "p50": 87.847,
+      "p95": 123.176,
+      "p99": 135.602,
+      "max": 141.655,
+      "mean": 91.915,
+      "jitter_stdev": 11.731
+    }
+  },
+  "polymarket_clob_ws": {
+    "last_subscribed_slug": "btc-updown-5m-1797244800",
+    "last_subscribed_tokens": 2,
+    "endpoint": "polymarket_clob_ws",
+    "url": "wss://ws-subscriptions-clob.polymarket.com/ws/market",
+    "connect_attempts": 2,
+    "drops_reconnects": 1,
+    "total_messages": 388281,
+    "connect_rtt_ms": {
+      "count": 2,
+      "min": 281.27,
+      "p50": 302.122,
+      "p95": 320.889,
+      "p99": 322.557,
+      "max": 322.974,
+      "mean": 302.122,
+      "jitter_stdev": 29.489
+    },
+    "ping_pong_rtt_ms": {
+      "count": 59,
+      "min": 61.256,
+      "p50": 64.231,
+      "p95": 120.909,
+      "p99": 141.848,
+      "max": 159.158,
+      "mean": 71.767,
+      "jitter_stdev": 19.762
+    },
+    "inter_arrival_ms": {
+      "count": 388279,
+      "min": 0.004,
+      "p50": 0.025,
+      "p95": 3.815,
+      "p99": 7.568,
+      "max": 6060.61,
+      "mean": 0.746,
+      "jitter_stdev": 12.657
+    },
+    "one_way_uncorrected_ms": {
+      "count": 388280,
+      "min": 106.248,
+      "p50": 130.604,
+      "p95": 346.42,
+      "p99": 566.571,
+      "max": 755.009,
+      "mean": 172.805,
+      "jitter_stdev": 92.054
+    }
+  },
+  "binance_ws": {
+    "endpoint": "binance_ws",
+    "url": "wss://stream.binance.com:9443/stream?streams=btcusdt@bookTicker/btcusdt@aggTrade",
+    "connect_attempts": 1,
+    "drops_reconnects": 0,
+    "total_messages": 65303,
+    "connect_rtt_ms": {
+      "count": 1,
+      "min": 928.837,
+      "p50": 928.837,
+      "p95": 928.837,
+      "p99": 928.837,
+      "max": 928.837,
+      "mean": 928.837,
+      "jitter_stdev": 0.0
+    },
+    "ping_pong_rtt_ms": {
+      "count": 59,
+      "min": 287.718,
+      "p50": 346.125,
+      "p95": 435.312,
+      "p99": 475.0,
+      "max": 511.945,
+      "mean": 359.59,
+      "jitter_stdev": 46.345
+    },
+    "inter_arrival_ms": {
+      "count": 65302,
+      "min": 0.003,
+      "p50": 0.032,
+      "p95": 24.394,
+      "p99": 80.993,
+      "max": 496.644,
+      "mean": 4.506,
+      "jitter_stdev": 16.917
+    },
+    "one_way_uncorrected_ms": {
+      "count": 4425,
+      "min": 217.895,
+      "p50": 221.828,
+      "p95": 228.273,
+      "p99": 280.114,
+      "max": 319.384,
+      "mean": 223.754,
+      "jitter_stdev": 9.486
+    }
+  }
+}

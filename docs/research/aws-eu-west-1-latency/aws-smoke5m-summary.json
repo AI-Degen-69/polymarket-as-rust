@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "label": "aws-eu-west-1-smoke5m",
+  "utc_start": "2026-12-14T10:36:31.548053Z",
+  "utc_end": "2026-12-14T10:41:32.918461Z",
+  "duration_requested_secs": 300.0,
+  "duration_actual_secs": 301.37,
+  "rest_interval_secs": 3.0,
+  "ws_ping_interval_secs": 5.0,
+  "host": {
+    "system": "Linux",
+    "release": "7.0.0-1021-aws",
+    "machine": "aarch64",
+    "python": "3.12.3",
+    "cpu_count": 2
+  },
+  "dns_snapshot": {
+    "clob.polymarket.com": [
+      "104.18.34.205",
+      "172.64.153.51",
+      "2606:4700:4408::ac40:9933",
+      "2606:4700:440d::6812:22cd"
+    ],
+    "ws-subscriptions-clob.polymarket.com": [
+      "2600:9000:265e:6000:1:73d8:1840:93a1",
+      "2600:9000:265e:6400:1:73d8:1840:93a1",
+      "2600:9000:265e:7200:1:73d8:1840:93a1",
+      "2600:9000:265e:7a00:1:73d8:1840:93a1",
+      "2600:9000:265e:9000:1:73d8:1840:93a1",
+      "2600:9000:265e:9e00:1:73d8:1840:93a1",
+      "2600:9000:265e:a600:1:73d8:1840:93a1",
+      "2600:9000:265e:fe00:1:73d8:1840:93a1",
+      "54.230.114.103",
+      "54.230.114.120",
+      "54.230.114.127",
+      "54.230.114.79"
+    ],
+    "stream.binance.com": [
+      "13.192.90.174",
+      "13.193.24.41",
+      "3.112.146.81",
+      "52.196.144.35",
+      "54.150.191.118",
+      "54.199.0.203",
+      "54.249.120.93",
+      "57.181.199.118"
+    ]
+  },
+  "geoblock": {
+    "blocked": true,
+    "ip": "<redacted>",
+    "country": "IE",
+    "region": "L"
+  },
+  "clock_start": {
+    "tool": "chronyc",
+    "offset_ms": 0.0116,
+    "reference_id": "A9FEA97B (169.254.169.123)",
+    "stratum": 4,
+    "last_offset_ms": 0.0054,
+    "root_delay_ms": 0.4019,
+    "root_dispersion_ms": 0.3122,
+    "ts_utc": "2026-12-14T10:36:31.698626Z"
+  },
+  "clock_end": {
+    "tool": "chronyc",
+    "offset_ms": -0.0021,
+    "reference_id": "A9FEA97B (169.254.169.123)",
+    "stratum": 4,
+    "last_offset_ms": 0.0002,
+    "root_delay_ms": 0.379,
+    "root_dispersion_ms": 0.2402,
+    "ts_utc": "2026-12-14T10:41:32.912283Z"
+  },
+  "clock_median_offset_ms": 0.0016,
+  "compat_check": {
+    "system": "Linux",
+    "release": "7.0.0-1021-aws",
+    "machine": "aarch64",
+    "python": "3.12.3",
+    "cpu_count": 2,
+    "glibc": "ldd (Ubuntu GLIBC 2.39-0ubuntu8.13) 2.39",
+    "openssl": "OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)",
+    "chrony": "Reference ID    : A9FEA97B (169.254.169.123)",
+    "MemTotal": "925848 kB",
+    "MemAvailable": "626916 kB",
+    "disk_seq_write_16mb_mbs": 708.45,
+    "disk_4k_fsync_iops": 382.9
+  },
+  "polymarket_clob_rest": {
+    "url": "https://clob.polymarket.com/time",
+    "interval_secs": 3.0,
+    "cf_pops_observed": [
+      "DUB"
+    ],
+    "cold_failures": 0,
+    "warm_failures": 0,
+    "warm_drops": 0,
+    "cold_tcp_connect_ms": {
+      "count": 100,
+      "min": 1.45,
+      "p50": 1.703,
+      "p95": 2.005,
+      "p99": 2.871,
+      "max": 4.254,
+      "mean": 1.755,
+      "jitter_stdev": 0.309
+    },
+    "cold_tls_handshake_ms": {
+      "count": 100,
+      "min": 5.852,
+      "p50": 6.458,
+      "p95": 8.654,
+      "p99": 16.257,
+      "max": 17.932,
+      "mean": 6.855,
+      "jitter_stdev": 1.655
+    },
+    "cold_http_get_ms": {
+      "count": 100,
+      "min": 20.407,
+      "p50": 23.985,
+      "p95": 30.03,
+      "p99": 37.282,
+      "max": 44.003,
+      "mean": 24.635,
+      "jitter_stdev": 3.382
+    },
+    "cold_total_rtt_ms": {
+      "count": 100,
+      "min": 28.378,
+      "p50": 32.508,
+      "p95": 39.736,
+      "p99": 45.449,
+      "max": 52.559,
+      "mean": 33.246,
+      "jitter_stdev": 3.817
+    },
+    "warm_rtt_ms": {
+      "count": 100,
+      "min": 20.226,
+      "p50": 22.248,
+      "p95": 27.22,
+      "p99": 29.655,
+      "max": 102.671,
+      "mean": 23.693,
+      "jitter_stdev": 8.219
+    }
+  },
+  "polymarket_clob_ws": {
+    "last_subscribed_slug": "btc-updown-5m-1797244800",
+    "last_subscribed_tokens": 2,
+    "endpoint": "polymarket_clob_ws",
+    "url": "wss://ws-subscriptions-clob.polymarket.com/ws/market",
+    "connect_attempts": 2,
+    "drops_reconnects": 1,
+    "total_messages": 397239,
+    "connect_rtt_ms": {
+      "count": 2,
+      "min": 88.707,
+      "p50": 102.658,
+      "p95": 115.214,
+      "p99": 116.33,
+      "max": 116.609,
+      "mean": 102.658,
+      "jitter_stdev": 19.73
+    },
+    "ping_pong_rtt_ms": {
+      "count": 60,
+      "min": 11.087,
+      "p50": 11.744,
+      "p95": 16.677,
+      "p99": 66.475,
+      "max": 83.44,
+      "mean": 13.882,
+      "jitter_stdev": 10.72
+    },
+    "inter_arrival_ms": {
+      "count": 397237,
+      "min": 0.009,
+      "p50": 0.033,
+      "p95": 3.08,
+      "p99": 6.843,
+      "max": 5955.874,
+      "mean": 0.741,
+      "jitter_stdev": 12.541
+    },
+    "one_way_uncorrected_ms": {
+      "count": 397238,
+      "min": 6.476,
+      "p50": 21.164,
+      "p95": 455.599,
+      "p99": 748.221,
+      "max": 927.784,
+      "mean": 92.057,
+      "jitter_stdev": 154.877
+    }
+  },
+  "binance_ws": {
+    "endpoint": "binance_ws",
+    "url": "wss://stream.binance.com:9443/stream?streams=btcusdt@bookTicker/btcusdt@aggTrade",
+    "connect_attempts": 1,
+    "drops_reconnects": 0,
+    "total_messages": 65971,
+    "connect_rtt_ms": {
+      "count": 1,
+      "min": 641.086,
+      "p50": 641.086,
+      "p95": 641.086,
+      "p99": 641.086,
+      "max": 641.086,
+      "mean": 641.086,
+      "jitter_stdev": 0.0
+    },
+    "ping_pong_rtt_ms": {
+      "count": 60,
+      "min": 203.371,
+      "p50": 247.891,
+      "p95": 290.555,
+      "p99": 299.183,
+      "max": 299.28,
+      "mean": 248.846,
+      "jitter_stdev": 27.738
+    },
+    "inter_arrival_ms": {
+      "count": 65970,
+      "min": 0.007,
+      "p50": 0.053,
+      "p95": 25.007,
+      "p99": 77.0,
+      "max": 495.54,
+      "mean": 4.532,
+      "jitter_stdev": 16.576
+    },
+    "one_way_uncorrected_ms": {
+      "count": 4439,
+      "min": 102.571,
+      "p50": 103.892,
+      "p95": 104.928,
+      "p99": 105.847,
+      "max": 168.793,
+      "mean": 104.131,
+      "jitter_stdev": 2.083
+    }
+  }
+}
