@@ -45,6 +45,12 @@ def cells(line):
 
 
 def parse(path):
+    """Return (params, board, gates, windows).
+
+    Gate rows parse from both label generations: historical G1-G6 summaries and the
+    canonical-ID summaries (MIN_WIN_N, IS_NET_0_USD, OOS_NET_0_USD, CHRON_RET_PCT,
+    MAX_DD_PCT, NBR_PCT). The verdict token is kept verbatim either way.
+    """
     params, board, gates, header, wins = {}, [], [], [], None
     mode = None
     for ln in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
@@ -60,6 +66,9 @@ def parse(path):
             mode = "g"; continue
         if mode == "g":
             fs = [x for x in re.split(r"\s{2,}", s) if x]
+            if len(fs) < 9:
+                # A wide verdict cell can touch its neighbour column; plain tokens still separate the row.
+                fs = s.split()
             if len(fs) >= 9 and fs[0].isdigit() and fs[1] in ("0%", "3%"):
                 gates.append({"rank": int(fs[0]), "tier": fs[1], "is": money(fs[2]),
                               "oos": money(fs[3]), "ret": fs[4], "dd": fs[5],
@@ -113,7 +122,7 @@ def main():
     if not rows:
         sys.exit(f"no summaries under {base}")
     rows.sort(key=lambda r: (r["net0"] is None, -(r["net0"] or 0)))
-    print("| Block | Config | Track | Grp | Net 0% | Net 3% | G3 C/R | MaxDD | Drag/Tail | Nbr | Verdict |")
+    print("| Block | Config | Track | Grp | Net 0% | Net 3% | Chron Ret % | MaxDD | Drag/Tail | Nbr | Verdict |")
     print("| :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- | ---: | :--- |")
     for r in rows:
         g = r["gate"] or {}

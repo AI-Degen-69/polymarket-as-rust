@@ -1,6 +1,9 @@
 # Build the Stage 2 gate-fix report from summary.txt files.
-# New: logs/sweeps/stage2-gatefix/<block>/summary.txt (G3 = chronological per-window, G5 report-only)
+# New: logs/sweeps/stage2-gatefix/<block>/summary.txt (CHRON_RET_PCT = chronological per-window,
+#      Drag/Tail printed as a statistic)
 # Old: logs/sweeps/stage2-win-fix/<block>/ and logs/sweeps/stage2-kellyfix/<block>/ (pre-fix gates)
+# Both gate-label generations parse: historical G1-G6 and the canonical unit-explicit IDs
+# (MIN_WIN_N, IS_NET_0_USD, OOS_NET_0_USD, CHRON_RET_PCT, MAX_DD_PCT, NBR_PCT).
 # Usage: python scripts/stage2-gate-report.py
 import os
 import re
@@ -22,7 +25,11 @@ def money(text):
 
 
 def parse_gate_rows(cols, new_style):
-    """cols: rank tier IS OOS ret [retR] DD drag[/tail] nbr verdict"""
+    """cols: rank tier IS OOS ret [retR] DD drag[/tail] nbr verdict
+
+    The verdict token is copied verbatim, so historical FAIL(G3) and canonical
+    FAIL(CHRON_RET_PCT) / UNDERPOWERED(MIN_WIN_N) all survive unchanged.
+    """
     if new_style:
         return {"rank": int(cols[0]), "tier": cols[1], "is": cols[2], "oos": cols[3],
                 "ret": cols[4].split("/")[0], "retR": cols[4].split("/")[1],
@@ -36,14 +43,14 @@ def read_block(path):
     with open(path, encoding="utf-8-sig", errors="replace") as f:
         lines = f.read().splitlines()
     perf, gates = [], []
-    # Both names: summaries written before 2026-12-12 print "Retain C/R".
-    new_style = any("Retain C/R" in ln or "G3 C/R" in ln for ln in lines)
+    # Three header generations: "Retain C/R" (before 2026-12-12), "G3 C/R", and "Chron Ret %".
+    new_style = any("Retain C/R" in ln or "G3 C/R" in ln or "Chron Ret" in ln for ln in lines)
     mode = None
     for ln in lines:
         if "CONFIG LEADERBOARD - PERFORMANCE METRICS" in ln:
             mode = "perf"
             continue
-        if "G1-G6 SURVIVAL GATES" in ln:
+        if "SURVIVAL GATES" in ln:
             mode = "gate"
             continue
         if mode == "perf":
@@ -101,7 +108,7 @@ def main():
                 "dragtail": g0["dragtail"] if g0 else "?", "verdict0": g0["verdict"] if g0 else "?",
                 "verdict3": g3["verdict"] if g3 else "?",
             })
-    hdr = ("| Block | Config | Net @0% | Net @3% | G3 tail @0% | G2 median @0% | MaxDD new | MaxDD old "
+    hdr = ("| Block | Config | Net @0% | Net @3% | Chron Ret @0% | OOS median @0% | MaxDD new | MaxDD old "
            "| Drag/Tail | First fail @0% | Verdict @0% | Verdict @3% |")
     print(hdr)
     print("| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- | :--- |")

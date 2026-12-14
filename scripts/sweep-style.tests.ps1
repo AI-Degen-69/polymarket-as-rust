@@ -1,4 +1,4 @@
-﻿# Tests for the ANSI helpers embedded in scripts/sweep-params.ps1.
+# Tests for the ANSI helpers embedded in scripts/sweep-params.ps1.
 # Run: pwsh -NoProfile -File scripts/sweep-style.tests.ps1
 [CmdletBinding()]
 param()
@@ -181,15 +181,15 @@ try {
     Assert-True ([Math]::Abs($survEven.OOS - 6.0) -lt 1e-9 -and [Math]::Abs($survEven.IS - 14.0) -lt 1e-9) "equal window nets split 6 OOS / 14 IS"
     Assert-True ([Math]::Abs($survEven.Retain - 100.0) -lt 1e-9) "equal window nets read 100% retention"
 
-    # --- G3 chronological per-window retention ----------------------------
+    # --- CHRON_RET_PCT chronological per-window retention -----------------
     $survChron = Get-SurvivalInputs -CapRuns @() -TotalWindows 10 -IsMultiCapture $true -CaptureCount 2 `
         -SumVolIn 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 1.0, 1.0, 1.0)
     # By index the last 3 windows are OOS: OOS sum 3.0, IS sum 21.0.
     # Per window: (3/3) / (21/7) = 33.33%, not the raw 3/21 = 14.3%.
     Assert-True ([Math]::Abs($survChron.ChronIS - 21.0) -lt 1e-9) "chronological split keeps the last 30% of the window order as OOS"
-    Assert-True ([Math]::Abs($survChron.ChronRetain - 33.33333333) -lt 1e-6) "G3 retention normalizes per window so the 166/387 count gap does not penalize OOS"
+    Assert-True ([Math]::Abs($survChron.ChronRetain - 33.33333333) -lt 1e-6) "CHRON_RET_PCT normalizes per window so the 166/387 count gap does not penalize OOS"
 
-    # --- Split method label (G2/G3 inputs) --------------------------------
+    # --- Split method label (OOS_NET_0_USD / CHRON_RET_PCT inputs) ---------
     Assert-True ($survChron.SplitMethod -eq "random-median") 'a complete window series is labelled random-median'
     $survFallback = Get-SurvivalInputs -CapRuns @(
         [pscustomobject]@{ Windows = 5; NetPlusRebNum = 10.0 },
@@ -203,7 +203,7 @@ try {
         -SumVolIn 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(1.0, 1.0, 1.0)
     Assert-True ($survNoSplit.SplitMethod -eq "none") 'a series too short to split reports no method'
 
-    # --- G4 AllocatedCapital & G5 MergePos / TailDrag ----------------------
+    # --- MAX_DD_PCT AllocatedCapital & Drag/Tail MergePos statistics -------
     $survG45 = Get-SurvivalInputs -CapRuns @() -TotalWindows 4 -IsMultiCapture $true -CaptureCount 2 `
         -SumVolIn 1000.0 -AllocatedCapital 50.0 -SumGross 55.0 -SumSettle -23.62 -SumUnreal 0.0 `
         -SumMergeNet 78.61 -SumMergePos 89.03 -SumMergeNegLoss 10.42 -WindowNets @(15.0, -9.71, 25.0, 26.30)
@@ -219,42 +219,53 @@ try {
         -SumVolIn 100.0 -AllocatedCapital 50.0 -SumGross -90.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(-30.0, -30.0, -30.0)
     # equity 50 -> 20 -> -10 -> -40: peak 50, trough -40 => 180%, not 100%.
     Assert-True ([Math]::Abs($survDeepDD.MaxDD - 180.0) -lt 1e-6) 'drawdown past zero equity is not capped at 100% (180% expected)'
-    $evalDeepDD = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal $survDeepDD.MaxDD -DragVal 12.1 -NbrVal 100.0 -TailDragVal 0.0
-    Assert-True ($evalDeepDD.G4 -eq "FAIL") 'G4 fails an uncapped drawdown above the 25% limit'
+    $evalDeepDD = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal $survDeepDD.MaxDD -NbrVal 100.0 -TotalWindows 450
+    Assert-True ($evalDeepDD.MAX_DD_PCT -eq "FAIL") 'MAX_DD_PCT fails an uncapped drawdown above the 25% limit'
     Assert-True ([Math]::Abs($survG45.Drag - (23.62 / 89.03 * 100.0)) -lt 1e-6) "Expiry drag divides settlement loss by positive merge gains"
     Assert-True ([Math]::Abs($survG45.TailDrag - (34.04 / 89.03 * 100.0)) -lt 1e-6) "Tail drag adds negative merge losses to settlement losses"
     $survPartialWindows = Get-SurvivalInputs -CapRuns @() -TotalWindows 6 -IsMultiCapture $false -CaptureCount 1 `
         -SumVolIn 1000.0 -SumGross 10.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(5.0, 5.0, 5.0, 5.0)
     Assert-True ([double]::IsNaN($survPartialWindows.IS)) 'Partial window series (4 of 6 windows) is not scored as the full sample'
 
-    $evalPass = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 19.4 -DragVal 26.5 -NbrVal 100.0 -TailDragVal 38.2
-    Assert-True ($evalPass.Verdict -eq "APPROVED") "Config passing G1-G6 and TailDrag<=50% is APPROVED"
-    $evalRelabelFail = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 20.9 -DragVal 12.1 -NbrVal 100.0 -TailDragVal 57.3
-    Assert-True ($evalRelabelFail.G5 -eq "FAIL" -and $evalRelabelFail.Verdict -eq "FAIL(G5)") "High negative-merge TailDrag>50% fails G5 despite low settlement drag"
-    $evalUnknownTail = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 19.4 -DragVal 12.1 -NbrVal 100.0
-    Assert-True ($evalUnknownTail.G5 -eq "N/A" -and $evalUnknownTail.Verdict -eq "N/A") "Unknown TailDrag reports G5 N/A and is ineligible for APPROVED"
-    $evalZeroTail = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 19.4 -DragVal 12.1 -NbrVal 100.0 -TailDragVal 0.0
-    Assert-True ($evalZeroTail.G5 -eq "PASS" -and $evalZeroTail.Verdict -eq "APPROVED") "Measured zero TailDrag still passes G5"
-    $evalG4Gated = Evaluate-SurvivalGateRow -ISVal -1.0 -OOSVal 5.0 -RetainVal 90.0 -MaxDDVal 1.0 -DragVal 12.1 -NbrVal 100.0 -TailDragVal 0.0
-    Assert-True ($evalG4Gated.G4 -eq "GATED" -and $evalG4Gated.Verdict -eq "FAIL(G1)") "G4 cannot read PASS when G1 fails, so no config passes on drawdown alone"
-    $script:G5GateReportOnly = $true
-    $evalG5Report = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 20.9 -DragVal 34.0 -NbrVal 100.0 -TailDragVal 65.0
-    Assert-True ($evalG5Report.G5 -eq "REPORT" -and $evalG5Report.Verdict -eq "APPROVED") "G5 report-only shows REPORT and does not block an otherwise passing verdict"
-    $script:G5GateReportOnly = $false
-    $evalG5Enforced = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 20.9 -DragVal 34.0 -NbrVal 100.0 -TailDragVal 65.0
-    Assert-True ($evalG5Enforced.G5 -eq "FAIL" -and $evalG5Enforced.Verdict -eq "FAIL(G5)") "G5 still fails by default when report-only is off"
+    $evalPass = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 19.4 -NbrVal 100.0 -TotalWindows 450
+    Assert-True ($evalPass.Verdict -eq "APPROVED") 'a config clearing every semantic gate is APPROVED'
+    Assert-True ($evalPass.MIN_WIN_N -eq "PASS" -and $evalPass.IS_NET_0_USD -eq "PASS" -and $evalPass.OOS_NET_0_USD -eq "PASS" -and $evalPass.CHRON_RET_PCT -eq "PASS" -and $evalPass.MAX_DD_PCT -eq "PASS" -and $evalPass.NBR_PCT -eq "PASS") 'the result carries the six canonical unit-explicit gate IDs'
+    # Drag/Tail left the gate set (refactor/sweep-semantic-gate-ids): a wild drag reading cannot block.
+    $mkDragRow = {
+        param([string]$px)
+        [PSCustomObject]@{
+            Gamma = "0.12"; VarSpr = "true"; MinT = "1"; XTick = '$0.08'; MaxP = "0.8"
+            MaxPx = $px; LLTh = '$0.015'; LLWin = "1000"; LLCd = "1000"; LLDir = "true"
+            HSkew = "1"; T1Cap = "true"; T1Trig = "off"; EntryDelay = "15s"; EntryCut = "120s"
+            NetPnLNum = 10.0; ISNum = 10.0; OOSNum = 10.0; RetainNum = 70.0; MaxDDNum = 19.4
+            DragNum = 99.0; TailDragNum = 400.0; WindowsNum = 450; NbrNum = [double]::NaN
+            MIN_WIN_N = ""; IS_NET_0_USD = ""; OOS_NET_0_USD = ""; CHRON_RET_PCT = ""; MAX_DD_PCT = ""; NBR_PCT = ""; Verdict = ""
+        }
+    }
+    $dragRows = @((& $mkDragRow '$0.50'), (& $mkDragRow '$0.55'))
+    Update-SurvivalVerdicts -Sorted $dragRows
+    Assert-True ($dragRows[0].Verdict -eq "APPROVED" -and $dragRows[1].Verdict -eq "APPROVED") 'Drag/Tail 99%/400% stays a statistic and never blocks the verdict'
+    Assert-True (-not ($dragRows[0].PSObject.Properties.Name -contains "DRAG_PCT")) 'no drag gate ID exists on the row'
+    $evalG4Gated = Evaluate-SurvivalGateRow -ISVal -1.0 -OOSVal 5.0 -RetainVal 90.0 -MaxDDVal 1.0 -NbrVal 100.0 -TotalWindows 450
+    Assert-True ($evalG4Gated.MAX_DD_PCT -eq "GATED" -and $evalG4Gated.Verdict -eq "FAIL(IS_NET_0_USD)") 'MAX_DD_PCT cannot read PASS when IS_NET_0_USD fails, so no config passes on drawdown alone'
+    $evalRetFail = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 11.66 -MaxDDVal 20.9 -NbrVal 100.0 -TotalWindows 450
+    Assert-True ($evalRetFail.Verdict -eq "FAIL(CHRON_RET_PCT)") 'CHRON_RET_PCT under 50% reports its canonical ID'
+    $evalNbrFail = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 20.9 -NbrVal 33.0 -TotalWindows 450
+    Assert-True ($evalNbrFail.Verdict -eq "FAIL(NBR_PCT)") 'NBR_PCT under 60% reports its canonical ID'
+    $evalOosFail = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal -5.0 -RetainVal 70.0 -MaxDDVal 20.9 -NbrVal 100.0 -TotalWindows 450
+    Assert-True ($evalOosFail.Verdict -eq "FAIL(OOS_NET_0_USD)") 'OOS_NET_0_USD under $0 reports its canonical ID'
 
-    # --- Filter 4: minimum sample size (UNDERPOWERED verdict, windows only) ---
-    $evalUnder = Evaluate-SurvivalGateRow -ISVal 31.68 -OOSVal 1.61 -RetainVal 11.66 -MaxDDVal 24.49 -DragVal 39.11 -NbrVal 100.0 -TailDragVal 63.08 -TotalWindows 241
-    Assert-True ($evalUnder.Verdict -eq "UNDERPOWERED") "241 accepted windows reports UNDERPOWERED instead of FAIL/APPROVED"
-    Assert-True ($evalUnder.G3 -eq "FAIL" -and $evalUnder.G5 -eq "FAIL") "UNDERPOWERED still shows the measured gate cells"
-    $evalUnderPass = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 19.4 -DragVal 26.5 -NbrVal 100.0 -TailDragVal 38.2 -TotalWindows 399
-    Assert-True ($evalUnderPass.Verdict -eq "UNDERPOWERED") "399 accepted windows is still below the 400-window bar"
-    $evalAtBar = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 19.4 -DragVal 26.5 -NbrVal 100.0 -TailDragVal 38.2 -TotalWindows 400
-    Assert-True ($evalAtBar.Verdict -eq "APPROVED") "400 accepted windows meets the bar and can be APPROVED"
-    Assert-True ((Get-VisibleText (Format-VerdictCell -Verdict "UNDERPOWERED" -Width 12)).Length -eq 12) "UNDERPOWERED fits the widened 12-column verdict field"
+    # --- Filter 4: minimum sample size (MIN_WIN_N, windows only) ---
+    $evalUnder = Evaluate-SurvivalGateRow -ISVal 31.68 -OOSVal 1.61 -RetainVal 11.66 -MaxDDVal 24.49 -NbrVal 100.0 -TotalWindows 241
+    Assert-True ($evalUnder.Verdict -eq "UNDERPOWERED(MIN_WIN_N)") '241 accepted windows reports UNDERPOWERED(MIN_WIN_N) instead of FAIL/APPROVED'
+    Assert-True ($evalUnder.MIN_WIN_N -eq "FAIL" -and $evalUnder.CHRON_RET_PCT -eq "FAIL") 'UNDERPOWERED still shows the measured gate cells'
+    $evalUnderPass = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 19.4 -NbrVal 100.0 -TotalWindows 399
+    Assert-True ($evalUnderPass.Verdict -eq "UNDERPOWERED(MIN_WIN_N)") '399 accepted windows is still below the 400-window bar'
+    $evalAtBar = Evaluate-SurvivalGateRow -ISVal 10.0 -OOSVal 10.0 -RetainVal 70.0 -MaxDDVal 19.4 -NbrVal 100.0 -TotalWindows 400
+    Assert-True ($evalAtBar.MIN_WIN_N -eq "PASS" -and $evalAtBar.Verdict -eq "APPROVED") '400 accepted windows meets the bar and can be APPROVED'
+    Assert-True ((Get-VisibleText (Format-VerdictCell -Verdict "UNDERPOWERED(MIN_WIN_N)" -Width 23)).Length -eq 23) 'UNDERPOWERED(MIN_WIN_N) fits the widened verdict field'
 
-    # --- G6 Manhattan-1 adjacency + OOS neighbor survival -----------------
+    # --- NBR_PCT Manhattan-1 adjacency + OOS neighbor survival ------------
     $mkRow = {
         param([string]$px, [string]$t1, [double]$isv, [double]$oosv, [double]$netv)
         [PSCustomObject]@{
@@ -263,7 +274,7 @@ try {
             HSkew = "1"; T1Cap = "true"; T1Trig = $t1; EntryDelay = "15s"; EntryCut = "120s"
             NetPnLNum = $netv; ISNum = $isv; OOSNum = $oosv
             RetainNum = 100.0; MaxDDNum = 10.0; DragNum = 20.0; TailDragNum = 25.0
-            NbrNum = [double]::NaN; G1 = ""; G2 = ""; G3 = ""; G4 = ""; G5 = ""; G6 = ""; Verdict = ""
+            NbrNum = [double]::NaN; MIN_WIN_N = ""; IS_NET_0_USD = ""; OOS_NET_0_USD = ""; CHRON_RET_PCT = ""; MAX_DD_PCT = ""; NBR_PCT = ""; Verdict = ""
         }
     }
     $gridRows = @(
@@ -272,20 +283,20 @@ try {
         (& $mkRow '$0.60' "off" 10.0 10.0 20.0)
     )
     Update-SurvivalVerdicts -Sorted $gridRows
-    Assert-True ([Math]::Abs($gridRows[0].NbrNum - 0.0) -lt 1e-9) 'G6 Manhattan-1 skips non-adjacent $0.60 and rejects OOS-negative $0.55'
-    Assert-True ([Math]::Abs($gridRows[1].NbrNum - 100.0) -lt 1e-9) "G6 interior cell sees both immediate neighbors"
+    Assert-True ([Math]::Abs($gridRows[0].NbrNum - 0.0) -lt 1e-9) 'NBR_PCT Manhattan-1 skips non-adjacent $0.60 and rejects OOS-negative $0.55'
+    Assert-True ([Math]::Abs($gridRows[1].NbrNum - 100.0) -lt 1e-9) "NBR_PCT interior cell sees both immediate neighbors"
 
     # A row's window count must reach the verdict, or a sweep would still print APPROVED.
     $gridRows[0] | Add-Member -NotePropertyName WindowsNum -NotePropertyValue 241
     $gridRows[0] | Add-Member -NotePropertyName FillsNum -NotePropertyValue 5000
     Update-SurvivalVerdicts -Sorted @($gridRows[0], $gridRows[1])
-    Assert-True ($gridRows[0].Verdict -eq "UNDERPOWERED") "Update-SurvivalVerdicts forwards the row's WindowsNum into the verdict"
-    Assert-True ($gridRows[0].Verdict -eq "UNDERPOWERED") "5000 fills on 241 windows cannot rescue the window bar"
-    Assert-True ($gridRows[1].Verdict -ne "UNDERPOWERED") "A row without a window count keeps the legacy verdict path"
+    Assert-True ($gridRows[0].Verdict -eq "UNDERPOWERED(MIN_WIN_N)") "Update-SurvivalVerdicts forwards the row's WindowsNum into the verdict"
+    Assert-True ($gridRows[0].Verdict -eq "UNDERPOWERED(MIN_WIN_N)") "5000 fills on 241 windows cannot rescue the window bar"
+    Assert-True ($gridRows[1].Verdict -ne "UNDERPOWERED(MIN_WIN_N)") "A row without a window count keeps the legacy verdict path"
 
     $gridRows[0].WindowsNum = 450
     Update-SurvivalVerdicts -Sorted @($gridRows[0], $gridRows[1])
-    Assert-True ($gridRows[0].Verdict -ne "UNDERPOWERED") "450 windows clears the bar even with 5000 fills on record"
+    Assert-True ($gridRows[0].Verdict -ne "UNDERPOWERED(MIN_WIN_N)") "450 windows clears the bar even with 5000 fills on record"
 
     $capRuns = @(
         [PSCustomObject]@{ Windows = 2; NetPlusRebNum = 5.0 },
@@ -569,8 +580,8 @@ try {
 
     # Raw-value disambiguation in Update-SurvivalVerdicts
     $rawRows = @(
-        [PSCustomObject]@{ ToxicSpr = '$0.02'; ToxicSprRaw = "20000"; NetPnLNum = 10.0; ISNum = 6.0; OOSNum = 4.0; RetainNum = 70.0; MaxDDNum = 5.0; DragNum = 10.0; TailDragNum = 5.0; WindowsNum = 100; G1="";G2="";G3="";G4="";G5="";G6="";Verdict="";NbrNum=[double]::NaN },
-        [PSCustomObject]@{ ToxicSpr = '$0.02'; ToxicSprRaw = "24000"; NetPnLNum = 12.0; ISNum = 7.0; OOSNum = 5.0; RetainNum = 75.0; MaxDDNum = 4.0; DragNum = 9.0;  TailDragNum = 4.0; WindowsNum = 100; G1="";G2="";G3="";G4="";G5="";G6="";Verdict="";NbrNum=[double]::NaN }
+        [PSCustomObject]@{ ToxicSpr = '$0.02'; ToxicSprRaw = "20000"; NetPnLNum = 10.0; ISNum = 6.0; OOSNum = 4.0; RetainNum = 70.0; MaxDDNum = 5.0; DragNum = 10.0; TailDragNum = 5.0; WindowsNum = 100; MIN_WIN_N="";IS_NET_0_USD="";OOS_NET_0_USD="";CHRON_RET_PCT="";MAX_DD_PCT="";NBR_PCT="";Verdict="";NbrNum=[double]::NaN },
+        [PSCustomObject]@{ ToxicSpr = '$0.02'; ToxicSprRaw = "24000"; NetPnLNum = 12.0; ISNum = 7.0; OOSNum = 5.0; RetainNum = 75.0; MaxDDNum = 4.0; DragNum = 9.0;  TailDragNum = 4.0; WindowsNum = 100; MIN_WIN_N="";IS_NET_0_USD="";OOS_NET_0_USD="";CHRON_RET_PCT="";MAX_DD_PCT="";NBR_PCT="";Verdict="";NbrNum=[double]::NaN }
     )
     Update-SurvivalVerdicts -Sorted $rawRows -DeferOrderGates $false
     Assert-True ($rawRows[0].NbrNum -eq 100.0 -and $rawRows[1].NbrNum -eq 100.0) "Update-SurvivalVerdicts uses *Raw properties when display strings collide"
@@ -583,9 +594,9 @@ try {
     Assert-True ($pDates.Count -eq 3) "stratified sampling covers all 3 UTC dates proportionally"
 
     # --- Deferred order gates (Evaluate-SurvivalGateRow -DeferOrderGates) -
-    $defEval = Evaluate-SurvivalGateRow -ISVal ([double]::NaN) -OOSVal ([double]::NaN) -RetainVal ([double]::NaN) -MaxDDVal ([double]::NaN) -DragVal 12.0 -NbrVal 80.0 -TailDragVal 20.0 -TotalWindows 300 -DeferOrderGates $true -DeferredVerdict "SCREENING"
-    Assert-True ($defEval.G1 -eq "DEFERRED" -and $defEval.G2 -eq "DEFERRED" -and $defEval.G3 -eq "DEFERRED" -and $defEval.G4 -eq "DEFERRED") "deferred mode marks G1-G4 as DEFERRED"
-    Assert-True ($defEval.G5 -eq "PASS" -and $defEval.G6 -eq "PASS" -and $defEval.Verdict -eq "SCREENING") "deferred mode preserves G5/G6 and sets Verdict=SCREENING"
+    $defEval = Evaluate-SurvivalGateRow -ISVal ([double]::NaN) -OOSVal ([double]::NaN) -RetainVal ([double]::NaN) -MaxDDVal ([double]::NaN) -NbrVal 80.0 -TotalWindows 300 -DeferOrderGates $true -DeferredVerdict "SCREENING"
+    Assert-True ($defEval.IS_NET_0_USD -eq "DEFERRED" -and $defEval.OOS_NET_0_USD -eq "DEFERRED" -and $defEval.CHRON_RET_PCT -eq "DEFERRED" -and $defEval.MAX_DD_PCT -eq "DEFERRED") "deferred mode marks the four order gates as DEFERRED"
+    Assert-True ($defEval.NBR_PCT -eq "PASS" -and $defEval.MIN_WIN_N -eq "FAIL" -and $defEval.Verdict -eq "SCREENING") "deferred mode preserves the measured MIN_WIN_N/NBR_PCT cells and sets Verdict=SCREENING"
 
     # --- Build-SweepCliArgs (fresh-slate behavior emission) ---------------
     $baseSpec = [PSCustomObject]@{
@@ -663,14 +674,20 @@ try {
     Assert-True (-not ($kellyArgsOff -contains "--bankroll")) "Build-SweepCliArgs omits Kelly flags when Bankroll=off"
 
     $kellyRows = @(
-        [PSCustomObject]@{ Bankroll = 'small ($100)'; BankrollRaw = "100"; KellyFrac = "0.25"; KellyFracRaw = "0.25"; NetPnLNum = 10.0; ISNum = 6.0; OOSNum = 4.0; RetainNum = 70.0; MaxDDNum = 5.0; DragNum = 10.0; TailDragNum = 5.0; WindowsNum = 100; G1="";G2="";G3="";G4="";G5="";G6="";Verdict="";NbrNum=[double]::NaN },
-        [PSCustomObject]@{ Bankroll = 'medium ($500)'; BankrollRaw = "500"; KellyFrac = "0.25"; KellyFracRaw = "0.25"; NetPnLNum = 20.0; ISNum = 12.0; OOSNum = 8.0; RetainNum = 75.0; MaxDDNum = 4.0; DragNum = 9.0;  TailDragNum = 4.0; WindowsNum = 100; G1="";G2="";G3="";G4="";G5="";G6="";Verdict="";NbrNum=[double]::NaN }
+        [PSCustomObject]@{ Bankroll = 'small ($100)'; BankrollRaw = "100"; KellyFrac = "0.25"; KellyFracRaw = "0.25"; NetPnLNum = 10.0; ISNum = 6.0; OOSNum = 4.0; RetainNum = 70.0; MaxDDNum = 5.0; DragNum = 10.0; TailDragNum = 5.0; WindowsNum = 100; MIN_WIN_N="";IS_NET_0_USD="";OOS_NET_0_USD="";CHRON_RET_PCT="";MAX_DD_PCT="";NBR_PCT="";Verdict="";NbrNum=[double]::NaN },
+        [PSCustomObject]@{ Bankroll = 'medium ($500)'; BankrollRaw = "500"; KellyFrac = "0.25"; KellyFracRaw = "0.25"; NetPnLNum = 20.0; ISNum = 12.0; OOSNum = 8.0; RetainNum = 75.0; MaxDDNum = 4.0; DragNum = 9.0;  TailDragNum = 4.0; WindowsNum = 100; MIN_WIN_N="";IS_NET_0_USD="";OOS_NET_0_USD="";CHRON_RET_PCT="";MAX_DD_PCT="";NBR_PCT="";Verdict="";NbrNum=[double]::NaN }
     )
     Update-SurvivalVerdicts -Sorted $kellyRows -DeferOrderGates $true -DeferredVerdict "SCREENING"
     Assert-True ($kellyRows[0].NbrNum -eq 100.0 -and $kellyRows[0].Verdict -eq "SCREENING") "Update-SurvivalVerdicts recognizes Kelly Bankroll/KellyFrac neighbors with deferred gates"
     Assert-True ($scriptText -match 'kelly_hard_cap.*-ne' -and $scriptText -match 'kelly_slice_alpha') "-ResumeDir validates Kelly hard cap and slice alpha against manifest"
     Assert-True ($scriptText -match 'latency_ms\s*=\s*\[int\]\$latencyMsVal') "sweep manifest records the wire latency"
     Assert-True ($scriptText -match 'priorManifest\.latency_ms -ne') "-ResumeDir validates wire latency against manifest"
+    # --- Canonical gate IDs in the printed summary and console legend ----
+    Assert-True ($scriptText.Contains('MIN_WIN_N>=') -and $scriptText.Contains('IS_NET_0_USD>') -and $scriptText.Contains('OOS_NET_0_USD>')) "summary legend prints the canonical unit-explicit gate IDs"
+    Assert-True ($scriptText.Contains('CHRON_RET_PCT>=50%') -and $scriptText.Contains('MAX_DD_PCT<=25%') -and $scriptText.Contains('NBR_PCT>=60%')) "every gate threshold is printed against its canonical ID"
+    Assert-True ($scriptText.Contains('Drag/Tail = statistic only')) "summary legend states Drag/Tail never blocks"
+    Assert-True (-not $scriptText.Contains('G5 Drag<=')) "no Drag/Tail gate cap remains in the printed legend"
+    Assert-True ($scriptText.Contains('UNDERPOWERED(MIN_WIN_N)')) "underpowered verdict names MIN_WIN_N"
     # --- Syntax check of sweep-params.ps1 --------------------------------
     $parseErrs = $null
     $parseTokens = $null
