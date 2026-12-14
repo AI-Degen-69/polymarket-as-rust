@@ -354,13 +354,12 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
   <p class="kpi-warn"><b>השלב לא מוסיף חלונות.</b> כל <bdi dir="ltr">903</bdi> החלונות נראו בשלב 1 או 2.</p>
 
   <h2>שערים וספים <span class="tag">01</span></h2>
-  <p class="note">התכנית נעולה. השערים <bdi dir="ltr">G1–G6</bdi> לא משתנים. הזנב לדיווח בלבד מאז <bdi dir="ltr">2026-12-11</bdi>. מקור: <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a> סעיפים <bdi dir="ltr">6.1</bdi> ו־<bdi dir="ltr">6.2</bdi>.</p>
+  <p class="note">התכנית נעולה. השערים <bdi dir="ltr">G1–G4</bdi> ו־<bdi dir="ltr">G6</bdi> לא משתנים. הזנב לדיווח בלבד מאז <bdi dir="ltr">2026-12-11</bdi>. מקור: <a href="../PLAN.md" style="color:var(--teal)">PLAN.md</a> סעיפים <bdi dir="ltr">6.1</bdi> ו־<bdi dir="ltr">6.2</bdi>.</p>
   <div class="crit-list">
     <div class="crit-row"><span class="crit-var">G1 · Net IS</span><span class="crit-val">\(\text{IS Net} > \$0\)</span><span class="crit-note">חציון של 200 פיצולי 70/30 אקראיים, זרע 20261210.</span></div>
     <div class="crit-row"><span class="crit-var">G2 · Net OOS</span><span class="crit-val">\(\text{OOS Net} > \$0\)</span><span class="crit-note">אותו חציון אקראי.</span></div>
     <div class="crit-row"><span class="crit-var">G3 · שימור (שער)</span><span class="crit-val">\(\text{retention} \ge 50\%\)</span><span class="crit-note">זנב כרונולוגי, 30% האחרונים מסדר החלונות.</span></div>
     <div class="crit-row"><span class="crit-var">G4 · MaxDD</span><span class="crit-val">\(\text{MaxDD} \le 25\%\)</span><span class="crit-note">נקרא רק כשער G1 עובר, אחרת GATED.</span></div>
-    <div class="crit-row"><span class="crit-var">G5 · Drag/Tail</span><span class="crit-val">\(\text{report only}\)</span><span class="crit-note">שני הערכים נשארים גלויים. אינו חוסם פסק דין.</span></div>
     <div class="crit-row"><span class="crit-var">G6 · שכנים</span><span class="crit-val">\(\text{neighbours} \ge 60\%\)</span><span class="crit-note">שכנים רווחיים בתוך אותו בלוק, צעד ציר אחד.</span></div>
     <div class="crit-row"><span class="crit-var">זכאות וריאנט</span><span class="crit-val">\(\text{APPROVED} \wedge \text{Net} > 0 \wedge \frac{\text{Net}}{\text{Net}_{parent}} \ge 50\%\)</span><span class="crit-note">ארבעה תנאים יחד. שימור יחסי להורה, לא לשער G3.</span></div>
     <div class="crit-row"><span class="crit-var">סגירת דגל</span><span class="crit-val">\(\exists\ \text{variant} \in \text{eligible}\)</span><span class="crit-note">דגל נסגר כשווריאנט אחד לפחות עומד בתנאי הזכאות. אין דגל שנסגר מואריאנט של הורה אחר.</span></div>
@@ -414,7 +413,7 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
 
   <div class="card" style="margin-top:14px">
     <h3>שערים לפי הגדרה</h3>
-    <p class="chart-cap">שורות הן שערי <bdi dir="ltr">G1–G6</bdi> ותנאי הזכאות, עמודות הן ההגדרות, באותו סדר כמו הטבלה הראשונה. ירוק = עומד בסף, אדום = מתחת לסף. שורת הפסק הקפואה בראש נוסחה לפי תנאי השלב: <bdi dir="ltr">G1</bdi> ו־<bdi dir="ltr">G2</bdi>, <bdi dir="ltr">G3 ≥ 50%</bdi>, <bdi dir="ltr">G4 ≤ 25%</bdi> כשהוא נקרא, ו־<bdi dir="ltr">G6 ≥ 60%</bdi>. <bdi dir="ltr">G5</bdi> הוא דיווח בלבד — כשל בו אינו משנה את הפסק. שורת הזכאות נפרדת: ההגדרה זכאית רק אם הפסק הוא <bdi dir="ltr">APPROVED</bdi>, ה־<bdi dir="ltr">Net</bdi> חיובי, והשימור מול ההורה <bdi dir="ltr">50%</bdi> ומעלה.</p>
+    <p class="chart-cap">שורות הן שערי השלב ותנאי הזכאות, עמודות הן ההגדרות, באותו סדר כמו הטבלה הראשונה. ירוק = עומד בסף, אדום = מתחת לסף. שורת הפסק הקפואה בראש נוסחה לפי תנאי השלב: <bdi dir="ltr">G1</bdi> ו־<bdi dir="ltr">G2</bdi>, <bdi dir="ltr">G3 ≥ 50%</bdi>, <bdi dir="ltr">G4 ≤ 25%</bdi> כשהוא נקרא, ו־<bdi dir="ltr">G6 ≥ 60%</bdi>. ערכי <bdi dir="ltr">Drag/Tail</bdi> בטבלה הראשית הם נתון מדווח בלבד. אין להם שורת שער במטריצה. שורת הזכאות נפרדת: ההגדרה זכאית רק אם הפסק הוא <bdi dir="ltr">APPROVED</bdi>, ה־<bdi dir="ltr">Net</bdi> חיובי, והשימור מול ההורה <bdi dir="ltr">50%</bdi> ומעלה.</p>
     <div class="gates-wrap" style="margin-top:10px">
       <table id="gatesTbl">
         <thead id="gatesHead"></thead>
@@ -571,7 +570,7 @@ const TO_STAGE5 = UNFLAGGED + ADV_PARENTS.size;
 const TO_STAGE5_OF = UNFLAGGED + FLAGS;
 document.getElementById("kpis").innerHTML = [
   ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocks} בלוקים · ${M.windows} חלונות`],
-  ["עברו שערי שלב", frac(APPROVED_ROWS, M.scored), "שערים G1–G6 · G5 מדווח בלבד"],
+  ["עברו שערי שלב", frac(APPROVED_ROWS, M.scored), "שערי G1–G4 ו־G6"],
   ["התקדמו", frac(TO_STAGE5, TO_STAGE5_OF), `${UNFLAGGED} ללא דגל (רשום בתכנית) · ${M.cleared} דגלים נסגרו · ${M.held} נשאר`],
 
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
@@ -609,15 +608,11 @@ function verdictPill(v){
   return `<span class="pill ${pass?"pass":wait?"warn":"fail"}">${esc(v)}</span>`;
 }
 function retClass(v){ return v==null ? "c-na" : v>=100 ? "c-good" : v>=50 ? "c-ok" : "c-bad"; }
-function dragClass(v){ return v==null ? "c-na" : v<=30 ? "c-good" : v<=50 ? "c-ok" : "c-bad"; }
-function tailClass(v){ return v==null ? "c-na" : v<=50 ? "c-good" : v<=80 ? "c-ok" : "c-bad"; }
 function nbrClass(s){ const v=parseFloat(s); return Number.isFinite(v) ? (v>=60 ? "c-good" : v>=50 ? "c-ok" : "c-bad") : "c-na"; }
 function ddClass(v){ return v==null ? "c-na" : v>25 ? "c-bad" : "c-good"; }
 function dragTailHTML(s){
   if(!s || s==="—") return "—";
-  const p = String(s).replace(/%/g,"").split("/").map(x=>parseFloat(x));
-  if(p.length!==2 || p.some(isNaN)) return esc(s);
-  return `<bdi dir="ltr"><span class="${dragClass(p[0])}">${p[0]}%</span><span class="dt-sep"> / </span><span class="${tailClass(p[1])}">${p[1]}%</span></bdi>`;
+  return `<bdi dir="ltr">${esc(s)}</bdi>`;
 }
 const bf = document.getElementById("fBlock"), af = document.getElementById("fArm"),
       q = document.getElementById("search");
@@ -839,11 +834,6 @@ function openRow(r, op){
   var headEl = document.getElementById("gatesHead");
   var bodyEl = document.getElementById("gatesBody");
   if(!headEl || !bodyEl) return;
-  function parseDragTail(s){
-    if(!s) return [null, null];
-    var q = String(s).replace(/%/g, "").split("/").map(function(x){ return parseFloat(x); });
-    return [isNaN(q[0]) ? null : q[0], isNaN(q[1]) ? null : q[1]];
-  }
   function nbrNum(r){ var n = parseFloat(((r.gate || {}).neighbors)); return isNaN(n) ? null : n; }
   function gatePass(r, id){
     if(!r.measured) return null;
@@ -853,7 +843,6 @@ function openRow(r, op){
     else if(id === "G2") st = g.oos == null ? null : g.oos > 0;
     else if(id === "G3") st = g.retention == null ? null : g.retention >= 50;
     else if(id === "G4"){ if(g.is != null && g.is > 0) st = g.maxdd == null ? null : g.maxdd <= 25; }
-    else if(id === "G5"){ var dt = parseDragTail(g.drag_tail); if(dt[0] != null && dt[1] != null) st = dt[0] <= 30 && dt[1] <= 50; }
     else if(id === "G6") st = nbrNum(r) == null ? null : nbrNum(r) >= 60;
     else if(id === "ELIG") st = eligOf(r);
     if(st === true && (g.verdict || "") === "FAIL(" + id + ")") return false;
@@ -867,7 +856,6 @@ function openRow(r, op){
       case "G2": return g.oos == null ? "—" : money(g.oos);
       case "G3": return pp(g.retention);
       case "G4": return pp(g.maxdd);
-      case "G5": return dragTailHTML(g.drag_tail);
       case "G6": return g.neighbors || "—";
       case "ELIG": return eligOf(r) ? "כן" : "לא";
     }
@@ -878,7 +866,6 @@ function openRow(r, op){
     {id:"G2", sub:"OOS Net > $0 · אותו חציון"},
     {id:"G3", sub:"שימור ≥ 50% · זנב כרונולוגי"},
     {id:"G4", sub:"MaxDD ≤ 25% · נקרא רק כש־G1 עובר"},
-    {id:"G5", sub:"דיווח בלבד · אינו חוסם פסק דין"},
     {id:"G6", sub:"Nbr ≥ 60% · שכנים בצעד אחד"},
     {id:"ELIG", sub:"APPROVED + Net חיובי + שימור מול הורה ≥ 50%"}
   ];
@@ -886,7 +873,7 @@ function openRow(r, op){
   headEl.innerHTML = "<tr><th>שער \\ הגדרה</th>" + cols.map(function(r){
     return "<th>" + esc(ccode(r)) + "</th>";
   }).join("") + "</tr>";
-  var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">G1+G2+G3+G4+G6 · G5 מדווח</span></td>' + cols.map(function(r){
+  var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">G1+G2+G3+G4+G6</span></td>' + cols.map(function(r){
     if(!r.measured) return '<td class="g-na">ממתין<span class="g-note">ממתין</span></td>';
     var v = (r.gate || {}).verdict || "n/a";
     var states = ["G1","G2","G3","G4","G6"].map(function(id){ return gatePass(r, id); });
@@ -899,10 +886,7 @@ function openRow(r, op){
   bodyEl.innerHTML = verdictRow + gates.map(function(gt){
     return '<tr><td class="gate-name">' + gt.id + '<span class="g-sub">' + gt.sub + '</span></td>' + cols.map(function(r){
       var st = gatePass(r, gt.id);
-      var report = gt.id === "G5";
-      var txt = report ? (st === true ? "עומד · דיווח" : st === false ? "מתחת · דיווח" : "—")
-        : st === true ? "עובר" : st === false ? "לא עובר" : (gt.id === "G4" && r.measured && (r.gate||{}).is != null && (r.gate||{}).is <= 0 ? "GATED" : "—");
-      if(report) return '<td class="gate-report">' + gateVal(r, gt.id) + '<span class="g-note">' + txt + '</span></td>';
+      var txt = st === true ? "עובר" : st === false ? "לא עובר" : (gt.id === "G4" && r.measured && (r.gate||{}).is != null && (r.gate||{}).is <= 0 ? "GATED" : "—");
       var cls = st === true ? "g-pass" : st === false ? "g-fail" : "g-na";
       return '<td class="' + cls + '">' + gateVal(r, gt.id) + '<span class="g-note">' + txt + '</span></td>';
     }).join("") + "</tr>";
