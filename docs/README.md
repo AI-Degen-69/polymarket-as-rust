@@ -50,6 +50,7 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 - [../scripts/sweep_ledger.py](../scripts/sweep_ledger.py) — inspects `logs/sweeps/sweep-ledger.json` for tested vs untested parameters, exports Markdown reports, and backfills existing runs.
 - [../scripts/stage2-gate-report.py](../scripts/stage2-gate-report.py) — builds the Stage 2 gate table from the `summary.txt` files in `logs/sweeps/stage2-gatefix/`, paired with the earlier runs. It shows Net, both retentions, drawdown new vs old, drag, tail, the first failed gate, and the `0%` and `3%` verdicts. Run it with `python scripts/stage2-gate-report.py`.
 - [poly-as-cheatsheet.md](poly-as-cheatsheet.md) — every `poly-as` subcommand, flag, env override, and `data/raw` → `data/pristine` pipeline command in one page.
+- [oracle-frankfurt-latency-feasibility.md](oracle-frankfurt-latency-feasibility.md) — **NO-GO** feasibility study for Oracle Cloud Always Free `eu-frankfurt-1`: Polymarket `DE` API geoblock, 7-day idle-reclamation risk, Windows baseline (`5m` across CLOB REST/WS and Binance WS), Linux/ARM64 compatibility audit, strategy latency impact, and `eu-zurich-1` / `eu-west-1` 24h probe runbook.
 - [../scripts/data_verify_gates.py](../scripts/data_verify_gates.py) — recomputes the six pristine gate values from every tape and diffs them against `manifest.json`. Run it after `data_guard.py --verify-pristine` when the question is whether the recorded gate summaries are true, not only in bounds.
 
 ## Explainers
