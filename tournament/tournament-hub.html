@@ -8,10 +8,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
-  onload="renderMathInElement(document.getElementById('criteriaStack'),{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,ignoredTags:['script','noscript','style','textarea','pre','code'],ignoredClasses:['acc-preview']});"></script>
 <style>
 :root{
   --bg:#111318; --surface:#191c22; --surface2:#1e222a; --ink:#e7e5df; --muted:#98a1ac;
@@ -139,20 +135,33 @@ details.stage-acc > summary:hover{background:color-mix(in srgb,var(--surface2) 7
 details.stage-acc[open] .acc-chev{transform:rotate(-90deg);color:var(--accent)}
 .acc-preview{font-family:var(--mono);font-size:12px;color:var(--muted);direction:ltr;unicode-bidi:isolate}
 details.stage-acc[open] .acc-preview{display:none}
-.acc-body{padding:6px 16px 16px;border-top:1px solid var(--line2)}
-.crit-subhdr{font-size:11.5px;font-weight:700;color:var(--muted);margin:10px 0 6px}
+.acc-body{padding:6px 16px 14px;border-top:1px solid var(--line2)}
+.legend-bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;margin:0 0 12px;font-size:12.5px;color:var(--muted)}
+.legend-bar b{color:var(--ink)}
+.crit-head{direction:ltr;display:grid;grid-template-columns:170px 1fr 340px;gap:16px;padding:6px 0 7px;border-bottom:1px solid var(--line);font-size:11.5px;font-weight:600;color:var(--muted)}
+.crit-head span:nth-child(1){text-align:left}
+.crit-head span:nth-child(2){text-align:center}
+.crit-head span:nth-child(3){text-align:right;direction:rtl}
 .crit-list{direction:ltr;text-align:left;display:flex;flex-direction:column}
-.crit-row{display:grid;grid-template-columns:150px 1fr 230px;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line2);font-size:13px}
+.crit-row{display:grid;grid-template-columns:170px 1fr 340px;gap:16px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line2);font-size:13px}
 .crit-row:last-child{border-bottom:0;padding-bottom:0}
-@media(max-width:700px){.crit-row{grid-template-columns:1fr;gap:4px}}
-.crit-var{font-family:var(--mono);font-weight:600;color:var(--accent);font-size:12.5px}
-.crit-val{color:var(--ink);font-size:13px;overflow-x:auto;text-align:center}
-.crit-val .katex-display{margin:2px 0;text-align:center}
-.crit-val .katex{font-size:1.02em}
+@media(max-width:900px){.crit-head{display:none}.crit-row{grid-template-columns:1fr;gap:6px}}
+.crit-var{font-family:var(--mono);font-weight:600;color:var(--accent);font-size:12px;letter-spacing:.01em}
+.crit-val{color:var(--ink);text-align:center;line-height:1.45}
 .crit-note{direction:rtl;text-align:right;font-family:inherit;font-weight:400;font-size:12.5px;color:var(--muted);line-height:1.5}
-.gates-grid{direction:ltr;text-align:left;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:6px}
-.gate-item{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px 11px;display:flex;align-items:center;gap:10px;font-size:12.5px}
-.gate-id{background:var(--surface);border:1px solid var(--line);color:var(--accent);font-family:var(--mono);font-weight:700;padding:1px 7px;border-radius:5px}
+.math{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;font-family:var(--mono);font-size:12px;background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:6px 12px;direction:ltr;unicode-bidi:isolate}
+.math .v{color:var(--ink);font-weight:600}
+.math .fn{color:var(--accent);font-weight:600}
+.math .sub{font-size:10.5px;color:var(--muted);font-weight:400}
+.math .op{color:var(--accent);font-weight:700}
+.math .logic{color:var(--purple);font-weight:700;padding:0 2px}
+.math .num{color:var(--green);font-weight:600}
+.math .at{color:var(--amber);font-size:11px;font-weight:600;margin-left:2px}
+.math .given{display:inline-flex;align-items:center;gap:5px;border-left:2px solid var(--purple);padding-left:9px;margin-left:4px;color:var(--muted);font-size:11.5px}
+.math .given .v{color:var(--purple);font-weight:600}
+.math .frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.25;font-size:11.5px;padding:0 2px}
+.math .frac .top{border-bottom:1px solid var(--muted);padding:0 5px 2px}
+.math .frac .bot{padding:2px 5px 0}
 
 .f-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px 12px;border-radius:999px;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer}
 .f-btn.active,.f-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--surface2)}
@@ -257,278 +266,262 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
 
 
     <section>
-      <h2>תנאים לעבור שלב <span class="n">04</span></h2>
+      <h2>דרישות מעבר (תנאים למעבר שלב / קידום) <span class="n">04</span></h2>
+      <div class="legend-bar">
+        <span><b>מקרא קצר:</b></span>
+        <span><code>PnL</code> = רווח נטו לחלון ב-<code>0%</code> החזר</span>
+        <span><code>Equity</code> = הון פתיחה (<code>Bankroll</code> או <code>$250</code>) + סכום <code>PnL</code> מצטבר</span>
+        <span><code style="color:var(--purple)">|</code> = <b>בהינתן שמתקיים</b> (תנאי מוקדם לבדיקה)</span>
+      </div>
       <div class="card">
         <div class="acc-toolbar">
-          <span class="muted" style="font-size:13px">לחצו על כל שלב להרחבת הנוסחאות ותנאי הסף (ברוחב מלא ללא שבירת שורות)</span>
+          <span class="mut" style="font-size:13px">כל התנאים בכל שלב נדרשים יחד (<code>AND</code>).</span>
           <button type="button" class="f-btn" id="toggleAllAcc">פתח הכול</button>
         </div>
 
         <div class="acc-stack" id="criteriaStack">
 
-          <!-- STAGE 1 -> 2 -->
+          <!-- שלב 1 -->
           <details class="stage-acc">
             <summary>
               <div class="acc-title">
                 <span class="acc-chev">&#9664;</span>
-                <span class="up"><bdi dir="ltr">Stage 1 &rarr; Stage 2</bdi></span>
-                <span class="badge b-mat">סינון ראשוני · 350w</span>
+                <span class="up">שלב 1</span>
+                <span class="badge b-mat">סינון ראשוני · 350w · 2 תנאים</span>
               </div>
-              <div class="acc-preview">&Delta;Net0/w &ge; +&#36;0.03/w &nbsp;&middot;&nbsp; Tail &le; Tail_base + 5pp &nbsp;&middot;&nbsp; G1–G4 נדחו</div>
+              <div class="acc-preview">DELTA_NET_0_USD_W &middot; TAIL_DELTA_PP</div>
             </summary>
             <div class="acc-body">
-              <div class="crit-subhdr">שני תנאי הסינון יחד מול בסיס הבלוק (שערי G1–G4 נדחו לשלב 2)</div>
+              <div class="crit-head"><span>מזהה תנאי (ID)</span><span>נוסחת מעבר</span><span>תיאור התנאי</span></div>
               <div class="crit-list">
                 <div class="crit-row">
-                  <div class="crit-var">&Delta;/w מול בסיס</div>
-                  <div class="crit-val">$$\Delta \text{Net}_0 / w \ge +\$0.03/w$$</div>
-                  <div class="crit-note">מנצח את הבסיס של הבלוק מעל רף הרעש</div>
+                  <div class="crit-var">DELTA_NET_0_USD_W</div>
+                  <div class="crit-val"><span class="math"><span class="v">Avg PnL/w</span><span class="op">&minus;</span><span class="v">Base Avg PnL/w</span><span class="op">&ge;</span><span class="num">+$0.03/w</span></span></div>
+                  <div class="crit-note">הרווח הממוצע לחלון ב-<code>0%</code> החזר גבוה ב-<code>$0.03/w</code> לפחות מהרווח הממוצע של בסיס הבלוק.</div>
                 </div>
                 <div class="crit-row">
-                  <div class="crit-var">זנב מול בסיס</div>
-                  <div class="crit-val">$$\text{Tail} \le \text{Tail}_{\text{base}} + 5\text{pp}$$</div>
-                  <div class="crit-note">הזנב אינו עולה ביותר מ-5pp מעל הבסיס של הבלוק</div>
+                  <div class="crit-var">TAIL_DELTA_PP</div>
+                  <div class="crit-val"><span class="math"><span class="v">Tail%</span><span class="op">&minus;</span><span class="v">Base Tail%</span><span class="op">&le;</span><span class="num">+5pp</span></span></div>
+                  <div class="crit-note">אחוז הזנב של ההגדרה אינו גבוה ביותר מ-5 נקודות אחוז מאחוז הזנב של בסיס הבלוק.</div>
                 </div>
               </div>
             </div>
           </details>
 
-          <!-- STAGE 2 -> 3 -->
+          <!-- שלב 2 -->
           <details class="stage-acc">
             <summary>
               <div class="acc-title">
                 <span class="acc-chev">&#9664;</span>
-                <span class="warn"><bdi dir="ltr">Stage 2 &rarr; Stage 3</bdi></span>
-                <span class="badge b-risk">553w Holdback OOS</span>
+                <span class="warn">שלב 2</span>
+                <span class="badge b-risk">553w Holdback OOS · 6 תנאים</span>
               </div>
-              <div class="acc-preview">Verdict = APPROVED @ 0% &nbsp;&middot;&nbsp; שערי G1–G4, G6</div>
+              <div class="acc-preview">MIN_WIN_N &middot; IS_NET_0_USD &middot; OOS_NET_0_USD &middot; CHRON_RET_PCT &middot; MAX_DD_PCT &middot; NBR_PCT</div>
             </summary>
             <div class="acc-body">
-              <div class="crit-subhdr">תנאי המעבר המיושם (קבוצה 1 · 5 מובילי מדד הוחרגו ידנית כקבוצה 2)</div>
+              <div class="crit-head"><span>מזהה תנאי (ID)</span><span>נוסחת מעבר</span><span>תיאור התנאי</span></div>
               <div class="crit-list">
                 <div class="crit-row">
-                  <div class="crit-var">Verdict</div>
-                  <div class="crit-val">$$\text{Verdict} = \texttt{APPROVED} \quad @ \; 0\% \text{ rebate}$$</div>
-                  <div class="crit-note">עמידה בכל שערי החובה <bdi dir="ltr">G1–G4</bdi> ו-<bdi dir="ltr">G6</bdi> ב-<bdi dir="ltr">0%</bdi> החזר (ראו למטה)</div>
+                  <div class="crit-var">MIN_WIN_N</div>
+                  <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">&ge;</span><span class="num">400</span></span></div>
+                  <div class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">IS_NET_0_USD</div>
+                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in 70% of windows ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">OOS_NET_0_USD</div>
+                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in remaining 30% ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">CHRON_RET_PCT</div>
+                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Avg PnL/w (last 30%)</span><span class="bot">Avg PnL/w (first 70%)</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">50%</span><span class="given">Avg PnL/w (first 70%) &gt; $0</span></span></div>
+                  <div class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">MAX_DD_PCT</div>
+                  <div class="crit-val"><span class="math"><span class="fn">max</span><span class="sub">(time)</span><span class="frac"><span class="top">Peak Equity &minus; Current Equity</span><span class="bot">Peak Equity</span></span><span>&times; 100%</span><span class="op">&le;</span><span class="num">25%</span><span class="given"><span class="v">IS_NET_0_USD</span> &gt; $0</span></span></div>
+                  <div class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר (מהון פתיחה של בנקרול או <code>$250</code>) היא 25% לכל היותר (בהינתן מעבר <code>IS_NET_0_USD</code>).</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">NBR_PCT</div>
+                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Passing adjacent configs (1 step, 1 param)</span><span class="bot">Total adjacent configs in block</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">60%</span><span class="given">Adjacent configs &ge; 1</span></span></div>
+                  <div class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק (צעד אחד בפרמטר אחד) עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code> (בהינתן שכן אחד לפחות בבלוק).</div>
                 </div>
               </div>
             </div>
           </details>
 
-          <!-- STAGE 3 -> 4 -->
+          <!-- שלב 3 -->
           <details class="stage-acc">
             <summary>
               <div class="acc-title">
                 <span class="acc-chev">&#9664;</span>
-                <span class="info"><bdi dir="ltr">Stage 3 &rarr; Stage 4</bdi></span>
-                <span class="badge b-purp">903w כרונולוגי</span>
+                <span class="info">שלב 3</span>
+                <span class="badge b-mat">903w כרונולוגי · 7 תנאים</span>
               </div>
-              <div class="acc-preview">Verdict = APPROVED @ 0% &nbsp;&middot;&nbsp; שלמות 903 חלונות &nbsp;&middot;&nbsp; שערי G1–G4, G6</div>
+              <div class="acc-preview">MIN_WIN_N &middot; IS_NET_0_USD &middot; OOS_NET_0_USD &middot; CHRON_RET_PCT &middot; MAX_DD_PCT &middot; NBR_PCT &middot; LOG_SYNC_N</div>
             </summary>
             <div class="acc-body">
-              <div class="crit-subhdr">תנאי המעבר המיושמים (שערי G1–G4 ו-G6 + שלמות חלונות)</div>
+              <div class="crit-head"><span>מזהה תנאי (ID)</span><span>נוסחת מעבר</span><span>תיאור התנאי</span></div>
               <div class="crit-list">
                 <div class="crit-row">
-                  <div class="crit-var">Verdict</div>
-                  <div class="crit-val">$$\text{Verdict} = \texttt{APPROVED} \quad @ \; 0\% \text{ rebate}$$</div>
-                  <div class="crit-note">עמידה בכל שערי החובה <bdi dir="ltr">G1–G4</bdi> ו-<bdi dir="ltr">G6</bdi> ב-<bdi dir="ltr">0%</bdi> החזר</div>
+                  <div class="crit-var">MIN_WIN_N</div>
+                  <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">&ge;</span><span class="num">400</span></span></div>
+                  <div class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</div>
                 </div>
                 <div class="crit-row">
-                  <div class="crit-var">שלמות חלונות</div>
-                  <div class="crit-val">$$903 \text{ complete} \quad \text{AND} \quad \sum \text{net\_pnl\_micro} = \text{Net}$$</div>
-                  <div class="crit-note">פחות מ-<code>903</code> או סכום לא תואם = <code>VOID</code></div>
+                  <div class="crit-var">IS_NET_0_USD</div>
+                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in 70% of windows ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">OOS_NET_0_USD</div>
+                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in remaining 30% ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">CHRON_RET_PCT</div>
+                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Avg PnL/w (last 30%)</span><span class="bot">Avg PnL/w (first 70%)</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">50%</span><span class="given">Avg PnL/w (first 70%) &gt; $0</span></span></div>
+                  <div class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">MAX_DD_PCT</div>
+                  <div class="crit-val"><span class="math"><span class="fn">max</span><span class="sub">(time)</span><span class="frac"><span class="top">Peak Equity &minus; Current Equity</span><span class="bot">Peak Equity</span></span><span>&times; 100%</span><span class="op">&le;</span><span class="num">25%</span><span class="given"><span class="v">IS_NET_0_USD</span> &gt; $0</span></span></div>
+                  <div class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר (מהון פתיחה של בנקרול או <code>$250</code>) היא 25% לכל היותר (בהינתן מעבר <code>IS_NET_0_USD</code>).</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">NBR_PCT</div>
+                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Passing adjacent configs (1 step, 1 param)</span><span class="bot">Total adjacent configs in block</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">60%</span><span class="given">Adjacent configs &ge; 1</span></span></div>
+                  <div class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק (צעד אחד בפרמטר אחד) עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code> (בהינתן שכן אחד לפחות בבלוק).</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">LOG_SYNC_N</div>
+                  <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">=</span><span class="num">903</span><span class="logic">&and;</span><span>| Sum of window logs &minus; NET_0_USD |</span><span class="op">&le;</span><span class="num">$0.005</span></span></div>
+                  <div class="crit-note">כל 903 החלונות הושלמו, וההפרש בין סכום רווחי החלונות בלוגים לבין <code>NET_0_USD</code> בסיכום הוא <code>$0.005</code> לכל היותר.</div>
                 </div>
               </div>
             </div>
           </details>
 
-          <!-- STAGE 4 -> 5 -->
+          <!-- שלב 4 -->
           <details class="stage-acc">
             <summary>
               <div class="acc-title">
                 <span class="acc-chev">&#9664;</span>
-                <span class="purp"><bdi dir="ltr">Stage 4 &rarr; Stage 5</bdi></span>
-                <span class="badge b-mat">הושלם · 903w מנגנון · 0 חדש</span>
+                <span class="purp">שלב 4</span>
+                <span class="badge b-mat">903w אבלציית מנגנון · 9 תנאים</span>
               </div>
-              <div class="acc-preview">Verdict = APPROVED @ 0% &nbsp;&middot;&nbsp; Net &gt; &#36;0 &nbsp;&middot;&nbsp; שימור מול הורה &ge; 50% &nbsp;&middot;&nbsp; שלמות חלונות &nbsp;&middot;&nbsp; סגירת דגל</div>
+              <div class="acc-preview">MIN_WIN_N &middot; IS_NET_0_USD &middot; OOS_NET_0_USD &middot; CHRON_RET_PCT &middot; MAX_DD_PCT &middot; NBR_PCT &middot; NET_0_USD &middot; PARENT_RET_PCT &middot; LOG_SYNC_N</div>
             </summary>
             <div class="acc-body">
-              <div class="crit-subhdr">תנאי זכאות של גרסה (כל הארבעה חייבים להתקיים) + סגירת דגל לשורות מסומנות</div>
+              <div class="crit-head"><span>מזהה תנאי (ID)</span><span>נוסחת מעבר</span><span>תיאור התנאי</span></div>
               <div class="crit-list">
                 <div class="crit-row">
-                  <div class="crit-var">Verdict</div>
-                  <div class="crit-val">$$\text{Verdict} = \texttt{APPROVED} \quad @ \; 0\% \text{ rebate}$$</div>
-                  <div class="crit-note">שערי <bdi dir="ltr">G1–G4</bdi> ו-<bdi dir="ltr">G6</bdi> ב-<bdi dir="ltr">0%</bdi> החזר (ראו למטה)</div>
+                  <div class="crit-var">MIN_WIN_N</div>
+                  <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">&ge;</span><span class="num">400</span></span></div>
+                  <div class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</div>
                 </div>
                 <div class="crit-row">
-                  <div class="crit-var">Net</div>
-                  <div class="crit-val">$$\text{Net}_{0\%} > \$0$$</div>
-                  <div class="crit-note">נטו חיובי ב-<bdi dir="ltr">0%</bdi> על <code>903w</code></div>
+                  <div class="crit-var">IS_NET_0_USD</div>
+                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in 70% of windows ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
                 </div>
                 <div class="crit-row">
-                  <div class="crit-var">שימור מול הורה</div>
-                  <div class="crit-val">$$\text{Retention} = \frac{\text{Net}_{\text{variant}}}{\text{Net}_{\text{parent}}} \ge 50\%$$</div>
-                  <div class="crit-note">יחסית להורה שלב 3 (הוחל בשלב 4; בוטל משלב 5 ואילך). <bdi dir="ltr">Net</bdi> הורה &le; &#36;0 פוסל</div>
+                  <div class="crit-var">OOS_NET_0_USD</div>
+                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in remaining 30% ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
                 </div>
                 <div class="crit-row">
-                  <div class="crit-var">שלמות חלונות</div>
-                  <div class="crit-val">$$903 \text{ complete} \quad \text{AND} \quad \sum \text{net\_pnl\_micro} = \text{Net}$$</div>
-                  <div class="crit-note">פחות מ-<code>903</code> או סכום לא תואם = <code>VOID</code>. מריצים שוב באותה פקודה</div>
+                  <div class="crit-var">CHRON_RET_PCT</div>
+                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Avg PnL/w (last 30%)</span><span class="bot">Avg PnL/w (first 70%)</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">50%</span><span class="given">Avg PnL/w (first 70%) &gt; $0</span></span></div>
+                  <div class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</div>
                 </div>
                 <div class="crit-row">
-                  <div class="crit-var">סגירת דגל</div>
-                  <div class="crit-val">$$\text{TAIL-REVIEW cleared} \iff \ge 1 \text{ eligible variant of same parent}$$</div>
-                  <div class="crit-note">אין גרסה זכאית מאותו הורה = <code>HOLDS-FLAG</code>, לא מתקדמת. שורה לא-מסומנת מתקדמת בלי בדיקה</div>
+                  <div class="crit-var">MAX_DD_PCT</div>
+                  <div class="crit-val"><span class="math"><span class="fn">max</span><span class="sub">(time)</span><span class="frac"><span class="top">Peak Equity &minus; Current Equity</span><span class="bot">Peak Equity</span></span><span>&times; 100%</span><span class="op">&le;</span><span class="num">25%</span><span class="given"><span class="v">IS_NET_0_USD</span> &gt; $0</span></span></div>
+                  <div class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר (מהון פתיחה של בנקרול או <code>$250</code>) היא 25% לכל היותר (בהינתן מעבר <code>IS_NET_0_USD</code>).</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">NBR_PCT</div>
+                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Passing adjacent configs (1 step, 1 param)</span><span class="bot">Total adjacent configs in block</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">60%</span><span class="given">Adjacent configs &ge; 1</span></span></div>
+                  <div class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק (צעד אחד בפרמטר אחד) עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code> (בהינתן שכן אחד לפחות בבלוק).</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">NET_0_USD</div>
+                  <div class="crit-val"><span class="math"><span class="v">Sum of PnL (all 903 windows)</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-note">סך הרווח הנקי ב-<code>0%</code> החזר על פני כל 903 החלונות גדול מ-<code>$0</code>.</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">PARENT_RET_PCT</div>
+                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Variant NET_0_USD</span><span class="bot">Parent NET_0_USD (Stage 3)</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">50%</span><span class="given"><span class="v">Parent NET_0_USD</span> &gt; $0</span></span></div>
+                  <div class="crit-note">הרווח הנקי של הגרסה ב-<code>0%</code> החזר הוא 50% לפחות מרווח ההורה שלה משלב 3 (בהינתן רווח הורה חיובי).</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">LOG_SYNC_N</div>
+                  <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">=</span><span class="num">903</span><span class="logic">&and;</span><span>| Sum of window logs &minus; NET_0_USD |</span><span class="op">&le;</span><span class="num">$0.005</span></span></div>
+                  <div class="crit-note">כל 903 החלונות הושלמו, וההפרש בין סכום רווחי החלונות בלוגים לבין <code>NET_0_USD</code> בסיכום הוא <code>$0.005</code> לכל היותר.</div>
                 </div>
               </div>
             </div>
           </details>
 
-          <!-- STAGE 5 -> 6 -->
+          <!-- שלב 5 -->
           <details class="stage-acc">
             <summary>
               <div class="acc-title">
                 <span class="acc-chev">&#9664;</span>
-                <span class="info"><bdi dir="ltr">Stage 5 &rarr; Stage 6</bdi></span>
-                <span class="badge b-purp">מתוכנן · הקפאה · Twin 2 דיליי</span>
+                <span class="info">שלב 5</span>
+                <span class="badge b-purp">מתוכנן · 903w · הקפאה ודיליי · 8 תנאים</span>
               </div>
-              <div class="acc-preview">F1 APPROVED (G1–G4, G6) &nbsp;&middot;&nbsp; F3 שלמות 903 חלונות &nbsp;&middot;&nbsp; F4 DayCI95_Lo &gt; &#36;0 @ 40ms, 100ms</div>
+              <div class="acc-preview">MIN_WIN_N &middot; IS_NET_0_USD &middot; OOS_NET_0_USD &middot; CHRON_RET_PCT &middot; MAX_DD_PCT &middot; NBR_PCT &middot; LOG_SYNC_N &middot; DAY_CI95_LO_USD_W</div>
             </summary>
             <div class="acc-body">
-              <div class="crit-subhdr">כלל הקפאה עדכני לאחר החלטות 2026-12-14 (G5 ו-G7 הוסרו מהשערים). טרם רץ</div>
+              <div class="crit-head"><span>מזהה תנאי (ID)</span><span>נוסחת מעבר</span><span>תיאור התנאי</span></div>
               <div class="crit-list">
                 <div class="crit-row">
-                  <div class="crit-var">F1 · Verdict</div>
-                  <div class="crit-val">$$\text{Verdict} = \texttt{APPROVED} \quad (G1\text{–}G4,\; G6) \; @ \; 0\% \text{ rebate}$$</div>
-                  <div class="crit-note">ממקור <code>summary.txt</code></div>
+                  <div class="crit-var">MIN_WIN_N</div>
+                  <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">&ge;</span><span class="num">400</span></span></div>
+                  <div class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</div>
                 </div>
                 <div class="crit-row">
-                  <div class="crit-var">F3 · שלמות חלונות</div>
-                  <div class="crit-val">$$903 \text{ complete} \quad \text{AND} \quad \sum \text{logs} = \text{Net} \quad @ \; 40\text{ms},\; 100\text{ms}$$</div>
-                  <div class="crit-note">נבדק בכל דיליי בנפרד</div>
+                  <div class="crit-var">IS_NET_0_USD</div>
+                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in 70% of windows ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
                 </div>
                 <div class="crit-row">
-                  <div class="crit-var">F4 · גבול תחתון Net</div>
-                  <div class="crit-val">$$\text{DayCI95\_Lo}(\text{Net}) > \$0 \quad @ \; 40\text{ms},\; 100\text{ms}$$</div>
-                  <div class="crit-note">רווח יומי מקובץ, <code>10,000</code> דגימות. יחס השימור בוטל ב-<bdi dir="ltr">2026-12-13</bdi></div>
-                </div>
-              </div>
-            </div>
-          </details>
-
-          <!-- STAGE 6 -> 7 -->
-          <details class="stage-acc">
-            <summary>
-              <div class="acc-title">
-                <span class="acc-chev">&#9664;</span>
-                <span class="purp"><bdi dir="ltr">Stage 6 &rarr; Stage 7</bdi></span>
-                <span class="badge b-purp">מתוכנן · OOS בתולי &ge; 300w</span>
-              </div>
-              <div class="acc-preview">&ge; 300w בתוליים (&ge; 3 ימי UTC) &nbsp;&middot;&nbsp; Net &gt; &#36;0 &nbsp;&middot;&nbsp; DayCI95_Lo &gt; &#36;0 @ 40/100ms &nbsp;&middot;&nbsp; MaxDD &lt; 25% &nbsp;&middot;&nbsp; 0 שגיאות</div>
-            </summary>
-            <div class="acc-body">
-              <div class="crit-subhdr">תנאי מעבר מתוכננים למבחן ירייה אחת על דאטה בתולי (עדכון 2026-12-14)</div>
-              <div class="crit-list">
-                <div class="crit-row">
-                  <div class="crit-var">דאטה בתולי</div>
-                  <div class="crit-val">$$W_{\text{virgin}} \ge 300 \quad \text{AND} \quad \text{UTC days} \ge 3$$</div>
-                  <div class="crit-note">חלונות שלא נצפו, שוחזרו או שימשו לבחירה בשום שלב</div>
+                  <div class="crit-var">OOS_NET_0_USD</div>
+                  <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in remaining 30% ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
+                  <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
                 </div>
                 <div class="crit-row">
-                  <div class="crit-var">Net וגבול תחתון</div>
-                  <div class="crit-val">$$\text{Net}_{0\%} > \$0 \quad \text{AND} \quad \text{DayCI95\_Lo} > \$0 \quad @ \; 40\text{ms},\; 100\text{ms}$$</div>
-                  <div class="crit-note">רווח חיובי וגבול תחתון חיובי בשני הדיליים</div>
+                  <div class="crit-var">CHRON_RET_PCT</div>
+                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Avg PnL/w (last 30%)</span><span class="bot">Avg PnL/w (first 70%)</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">50%</span><span class="given">Avg PnL/w (first 70%) &gt; $0</span></span></div>
+                  <div class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</div>
                 </div>
                 <div class="crit-row">
-                  <div class="crit-var">MaxDD</div>
-                  <div class="crit-val">$$\text{MaxDD} < 25\%$$</div>
-                  <div class="crit-note">ירידה מקסימלית מהשיא מתחת ל-<code>25%</code></div>
+                  <div class="crit-var">MAX_DD_PCT</div>
+                  <div class="crit-val"><span class="math"><span class="fn">max</span><span class="sub">(time)</span><span class="frac"><span class="top">Peak Equity &minus; Current Equity</span><span class="bot">Peak Equity</span></span><span>&times; 100%</span><span class="op">&le;</span><span class="num">25%</span><span class="given"><span class="v">IS_NET_0_USD</span> &gt; $0</span></span></div>
+                  <div class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר (מהון פתיחה של בנקרול או <code>$250</code>) היא 25% לכל היותר (בהינתן מעבר <code>IS_NET_0_USD</code>).</div>
                 </div>
                 <div class="crit-row">
-                  <div class="crit-var">תקינות ביצוע</div>
-                  <div class="crit-val">$$\text{failed\_flattens} = 0 \quad \text{AND} \quad \text{diffs} = 0$$</div>
-                  <div class="crit-note">אפס כשלי השטחה ואפס פערי התאמה</div>
-                </div>
-              </div>
-            </div>
-          </details>
-
-          <!-- STAGE 7 -> 8a -->
-          <details class="stage-acc">
-            <summary>
-              <div class="acc-title">
-                <span class="acc-chev">&#9664;</span>
-                <span class="purp"><bdi dir="ltr">Stage 7 &rarr; Stage 8a</bdi></span>
-                <span class="badge b-purp">מתוכנן · Tier 2 וביקורת Relayer</span>
-              </div>
-              <div class="acc-preview">wire &le; 100ms &nbsp;&middot;&nbsp; 0 שגיאות &nbsp;&middot;&nbsp; ביקורת fill_ratio &nbsp;&middot;&nbsp; Relayer חתום</div>
-            </summary>
-            <div class="acc-body">
-              <div class="crit-subhdr">תנאי מוכנות לייצור לפני כסף אמיתי</div>
-              <div class="crit-list">
-                <div class="crit-row">
-                  <div class="crit-var">Live Paper + Dry-Run</div>
-                  <div class="crit-val">$$\text{wire} \le 100\text{ms} \quad \text{AND} \quad \text{clock / sign / diff errors} = 0$$</div>
-                  <div class="crit-note">הרצת <code>lifecycle --source live</code> ו-<code>exec --mode dry-run</code></div>
+                  <div class="crit-var">NBR_PCT</div>
+                  <div class="crit-val"><span class="math"><span class="frac"><span class="top">Passing adjacent configs (1 step, 1 param)</span><span class="bot">Total adjacent configs in block</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">60%</span><span class="given">Adjacent configs &ge; 1</span></span></div>
+                  <div class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק (צעד אחד בפרמטר אחד) עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code> (בהינתן שכן אחד לפחות בבלוק).</div>
                 </div>
                 <div class="crit-row">
-                  <div class="crit-var">ביקורת fill_ratio</div>
-                  <div class="crit-val">$$\text{live } \texttt{fill\_ratio} \text{ vs. simulation audited}$$</div>
-                  <div class="crit-note">השוואת מילוי חי מול סימולציה</div>
+                  <div class="crit-var">LOG_SYNC_N</div>
+                  <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">=</span><span class="num">903</span><span class="logic">&and;</span><span>| Sum of window logs &minus; NET_0_USD |</span><span class="op">&le;</span><span class="num">$0.005</span><span class="at">@ 40ms, 100ms</span></span></div>
+                  <div class="crit-note">כל 903 החלונות הושלמו, וסכום רווחי החלונות בלוגים תואם ל-<code>NET_0_USD</code> בסיכום עד <code>$0.005</code>, בכל דיליי בנפרד (<code>40ms</code> ו-<code>100ms</code>).</div>
                 </div>
                 <div class="crit-row">
-                  <div class="crit-var">Relayer חתום</div>
-                  <div class="crit-val">$$\texttt{RelayerClient::submit\_merge} \text{ signed ABI}$$</div>
-                  <div class="crit-note">החלפת <code>calldataPreview</code> בעסקאות <code>ABI</code> חתומות</div>
+                  <div class="crit-var">DAY_CI95_LO_USD_W</div>
+                  <div class="crit-val"><span class="math"><span class="fn">Lower 95% CI</span><span class="sub">(10,000 UTC-day resamples)</span><span class="op">&gt;</span><span class="num">$0/w</span><span class="at">@ 40ms, 100ms</span></span></div>
+                  <div class="crit-note">הגבול התחתון של רווח הסמך 95% היומי (10,000 דגימות מקובצות לפי ימי <code>UTC</code>) גדול מ-<code>$0/w</code>, גם ב-<code>40ms</code> וגם ב-<code>100ms</code>.</div>
                 </div>
-              </div>
-            </div>
-          </details>
-
-          <!-- STAGE 8a -> 8b -->
-          <details class="stage-acc">
-            <summary>
-              <div class="acc-title">
-                <span class="acc-chev">&#9664;</span>
-                <span class="dn"><bdi dir="ltr">Stage 8a &rarr; Stage 8b</bdi></span>
-                <span class="badge b-below">נעול · Canary &rarr; Kelly Scale</span>
-              </div>
-              <div class="acc-preview">Track A &le; &#36;25 + מגבלות חשיפה + אישור אנושי &nbsp;&middot;&nbsp; פאריטי 8a חי &rarr; Track B</div>
-            </summary>
-            <div class="acc-body">
-              <div class="crit-subhdr">תנאי עלייה לכסף אמיתי ומעבר ל-Track B</div>
-              <div class="crit-list">
-                <div class="crit-row">
-                  <div class="crit-var">8a · Canary Live</div>
-                  <div class="crit-val">$$\text{Track A } (V_{\max} \le \$25) \;\text{AND}\; \texttt{exec\_cmd.rs}\text{ limits} \;\text{AND}\; \text{operator sign-off}$$</div>
-                  <div class="crit-note">סנכרון <code>DEFAULTS.json</code>, אכיפת מגבלות חשיפה בזמן ריצה ואישור אנושי מפורש</div>
-                </div>
-                <div class="crit-row">
-                  <div class="crit-var">8b · Kelly Scale</div>
-                  <div class="crit-val">$$\text{8a live fill/merge parity} \;\text{AND}\; \text{Track B } (\text{Bankroll} \ge \$500) \text{ sign-off}$$</div>
-                  <div class="crit-note">נפתח רק לאחר הוכחת פאריטי ביצוע ב-<code>8a</code> ואישור הון מפורש</div>
-                </div>
-              </div>
-            </div>
-          </details>
-
-          <!-- SHARED GATES G1-G4, G6 -->
-          <details class="stage-acc">
-            <summary>
-              <div class="acc-title">
-                <span class="acc-chev">&#9664;</span>
-                <span>שערי חובה משותפים (<bdi dir="ltr">G1–G4, G6</bdi>)</span>
-                <span class="badge b-noise">חל על שלבים 2–5</span>
-              </div>
-              <div class="acc-preview">G1: IS Net &gt; 0 &middot; G2: OOS Net &gt; 0 &middot; G3: ret &ge; 50% &middot; G4: MaxDD &le; 25% &middot; G6: neigh &ge; 60%</div>
-            </summary>
-            <div class="acc-body">
-              <div class="gates-grid">
-                <div class="gate-item"><span class="gate-id">G1</span><span>$\text{IS Net} > \$0$</span></div>
-                <div class="gate-item"><span class="gate-id">G2</span><span>$\text{OOS Net} > \$0$</span></div>
-                <div class="gate-item"><span class="gate-id">G3</span><span>$\text{retention} \ge 50\% \text{ / window}$</span></div>
-                <div class="gate-item"><span class="gate-id">G4</span><span>$\text{MaxDD} \le 25\% \quad (\text{needs } G_1,\; E_0 = B \text{ or } \$250)$</span></div>
-                <div class="gate-item"><span class="gate-id">G6</span><span>$\text{neighbours} \ge 60\%$</span></div>
               </div>
             </div>
           </details>
