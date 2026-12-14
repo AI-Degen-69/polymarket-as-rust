@@ -156,6 +156,7 @@
       <div class="legend-row">
         <span><i class="g-mark"></i>משפחה A — תקרת $100</span>
         <span><i class="b-mark"></i>משפחה B — רעילות / $300</span>
+        <span><i class="a-mark"></i>בקרה (Benchmark)</span>
       </div>
     </div>
     <div class="chart-card">
@@ -163,9 +164,10 @@
       <p class="chart-cap">בחירת ההקפאה מתבססת על יחס גבול סמך תחתון יומי לירידה המקסימלית ב־<bdi dir="ltr">20ms</bdi>, לא על מקסימום רווח גולמי.</p>
       <div class="chartbox" id="chartRiskScatter"></div>
       <div class="legend-row">
-        <span><i class="g-mark"></i>עובר כל השערים</span>
-        <span><i class="r-mark"></i>נכשל בשער</span>
-        <span><i class="a-mark"></i>ממתין למדידה</span>
+        <span><i class="g-mark"></i>עובר כל השערים כולל DayCI95_Lo</span>
+        <span><i class="a-mark"></i>APPROVED ב־20ms · DayCI95_Lo ≤ $0</span>
+        <span><i class="r-mark"></i>נכשל בשער בסיס (NEEDS-OOS / FAIL)</span>
+        <span><i class="b-mark"></i>בקרה (Benchmark)</span>
       </div>
     </div>
   </div>
@@ -198,12 +200,12 @@
   <h2>מה כדאי לדעת <span class="tag">06</span></h2>
   <div class="card" style="margin-top:10px">
     <ul style="margin:0;padding-inline-start:20px;color:#c3cfdf">
-      <li><span class="pill warn">מצב</span> <b>שלב <bdi dir="ltr">5</bdi> נעול ומוכן להרצה.</b> להפעלה עם פלט התקדמות חי: <code>pwsh -NoProfile -File scripts/run-stage5.ps1</code>.</li>
+      <li id="statusKnowLi"><span class="pill warn">מצב</span> <b>שלב <bdi dir="ltr">5</bdi> פעיל.</b> להמשך ריצת הבלוקים הנותרים עם פלט התקדמות חי: <code>.\scripts\run-stage5.ps1 -Resume</code>.</li>
       <li><span class="pill fail">מגבלה</span> <b>אפס חלונות בתולים.</b> כל <bdi dir="ltr">903</bdi> החלונות כבר נראו בשלבים 1–4. רק שלב <bdi dir="ltr">6</bdi> יספק הוכחת <bdi dir="ltr">OOS</bdi> נקייה.</li>
       <li><span class="pill pass">מדידה</span> <b><bdi dir="ltr">Ireland delay (20ms)</bdi> מבוסס על ה־<bdi dir="ltr">smoke test</bdi> של <bdi dir="ltr">2026-12-14</bdi>:</b> <bdi dir="ltr">11.7ms</bdi> חציון ב־<bdi dir="ltr">WS</bdi> (<bdi dir="ltr">~6ms</bdi> לכיוון) ו־<bdi dir="ltr">22.2ms</bdi> ב־<bdi dir="ltr">REST</bdi> (<bdi dir="ltr">~11–14ms</bdi> לכיוון) מול <bdi dir="ltr">64.2ms / 87.9ms</bdi> מהבית בישראל.</li>
       <li><span class="pill pass">לונדון</span> <b><bdi dir="ltr">London delay (5ms)</bdi> מייצג שרת <bdi dir="ltr">AWS eu-west-2</bdi> (<bdi dir="ltr">euw2-az1</bdi>) לאחר אישור <bdi dir="ltr">KYC/KYB</bdi>.</b> הפער בין <bdi dir="ltr">5ms</bdi> ל־<bdi dir="ltr">20ms</bdi> יראה בדיוק כמה דולרים שווה בקשת הגישה ללונדון.</li>
       <li><span class="pill n">דיווח בלבד</span> <b><bdi dir="ltr">G5</bdi> (<bdi dir="ltr">Drag/Tail</bdi>) ו־<bdi dir="ltr">G7</bdi> (חלון גרוע) אינם חוסמים.</b> הם נמדדים ומדווחים לצד הרווח כדי לראות אם ירידת הדיליי מקטינה את הפסדי הסליקה.</li>
-      <li><span class="pill n">המלצה</span> <b>שורה <bdi dir="ltr">46-b</bdi> (<bdi dir="ltr">63-b</bdi>) מוצעת להכללה מפורשת.</b> היא נשרה בשלב <bdi dir="ltr">4</bdi> רק בגלל יחס שימור הורה שבוטל, אף שהייתה נקייה מדגלים בשלב <bdi dir="ltr">3</bdi>.</li>
+      <li><span class="pill n">הכללה</span> <b>שורה <bdi dir="ltr">46-b</bdi> (<bdi dir="ltr">63-b</bdi>) נכללה במפורש באישור מפעיל.</b> היא נשרה בשלב <bdi dir="ltr">4</bdi> רק בגלל יחס שימור הורה שבוטל, אף שהייתה נקייה מדגלים בשלב <bdi dir="ltr">3</bdi>.</li>
       <li><span class="pill n">נדחה</span> <b>בניית <bdi dir="ltr">Linux ARM64</bdi> ומדידת <bdi dir="ltr">24</bdi> שעות ב־<bdi dir="ltr">AWS</bdi> נדחו לאחר מעבר שלב <bdi dir="ltr">6</bdi>.</b></li>
       <li><span class="pill n">בנייה</span> לבנות מחדש עם <code>py -3 tournament/stage-5/dashboard/build_dashboard.py</code>.</li>
     </ul>
@@ -252,12 +254,15 @@ const statusHe = s => STATUS_HE[s] || String(s)
 
 function winCount(r){
   const g = r.gate || {};
+  if(r.logN != null) return +r.logN;
   if(r.eq && r.eq.length) return r.eq.length;
   if(g.is_windows != null && g.oos_windows != null) return (+g.is_windows) + (+g.oos_windows);
   return M.windows != null ? +M.windows : null;
 }
 function logSyncOf(r){
-  if(!r.measured || !r.eq || !r.eq.length || r.net0 == null) return null;
+  if(!r.measured || r.net0 == null) return null;
+  if(r.logN != null && r.logDiff != null) return {n: +r.logN, diff: +r.logDiff};
+  if(!r.eq || !r.eq.length) return null;
   return {n: r.eq.length, diff: Math.abs(r.eq[r.eq.length - 1] - r.net0)};
 }
 function logSyncPass(r){
@@ -268,12 +273,14 @@ function logSyncPass(r){
 }
 function eligOf(r){
   if(!r.measured) return false;
+  if(r.freezeState != null) return r.freezeState === "pass";
   const g = r.gate || {};
   if(g.verdict != null && g.verdict !== "APPROVED") return false;
   const n = parseFloat(g.neighbors);
   const w = winCount(r);
   const envOk = r.envNetOk === true;
-  const ciOk = r.dayCiLo != null && r.dayCiLo > 0 && r.base40DayCiLo != null && r.base40DayCiLo > 0;
+  const ci20 = r.ie20DayCiLo != null ? r.ie20DayCiLo : r.dayCiLo;
+  const ciOk = ci20 != null && ci20 > 0 && r.base40DayCiLo != null && r.base40DayCiLo > 0;
   return w != null && w >= 400
     && logSyncPass(r) === true
     && g.is != null && g.is > 0
@@ -284,8 +291,31 @@ function eligOf(r){
     && g.maxdd != null && g.maxdd <= 25
     && Number.isFinite(n) && n >= 60;
 }
+function rowFailReason(r){
+  if(!r.measured) return r.note || "ממתין לריצת שלב 5 (מקור שלב 4: " + (r.sourceId || "—") + ")";
+  const g = r.gate || {};
+  const fails = [];
+  if(g.verdict && g.verdict !== "APPROVED") fails.push("פסק דין " + g.verdict);
+  if(logSyncPass(r) === false) fails.push("LOG_SYNC_N");
+  if(g.is != null && g.is <= 0) fails.push("IS ≤ $0");
+  if(g.oos != null && g.oos <= 0) fails.push("OOS ≤ $0");
+  if(r.net0 != null && r.net0 <= 0) fails.push("Net ≤ $0");
+  if(r.envNetOk === false) fails.push("Net שלילי ברמת דיליי אחרת");
+  if(g.retention != null && g.retention < 50) fails.push("שימור כרונולוגי < 50%");
+  if(g.maxdd != null && g.maxdd > 25) fails.push("MaxDD > 25%");
+  if(r.envMaxDdOk === false && (g.maxdd == null || g.maxdd <= 25)) fails.push("MaxDD > 25% ב־40ms/60ms");
+  const nbr = parseFloat(g.neighbors);
+  if(Number.isFinite(nbr) && nbr < 60) fails.push("שכנים < 60%");
+  const ci20 = r.ie20DayCiLo != null ? r.ie20DayCiLo : (r.arm === "lat20" ? r.dayCiLo : null);
+  if(ci20 != null && ci20 <= 0) fails.push(`DayCI95_Lo(20ms) ${ci20.toFixed(4)}/w ≤ $0`);
+  if(r.base40DayCiLo != null && r.base40DayCiLo <= 0) fails.push(`DayCI95_Lo(40ms) ${r.base40DayCiLo.toFixed(4)}/w ≤ $0`);
+  if(fails.length) return (r.family === "bench" ? "בקרה · " : "נכשל: ") + fails.join(" · ");
+  if(r.freezeState === "on_track") return "עובר כל שער שנמדד — ממתין להשלמת 5ms ו־60ms";
+  return "כשיר להקפאה: עומד בכל 9 התנאים כולל DayCI95_Lo ו־5–60ms";
+}
 
 const ELIG_COUNT = ROWS.filter(eligOf).length;
+const ONTRACK_COUNT = ROWS.filter(r => r.measured && r.freezeState === "on_track").length;
 const APPROVED_ROWS = ROWS.filter(r => r.measured && (r.gate || {}).verdict === "APPROVED").length;
 
 document.getElementById("metaline").innerHTML = [
@@ -304,9 +334,12 @@ sb.className = "banner" + (M.status === "READ COMPLETE" ? "" : " warn");
 sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)}</div>`;
 
 document.getElementById("kpis").innerHTML = [
-  ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocks} בלוקים (3 רמות דיליי × 16 שורות) · ${M.windows} חלונות`],
-  ["עברו שערי שלב", frac(APPROVED_ROWS, M.scored || M.planned), "9 תנאי מעבר · G5 ו־G7 לדיווח בלבד"],
-  ["מועמדים + בקרה", frac(M.uniqueFreezeEligible || 0, M.uniqueCandidates || 15), '13 Kelly (כולל <bdi dir="ltr">46-b</bdi>) + 2 בקרה (<bdi dir="ltr">Benchmark</bdi>)']
+  ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocksRun || 0} מתוך ${M.blocks} בלוקים הסתיימו · ${M.windows} חלונות`],
+  ["APPROVED בסריקה", frac(APPROVED_ROWS, M.scored || M.planned), "שערי summary.txt · G5 ו־G7 לדיווח בלבד"],
+  ["כשירות להקפאה (Kelly)", frac(M.uniqueFreezeEligible || 0, M.uniqueCandidates || 13),
+    (M.uniqueOnTrack && M.blocksRun < M.blocks)
+      ? `${M.uniqueOnTrack} במסלול · ממתין ל־5ms/60ms`
+      : '9 תנאי מעבר (כולל <bdi dir="ltr">DayCI95_Lo &gt; $0</bdi> ב־<bdi dir="ltr">20/40ms</bdi>)']
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
 
 /* ---- 01 parameter matrix ---- */
@@ -397,32 +430,46 @@ const bf = document.getElementById("fBlock"), af = document.getElementById("fArm
 const tblBody = document.querySelector("#tbl tbody");
 
 function defaultsRowHTML(){
+  const d20 = ROWS.find(r => r.block === "S5-00-bench-lat20" && r.idx === 2 && r.measured);
+  const d5  = ROWS.find(r => r.block === "S5-00-bench-lat5"  && r.idx === 2 && r.measured);
+  const d60 = ROWS.find(r => r.block === "S5-00-bench-lat60" && r.idx === 2 && r.measured);
+  const g20 = (d20 && d20.gate) || {};
+  const delta = d20 ? (d20.net0 - 76.37) : null;
+  const extra = [
+    d5  ? `5ms: ${d5.net0 >= 0 ? "+" : "-"}$${Math.abs(d5.net0).toFixed(2)}` : null,
+    d60 ? `60ms: ${d60.net0 >= 0 ? "+" : "-"}$${Math.abs(d60.net0).toFixed(2)}` : null
+  ].filter(Boolean).join(" · ");
+  const note = d20
+    ? `בקרת DEFAULTS.json ב־20ms (${d20.net0 >= 0 ? "+" : "-"}$${Math.abs(d20.net0).toFixed(2)}) מול עוגן 40ms (+$76.37)` + (extra ? ` · ${extra}` : "")
+    : "עוגן 40ms מאומת משלב 4 (44-c: +$76.37); יתעדכן אוטומטית ב־5/20/60ms מ־S5-00-bench";
   return `<tr class="defaults-row">
     <td><span class="def-badge">DEFAULTS</span></td>
-    <td class="num" style="text-align:start">בסיס</td>
+    <td class="num" style="text-align:start">${d20 ? '<span class="src">71-b</span>' : "בסיס"}</td>
     <td><span class="val-default">בקרה ראשית (DEFAULTS.json · $50 · EP 0.8 · Tox off)</span></td>
-    <td class="num c-na">—</td>
+    <td class="num ${d20 ? cls(d20.net0) : "c-na"}">${d20 ? money(d20.net0) : "—"}</td>
     <td class="num g">${money(76.37)}</td>
-    <td class="num c-na">—</td>
-    <td class="num">${money(-12.39)}</td>
-    <td class="num c-bad"><bdi dir="ltr">38%</bdi></td>
-    <td class="num c-na">—</td>
-    <td class="num c-na">—</td>
-    <td class="num c-na">—</td>
-    <td class="num c-na">—</td>
+    <td class="num ${delta != null ? cls(delta) : "c-na"}">${delta != null ? money(delta) : "—"}</td>
+    <td class="num">${money(d20 && d20.worst != null ? d20.worst : -12.39)}</td>
+    <td class="num ${d20 ? ddClass(g20.maxdd) : "c-bad"}"><bdi dir="ltr">${d20 && g20.maxdd != null ? g20.maxdd.toFixed(0) + "%" : "38%"}</bdi></td>
+    <td class="num">${d20 ? dragTailHTML(g20.drag_tail) : "—"}</td>
+    <td class="num ${d20 ? cls(d20.dayCiLo) : "c-na"}">${d20 ? money4(d20.dayCiLo) : "—"}</td>
+    <td class="num ${d20 ? retClass(g20.retention) : "c-na"}">${d20 ? pp(g20.retention) : "—"}</td>
+    <td class="num ${d20 ? nbrClass(g20.neighbors) : "c-na"}">${d20 ? esc(g20.neighbors || "—") : "—"}</td>
+    <td>${d20 ? verdictPill(g20.verdict) : '<span class="pill n">בקרה</span>'}</td>
     <td><span class="pill n">בקרה</span></td>
-    <td><span class="pill n">—</span></td>
-    <td class="why">עוגן 40ms מאומת משלב 4 (44-c: +$76.37); יתעדכן אוטומטית ב־5/20/60ms מ־S5-00-bench</td></tr>`;
+    <td class="why">${esc(note)}</td></tr>`;
 }
 
 function rowHTML(r){
   const g = r.gate || {}, dd = g.maxdd == null ? 0 : Math.min(g.maxdd, 100);
   const chips = Object.entries(r.params || {}).map(([k,v]) => '<span class="val-mod" title="' + esc(k) + '">' + esc(k) + ' ' + esc(v) + '</span>').join(" ");
   const delta40 = (r.measured && r.net0 != null && r.base40Net != null) ? (r.net0 - r.base40Net) : null;
-  const why = !r.measured
-    ? (r.note || "ממתין לריצת שלב 5 (מקור שלב 4: " + (r.sourceId || "—") + ")")
-    : eligOf(r) ? "כשיר להקפאה: עומד בכל 9 התנאים כולל DayCI95_Lo ו־60ms"
-    : "לא כשיר להקפאה: נכשל באחד מתנאי שלב 5";
+  const why = rowFailReason(r);
+  const freezeBadge = !r.measured ? `<span class="pill n">ממתין</span>`
+    : r.family === "bench" ? `<span class="pill n">בקרה</span>`
+    : r.freezeState === "pass" ? `<span class="pill pass">כן</span>`
+    : r.freezeState === "on_track" ? `<span class="pill warn">במסלול</span>`
+    : `<span class="pill fail">לא</span>`;
   return `<tr tabindex="0" data-row="${ROWS.indexOf(r)}">
     <td class="cg-id"><span class="src">${esc(bcode(r))}</span></td>
     <td class="cg-id"><span class="src">${esc(ccode(r))}</span></td>
@@ -437,11 +484,11 @@ function rowHTML(r){
     <td class="num cg-gate"><span class="${retClass(g.retention)}">${r.measured?pp(g.retention):"—"}</span></td>
     <td class="num cg-gate ${nbrClass(g.neighbors)}">${r.measured?esc(g.neighbors||"—"):"—"}</td>
     <td class="cg-verdict">${verdictPill(r.measured?(g.verdict||"n/a"):null)}</td>
-    <td class="cg-verdict">${r.measured?`<span class="pill ${eligOf(r)?"pass":"n"}">${eligOf(r)?"כן":"לא"}</span>`:`<span class="pill n">ממתין</span>`}</td>
+    <td class="cg-verdict">${freezeBadge}</td>
     <td class="why cg-verdict">${esc(why)}</td></tr>`;
 }
 
-let stateFilter = M.scored > 0 ? "eligible" : "";
+let stateFilter = ELIG_COUNT > 0 ? "eligible" : (M.scored > 0 ? "measured" : "");
 let lastFilteredRows = ROWS;
 function okState(r){
   if(stateFilter === "measured") return r.measured;
@@ -481,12 +528,14 @@ document.getElementById("verdictStrip").innerHTML = [
 
 /* ---- 04 analysis ---- */
 document.getElementById("armCards").innerHTML = ["lat5","lat20","lat60"].map(a=>{
-  const st = (M.armStat||{})[a] || {measured:0, eligible:0};
+  const st = (M.armStat||{})[a] || {measured:0, approved:0, eligible:0, onTrack:0};
   const blocks = [...new Set(ROWS.filter(r=>r.arm===a).map(r=>r.block))];
   const done = blocks.filter(b => (M.blocksInfo||[]).find(x=>x.block===b&&x.run)).length;
+  const bigNum = M.blocksRun === M.blocks ? st.eligible : st.approved;
+  const bigLbl = M.blocksRun === M.blocks ? "כשירות" : "APPROVED";
   return `<div class="card ${a==="lat20"?"trackB":a==="lat5"?"trackR":"trackA"}">
     <h3><bdi dir="ltr">${ARM[a]}</bdi></h3>
-    <div class="big">${ROWS.filter(r=>r.arm===a && eligOf(r)).length} <span style="font-size:14px;color:var(--dim);font-weight:400">כשירות</span></div>
+    <div class="big">${bigNum} <span style="font-size:14px;color:var(--dim);font-weight:400">${bigLbl}</span></div>
     <div class="small">${st.measured} נמדדו · ${done} מתוך ${blocks.length} בלוקים</div>
     <div class="small" style="margin-top:8px">${{
       lat5:"שרת AWS לונדון (eu-west-2 / euw2-az1) לאחר אישור KYC/KYB. מראה את הגבול המהיר ביותר וכמה דולרים שווה הגישה ללונדון.",
@@ -495,14 +544,166 @@ document.getElementById("armCards").innerHTML = ["lat5","lat20","lat60"].map(a=>
     }[a]}</div></div>`;
 }).join("");
 
+const tipEl = document.getElementById("tip");
+function bindTip(el, html){
+  if(!tipEl) return;
+  el.style.cursor = "pointer";
+  el.addEventListener("mouseenter", ()=>{ tipEl.innerHTML = html; tipEl.classList.add("on"); });
+  el.addEventListener("mousemove", e=>{
+    tipEl.style.left = Math.min(e.clientX + 14, window.innerWidth - 320) + "px";
+    tipEl.style.top = (e.clientY + 14) + "px";
+  });
+  el.addEventListener("mouseleave", ()=>tipEl.classList.remove("on"));
+}
+
+/* 1. Latency curve chart (5 -> 20 -> 40 -> 60ms) */
 document.getElementById("latTag").textContent = M.scored === 0 ? "ממתין לנתונים" : (M.scored + " מדידות");
-document.getElementById("riskTag").textContent = M.scored === 0 ? "ממתין ל־20ms" : (ROWS.filter(r=>r.arm==="lat20"&&r.measured).length + " שורות");
-document.getElementById("chartLatCurve").innerHTML = M.scored === 0
-  ? '<p class="small" style="padding:18px 8px">גרף עקומות הדיליי (<bdi dir="ltr">5ms → 20ms → 40ms → 60ms</bdi>) יתמלא אוטומטית עם סיום הבלוקים.</p>'
-  : '<p class="small">טוען נתוני דיליי…</p>';
-document.getElementById("chartRiskScatter").innerHTML = M.scored === 0
-  ? '<p class="small" style="padding:18px 8px">מפת <bdi dir="ltr">DayCI95_Lo</bdi> מול <bdi dir="ltr">MaxDD</bdi> ב־<bdi dir="ltr">20ms</bdi> תתמלא לאחר ריצת שלב 5A.</p>'
-  : '<p class="small">טוען מפת סיכון…</p>';
+(function chartLatCurve(){
+  const box = document.getElementById("chartLatCurve");
+  if(!box) return;
+  if(M.scored === 0){
+    box.innerHTML = '<p class="small" style="padding:18px 8px">גרף עקומות הדיליי (<bdi dir="ltr">5ms → 20ms → 40ms → 60ms</bdi>) יתמלא אוטומטית עם סיום הבלוקים.</p>';
+    return;
+  }
+  const lat20Rows = ROWS.filter(r => r.arm === "lat20" && !(r.grid === "02c" && r.idx === 3));
+  const series = lat20Rows.map(r => {
+    const an = r.armsNet || {"5":null, "20":r.measured?r.net0:null, "40":r.base40Net, "60":null};
+    const pts = [["5",0],["20",1],["40",2],["60",3]]
+      .filter(([k]) => an[k] != null)
+      .map(([k, xi]) => ({k, xi, v: an[k]}));
+    return {r, an, pts, color: r.family==="cap100" ? "#56d364" : r.family==="tox300" ? "#7aa2f7" : "#e3b341", dash: r.family==="bench"};
+  }).filter(s => s.pts.length >= 2);
+  if(!series.length){
+    box.innerHTML = '<p class="small" style="padding:18px 8px">ממתין לשתי רמות דיליי לפחות.</p>';
+    return;
+  }
+  const allV = [0]; series.forEach(s => s.pts.forEach(p => allV.push(p.v)));
+  let lo = Math.min(...allV), hi = Math.max(...allV);
+  const pad = (hi - lo) * 0.1 || 20; lo = Math.min(0, lo - pad * 0.4); hi += pad;
+  const W = 560, H = 310, pL = 54, pR = 62, pT = 16, pB = 34, pw = W - pL - pR, ph = H - pT - pB;
+  const X = xi => pL + pw * xi / 3;
+  const Y = v => pT + ph * (1 - (v - lo) / (hi - lo));
+  const fmt$ = v => (v < 0 ? "−$" : "$") + Math.abs(Math.round(v));
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="עקומת דיליי 5 עד 60ms">`;
+  for(let g = 0; g <= 4; g++){
+    const v = lo + (hi - lo) * g / 4, y = Y(v);
+    svg += `<line x1="${pL}" x2="${W-pR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line2)"/>`;
+    svg += `<text x="${pL-6}" y="${(y+3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">${fmt$(v)}</text>`;
+  }
+  if(lo < 0 && hi > 0){
+    svg += `<line x1="${pL}" x2="${W-pR}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--ink)" opacity="0.35" stroke-dasharray="4 3"/>`;
+  }
+  [["5ms",0],["20ms",1],["40ms",2],["60ms",3]].forEach(([lbl, xi]) => {
+    const x = X(xi);
+    svg += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${pT}" y2="${pT+ph}" stroke="var(--line2)" opacity="0.5"/>`;
+    svg += `<text x="${x.toFixed(1)}" y="${H-14}" text-anchor="middle" font-size="10" fill="var(--dim)" font-family="var(--mono)">${lbl}</text>`;
+  });
+  svg += `<text x="${(pL+W-pR)/2}" y="${H-2}" text-anchor="middle" font-size="9.5" fill="var(--dim)">דיליי (ms) · לונדון ← אירלנד ← ברירת מחדל ← לחץ</text>`;
+  const lblPos = series.map((s, idx) => {
+    const lastP = s.pts[s.pts.length - 1];
+    return { idx, x: X(lastP.xi) + 6, y: Y(lastP.v) + 3, txt: s.r.sourceId.split(" ")[0], col: s.color };
+  }).sort((a, b) => a.y - b.y);
+  for(let i = 1; i < lblPos.length; i++){
+    if(lblPos[i].y - lblPos[i - 1].y < 10.5) lblPos[i].y = lblPos[i - 1].y + 10.5;
+  }
+  const lblByIdx = {}; lblPos.forEach(l => { lblByIdx[l.idx] = l; });
+  series.forEach((s, idx) => {
+    const d = s.pts.map((p, k) => `${k===0?"M":"L"}${X(p.xi).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
+    const lp = lblByIdx[idx];
+    svg += `<g class="lc-s" data-i="${idx}">`;
+    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.dash?1.6:1.8}" opacity="0.82"${s.dash?' stroke-dasharray="5 3"':""}/>`;
+    s.pts.forEach(p => {
+      svg += `<circle cx="${X(p.xi).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3.4" fill="${s.color}" stroke="var(--bg)" stroke-width="1"/>`;
+    });
+    svg += `<text x="${lp.x.toFixed(1)}" y="${lp.y.toFixed(1)}" font-size="8.5" fill="${s.color}" font-family="var(--mono)" opacity="0.92">${esc(lp.txt)}</text>`;
+    svg += `</g>`;
+  });
+  svg += `</svg>`;
+  box.innerHTML = svg;
+  box.querySelectorAll(".lc-s").forEach(el => {
+    const s = series[+el.getAttribute("data-i")];
+    const an = s.an;
+    bindTip(el, `<b>${esc(s.r.sourceId)}</b> (${esc(FAM[s.r.family])})<br>` +
+      `5ms: ${an["5"]==null?"ממתין":money(an["5"])} · 20ms: ${an["20"]==null?"ממתין":money(an["20"])}<br>` +
+      `40ms: ${an["40"]==null?"—":money(an["40"])} · 60ms: ${an["60"]==null?"ממתין":money(an["60"])}`);
+  });
+})();
+
+/* 2. Risk scatter at Ireland delay 20ms (DayCI95_Lo vs MaxDD) */
+const lat20Measured = ROWS.filter(r => r.arm === "lat20" && r.measured);
+document.getElementById("riskTag").textContent = lat20Measured.length === 0 ? "ממתין ל־20ms" : (lat20Measured.length + " שורות");
+(function chartRiskScatter(){
+  const box = document.getElementById("chartRiskScatter");
+  if(!box) return;
+  const pts = lat20Measured.filter(r => r.dayCiLo != null && (r.gate || {}).maxdd != null);
+  if(!pts.length){
+    box.innerHTML = '<p class="small" style="padding:18px 8px">מפת <bdi dir="ltr">DayCI95_Lo</bdi> מול <bdi dir="ltr">MaxDD</bdi> ב־<bdi dir="ltr">20ms</bdi> תתמלא לאחר ריצת שלב 5A.</p>';
+    return;
+  }
+  const W = 560, H = 310, pL = 62, pR = 20, pT = 16, pB = 34, pw = W - pL - pR, ph = H - pT - pB;
+  const maxX = Math.max(26, ...pts.map(r => r.gate.maxdd + 2));
+  const yVals = [0, 0.05, ...pts.map(r => r.dayCiLo)];
+  const loY = Math.min(...yVals) - 0.02, hiY = Math.max(...yVals) + 0.02;
+  const X = dd => pL + pw * (dd / maxX);
+  const Y = ci => pT + ph * (1 - (ci - loY) / (hiY - loY));
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="DayCI95_Lo מול MaxDD ב-20ms">`;
+  // Pass quadrant (MaxDD <= 25% AND DayCI95_Lo > 0)
+  const x25 = X(25), y0 = Y(0);
+  if(y0 > pT){
+    svg += `<rect x="${pL}" y="${pT}" width="${Math.max(0, x25 - pL).toFixed(1)}" height="${Math.max(0, y0 - pT).toFixed(1)}" fill="#56d364" opacity="0.07"/>`;
+  }
+  for(let g = 0; g <= 4; g++){
+    const v = loY + (hiY - loY) * g / 4, y = Y(v);
+    svg += `<line x1="${pL}" x2="${W-pR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line2)"/>`;
+    svg += `<text x="${pL-6}" y="${(y+3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">${v<0?"−$":"+$"}${Math.abs(v).toFixed(2)}</text>`;
+  }
+  [0, 5, 10, 15, 20, 25].forEach(dd => {
+    const x = X(dd);
+    svg += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${pT}" y2="${pT+ph}" stroke="var(--line2)" opacity="0.5"/>`;
+    svg += `<text x="${x.toFixed(1)}" y="${H-14}" text-anchor="middle" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">${dd}%</text>`;
+  });
+  svg += `<line x1="${pL}" x2="${W-pR}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="#56d364" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.8"/>`;
+  svg += `<line x1="${x25.toFixed(1)}" x2="${x25.toFixed(1)}" y1="${pT}" y2="${pT+ph}" stroke="#ef6a6a" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.8"/>`;
+  svg += `<text x="${(pL+W-pR)/2}" y="${H-2}" text-anchor="middle" font-size="9.5" fill="var(--dim)">MaxDD % (20ms · סף חוסם 25%)</text>`;
+  const rLbls = pts.map((r, idx) => ({
+    idx, cx: X(r.gate.maxdd), cy: Y(r.dayCiLo), y: Y(r.dayCiLo) + 3,
+    txt: (r.grid === "02c" && r.idx === 3) ? "" : ccode(r)
+  }));
+  // De-overlap labels that share similar X (e.g. MaxDD = 8%)
+  const placed = rLbls.filter(l => l.txt).sort((a, b) => a.y - b.y);
+  for(let i = 1; i < placed.length; i++){
+    for(let j = i - 1; j >= 0; j--){
+      if(Math.abs(placed[i].cx - placed[j].cx) < 42 && placed[i].y - placed[j].y < 11){
+        placed[i].y = placed[j].y + 11;
+      }
+    }
+  }
+  const rLblMap = {}; rLbls.forEach(l => { rLblMap[l.idx] = l; });
+  pts.forEach((r, idx) => {
+    const cx = X(r.gate.maxdd), cy = Y(r.dayCiLo), lp = rLblMap[idx];
+    const col = r.family === "bench" ? "#7aa2f7"
+      : (r.gate.verdict !== "APPROVED") ? "#ef6a6a"
+      : (r.dayCiLo > 0 && (r.base40DayCiLo == null || r.base40DayCiLo > 0)) ? "#56d364"
+      : "#e3b341";
+    svg += `<g class="rs-pt" data-i="${idx}">`;
+    svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="${col}" stroke="var(--bg)" stroke-width="1.2" opacity="0.92"/>`;
+    if(lp.txt){
+      const label = (r.grid === "01c" && r.idx === 2) ? "74-b / 75-c" : lp.txt;
+      svg += `<text x="${(cx+8).toFixed(1)}" y="${lp.y.toFixed(1)}" font-size="8.5" fill="var(--ink)" font-family="var(--mono)">${esc(label)}</text>`;
+    }
+    svg += `</g>`;
+  });
+  svg += `</svg>`;
+  box.innerHTML = svg;
+  box.querySelectorAll(".rs-pt").forEach(el => {
+    const r = pts[+el.getAttribute("data-i")];
+    bindTip(el, `<b>${esc(ccode(r))} · ${esc(r.sourceId)}</b><br>` +
+      `Net 20ms: ${money(r.net0)} (40ms: ${money(r.base40Net)})<br>` +
+      `MaxDD: ${pp(r.gate.maxdd)} · Worst: ${money(r.worst)}<br>` +
+      `DayCI95_Lo 20ms: ${money4(r.dayCiLo)} (40ms: ${money4(r.base40DayCiLo)})<br>` +
+      `ימי UTC חיוביים: ${r.posDays ?? "—"}/11 · ${esc(r.gate.verdict)}`);
+  });
+})();
 
 /* ---- 05 record ---- */
 const rec = M.record || {};
@@ -568,7 +769,9 @@ function openRow(r, op){
     ["MaxDD ב־40ms", r.base40DD == null ? "—" : pp(r.base40DD)],
     ["חלון גרוע ב־40ms", r.base40Worst == null ? "—" : money(r.base40Worst)],
     ["Net 0% (שלב 5)", r.measured ? money(r.net0) : "—"],
-    ["DayCI95_Lo", r.measured ? money4(r.dayCiLo) : "—"],
+    ["DayCI95_Lo (שלב 5)", r.measured ? money4(r.dayCiLo) : "—"],
+    ["DayCI95_Lo ב־40ms", r.base40DayCiLo == null ? "—" : money4(r.base40DayCiLo)],
+    ["ימי UTC חיוביים", r.measured && r.posDays != null ? `<bdi dir="ltr">${r.posDays}/11</bdi>` : "—"],
     ["MaxDD (שלב 5)", r.measured ? pp(g.maxdd) : "—"],
     ["Drag / Tail", r.measured ? dragTailHTML(g.drag_tail) : "—"],
     ["שימור כרונולוגי", r.measured ? pp(g.retention) : "—"],
@@ -598,9 +801,15 @@ function openRow(r, op){
     else if(id === "LOG_SYNC_N") st = logSyncPass(r);
     else if(id === "IS_NET_0_USD") st = g.is == null ? null : g.is > 0;
     else if(id === "OOS_NET_0_USD") st = g.oos == null ? null : g.oos > 0;
-    else if(id === "NET_0_USD") st = (r.net0 == null) ? null : (r.net0 > 0 && r.envNetOk !== false);
-    else if(id === "DAY_CI95_LO_USD_W") st = (r.dayCiLo == null) ? null : (r.dayCiLo > 0 && (r.base40DayCiLo == null || r.base40DayCiLo > 0));
-    else if(id === "CHRON_RET_PCT") st = g.retention == null ? null : g.retention >= 50;
+    else if(id === "NET_0_USD") st = (r.net0 == null) ? null : (r.net0 <= 0 || r.envNetOk === false ? false : r.envNetOk === true ? true : null);
+    else if(id === "DAY_CI95_LO_USD_W"){
+      var ci20 = r.ie20DayCiLo != null ? r.ie20DayCiLo : (r.arm === "lat20" ? r.dayCiLo : null);
+      if(ci20 != null && ci20 <= 0) st = false;
+      else if(r.base40DayCiLo != null && r.base40DayCiLo <= 0) st = false;
+      else if(ci20 != null && r.base40DayCiLo != null) st = (ci20 > 0 && r.base40DayCiLo > 0);
+      else st = null;
+    }
+    else if(id === "CHRON_RET_PCT") st = g.retention == null ? (g.verdict === "NEEDS-OOS" ? false : null) : g.retention >= 50;
     else if(id === "MAX_DD_PCT"){ if(g.is != null && g.is > 0) st = g.maxdd == null ? null : g.maxdd <= 25; }
     else if(id === "NBR_PCT") st = nbrNum(r) == null ? null : nbrNum(r) >= 60;
     return st;
@@ -668,19 +877,100 @@ function openRow(r, op){
   if(pt) pt.textContent = String(ROWS.length);
 })();
 
-/* ---- §04 account-value chart (empty state until Stage 5 runs) ---- */
+/* ---- §04 account-value chart: opening -> closing per window ---- */
 (function eqChart(){
   const box = document.getElementById("eqChart5"); if(!box) return;
-  const S = ROWS.filter(r => r.eq && r.eq.length);
+  const S = ROWS.filter(r => r.eq && r.eq.length).map(r => ({
+    label: bcode(r) + " " + ccode(r), verdict: (r.gate || {}).verdict || "n/a",
+    block: bcode(r), grp: ARM[r.arm] || r.arm, elig: eligOf(r), b0: r.b0 || 0, eq: r.eq }));
   const cnt = document.getElementById("eqCount5");
   const shownEl = document.getElementById("eqShown5");
   const vSel = document.getElementById("eqVerdict5");
-  if(vSel) vSel.innerHTML = '<option value="">כל פסקי הדין</option>';
+  const gSel = document.getElementById("eqGroup5");
+  const leg = document.getElementById("eqLegend5");
   if(cnt) cnt.textContent = S.length + " הגדרות עם נתוני חלונות";
-  if(shownEl) shownEl.textContent = S.length + " מתוך " + ROWS.length + " קווים";
   if(!S.length){
+    if(vSel) vSel.innerHTML = '<option value="">כל פסקי הדין</option>';
+    if(shownEl) shownEl.textContent = "0 מתוך " + ROWS.length + " קווים";
     box.innerHTML = '<p class="small" style="padding:18px 8px">אין נתוני ערך חשבון עדיין — שלב <bdi dir="ltr">5</bdi> טרם רץ. עם סיום הריצה, כל סדרת חלונות תאומת מול <bdi dir="ltr">Net 0%</bdi> ותוצג כאן אוטומטית.</p>';
+    return;
   }
+  const verdicts = [...new Set(S.map(s => s.verdict))].sort();
+  vSel.innerHTML = '<option value="">כל פסקי הדין</option><option value="__elig">כשירות להקפאה (' + S.filter(s => s.elig).length + ')</option>' +
+    verdicts.map(v => `<option value="${esc(v)}">${esc(v)} (${S.filter(s => s.verdict === v).length})</option>`).join("");
+  const PAL = ["#4fd1c5","#7aa2f7","#9ece6a","#e3b341","#b48ead","#ef6a6a","#5bc0de","#f78c6c","#a3be8c","#d08770","#8fbcbb","#ebcb8b"];
+  const hidden = new Set();
+  const fmt$ = v => (v < 0 ? "−$" : "$") + Math.abs(Math.round(v));
+  const fmtS = v => (v < 0 ? "−$" : "+$") + Math.abs(v).toFixed(2);
+  const matchV = (s, vf) => !vf || (vf === "__elig" ? s.elig : s.verdict === vf);
+  function colors(mode){
+    if(mode === "verdict") return S.map(s => s.verdict === "APPROVED" ? "#56d364" : /^FAIL/.test(s.verdict) ? "#ef6a6a" : "#e3b341");
+    if(mode === "config") return S.map((s, i) => PAL[i % PAL.length]);
+    const key = mode === "block" ? (s => s.block) : (s => s.grp);
+    const keys = [...new Set(S.map(key))], at = {};
+    keys.forEach((k, i) => at[k] = PAL[i % PAL.length]);
+    return S.map(s => at[key(s)]);
+  }
+  function renderEq(){
+    const vf = vSel.value, mode = gSel.value, cols = colors(mode);
+    const visIdx = S.map((s, i) => i).filter(i => !hidden.has(i) && matchV(S[i], vf));
+    if(shownEl) shownEl.textContent = visIdx.length + " מתוך " + S.length + " קווים";
+    if(!visIdx.length){ box.innerHTML = '<p class="small">אין קווים בסינון הנוכחי.</p>'; leg.innerHTML = ""; return; }
+    const N = Math.max(...visIdx.map(i => S[i].eq.length));
+    let lo = Infinity, hi = -Infinity;
+    visIdx.forEach(i => { const s = S[i]; lo = Math.min(lo, s.b0); hi = Math.max(hi, s.b0);
+      s.eq.forEach(v => { const a = s.b0 + v; if(a < lo) lo = a; if(a > hi) hi = a; }); });
+    const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+    const W = 1120, H = 400, pL = 66, pR = 14, pT = 12, pB = 36, pw = W - pL - pR, ph = H - pT - pB;
+    const X = x => pL + pw * x / N, Y = v => pT + ph * (1 - (v - lo) / (hi - lo));
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="ערך חשבון לאורך חלונות">`;
+    for(let g = 0; g <= 4; g++){ const v = lo + (hi - lo) * g / 4, y = Y(v);
+      svg += `<line x1="${pL}" x2="${W-pR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line2)"/><text x="${pL-6}" y="${(y+3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--dim)" font-family="var(--mono)">${fmt$(v)}</text>`; }
+    if(lo < 0 && hi > 0) svg += `<line x1="${pL}" x2="${W-pR}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--ink)" opacity="0.3" stroke-dasharray="4 3"/>`;
+    for(let g = 0; g <= 4; g++){ const x = Math.round(N * g / 4);
+      svg += `<text x="${X(x).toFixed(1)}" y="${H-20}" text-anchor="middle" font-size="10" fill="var(--dim)" font-family="var(--mono)">${x}</text>`; }
+    svg += `<text x="${(pL+W-pR)/2}" y="${H-4}" text-anchor="middle" font-size="10.5" fill="var(--dim)">חלון — 0 = פתיחת חלון 1, n = סגירת החלון האחרון</text>`;
+    visIdx.forEach(i => { const s = S[i];
+      let d = `M${X(0).toFixed(1)},${Y(s.b0).toFixed(1)}`;
+      s.eq.forEach((v, k) => { d += ` L${X(k+1).toFixed(1)},${Y(s.b0+v).toFixed(1)}`; });
+      svg += `<path d="${d}" fill="none" stroke="${cols[i]}" stroke-width="1.35" opacity="0.86" pointer-events="none"/>`; });
+    svg += `<g class="eq-cross" style="display:none"></g>`;
+    svg += `<rect class="eq-hit" x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="transparent"/>`;
+    svg += `</svg>`;
+    box.innerHTML = svg;
+    leg.innerHTML = S.map((s, i) => {
+      const fin = s.b0 + s.eq[s.eq.length - 1], off = hidden.has(i) || !matchV(s, vf);
+      return `<button type="button" class="eq-chip${off ? " off" : ""}" data-i="${i}" title="${esc(s.label)} · ${esc(s.verdict)} · ${esc(s.grp)}"><i style="background:${cols[i]}"></i><bdi dir="ltr">${esc(s.label)}</bdi> <span class="mono"><bdi dir="ltr">${fmtS(fin)}</bdi></span></button>`;
+    }).join("");
+    leg.querySelectorAll(".eq-chip").forEach(ch => ch.onclick = () => { const i = +ch.dataset.i; if(hidden.has(i)) hidden.delete(i); else hidden.add(i); renderEq(); });
+    const svgEl = box.querySelector("svg"), hit = box.querySelector(".eq-hit"), cross = box.querySelector(".eq-cross"), tip = document.getElementById("tip");
+    hit.addEventListener("mousemove", e => {
+      const r = svgEl.getBoundingClientRect();
+      const mx = (e.clientX - r.left) / r.width * W, my = (e.clientY - r.top) / r.height * H;
+      const k = Math.max(0, Math.min(N, Math.round((mx - pL) / pw * N)));
+      const near = visIdx.filter(i => k <= S[i].eq.length)
+        .map(i => ({ i, d: Math.abs(Y(k === 0 ? S[i].b0 : S[i].b0 + S[i].eq[k - 1]) - my) }))
+        .sort((a, b) => a.d - b.d).slice(0, 10);
+      let dots = `<line x1="${X(k).toFixed(1)}" x2="${X(k).toFixed(1)}" y1="${pT}" y2="${pT+ph}" stroke="var(--ink)" opacity="0.5"/>`;
+      near.forEach(n => { const s = S[n.i], v = k === 0 ? s.b0 : s.b0 + S[n.i].eq[k - 1];
+        dots += `<circle cx="${X(k).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3.2" fill="${cols[n.i]}" stroke="var(--bg)" stroke-width="1"/>`; });
+      cross.innerHTML = dots; cross.style.display = "";
+      if(tip){
+        const lines = near.map(n => { const s = S[n.i];
+          const close = k === 0 ? s.b0 : s.b0 + s.eq[k - 1], open = k <= 1 ? s.b0 : s.b0 + s.eq[k - 2];
+          return `<span style="color:${cols[n.i]}">●</span> <b>${esc(s.label)}</b> ${esc(s.verdict)}<br>פתיחה ${fmtS(open)} ← סגירה ${fmtS(close)}${k === 0 ? "" : ` · Net חלון ${fmtS(close - open)}`}`;
+        }).join("<br>");
+        tip.innerHTML = `<b>${k === 0 ? "פתיחת חלון 1" : "סגירת חלון " + k + " מתוך " + N}</b><br>${lines}`;
+        tip.classList.add("on");
+        tip.style.left = Math.min(e.clientX + 14, window.innerWidth - 340) + "px";
+        tip.style.top = (e.clientY + 14) + "px";
+      }
+    });
+    hit.addEventListener("mouseleave", () => { cross.style.display = "none"; if(tip) tip.classList.remove("on"); });
+  }
+  vSel.onchange = () => renderEq();
+  gSel.onchange = () => renderEq();
+  renderEq();
 })();
 </script>
 <script>__TABLE_SORT__</script>
