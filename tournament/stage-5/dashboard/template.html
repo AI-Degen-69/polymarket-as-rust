@@ -65,9 +65,9 @@
   <h2>תוצאות <span class="tag">03</span></h2>
 
   <div class="card" style="margin-top:14px">
-    <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount5">0</bdi> מתוך <bdi dir="ltr" id="promTotal5">42</bdi></h3>
-    <div class="filters" id="resFilters"></div>
-    <div class="toolbar">
+    <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount5">0</bdi> מתוך <bdi dir="ltr" id="promTotal5">48</bdi></h3>
+    <div class="result-controls">
+    <div class="toolbar" role="group" aria-label="סינון לפי בלוק, דיליי ומשפחה">
       <select id="fBlock"><option value="">כל הבלוקים</option></select>
       <select id="fArm">
         <option value="">כל רמות הדיליי</option>
@@ -77,10 +77,13 @@
       </select>
       <select id="fFam">
         <option value="">כל המשפחות</option>
+        <option value="bench">בקרה (Benchmark)</option>
         <option value="cap100">משפחה A — תקרת $100</option>
         <option value="tox300">משפחה B — רעילות / $300</option>
       </select>
       <span class="muted" id="count"></span>
+    </div>
+    <div class="filters" id="resFilters" role="group" aria-label="סינון לפי מצב המדידה"></div>
     </div>
     <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
       <span class="muted">קבוצות עמודות:</span>
@@ -215,14 +218,17 @@
 const DATA = __DATA__;
 const M = DATA.meta, ROWS = DATA.rows;
 
-/* Canonical IDs: Stage 5 blocks continue after Stage 4 (62-70) -> 71-82 */
+/* Canonical IDs: Stage 5 blocks continue after Stage 4 (62-70) -> 71-85 (incl. Benchmark) */
 const BLOCKCANON = {
-  "S5-01b-lat20":[71,"ie20-ktoxic"],  "S5-02b-lat20":[72,"ie20-capscale"],
-  "S5-01c-lat20":[73,"ie20-ep08tox"], "S5-02c-lat20":[74,"ie20-toxscale"],
-  "S5-01b-lat5":[75,"lon5-ktoxic"],   "S5-02b-lat5":[76,"lon5-capscale"],
-  "S5-01c-lat5":[77,"lon5-ep08tox"],  "S5-02c-lat5":[78,"lon5-toxscale"],
-  "S5-01b-lat60":[79,"s60-ktoxic"],   "S5-02b-lat60":[80,"s60-capscale"],
-  "S5-01c-lat60":[81,"s60-ep08tox"],  "S5-02c-lat60":[82,"s60-toxscale"]
+  "S5-00-bench-lat20":[71,"ie20-bench"],
+  "S5-01b-lat20":[72,"ie20-ktoxic"],  "S5-02b-lat20":[73,"ie20-capscale"],
+  "S5-01c-lat20":[74,"ie20-ep08tox"], "S5-02c-lat20":[75,"ie20-toxscale"],
+  "S5-00-bench-lat5":[76,"lon5-bench"],
+  "S5-01b-lat5":[77,"lon5-ktoxic"],   "S5-02b-lat5":[78,"lon5-capscale"],
+  "S5-01c-lat5":[79,"lon5-ep08tox"],  "S5-02c-lat5":[80,"lon5-toxscale"],
+  "S5-00-bench-lat60":[81,"s60-bench"],
+  "S5-01b-lat60":[82,"s60-ktoxic"],   "S5-02b-lat60":[83,"s60-capscale"],
+  "S5-01c-lat60":[84,"s60-ep08tox"],  "S5-02c-lat60":[85,"s60-toxscale"]
 };
 const bnum = slug => { const m = BLOCKCANON[slug]; return m ? String(m[0]).padStart(2,"0") : null; };
 const bcodeOf = slug => { const m = BLOCKCANON[slug]; return m ? String(m[0]).padStart(2,"0") + "-" + m[1] : slug; };
@@ -238,7 +244,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 const fmtTime = s => (s||"").replace("T"," ").replace("Z"," UTC");
 
 const ARM = {lat20:"Ireland delay (20ms)", lat5:"London delay (5ms)", lat60:"לחץ רשת עליון (60ms)"};
-const FAM = {cap100:"משפחה A — תקרת $100", tox300:"משפחה B — רעילות / $300"};
+const FAM = {bench:"בקרה (Benchmark)", cap100:"משפחה A — תקרת $100", tox300:"משפחה B — רעילות / $300"};
 const STATUS_HE = {"READ COMPLETE":"הקריאה הושלמה", "NOT RUN":"נעול — מוכן להרצה"};
 const statusHe = s => STATUS_HE[s] || String(s)
   .replace(/^RUNNING - (\d+) of (\d+) blocks$/, "ריצה בעיצומה — $1 מתוך $2 בלוקים")
@@ -298,9 +304,9 @@ sb.className = "banner" + (M.status === "READ COMPLETE" ? "" : " warn");
 sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)}</div>`;
 
 document.getElementById("kpis").innerHTML = [
-  ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocks} בלוקים (3 רמות דיליי × 14 שורות) · ${M.windows} חלונות`],
+  ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocks} בלוקים (3 רמות דיליי × 16 שורות) · ${M.windows} חלונות`],
   ["עברו שערי שלב", frac(APPROVED_ROWS, M.scored || M.planned), "9 תנאי מעבר · G5 ו־G7 לדיווח בלבד"],
-  ["כשירות להקפאה", frac(M.uniqueFreezeEligible || 0, M.uniqueCandidates || 13), '12 ייחודיות משלב 4 + <bdi dir="ltr">46-b</bdi> מוצעת משלב 3']
+  ["מועמדים + בקרה", frac(M.uniqueFreezeEligible || 0, M.uniqueCandidates || 15), '13 Kelly (כולל <bdi dir="ltr">46-b</bdi>) + 2 בקרה (<bdi dir="ltr">Benchmark</bdi>)']
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
 
 /* ---- 01 parameter matrix ---- */
@@ -394,19 +400,19 @@ function defaultsRowHTML(){
   return `<tr class="defaults-row">
     <td><span class="def-badge">DEFAULTS</span></td>
     <td class="num" style="text-align:start">בסיס</td>
-    <td><span class="val-default">עוגן 40ms משלב 4 · ללא ריצת שלב 5</span></td>
+    <td><span class="val-default">בקרה ראשית (DEFAULTS.json · $50 · EP 0.8 · Tox off)</span></td>
+    <td class="num c-na">—</td>
+    <td class="num g">${money(76.37)}</td>
+    <td class="num c-na">—</td>
+    <td class="num">${money(-12.39)}</td>
+    <td class="num c-bad"><bdi dir="ltr">38%</bdi></td>
     <td class="num c-na">—</td>
     <td class="num c-na">—</td>
     <td class="num c-na">—</td>
     <td class="num c-na">—</td>
-    <td class="num c-na">—</td>
-    <td class="num c-na">—</td>
-    <td class="num c-na">—</td>
-    <td class="num c-na">—</td>
-    <td class="num c-na">—</td>
-    <td><span class="pill n">בסיס</span></td>
+    <td><span class="pill n">בקרה</span></td>
     <td><span class="pill n">—</span></td>
-    <td class="why">שורת ייחוס קפואה — כל הגדרה נמדדת מול עוגן ה־40ms שלה משלב 4</td></tr>`;
+    <td class="why">עוגן 40ms מאומת משלב 4 (44-c: +$76.37); יתעדכן אוטומטית ב־5/20/60ms מ־S5-00-bench</td></tr>`;
 }
 
 function rowHTML(r){
@@ -454,17 +460,21 @@ function render(){
 bf.onchange = af.onchange = ff.onchange = render;
 
 document.getElementById("resFilters").innerHTML = [["eligible","הגדרות שאושרו"],["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]
-  .map(([v,t])=>`<button type="button" class="f-btn${v===stateFilter?" active":""}" data-v="${v}">${t}</button>`).join("");
+  .map(([v,t])=>{
+    const cnt = v==="eligible" ? ROWS.filter(eligOf).length : v==="" ? ROWS.length : v==="measured" ? ROWS.filter(r=>r.measured).length : ROWS.filter(r=>!r.measured).length;
+    const act = v === stateFilter;
+    return `<button type="button" class="f-btn${act?" active":""}" aria-pressed="${act}" data-v="${v}">${t} <span class="f-count">(${cnt})</span></button>`;
+  }).join("");
 document.getElementById("resFilters").addEventListener("click", e=>{
   const btn = e.target.closest(".f-btn"); if(!btn) return;
-  document.querySelectorAll("#resFilters .f-btn").forEach(x=>x.classList.remove("active"));
-  btn.classList.add("active"); stateFilter = btn.getAttribute("data-v"); render();
+  document.querySelectorAll("#resFilters .f-btn").forEach(x=>{x.classList.remove("active");x.setAttribute("aria-pressed","false");});
+  btn.classList.add("active"); btn.setAttribute("aria-pressed","true"); stateFilter = btn.getAttribute("data-v"); render();
 });
 render();
 
 document.getElementById("verdictStrip").innerHTML = [
-  {c:"ok", k:"כשירות להקפאה", v:ELIG_COUNT, s:"עומדות בכל 9 התנאים יחד (AND)"},
-  {c:"warn", k:"ממתינות למדידה", v:M.planned - M.scored, s:"12 בלוקים מתוכננים (20ms / 5ms / 60ms)"},
+  {c:"ok", k:"עוברות 9 שערים", v:ELIG_COUNT, s:"החלטת הקפאה לשלב 6 תתקבל אחרי קריאת התוצאות"},
+  {c:"warn", k:"ממתינות למדידה", v:M.planned - M.scored, s:"15 בלוקים (כולל 3 בלוקי בקרה Benchmark)"},
   {c:"info", k:"חלונות בתולים לשלב 6", v:frac(M.virginReady ?? 0, 300), s:`${M.virginDates ?? 0} ימי UTC מוכנים · חסרים ${Math.max(0, 300 - (M.virginReady ?? 0))} חלונות`},
   {c:"info", k:"מוביל Ireland 20ms", v:M.best20==null?"—":money(M.best20), s:M.best20Id ? `<bdi dir="ltr">${esc(M.best20Id)}</bdi>` : "יחושב לאחר ריצת 20ms"}
 ].map(o=>`<div class="vcard ${o.c}"><div class="vk"><span>${o.k}</span></div><div class="vv">${o.v}</div><div class="vs">${o.s}</div></div>`).join("");
@@ -673,5 +683,6 @@ function openRow(r, op){
   }
 })();
 </script>
+<script>__TABLE_SORT__</script>
 </body>
 </html>

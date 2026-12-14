@@ -133,8 +133,7 @@ ol.steps li b{color:var(--ink)}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:5px;vertical-align:middle}
 .dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-inline-end:6px;vertical-align:middle}
 .verdicts .bar{grid-template-columns:76px 1fr 92px}
-.sortbtn{all:unset;cursor:pointer;display:block}
-.sortbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.sortbtn{display:inline-flex}
 #cfg .src{white-space:nowrap}
 .grp-h{font-size:10px;color:var(--teal);font-weight:700;text-align:center;padding:6px 4px 2px;border-bottom:1px solid var(--line)}
 .grp-h.rand{color:var(--blue)}
@@ -167,8 +166,8 @@ html.embedded .wrap{padding-top:8px}
 .tscroll{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .tscroll table{min-width:1060px}
 .controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
-.thbtn,.rowbtn{all:unset;font:inherit;color:inherit;cursor:pointer;unicode-bidi:isolate}
-.thbtn:focus-visible,.rowbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:4px}
+.rowbtn{all:unset;font:inherit;color:inherit;cursor:pointer;unicode-bidi:isolate}
+.rowbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:4px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel)}
 .seg button{font:inherit;font-size:12.5px;padding:6px 12px;border:0;background:transparent;color:var(--dim);cursor:pointer}
 .seg button.on{background:var(--teal);color:#08131a}
@@ -294,6 +293,20 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
 .f-btn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:6px 13px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .f-btn:hover{border-color:var(--teal)}
 .f-btn.active{background:var(--teal-bg);color:var(--teal);border-color:var(--teal-border)}
+.result-controls{display:flex;flex-direction:column;gap:8px;margin:12px 0 8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--panel2) 55%,var(--panel))}
+.result-controls .toolbar,.result-controls .filters{margin:0;min-width:0}
+.result-controls .toolbar{gap:8px}
+.result-controls .filters{flex-wrap:nowrap;overflow-x:auto;padding:1px 0 4px;scrollbar-width:thin}
+.result-controls .f-btn{flex:none;white-space:nowrap}
+.f-count{font-family:var(--mono);font-size:11px;opacity:.78;unicode-bidi:isolate}
+.dashboard-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
+.sortable-head,.sortbtn,.thbtn{all:unset;box-sizing:border-box;display:inline-flex;min-inline-size:24px;min-block-size:24px;align-items:center;justify-content:center;gap:5px;font:inherit;color:inherit;cursor:pointer;unicode-bidi:isolate}
+.sort-icon{display:inline-block;flex:none;font:600 12px/1 var(--ui);color:currentColor}
+.sort-icon::before{content:"↕";opacity:.72}
+th[aria-sort="ascending"] .sort-icon::before{content:"↑";opacity:1}
+th[aria-sort="descending"] .sort-icon::before{content:"↓";opacity:1}
+.sortable-head:focus-visible,.sortbtn:focus-visible,.thbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:4px}
+.res-wrap tbody tr.defaults-row,.matrix-wrap tbody tr.defaults-row{cursor:default}
 .poolbar{display:inline-block;width:72px;height:8px;background:color-mix(in srgb, var(--bg) 60%, var(--panel));border-radius:2px;overflow:hidden;margin-inline-start:8px;vertical-align:middle}
 .poolbar span{display:block;height:100%;background:linear-gradient(90deg,#2f8f88,var(--teal));border-radius:2px}
 /* results tables (all stages): frozen header, frozen identity columns */
@@ -442,9 +455,9 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
   <h2>תוצאות <span class="tag">03</span></h2>
 
   <div class="card" style="margin-top:14px">
-    <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount5">0</bdi> מתוך <bdi dir="ltr" id="promTotal5">42</bdi></h3>
-    <div class="filters" id="resFilters"></div>
-    <div class="toolbar">
+    <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount5">0</bdi> מתוך <bdi dir="ltr" id="promTotal5">48</bdi></h3>
+    <div class="result-controls">
+    <div class="toolbar" role="group" aria-label="סינון לפי בלוק, דיליי ומשפחה">
       <select id="fBlock"><option value="">כל הבלוקים</option></select>
       <select id="fArm">
         <option value="">כל רמות הדיליי</option>
@@ -454,10 +467,13 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
       </select>
       <select id="fFam">
         <option value="">כל המשפחות</option>
+        <option value="bench">בקרה (Benchmark)</option>
         <option value="cap100">משפחה A — תקרת $100</option>
         <option value="tox300">משפחה B — רעילות / $300</option>
       </select>
       <span class="muted" id="count"></span>
+    </div>
+    <div class="filters" id="resFilters" role="group" aria-label="סינון לפי מצב המדידה"></div>
     </div>
     <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
       <span class="muted">קבוצות עמודות:</span>
@@ -589,17 +605,20 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="sheet" id="sheet"></div></div>
 
 <script>
-const DATA = {"meta":{"status":"NOT RUN","statusNote":"תכנית שלב 5 נעולה (12 בלוקים, 42 שורות, 9 תנאי מעבר) ומוכנה להרצה מול עוגני ה־40ms משלב 4. אף בלוק טרם הסתיים; להפעלה: pwsh -NoProfile -File scripts/run-stage5.ps1","source":"live","windows":903,"dates":11,"blocks":12,"blocksRun":0,"rows":42,"planned":42,"scored":0,"uniqueCandidates":13,"uniqueFreezeEligible":0,"virginReady":181,"virginDates":6,"best20":null,"best20Id":null,"armStat":{"lat20":{"measured":0,"eligible":0},"lat5":{"measured":0,"eligible":0},"lat60":{"measured":0,"eligible":0}},"pool":{"2026-11-28":117,"2026-11-29":70,"2026-11-30":90,"2026-12-01":147,"2026-12-02":89,"2026-12-03":69,"2026-12-04":30,"2026-12-05":53,"2026-12-06":104,"2026-12-07":110,"2026-12-08":24},"blocksInfo":[{"block":"S5-01b-lat20","arm":"lat20","family":"cap100","configs":5,"run":false,"latency":20,"windows":null},{"block":"S5-02b-lat20","arm":"lat20","family":"cap100","configs":2,"run":false,"latency":20,"windows":null},{"block":"S5-01c-lat20","arm":"lat20","family":"tox300","configs":3,"run":false,"latency":20,"windows":null},{"block":"S5-02c-lat20","arm":"lat20","family":"tox300","configs":4,"run":false,"latency":20,"windows":null},{"block":"S5-01b-lat5","arm":"lat5","family":"cap100","configs":5,"run":false,"latency":5,"windows":null},{"block":"S5-02b-lat5","arm":"lat5","family":"cap100","configs":2,"run":false,"latency":5,"windows":null},{"block":"S5-01c-lat5","arm":"lat5","family":"tox300","configs":3,"run":false,"latency":5,"windows":null},{"block":"S5-02c-lat5","arm":"lat5","family":"tox300","configs":4,"run":false,"latency":5,"windows":null},{"block":"S5-01b-lat60","arm":"lat60","family":"cap100","configs":5,"run":false,"latency":60,"windows":null},{"block":"S5-02b-lat60","arm":"lat60","family":"cap100","configs":2,"run":false,"latency":60,"windows":null},{"block":"S5-01c-lat60","arm":"lat60","family":"tox300","configs":3,"run":false,"latency":60,"windows":null},{"block":"S5-02c-lat60","arm":"lat60","family":"tox300","configs":4,"run":false,"latency":60,"windows":null}],"checklist":[{"n":1,"item":"אישור תכנית שלב 5 ונעילת PLAN.md","ok":true,"detail":"2114ec8cba42bdd6","src":"measured"},{"n":2,"item":"במאגר 903 שורות והחתימה תואמת לשלבים 3–4","ok":true,"detail":"903 שורות, חתימה 8e75d610cc93","src":"measured"},{"n":3,"item":"חלונות בתולים מ־2026-12-09 ואילך נשארים סגורים","ok":true,"detail":"181 בתולים (6 ימי UTC) שמורים לשלב 6","src":"measured"},{"n":4,"item":"בדיקת בינארי release ואפס תהליכי poly-as.exe מתנגשים","ok":null,"detail":"יוודא לפני הפעלת הריצה","src":"measured"},{"n":5,"item":"12 הבלוקים הסתיימו (20ms / 5ms / 60ms)","ok":null,"detail":"0 מתוך 12 בלוקים","src":"measured"}],"binary":{"hash":null,"time":null},"record":{"head":"8c20d46","lastRust":"b417328 2026-12-10T02:10:16+02:00","poolSha":"8e75d610cc93743dfc2a120a2c9266192cfc0bc2ee60f00aa5c3b0bb13db0e1f","poolShaPinned":"8E75D610CC93743DFC2A120A2C9266192CFC0BC2EE60F00AA5C3B0BB13DB0E1F","planSha":"2114ec8cba42bdd624de20f52326c79d3042af41026ca6db0012d387eb365b55","poolRows":903,"manifest":1084,"runDir":"C:\\Users\\Tiger\\.gemini\\antigravity\\worktrees\\polymarket-as-rust\\stage5_design_dashboard\\logs\\sweeps\\stage-5","dataDir":"C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\data"},"built":"2026-12-14T13:12Z","sha":"7193fe4ba36f"},"rows":[{"block":"S5-01b-lat20","arm":"lat20","family":"cap100","id":"#1/5","sourceId":"63-a (=62-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"off","Cap":"$100","Lat":"20"},"measured":false,"net0":null,"base40Net":201.6,"base40DD":7.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (זהה ל־62-b)"},{"block":"S5-01b-lat20","arm":"lat20","family":"cap100","id":"#2/5","sourceId":"46-b (63-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.02","Cap":"$100","Lat":"20"},"measured":false,"net0":null,"base40Net":257.83,"base40DD":6.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"המלצה להכללה: פיינליסטית שלב 3 ללא דגלים (נשרה בשלב 4 רק על יחס הורה שבוטל)"},{"block":"S5-01b-lat20","arm":"lat20","family":"cap100","id":"#3/5","sourceId":"63-c","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.03","Cap":"$100","Lat":"20"},"measured":false,"net0":null,"base40Net":220.11,"base40DD":8.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · מרכז פלטו $0.03"},{"block":"S5-01b-lat20","arm":"lat20","family":"cap100","id":"#4/5","sourceId":"63-d","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.04","Cap":"$100","Lat":"20"},"measured":false,"net0":null,"base40Net":215.23,"base40DD":9.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · פלטו $0.04"},{"block":"S5-01b-lat20","arm":"lat20","family":"cap100","id":"#5/5","sourceId":"63-e","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.05","Cap":"$100","Lat":"20"},"measured":false,"net0":null,"base40Net":180.13,"base40DD":8.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · קצה פלטו $0.05"},{"block":"S5-02b-lat20","arm":"lat20","family":"cap100","id":"#1/2","sourceId":"64-c","params":{"Bankroll":"750","EP":"0.8","c":"0.25","Tox":"off","Cap":"$100","Lat":"20"},"measured":false,"net0":null,"base40Net":88.13,"base40DD":7.0,"base40Worst":-19.72,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750 תקרת $100"},{"block":"S5-02b-lat20","arm":"lat20","family":"cap100","id":"#2/2","sourceId":"64-d","params":{"Bankroll":"750","EP":"0.8","c":"0.30","Tox":"off","Cap":"$100","Lat":"20"},"measured":false,"net0":null,"base40Net":85.96,"base40DD":8.0,"base40Worst":-19.72,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750 תקרת $100"},{"block":"S5-01c-lat20","arm":"lat20","family":"tox300","id":"#1/3","sourceId":"65-a","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"off","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":200.55,"base40DD":7.0,"base40Worst":-39.15,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · תקרת ברירת מחדל $300"},{"block":"S5-01c-lat20","arm":"lat20","family":"tox300","id":"#2/3","sourceId":"65-b (=66-c)","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":363.67,"base40DD":16.0,"base40Worst":-51.9,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (זהה ל־66-c · בקרת דטרמיניזם)"},{"block":"S5-01c-lat20","arm":"lat20","family":"tox300","id":"#3/3","sourceId":"65-c","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.03","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":238.46,"base40DD":7.0,"base40Worst":-46.69,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · רעילות $0.03"},{"block":"S5-02c-lat20","arm":"lat20","family":"tox300","id":"#1/4","sourceId":"66-a","params":{"Bankroll":"750","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":243.33,"base40DD":16.0,"base40Worst":-38.56,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750"},{"block":"S5-02c-lat20","arm":"lat20","family":"tox300","id":"#2/4","sourceId":"66-b","params":{"Bankroll":"750","EP":"0.8","c":"0.30","Tox":"$0.02","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":303.75,"base40DD":17.0,"base40Worst":-47.84,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750"},{"block":"S5-02c-lat20","arm":"lat20","family":"tox300","id":"#3/4","sourceId":"66-c (=65-b)","params":{"Bankroll":"1000","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":363.67,"base40DD":16.0,"base40Worst":-51.9,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (בקרת דטרמיניזם מול 65-b)"},{"block":"S5-02c-lat20","arm":"lat20","family":"tox300","id":"#4/4","sourceId":"66-d","params":{"Bankroll":"1000","EP":"0.8","c":"0.30","Tox":"$0.02","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":387.74,"base40DD":16.0,"base40Worst":-59.73,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · מובילת Net 40ms"},{"block":"S5-01b-lat5","arm":"lat5","family":"cap100","id":"#1/5","sourceId":"63-a (=62-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"off","Cap":"$100","Lat":"5"},"measured":false,"net0":null,"base40Net":201.6,"base40DD":7.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (זהה ל־62-b)"},{"block":"S5-01b-lat5","arm":"lat5","family":"cap100","id":"#2/5","sourceId":"46-b (63-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.02","Cap":"$100","Lat":"5"},"measured":false,"net0":null,"base40Net":257.83,"base40DD":6.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"המלצה להכללה: פיינליסטית שלב 3 ללא דגלים (נשרה בשלב 4 רק על יחס הורה שבוטל)"},{"block":"S5-01b-lat5","arm":"lat5","family":"cap100","id":"#3/5","sourceId":"63-c","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.03","Cap":"$100","Lat":"5"},"measured":false,"net0":null,"base40Net":220.11,"base40DD":8.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · מרכז פלטו $0.03"},{"block":"S5-01b-lat5","arm":"lat5","family":"cap100","id":"#4/5","sourceId":"63-d","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.04","Cap":"$100","Lat":"5"},"measured":false,"net0":null,"base40Net":215.23,"base40DD":9.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · פלטו $0.04"},{"block":"S5-01b-lat5","arm":"lat5","family":"cap100","id":"#5/5","sourceId":"63-e","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.05","Cap":"$100","Lat":"5"},"measured":false,"net0":null,"base40Net":180.13,"base40DD":8.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · קצה פלטו $0.05"},{"block":"S5-02b-lat5","arm":"lat5","family":"cap100","id":"#1/2","sourceId":"64-c","params":{"Bankroll":"750","EP":"0.8","c":"0.25","Tox":"off","Cap":"$100","Lat":"5"},"measured":false,"net0":null,"base40Net":88.13,"base40DD":7.0,"base40Worst":-19.72,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750 תקרת $100"},{"block":"S5-02b-lat5","arm":"lat5","family":"cap100","id":"#2/2","sourceId":"64-d","params":{"Bankroll":"750","EP":"0.8","c":"0.30","Tox":"off","Cap":"$100","Lat":"5"},"measured":false,"net0":null,"base40Net":85.96,"base40DD":8.0,"base40Worst":-19.72,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750 תקרת $100"},{"block":"S5-01c-lat5","arm":"lat5","family":"tox300","id":"#1/3","sourceId":"65-a","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"off","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":200.55,"base40DD":7.0,"base40Worst":-39.15,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · תקרת ברירת מחדל $300"},{"block":"S5-01c-lat5","arm":"lat5","family":"tox300","id":"#2/3","sourceId":"65-b (=66-c)","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":363.67,"base40DD":16.0,"base40Worst":-51.9,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (זהה ל־66-c · בקרת דטרמיניזם)"},{"block":"S5-01c-lat5","arm":"lat5","family":"tox300","id":"#3/3","sourceId":"65-c","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.03","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":238.46,"base40DD":7.0,"base40Worst":-46.69,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · רעילות $0.03"},{"block":"S5-02c-lat5","arm":"lat5","family":"tox300","id":"#1/4","sourceId":"66-a","params":{"Bankroll":"750","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":243.33,"base40DD":16.0,"base40Worst":-38.56,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750"},{"block":"S5-02c-lat5","arm":"lat5","family":"tox300","id":"#2/4","sourceId":"66-b","params":{"Bankroll":"750","EP":"0.8","c":"0.30","Tox":"$0.02","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":303.75,"base40DD":17.0,"base40Worst":-47.84,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750"},{"block":"S5-02c-lat5","arm":"lat5","family":"tox300","id":"#3/4","sourceId":"66-c (=65-b)","params":{"Bankroll":"1000","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":363.67,"base40DD":16.0,"base40Worst":-51.9,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (בקרת דטרמיניזם מול 65-b)"},{"block":"S5-02c-lat5","arm":"lat5","family":"tox300","id":"#4/4","sourceId":"66-d","params":{"Bankroll":"1000","EP":"0.8","c":"0.30","Tox":"$0.02","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":387.74,"base40DD":16.0,"base40Worst":-59.73,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · מובילת Net 40ms"},{"block":"S5-01b-lat60","arm":"lat60","family":"cap100","id":"#1/5","sourceId":"63-a (=62-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"off","Cap":"$100","Lat":"60"},"measured":false,"net0":null,"base40Net":201.6,"base40DD":7.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (זהה ל־62-b)"},{"block":"S5-01b-lat60","arm":"lat60","family":"cap100","id":"#2/5","sourceId":"46-b (63-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.02","Cap":"$100","Lat":"60"},"measured":false,"net0":null,"base40Net":257.83,"base40DD":6.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"המלצה להכללה: פיינליסטית שלב 3 ללא דגלים (נשרה בשלב 4 רק על יחס הורה שבוטל)"},{"block":"S5-01b-lat60","arm":"lat60","family":"cap100","id":"#3/5","sourceId":"63-c","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.03","Cap":"$100","Lat":"60"},"measured":false,"net0":null,"base40Net":220.11,"base40DD":8.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · מרכז פלטו $0.03"},{"block":"S5-01b-lat60","arm":"lat60","family":"cap100","id":"#4/5","sourceId":"63-d","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.04","Cap":"$100","Lat":"60"},"measured":false,"net0":null,"base40Net":215.23,"base40DD":9.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · פלטו $0.04"},{"block":"S5-01b-lat60","arm":"lat60","family":"cap100","id":"#5/5","sourceId":"63-e","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.05","Cap":"$100","Lat":"60"},"measured":false,"net0":null,"base40Net":180.13,"base40DD":8.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · קצה פלטו $0.05"},{"block":"S5-02b-lat60","arm":"lat60","family":"cap100","id":"#1/2","sourceId":"64-c","params":{"Bankroll":"750","EP":"0.8","c":"0.25","Tox":"off","Cap":"$100","Lat":"60"},"measured":false,"net0":null,"base40Net":88.13,"base40DD":7.0,"base40Worst":-19.72,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750 תקרת $100"},{"block":"S5-02b-lat60","arm":"lat60","family":"cap100","id":"#2/2","sourceId":"64-d","params":{"Bankroll":"750","EP":"0.8","c":"0.30","Tox":"off","Cap":"$100","Lat":"60"},"measured":false,"net0":null,"base40Net":85.96,"base40DD":8.0,"base40Worst":-19.72,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750 תקרת $100"},{"block":"S5-01c-lat60","arm":"lat60","family":"tox300","id":"#1/3","sourceId":"65-a","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"off","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":200.55,"base40DD":7.0,"base40Worst":-39.15,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · תקרת ברירת מחדל $300"},{"block":"S5-01c-lat60","arm":"lat60","family":"tox300","id":"#2/3","sourceId":"65-b (=66-c)","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":363.67,"base40DD":16.0,"base40Worst":-51.9,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (זהה ל־66-c · בקרת דטרמיניזם)"},{"block":"S5-01c-lat60","arm":"lat60","family":"tox300","id":"#3/3","sourceId":"65-c","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.03","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":238.46,"base40DD":7.0,"base40Worst":-46.69,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · רעילות $0.03"},{"block":"S5-02c-lat60","arm":"lat60","family":"tox300","id":"#1/4","sourceId":"66-a","params":{"Bankroll":"750","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":243.33,"base40DD":16.0,"base40Worst":-38.56,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750"},{"block":"S5-02c-lat60","arm":"lat60","family":"tox300","id":"#2/4","sourceId":"66-b","params":{"Bankroll":"750","EP":"0.8","c":"0.30","Tox":"$0.02","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":303.75,"base40DD":17.0,"base40Worst":-47.84,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750"},{"block":"S5-02c-lat60","arm":"lat60","family":"tox300","id":"#3/4","sourceId":"66-c (=65-b)","params":{"Bankroll":"1000","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":363.67,"base40DD":16.0,"base40Worst":-51.9,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (בקרת דטרמיניזם מול 65-b)"},{"block":"S5-02c-lat60","arm":"lat60","family":"tox300","id":"#4/4","sourceId":"66-d","params":{"Bankroll":"1000","EP":"0.8","c":"0.30","Tox":"$0.02","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":387.74,"base40DD":16.0,"base40Worst":-59.73,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · מובילת Net 40ms"}]};
+const DATA = {"meta":{"status":"NOT RUN","statusNote":"תכנית שלב 5 נעולה (15 בלוקים, 48 שורות כולל בלוק בקרה DEFAULTS + Flat EP=0.7, 9 תנאי מעבר) ומוכנה להרצה מול עוגני ה־40ms משלב 4. בחירת ההקפאה לשלב 6 תתקבל רק אחרי קריאת התוצאות; להפעלה: pwsh -NoProfile -File scripts/run-stage5.ps1","source":"live","windows":903,"dates":11,"blocks":15,"blocksRun":0,"rows":48,"planned":48,"scored":0,"uniqueCandidates":15,"uniqueFreezeEligible":0,"virginReady":181,"virginDates":6,"best20":null,"best20Id":null,"armStat":{"lat20":{"measured":0,"eligible":0},"lat5":{"measured":0,"eligible":0},"lat60":{"measured":0,"eligible":0}},"pool":{"2026-11-28":117,"2026-11-29":70,"2026-11-30":90,"2026-12-01":147,"2026-12-02":89,"2026-12-03":69,"2026-12-04":30,"2026-12-05":53,"2026-12-06":104,"2026-12-07":110,"2026-12-08":24},"blocksInfo":[{"block":"S5-00-bench-lat20","arm":"lat20","family":"bench","configs":2,"run":false,"latency":20,"windows":null},{"block":"S5-01b-lat20","arm":"lat20","family":"cap100","configs":5,"run":false,"latency":20,"windows":null},{"block":"S5-02b-lat20","arm":"lat20","family":"cap100","configs":2,"run":false,"latency":20,"windows":null},{"block":"S5-01c-lat20","arm":"lat20","family":"tox300","configs":3,"run":false,"latency":20,"windows":null},{"block":"S5-02c-lat20","arm":"lat20","family":"tox300","configs":4,"run":false,"latency":20,"windows":null},{"block":"S5-00-bench-lat5","arm":"lat5","family":"bench","configs":2,"run":false,"latency":5,"windows":null},{"block":"S5-01b-lat5","arm":"lat5","family":"cap100","configs":5,"run":false,"latency":5,"windows":null},{"block":"S5-02b-lat5","arm":"lat5","family":"cap100","configs":2,"run":false,"latency":5,"windows":null},{"block":"S5-01c-lat5","arm":"lat5","family":"tox300","configs":3,"run":false,"latency":5,"windows":null},{"block":"S5-02c-lat5","arm":"lat5","family":"tox300","configs":4,"run":false,"latency":5,"windows":null},{"block":"S5-00-bench-lat60","arm":"lat60","family":"bench","configs":2,"run":false,"latency":60,"windows":null},{"block":"S5-01b-lat60","arm":"lat60","family":"cap100","configs":5,"run":false,"latency":60,"windows":null},{"block":"S5-02b-lat60","arm":"lat60","family":"cap100","configs":2,"run":false,"latency":60,"windows":null},{"block":"S5-01c-lat60","arm":"lat60","family":"tox300","configs":3,"run":false,"latency":60,"windows":null},{"block":"S5-02c-lat60","arm":"lat60","family":"tox300","configs":4,"run":false,"latency":60,"windows":null}],"checklist":[{"n":1,"item":"אישור תכנית שלב 5 ונעילת PLAN.md","ok":true,"detail":"f057b2acda92c32d","src":"measured"},{"n":2,"item":"במאגר 903 שורות והחתימה תואמת לשלבים 3–4","ok":true,"detail":"903 שורות, חתימה 8e75d610cc93","src":"measured"},{"n":3,"item":"חלונות בתולים מ־2026-12-09 ואילך נשארים סגורים","ok":true,"detail":"181 בתולים (6 ימי UTC) שמורים לשלב 6","src":"measured"},{"n":4,"item":"בדיקת בינארי release ואפס תהליכי poly-as.exe מתנגשים","ok":null,"detail":"יוודא לפני הפעלת הריצה","src":"measured"},{"n":5,"item":"15 הבלוקים הסתיימו (20ms / 5ms / 60ms · כולל Benchmark)","ok":null,"detail":"0 מתוך 15 בלוקים","src":"measured"}],"binary":{"hash":null,"time":null},"record":{"head":"872f7a1","lastRust":"b417328 2026-12-10T02:10:16+02:00","poolSha":"8e75d610cc93743dfc2a120a2c9266192cfc0bc2ee60f00aa5c3b0bb13db0e1f","poolShaPinned":"8E75D610CC93743DFC2A120A2C9266192CFC0BC2EE60F00AA5C3B0BB13DB0E1F","planSha":"f057b2acda92c32dd4921ae46c2009ddb3b2d74946389f00c3bc8916fe4d215e","poolRows":903,"manifest":1084,"runDir":"C:\\Users\\Tiger\\.gemini\\antigravity\\worktrees\\polymarket-as-rust\\stage5_design_dashboard\\logs\\sweeps\\stage-5","dataDir":"C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\data"},"built":"2026-12-14T13:35Z","sha":"d1a2cfc4a94e"},"rows":[{"block":"S5-00-bench-lat20","arm":"lat20","family":"bench","id":"#1/2","sourceId":"44-a (Flat EP=0.7)","params":{"Bankroll":"off","EP":"0.7","c":"off","Tox":"off","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":95.54,"base40DD":66.0,"base40Worst":-12.39,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"בקרה (Benchmark): Flat $50 עם EP=0.7 ללא Kelly"},{"block":"S5-00-bench-lat20","arm":"lat20","family":"bench","id":"#2/2","sourceId":"44-c (DEFAULTS.json)","params":{"Bankroll":"off","EP":"0.8","c":"off","Tox":"off","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":76.37,"base40DD":38.0,"base40Worst":-12.39,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"בקרה ראשית (Benchmark): DEFAULTS.json טהור ללא Kelly וללא רעילות"},{"block":"S5-01b-lat20","arm":"lat20","family":"cap100","id":"#1/5","sourceId":"63-a (=62-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"off","Cap":"$100","Lat":"20"},"measured":false,"net0":null,"base40Net":201.6,"base40DD":7.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (זהה ל־62-b)"},{"block":"S5-01b-lat20","arm":"lat20","family":"cap100","id":"#2/5","sourceId":"46-b (63-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.02","Cap":"$100","Lat":"20"},"measured":false,"net0":null,"base40Net":257.83,"base40DD":6.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"המלצה להכללה: פיינליסטית שלב 3 ללא דגלים (נשרה בשלב 4 רק על יחס הורה שבוטל)"},{"block":"S5-01b-lat20","arm":"lat20","family":"cap100","id":"#3/5","sourceId":"63-c","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.03","Cap":"$100","Lat":"20"},"measured":false,"net0":null,"base40Net":220.11,"base40DD":8.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · מרכז פלטו $0.03"},{"block":"S5-01b-lat20","arm":"lat20","family":"cap100","id":"#4/5","sourceId":"63-d","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.04","Cap":"$100","Lat":"20"},"measured":false,"net0":null,"base40Net":215.23,"base40DD":9.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · פלטו $0.04"},{"block":"S5-01b-lat20","arm":"lat20","family":"cap100","id":"#5/5","sourceId":"63-e","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.05","Cap":"$100","Lat":"20"},"measured":false,"net0":null,"base40Net":180.13,"base40DD":8.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · קצה פלטו $0.05"},{"block":"S5-02b-lat20","arm":"lat20","family":"cap100","id":"#1/2","sourceId":"64-c","params":{"Bankroll":"750","EP":"0.8","c":"0.25","Tox":"off","Cap":"$100","Lat":"20"},"measured":false,"net0":null,"base40Net":88.13,"base40DD":7.0,"base40Worst":-19.72,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750 תקרת $100"},{"block":"S5-02b-lat20","arm":"lat20","family":"cap100","id":"#2/2","sourceId":"64-d","params":{"Bankroll":"750","EP":"0.8","c":"0.30","Tox":"off","Cap":"$100","Lat":"20"},"measured":false,"net0":null,"base40Net":85.96,"base40DD":8.0,"base40Worst":-19.72,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750 תקרת $100"},{"block":"S5-01c-lat20","arm":"lat20","family":"tox300","id":"#1/3","sourceId":"65-a","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"off","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":200.55,"base40DD":7.0,"base40Worst":-39.15,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · תקרת ברירת מחדל $300"},{"block":"S5-01c-lat20","arm":"lat20","family":"tox300","id":"#2/3","sourceId":"65-b (=66-c)","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":363.67,"base40DD":16.0,"base40Worst":-51.9,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (זהה ל־66-c · בקרת דטרמיניזם)"},{"block":"S5-01c-lat20","arm":"lat20","family":"tox300","id":"#3/3","sourceId":"65-c","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.03","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":238.46,"base40DD":7.0,"base40Worst":-46.69,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · רעילות $0.03"},{"block":"S5-02c-lat20","arm":"lat20","family":"tox300","id":"#1/4","sourceId":"66-a","params":{"Bankroll":"750","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":243.33,"base40DD":16.0,"base40Worst":-38.56,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750"},{"block":"S5-02c-lat20","arm":"lat20","family":"tox300","id":"#2/4","sourceId":"66-b","params":{"Bankroll":"750","EP":"0.8","c":"0.30","Tox":"$0.02","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":303.75,"base40DD":17.0,"base40Worst":-47.84,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750"},{"block":"S5-02c-lat20","arm":"lat20","family":"tox300","id":"#3/4","sourceId":"66-c (=65-b)","params":{"Bankroll":"1000","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":363.67,"base40DD":16.0,"base40Worst":-51.9,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (בקרת דטרמיניזם מול 65-b)"},{"block":"S5-02c-lat20","arm":"lat20","family":"tox300","id":"#4/4","sourceId":"66-d","params":{"Bankroll":"1000","EP":"0.8","c":"0.30","Tox":"$0.02","Cap":"$300","Lat":"20"},"measured":false,"net0":null,"base40Net":387.74,"base40DD":16.0,"base40Worst":-59.73,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · מובילת Net 40ms"},{"block":"S5-00-bench-lat5","arm":"lat5","family":"bench","id":"#1/2","sourceId":"44-a (Flat EP=0.7)","params":{"Bankroll":"off","EP":"0.7","c":"off","Tox":"off","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":95.54,"base40DD":66.0,"base40Worst":-12.39,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"בקרה (Benchmark): Flat $50 עם EP=0.7 ללא Kelly"},{"block":"S5-00-bench-lat5","arm":"lat5","family":"bench","id":"#2/2","sourceId":"44-c (DEFAULTS.json)","params":{"Bankroll":"off","EP":"0.8","c":"off","Tox":"off","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":76.37,"base40DD":38.0,"base40Worst":-12.39,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"בקרה ראשית (Benchmark): DEFAULTS.json טהור ללא Kelly וללא רעילות"},{"block":"S5-01b-lat5","arm":"lat5","family":"cap100","id":"#1/5","sourceId":"63-a (=62-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"off","Cap":"$100","Lat":"5"},"measured":false,"net0":null,"base40Net":201.6,"base40DD":7.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (זהה ל־62-b)"},{"block":"S5-01b-lat5","arm":"lat5","family":"cap100","id":"#2/5","sourceId":"46-b (63-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.02","Cap":"$100","Lat":"5"},"measured":false,"net0":null,"base40Net":257.83,"base40DD":6.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"המלצה להכללה: פיינליסטית שלב 3 ללא דגלים (נשרה בשלב 4 רק על יחס הורה שבוטל)"},{"block":"S5-01b-lat5","arm":"lat5","family":"cap100","id":"#3/5","sourceId":"63-c","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.03","Cap":"$100","Lat":"5"},"measured":false,"net0":null,"base40Net":220.11,"base40DD":8.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · מרכז פלטו $0.03"},{"block":"S5-01b-lat5","arm":"lat5","family":"cap100","id":"#4/5","sourceId":"63-d","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.04","Cap":"$100","Lat":"5"},"measured":false,"net0":null,"base40Net":215.23,"base40DD":9.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · פלטו $0.04"},{"block":"S5-01b-lat5","arm":"lat5","family":"cap100","id":"#5/5","sourceId":"63-e","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.05","Cap":"$100","Lat":"5"},"measured":false,"net0":null,"base40Net":180.13,"base40DD":8.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · קצה פלטו $0.05"},{"block":"S5-02b-lat5","arm":"lat5","family":"cap100","id":"#1/2","sourceId":"64-c","params":{"Bankroll":"750","EP":"0.8","c":"0.25","Tox":"off","Cap":"$100","Lat":"5"},"measured":false,"net0":null,"base40Net":88.13,"base40DD":7.0,"base40Worst":-19.72,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750 תקרת $100"},{"block":"S5-02b-lat5","arm":"lat5","family":"cap100","id":"#2/2","sourceId":"64-d","params":{"Bankroll":"750","EP":"0.8","c":"0.30","Tox":"off","Cap":"$100","Lat":"5"},"measured":false,"net0":null,"base40Net":85.96,"base40DD":8.0,"base40Worst":-19.72,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750 תקרת $100"},{"block":"S5-01c-lat5","arm":"lat5","family":"tox300","id":"#1/3","sourceId":"65-a","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"off","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":200.55,"base40DD":7.0,"base40Worst":-39.15,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · תקרת ברירת מחדל $300"},{"block":"S5-01c-lat5","arm":"lat5","family":"tox300","id":"#2/3","sourceId":"65-b (=66-c)","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":363.67,"base40DD":16.0,"base40Worst":-51.9,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (זהה ל־66-c · בקרת דטרמיניזם)"},{"block":"S5-01c-lat5","arm":"lat5","family":"tox300","id":"#3/3","sourceId":"65-c","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.03","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":238.46,"base40DD":7.0,"base40Worst":-46.69,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · רעילות $0.03"},{"block":"S5-02c-lat5","arm":"lat5","family":"tox300","id":"#1/4","sourceId":"66-a","params":{"Bankroll":"750","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":243.33,"base40DD":16.0,"base40Worst":-38.56,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750"},{"block":"S5-02c-lat5","arm":"lat5","family":"tox300","id":"#2/4","sourceId":"66-b","params":{"Bankroll":"750","EP":"0.8","c":"0.30","Tox":"$0.02","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":303.75,"base40DD":17.0,"base40Worst":-47.84,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750"},{"block":"S5-02c-lat5","arm":"lat5","family":"tox300","id":"#3/4","sourceId":"66-c (=65-b)","params":{"Bankroll":"1000","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":363.67,"base40DD":16.0,"base40Worst":-51.9,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (בקרת דטרמיניזם מול 65-b)"},{"block":"S5-02c-lat5","arm":"lat5","family":"tox300","id":"#4/4","sourceId":"66-d","params":{"Bankroll":"1000","EP":"0.8","c":"0.30","Tox":"$0.02","Cap":"$300","Lat":"5"},"measured":false,"net0":null,"base40Net":387.74,"base40DD":16.0,"base40Worst":-59.73,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · מובילת Net 40ms"},{"block":"S5-00-bench-lat60","arm":"lat60","family":"bench","id":"#1/2","sourceId":"44-a (Flat EP=0.7)","params":{"Bankroll":"off","EP":"0.7","c":"off","Tox":"off","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":95.54,"base40DD":66.0,"base40Worst":-12.39,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"בקרה (Benchmark): Flat $50 עם EP=0.7 ללא Kelly"},{"block":"S5-00-bench-lat60","arm":"lat60","family":"bench","id":"#2/2","sourceId":"44-c (DEFAULTS.json)","params":{"Bankroll":"off","EP":"0.8","c":"off","Tox":"off","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":76.37,"base40DD":38.0,"base40Worst":-12.39,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"בקרה ראשית (Benchmark): DEFAULTS.json טהור ללא Kelly וללא רעילות"},{"block":"S5-01b-lat60","arm":"lat60","family":"cap100","id":"#1/5","sourceId":"63-a (=62-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"off","Cap":"$100","Lat":"60"},"measured":false,"net0":null,"base40Net":201.6,"base40DD":7.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (זהה ל־62-b)"},{"block":"S5-01b-lat60","arm":"lat60","family":"cap100","id":"#2/5","sourceId":"46-b (63-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.02","Cap":"$100","Lat":"60"},"measured":false,"net0":null,"base40Net":257.83,"base40DD":6.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"המלצה להכללה: פיינליסטית שלב 3 ללא דגלים (נשרה בשלב 4 רק על יחס הורה שבוטל)"},{"block":"S5-01b-lat60","arm":"lat60","family":"cap100","id":"#3/5","sourceId":"63-c","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.03","Cap":"$100","Lat":"60"},"measured":false,"net0":null,"base40Net":220.11,"base40DD":8.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · מרכז פלטו $0.03"},{"block":"S5-01b-lat60","arm":"lat60","family":"cap100","id":"#4/5","sourceId":"63-d","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.04","Cap":"$100","Lat":"60"},"measured":false,"net0":null,"base40Net":215.23,"base40DD":9.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · פלטו $0.04"},{"block":"S5-01b-lat60","arm":"lat60","family":"cap100","id":"#5/5","sourceId":"63-e","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.05","Cap":"$100","Lat":"60"},"measured":false,"net0":null,"base40Net":180.13,"base40DD":8.0,"base40Worst":-19.83,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · קצה פלטו $0.05"},{"block":"S5-02b-lat60","arm":"lat60","family":"cap100","id":"#1/2","sourceId":"64-c","params":{"Bankroll":"750","EP":"0.8","c":"0.25","Tox":"off","Cap":"$100","Lat":"60"},"measured":false,"net0":null,"base40Net":88.13,"base40DD":7.0,"base40Worst":-19.72,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750 תקרת $100"},{"block":"S5-02b-lat60","arm":"lat60","family":"cap100","id":"#2/2","sourceId":"64-d","params":{"Bankroll":"750","EP":"0.8","c":"0.30","Tox":"off","Cap":"$100","Lat":"60"},"measured":false,"net0":null,"base40Net":85.96,"base40DD":8.0,"base40Worst":-19.72,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750 תקרת $100"},{"block":"S5-01c-lat60","arm":"lat60","family":"tox300","id":"#1/3","sourceId":"65-a","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"off","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":200.55,"base40DD":7.0,"base40Worst":-39.15,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · תקרת ברירת מחדל $300"},{"block":"S5-01c-lat60","arm":"lat60","family":"tox300","id":"#2/3","sourceId":"65-b (=66-c)","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":363.67,"base40DD":16.0,"base40Worst":-51.9,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (זהה ל־66-c · בקרת דטרמיניזם)"},{"block":"S5-01c-lat60","arm":"lat60","family":"tox300","id":"#3/3","sourceId":"65-c","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.03","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":238.46,"base40DD":7.0,"base40Worst":-46.69,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · רעילות $0.03"},{"block":"S5-02c-lat60","arm":"lat60","family":"tox300","id":"#1/4","sourceId":"66-a","params":{"Bankroll":"750","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":243.33,"base40DD":16.0,"base40Worst":-38.56,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750"},{"block":"S5-02c-lat60","arm":"lat60","family":"tox300","id":"#2/4","sourceId":"66-b","params":{"Bankroll":"750","EP":"0.8","c":"0.30","Tox":"$0.02","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":303.75,"base40DD":17.0,"base40Worst":-47.84,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · בנקרול $750"},{"block":"S5-02c-lat60","arm":"lat60","family":"tox300","id":"#3/4","sourceId":"66-c (=65-b)","params":{"Bankroll":"1000","EP":"0.8","c":"0.25","Tox":"$0.02","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":363.67,"base40DD":16.0,"base40Worst":-51.9,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 (בקרת דטרמיניזם מול 65-b)"},{"block":"S5-02c-lat60","arm":"lat60","family":"tox300","id":"#4/4","sourceId":"66-d","params":{"Bankroll":"1000","EP":"0.8","c":"0.30","Tox":"$0.02","Cap":"$300","Lat":"60"},"measured":false,"net0":null,"base40Net":387.74,"base40DD":16.0,"base40Worst":-59.73,"base40DayCiLo":null,"dayCiLo":null,"envNetOk":null,"worst":null,"gate":null,"eq":null,"b0":null,"note":"זכאית משלב 4 · מובילת Net 40ms"}]};
 const M = DATA.meta, ROWS = DATA.rows;
 
-/* Canonical IDs: Stage 5 blocks continue after Stage 4 (62-70) -> 71-82 */
+/* Canonical IDs: Stage 5 blocks continue after Stage 4 (62-70) -> 71-85 (incl. Benchmark) */
 const BLOCKCANON = {
-  "S5-01b-lat20":[71,"ie20-ktoxic"],  "S5-02b-lat20":[72,"ie20-capscale"],
-  "S5-01c-lat20":[73,"ie20-ep08tox"], "S5-02c-lat20":[74,"ie20-toxscale"],
-  "S5-01b-lat5":[75,"lon5-ktoxic"],   "S5-02b-lat5":[76,"lon5-capscale"],
-  "S5-01c-lat5":[77,"lon5-ep08tox"],  "S5-02c-lat5":[78,"lon5-toxscale"],
-  "S5-01b-lat60":[79,"s60-ktoxic"],   "S5-02b-lat60":[80,"s60-capscale"],
-  "S5-01c-lat60":[81,"s60-ep08tox"],  "S5-02c-lat60":[82,"s60-toxscale"]
+  "S5-00-bench-lat20":[71,"ie20-bench"],
+  "S5-01b-lat20":[72,"ie20-ktoxic"],  "S5-02b-lat20":[73,"ie20-capscale"],
+  "S5-01c-lat20":[74,"ie20-ep08tox"], "S5-02c-lat20":[75,"ie20-toxscale"],
+  "S5-00-bench-lat5":[76,"lon5-bench"],
+  "S5-01b-lat5":[77,"lon5-ktoxic"],   "S5-02b-lat5":[78,"lon5-capscale"],
+  "S5-01c-lat5":[79,"lon5-ep08tox"],  "S5-02c-lat5":[80,"lon5-toxscale"],
+  "S5-00-bench-lat60":[81,"s60-bench"],
+  "S5-01b-lat60":[82,"s60-ktoxic"],   "S5-02b-lat60":[83,"s60-capscale"],
+  "S5-01c-lat60":[84,"s60-ep08tox"],  "S5-02c-lat60":[85,"s60-toxscale"]
 };
 const bnum = slug => { const m = BLOCKCANON[slug]; return m ? String(m[0]).padStart(2,"0") : null; };
 const bcodeOf = slug => { const m = BLOCKCANON[slug]; return m ? String(m[0]).padStart(2,"0") + "-" + m[1] : slug; };
@@ -615,7 +634,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 const fmtTime = s => (s||"").replace("T"," ").replace("Z"," UTC");
 
 const ARM = {lat20:"Ireland delay (20ms)", lat5:"London delay (5ms)", lat60:"לחץ רשת עליון (60ms)"};
-const FAM = {cap100:"משפחה A — תקרת $100", tox300:"משפחה B — רעילות / $300"};
+const FAM = {bench:"בקרה (Benchmark)", cap100:"משפחה A — תקרת $100", tox300:"משפחה B — רעילות / $300"};
 const STATUS_HE = {"READ COMPLETE":"הקריאה הושלמה", "NOT RUN":"נעול — מוכן להרצה"};
 const statusHe = s => STATUS_HE[s] || String(s)
   .replace(/^RUNNING - (\d+) of (\d+) blocks$/, "ריצה בעיצומה — $1 מתוך $2 בלוקים")
@@ -675,9 +694,9 @@ sb.className = "banner" + (M.status === "READ COMPLETE" ? "" : " warn");
 sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)}</div>`;
 
 document.getElementById("kpis").innerHTML = [
-  ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocks} בלוקים (3 רמות דיליי × 14 שורות) · ${M.windows} חלונות`],
+  ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocks} בלוקים (3 רמות דיליי × 16 שורות) · ${M.windows} חלונות`],
   ["עברו שערי שלב", frac(APPROVED_ROWS, M.scored || M.planned), "9 תנאי מעבר · G5 ו־G7 לדיווח בלבד"],
-  ["כשירות להקפאה", frac(M.uniqueFreezeEligible || 0, M.uniqueCandidates || 13), '12 ייחודיות משלב 4 + <bdi dir="ltr">46-b</bdi> מוצעת משלב 3']
+  ["מועמדים + בקרה", frac(M.uniqueFreezeEligible || 0, M.uniqueCandidates || 15), '13 Kelly (כולל <bdi dir="ltr">46-b</bdi>) + 2 בקרה (<bdi dir="ltr">Benchmark</bdi>)']
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
 
 /* ---- 01 parameter matrix ---- */
@@ -771,19 +790,19 @@ function defaultsRowHTML(){
   return `<tr class="defaults-row">
     <td><span class="def-badge">DEFAULTS</span></td>
     <td class="num" style="text-align:start">בסיס</td>
-    <td><span class="val-default">עוגן 40ms משלב 4 · ללא ריצת שלב 5</span></td>
+    <td><span class="val-default">בקרה ראשית (DEFAULTS.json · $50 · EP 0.8 · Tox off)</span></td>
+    <td class="num c-na">—</td>
+    <td class="num g">${money(76.37)}</td>
+    <td class="num c-na">—</td>
+    <td class="num">${money(-12.39)}</td>
+    <td class="num c-bad"><bdi dir="ltr">38%</bdi></td>
     <td class="num c-na">—</td>
     <td class="num c-na">—</td>
     <td class="num c-na">—</td>
     <td class="num c-na">—</td>
-    <td class="num c-na">—</td>
-    <td class="num c-na">—</td>
-    <td class="num c-na">—</td>
-    <td class="num c-na">—</td>
-    <td class="num c-na">—</td>
-    <td><span class="pill n">בסיס</span></td>
+    <td><span class="pill n">בקרה</span></td>
     <td><span class="pill n">—</span></td>
-    <td class="why">שורת ייחוס קפואה — כל הגדרה נמדדת מול עוגן ה־40ms שלה משלב 4</td></tr>`;
+    <td class="why">עוגן 40ms מאומת משלב 4 (44-c: +$76.37); יתעדכן אוטומטית ב־5/20/60ms מ־S5-00-bench</td></tr>`;
 }
 
 function rowHTML(r){
@@ -831,17 +850,21 @@ function render(){
 bf.onchange = af.onchange = ff.onchange = render;
 
 document.getElementById("resFilters").innerHTML = [["eligible","הגדרות שאושרו"],["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]
-  .map(([v,t])=>`<button type="button" class="f-btn${v===stateFilter?" active":""}" data-v="${v}">${t}</button>`).join("");
+  .map(([v,t])=>{
+    const cnt = v==="eligible" ? ROWS.filter(eligOf).length : v==="" ? ROWS.length : v==="measured" ? ROWS.filter(r=>r.measured).length : ROWS.filter(r=>!r.measured).length;
+    const act = v === stateFilter;
+    return `<button type="button" class="f-btn${act?" active":""}" aria-pressed="${act}" data-v="${v}">${t} <span class="f-count">(${cnt})</span></button>`;
+  }).join("");
 document.getElementById("resFilters").addEventListener("click", e=>{
   const btn = e.target.closest(".f-btn"); if(!btn) return;
-  document.querySelectorAll("#resFilters .f-btn").forEach(x=>x.classList.remove("active"));
-  btn.classList.add("active"); stateFilter = btn.getAttribute("data-v"); render();
+  document.querySelectorAll("#resFilters .f-btn").forEach(x=>{x.classList.remove("active");x.setAttribute("aria-pressed","false");});
+  btn.classList.add("active"); btn.setAttribute("aria-pressed","true"); stateFilter = btn.getAttribute("data-v"); render();
 });
 render();
 
 document.getElementById("verdictStrip").innerHTML = [
-  {c:"ok", k:"כשירות להקפאה", v:ELIG_COUNT, s:"עומדות בכל 9 התנאים יחד (AND)"},
-  {c:"warn", k:"ממתינות למדידה", v:M.planned - M.scored, s:"12 בלוקים מתוכננים (20ms / 5ms / 60ms)"},
+  {c:"ok", k:"עוברות 9 שערים", v:ELIG_COUNT, s:"החלטת הקפאה לשלב 6 תתקבל אחרי קריאת התוצאות"},
+  {c:"warn", k:"ממתינות למדידה", v:M.planned - M.scored, s:"15 בלוקים (כולל 3 בלוקי בקרה Benchmark)"},
   {c:"info", k:"חלונות בתולים לשלב 6", v:frac(M.virginReady ?? 0, 300), s:`${M.virginDates ?? 0} ימי UTC מוכנים · חסרים ${Math.max(0, 300 - (M.virginReady ?? 0))} חלונות`},
   {c:"info", k:"מוביל Ireland 20ms", v:M.best20==null?"—":money(M.best20), s:M.best20Id ? `<bdi dir="ltr">${esc(M.best20Id)}</bdi>` : "יחושב לאחר ריצת 20ms"}
 ].map(o=>`<div class="vcard ${o.c}"><div class="vk"><span>${o.k}</span></div><div class="vv">${o.v}</div><div class="vs">${o.s}</div></div>`).join("");
@@ -1048,6 +1071,158 @@ function openRow(r, op){
   if(!S.length){
     box.innerHTML = '<p class="small" style="padding:18px 8px">אין נתוני ערך חשבון עדיין — שלב <bdi dir="ltr">5</bdi> טרם רץ. עם סיום הריצה, כל סדרת חלונות תאומת מול <bdi dir="ltr">Net 0%</bdi> ותוצג כאן אוטומטית.</p>';
   }
+})();
+</script>
+<script>(() => {
+  const fixedOrderTables = new Set(["gatesTbl", "chkTbl"]);
+  const states = new WeakMap();
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  let status = document.getElementById("tableSortStatus");
+  if (!status) {
+    status = document.createElement("span");
+    status.id = "tableSortStatus";
+    status.className = "dashboard-visually-hidden";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    document.body.append(status);
+  }
+
+  function supported(table) {
+    if (fixedOrderTables.has(table.id) || !table.tHead || !table.tBodies.length) return false;
+    if (table.querySelector("th > .thbtn, th > .sortbtn")) return false;
+    const rows = table.tHead.rows;
+    return rows.length === 1 && [...rows[0].cells].every(th => th.colSpan === 1 && th.rowSpan === 1);
+  }
+
+  function stateFor(table) {
+    let state = states.get(table);
+    if (!state) {
+      state = { index: -1, direction: "ascending", seenRows: new WeakSet() };
+      states.set(table, state);
+    }
+    return state;
+  }
+
+  function addSortIcon(button) {
+    if (button.querySelector(":scope > .sort-icon")) return;
+    const icon = document.createElement("span");
+    icon.className = "sort-icon";
+    icon.setAttribute("aria-hidden", "true");
+    button.append(icon);
+  }
+
+  function enhance(table) {
+    if (!supported(table)) return;
+    const state = stateFor(table);
+    [...table.tHead.rows[0].cells].forEach((th, index) => {
+      th.scope = "col";
+      let button = th.querySelector(":scope > button[data-dashboard-sort]");
+      if (!button && !th.querySelector(":scope > button")) {
+        button = document.createElement("button");
+        button.type = "button";
+        button.className = "sortable-head";
+        button.setAttribute("aria-description", "Sortable");
+        while (th.firstChild) button.append(th.firstChild);
+        th.append(button);
+      }
+      if (button) {
+        addSortIcon(button);
+        button.dataset.dashboardSort = "true";
+        button.dataset.sortIndex = String(index);
+        button.setAttribute("aria-description", "Sortable");
+      }
+    });
+    if (state.index >= 0 && [...table.tBodies[0].rows].some(row => !state.seenRows.has(row))) {
+      sort(table, state, state.direction, state.index, false);
+    }
+  }
+
+  function valueOf(row, index) {
+    const cell = row.cells[index];
+    if (!cell) return null;
+    const raw = (cell.dataset.sortValue || cell.dataset.value || cell.textContent || "").trim();
+    if (!raw || raw === "—" || raw === "–") return null;
+    if (/^\d{4}-\d{2}-\d{2}(?:[T ].*)?$/.test(raw)) {
+      const date = Date.parse(raw);
+      if (Number.isFinite(date)) return { type: "number", value: date };
+    }
+    const numeric = raw.replace(/[$€£,%\s]/g, "").replace(/^\+/, "").match(/^([\-−]?)(\d+(?:\.\d+)?)$/);
+    if (numeric) {
+      const sign = numeric[1] === "-" || numeric[1] === "−" ? -1 : 1;
+      return { type: "number", value: sign * Number(numeric[2]) };
+    }
+    return { type: "text", value: raw };
+  }
+
+  function isDefault(row) {
+    return row.classList.contains("defaults-row") || !!row.querySelector(".def-badge") ||
+      [...row.cells].some(cell => /^DEFAULTS(?:\.json)?$/i.test(cell.textContent.trim()));
+  }
+
+  function isSummary(row) { return row.classList.contains("summary-row"); }
+
+  function sort(table, state, direction, index, announce) {
+    const tbody = table.tBodies[0];
+    const headers = [...table.tHead.rows[0].cells];
+    const factor = direction === "ascending" ? 1 : -1;
+    const pinned = [...tbody.rows].filter(isDefault);
+    const summary = [...tbody.rows].filter(row => !isDefault(row) && isSummary(row));
+    const rows = [...tbody.rows].filter(row => !isDefault(row) && !isSummary(row));
+    rows.sort((a, b) => {
+      const left = valueOf(a, index), right = valueOf(b, index);
+      if (left == null && right == null) return 0;
+      if (left == null) return 1;
+      if (right == null) return -1;
+      if (left.type === "number" && right.type === "number") return factor * (left.value - right.value);
+      return factor * collator.compare(String(left.value), String(right.value));
+    });
+    [...pinned, ...rows, ...summary].forEach(row => {
+      state.seenRows.add(row);
+      tbody.append(row);
+    });
+    headers.forEach((header, i) => {
+      if (i === index) header.setAttribute("aria-sort", direction);
+      else header.removeAttribute("aria-sort");
+    });
+    state.index = index;
+    state.direction = direction;
+    if (announce) {
+      const label = headers[index]?.textContent.trim() || "עמודה";
+      status.textContent = `מיון לפי ${label}, ${direction === "ascending" ? "עולה" : "יורד"}, ${rows.length} שורות`;
+    }
+  }
+
+  document.addEventListener("click", event => {
+    const button = event.target.closest("button[data-dashboard-sort]");
+    if (!button) return;
+    const table = button.closest("table");
+    if (!table) return;
+    const state = stateFor(table);
+    const index = Number(button.dataset.sortIndex);
+    const direction = state.index === index
+      ? (state.direction === "ascending" ? "descending" : "ascending")
+      : "ascending";
+    sort(table, state, direction, index, true);
+  });
+
+  function scan() {
+    document.querySelectorAll("th > .thbtn, th > .sortbtn").forEach(button => {
+      button.closest("th").scope = "col";
+      button.setAttribute("aria-description", "Sortable");
+      addSortIcon(button);
+    });
+    document.querySelectorAll("table").forEach(enhance);
+  }
+  scan();
+  let queued = false;
+  new MutationObserver(records => {
+    const tableChanged = records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
+      node.nodeType === Node.ELEMENT_NODE &&
+      (node.matches("table, thead, tbody, tr") || node.querySelector("table, thead, tbody, tr"))));
+    if (!tableChanged || queued) return;
+    queued = true;
+    queueMicrotask(() => { queued = false; scan(); });
+  }).observe(document.body, { childList: true, subtree: true });
 })();
 </script>
 </body>
