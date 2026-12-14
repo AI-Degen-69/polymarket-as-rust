@@ -101,9 +101,7 @@
           <th class="num cg-perf">Net 0%</th>
           <th class="num cg-perf">עוגן 40ms</th>
           <th class="num cg-perf">Δ מול 40ms</th>
-          <th class="num cg-perf">חלון גרוע</th>
           <th class="num cg-perf">MaxDD</th>
-          <th class="cg-perf">Drag / Tail</th>
           <th class="num cg-gate">DayCI95 Lo</th>
           <th class="num cg-gate">שימור כרונולוגי</th>
           <th class="num cg-gate">שכנים (Nbr)</th>
@@ -204,7 +202,6 @@
       <li><span class="pill fail">מגבלה</span> <b>אפס חלונות בתולים.</b> כל <bdi dir="ltr">903</bdi> החלונות כבר נראו בשלבים 1–4. רק שלב <bdi dir="ltr">6</bdi> יספק הוכחת <bdi dir="ltr">OOS</bdi> נקייה.</li>
       <li><span class="pill pass">מדידה</span> <b><bdi dir="ltr">Ireland delay (20ms)</bdi> מבוסס על ה־<bdi dir="ltr">smoke test</bdi> של <bdi dir="ltr">2026-12-14</bdi>:</b> <bdi dir="ltr">11.7ms</bdi> חציון ב־<bdi dir="ltr">WS</bdi> (<bdi dir="ltr">~6ms</bdi> לכיוון) ו־<bdi dir="ltr">22.2ms</bdi> ב־<bdi dir="ltr">REST</bdi> (<bdi dir="ltr">~11–14ms</bdi> לכיוון) מול <bdi dir="ltr">64.2ms / 87.9ms</bdi> מהבית בישראל.</li>
       <li><span class="pill pass">לונדון</span> <b><bdi dir="ltr">London delay (5ms)</bdi> מייצג שרת <bdi dir="ltr">AWS eu-west-2</bdi> (<bdi dir="ltr">euw2-az1</bdi>) לאחר אישור <bdi dir="ltr">KYC/KYB</bdi>.</b> הפער בין <bdi dir="ltr">5ms</bdi> ל־<bdi dir="ltr">20ms</bdi> יראה בדיוק כמה דולרים שווה בקשת הגישה ללונדון.</li>
-      <li><span class="pill n">דיווח בלבד</span> <b><bdi dir="ltr">G5</bdi> (<bdi dir="ltr">Drag/Tail</bdi>) ו־<bdi dir="ltr">G7</bdi> (חלון גרוע) אינם חוסמים.</b> הם נמדדים ומדווחים לצד הרווח כדי לראות אם ירידת הדיליי מקטינה את הפסדי הסליקה.</li>
       <li><span class="pill n">הכללה</span> <b>שורה <bdi dir="ltr">46-b</bdi> (<bdi dir="ltr">63-b</bdi>) נכללה במפורש באישור מפעיל.</b> היא נשרה בשלב <bdi dir="ltr">4</bdi> רק בגלל יחס שימור הורה שבוטל, אף שהייתה נקייה מדגלים בשלב <bdi dir="ltr">3</bdi>.</li>
       <li><span class="pill n">נדחה</span> <b>בניית <bdi dir="ltr">Linux ARM64</bdi> ומדידת <bdi dir="ltr">24</bdi> שעות ב־<bdi dir="ltr">AWS</bdi> נדחו לאחר מעבר שלב <bdi dir="ltr">6</bdi>.</b></li>
       <li><span class="pill n">בנייה</span> לבנות מחדש עם <code>py -3 tournament/stage-5/dashboard/build_dashboard.py</code>.</li>
@@ -335,7 +332,7 @@ sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)}</di
 
 document.getElementById("kpis").innerHTML = [
   ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocksRun || 0} מתוך ${M.blocks} בלוקים הסתיימו · ${M.windows} חלונות`],
-  ["APPROVED בסריקה", frac(APPROVED_ROWS, M.scored || M.planned), "שערי summary.txt · G5 ו־G7 לדיווח בלבד"],
+  ["APPROVED בסריקה", frac(APPROVED_ROWS, M.scored || M.planned), "עברו את שערי הבסיס של summary.txt"],
   ["כשירות להקפאה (Kelly)", frac(M.uniqueFreezeEligible || 0, M.uniqueCandidates || 13),
     (M.uniqueOnTrack && M.blocksRun < M.blocks)
       ? `${M.uniqueOnTrack} במסלול · ממתין ל־5ms/60ms`
@@ -449,9 +446,7 @@ function defaultsRowHTML(){
     <td class="num ${d20 ? cls(d20.net0) : "c-na"}">${d20 ? money(d20.net0) : "—"}</td>
     <td class="num g">${money(76.37)}</td>
     <td class="num ${delta != null ? cls(delta) : "c-na"}">${delta != null ? money(delta) : "—"}</td>
-    <td class="num">${money(d20 && d20.worst != null ? d20.worst : -12.39)}</td>
     <td class="num ${d20 ? ddClass(g20.maxdd) : "c-bad"}"><bdi dir="ltr">${d20 && g20.maxdd != null ? g20.maxdd.toFixed(0) + "%" : "38%"}</bdi></td>
-    <td class="num">${d20 ? dragTailHTML(g20.drag_tail) : "—"}</td>
     <td class="num ${d20 ? cls(d20.dayCiLo) : "c-na"}">${d20 ? money4(d20.dayCiLo) : "—"}</td>
     <td class="num ${d20 ? retClass(g20.retention) : "c-na"}">${d20 ? pp(g20.retention) : "—"}</td>
     <td class="num ${d20 ? nbrClass(g20.neighbors) : "c-na"}">${d20 ? esc(g20.neighbors || "—") : "—"}</td>
@@ -477,9 +472,7 @@ function rowHTML(r){
     <td class="num cg-perf ${cls(r.net0)}">${r.measured?money(r.net0):"—"}</td>
     <td class="num cg-perf ${cls(r.base40Net)}">${r.base40Net==null?"—":money(r.base40Net)}</td>
     <td class="num cg-perf ${cls(delta40)}">${delta40==null?"—":money(delta40)}</td>
-    <td class="num cg-perf">${r.measured?(r.worst==null?"—":money(r.worst)):"—"}</td>
     <td class="num cg-perf"><span class="${ddClass(g.maxdd)}">${r.measured?pp(g.maxdd):"—"}</span>${r.measured?`<span class="mini"><span style="width:${dd}%;background:${(g.maxdd||0)>25?'#ef6a6a':'#56d364'}"></span></span>`:""}</td>
-    <td class="num cg-perf dt-cell">${r.measured?dragTailHTML(g.drag_tail):"—"}</td>
     <td class="num cg-gate ${cls(r.dayCiLo)}">${r.measured?money4(r.dayCiLo):"—"}</td>
     <td class="num cg-gate"><span class="${retClass(g.retention)}">${r.measured?pp(g.retention):"—"}</span></td>
     <td class="num cg-gate ${nbrClass(g.neighbors)}">${r.measured?esc(g.neighbors||"—"):"—"}</td>
@@ -499,7 +492,7 @@ function okState(r){
 function render(){
   const b = bf.value, a = af.value, f = ff.value;
   const rows = ROWS.filter(r => (!b || r.block===b) && (!a || r.arm===a) && (!f || r.family===f) && okState(r));
-  tblBody.innerHTML = defaultsRowHTML() + (rows.length ? rows.map(rowHTML).join("") : '<tr><td colspan="15" class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>');
+  tblBody.innerHTML = defaultsRowHTML() + (rows.length ? rows.map(rowHTML).join("") : '<tr><td colspan="13" class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>');
   document.getElementById("count").textContent = rows.length + " מתוך " + ROWS.length + " הגדרות";
   lastFilteredRows = rows;
   if(window.__renderGates) window.__renderGates(rows);
@@ -699,9 +692,8 @@ document.getElementById("riskTag").textContent = lat20Measured.length === 0 ? "�
     const r = pts[+el.getAttribute("data-i")];
     bindTip(el, `<b>${esc(ccode(r))} · ${esc(r.sourceId)}</b><br>` +
       `Net 20ms: ${money(r.net0)} (40ms: ${money(r.base40Net)})<br>` +
-      `MaxDD: ${pp(r.gate.maxdd)} · Worst: ${money(r.worst)}<br>` +
-      `DayCI95_Lo 20ms: ${money4(r.dayCiLo)} (40ms: ${money4(r.base40DayCiLo)})<br>` +
-      `ימי UTC חיוביים: ${r.posDays ?? "—"}/11 · ${esc(r.gate.verdict)}`);
+      `MaxDD: ${pp(r.gate.maxdd)} · ימי UTC חיוביים: ${r.posDays ?? "—"}/11<br>` +
+      `DayCI95_Lo 20ms: ${money4(r.dayCiLo)} (40ms: ${money4(r.base40DayCiLo)}) · ${esc(r.gate.verdict)}`);
   });
 })();
 
@@ -767,13 +759,11 @@ function openRow(r, op){
     ["סטטוס", r.measured ? "נמדד" : "ממתין לריצה"],
     ["עוגן 40ms (שלב 4)", r.base40Net == null ? "—" : money(r.base40Net)],
     ["MaxDD ב־40ms", r.base40DD == null ? "—" : pp(r.base40DD)],
-    ["חלון גרוע ב־40ms", r.base40Worst == null ? "—" : money(r.base40Worst)],
     ["Net 0% (שלב 5)", r.measured ? money(r.net0) : "—"],
     ["DayCI95_Lo (שלב 5)", r.measured ? money4(r.dayCiLo) : "—"],
     ["DayCI95_Lo ב־40ms", r.base40DayCiLo == null ? "—" : money4(r.base40DayCiLo)],
     ["ימי UTC חיוביים", r.measured && r.posDays != null ? `<bdi dir="ltr">${r.posDays}/11</bdi>` : "—"],
     ["MaxDD (שלב 5)", r.measured ? pp(g.maxdd) : "—"],
-    ["Drag / Tail", r.measured ? dragTailHTML(g.drag_tail) : "—"],
     ["שימור כרונולוגי", r.measured ? pp(g.retention) : "—"],
     ["שכנים (Nbr)", r.measured ? esc(g.neighbors || "—") : "—"],
   ];
