@@ -153,12 +153,9 @@ details.stage-acc[open] .acc-preview{display:none}
 .crit-var{font-family:var(--mono);font-weight:600;color:var(--accent);font-size:12px;letter-spacing:.01em}
 .crit-val{color:var(--ink);text-align:center;line-height:1.45}
 .crit-note{direction:rtl;text-align:right;font-family:inherit;font-weight:400;font-size:12.5px;color:var(--muted);line-height:1.5}
-.crit-row{align-items:stretch}
-.crit-row>*{display:flex;align-items:center;justify-content:center;text-align:center}
-.crit-row>:nth-child(2){border-inline-start:1px solid var(--line2);border-inline-end:1px solid var(--line2)}
-.crit-val .katex{font-size:1.5em}
-.crit-note{text-align:center}
-@media(max-width:900px){.crit-row>:nth-child(2){border:0}}
+.crit-row>:nth-child(1){text-align:center}
+.crit-row>:nth-child(2){text-align:center;align-self:stretch;display:flex;align-items:center;justify-content:center;border-inline-start:1px solid var(--line2);border-inline-end:1px solid var(--line2)}
+@media(max-width:900px){.crit-row>:nth-child(2){border:0;align-self:auto}}
 .math{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;font-family:var(--mono);font-size:12px;background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:6px 12px;direction:ltr;unicode-bidi:isolate}
 .math .v{color:var(--ink);font-weight:600}
 .math .fn{color:var(--accent);font-weight:600}

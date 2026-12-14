@@ -384,15 +384,13 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
 </style>
 <style>
 .crit-list{direction:ltr;text-align:left}
-.crit-row{grid-template-columns:185px 1fr 320px;align-items:stretch}
-.crit-row>*{display:flex;align-items:center;justify-content:center;text-align:center}
-.crit-row>:nth-child(2){border-inline-start:1px solid var(--line);border-inline-end:1px solid var(--line)}
+.crit-row{grid-template-columns:185px 1fr 320px}
+.crit-row>:nth-child(1){text-align:center}
+.crit-row>:nth-child(2){text-align:center;align-self:stretch;display:flex;align-items:center;justify-content:center;border-inline-start:1px solid var(--line);border-inline-end:1px solid var(--line)}
 .crit-var{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--teal);letter-spacing:.01em}
 .crit-val{background:transparent;border:0;border-radius:0;padding:0;overflow:visible}
-.crit-val .katex{font-size:1.5em}
-.crit-note{text-align:center}
 .res-wrap tbody tr.defaults-row{cursor:default}
-@media(max-width:960px){.crit-row{grid-template-columns:1fr;gap:8px}.crit-row>:nth-child(2){border:0}}
+@media(max-width:960px){.crit-row{grid-template-columns:1fr;gap:8px}.crit-row>:nth-child(2){border:0;align-self:auto}}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
