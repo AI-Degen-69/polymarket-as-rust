@@ -67,6 +67,7 @@
   <div class="card" style="margin-top:14px">
     <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount5">0</bdi> מתוך <bdi dir="ltr" id="promTotal5">48</bdi></h3>
     <div class="result-controls">
+    <div class="filters" id="resFilters" role="group" aria-label="סינון לפי מצב המדידה"></div>
     <div class="toolbar" role="group" aria-label="סינון לפי בלוק, דיליי ומשפחה">
       <select id="fBlock"><option value="">כל הבלוקים</option></select>
       <select id="fArm">
@@ -83,7 +84,6 @@
       </select>
       <span class="muted" id="count"></span>
     </div>
-    <div class="filters" id="resFilters" role="group" aria-label="סינון לפי מצב המדידה"></div>
     </div>
     <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
       <span class="muted">קבוצות עמודות:</span>
@@ -212,6 +212,7 @@
 
 <div class="tip" id="tip"></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="sheet" id="sheet"></div></div>
+<script>__CHARTS_JS__</script>
 
 <script>
 const DATA = __DATA__;
@@ -571,18 +572,17 @@ document.getElementById("latTag").textContent = M.scored === 0 ? "ממתין ל�
     return;
   }
   const allV = [0]; series.forEach(s => s.pts.forEach(p => allV.push(p.v)));
-  let lo = Math.min(...allV), hi = Math.max(...allV);
-  const pad = (hi - lo) * 0.1 || 20; lo = Math.min(0, lo - pad * 0.4); hi += pad;
+  const ySc = window.tvNiceTicks(Math.min(...allV), Math.max(...allV), 5, { padFrac: 0.06, clampMin: Math.min(...allV) >= 0 ? 0 : undefined });
+  const lo = ySc.lo, hi = ySc.hi;
   const W = 560, H = 310, pL = 54, pR = 62, pT = 16, pB = 34, pw = W - pL - pR, ph = H - pT - pB;
   const X = xi => pL + pw * xi / 3;
-  const Y = v => pT + ph * (1 - (v - lo) / (hi - lo));
-  const fmt$ = v => (v < 0 ? "−$" : "$") + Math.abs(Math.round(v));
+  const Y = v => pT + ph * (1 - (v - lo) / ((hi - lo) || 1));
   let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="עקומת דיליי 5 עד 60ms">`;
-  for(let g = 0; g <= 4; g++){
-    const v = lo + (hi - lo) * g / 4, y = Y(v);
+  ySc.ticks.forEach(v => {
+    const y = Y(v);
     svg += `<line x1="${pL}" x2="${W-pR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line2)"/>`;
-    svg += `<text x="${pL-6}" y="${(y+3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">${fmt$(v)}</text>`;
-  }
+    svg += `<text x="${pL-6}" y="${(y+3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">${window.tvFmtAxisDollar(v, ySc.step)}</text>`;
+  });
   if(lo < 0 && hi > 0){
     svg += `<line x1="${pL}" x2="${W-pR}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--ink)" opacity="0.35" stroke-dasharray="4 3"/>`;
   }
@@ -636,20 +636,21 @@ document.getElementById("riskTag").textContent = lat20Measured.length === 0 ? "�
   const W = 560, H = 310, pL = 62, pR = 20, pT = 16, pB = 34, pw = W - pL - pR, ph = H - pT - pB;
   const maxX = Math.max(26, ...pts.map(r => r.gate.maxdd + 2));
   const yVals = [0, 0.05, ...pts.map(r => r.dayCiLo)];
-  const loY = Math.min(...yVals) - 0.02, hiY = Math.max(...yVals) + 0.02;
+  const rSc = window.tvNiceTicks(Math.min(...yVals), Math.max(...yVals), 5, { padFrac: 0.06, steps: [1, 2, 2.5, 5, 10] });
+  const loY = rSc.lo, hiY = rSc.hi;
   const X = dd => pL + pw * (dd / maxX);
-  const Y = ci => pT + ph * (1 - (ci - loY) / (hiY - loY));
+  const Y = ci => pT + ph * (1 - (ci - loY) / ((hiY - loY) || 1));
   let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="DayCI95_Lo מול MaxDD ב-20ms">`;
   // Pass quadrant (MaxDD <= 25% AND DayCI95_Lo > 0)
   const x25 = X(25), y0 = Y(0);
   if(y0 > pT){
     svg += `<rect x="${pL}" y="${pT}" width="${Math.max(0, x25 - pL).toFixed(1)}" height="${Math.max(0, y0 - pT).toFixed(1)}" fill="#56d364" opacity="0.07"/>`;
   }
-  for(let g = 0; g <= 4; g++){
-    const v = loY + (hiY - loY) * g / 4, y = Y(v);
+  rSc.ticks.forEach(v => {
+    const y = Y(v);
     svg += `<line x1="${pL}" x2="${W-pR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line2)"/>`;
-    svg += `<text x="${pL-6}" y="${(y+3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">${v<0?"−$":"+$"}${Math.abs(v).toFixed(2)}</text>`;
-  }
+    svg += `<text x="${pL-6}" y="${(y+3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">${v < -1e-9 ? "−$" : (v > 1e-9 ? "+$" : "$")}${Math.abs(v).toFixed(2)}</text>`;
+  });
   [0, 5, 10, 15, 20, 25].forEach(dd => {
     const x = X(dd);
     svg += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${pT}" y2="${pT+ph}" stroke="var(--line2)" opacity="0.5"/>`;
@@ -867,100 +868,18 @@ function openRow(r, op){
   if(pt) pt.textContent = String(ROWS.length);
 })();
 
-/* ---- §04 account-value chart: opening -> closing per window ---- */
+/* ---- §04 account-value chart: TradingView style ---- */
 (function eqChart(){
-  const box = document.getElementById("eqChart5"); if(!box) return;
   const S = ROWS.filter(r => r.eq && r.eq.length).map(r => ({
     label: bcode(r) + " " + ccode(r), verdict: (r.gate || {}).verdict || "n/a",
     block: bcode(r), grp: ARM[r.arm] || r.arm, elig: eligOf(r), b0: r.b0 || 0, eq: r.eq }));
-  const cnt = document.getElementById("eqCount5");
-  const shownEl = document.getElementById("eqShown5");
-  const vSel = document.getElementById("eqVerdict5");
-  const gSel = document.getElementById("eqGroup5");
-  const leg = document.getElementById("eqLegend5");
-  if(cnt) cnt.textContent = S.length + " הגדרות עם נתוני חלונות";
-  if(!S.length){
-    if(vSel) vSel.innerHTML = '<option value="">כל פסקי הדין</option>';
-    if(shownEl) shownEl.textContent = "0 מתוך " + ROWS.length + " קווים";
-    box.innerHTML = '<p class="small" style="padding:18px 8px">אין נתוני ערך חשבון עדיין — שלב <bdi dir="ltr">5</bdi> טרם רץ. עם סיום הריצה, כל סדרת חלונות תאומת מול <bdi dir="ltr">Net 0%</bdi> ותוצג כאן אוטומטית.</p>';
-    return;
-  }
-  const verdicts = [...new Set(S.map(s => s.verdict))].sort();
-  vSel.innerHTML = '<option value="">כל פסקי הדין</option><option value="__elig">כשירות להקפאה (' + S.filter(s => s.elig).length + ')</option>' +
-    verdicts.map(v => `<option value="${esc(v)}">${esc(v)} (${S.filter(s => s.verdict === v).length})</option>`).join("");
-  const PAL = ["#4fd1c5","#7aa2f7","#9ece6a","#e3b341","#b48ead","#ef6a6a","#5bc0de","#f78c6c","#a3be8c","#d08770","#8fbcbb","#ebcb8b"];
-  const hidden = new Set();
-  const fmt$ = v => (v < 0 ? "−$" : "$") + Math.abs(Math.round(v));
-  const fmtS = v => (v < 0 ? "−$" : "+$") + Math.abs(v).toFixed(2);
-  const matchV = (s, vf) => !vf || (vf === "__elig" ? s.elig : s.verdict === vf);
-  function colors(mode){
-    if(mode === "verdict") return S.map(s => s.verdict === "APPROVED" ? "#56d364" : /^FAIL/.test(s.verdict) ? "#ef6a6a" : "#e3b341");
-    if(mode === "config") return S.map((s, i) => PAL[i % PAL.length]);
-    const key = mode === "block" ? (s => s.block) : (s => s.grp);
-    const keys = [...new Set(S.map(key))], at = {};
-    keys.forEach((k, i) => at[k] = PAL[i % PAL.length]);
-    return S.map(s => at[key(s)]);
-  }
-  function renderEq(){
-    const vf = vSel.value, mode = gSel.value, cols = colors(mode);
-    const visIdx = S.map((s, i) => i).filter(i => !hidden.has(i) && matchV(S[i], vf));
-    if(shownEl) shownEl.textContent = visIdx.length + " מתוך " + S.length + " קווים";
-    if(!visIdx.length){ box.innerHTML = '<p class="small">אין קווים בסינון הנוכחי.</p>'; leg.innerHTML = ""; return; }
-    const N = Math.max(...visIdx.map(i => S[i].eq.length));
-    let lo = Infinity, hi = -Infinity;
-    visIdx.forEach(i => { const s = S[i]; lo = Math.min(lo, s.b0); hi = Math.max(hi, s.b0);
-      s.eq.forEach(v => { const a = s.b0 + v; if(a < lo) lo = a; if(a > hi) hi = a; }); });
-    const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
-    const W = 1120, H = 400, pL = 66, pR = 14, pT = 12, pB = 36, pw = W - pL - pR, ph = H - pT - pB;
-    const X = x => pL + pw * x / N, Y = v => pT + ph * (1 - (v - lo) / (hi - lo));
-    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="ערך חשבון לאורך חלונות">`;
-    for(let g = 0; g <= 4; g++){ const v = lo + (hi - lo) * g / 4, y = Y(v);
-      svg += `<line x1="${pL}" x2="${W-pR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line2)"/><text x="${pL-6}" y="${(y+3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--dim)" font-family="var(--mono)">${fmt$(v)}</text>`; }
-    if(lo < 0 && hi > 0) svg += `<line x1="${pL}" x2="${W-pR}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--ink)" opacity="0.3" stroke-dasharray="4 3"/>`;
-    for(let g = 0; g <= 4; g++){ const x = Math.round(N * g / 4);
-      svg += `<text x="${X(x).toFixed(1)}" y="${H-20}" text-anchor="middle" font-size="10" fill="var(--dim)" font-family="var(--mono)">${x}</text>`; }
-    svg += `<text x="${(pL+W-pR)/2}" y="${H-4}" text-anchor="middle" font-size="10.5" fill="var(--dim)">חלון — 0 = פתיחת חלון 1, n = סגירת החלון האחרון</text>`;
-    visIdx.forEach(i => { const s = S[i];
-      let d = `M${X(0).toFixed(1)},${Y(s.b0).toFixed(1)}`;
-      s.eq.forEach((v, k) => { d += ` L${X(k+1).toFixed(1)},${Y(s.b0+v).toFixed(1)}`; });
-      svg += `<path d="${d}" fill="none" stroke="${cols[i]}" stroke-width="1.35" opacity="0.86" pointer-events="none"/>`; });
-    svg += `<g class="eq-cross" style="display:none"></g>`;
-    svg += `<rect class="eq-hit" x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="transparent"/>`;
-    svg += `</svg>`;
-    box.innerHTML = svg;
-    leg.innerHTML = S.map((s, i) => {
-      const fin = s.b0 + s.eq[s.eq.length - 1], off = hidden.has(i) || !matchV(s, vf);
-      return `<button type="button" class="eq-chip${off ? " off" : ""}" data-i="${i}" title="${esc(s.label)} · ${esc(s.verdict)} · ${esc(s.grp)}"><i style="background:${cols[i]}"></i><bdi dir="ltr">${esc(s.label)}</bdi> <span class="mono"><bdi dir="ltr">${fmtS(fin)}</bdi></span></button>`;
-    }).join("");
-    leg.querySelectorAll(".eq-chip").forEach(ch => ch.onclick = () => { const i = +ch.dataset.i; if(hidden.has(i)) hidden.delete(i); else hidden.add(i); renderEq(); });
-    const svgEl = box.querySelector("svg"), hit = box.querySelector(".eq-hit"), cross = box.querySelector(".eq-cross"), tip = document.getElementById("tip");
-    hit.addEventListener("mousemove", e => {
-      const r = svgEl.getBoundingClientRect();
-      const mx = (e.clientX - r.left) / r.width * W, my = (e.clientY - r.top) / r.height * H;
-      const k = Math.max(0, Math.min(N, Math.round((mx - pL) / pw * N)));
-      const near = visIdx.filter(i => k <= S[i].eq.length)
-        .map(i => ({ i, d: Math.abs(Y(k === 0 ? S[i].b0 : S[i].b0 + S[i].eq[k - 1]) - my) }))
-        .sort((a, b) => a.d - b.d).slice(0, 10);
-      let dots = `<line x1="${X(k).toFixed(1)}" x2="${X(k).toFixed(1)}" y1="${pT}" y2="${pT+ph}" stroke="var(--ink)" opacity="0.5"/>`;
-      near.forEach(n => { const s = S[n.i], v = k === 0 ? s.b0 : s.b0 + S[n.i].eq[k - 1];
-        dots += `<circle cx="${X(k).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3.2" fill="${cols[n.i]}" stroke="var(--bg)" stroke-width="1"/>`; });
-      cross.innerHTML = dots; cross.style.display = "";
-      if(tip){
-        const lines = near.map(n => { const s = S[n.i];
-          const close = k === 0 ? s.b0 : s.b0 + s.eq[k - 1], open = k <= 1 ? s.b0 : s.b0 + s.eq[k - 2];
-          return `<span style="color:${cols[n.i]}">●</span> <b>${esc(s.label)}</b> ${esc(s.verdict)}<br>פתיחה ${fmtS(open)} ← סגירה ${fmtS(close)}${k === 0 ? "" : ` · Net חלון ${fmtS(close - open)}`}`;
-        }).join("<br>");
-        tip.innerHTML = `<b>${k === 0 ? "פתיחת חלון 1" : "סגירת חלון " + k + " מתוך " + N}</b><br>${lines}`;
-        tip.classList.add("on");
-        tip.style.left = Math.min(e.clientX + 14, window.innerWidth - 340) + "px";
-        tip.style.top = (e.clientY + 14) + "px";
-      }
-    });
-    hit.addEventListener("mouseleave", () => { cross.style.display = "none"; if(tip) tip.classList.remove("on"); });
-  }
-  vSel.onchange = () => renderEq();
-  gSel.onchange = () => renderEq();
-  renderEq();
+  window.renderTVEquityChart({
+    boxId: "eqChart5", countId: "eqCount5", shownId: "eqShown5",
+    verdictId: "eqVerdict5", groupId: "eqGroup5", legendId: "eqLegend5",
+    series: S, totalPlanned: ROWS.length, pool: M.pool,
+    eligFilterLabel: "כשירות להקפאה",
+    emptyHtml: 'אין נתוני ערך חשבון עדיין — שלב <bdi dir="ltr">5</bdi> טרם רץ. עם סיום הריצה, כל סדרת חלונות תאומת מול <bdi dir="ltr">Net 0%</bdi> ותוצג כאן אוטומטית.'
+  });
 })();
 </script>
 <script>__TABLE_SORT__</script>

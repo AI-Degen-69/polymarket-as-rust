@@ -345,7 +345,10 @@ if tpl:
         shared_css = f.read()
     with open(os.path.join(BASE, "..", "..", "dashboard-table-sort.js"), encoding="utf-8") as f:
         table_sorter = f.read()
+    with open(os.path.join(BASE, "..", "..", "dashboard-charts.js"), encoding="utf-8") as f:
+        charts_js = f.read()
     page = (tpl.replace("__SHARED_CSS__", shared_css)
+            .replace("__CHARTS_JS__", charts_js)
             .replace("__TABLE_SORT__", table_sorter)
             .replace("__DATA__", js.replace("<", "\\u003c")))
     with open(os.path.join(BASE, "stage-1-dashboard.html"), "w", encoding="utf-8") as f:
