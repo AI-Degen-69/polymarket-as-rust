@@ -293,10 +293,31 @@ tr.defaults-row td.cell-na{background-color:color-mix(in srgb, var(--blue) 10%, 
 .result-controls .toolbar .muted:last-child,.result-controls .toolbar #count,.result-controls .toolbar #rowcount{margin-inline-start:auto;font-size:12px;white-space:nowrap}
 .result-controls .f-btn{flex:none;white-space:nowrap;padding:5px 12px;font-size:12px}
 @media(max-width:980px){.result-controls .toolbar{padding-inline-start:0;border-inline-start:0;flex-basis:100%}.result-controls .toolbar .muted:last-child,.result-controls .toolbar #count,.result-controls .toolbar #rowcount{margin-inline-start:0}}
-/* TradingView-style equity chart container */
+/* TradingView-style chart container, controls & grouped legend */
 .tv-chart-wrap{background:#0b0f17;border:1px solid #1e293b;border-radius:10px;padding:6px 4px 2px;overflow:hidden}
 .tv-chart-wrap svg{display:block;width:100%;height:auto}
-.tv-chart-wrap .eq-hit{cursor:crosshair}
+.tv-chart-wrap .eq-hit,.tv-chart-wrap svg.tv-xhair{cursor:crosshair}
+.tv-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:8px 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--panel2) 55%,var(--panel))}
+.tv-grp-pills{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px}
+.tv-sep{width:1px;height:20px;background:var(--line);flex:none}
+.tv-pill{background:var(--panel);border:1px solid var(--line);color:var(--dim);border-radius:999px;padding:4px 11px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;transition:border-color .12s,color .12s,background .12s}
+.tv-pill:hover{border-color:var(--teal);color:var(--ink)}
+.tv-pill.on{background:var(--teal-bg);color:var(--teal);border-color:var(--teal-border)}
+.tv-pill.bench-on{background:var(--amber-bg);color:var(--amber);border-color:var(--amber-border)}
+.tv-pill:disabled{opacity:.38;cursor:not-allowed}
+.tv-legend-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.tv-grp-chip{display:inline-flex;align-items:center;gap:7px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;color:var(--ink);cursor:pointer;transition:opacity .12s,border-color .12s}
+.tv-grp-chip:hover{border-color:var(--teal)}
+.tv-grp-chip.off{opacity:.36}
+.tv-grp-chip i{width:9px;height:9px;border-radius:50%;flex:none}
+.tv-grp-chip .g-meta{color:var(--dim);font-size:11px}
+.tv-grp-chip .mono{color:var(--teal);font-weight:600}
+.tv-expand-btn{margin-inline-start:auto;background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:8px;padding:4px 10px;font:inherit;font-size:11.5px;cursor:pointer}
+.tv-expand-btn:hover{border-color:var(--teal);color:var(--ink)}
+.tv-detail-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:10px}
+.tv-detail-card{background:color-mix(in srgb,var(--panel2) 60%,var(--panel));border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.tv-detail-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;font-size:12px;font-weight:700;color:var(--ink)}
+.tv-detail-chips{display:flex;flex-wrap:wrap;gap:5px}
 .f-count{font-family:var(--mono);font-size:11px;opacity:.78;unicode-bidi:isolate}
 .dashboard-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
 .sortable-head,.sortbtn,.thbtn{all:unset;box-sizing:border-box;display:inline-flex;min-inline-size:24px;min-block-size:24px;align-items:center;justify-content:center;gap:5px;font:inherit;color:inherit;cursor:pointer;unicode-bidi:isolate}

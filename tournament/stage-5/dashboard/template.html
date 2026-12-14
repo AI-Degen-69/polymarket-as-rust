@@ -550,7 +550,7 @@ function bindTip(el, html){
   el.addEventListener("mouseleave", ()=>tipEl.classList.remove("on"));
 }
 
-/* 1. Latency curve chart (5 -> 20 -> 40 -> 60ms) */
+/* 1. Latency curve chart (5 -> 20 -> 40 -> 60ms) — TradingView template with dual Y-axis & crosshair */
 document.getElementById("latTag").textContent = M.scored === 0 ? "ממתין לנתונים" : (M.scored + " מדידות");
 (function chartLatCurve(){
   const box = document.getElementById("chartLatCurve");
@@ -565,7 +565,7 @@ document.getElementById("latTag").textContent = M.scored === 0 ? "ממתין ל�
     const pts = [["5",0],["20",1],["40",2],["60",3]]
       .filter(([k]) => an[k] != null)
       .map(([k, xi]) => ({k, xi, v: an[k]}));
-    return {r, an, pts, color: r.family==="cap100" ? "#56d364" : r.family==="tox300" ? "#7aa2f7" : "#e3b341", dash: r.family==="bench"};
+    return {r, an, pts, color: r.family==="cap100" ? "#26a69a" : r.family==="tox300" ? "#2962ff" : "#f7931a", dash: r.family==="bench"};
   }).filter(s => s.pts.length >= 2);
   if(!series.length){
     box.innerHTML = '<p class="small" style="padding:18px 8px">ממתין לשתי רמות דיליי לפחות.</p>';
@@ -574,27 +574,38 @@ document.getElementById("latTag").textContent = M.scored === 0 ? "ממתין ל�
   const allV = [0]; series.forEach(s => s.pts.forEach(p => allV.push(p.v)));
   const ySc = window.tvNiceTicks(Math.min(...allV), Math.max(...allV), 5, { padFrac: 0.06, clampMin: Math.min(...allV) >= 0 ? 0 : undefined });
   const lo = ySc.lo, hi = ySc.hi;
-  const W = 560, H = 310, pL = 54, pR = 62, pT = 16, pB = 34, pw = W - pL - pR, ph = H - pT - pB;
+  const W = 580, H = 340, pL = 56, pR = 64, pT = 16, pB = 38, pw = W - pL - pR, ph = H - pT - pB;
   const X = xi => pL + pw * xi / 3;
   const Y = v => pT + ph * (1 - (v - lo) / ((hi - lo) || 1));
-  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="עקומת דיליי 5 עד 60ms">`;
+  const lead = series.reduce((a, b) => (b.pts[b.pts.length - 1].v > a.pts[a.pts.length - 1].v ? b : a), series[0]);
+  const leadStartV = lead.pts[0].v, leadEndV = lead.pts[lead.pts.length - 1].v;
+
+  let svg = `<div class="tv-chart-wrap"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="עקומת דיליי 5 עד 60ms">`;
+  svg += `<rect x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="#0b0f17"/>`;
   ySc.ticks.forEach(v => {
-    const y = Y(v);
-    svg += `<line x1="${pL}" x2="${W-pR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line2)"/>`;
-    svg += `<text x="${pL-6}" y="${(y+3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">${window.tvFmtAxisDollar(v, ySc.step)}</text>`;
+    const y = Y(v), isZero = Math.abs(v) < 1e-9;
+    svg += `<line x1="${pL}" x2="${W-pR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${isZero?"#334155":"#182234"}"${isZero?' stroke-dasharray="4 3"':""}/>`;
+    const lbl = window.tvFmtAxisDollar(v, ySc.step);
+    if(Math.abs(y - Y(leadEndV)) >= 13){
+      svg += `<text x="${W-pR+7}" y="${(y+3.5).toFixed(1)}" text-anchor="start" font-size="9.5" fill="#8fa0b6" font-family="var(--mono)">${lbl}</text>`;
+    }
+    if(Math.abs(y - Y(leadStartV)) >= 13){
+      svg += `<text x="${pL-7}" y="${(y+3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#64748b" font-family="var(--mono)">${lbl}</text>`;
+    }
   });
-  if(lo < 0 && hi > 0){
-    svg += `<line x1="${pL}" x2="${W-pR}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--ink)" opacity="0.35" stroke-dasharray="4 3"/>`;
-  }
   [["5ms",0],["20ms",1],["40ms",2],["60ms",3]].forEach(([lbl, xi]) => {
     const x = X(xi);
-    svg += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${pT}" y2="${pT+ph}" stroke="var(--line2)" opacity="0.5"/>`;
-    svg += `<text x="${x.toFixed(1)}" y="${H-14}" text-anchor="middle" font-size="10" fill="var(--dim)" font-family="var(--mono)">${lbl}</text>`;
+    svg += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${pT}" y2="${pT+ph}" stroke="#151e2e"/>`;
+    svg += `<text x="${x.toFixed(1)}" y="${pT+ph+15}" text-anchor="middle" font-size="10" fill="#94a3b8" font-family="var(--mono)">${lbl}</text>`;
   });
-  svg += `<text x="${(pL+W-pR)/2}" y="${H-2}" text-anchor="middle" font-size="9.5" fill="var(--dim)">דיליי (ms) · לונדון ← אירלנד ← ברירת מחדל ← לחץ</text>`;
+  svg += `<line x1="${pL}" x2="${pL}" y1="${pT}" y2="${pT+ph}" stroke="#253348"/>`;
+  svg += `<line x1="${W-pR}" x2="${W-pR}" y1="${pT}" y2="${pT+ph}" stroke="#253348"/>`;
+  svg += `<line x1="${pL}" x2="${W-pR}" y1="${pT+ph}" y2="${pT+ph}" stroke="#253348"/>`;
+  svg += `<text x="${(pL+W-pR)/2}" y="${H-3}" text-anchor="middle" font-size="9" fill="#64748b">דיליי (ms) · לונדון ← אירלנד ← ברירת מחדל ← לחץ</text>`;
+
   const lblPos = series.map((s, idx) => {
     const lastP = s.pts[s.pts.length - 1];
-    return { idx, x: X(lastP.xi) + 6, y: Y(lastP.v) + 3, txt: s.r.sourceId.split(" ")[0], col: s.color };
+    return { idx, x: X(lastP.xi) + 7, y: Y(lastP.v) + 3, txt: s.r.sourceId.split(" ")[0], col: s.color };
   }).sort((a, b) => a.y - b.y);
   for(let i = 1; i < lblPos.length; i++){
     if(lblPos[i].y - lblPos[i - 1].y < 10.5) lblPos[i].y = lblPos[i - 1].y + 10.5;
@@ -604,15 +615,25 @@ document.getElementById("latTag").textContent = M.scored === 0 ? "ממתין ל�
     const d = s.pts.map((p, k) => `${k===0?"M":"L"}${X(p.xi).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
     const lp = lblByIdx[idx];
     svg += `<g class="lc-s" data-i="${idx}">`;
-    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.dash?1.6:1.8}" opacity="0.82"${s.dash?' stroke-dasharray="5 3"':""}/>`;
+    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.dash?1.6:1.85}" opacity="0.86"${s.dash?' stroke-dasharray="5 3"':""}/>`;
     s.pts.forEach(p => {
-      svg += `<circle cx="${X(p.xi).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3.4" fill="${s.color}" stroke="var(--bg)" stroke-width="1"/>`;
+      svg += `<circle cx="${X(p.xi).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3.4" fill="${s.color}" stroke="#0b0f17" stroke-width="1.1"/>`;
     });
-    svg += `<text x="${lp.x.toFixed(1)}" y="${lp.y.toFixed(1)}" font-size="8.5" fill="${s.color}" font-family="var(--mono)" opacity="0.92">${esc(lp.txt)}</text>`;
+    svg += `<text x="${lp.x.toFixed(1)}" y="${lp.y.toFixed(1)}" font-size="8.5" fill="${s.color}" font-family="var(--mono)" opacity="0.95">${esc(lp.txt)}</text>`;
     svg += `</g>`;
   });
-  svg += `</svg>`;
+  // Left Start pill + Right End pill for leading curve
+  svg += `<rect x="2" y="${(Y(leadStartV)-9).toFixed(1)}" width="${pL-5}" height="18" rx="3" fill="${lead.color}" pointer-events="none"/>`;
+  svg += `<text x="${pL-7}" y="${(Y(leadStartV)+3.5).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="700" fill="#081018" font-family="var(--mono)" pointer-events="none">${window.tvFmtAxisDollar(leadStartV, ySc.step)}</text>`;
+  svg += `<rect x="${W-pR+2}" y="${(Y(leadEndV)-9).toFixed(1)}" width="${pR-5}" height="18" rx="3" fill="${lead.color}" pointer-events="none"/>`;
+  svg += `<text x="${W-pR+6}" y="${(Y(leadEndV)+3.5).toFixed(1)}" text-anchor="start" font-size="9.5" font-weight="700" fill="#081018" font-family="var(--mono)" pointer-events="none">${window.tvFmtAxisDollar(leadEndV, ySc.step)}</text>`;
+  svg += `</svg></div>`;
   box.innerHTML = svg;
+  window.tvAttachCrosshair(box.querySelector("svg"), {
+    W, H, pL, pR, pT, pB, yMin: lo, yMax: hi,
+    xCats: ["5ms (London)", "20ms (Ireland)", "40ms (Default)", "60ms (Stress)"],
+    fmtY: v => window.tvFmtAxisDollar(v, ySc.step)
+  });
   box.querySelectorAll(".lc-s").forEach(el => {
     const s = series[+el.getAttribute("data-i")];
     const an = s.an;
@@ -622,7 +643,7 @@ document.getElementById("latTag").textContent = M.scored === 0 ? "ממתין ל�
   });
 })();
 
-/* 2. Risk scatter at Ireland delay 20ms (DayCI95_Lo vs MaxDD) */
+/* 2. Risk scatter at Ireland delay 20ms (DayCI95_Lo vs MaxDD) — TradingView template with right Y-axis & crosshair */
 const lat20Measured = ROWS.filter(r => r.arm === "lat20" && r.measured);
 document.getElementById("riskTag").textContent = lat20Measured.length === 0 ? "ממתין ל־20ms" : (lat20Measured.length + " שורות");
 (function chartRiskScatter(){
@@ -633,37 +654,37 @@ document.getElementById("riskTag").textContent = lat20Measured.length === 0 ? "�
     box.innerHTML = '<p class="small" style="padding:18px 8px">מפת <bdi dir="ltr">DayCI95_Lo</bdi> מול <bdi dir="ltr">MaxDD</bdi> ב־<bdi dir="ltr">20ms</bdi> תתמלא לאחר ריצת שלב 5A.</p>';
     return;
   }
-  const W = 560, H = 310, pL = 62, pR = 20, pT = 16, pB = 34, pw = W - pL - pR, ph = H - pT - pB;
+  const W = 580, H = 340, pL = 18, pR = 66, pT = 16, pB = 38, pw = W - pL - pR, ph = H - pT - pB;
   const maxX = Math.max(26, ...pts.map(r => r.gate.maxdd + 2));
   const yVals = [0, 0.05, ...pts.map(r => r.dayCiLo)];
   const rSc = window.tvNiceTicks(Math.min(...yVals), Math.max(...yVals), 5, { padFrac: 0.06, steps: [1, 2, 2.5, 5, 10] });
   const loY = rSc.lo, hiY = rSc.hi;
   const X = dd => pL + pw * (dd / maxX);
   const Y = ci => pT + ph * (1 - (ci - loY) / ((hiY - loY) || 1));
-  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="DayCI95_Lo מול MaxDD ב-20ms">`;
-  // Pass quadrant (MaxDD <= 25% AND DayCI95_Lo > 0)
+  const fmtCi = v => (v < -1e-9 ? "−$" : (v > 1e-9 ? "+$" : "$")) + Math.abs(v).toFixed(2);
+  let svg = `<div class="tv-chart-wrap"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="DayCI95_Lo מול MaxDD ב-20ms">`;
+  svg += `<rect x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="#0b0f17"/>`;
   const x25 = X(25), y0 = Y(0);
   if(y0 > pT){
-    svg += `<rect x="${pL}" y="${pT}" width="${Math.max(0, x25 - pL).toFixed(1)}" height="${Math.max(0, y0 - pT).toFixed(1)}" fill="#56d364" opacity="0.07"/>`;
+    svg += `<rect x="${pL}" y="${pT}" width="${Math.max(0, x25 - pL).toFixed(1)}" height="${Math.max(0, y0 - pT).toFixed(1)}" fill="#26a69a" opacity="0.08"/>`;
   }
   rSc.ticks.forEach(v => {
-    const y = Y(v);
-    svg += `<line x1="${pL}" x2="${W-pR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line2)"/>`;
-    svg += `<text x="${pL-6}" y="${(y+3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">${v < -1e-9 ? "−$" : (v > 1e-9 ? "+$" : "$")}${Math.abs(v).toFixed(2)}</text>`;
+    const y = Y(v), isZero = Math.abs(v) < 1e-9;
+    svg += `<line x1="${pL}" x2="${W-pR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${isZero?"#26a69a":"#182234"}"${isZero?' stroke-width="1.2" stroke-dasharray="4 3" opacity="0.8"':""}/>`;
+    svg += `<text x="${W-pR+7}" y="${(y+3.5).toFixed(1)}" text-anchor="start" font-size="9.5" fill="${isZero?"#26a69a":"#8fa0b6"}" font-family="var(--mono)">${fmtCi(v)}</text>`;
   });
   [0, 5, 10, 15, 20, 25].forEach(dd => {
     const x = X(dd);
-    svg += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${pT}" y2="${pT+ph}" stroke="var(--line2)" opacity="0.5"/>`;
-    svg += `<text x="${x.toFixed(1)}" y="${H-14}" text-anchor="middle" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">${dd}%</text>`;
+    svg += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${pT}" y2="${pT+ph}" stroke="${dd===25?"#ef5350":"#151e2e"}"${dd===25?' stroke-width="1.2" stroke-dasharray="4 3" opacity="0.85"':""}/>`;
+    svg += `<text x="${x.toFixed(1)}" y="${pT+ph+15}" text-anchor="middle" font-size="9.5" fill="${dd===25?"#ef5350":"#94a3b8"}" font-family="var(--mono)">${dd}%</text>`;
   });
-  svg += `<line x1="${pL}" x2="${W-pR}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="#56d364" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.8"/>`;
-  svg += `<line x1="${x25.toFixed(1)}" x2="${x25.toFixed(1)}" y1="${pT}" y2="${pT+ph}" stroke="#ef6a6a" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.8"/>`;
-  svg += `<text x="${(pL+W-pR)/2}" y="${H-2}" text-anchor="middle" font-size="9.5" fill="var(--dim)">MaxDD % (20ms · סף חוסם 25%)</text>`;
+  svg += `<line x1="${W-pR}" x2="${W-pR}" y1="${pT}" y2="${pT+ph}" stroke="#253348"/>`;
+  svg += `<line x1="${pL}" x2="${W-pR}" y1="${pT+ph}" y2="${pT+ph}" stroke="#253348"/>`;
+  svg += `<text x="${(pL+W-pR)/2}" y="${H-3}" text-anchor="middle" font-size="9" fill="#64748b">MaxDD % (20ms · סף חוסם 25%)</text>`;
   const rLbls = pts.map((r, idx) => ({
     idx, cx: X(r.gate.maxdd), cy: Y(r.dayCiLo), y: Y(r.dayCiLo) + 3,
     txt: (r.grid === "02c" && r.idx === 3) ? "" : ccode(r)
   }));
-  // De-overlap labels that share similar X (e.g. MaxDD = 8%)
   const placed = rLbls.filter(l => l.txt).sort((a, b) => a.y - b.y);
   for(let i = 1; i < placed.length; i++){
     for(let j = i - 1; j >= 0; j--){
@@ -675,20 +696,24 @@ document.getElementById("riskTag").textContent = lat20Measured.length === 0 ? "�
   const rLblMap = {}; rLbls.forEach(l => { rLblMap[l.idx] = l; });
   pts.forEach((r, idx) => {
     const cx = X(r.gate.maxdd), cy = Y(r.dayCiLo), lp = rLblMap[idx];
-    const col = r.family === "bench" ? "#7aa2f7"
-      : (r.gate.verdict !== "APPROVED") ? "#ef6a6a"
-      : (r.dayCiLo > 0 && (r.base40DayCiLo == null || r.base40DayCiLo > 0)) ? "#56d364"
-      : "#e3b341";
+    const col = r.family === "bench" ? "#2962ff"
+      : (r.gate.verdict !== "APPROVED") ? "#ef5350"
+      : (r.dayCiLo > 0 && (r.base40DayCiLo == null || r.base40DayCiLo > 0)) ? "#26a69a"
+      : "#f7931a";
     svg += `<g class="rs-pt" data-i="${idx}">`;
-    svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="${col}" stroke="var(--bg)" stroke-width="1.2" opacity="0.92"/>`;
+    svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="${col}" stroke="#0b0f17" stroke-width="1.3" opacity="0.94"/>`;
     if(lp.txt){
       const label = (r.grid === "01c" && r.idx === 2) ? "74-b / 75-c" : lp.txt;
-      svg += `<text x="${(cx+8).toFixed(1)}" y="${lp.y.toFixed(1)}" font-size="8.5" fill="var(--ink)" font-family="var(--mono)">${esc(label)}</text>`;
+      svg += `<text x="${(cx+8).toFixed(1)}" y="${lp.y.toFixed(1)}" font-size="8.5" fill="#cbd5e1" font-family="var(--mono)">${esc(label)}</text>`;
     }
     svg += `</g>`;
   });
-  svg += `</svg>`;
+  svg += `</svg></div>`;
   box.innerHTML = svg;
+  window.tvAttachCrosshair(box.querySelector("svg"), {
+    W, H, pL, pR, pT, pB, xMin: 0, xMax: maxX, yMin: loY, yMax: hiY,
+    fmtX: v => v.toFixed(1) + "%", fmtY: fmtCi
+  });
   box.querySelectorAll(".rs-pt").forEach(el => {
     const r = pts[+el.getAttribute("data-i")];
     bindTip(el, `<b>${esc(ccode(r))} · ${esc(r.sourceId)}</b><br>` +
@@ -868,15 +893,39 @@ function openRow(r, op){
   if(pt) pt.textContent = String(ROWS.length);
 })();
 
-/* ---- §04 account-value chart: TradingView style ---- */
+/* ---- §04 account-value chart: TradingView style with Delay/Family/Benchmark filters ---- */
 (function eqChart(){
-  const S = ROWS.filter(r => r.eq && r.eq.length).map(r => ({
-    label: bcode(r) + " " + ccode(r), verdict: (r.gate || {}).verdict || "n/a",
-    block: bcode(r), grp: ARM[r.arm] || r.arm, elig: eligOf(r), b0: r.b0 || 0, eq: r.eq }));
+  const S = ROWS.filter(r => r.eq && r.eq.length).map(r => {
+    const srcShort = (r.sourceId || ccode(r)).split(" ")[0];
+    const latLbl = r.arm === "lat5" ? "5ms" : r.arm === "lat20" ? "20ms" : "60ms";
+    return {
+      label: bcode(r) + " " + ccode(r),
+      shortLabel: srcShort + " (" + latLbl + ")",
+      verdict: (r.gate || {}).verdict || "n/a",
+      block: bcode(r),
+      grp: ARM[r.arm] || r.arm,
+      delay: r.arm,
+      family: r.family,
+      isBench: r.family === "bench",
+      elig: eligOf(r),
+      b0: r.b0 || 0,
+      eq: r.eq
+    };
+  });
   window.renderTVEquityChart({
     boxId: "eqChart5", countId: "eqCount5", shownId: "eqShown5",
     verdictId: "eqVerdict5", groupId: "eqGroup5", legendId: "eqLegend5",
     series: S, totalPlanned: ROWS.length, pool: M.pool,
+    defaultColorMode: "grp",
+    delayPills: [
+      { v: "lat5", label: "5ms (לונדון)" },
+      { v: "lat20", label: "20ms (אירלנד)" },
+      { v: "lat60", label: "60ms (לחץ)" }
+    ],
+    familyPills: [
+      { v: "cap100", label: "Cap $100" },
+      { v: "tox300", label: "Cap $300" }
+    ],
     eligFilterLabel: "כשירות להקפאה",
     emptyHtml: 'אין נתוני ערך חשבון עדיין — שלב <bdi dir="ltr">5</bdi> טרם רץ. עם סיום הריצה, כל סדרת חלונות תאומת מול <bdi dir="ltr">Net 0%</bdi> ותוצג כאן אוטומטית.'
   });
