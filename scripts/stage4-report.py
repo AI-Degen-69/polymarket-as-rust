@@ -158,12 +158,12 @@ def main():
 
     print("note: 'Net vs parent %' = Net(variant) / Net(parent) over 903 windows (eligibility condition 3). "
           "The bracket is its paired 95% interval. "
-          "'G3 C/R' = chronological-tail retention per window (gate G3) / random-split median retention (diagnostic). "
+          "'Chron Ret %' = chronological-tail retention per window (CHRON_RET_PCT) / random-split median retention (diagnostic). "
           "The two measures differ.")
     if intervals is None:
         print("note: paired.json is missing or older than the run logs. The 95% interval is omitted. "
               "Rebuild it with scripts/stage4-paired.py --json tournament/stage-4/dashboard/paired.json")
-    print("| Block | Arm | Config | Track | Net 0% | Parent | Parent Net | Net vs parent % (95%) | G3 C/R | MaxDD | Nbr | Verdict | Eligible |")
+    print("| Block | Arm | Config | Track | Net 0% | Parent | Parent Net | Net vs parent % (95%) | Chron Ret % | MaxDD | Nbr | Verdict | Eligible |")
     print("| :--- | :--- | :--- | :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: | :--- | :--- |")
     for r in sorted(rows, key=lambda x: (x["block"], int(x["id"].split("/")[0].lstrip("#")))):
         g = r["gate"]

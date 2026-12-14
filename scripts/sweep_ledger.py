@@ -231,6 +231,25 @@ _SUMMARY_ROW_RE = re.compile(r"^\s*(?:🥇|🥈|🥉|\d+)\s*\|\s*(#\d+/\d+)\s*\|
 _SUMMARY_MONEY_RE = re.compile(r"([-+]?)\$([\d,]+\.\d+)")
 
 
+def _gate_verdict(lines: list[str]) -> str | None:
+    """Verdict token of the top row at 0% rebate.
+
+    Reads both gate-label generations verbatim: historical FAIL(G3) and canonical
+    FAIL(CHRON_RET_PCT) / UNDERPOWERED(MIN_WIN_N), so no caller needs to map labels.
+    """
+    in_gates = False
+    for line in lines:
+        if "SURVIVAL GATES" in line:
+            in_gates = True
+            continue
+        if not in_gates:
+            continue
+        toks = line.split()
+        if len(toks) == 9 and toks[0] == "1" and toks[1] == "0%":
+            return toks[8]
+    return None
+
+
 def _parse_summary_hint(summary_path: Path) -> tuple[int | None, dict[str, Any] | None]:
     if not summary_path.is_file():
         return None, None
@@ -238,6 +257,7 @@ def _parse_summary_hint(summary_path: Path) -> tuple[int | None, dict[str, Any] 
     win_m = _SUMMARY_WIN_RE.search(text)
     windows = int(win_m.group(1)) if win_m else None
     top_result: dict[str, Any] | None = None
+    verdict = _gate_verdict(text.splitlines())
     in_board = False
     for line in text.splitlines():
         if "CONFIG LEADERBOARD" in line:
@@ -257,7 +277,7 @@ def _parse_summary_hint(summary_path: Path) -> tuple[int | None, dict[str, Any] 
                         "config_id": rm.group(1),
                         "net0_usd": net0,
                         "roi0_pct": None,
-                        "verdict": None,
+                        "verdict": verdict,
                     }
                 break
     return windows, top_result
