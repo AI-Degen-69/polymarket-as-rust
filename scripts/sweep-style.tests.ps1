@@ -151,9 +151,20 @@ try {
 
     # --- Window-level survival inputs (IS/OOS split, MaxDD) ---------------
     $survSmall = Get-SurvivalInputs -CapRuns @() -TotalWindows 3 -IsMultiCapture $false -CaptureCount 1 `
-        -SumVolIn 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(10.0, -20.0, 10.0)
+        -SumVolIn 100.0 -AllocatedCapital 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(10.0, -20.0, 10.0)
     # equity 100 -> 110 -> 90 -> 100: peak 110, trough 90 => (110-90)/110 = 18.18%
     Assert-True ([Math]::Abs($survSmall.MaxDD - 18.18181818) -lt 1e-6) "3-window series reports 18.18% MaxDD from peak equity"
+
+    # No opening balance defined: equity starts at the $250 default, not at SumVolIn.
+    # equity 250 -> 260 -> 240 -> 250: peak 260, trough 240 => 7.69%
+    $survDefaultOpen = Get-SurvivalInputs -CapRuns @() -TotalWindows 3 -IsMultiCapture $false -CaptureCount 1 `
+        -SumVolIn 1000.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(10.0, -20.0, 10.0)
+    Assert-True ([Math]::Abs($survDefaultOpen.MaxDD - 7.69230769) -lt 1e-6) "undefined opening balance defaults to 250 for drawdown equity"
+
+    # Owner example: 250 -> 500 -> 375 is exactly a 25% peak-to-trough drawdown.
+    $survPeak500 = Get-SurvivalInputs -CapRuns @() -TotalWindows 2 -IsMultiCapture $false -CaptureCount 1 `
+        -SumVolIn 1000.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @(250.0, -125.0)
+    Assert-True ([Math]::Abs($survPeak500.MaxDD - 25.0) -lt 1e-9) "500 peak falling 125 reads as exactly 25% drawdown"
     Assert-True ([double]::IsNaN($survSmall.IS) -and [double]::IsNaN($survSmall.OOS)) "under 4 windows skips the IS/OOS split"
 
     $survSplit = Get-SurvivalInputs -CapRuns @() -TotalWindows 10 -IsMultiCapture $true -CaptureCount 2 `
@@ -281,7 +292,7 @@ try {
         [PSCustomObject]@{ Windows = 2; NetPlusRebNum = -10.0 }
     )
     $survFallback = Get-SurvivalInputs -CapRuns $capRuns -TotalWindows 4 -IsMultiCapture $true -CaptureCount 2 `
-        -SumVolIn 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @()
+        -SumVolIn 100.0 -AllocatedCapital 100.0 -SumGross 0.0 -SumSettle 0.0 -SumUnreal 0.0 -WindowNets @()
     # equity 100 -> 105 -> 95: peak 105, trough 95 => 9.52%
     Assert-True ([Math]::Abs($survFallback.MaxDD - 9.52380952) -lt 1e-6) "no window nets falls back to capture-level MaxDD on peak equity"
     $survSingle = Get-SurvivalInputs -CapRuns @($capRuns[0]) -TotalWindows 2 -IsMultiCapture $false -CaptureCount 1 `

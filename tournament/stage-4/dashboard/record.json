@@ -198,7 +198,7 @@
    "time": "2026-12-10T01:34Z"
   },
   "record": {
-   "head": "f0b723d",
+   "head": "bb888a6",
    "lastRust": "b417328 2026-12-10T02:10:16+02:00",
    "poolSha": "8e75d610cc93743dfc2a120a2c9266192cfc0bc2ee60f00aa5c3b0bb13db0e1f",
    "poolShaPinned": "8E75D610CC93743DFC2A120A2C9266192CFC0BC2EE60F00AA5C3B0BB13DB0E1F",
@@ -208,7 +208,7 @@
    "runDir": "C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\logs\\sweeps\\stage-4",
    "dataDir": "C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\data"
   },
-  "built": "2026-12-14T02:49Z",
+  "built": "2026-12-14T03:00Z",
   "sha": "62b5b369deeb"
  },
  "rows": [

@@ -153,6 +153,11 @@ try {
 # under StrictMode. -and short-circuits, so a host without the switch reads $false.
 $script:G5GateReportOnly = ($null -ne (Get-Variable -Name 'G5ReportOnly' -ValueOnly -ErrorAction SilentlyContinue)) -and [bool]$G5ReportOnly
 
+# Opening balance for the drawdown equity curve when a config defines none (flat
+# configs have no bankroll). Real drawdown starts at the funded account, default
+# $250 (owner decision 2026-12-14). Defined here so extracted helper blocks see it.
+$script:DefaultOpeningBalanceUsd = 250.0
+
 # Phase 1: Width-Safe ANSI Styling, Bottom-Right Status HUD & Formatting Helpers
 # ---------------------------------------------------------------------------
 $UseAnsi = ($null -eq $env:NO_COLOR) -and -not [Console]::IsOutputRedirected
@@ -1026,10 +1031,12 @@ function Get-SurvivalInputs {
     # SplitMethod names the split actually used: random-median when the window series is complete,
     # chronological when only capture-level totals exist. The summary prints it per row.
     $out = @{ IS = [double]::NaN; OOS = [double]::NaN; Retain = [double]::NaN; MaxDD = [double]::NaN; Drag = 0.0; TailDrag = [double]::NaN; ISWin = 0; OOSWin = 0; OOSP10 = [double]::NaN; ChronOOS = [double]::NaN; ChronIS = [double]::NaN; ChronRetain = [double]::NaN; SplitMethod = "none" }
+    # Opening balance of the account equity curve. Undefined configs (flat, no
+    # bankroll) start at the default funded account, never at per-window capital.
     $ddDenom = if (-not [double]::IsNaN($AllocatedCapital) -and $AllocatedCapital -gt 0.0) {
         [Math]::Max($AllocatedCapital, 1.0)
     } else {
-        [Math]::Max($SumVolIn, 1.0)
+        [Math]::Max([double]$script:DefaultOpeningBalanceUsd, 1.0)
     }
     # Preferred: actual per-window net PnL from the window lifecycle events the replay emits
     # (`window_end` or `epoch_rollover` realized + optional 3% rebate delta).
@@ -3242,7 +3249,7 @@ try {
             $capRuns.Add($parsedCap.CapRun)
         }
         $elapsed = if ($null -ne $minCt -and $null -ne $maxWt) { [Math]::Max(0.0, ($maxWt - $minCt).TotalSeconds) } else { 0.0 }
-        $agg = Complete-ConfigRunAggregation -Spec $spec -CapRuns $capRuns -CfgElapsedSec $elapsed -TotalWindows $totalWindows -IsMultiCapture $isMultiCapture -CaptureCount $captures.Count -WinColW $winColW -TblSep $tblSep -TblDash $tblDash -AllocatedCapital $(if ($spec.BankrollUsd -gt 0) { [double]$spec.BankrollUsd } else { [double]$VMax }) -Culture $inv
+        $agg = Complete-ConfigRunAggregation -Spec $spec -CapRuns $capRuns -CfgElapsedSec $elapsed -TotalWindows $totalWindows -IsMultiCapture $isMultiCapture -CaptureCount $captures.Count -WinColW $winColW -TblSep $tblSep -TblDash $tblDash -AllocatedCapital $(if ($spec.BankrollUsd -gt 0) { [double]$spec.BankrollUsd } else { [double]$script:DefaultOpeningBalanceUsd }) -Culture $inv
         foreach ($fl in $agg.FooterLines) { Write-HostHud $fl }
         $resultsByIndex[$spec.Index] = $agg.Result
     }
@@ -3294,7 +3301,7 @@ try {
                 }
 
                 $cfgStopwatch.Stop()
-                $agg = Complete-ConfigRunAggregation -Spec $spec -CapRuns $capRuns -CfgElapsedSec $cfgStopwatch.Elapsed.TotalSeconds -TotalWindows $totalWindows -IsMultiCapture $isMultiCapture -CaptureCount $captures.Count -WinColW $winColW -TblSep $tblSep -TblDash $tblDash -AllocatedCapital $(if ($spec.BankrollUsd -gt 0) { [double]$spec.BankrollUsd } else { [double]$VMax }) -Culture $inv
+                $agg = Complete-ConfigRunAggregation -Spec $spec -CapRuns $capRuns -CfgElapsedSec $cfgStopwatch.Elapsed.TotalSeconds -TotalWindows $totalWindows -IsMultiCapture $isMultiCapture -CaptureCount $captures.Count -WinColW $winColW -TblSep $tblSep -TblDash $tblDash -AllocatedCapital $(if ($spec.BankrollUsd -gt 0) { [double]$spec.BankrollUsd } else { [double]$script:DefaultOpeningBalanceUsd }) -Culture $inv
                 foreach ($fl in $agg.FooterLines) { Write-HostHud $fl }
                 $resultsByIndex[$spec.Index] = $agg.Result
             }
@@ -3397,7 +3404,7 @@ try {
                 }
 
                 $cfgSw.Stop()
-                $agg = Complete-ConfigRunAggregation -Spec $spec -CapRuns $capRuns -CfgElapsedSec $cfgSw.Elapsed.TotalSeconds -TotalWindows $wTotalWin -IsMultiCapture $wIsMulti -CaptureCount $wCaptures.Count -WinColW $wWinColW -TblSep $tblSepLocal -TblDash $tblDashLocal -AllocatedCapital $(if ($spec.BankrollUsd -gt 0) { [double]$spec.BankrollUsd } else { [double]$wVMax }) -Culture $wInv
+                $agg = Complete-ConfigRunAggregation -Spec $spec -CapRuns $capRuns -CfgElapsedSec $cfgSw.Elapsed.TotalSeconds -TotalWindows $wTotalWin -IsMultiCapture $wIsMulti -CaptureCount $wCaptures.Count -WinColW $wWinColW -TblSep $tblSepLocal -TblDash $tblDashLocal -AllocatedCapital $(if ($spec.BankrollUsd -gt 0) { [double]$spec.BankrollUsd } else { [double]$script:DefaultOpeningBalanceUsd }) -Culture $wInv
                 foreach ($fl in $agg.FooterLines) { $buffer.Add($fl) }
 
                 [System.Threading.Monitor]::Enter($wLock)

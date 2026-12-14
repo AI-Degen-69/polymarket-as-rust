@@ -13,10 +13,12 @@ For every configuration in every block it:
   1. reads the `window_end` rows of the run logs,
   2. sums `net_pnl_micro` over the rows where `complete` is true,
   3. compares that sum with the row Net in `summary.txt`,
-  4. takes the worst single complete window and compares it with the track bound.
+  4. takes the worst single complete window and reports it as a statistic.
 
-Track A bound is -$12.50. Track B bound is -3.5% of the bankroll. Rows outside
-both tracks get no bound and are marked `n/a`.
+The worst window never blocks anything (operator decision 2026-12-14). It
+prints beside Net for review only. Cumulative risk stays bounded by the
+drawdown gate in the sweep summary, and one window cannot lose more than
+its per-window exposure cap.
 
 The log is read from its tail first: `window_end` is the second-to-last line of
 a window file. If the tail holds no `window_end`, the whole file is read.
@@ -30,8 +32,6 @@ from collections import defaultdict
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TAIL_BYTES = 16384
 TOL_MICRO = 5000          # the summary prints cents, so half a cent is rounding
-TRACK_A_BOUND = -12.50
-TRACK_B_FRACTION = -0.035
 
 spec = importlib.util.spec_from_file_location("s3report", ROOT / "scripts/stage3-report.py")
 s3 = importlib.util.module_from_spec(spec)
@@ -216,19 +216,12 @@ def main():
             r = rec[stem]
             if rid is None:
                 bad_rows.append(f"{block}: no row matched stem {stem}")
-                lines.append([block.split("-")[0] + "-" + block.split("-")[1], stem[:24] + "...", "-", "-", "-", "-", r["n"], r["incomplete"], "-", "-", "NO ROW"])
+                lines.append([block.split("-")[0] + "-" + block.split("-")[1], stem[:24] + "...", "-", "-", "-", "-", r["n"], r["incomplete"], "-"])
                 continue
             bid = f"#{rid}/{len(params)}"
             net = next((b["net0"] for b in board if b["id"] == bid), None)
             prm = params.get(rid, {})
             trk = s3.track(cls, prm)
-            bank = bankroll_of(prm.get("Bankroll", ""))
-            if trk == "A":
-                bound = TRACK_A_BOUND
-            elif trk == "B" and bank:
-                bound = round(TRACK_B_FRACTION * bank, 2)
-            else:
-                bound = None
             worst = None if r["worst"] is None else r["worst"] / 1e6
             tot_rows += 1
             delta = None if (net is None or r["n"] == 0) else r["sum"] - round(net * 1e6)
@@ -238,19 +231,17 @@ def main():
                 tot_ok += 1
             else:
                 bad_rows.append(f"{block} {bid}: sum {r['sum']/1e6:+.2f} vs Net {net:+.2f}, incomplete={r['incomplete']}, bad={r['bad']}")
-            tail = "n/a" if bound is None else ("PASS" if (worst is not None and worst >= bound) else "FAIL")
             lines.append([f"{block.split('-')[0]}-{block.split('-')[1]}", f"{bid} {stem[:18]}", trk, net, r["sum"] / 1e6,
                           f"{diff:+.2f}" if diff is not None else "-", r["n"], r["incomplete"],
-                          f"{worst:+.2f}" if worst is not None else "-",
-                          f"{bound:+.2f}" if bound is not None else "-", tail])
+                          f"{worst:+.2f}" if worst is not None else "-"])
 
-    print("| Block | Config | Track | Net 0% | Sum windows | Diff | Win | Incompl | Worst window | Bound | Tail |")
-    print("| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |")
+    print("| Block | Config | Track | Net 0% | Sum windows | Diff | Win | Incompl | Worst window |")
+    print("| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |")
     for row in lines:
-        block, cfg, trk, net, sm, diff, n, inc, worst, bound, tail = row
+        block, cfg, trk, net, sm, diff, n, inc, worst = row
         net_s = f"{net:+.2f}" if isinstance(net, float) else "-"
         sum_s = f"{sm:+.2f}" if isinstance(sm, float) else "-"
-        print(f"| {block} | {cfg} | {trk} | {net_s} | {sum_s} | {diff} | {n} | {inc} | {worst} | {bound} | {tail} |")
+        print(f"| {block} | {cfg} | {trk} | {net_s} | {sum_s} | {diff} | {n} | {inc} | {worst} |")
     print(f"\nrows={tot_rows} sum_ok={tot_ok} void={len(bad_rows)}")
     for b in bad_rows:
         print("VOID: " + b)

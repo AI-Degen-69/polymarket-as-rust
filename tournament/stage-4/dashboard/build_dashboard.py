@@ -217,7 +217,9 @@ def worst_from_logs(run_dir):
         if not ln.startswith("| S4-"):
             continue
         c = cells(ln)
-        if len(c) < 11:
+        # Columns: Block | Config | Track | Net | Sum | Diff | Win | Incompl | Worst.
+        # An unmatched stem prints "-" for Track and Worst.
+        if len(c) < 9:
             continue
         rid = re.match(r"#\d+/\d+", c[1] or "")
         if not rid:
@@ -225,7 +227,7 @@ def worst_from_logs(run_dir):
         key = f"{c[0]} {rid.group(0)}"
         if c[8] not in ("-", ""):
             worst[key] = float(c[8].replace("+", ""))
-        if c[10] == "NO ROW":
+        if c[2] == "-":
             void.append(key)
     return worst, void
 
