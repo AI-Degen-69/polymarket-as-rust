@@ -413,24 +413,14 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
 <div class="wrap" id="main">
   <div class="banner" id="statusBanner"></div>
   <div class="kpis" id="kpis"></div>
-  <p class="kpi-warn"><b>השלב לא מוסיף חלונות.</b> כל <bdi dir="ltr">903</bdi> החלונות נראו בשלב 1 או 2.</p>
 
   <h2>מועמדים והגדרות שנבחנו <span class="tag">01</span></h2>
-  <p class="note">תשעה בלוקים, <bdi dir="ltr">41</bdi> הגדרות. כל שורה משנה משתנה אחד בלבד מול ההורה שלה. שורת <bdi dir="ltr">DEFAULTS</bdi> קפואה בראש הטבלה ומציגה את ערך הבסיס של כל עמודה. תא מודגש שונה מערך הבסיס של העמודה שלו, ותא עם קו אלכסוני אינו חל בבלוק הזה.</p>
   <div class="matrix-filters">
     <input type="text" id="cmQ" placeholder="חיפוש: בלוק, שורה או הגדרה…">
     <select id="cmBlock"></select>
     <label><input type="checkbox" id="cmChanged"> הצג רק פרמטרים שהשתנו</label>
     <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
     <span class="small" id="cmCount"></span>
-  </div>
-  <div class="legend-inline">
-    <span class="legend-item"><span class="def-badge">DEFAULTS</span> שורת בסיס קפואה</span>
-    <span class="legend-item"><span class="val-mod">0.08</span> ערך שונה מ־<bdi dir="ltr">DEFAULTS</bdi></span>
-    <span class="legend-item"><span class="val-default">0.12</span> תואם ל־<bdi dir="ltr">DEFAULTS</bdi></span>
-    <span class="legend-item"><span class="val-on">on</span> דלוק</span>
-    <span class="legend-item"><span class="val-off">off</span> כבוי</span>
-    <span class="legend-item"><span class="na-swatch"></span> לא הוגדר</span>
   </div>
   <div class="matrix-wrap">
     <table id="candMatrix"><thead></thead><tbody></tbody></table>
@@ -450,16 +440,13 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
   </div>
 
   <h2>תוצאות <span class="tag">03</span></h2>
-  <p class="note">שתי טבלאות מסונכרנות: ראשונה תוצאות ההגדרות (מסוננות כברירת מחדל להגדרות שאושרו, עם שורת <code>DEFAULTS</code> קפואה בראש ועמודות זהות קבועות בגלילה), ושנייה טבלת תנאי המעבר. לחיצה על שורה בטבלה הראשונה פותחת את כל הפרטים שלה. שורת הייחוס <bdi dir="ltr">DEFAULTS</bdi> אינה תוצאה נמדדת בשלב 4 — כל וריאנט נמדד מול ההורה שלו — והיא מוצגת רק כעוגן קפוא בראש הטבלה, בדומה לסעיף <bdi dir="ltr">01</bdi>.</p>
 
   <div class="card" style="margin-top:14px">
     <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount4">14</bdi> מתוך <bdi dir="ltr" id="promTotal4">41</bdi></h3>
-    <p class="chart-cap">ברירת המחדל מציגה את ההגדרות שאושרו: פסק דין <bdi dir="ltr">APPROVED</bdi>, <bdi dir="ltr">Net</bdi> חיובי, ושימור <bdi dir="ltr">Net</bdi> מול הורה של <bdi dir="ltr">50%</bdi> ומעלה. בכפתורי הסינון אפשר לעבור ל־<b>הכול</b> או לפילוחי מדידה אחרים. הסיבה בעמודה האחרונה.</p>
     <div class="filters" id="resFilters"></div>
     <div class="toolbar">
       <select id="fBlock"><option value="">כל הבלוקים</option></select>
       <select id="fArm"><option value="">כל הצירים</option><option value="cap">תקרת Kelly $100</option><option value="tox">מרווח רעילות שכן</option><option value="lat">ריפרליי 100ms</option></select>
-      <input id="search" placeholder="חיפוש לפי בלוק או הגדרה">
       <span class="muted" id="count"></span>
     </div>
     <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
@@ -487,12 +474,10 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
         <tbody></tbody>
       </table>
     </div>
-    <p class="small" style="margin-top:8px">עמודת שימור מול הורה היא <bdi dir="ltr">Net(variant) / Net(parent)</bdi> (<code>PARENT_RET_PCT</code>). המספר מתחת הוא רווח 95% של ההפרש המזווג לכל חלון, מחולק ב־<bdi dir="ltr">Net</bdi> של ההורה. שימור כרונולוגי (<code>CHRON_RET_PCT</code>) ושכנים (<code>NBR_PCT</code>) הם מדידות המעבר של השלב. הזנב (<code>Drag / Tail</code>) הוא דיווח בלבד.</p>
   </div>
 
   <div class="card" style="margin-top:14px">
     <div class="gates-hdr"><h3>תנאי מעבר</h3><span class="small" id="gatesCount"></span></div>
-    <p class="chart-cap">שורות הן 9 תנאי המעבר הפעילים (<code>MIN_SAMPLE_N</code>, <code>LOG_SYNC_N</code>, <code>IS_NET_0_USD</code>, <code>OOS_NET_0_USD</code>, <code>NET_0_USD</code>, <code>CHRON_RET_PCT</code>, <code>PARENT_RET_PCT</code>, <code>MAX_DD_PCT</code>, <code>NBR_PCT</code>), ועמודות הן ההגדרות (מושפע מהסינון של הטבלה למעלה). ירוק = עומד בסף, אדום = מתחת לסף. שורת הפסק הקפואה בראש דורשת מעבר של כל 9 התנאים יחד (<code>AND</code>). <bdi dir="ltr">GATED</bdi> פירושו ש־<code>MAX_DD_PCT</code> לא נקרא כי <code>IS_NET_0_USD</code> לא עבר. ערכי <bdi dir="ltr">Drag/Tail</bdi> בטבלה הראשית הם נתון מדווח בלבד ואינם תנאי מעבר.</p>
     <div class="gates-wrap" style="margin-top:10px">
       <table id="gatesTbl">
         <thead id="gatesHead"></thead>
@@ -509,7 +494,6 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
 
   <div class="card" style="margin-top:14px">
     <div class="gates-hdr"><h3>ערך החשבון לאורך החלונות</h3><span class="small" id="eqCount4"></span></div>
-    <p class="chart-cap">ציר X הוא מספר החלון: <bdi dir="ltr">0</bdi> = פתיחת חלון 1, ו־<bdi dir="ltr">n</bdi> = סגירת החלון האחרון. ציר Y הוא ערך החשבון בדולרים. הערך בפתיחת חלון הוא ערך הסגירה של החלון הקודם. פתיחה ראשונה היא bankroll של Kelly, ואפס בהגדרות גודל קבוע. ריחוף מעל הגרף מציג, לכל קו סמוך, ערך פתיחה, ערך סגירה ו־Net של החלון. לחיצה על תג באגדה מסתירה קו ומציגה אותו בחזרה.</p>
     <div class="toolbar" style="margin-top:8px">
       <select id="eqVerdict4" aria-label="סינון לפי פסק דין"></select>
       <select id="eqGroup4" aria-label="קיבוץ צבעים">
@@ -754,8 +738,7 @@ function dragTailHTML(s){
   if(p.length!==2 || p.some(isNaN)) return esc(s);
   return `<bdi dir="ltr"><span class="${dragClass(p[0])}">${p[0]}%</span><span class="dt-sep"> / </span><span class="${tailClass(p[1])}">${p[1]}%</span></bdi>`;
 }
-const bf = document.getElementById("fBlock"), af = document.getElementById("fArm"),
-      q = document.getElementById("search");
+const bf = document.getElementById("fBlock"), af = document.getElementById("fArm");
 [...new Set(ROWS.map(r=>r.block))].forEach(b=>bf.insertAdjacentHTML("beforeend",`<option value="${esc(b)}">${esc(bcodeOf(b))}</option>`));
 const tblBody = document.querySelector("#tbl tbody");
 function defaultsRowHTML(){
@@ -805,15 +788,14 @@ function okState(r){
   return true;
 }
 function render(){
-  const b = bf.value, a = af.value, s = (q.value||"").trim().toLowerCase();
-  const rows = ROWS.filter(r => (!b || r.block===b) && (!a || r.arm===a) && okState(r) &&
-    (!s || (bcode(r)+" "+ccode(r)+" "+r.block+" "+r.id+" "+pcode(r.parent)+" "+ARM[r.arm]).toLowerCase().includes(s)));
+  const b = bf.value, a = af.value;
+  const rows = ROWS.filter(r => (!b || r.block===b) && (!a || r.arm===a) && okState(r));
   tblBody.innerHTML = defaultsRowHTML() + (rows.length ? rows.map(rowHTML).join("") : '<tr><td colspan="15" class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>');
   document.getElementById("count").textContent = rows.length + " מתוך " + ROWS.length + " הגדרות";
   lastFilteredRows = rows;
   if(window.__renderGates) window.__renderGates(rows);
 }
-bf.onchange = af.onchange = render; q.oninput = render;
+bf.onchange = af.onchange = render;
 document.getElementById("resFilters").innerHTML = [["eligible","הגדרות שאושרו"],["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]
   .map(([v,t],i)=>`<button type="button" class="f-btn${i===0?" active":""}" data-v="${v}">${t}</button>`).join("");
 document.getElementById("resFilters").addEventListener("click", e=>{
