@@ -385,14 +385,21 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
 <style>
 .crit-list{direction:ltr;text-align:left}
 .crit-row{grid-template-columns:185px 1fr 320px}
+.crit-row>:nth-child(1){text-align:center}
+.crit-row>:nth-child(2){text-align:center;align-self:stretch;display:flex;align-items:center;justify-content:center;border-inline-start:1px solid var(--line);border-inline-end:1px solid var(--line)}
 .crit-var{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--teal);letter-spacing:.01em}
 .crit-val{background:transparent;border:0;border-radius:0;padding:0;overflow:visible}
+.crit-val .katex{font-size:1.35em}
 .res-wrap tbody tr.defaults-row{cursor:default}
-@media(max-width:960px){.crit-row{grid-template-columns:1fr;gap:8px}}
+@media(max-width:960px){.crit-row{grid-template-columns:1fr;gap:8px}.crit-row>:nth-child(2){border:0;align-self:auto}}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script>document.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){renderMathInElement(document.body,{delimiters:[{left:"\\(",right:"\\)",display:false},{left:"\\[",right:"\\]",display:true}],throwOnError:false});}});</script>
 </head>
 <body>
 <header><div class="wrap">
@@ -407,10 +414,8 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
   <div class="banner" id="statusBanner"></div>
 
   <div class="kpis" id="kpis"></div>
-  <p class="kpi-warn"><b>הכשל הנפוץ הוא שימור כרונולוגי.</b> <bdi dir="ltr">18</bdi> מתוך <bdi dir="ltr">49</bdi> נכשלו ב־<bdi dir="ltr">CHRON_RET_PCT</bdi>.</p>
 
   <h2>מועמדים והגדרות שנבחנו <span class="tag">01</span></h2>
-  <p class="note">כל 49 השורות (47 הגדרות ייחודיות), עם פרמטרי הכניסה שלהן. ערכי הפרמטרים נקראים מהתווית של כל שורה, והעדר ערך נופל ל־DEFAULTS.json. תא עם קו אלכסוני אינו חל או לא הוגדר.</p>
   <div class="matrix-filters">
     <input type="text" id="cmQ" placeholder="חיפוש: בלוק, שורה או פרמטר…">
     <select id="cmBlock"></select>
@@ -418,74 +423,29 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
     <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
     <span class="small" id="cmCount"></span>
   </div>
-  <div class="legend-inline">
-    <span class="legend-item"><span class="def-badge">DEFAULTS</span> שורת בסיס קפואה</span>
-    <span class="legend-item"><span class="val-mod">0.08</span> ערך שונה מ־<bdi dir="ltr">DEFAULTS</bdi></span>
-    <span class="legend-item"><span class="val-default">0.12</span> תואם ל־<bdi dir="ltr">DEFAULTS</bdi></span>
-    <span class="legend-item"><span class="val-on">on</span> דלוק</span>
-    <span class="legend-item"><span class="val-off">off</span> כבוי</span>
-    <span class="legend-item"><span class="na-swatch"></span> לא הוגדר</span>
-  </div>
   <div class="matrix-wrap">
     <table id="candMatrix"><thead></thead><tbody></tbody></table>
   </div>
 
   <h2>דרישות מעבר (תנאים למעבר שלב / קידום) <span class="tag">02</span></h2>
-  <p class="note">שלב 2 הוא מסננת, לא דירוג. כל 6 התנאים נדרשים יחד (<code>AND</code>) ב־<bdi dir="ltr">0%</bdi> וב־<bdi dir="ltr">3%</bdi> החזר (הקידום קורא את עמודת <bdi dir="ltr">0%</bdi>). הספים רשומים מראש ב־<a href="../plan.md" style="color:var(--teal)">plan.md סעיף 3.3</a> (<bdi dir="ltr">PR #219</bdi>) ואינם זזים אחרי הקריאה. קבוצה 2 מוסיפה מוביל אחד לכל מדד כסט נפרד שאינו מחליף אישור Tier A.</p>
-  <div class="legend-bar">
-    <span><b>מקרא קצר:</b></span>
-    <span><code>PnL</code> = רווח נטו לחלון ב-<code>0%</code> החזר</span>
-    <span><code>Equity</code> = הון פתיחה (<code>Bankroll</code> או <code>$250</code>) + סכום <code>PnL</code> מצטבר</span>
-    <span><code style="color:var(--purple)">|</code> = <b>בהינתן שמתקיים</b> (תנאי מוקדם לבדיקה)</span>
-  </div>
-  <div class="crit-card">
-    <div class="crit-head"><span>מזהה תנאי (ID)</span><span>נוסחת מעבר</span><span>תיאור התנאי</span></div>
-    <div class="crit-list">
-      <div class="crit-row">
-        <div class="crit-var">MIN_WIN_N</div>
-        <div class="crit-val"><span class="math"><span class="v">Complete Windows</span><span class="op">&ge;</span><span class="num">400</span></span></div>
-        <div class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</div>
-      </div>
-      <div class="crit-row">
-        <div class="crit-var">IS_NET_0_USD</div>
-        <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in 70% of windows ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
-        <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
-      </div>
-      <div class="crit-row">
-        <div class="crit-var">OOS_NET_0_USD</div>
-        <div class="crit-val"><span class="math"><span class="fn">median</span><span class="sub">(200 splits)</span><span>[ Sum of PnL in remaining 30% ]</span><span class="op">&gt;</span><span class="num">$0</span></span></div>
-        <div class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</div>
-      </div>
-      <div class="crit-row">
-        <div class="crit-var">CHRON_RET_PCT</div>
-        <div class="crit-val"><span class="math"><span class="frac"><span class="top">Avg PnL/w (last 30%)</span><span class="bot">Avg PnL/w (first 70%)</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">50%</span><span class="given">Avg PnL/w (first 70%) &gt; $0</span></span></div>
-        <div class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</div>
-      </div>
-      <div class="crit-row">
-        <div class="crit-var">MAX_DD_PCT</div>
-        <div class="crit-val"><span class="math"><span class="fn">max</span><span class="sub">(time)</span><span class="frac"><span class="top">Peak Equity &minus; Current Equity</span><span class="bot">Peak Equity</span></span><span>&times; 100%</span><span class="op">&le;</span><span class="num">25%</span><span class="given"><span class="v">IS_NET_0_USD</span> &gt; $0</span></span></div>
-        <div class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר (מהון פתיחה של בנקרול או <code>$250</code>) היא 25% לכל היותר (בהינתן מעבר <code>IS_NET_0_USD</code>).</div>
-      </div>
-      <div class="crit-row">
-        <div class="crit-var">NBR_PCT</div>
-        <div class="crit-val"><span class="math"><span class="frac"><span class="top">Passing adjacent configs (1 step, 1 param)</span><span class="bot">Total adjacent configs in block</span></span><span>&times; 100%</span><span class="op">&ge;</span><span class="num">60%</span><span class="given">Adjacent configs &ge; 1</span></span></div>
-        <div class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק (צעד אחד בפרמטר אחד) עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code> (בהינתן שכן אחד לפחות בבלוק).</div>
-      </div>
-    </div>
+  <div class="crit-list">
+      <div class="crit-row"><span class="crit-var">MIN_SAMPLE_N</span><span class="crit-val">\(\text{Sample Size} \ge 400\)</span><span class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</span></div>
+      <div class="crit-row"><span class="crit-var">IS_NET_0_USD</span><span class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in }70\%\text{ of windows}\right] > \$0\)</span><span class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</span></div>
+      <div class="crit-row"><span class="crit-var">OOS_NET_0_USD</span><span class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in remaining }30\%\right] > \$0\)</span><span class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</span></div>
+      <div class="crit-row"><span class="crit-var">CHRON_RET_PCT</span><span class="crit-val">\(\frac{\text{Avg PnL/w (last 30\%)}}{\text{Avg PnL/w (first 70\%)}}\times100\% \ge 50\% \mid \text{Avg PnL/w (first 70\%)} > \$0\)</span><span class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</span></div>
+      <div class="crit-row"><span class="crit-var">MAX_DD_PCT</span><span class="crit-val">\(\max_{\text{time}}\frac{\text{Peak Equity}-\text{Current Equity}}{\text{Peak Equity}}\times100\% \le 25\% \mid \text{IS\_NET\_0\_USD} > \$0\)</span><span class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר (מהון פתיחה של בנקרול או <code>$250</code>) היא 25% לכל היותר (בהינתן מעבר <code>IS_NET_0_USD</code>).</span></div>
+      <div class="crit-row"><span class="crit-var">NBR_PCT</span><span class="crit-val">\(\frac{\text{Passing adjacent configs (1 step, 1 param)}}{\text{Total adjacent configs in block}}\times100\% \ge 60\% \mid \text{Adjacent configs} \ge 1\)</span><span class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק (צעד אחד בפרמטר אחד) עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code> (בהינתן שכן אחד לפחות בבלוק).</span></div>
   </div>
 
   <h2>תוצאות <span class="tag">03</span></h2>
-  <p class="note">שתי טבלאות מסונכרנות: ראשונה תוצאות ההגדרות (מסוננות כברירת מחדל להגדרות שאושרו, עם שורת <code>DEFAULTS</code> קפואה בראש ועמודות זהות קבועות בגלילה), ושנייה טבלת תנאי המעבר. לחיצה על שורה בטבלה הראשונה פותחת את כל הפרטים שלה.</p>
 
   <div class="card" style="margin-top:14px">
     <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount2">5</bdi> מתוך <bdi dir="ltr" id="promTotal2">49</bdi></h3>
-    <p class="chart-cap">ברירת המחדל מציגה את ההגדרות שאושרו (<bdi dir="ltr">APPROVED</bdi> ב־<bdi dir="ltr">0%</bdi> החזר); אפשר לעבור ל־<b>הכול</b> או לפילוחי כשל בכפתורים מתחת. קבוצה 1 עברה את כל 6 תנאי המעבר, קבוצה 2 היא מובילי מדד — סט נפרד שאינו מחליף אישור. תג טורקיז הוא פרמטר ששונה מ־<bdi dir="ltr">DEFAULTS</bdi>, כמו בסעיף <bdi dir="ltr">01</bdi>.</p>
     <div class="filters" id="resFilters2"></div>
     <div class="toolbar">
       <select id="blockFilter"><option value="">כל הבלוקים</option></select>
       <select id="groupFilter"><option value="">כל הקבוצות</option><option value="G1">קבוצה 1 — אושרו (5)</option><option value="G2">קבוצה 2 — מובילי מדד (5)</option></select>
       <select id="verdictFilter"><option value="">כל פסקי הדין</option></select>
-      <input id="search" placeholder="חיפוש לפי הגדרה או פרמטרים">
       <span class="muted" id="count"></span>
     </div>
     <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
@@ -519,12 +479,10 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
         <tbody></tbody>
       </table>
     </div>
-    <p class="note"><b>קבוצות קידום.</b> <span class="pill g1">G1</span> קבוצה 1 מכילה את חמש ההגדרות שעברו את כל 6 תנאי המעבר. <span class="pill g2">G2</span> קבוצה 2 מכילה מוביל אחד לכל מדד של שלב 2: Net <bdi dir="ltr">0%</bdi>, Net <bdi dir="ltr">3%</bdi>, ROI, שימור (<bdi dir="ltr">CHRON_RET_PCT</bdi>), שימור R ושער הזנב. שתי הקבוצות עולות לשלב 3 על אותו מאגר של <bdi dir="ltr">903</bdi> חלונות. ראו <a href="../plan.md" style="color:var(--teal)">plan.md סעיף 3.4</a>. ערכי <bdi dir="ltr">IS / OOS</bdi> ופירוט 6 התנאים מופיעים בטבלת תנאי המעבר שמתחת.</p>
   </div>
 
   <div class="card" style="margin-top:14px">
     <div class="gates-hdr"><h3>תנאי מעבר</h3><span class="small" id="gatesCount"></span></div>
-    <p class="chart-cap">שורות הן 6 תנאי המעבר הפעילים (<code>MIN_WIN_N</code>, <code>IS_NET_0_USD</code>, <code>OOS_NET_0_USD</code>, <code>CHRON_RET_PCT</code>, <code>MAX_DD_PCT</code>, <code>NBR_PCT</code>), ועמודות הן ההגדרות (מושפע מהסינון והמיון של הטבלה למעלה). ירוק = עומד בסף, אדום = מתחת לסף. שורת הפסק הקפואה בראש דורשת מעבר של כל 6 התנאים יחד (<code>AND</code>) ב־<bdi dir="ltr">0%</bdi> החזר. <bdi dir="ltr">GATED</bdi> פירושו ש־<code>MAX_DD_PCT</code> לא נקרא כי <code>IS_NET_0_USD</code> לא עבר.</p>
     <div class="gates-wrap" style="margin-top:10px">
       <table id="gatesTbl">
         <thead id="gatesHead"></thead>
@@ -540,7 +498,6 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
 
   <div class="card" style="margin-top:14px">
     <div class="gates-hdr"><h3>ערך החשבון לאורך החלונות</h3><span class="small" id="eqCount2"></span></div>
-    <p class="chart-cap">ציר X הוא מספר החלון: <bdi dir="ltr">0</bdi> = פתיחת חלון 1, ו־<bdi dir="ltr">n</bdi> = סגירת החלון האחרון. ציר Y הוא ערך החשבון בדולרים. הערך בפתיחת חלון הוא ערך הסגירה של החלון הקודם. פתיחה ראשונה היא bankroll של Kelly, ואפס בהגדרות גודל קבוע. ריחוף מעל הגרף מציג, לכל קו סמוך, ערך פתיחה, ערך סגירה ו־Net של החלון. לחיצה על תג באגדה מסתירה קו ומציגה אותו בחזרה.</p>
     <div class="toolbar" style="margin-top:8px">
       <select id="eqVerdict2" aria-label="סינון לפי פסק דין"></select>
       <select id="eqGroup2" aria-label="קיבוץ צבעים">
@@ -858,7 +815,7 @@ function syncFilterButtons(){
   });
 }
 function render(){
-  const b = bf.value, v = vf.value, gr = gf.value, q = document.getElementById("search").value.trim().toLowerCase();
+  const b = bf.value, v = vf.value, gr = gf.value, q = "";
   const rows = ROWS.filter(r => (!b || r.block===b) && (!gr || r.group===gr) && okV(r) &&
     (!v || ((r.gate||{}).verdict||"n/a").includes(v)) &&
     (!q || (ccode(r)+" "+bcode(r)+" "+r.block+" "+r.id+" "+resolvedSearchText(r)+" "+r.blockName+" "+(r.group||"")+" "+(r.metric||"")+" "+(r.label||"")).toLowerCase().includes(q)));
@@ -882,7 +839,6 @@ function render(){
 bf.onchange = render;
 vf.onchange = () => { if(vf.value && resV){ resV = ""; syncFilterButtons(); } render(); };
 gf.onchange = () => { if(gf.value === "G2" && resV){ resV = ""; syncFilterButtons(); } render(); };
-document.getElementById("search").oninput = render;
 document.querySelectorAll("#cfg thead tr:last-child th").forEach(th => { const b=th.querySelector("button"); if(b) b.onclick = () => {
   const k = th.dataset.k; sortDir = (k===sortK) ? -sortDir : 1; sortK = k; render();
 }; });
@@ -974,7 +930,7 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
     var box = document.getElementById("chartFunnel2");
     if(!box) return;
     var steps = [
-      { label:"נכנסו למבחן", n:M.configs, c:"var(--blue)", note:"כל 49 ההגדרות (MIN_WIN_N ≥ 400 מתקיים בכולן)" },
+      { label:"נכנסו למבחן", n:M.configs, c:"var(--blue)", note:"כל 49 ההגדרות (MIN_SAMPLE_N ≥ 400 מתקיים בכולן)" },
       { label:"עברו רווח IS ו־OOS (IS_NET + OOS_NET)", n:survived(2), c:"var(--blue)", note:"נפסלו ב־IS_NET / OOS_NET: " + (M.configs - survived(2)) },
       { label:"עברו שימור כרונולוגי (CHRON_RET_PCT)", n:survived(3), c:"var(--teal)", note:"לא עברו CHRON_RET_PCT או ללא שימור מדויק: " + (survived(2) - survived(3)) },
       { label:"עברו ירידה מקסימלית (MAX_DD_PCT)", n:survived(4), c:"var(--teal)", note:"נפסלו ב־MAX_DD_PCT: " + (survived(3) - survived(4)) },
@@ -1215,12 +1171,12 @@ function openRow(r, op){
     if(g.is_windows != null && g.oos_windows != null) return (+g.is_windows) + (+g.oos_windows);
     return M.windows != null ? +M.windows : null;
   }
-  var ACTIVE_GATES = ["MIN_WIN_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT"];
+  var ACTIVE_GATES = ["MIN_SAMPLE_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT"];
   function gatePass(r, id){
     var g = r.gate || {};
     var st = null;
     var legacy = null;
-    if(id === "MIN_WIN_N"){
+    if(id === "MIN_SAMPLE_N"){
       var w = winCount(r);
       st = w == null ? null : w >= 400;
     } else if(id === "IS_NET_0_USD" || id === "G1"){
@@ -1251,7 +1207,7 @@ function openRow(r, op){
   function gateVal(r, id){
     var g = r.gate || {};
     switch(id){
-      case "MIN_WIN_N": { var w = winCount(r); return w == null ? "—" : '<bdi dir="ltr">' + w + 'w</bdi>'; }
+      case "MIN_SAMPLE_N": { var w = winCount(r); return w == null ? "—" : '<bdi dir="ltr">' + w + 'w</bdi>'; }
       case "IS_NET_0_USD": return g.is == null ? "—" : money(g.is);
       case "OOS_NET_0_USD": return g.oos == null ? "—" : money(g.oos);
       case "CHRON_RET_PCT": return pp(g.retention);
@@ -1261,7 +1217,7 @@ function openRow(r, op){
     return "—";
   }
   var gates = [
-    {id:"MIN_WIN_N", sub:"חלונות שלמים ≥ 400 (300 שניות לחלון)"},
+    {id:"MIN_SAMPLE_N", sub:"חלונות שלמים ≥ 400 (300 שניות לחלון)"},
     {id:"IS_NET_0_USD", sub:"חציון רווח 70% פנימי (200 פיצולים) > $0"},
     {id:"OOS_NET_0_USD", sub:"חציון רווח 30% חיצוני (200 פיצולים) > $0"},
     {id:"CHRON_RET_PCT", sub:"שימור כרונולוגי (30% אחרונים / 70% ראשונים) ≥ 50%"},
