@@ -55,6 +55,7 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 
 ## Explainers
 
+- [explanations/aws-ireland-server-guide.html](explanations/aws-ireland-server-guide.html) — plain-Hebrew beginner guide to our AWS `eu-west-1` setup: `t4g.micro` / Ubuntu 24.04 specs, AWS account hierarchy, `$100`/6-month pricing with interactive calculator, 5-minute smoke test summary, and console/PR/Library links.
 - [explanations/sweep-to-live-workflow.html](explanations/sweep-to-live-workflow.html) — interactive 9-stage workflow from `sweep-params.ps1` (Split A/B tournament) through `canary-live`.
 - [explanations/project-glossary.html](explanations/project-glossary.html) — glossary of the project's domain terms.
 - [explanations/phase-2-math-engine.html](explanations/phase-2-math-engine.html) — how Stations 1–6 price a quote.
