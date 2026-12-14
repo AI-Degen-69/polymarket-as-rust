@@ -50,11 +50,12 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 - [../scripts/sweep_ledger.py](../scripts/sweep_ledger.py) — inspects `logs/sweeps/sweep-ledger.json` for tested vs untested parameters, exports Markdown reports, and backfills existing runs.
 - [../scripts/stage2-gate-report.py](../scripts/stage2-gate-report.py) — builds the Stage 2 gate table from the `summary.txt` files in `logs/sweeps/stage2-gatefix/`, paired with the earlier runs. It shows Net, both retentions, drawdown new vs old, drag, tail, the first failed gate, and the `0%` and `3%` verdicts. Run it with `python scripts/stage2-gate-report.py`.
 - [poly-as-cheatsheet.md](poly-as-cheatsheet.md) — every `poly-as` subcommand, flag, env override, and `data/raw` → `data/pristine` pipeline command in one page.
-- [oracle-frankfurt-latency-feasibility.md](oracle-frankfurt-latency-feasibility.md) — **NO-GO** feasibility study for Oracle Cloud Always Free `eu-frankfurt-1`: Polymarket `DE` API geoblock, 7-day idle-reclamation risk, Windows baseline (`5m` across CLOB REST/WS and Binance WS), Linux/ARM64 compatibility audit, strategy latency impact, and `eu-zurich-1` / `eu-west-1` 24h probe runbook.
+- [aws-eu-west-1-latency-feasibility.md](aws-eu-west-1-latency-feasibility.md) — **GO** feasibility study for AWS `eu-west-1` (Dublin, Ireland): synchronized 5-minute paired probe (`22.25 / 27.22 ms` CLOB REST, `11.74 / 16.68 ms` CLOB WS, `247.89 ms` Binance WS with `0` drops, `0.002 ms` `chrony` offset), AWS EU region matrix, Linux/ARM64 compatibility audit, strategy latency impact, and disposable EC2 setup/teardown runbook.
 - [../scripts/data_verify_gates.py](../scripts/data_verify_gates.py) — recomputes the six pristine gate values from every tape and diffs them against `manifest.json`. Run it after `data_guard.py --verify-pristine` when the question is whether the recorded gate summaries are true, not only in bounds.
 
 ## Explainers
 
+- [explanations/aws-ireland-server-guide.html](explanations/aws-ireland-server-guide.html) — plain-Hebrew beginner guide to our AWS `eu-west-1` setup: `t4g.micro` / Ubuntu 24.04 specs, AWS account hierarchy, `$100`/6-month pricing with interactive calculator, 5-minute smoke test summary, and console/PR/Library links.
 - [explanations/sweep-to-live-workflow.html](explanations/sweep-to-live-workflow.html) — interactive 9-stage workflow from `sweep-params.ps1` (Split A/B tournament) through `canary-live`.
 - [explanations/project-glossary.html](explanations/project-glossary.html) — glossary of the project's domain terms.
 - [explanations/phase-2-math-engine.html](explanations/phase-2-math-engine.html) — how Stations 1–6 price a quote.

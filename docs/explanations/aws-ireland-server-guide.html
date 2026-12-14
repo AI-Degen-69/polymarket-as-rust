@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>מדריך למתחילים: השרת שלנו ב-AWS אירלנד (eu-west-1)</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #12161f;
+    --panel2: #171c28;
+    --line: #232a3a;
+    --txt: #e8ecf4;
+    --mut: #9aa4b8;
+    --green: #34d399;
+    --red: #f87171;
+    --amber: #fbbf24;
+    --blue: #60a5fa;
+    --purple: #c084fc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--txt);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.65;
+    padding: 20px 16px 56px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+  code, .num, .mono {
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline-block;
+    font-family: Consolas, "Cascadia Code", monospace;
+    font-size: 0.9em;
+  }
+  code {
+    background: #1b2232;
+    border: 1px solid var(--line);
+    padding: 1px 6px;
+    border-radius: 5px;
+    color: var(--blue);
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .up { color: var(--green); }
+  .dn { color: var(--red); }
+  .warn { color: var(--amber); }
+  .info { color: var(--blue); }
+  .purp { color: var(--purple); }
+  .mut { color: var(--mut); }
+
+  /* Hero */
+  .hero {
+    background: linear-gradient(135deg, #12161f 0%, #151b29 100%);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 24px;
+  }
+  .hero-kicker {
+    font-size: 12px;
+    color: var(--blue);
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    margin-bottom: 6px;
+  }
+  .hero h1 {
+    font-size: clamp(21px, 3vw, 29px);
+    line-height: 1.3;
+    margin-bottom: 12px;
+  }
+  .one-liner {
+    background: var(--panel2);
+    border-right: 3px solid var(--green);
+    padding: 12px 15px;
+    border-radius: 8px;
+    font-size: 15px;
+    margin-bottom: 18px;
+  }
+  .one-liner strong { color: var(--green); }
+  .stat-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .stat-chip {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .stat-chip .lbl { font-size: 12px; color: var(--mut); margin-bottom: 4px; }
+  .stat-chip b { font-size: 21px; font-weight: 800; display: block; line-height: 1.2; }
+  .stat-chip .sub { font-size: 12px; color: var(--mut); margin-top: 4px; }
+
+  /* Sections */
+  section.card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .sec-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 12px;
+  }
+  .sec-head .n {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(96, 165, 250, 0.16);
+    border: 1px solid rgba(96, 165, 250, 0.45);
+    color: var(--blue);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .sec-head h2 { font-size: 19px; line-height: 1.3; }
+  .sec-sub { color: var(--mut); font-size: 14px; margin-top: -6px; }
+
+  /* Grids */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .box {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .box h3 { font-size: 15px; margin-bottom: 6px; color: var(--txt); }
+  .box p { font-size: 14px; color: var(--mut); }
+  .box p strong, .box li strong { color: var(--txt); }
+  .box ul { padding-right: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--mut); }
+
+  /* Callouts */
+  .callout {
+    border-radius: 10px;
+    padding: 12px 15px;
+    font-size: 14px;
+    border: 1px solid var(--line);
+    background: var(--panel2);
+  }
+  .callout.green { border-right: 3px solid var(--green); }
+  .callout.amber { border-right: 3px solid var(--amber); }
+  .callout.red { border-right: 3px solid var(--red); }
+  .callout.blue { border-right: 3px solid var(--blue); }
+  .callout b { display: block; margin-bottom: 4px; }
+
+  /* Decode pills */
+  .decode-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .decode-pill {
+    background: #141a26;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+  .decode-pill .big {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--blue);
+    margin-bottom: 4px;
+  }
+  .decode-pill .mean { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .decode-pill .desc { font-size: 13px; color: var(--mut); }
+
+  /* Tables */
+  .tbl-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th, td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+    vertical-align: top;
+  }
+  th { color: var(--mut); font-weight: 700; font-size: 12.5px; background: #141925; }
+  tr:last-child td { border-bottom: none; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .badge.green { background: rgba(52, 211, 153, 0.14); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
+  .badge.amber { background: rgba(251, 191, 36, 0.14); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.35); }
+  .badge.red { background: rgba(248, 113, 113, 0.14); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.35); }
+  .badge.blue { background: rgba(96, 165, 250, 0.14); color: var(--blue); border: 1px solid rgba(96, 165, 250, 0.35); }
+
+  /* Bar comparison */
+  .bars { display: flex; flex-direction: column; gap: 14px; }
+  .bar-item { display: flex; flex-direction: column; gap: 6px; }
+  .bar-title { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; }
+  .bar-track {
+    background: #0e131d;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .bar-row { display: grid; grid-template-columns: 120px 1fr 82px; gap: 10px; align-items: center; font-size: 12.5px; }
+  .bar-fill-bg { height: 10px; background: #1c2434; border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; }
+  .bar-fill.il { background: var(--red); }
+  .bar-fill.aws { background: var(--green); }
+
+  /* Interactive Cost Calculator */
+  .calc {
+    background: #141a27;
+    border: 1px solid #2b354b;
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .calc-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .ctrl label { display: block; font-size: 13px; color: var(--mut); margin-bottom: 6px; }
+  .ctrl select, .ctrl input[type="range"] {
+    width: 100%;
+    accent-color: var(--blue);
+  }
+  .ctrl select {
+    background: var(--panel);
+    color: var(--txt);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+  .calc-out {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .calc-tile {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .calc-tile .k { font-size: 12px; color: var(--mut); }
+  .calc-tile .v { font-size: 19px; font-weight: 800; margin-top: 2px; }
+
+  /* Code blocks */
+  pre {
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: left;
+    background: #0d111a;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    font-family: Consolas, "Cascadia Code", monospace;
+    font-size: 13px;
+    color: #dbe6ff;
+    line-height: 1.55;
+  }
+
+  /* Link cards */
+  .link-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .link-list li {
+    background: #141a26;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 9px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .link-list .l-title { font-weight: 700; font-size: 14px; }
+  .link-list .l-desc { font-size: 13px; color: var(--mut); }
+
+  /* SVG wrapper */
+  .svg-box {
+    background: #0e131d;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    overflow-x: auto;
+  }
+  svg { width: 100%; height: auto; display: block; }
+
+  @media (max-width: 860px) {
+    .stat-strip, .grid-2, .grid-3, .decode-row, .calc-controls, .calc-out {
+      grid-template-columns: 1fr;
+    }
+    .bar-row { grid-template-columns: 95px 1fr 70px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HERO -->
+  <header class="hero">
+    <div class="hero-kicker">מדריך אישי פשוט • בלי ז'רגון • AWS אירלנד (eu-west-1)</div>
+    <h1>כל מה שצריך לדעת על השרת שלנו ב-<span class="mono">AWS</span> אירלנד</h1>
+    <div class="one-liner">
+      <strong>הרעיון במשפט אחד:</strong> הרמנו מחשב קטן בענן של אמזון בדבלין (אירלנד), מדדנו שהוא מגיב לבורסה בלונדון פי <span class="num">4–7</span> מהר יותר מישראל, ואז מחקנו אותו כדי לשלם <span class="num">$0</span> עד שבאמת נצטרך אותו.
+    </div>
+    <div class="stat-strip">
+      <div class="stat-chip">
+        <div class="lbl">סטטוס נוכחי של השרת</div>
+        <b class="up">כבוי ומחוק (<span class="num">$0</span>)</b>
+        <div class="sub">אין שרתים, אין דיסקים, אין חיוב שוטף</div>
+      </div>
+      <div class="stat-chip">
+        <div class="lbl">דיליי ל-<span class="mono">Polymarket WS</span></div>
+        <b class="up"><span class="num">11.7 ms</span></b>
+        <div class="sub">חציון (מול <span class="num">64.2 ms</span> מישראל)</div>
+      </div>
+      <div class="stat-chip">
+        <div class="lbl">דיליי ל-<span class="mono">Polymarket REST</span></div>
+        <b class="up"><span class="num">22.2 ms</span></b>
+        <div class="sub">חציון (מול <span class="num">87.8 ms</span> מישראל)</div>
+      </div>
+      <div class="stat-chip">
+        <div class="lbl">עלות ריצה <span class="num">24/7</span> בעתיד</div>
+        <b class="info"><span class="num">~$10.50</span> לחודש</b>
+        <div class="sub">נכנס בקלות בקרדיט של <span class="num">$100</span></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION 1: THE MACHINE -->
+  <section class="card">
+    <div class="sec-head">
+      <span class="n">1</span>
+      <h2>המכונה שהרצנו — מה זה בעצם <span class="mono">Ubuntu 24.04</span> ו-<span class="mono">t4g.micro</span>?</h2>
+    </div>
+    <p class="sec-sub">במילים פשוטות: שכרנו מאמזון מחשב קטן שיושב בחוות שרתים בדבלין, אירלנד. הנה פירוק פשוט של השם והמפרט שלו.</p>
+
+    <div class="decode-row">
+      <div class="decode-pill">
+        <div class="big mono">t</div>
+        <div class="mean">שרת גמיש לעומס נמוך</div>
+        <div class="desc">מתאים לתוכנות קלות שרוב הזמן רגועות וקופצות רק לרגעים קצרים — בול כמו הבוט שלנו.</div>
+      </div>
+      <div class="decode-pill">
+        <div class="big mono">4g</div>
+        <div class="mean">מעבד <span class="mono">ARM</span> דור 4 של אמזון</div>
+        <div class="desc">מעבד <span class="mono">Graviton</span> (דומה לעיקרון של מעבדי <span class="mono">Apple M</span>). חסכוני, מהיר וזול יותר ממעבד <span class="mono">Intel</span> רגיל.</div>
+      </div>
+      <div class="decode-pill">
+        <div class="big mono">micro</div>
+        <div class="mean">המידה הקטנה והזולה</div>
+        <div class="desc"><span class="num">2</span> ליבות ו-<span class="num">1 GiB</span> זיכרון. מספיק בענק להרצת הבוט, ועולה פחות מסנט לשעה.</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="box">
+        <h3>מה זה <span class="mono">Ubuntu 24.04 LTS</span>?</h3>
+        <p>זו פשוט <strong>מערכת ההפעלה</strong> של השרת (כמו <span class="mono">Windows 11</span> במחשב הביתי שלך). לשרתים בענן אין מסך, אין עכבר ואין חלונות — רק שורת פקודה. הגרסה <span class="mono">24.04 LTS</span> היא גרסת לינוקס יציבה שמקבלת עדכוני אבטחה לשנים קדימה.</p>
+      </div>
+      <div class="box">
+        <h3>למה זה מספיק לבוט <span class="mono">poly-as</span>?</h3>
+        <p>מדדנו את הבוט שלנו על <span class="num">10</span> חלונות אמיתיים. הוא צורך בממוצע רק <strong class="up"><span class="num">10.3 MB</span> זיכרון</strong> ו-<strong class="up"><span class="num">0.41%</span> מליבה אחת</strong>. על השרת הזה היו <span class="num">627 MB</span> פנויים — כלומר פי <span class="num">60</span> ממה שהבוט צריך.</p>
+      </div>
+    </div>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>רכיב</th>
+            <th>מה היה על השרת שלנו</th>
+            <th>במילים פשוטות</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>סוג מכונה</strong></td>
+            <td><code>t4g.micro</code> (<span class="mono">ARM64 / aarch64</span>)</td>
+            <td>שרת ענן קטן, זול וחסכוני עם מעבד של אמזון.</td>
+          </tr>
+          <tr>
+            <td><strong>מעבד (<span class="mono">CPU</span>)</strong></td>
+            <td><span class="num">2 vCPU</span></td>
+            <td>שתי ליבות עיבוד. הבוט שלנו מנצל פחות מחצי אחוז מליבה אחת.</td>
+          </tr>
+          <tr>
+            <td><strong>זיכרון (<span class="mono">RAM</span>)</strong></td>
+            <td><span class="num">1 GiB</span> (<span class="num">627 MB</span> פנוי בפועל)</td>
+            <td>שפע מקום לריצה, אבל קטן מדי בשביל לבנות (לקמפל) קוד <span class="mono">Rust</span>.</td>
+          </tr>
+          <tr>
+            <td><strong>דיסק (<span class="mono">EBS gp3</span>)</strong></td>
+            <td><span class="num">8 GB SSD</span> (נמדד <span class="num">708 MB/s</span>)</td>
+            <td>כונן מהיר מאוד. הוגדר להימחק אוטומטית כשהשרת נמחק.</td>
+          </tr>
+          <tr>
+            <td><strong>מיקום (<span class="mono">Region</span>)</strong></td>
+            <td><code>eu-west-1</code> (דבלין, אירלנד)</td>
+            <td>האזור הקרוב ביותר ללונדון שבו ה-<span class="mono">API</span> של <span class="mono">Polymarket</span> פתוח למסחר.</td>
+          </tr>
+          <tr>
+            <td><strong>סנכרון שעון</strong></td>
+            <td><code>chrony</code> מול <code>169.254.169.123</code></td>
+            <td>שרת זמן אטומי פנימי של אמזון — דיוק של <span class="num">0.002 ms</span>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout amber">
+      <b class="warn">שני גבולות חשובים של <span class="mono">t4g.micro</span> שצריך לזכור:</b>
+      1. <strong>לא מקמפלים עליו <span class="mono">Rust</span>:</strong> בנייה של קוד דורשת יותר מ-<span class="num">1 GiB</span> זיכרון ותיתקע. כשנרצה להריץ עליו את הבוט, בונים את הקובץ המוכן במחשב אחר (או על שרת זמני גדול יותר) ומעתיקים אליו רק את הקובץ המוכן.<br />
+      2. <strong>לא מקליטים עליו דאטה גולמי בלי ניקוי:</strong> הקלטה מלאה של ספר הפקודות תופסת כ-<span class="num">18.7 GB</span> ביום ותמלא דיסק של <span class="num">8 GB</span> תוך חצי יום.
+    </div>
+  </section>
+
+  <!-- SECTION 2: AWS HIERARCHY -->
+  <section class="card">
+    <div class="sec-head">
+      <span class="n">2</span>
+      <h2>איך עובדת ההיררכיה ב-<span class="mono">AWS</span> — ומה שלושת החשבונות שראית?</h2>
+    </div>
+    <p class="sec-sub">כשהפעלנו <span class="mono">Advanced Features</span>, אמזון סידרה אותך כמו חברה מסודרת (<span class="mono">AWS Organization</span>) עם הפרדה בין הנהלה, אבטחה ושרתים.</p>
+
+    <div class="svg-box">
+      <svg viewBox="0 0 980 310" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="מבנה הארגון שלך ב-AWS">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa" />
+          </marker>
+        </defs>
+        <!-- Top Org Box -->
+        <rect x="290" y="12" width="400" height="64" rx="12" fill="#171c28" stroke="#60a5fa" stroke-width="2" />
+        <text x="490" y="39" fill="#e8ecf4" font-size="16" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">ארגון poly-as (AWS Organization)</text>
+        <text x="490" y="61" fill="#9aa4b8" font-size="13" text-anchor="middle" font-family="Segoe UI, Arial">המטרייה שמאחדת את החשבונית, הקרדיטים ($100) והחוקים</text>
+
+        <!-- Connectors -->
+        <line x1="490" y1="76" x2="490" y2="122" stroke="#60a5fa" stroke-width="2" marker-end="url(#arr)" />
+        <line x1="490" y1="98" x2="175" y2="98" stroke="#60a5fa" stroke-width="2" />
+        <line x1="175" y1="98" x2="175" y2="122" stroke="#60a5fa" stroke-width="2" marker-end="url(#arr)" />
+        <line x1="490" y1="98" x2="805" y2="98" stroke="#60a5fa" stroke-width="2" />
+        <line x1="805" y1="98" x2="805" y2="122" stroke="#60a5fa" stroke-width="2" marker-end="url(#arr)" />
+
+        <!-- Card 1: Management (Right in visual RTL reading) -->
+        <rect x="665" y="128" width="280" height="164" rx="12" fill="#12161f" stroke="#fbbf24" stroke-width="1.8" />
+        <text x="805" y="156" fill="#fbbf24" font-size="15" font-weight="800" text-anchor="middle" font-family="Segoe UI, Arial">1. Management Account</text>
+        <text x="805" y="177" fill="#e8ecf4" font-size="13" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">"המשרד הראשי והנהלת חשבונות"</text>
+        <text x="805" y="203" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• קובע חוקים (RegionFloor)</text>
+        <text x="805" y="224" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• רואה חשבוניות וקרדיטים</text>
+        <text x="805" y="245" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• פרופיל CLI: management</text>
+        <text x="805" y="272" fill="#f87171" font-size="12" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">לא מריצים כאן שרתים!</text>
+
+        <!-- Card 2: Project / Workload (Center) -->
+        <rect x="350" y="128" width="280" height="164" rx="12" fill="#12161f" stroke="#34d399" stroke-width="2.2" />
+        <text x="490" y="156" fill="#34d399" font-size="15" font-weight="800" text-anchor="middle" font-family="Segoe UI, Arial">2. First Bot Server (eu-west-1)</text>
+        <text x="490" y="177" fill="#e8ecf4" font-size="13" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">"הדירה שבה יושב הבוט"</text>
+        <text x="490" y="203" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• כאן הרצנו את שרת הבדיקה</text>
+        <text x="490" y="224" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• אזור עבודה: eu-west-1 (אירלנד)</text>
+        <text x="490" y="245" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• פרופיל CLI: poly-bot</text>
+        <text x="490" y="272" fill="#34d399" font-size="12" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">כאן מריצים את הבוט בעתיד</text>
+
+        <!-- Card 3: Identity Admin (Left) -->
+        <rect x="35" y="128" width="280" height="164" rx="12" fill="#12161f" stroke="#c084fc" stroke-width="1.8" />
+        <text x="175" y="156" fill="#c084fc" font-size="15" font-weight="800" text-anchor="middle" font-family="Segoe UI, Arial">3. Identity Delegated Admin</text>
+        <text x="175" y="177" fill="#e8ecf4" font-size="13" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">"עמדת השומר בכניסה"</text>
+        <text x="175" y="203" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• מנהל משתמשים והרשאות</text>
+        <text x="175" y="224" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• מפעיל את מסך הבחירה בכניסה</text>
+        <text x="175" y="245" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• עובד ברקע אוטומטית</text>
+        <text x="175" y="272" fill="#9aa4b8" font-size="12" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">בדרך כלל לא נוגעים בו</text>
+      </svg>
+    </div>
+
+    <div class="grid-3">
+      <div class="box">
+        <h3><code>Region</code> (אזור גאוגרפי)</h3>
+        <p>העיר שבה נמצא המחשב הפיזי. אצלנו פתחנו את <code>eu-west-1</code> (אירלנד) בנוסף ל-<code>eu-north-1</code> (שוודיה).</p>
+      </div>
+      <div class="box">
+        <h3><code>EC2</code> (המחשב המושכר)</h3>
+        <p>השירות של אמזון להשכרת שרתים לפי שעה. שם יצרנו ומחקנו את מכונת ה-<code>t4g.micro</code>.</p>
+      </div>
+      <div class="box">
+        <h3><code>EBS</code> (הכונן הקשיח)</h3>
+        <p>הדיסק שמחובר לשרת. חשוב תמיד לסמן מחיקה אוטומטית, אחרת משלמים עליו גם בלי שרת.</p>
+      </div>
+      <div class="box">
+        <h3><code>Security Group</code> (חומת אש)</h3>
+        <p>רשימת הדלתות הפתוחות אל השרת. פורט <code>22</code> נשאר סגור לגמרי — פותחים רק פורט מותאם (<code>29417</code>) <strong>ורק מכתובת הבית שלך</strong>.</p>
+      </div>
+      <div class="box">
+        <h3><code>Key Pair</code> (המפתח לדלת)</h3>
+        <p>קובץ סודי במחשב שלך (<code>$HOME\.ssh\</code>) שמאפשר להיכנס לשרת בלי סיסמה. לעולם לא שומרים אותו ב-Git.</p>
+      </div>
+      <div class="box">
+        <h3><code>RegionFloor</code> (חוק האזורים)</h3>
+        <p>מדיניות אבטחה שחסמה בהתחלה כל אזור חוץ משוודיה. עדכנו אותה דרך ה-CLI כדי לפתוח את אירלנד.</p>
+      </div>
+    </div>
+
+    <div class="callout green">
+      <b class="up">מה כבר הוגדר והוקשח אצלך ב-AWS (בחינם, <span class="num">$0</span>):</b>
+      • הותקן <code>AWS CLI 2.43.7</code> עם שני פרופילים בשמות ברורים: <strong><code>management</code></strong> (חשבון ההנהלה) ו-<strong><code>poly-bot</code></strong> (חשבון הבוט באירלנד — השם הרשמי בארגון כבר <code>First Bot Server (eu-west-1, London)</code>, גם אם מסך ההתחברות בדפדפן מציג זמנית את השם הישן <code>New Project</code>).<br />
+      • עודכנה מדיניות <code>RegionFloor</code> כך ש-<code>eu-west-1</code> פתוחה באופן קבוע.<br />
+      • <strong>הקשחות אבטחה שכבר פועלות בחשבונות שלך:</strong> הצפנת דיסקים אוטומטית (<code>EBS Encryption</code>), חובת <code>IMDSv2</code> בכל שרת עתידי, חסימה גורפת של שיתוף צילומי דיסק (<code>Snapshot Block</code>), וחסימת גישה ציבורית ל-<code>S3</code> בשני החשבונות.
+    </div>
+  </section>
+
+  <!-- SECTION 3: PRICING & INTERACTIVE CALCULATOR -->
+  <section class="card">
+    <div class="sec-head">
+      <span class="n">3</span>
+      <h2>תמחור, קרדיטים (<span class="num">$100</span>) וחוקי התוכנית — כמה זה באמת עולה?</h2>
+    </div>
+    <p class="sec-sub">ב-AWS משלמים רק על מה שדולק לפי שעה, ויש לך כרגע כרית של <span class="num">$100</span> בקרדיטים.</p>
+
+    <div class="grid-2">
+      <div class="box">
+        <h3>חוקי ה-<span class="num">$100</span> וה-6 חודשים</h3>
+        <ul>
+          <li><strong>תקופת הקרדיט:</strong> עד <strong><span class="num">6</span> חודשים</strong> או עד שה-<strong><span class="num">$100</span> נגמרים</strong> — המוקדם מביניהם.</li>
+          <li><strong>אין עצירה אוטומטית:</strong> בגלל ששדרגת ל-<code>Paid Plan</code> + <code>Advanced Features</code> כדי לפתוח את אירלנד, תקרת העצירה האוטומטית הוסרה.</li>
+          <li><strong>משמעות פשוטה:</strong> כל עוד אתה מתחת ל-<span class="num">$100</span> ובתוך <span class="num">6</span> החודשים — יוצא לך <span class="num">$0</span> מהכיס. אם תעבור אחד מהם, הכרטיס יחויב.</li>
+          <li><strong>בניגוד לספקי "חינם":</strong> אמזון <strong>לא מכבה</strong> שרתים עם ניצול מעבד נמוך (<span class="num">0.4%</span>). הבוט רץ רצוף בלי הפתעות.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>פירוט מחיר אמיתי באירלנד (<code>eu-west-1</code>)</h3>
+        <ul>
+          <li><strong>מכונת <code>t4g.micro</code>:</strong> כ-<span class="num">$0.0084</span> לשעה (כ-<span class="num">$6.13</span> לחודש מלא).</li>
+          <li><strong>מכונת <code>t4g.small</code> (<span class="num">2 GiB RAM</span>):</strong> כ-<span class="num">$0.0168</span> לשעה (כ-<span class="num">$12.26</span> לחודש).</li>
+          <li><strong>כתובת <code>Public IPv4</code>:</strong> תוספת קבועה של <span class="num">$0.005</span> לשעה (כ-<span class="num">$3.65</span> לחודש לכל שרת עם IP ציבורי).</li>
+          <li><strong>דיסק <code>EBS gp3</code>:</strong> <span class="num">$0.088</span> לכל <span class="num">1 GB</span> בחודש (<span class="num">8 GB</span> = כ-<span class="num">$0.70</span> לחודש).</li>
+          <li><strong>הבדיקה של <span class="num">5</span> דקות היום:</strong> עלתה פחות מסנט אחד (<span class="num">&lt; $0.01</span>). בדיקת <span class="num">24</span> שעות: פחות מ-<span class="num">$0.40</span>.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Interactive Cost Calculator -->
+    <div class="calc">
+      <div>
+        <strong class="info">מחשבון עלויות אינטראקטיבי (אירלנד <code>eu-west-1</code>)</strong>
+        <div class="mut" style="font-size:13px;">שחק עם ההגדרות כדי לראות כמה עולה להריץ שרת וכמה זמן הקרדיט של <span class="num">$100</span> יספיק.</div>
+      </div>
+      <div class="calc-controls">
+        <div class="ctrl">
+          <label for="instType">סוג מכונה</label>
+          <select id="instType">
+            <option value="0.0084" selected>t4g.micro — 2 vCPU / 1 GiB ($0.0084/hr)</option>
+            <option value="0.0168">t4g.small — 2 vCPU / 2 GiB ($0.0168/hr)</option>
+            <option value="0.0104">t3.micro (x86) — 2 vCPU / 1 GiB ($0.0104/hr)</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label for="diskGb">גודל דיסק (<span class="mono">gp3</span>): <strong id="diskGbVal" class="num">8 GB</strong></label>
+          <input id="diskGb" type="range" min="8" max="60" step="2" value="8" />
+        </div>
+        <div class="ctrl">
+          <label for="hoursDay">שעות ריצה ביום: <strong id="hoursDayVal" class="num">24 שעות</strong></label>
+          <input id="hoursDay" type="range" min="1" max="24" step="1" value="24" />
+        </div>
+      </div>
+      <div class="calc-out">
+        <div class="calc-tile">
+          <div class="k">עלות ליום</div>
+          <div id="outDay" class="v info num">$0.34</div>
+        </div>
+        <div class="calc-tile">
+          <div class="k">עלות לחודש (30.4 ימים)</div>
+          <div id="outMonth" class="v info num">$10.48</div>
+        </div>
+        <div class="calc-tile">
+          <div class="k">כמה חודשים ה-$100 מספיקים</div>
+          <div id="outMonths" class="v up num">9.5 חודשים</div>
+        </div>
+        <div class="calc-tile">
+          <div class="k">מול תקרת 6 החודשים</div>
+          <div id="outVerdict" class="v up">מכוסה מלא!</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout red">
+      <b class="dn">3 מלכודות חיוב שמתחילים נופלים בהן ב-AWS:</b>
+      1. <strong><code>Stop</code> זה לא <code>Terminate</code>:</strong> שרת במצב <code>Stopped</code> מפסיק לחייב על מעבד, אבל <strong>ממשיך לחייב על הדיסק</strong>. כדי לשלם <span class="num">$0</span> צריך לבחור <code>Terminate</code>.<br />
+      2. <strong><code>Elastic IP</code> לא מחובר:</strong> כתובת IP קבועה שלא מחוברת לשרת עולה <span class="num">$3.65</span> לחודש על כלום.<br />
+      3. <strong>אזור שנשכח ברקע:</strong> המסך של AWS מציג בכל פעם רק אזור אחד. אם פתחת שרת ב-<code>eu-north-1</code> ואתה מסתכל על <code>eu-west-1</code>, הוא נראה "ריק" למרות שהוא רץ.
+    </div>
+  </section>
+
+  <!-- SECTION 4: SMOKE TEST SUMMARY -->
+  <section class="card">
+    <div class="sec-head">
+      <span class="n">4</span>
+      <h2>תוצאות בדיקת העשן (5 דקות, בו-זמנית ישראל מול אירלנד)</h2>
+    </div>
+    <p class="sec-sub">הרצנו את <code>scripts/latency_probe.py</code> בדיוק באותן <span class="num">5</span> דקות (<span class="mono">2026-12-14 10:36–10:41 UTC</span>) מהמחשב הביתי שלך ומהשרת באירלנד. התוצאה: <span class="badge green">GO מוחלט</span>.</p>
+
+    <div class="bars">
+      <div class="bar-item">
+        <div class="bar-title">
+          <span><span class="mono">Polymarket CLOB WS</span> — הלוך-חזור (<span class="mono">p50</span>)</span>
+          <span class="up">פי <span class="num">5.5</span> מהר יותר באירלנד</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-row">
+            <span class="mut">ישראל (בית)</span>
+            <div class="bar-fill-bg"><div class="bar-fill il" style="width: 64%;"></div></div>
+            <strong class="dn num">64.2 ms</strong>
+          </div>
+          <div class="bar-row">
+            <span class="up">AWS אירלנד</span>
+            <div class="bar-fill-bg"><div class="bar-fill aws" style="width: 11.7%;"></div></div>
+            <strong class="up num">11.7 ms</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="bar-item">
+        <div class="bar-title">
+          <span><span class="mono">Polymarket CLOB REST</span> — קריאה חמה (<span class="mono">p50</span>)</span>
+          <span class="up">פי <span class="num">4.0</span> מהר יותר באירלנד</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-row">
+            <span class="mut">ישראל (בית)</span>
+            <div class="bar-fill-bg"><div class="bar-fill il" style="width: 88%;"></div></div>
+            <strong class="dn num">87.8 ms</strong>
+          </div>
+          <div class="bar-row">
+            <span class="up">AWS אירלנד</span>
+            <div class="bar-fill-bg"><div class="bar-fill aws" style="width: 22.2%;"></div></div>
+            <strong class="up num">22.2 ms</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="bar-item">
+        <div class="bar-title">
+          <span><span class="mono">Binance WS</span> — פיד ייחוס מטוקיו (<span class="mono">p50</span>)</span>
+          <span class="up">מהיר ב-<span class="num">98 ms</span>, אפס ניתוקים</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-row">
+            <span class="mut">ישראל (בית)</span>
+            <div class="bar-fill-bg"><div class="bar-fill il" style="width: 92%;"></div></div>
+            <strong class="dn num">346.1 ms</strong>
+          </div>
+          <div class="bar-row">
+            <span class="up">AWS אירלנד</span>
+            <div class="bar-fill-bg"><div class="bar-fill aws" style="width: 66%;"></div></div>
+            <strong class="up num">247.9 ms</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>מדד</th>
+            <th>ישראל (<span class="mono">p50 / p95</span>)</th>
+            <th>AWS אירלנד (<span class="mono">p50 / p95</span>)</th>
+            <th>מה זה אומר בפועל</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>CLOB REST חם</strong></td>
+            <td class="num">87.85 / 123.18 ms</td>
+            <td class="up num"><strong>22.25 / 27.22 ms</strong></td>
+            <td>פי <span class="num">4.5</span> מהר יותר בזנב (<span class="mono">p95</span>). היעד שלנו ל-<code>GO</code> היה מתחת ל-<span class="num">80 ms</span>.</td>
+          </tr>
+          <tr>
+            <td><strong>CLOB WS (<span class="mono">PING</span>)</strong></td>
+            <td class="num">64.23 / 120.91 ms</td>
+            <td class="up num"><strong>11.74 / 16.68 ms</strong></td>
+            <td>כ-<span class="num">6 ms</span> לכיוון אחד — הבוט מבטל פקודה לפני שהשוק בורח לו.</td>
+          </tr>
+          <tr>
+            <td><strong>Binance WS</strong></td>
+            <td class="num">346.13 / 435.31 ms</td>
+            <td class="up num"><strong>247.89 / 290.56 ms</strong></td>
+            <td><span class="num">65,971</span> הודעות, <strong><span class="num">0</span> חסימות ו-<span class="num">0</span> ניתוקים</strong>. יציבות גבוהה פי <span class="num">4.5</span>.</td>
+          </tr>
+          <tr>
+            <td><strong>סטייה של השעון</strong></td>
+            <td class="dn num">+78.8 → +102.6 ms</td>
+            <td class="up num"><strong>+0.012 → -0.002 ms</strong></td>
+            <td>דיוק שעון כמעט אפסי מול שרת הזמן של אמזון.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout blue">
+      <b class="info">איך זה מתחבר לבוט שלנו (Track A מול Track B)?</b>
+      • <strong>מסלול <code>Track A</code> (<span class="num">$25</span> קבוע לקנרי):</strong> לא חייב ענן — המחשב הביתי שלך כבר בתוך הטווח שבו האסטרטגיה נשארת מורווחת.<br />
+      • <strong>מסלול <code>Track B</code> (סקיילינג <code>Kelly $500–$1000</code>):</strong> חייב דיליי מתחת ל-<span class="num">40 ms</span> לכיוון אחד (ב-Stage 4 הוא קרס ב-<span class="num">100 ms</span>). אירלנד נותנת <span class="num">6–14 ms</span> לכיוון אחד — מרווח ביטחון ענק.
+    </div>
+  </section>
+
+  <!-- SECTION 5: BEGINNER USAGE GUIDE -->
+  <section class="card">
+    <div class="sec-head">
+      <span class="n">5</span>
+      <h2>מדריך שימוש קצר למתחילים — איך להישאר בעניינים</h2>
+    </div>
+    <p class="sec-sub">לא צריך לזכור פקודות בעל פה. מספיק לדעת שלוש פעולות פשוטות כדי לשלוט בחשבון.</p>
+
+    <div class="grid-2">
+      <div class="box">
+        <h3>איך עובדת ההתחברות (<code>aws login</code>)?</h3>
+        <ul>
+          <li>התחברות דרך הדפדפן — <strong>אין סיסמאות או מפתחות קבועים</strong> שצריך להדביק.</li>
+          <li>כל חיבור תקף ל-<strong><span class="num">12</span> שעות</strong> ומתחדש אוטומטית עד <strong><span class="num">90</span> יום</strong>.</li>
+          <li><strong><code>management</code></strong> = חשבון ההנהלה (חשבוניות, תקציבים וחוקי אזורים).</li>
+          <li><strong><code>poly-bot</code></strong> = חשבון הבוט (שרתים באירלנד <code>eu-west-1</code>).</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>בדיקת <span class="num">30</span> שניות בדפדפן שהכל על <span class="num">$0</span></h3>
+        <ul>
+          <li>צריך לפתוח את מסך <strong>EC2 באירלנד</strong> (קישור בסעיף 7) ולוודא שכתוב <code>Instances (running): 0</code> ו-<code>Volumes: 0</code>.</li>
+          <li>צריך לבדוק למעלה מימין ב-AWS שהאזור הנבחר הוא <code>Europe (Ireland) eu-west-1</code>.</li>
+          <li>במסך <strong>Billing</strong> (דרך חשבון הניהול) רואים את יתרת ה-<span class="num">$100</span> ואת העלות החודשית.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div>
+      <p style="font-size:14px; color:var(--mut); margin-bottom:8px;"><strong>בדיקת קריאה בלבד ב-PowerShell</strong> (בטוחה לגמרי, לא משנה ולא מוחקת כלום — רק מציגה אם רץ משהו באירלנד):</p>
+<pre>$aws = "$env:LOCALAPPDATA\Programs\Amazon\AWSCLIV2\aws.exe"
+&amp; $aws ec2 describe-instances --filters Name=instance-state-name,Values=pending,running,stopping,stopped --region eu-west-1 --profile poly-bot --query "Reservations[*].Instances[*].{Id:InstanceId,State:State.Name}"
+&amp; $aws ec2 describe-volumes --region eu-west-1 --profile poly-bot --query "Volumes[*].VolumeId"
+&amp; $aws ec2 describe-addresses --region eu-west-1 --profile poly-bot --query "Addresses[*].AllocationId"</pre>
+      <p style="font-size:13px; color:var(--mut); margin-top:6px;">אם שלוש השורות מחזירות <code>[]</code> — אתה על <strong><span class="num">$0</span></strong> מובטח באירלנד.</p>
+    </div>
+  </section>
+
+  <!-- SECTION 6: EXTRA GOOD TO KNOW -->
+  <section class="card">
+    <div class="sec-head">
+      <span class="n">6</span>
+      <h2>עוד 4 דברים חשובים שכדאי שתדע להמשך</h2>
+    </div>
+    <div class="grid-2">
+      <div class="box">
+        <h3>למה אירלנד (<code>eu-west-1</code>) ולא לונדון (<code>eu-west-2</code>)?</h3>
+        <p>השרתים של <span class="mono">Polymarket</span> יושבים בלונדון, אבל בריטניה חסומה לפקודות חדשות בלי אישור מיוחד. אירלנד היא האזור הקרוב ביותר שפתוח ל-API (דף האינטרנט שם חסום, אבל ה-API פתוח). אם נרצה בעתיד דיליי של <span class="num">1–2 ms</span> בלונדון, צריך להגיש ל-Polymarket טופס <code>KYC/KYB</code> לקו-לוקיישן.</p>
+      </div>
+      <div class="box">
+        <h3>מה נשאר לפני שמעלים את <code>Track B</code> לייב?</h3>
+        <p>1. להריץ פעם אחת בדיקה של <strong><span class="num">24</span> שעות רצופות</strong> (עולה <span class="num">&lt; $0.40</span>) כדי לראות גם שעות שיא אמריקאיות.<br />
+        2. לוודא שהקוד שלנו ב-<code>Rust</code> מתקמפל ורץ נקי על <code>Linux ARM64</code>.<br />
+        3. לתקן שורה קטנה ב-<code>preflight.rs</code> (שכרגע בודקת שירות שעון של Windows במקום <code>chronyc</code>).</p>
+      </div>
+      <div class="box">
+        <h3>פורט <code>SSH</code> מותאם (<code>29417</code>) והקשחת שרת</h3>
+        <p>פורט <code>22</code> חוטף סריקות אוטומטיות מכל העולם. לכן מעבירים את <code>SSH</code> כבר בהדלקה הראשונה לפורט <strong><code>29417</code></strong> (מתחת לטווח הפורטים הזמניים של לינוקס <code>32768–60999</code>), נועלים אותו ל-IP הביתי בלבד, מכבים התחברות בסיסמה ו-<code>root</code>, ומפעילים <code>ufw</code> + <code>fail2ban</code> + עדכוני אבטחה אוטומטיים. לשרת קבוע אפשר גם <strong><code>AWS SSM</code></strong> עם <strong><span class="num">0</span> פורטים פתוחים</strong>.</p>
+      </div>
+      <div class="box">
+        <h3>אבטחת מידע, הגדרות AWS ופרטיות בגיט</h3>
+        <p>הפעלנו בחשבונות שלך הצפנת דיסקים אוטומטית, <code>IMDSv2</code> חובה, וחסימת גישה ציבורית ל-<code>S3</code> ול-<code>Snapshots</code> — הכל ב-<code>$0</code>. בנוסף וידאנו שאין בתיעוד ובגיט אף IP ביתי, מספר חשבון, מייל או מפתח פרטי.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 7: LINKS HUB -->
+  <section class="card">
+    <div class="sec-head">
+      <span class="n">7</span>
+      <h2>מרכז קישורים — AWS, ה-PR, הריפו וה-Library</h2>
+    </div>
+    <p class="sec-sub">כל הקישורים שתרצה לפתוח תוך כדי קריאה או כשתבדוק את החשבון בעתיד.</p>
+
+    <div class="grid-2">
+      <!-- Column 1: PR + AWS Console -->
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div>
+          <h3 style="font-size:15px; margin-bottom:8px; color:var(--green);">ה-Pull Request בגיטהאב</h3>
+          <ul class="link-list">
+            <li>
+              <a class="l-title" href="https://github.com/AI-Degen-69/polymarket-as-rust/pull/288" target="_blank" rel="noopener">PR #288 — AWS eu-west-1 Latency Feasibility GO &amp; Beginner Guide ↗</a>
+              <span class="l-desc">כל השינויים בענף <code>aws_london_server_test</code>: דוח AWS אירלנד, נתוני בדיקת העשן והמדריך הזה.</span>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 style="font-size:15px; margin-bottom:8px; color:var(--amber);">קישורים ישירים ב-AWS ותיעוד רשמי</h3>
+          <ul class="link-list">
+            <li>
+              <a class="l-title" href="https://eu-west-1.console.aws.amazon.com/ec2/home?region=eu-west-1#Instances:" target="_blank" rel="noopener">AWS Console — שרתים (EC2) באירלנד (eu-west-1) ↗</a>
+              <span class="l-desc">כאן בודקים אם יש שרתים רצים או כבויים (להיכנס דרך חשבון הפרויקט).</span>
+            </li>
+            <li>
+              <a class="l-title" href="https://us-east-1.console.aws.amazon.com/billing/home#/bills" target="_blank" rel="noopener">AWS Console — חשבוניות ויתרת קרדיטים (Billing) ↗</a>
+              <span class="l-desc">כאן רואים כמה ירד מה-<code>$100</code> ומתי מסתיימים 6 החודשים (דרך חשבון הניהול).</span>
+            </li>
+            <li>
+              <a class="l-title" href="https://us-east-1.console.aws.amazon.com/billing/home#/budgets" target="_blank" rel="noopener">AWS Console — תקציבים והתראות (Budgets) ↗</a>
+              <span class="l-desc">אם תרצה בעתיד התראת מייל אוטומטית על הוצאה (למשל <code>$10</code>).</span>
+            </li>
+            <li>
+              <a class="l-title" href="https://us-east-1.console.aws.amazon.com/organizations/v2/home/policies/service-control-policy" target="_blank" rel="noopener">AWS Console — מדיניות הארגון (RegionFloor SCP) ↗</a>
+              <span class="l-desc">איפה שהוספנו את <code>eu-west-1</code> לרשימת האזורים המותרים.</span>
+            </li>
+            <li>
+              <a class="l-title" href="https://docs.polymarket.com/api-reference/geoblock#server-infrastructure-and-co-location" target="_blank" rel="noopener">תיעוד Polymarket הרשמי — אזורים מותרים וקו-לוקיישן ↗</a>
+              <span class="l-desc">מאשר שהשרתים הראשיים ב-<code>eu-west-2</code> ושהאזור הקרוב המותר הוא <code>eu-west-1</code>.</span>
+            </li>
+            <li>
+              <a class="l-title" href="https://aws.amazon.com/ec2/instance-types/t4/" target="_blank" rel="noopener">תיעוד AWS — משפחת שרתי Graviton t4g ↗</a>
+              <span class="l-desc">מפרט ומחירון רשמי של <code>t4g.micro</code> ו-<code>t4g.small</code>.</span>
+            </li>
+            <li>
+              <a class="l-title" href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html" target="_blank" rel="noopener">תיעוד AWS — שירות השעון Amazon Time Sync ↗</a>
+              <span class="l-desc">הסבר על <code>169.254.169.123</code> שנתן לנו דיוק של <code>0.002 ms</code>.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Column 2: Repo Docs + Library Vault Docs -->
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div>
+          <h3 style="font-size:15px; margin-bottom:8px; color:var(--blue);">מסמכים בריפו הזה (<code>polymarket-as-rust</code>)</h3>
+          <ul class="link-list">
+            <li>
+              <a class="l-title" href="../aws-eu-west-1-latency-feasibility.md">docs/aws-eu-west-1-latency-feasibility.md</a>
+              <span class="l-desc">הדוח הטכני המלא לפרויקט: טבלאות בדיקת העשן, השפעה על <code>Track A/B</code>, ופקודות הקמה ומחיקה.</span>
+            </li>
+            <li>
+              <a class="l-title" href="../../PROJECT_STATE.md">PROJECT_STATE.md</a>
+              <span class="l-desc">תמונת המצב העדכנית של הפרויקט כולל תיעוד מעבר בדיקת אירלנד.</span>
+            </li>
+            <li>
+              <a class="l-title" href="../README.md">docs/README.md</a>
+              <span class="l-desc">אינדקס כל מסמכי המחקר, התפעול וההסברים בריפו.</span>
+            </li>
+            <li>
+              <a class="l-title" href="../../scripts/latency_probe.py">scripts/latency_probe.py</a>
+              <span class="l-desc">סקריפט הבדיקה (קריאה בלבד, ללא מפתחות וללא הזמנות) שמדד את ישראל ואירלנד.</span>
+            </li>
+            <li>
+              <a class="l-title" href="../research/aws-eu-west-1-latency/aws-smoke5m-summary.json">docs/research/aws-eu-west-1-latency/</a>
+              <span class="l-desc">קבצי הסיכום וה-CSV המצונזרים (ללא IP) של שני צדי בדיקת ה-5 דקות.</span>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 style="font-size:15px; margin-bottom:8px; color:var(--purple);">מסמכים כלליים ב-Vault (<code>ai-trading/Library</code>)</h3>
+          <ul class="link-list">
+            <li>
+              <a class="l-title" href="file:///C:/Users/Tiger/projects/ai-trading/Library/04-execution-and-infrastructure/aws-eu-west-1-latency-feasibility.md">04-execution-and-infrastructure/aws-eu-west-1-latency-feasibility.md</a>
+              <span class="l-desc">המדריך המוכלל לדיליי ומיקום שרתים ב-AWS אירלנד למסחר ב-Polymarket ו-Binance.</span>
+            </li>
+            <li>
+              <a class="l-title" href="file:///C:/Users/Tiger/projects/ai-trading/Library/04-execution-and-infrastructure/aws-cloud-hosting-and-cost-constraints.md">04-execution-and-infrastructure/aws-cloud-hosting-and-cost-constraints.md</a>
+              <span class="l-desc">כללי אצבע לאירוח ב-AWS: מדיניות אזורים, תמחור <code>t4g</code>, אבטחה ונוהל מחיקה ל-<code>$0</code>.</span>
+            </li>
+            <li>
+              <a class="l-title" href="file:///C:/Users/Tiger/projects/ai-trading/Library/04-execution-and-infrastructure/latency-profiling-and-clock-sync.md">04-execution-and-infrastructure/latency-profiling-and-clock-sync.md</a>
+              <span class="l-desc">איך מודדים דיליי ומסנכרנים שעונים (<code>chrony</code> / <code>PTP</code> / <code>HDR Histogram</code>).</span>
+            </li>
+            <li>
+              <a class="l-title" href="file:///C:/Users/Tiger/projects/ai-trading/Library/00-graph/README.md">00-graph/README.md</a>
+              <span class="l-desc">מפת התוכן הראשית של כל ספריית הידע.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+  (function () {
+    const instEl = document.getElementById('instType');
+    const diskEl = document.getElementById('diskGb');
+    const hoursEl = document.getElementById('hoursDay');
+    const diskVal = document.getElementById('diskGbVal');
+    const hoursVal = document.getElementById('hoursDayVal');
+    const outDay = document.getElementById('outDay');
+    const outMonth = document.getElementById('outMonth');
+    const outMonths = document.getElementById('outMonths');
+    const outVerdict = document.getElementById('outVerdict');
+
+    const IPV4_HR = 0.005;
+    const GP3_GB_MO = 0.088;
+    const DAYS_MO = 30.4167;
+
+    function update() {
+      const computeHr = parseFloat(instEl.value);
+      const diskGb = parseInt(diskEl.value, 10);
+      const hoursDay = parseInt(hoursEl.value, 10);
+
+      diskVal.textContent = diskGb + ' GB';
+      hoursVal.textContent = hoursDay + ' שעות';
+
+      // Disk is billed 24/7 while attached; compute + public IPv4 billed per running hour
+      const diskMonth = diskGb * GP3_GB_MO;
+      const runMonth = (computeHr + IPV4_HR) * hoursDay * DAYS_MO;
+      const totalMonth = runMonth + diskMonth;
+      const totalDay = totalMonth / DAYS_MO;
+      const creditMonths = 100 / totalMonth;
+
+      outDay.textContent = '$' + totalDay.toFixed(2);
+      outMonth.textContent = '$' + totalMonth.toFixed(2);
+      outMonths.textContent = creditMonths.toFixed(1) + ' חודשים';
+
+      if (creditMonths >= 6) {
+        outVerdict.textContent = 'מכוסה ל-6 חודשים!';
+        outVerdict.className = 'v up';
+      } else {
+        outVerdict.textContent = 'נגמר לפני 6 חודשים';
+        outVerdict.className = 'v warn';
+      }
+    }
+
+    instEl.addEventListener('change', update);
+    diskEl.addEventListener('input', update);
+    hoursEl.addEventListener('input', update);
+    update();
+  })();
+</script>
+</body>
+</html>

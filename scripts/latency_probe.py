@@ -7,10 +7,10 @@ measurements (requires local chrony/w32time offset correction).
 
 Usage:
     # 5-minute baseline test
-    python scripts/latency_probe.py --label baseline-win --duration-secs 300 --out-dir logs/oracle-frankfurt-latency/baseline
+    python scripts/latency_probe.py --label baseline-win --duration-secs 300 --out-dir logs/aws-eu-west-1-latency/baseline
 
     # 24-hour synchronized UTC run
-    python scripts/latency_probe.py --label oci-eu-frankfurt-1 --duration-secs 86400 --out-dir logs/oracle-frankfurt-latency/frankfurt
+    python scripts/latency_probe.py --label aws-eu-west-1 --duration-secs 86400 --out-dir logs/aws-eu-west-1-latency/ireland
 """
 
 from __future__ import annotations
@@ -1166,7 +1166,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description="Read-only latency & compatibility probe for Polymarket CLOB and Binance WS."
     )
-    p.add_argument("--label", default="baseline", help="Run label (e.g. baseline-win or oci-fra)")
+    p.add_argument("--label", default="baseline", help="Run label (e.g. baseline-win or aws-ie)")
     p.add_argument(
         "--duration-secs",
         type=float,
@@ -1199,7 +1199,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--out-dir",
-        default="logs/oracle-frankfurt-latency/run",
+        default="logs/aws-eu-west-1-latency/run",
         help="Output directory for CSV samples and summary.json",
     )
     p.add_argument(
