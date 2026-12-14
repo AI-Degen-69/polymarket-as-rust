@@ -5,7 +5,7 @@
 >
 > **Status Tags:** Items marked `[Implemented]` reflect live capabilities in this repository. Items marked `[Planned]` denote verification gates or sweep extensions scheduled for implementation.
 >
-> **Reading the ordinals:** Five ordinal ladders are in use, and each one has a name. A `verification stage 1–5` is one step of this document's testing sequence. A `verification filter 1–6` is one promotion check. A `survival gate G1–G6` is one measured pass/fail rule. A `risk tier 1–4` is an inventory limit in `station7_risk.rs`. A `live-readiness tier 1–3` is replay, then live paper, then canary. A `protocol stage 1–2` belongs to a pre-registration: explore and select, then one shot on untouched data. Write the qualified form at first use, then the short form is safe. [GLOSSARY.md](../GLOSSARY.md) defines every term.
+> **Reading the ordinals:** Six ordinal ladders are in use, and each one has a name. A `verification stage 1–5` is one step of this document's testing sequence. A `verification filter 1–6` is one legacy name for a promotion check. A survival gate is one measured pass/fail rule, named by a canonical unit-explicit ID (`IS_NET_0_USD`); historical logs carry `G1–G6` instead, and [Appendix A](#appendix-a--canonical-gate-ids) maps the two. A `risk tier 1–4` is an inventory limit in `station7_risk.rs`. A `live-readiness tier 1–3` is replay, then live paper, then canary. A `protocol stage 1–2` belongs to a pre-registration: explore and select, then one shot on untouched data. Write the qualified form at first use, then the short form is safe. [GLOSSARY.md](../GLOSSARY.md) defines every term.
 
 ---
 
@@ -112,7 +112,7 @@ To prove PnL is structural spread-capture edge rather than favorable drift or bi
 
 ## 5. Verification stage 4: The Five Filtering Checks (Market-Making Edition)
 
-Candidate configurations generated from `scripts/sweep-params.ps1` must pass all five verification filters before promotion. Not all five are enforced yet: **Filter 3 (OOS retention) is `[Implemented — chronological tail, 2026-12-10]`** as `G3`, but that tail is not a locked, untouched holdout, so it measures decay on data that Stage 2 already owns; Filter 5's plateau test is only the `G6` neighbour-profitability proxy (no `±1` collapse test). Filter 4 is `[Implemented]` as an `UNDERPOWERED` verdict. Markout `MO1s`/`MO5s` is telemetry, not a filter: it rejects nothing (see the diagnostics block below).
+Candidate configurations generated from `scripts/sweep-params.ps1` must pass every active verification gate before promotion. Gate names are canonical and unit-explicit (`IS_NET_0_USD`, `MAX_DD_PCT`); [Appendix A](#appendix-a--canonical-gate-ids) holds the registry, the legacy `Filter 1–5` and `G1–G7` mapping, and the retired gates. Not all five legacy filters are enforced yet: **Filter 3 (OOS retention) is `[Implemented — chronological tail, 2026-12-10]`** as `CHRON_RET_PCT`, but that tail is not a locked, untouched holdout, so it measures decay on data that Stage 2 already owns; Filter 5's plateau test is only the `NBR_PCT` neighbour-profitability proxy (no `±1` collapse test). Filter 4 is `[Implemented]` as `MIN_WIN_N`, which drives the `UNDERPOWERED` verdict. Markout `MO1s`/`MO5s` is telemetry, not a filter: it rejects nothing (see the diagnostics block below).
 
 ```text
        [ Candidate Strategy Sweep Matrix ]
@@ -253,3 +253,57 @@ Before opening a Pull Request that alters trading math, risk filters, or executi
 - [ ] Candidate strategy outperforms Twin 1 once reinstated (`AlphaEdge > 0`; see §3.1) and passes the **Five Filtering Checks** (Zero-Edge + Conservative Queue, Drawdown/WinCap/Expiry Drag, OOS Retention, Sample Size, Plateau Stability). Report `MO1s` as a diagnostic, never a reject (Amendment 1). Report Filter 3 honestly as a chronological-tail reading, not a locked holdout, and do not describe a sample under `400` pristine windows as `APPROVED`. Filter 4 counts windows, never fills. Offline sweeps prove nothing about live wiring: live-readiness tier 2 requires live paper plus `exec --mode dry-run` at `<= 100 ms` wire latency before any `canary-live` request.
 - [ ] For execution or lifecycle changes, validated order signing and dry-run execution:
   * `cargo run -p cli --bin poly-as -- exec --mode dry-run`
+
+---
+
+## Appendix A — Canonical gate IDs
+
+A gate name states its unit. Suffix meanings: `_N` a count, `_USD` dollars, `_USD_W` dollars per window, `_PCT` percent of a named base, `_PP` percentage points. Use the canonical ID in prose and in new reports. Historical logs keep the legacy label; read them through the mapping in A.1.
+
+`scripts/sweep-params.ps1` still prints `G1–G6` column headers and the `summary.txt` legend prints `Filter 4`. Those headers are aliases, not a second naming.
+
+### A.1 Active gates
+
+| Canonical ID | Stage | Rule | Legacy label |
+| :--- | :--- | :--- | :--- |
+| `DELTA_NET_0_USD_W` | 1 | Candidate average PnL per window minus base average PnL per window `>= +$0.03/w`, at the `0%` rebate floor. | `Δ` (stage-1 screen) |
+| `TAIL_DELTA_PP` | 1 | Candidate tail percent minus base tail percent `<= +5pp`. | `Tail Δ` (stage-1 screen) |
+| `MIN_WIN_N` | 2–4 | Complete windows `>= 400`. | `Filter 4` |
+| `IS_NET_0_USD` | 2–4 | Median of `200` seeded random `70/30` splits: `70%` in-sample Net at the `0%` rebate floor `> $0`. | `G1`, `In Sample` |
+| `OOS_NET_0_USD` | 2–4 | Median of the same `200` splits: `30%` out-of-sample Net at the `0%` rebate floor `> $0`. | `G2`, `Out Sample` |
+| `CHRON_RET_PCT` | 2–4 | `(Avg PnL/w last 30% / Avg PnL/w first 70%) × 100% >= 50%`, chronological window order, read only when `Avg PnL/w first 70% > $0`. | `G3`, `G3 C/R`, `Retain C/R` |
+| `MAX_DD_PCT` | 2–4 | `max over time ((Peak Equity − Current Equity) / Peak Equity) × 100% <= 25%`, read only when `IS_NET_0_USD` passes. Equity opens at the bankroll, else `$250`. | `G4`, `Max Drawdown` |
+| `NBR_PCT` | 2–4 | `(Passing adjacent configs one step away on one parameter / Total adjacent configs in the block) × 100% >= 60%`, read only when total adjacent configs `>= 1`. | `G6`, `Neighbors` |
+| `LOG_SYNC_N` | 3–4 | Complete windows equal the registered pool count (`903` on the Stage 3–4 pool), and `abs(Sum of window logs − NET_0_USD) <= $0.005`. | window integrity, `0 diffs` |
+| `NET_0_USD` | 4 | Sum of PnL across the `903` windows `> $0`. | `Net` |
+| `PARENT_RET_PCT` | 4 | `(Variant NET_0_USD / Parent NET_0_USD) × 100% >= 50%`, read only when parent `NET_0_USD > $0`. | parent retention |
+| `DAY_CI95_LO_USD_W` | 5, `[Planned]` | Lower `95%` bound across `10,000` UTC-day resamples `> $0/w`, at `40 ms` and at `100 ms` wire latency. | `DayCI95_Lo` |
+
+The `903` in `LOG_SYNC_N` and `NET_0_USD` is the registered window count of the Stage 3–4 pool. On another pool, read the same rule against that pool's registered count.
+
+### A.2 Legacy filter ladder
+
+The five legacy filters split into the gates above. This is the reading the runner applies.
+
+| Legacy filter | Canonical ID |
+| :--- | :--- |
+| Filter 1 — Zero-edge & conservative queue | `IS_NET_0_USD` + `OOS_NET_0_USD` |
+| Filter 2 — Expiry drag, `V_max` & drawdown cap | `MAX_DD_PCT` (drag and tail are retired, see A.3) |
+| Filter 3 — Out-of-sample consistency | `CHRON_RET_PCT` |
+| Filter 4 — Minimum sample size | `MIN_WIN_N` |
+| Filter 5 — Parameter stability plateau | `NBR_PCT` |
+
+### A.3 Retired gates
+
+A retired gate blocks nothing and passes nothing. Its measure stays a reported statistic.
+
+| Retired ID | Former rule | Status now | Source |
+| :--- | :--- | :--- | :--- |
+| `G5` (`Drag`, `TailDrag`) | Unhedged expiry drag `<= 30%` and tail drag `<= 50%` blocked a verdict or a freeze. | Reported statistic in every summary. The `30%` and `50%` caps stay readable as diagnostics. | Amendment `2026-12-14` (§5) |
+| `G7` (`WorstWin`) | The worst single window had to sit inside the `stage3-tailcheck.py` bound before a Stage 5 freeze. | Reported beside Net. Never disqualifies a configuration. | Amendment `2026-12-14` (§5) |
+| `TAIL-REVIEW` and flag clearance | A Stage 3 flag marked a row past the old worst-window bound, and a mechanism review cleared it before a freeze. | Retired marker. No clearance step exists. Stage 3–4 records keep the flag as written. | Amendment `2026-12-11` (§5), Stage 4 `PLAN.md` §3 |
+
+### A.4 Reading historical records
+
+Do not rewrite a past record. A run record written before `2026-12-14` carries `G1–G7` cells and `Filter 1–5` names; read them through A.1–A.3. A recorded verdict is not re-derived under the new names, and a retired gate is not applied back to a past verdict.
+

@@ -26,10 +26,10 @@ Six ordinal ladders run through this project. Each has its own name. Never write
 | **Protocol stage** | Phase of an experiment protocol. Stage 1 explores and selects, stage 2 runs one shot on untouched data. | `docs/experiments/*.md` §3 | A verification stage. A protocol stage belongs to one pre-registration. |
 | **Protocol gate** | One binding promotion rule in a pre-registration. The current contracts carry five. | `docs/experiments/*.md` §2, §6.1 | A survival gate. A protocol gate promotes, a survival gate measures. |
 | **Verification stage** | One of five steps in the testing sequence of the verification spec. | [strategy-verification-spec.md](docs/strategy-verification-spec.md) | A protocol stage. The spec's stage 1 is a code check, not arm selection. |
-| **Verification filter** | One of five promotion checks, 1–5, run by the sweep runner. | [strategy-verification-spec.md](docs/strategy-verification-spec.md) §5 | A survival gate. Filters gate promotion, gates measure survival. |
+| **Verification filter** | A legacy name for one of five promotion checks, `Filter 1–5`. Each reads one or two canonical gates. | [spec §5](docs/strategy-verification-spec.md), [appendix A.2](docs/strategy-verification-spec.md#a2-legacy-filter-ladder) | A survival gate. One filter maps to up to two gates. |
 | **Verification diagnostic** | A measurement reported beside the filters. It rejects nothing. | [strategy-verification-spec.md](docs/strategy-verification-spec.md) §5 | A verification filter. A diagnostic carries no threshold. |
-| **Survival gate** | One of six measured pass/fail rules, `G1–G6`. | spec, sweep report | A protocol gate. Different count, different purpose. |
-| **Stage-1 gate** | One of five pre-registered rules that advance an arm to stage 2 of its own experiment. | `docs/experiments/*.md` §4, §6.1 | `G1–G6`. Measured on the experiment's own arm set. |
+| **Survival gate** | One measured pass/fail rule, named by a canonical unit-explicit ID such as `IS_NET_0_USD`. | spec §5, [appendix A](docs/strategy-verification-spec.md#appendix-a--canonical-gate-ids), sweep report | A protocol gate. Different count, different purpose. |
+| **Stage-1 gate** | One of five pre-registered rules that advance an arm to stage 2 of its own experiment. | `docs/experiments/*.md` §4, §6.1 | A canonical gate. Measured on the experiment's own arm set. |
 | **Risk tier** | One of four inventory and exposure limits, 1 Normal to 4 HardStop. | `station7_risk.rs` | Live-readiness tier. |
 | **Live-readiness tier** | Tier 1 is offline replay. Tier 2 is live paper plus `exec --mode dry-run`. Tier 3 is gated canary. | spec §5.2 | Risk tier. This is the sharpest collision in the repo. |
 
@@ -158,6 +158,18 @@ Tournament counting uses six nouns. Verdicts use three labels. Each has one name
 
 > **Counted nouns:** write `block`, `row`, `configuration`, `unique configuration`, `window` or `pool`. Do not write `sweep`, `scan`, `round`, `run`, `config` or `candidate` for any of them. `Candidate` keeps its meaning in §2.
 >
-> **Verdicts:** write `passed <gate>` with the gate named, for example `passed G1–G4`. `Passed` alone is not a verdict. Do not write `moved on`; write `advanced`. The runner's `APPROVED` output stays a gate verdict and never labels promotion.
+> **Verdicts:** write `passed <gate>` with the canonical gate ID named, for example `passed IS_NET_0_USD`. Historical records keep their `G1–G4` wording. `Passed` alone is not a verdict. Do not write `moved on`; write `advanced`. The runner's `APPROVED` output stays a gate verdict and never labels promotion.
 >
 > **Scope:** this section governs new and edited text. Stage ledgers, locked plans (`stage-2/plan.md`, `stage-4/PLAN.md`), changelog entries and roster lines written before it keep their wording, including `sweeps`, `runs` and `configs`. Fix a live summary the next time you edit it.
+
+---
+
+## 7. Gate identifiers
+
+A gate has one name. The name states the unit. The full registry and the legacy mapping live in [spec appendix A](docs/strategy-verification-spec.md#appendix-a--canonical-gate-ids).
+
+| Term | Meaning | Where it appears | Not to be confused with |
+| :--- | :--- | :--- | :--- |
+| **Canonical gate ID** | The unit-explicit gate name, such as `CHRON_RET_PCT`. Suffixes: `_N` count, `_USD` dollars, `_USD_W` dollars per window, `_PCT` percent, `_PP` percentage points. | spec appendix A, stage dashboards | A legacy alias. |
+| **Legacy gate alias** | An old gate label, such as `G3` or `Filter 4`, kept for historical run records. Read it as its canonical ID. | run records before `2026-12-14`, `summary.txt` headers | A second gate. One alias maps to one ID. |
+| **Retired gate** | A former gate that no verdict reads now, such as `G5` or `G7`. Its measure stays a reported statistic. | spec appendix A.3, every summary | A failing gate. A retired gate blocks nothing and passes nothing. |
