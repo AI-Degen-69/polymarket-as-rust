@@ -1,12 +1,17 @@
 # Tournament Dashboard Standard
 
-Every stage dashboard (Stage 1–8) and the tournament hub follow this standard.
-Do not invent a new layout. Copy the canonical implementation in
-`tournament/stage-4/dashboard/template.html` (and its siblings in
-`tournament/dashboard.css`) and adapt only stage-specific data.
+Every stage dashboard (Stage 1–8) must follow this standard, and the hub
+accordions must follow Section 3's naming, order, formulas, and notes.
+Do not invent a new layout. Copy the
+canonical implementation in `tournament/stage-4/dashboard/template.html`
+(shared styles: `tournament/dashboard.css`) and adapt only stage-specific data.
 
-Last aligned: Stage 2 (PR #277), Stage 4 (PR #278), KaTeX restore + conditions
-order/rename + paragraph cleanup (PR #280), Stage 3 conditions update (PR #279).
+Aligned on main: Stage 2 dashboard (PR #277), Stage 4 dashboard (PR #278),
+hub accordions + KaTeX restore + conditions order/rename + paragraph cleanup
+(PR #280). Pending: Stage 1 dashboard (PR #280 applied only the Section 3.4
+crit-list layout; its section order, formulas, and results are still the old
+layout) and Stage 3 dashboard (PR #279, still open). Stages 5–8 have no
+dashboard yet.
 
 ## 1. Page structure (all stage dashboards)
 
@@ -24,7 +29,8 @@ Sections in this exact order, tags 01–06:
 No filler paragraphs: no `kpi-warn` under the KPIs, no `p.note` under headings
 01/02/03, no `legend-inline` in Section 01, no `chart-cap` under the results,
 gates, or equity cards, no small-print paragraph under the results table.
-Notes in Sections 04/05/06 stay.
+Notes in Sections 04/05/06 stay, including `chart-cap` on Section 04
+analysis chart cards.
 
 Shared design tokens and components live in `tournament/dashboard.css`.
 The build inlines it via the `__SHARED_CSS__` placeholder. Page-local style
@@ -46,6 +52,8 @@ Use the shared `candMatrix` template (canonical code in Stage 4):
 - Frozen `defaults-row` on top of tbody: sticky cells read `DEFAULTS` /
   `DEFAULTS.json` / `—`, then one cell per parameter column showing the
   baseline value from `CAND_DEFAULTS`.
+- Trailing status column (Stage 4 canonical): `he-col` header `סטטוס`, pill
+  `נמדד`/`ממתין` by `measured`, defaults-row cell `—`.
 - Cell coloring: `val-on` for on, `val-off` for off, `val-mod` when the value
   differs from the column baseline in `CAND_DEFAULTS`, plain `.v` when equal,
   `cell-na` (diagonal) when undefined. Sticky header comes from
@@ -64,7 +72,7 @@ Every condition ID is `<MEASURE>_<UNIT>` (underscores between words):
 | Suffix | Meaning | Example |
 |---|---|---|
 | `_N` | count | `MIN_SAMPLE_N` |
-| `_USD` | absolute money | `IS_NET_0_USD`, `NET_0_USD`, `LOG_SYNC_N` is count-based, its tolerance is USD |
+| `_USD` | absolute money | `IS_NET_0_USD`, `NET_0_USD` |
 | `_USD_W` | money per window | `DAY_CI95_LO_USD_W`, `DELTA_NET_0_USD_W` |
 | `_PCT` | percent / ratio | `CHRON_RET_PCT`, `MAX_DD_PCT`, `NBR_PCT` |
 | `_PP` | percentage points | `TAIL_DELTA_PP` |
@@ -72,6 +80,8 @@ Every condition ID is `<MEASURE>_<UNIT>` (underscores between words):
 Segment/level words go before the unit: `IS_`, `OOS_`, `PARENT_`, `CHRON_`,
 `MAX_`, `DAY_`. Never invent a suffix. If a new measurement fits none of
 these, propose the suffix in the PR description before merging.
+`LOG_SYNC_N` keeps `_N`: its primary measure is the window count, the
+$0.005 tolerance is secondary.
 
 ### 3.2 Fixed order
 
@@ -91,6 +101,8 @@ after `X`.
 2. Add the row to the Hub accordion for that stage (row + `acc-preview`
    order). Write the Hebrew note in Hub style: one or two plain sentences,
    thresholds inline. The dashboard note must match the Hub verbatim.
+   Hub rows use `div.crit-var`/`div.crit-val`/`div.crit-note`; dashboard
+   Section 02 rows use the `span` version in 3.4.
 3. Write the formula in KaTeX only (see 3.5): `\(...\)`, English words in
    `\text{}`, fractions with `\frac`, conditionals with `\mid`, money `\$`,
    percents `\%`.
@@ -100,13 +112,15 @@ after `X`.
    order. Keep `gatePass()` backward-compatible with existing record fields:
    `gate.is`, `gate.oos`, `gate.retention`, `gate.maxdd`, `gate.neighbors`,
    row `net0`, row `retention` (vs parent), row `eq`.
-5. Update any caption that enumerates condition IDs, in the same order.
+5. Update any remaining count or enumeration (KPI subtext, verdict-row
+   subtitle) to the new condition count and order.
 6. Screenshot Section 02 in Preview and confirm no formula wraps (see 7).
 
 ### 3.4 Layout (exact)
 
-No `legend-bar`, no `crit-head`, no `crit-card`. Plain `div.crit-list` with
-single-line rows:
+Stage dashboards only: no `legend-bar`, no `crit-head`, no `crit-card`.
+Plain `div.crit-list` with single-line rows. (Hub accordions keep their
+`crit-head` header row; see 3.3 step 2.)
 
 ```html
 <div class="crit-row"><span class="crit-var">MIN_SAMPLE_N</span><span class="crit-val">\(\text{Sample Size} \ge 400\)</span><span class="crit-note">...</span></div>
@@ -152,36 +166,46 @@ Iron rules (learned from mistakes):
 - `IS_NET_0_USD`: `\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in }70\%\text{ of windows}\right] > \$0\)`
 - `OOS_NET_0_USD`: `\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in remaining }30\%\right] > \$0\)`
 - `NET_0_USD`: `\(\text{Sum of PnL (all 903 windows)} > \$0\)`
-- `DAY_CI95_LO_USD_W`: `\(\text{Lower }95\%\text{ CI (10,000 UTC-day resamples)} > \$0/\text{w}\ \text{@ 40ms, 100ms}\)`
 - `DELTA_NET_0_USD_W`: `\(\text{Avg PnL/w}-\text{Base Avg PnL/w} \ge +\$0.03/\text{w}\)`
+- `DAY_CI95_LO_USD_W`: `\(\text{Lower }95\%\text{ CI (10,000 UTC-day resamples)} > \$0/\text{w}\ \text{@ 40ms, 100ms}\)`
 - `CHRON_RET_PCT`: `\(\frac{\text{Avg PnL/w (last 30\%)}}{\text{Avg PnL/w (first 70\%)}}\times100\% \ge 50\% \mid \text{Avg PnL/w (first 70\%)} > \$0\)`
 - `PARENT_RET_PCT`: `\(\frac{\text{Variant NET\_0\_USD}}{\text{Parent NET\_0\_USD (Stage 3)}}\times100\% \ge 50\% \mid \text{Parent NET\_0\_USD} > \$0\)`
 - `MAX_DD_PCT`: `\(\max_{\text{time}}\frac{\text{Peak Equity}-\text{Current Equity}}{\text{Peak Equity}}\times100\% \le 25\% \mid \text{IS\_NET\_0\_USD} > \$0\)`
 - `NBR_PCT`: `\(\frac{\text{Passing adjacent configs (1 step, 1 param)}}{\text{Total adjacent configs in block}}\times100\% \ge 60\% \mid \text{Adjacent configs} \ge 1\)`
 - `TAIL_DELTA_PP`: `\(\text{Tail\%}-\text{Base Tail\%} \le +5\text{pp}\)`
 
+Window counts and thresholds in these formulas are stage values (e.g. 903
+is the Stage 3/4/5 pool): copy the structure, substitute the stage's own
+total where a formula embeds it (`LOG_SYNC_N`, `NET_0_USD`).
+
 Eligibility derivation: a config is eligible only if every condition in
 Section 3.2 passes (logical AND) and the recorded verdict is `APPROVED`
 where the stage has verdicts. `eligOf()` derives this from gate values
 (null never passes), never from a payload flag alone. `MIN_SAMPLE_N` comes
-from the window count (`eq` length, else `M.windows`); `LOG_SYNC_N` from
-`eq` length plus `|last eq − net0|`.
+from `winCount()`: `eq` length, else `gate.is_windows + gate.oos_windows`,
+else `M.windows`. `LOG_SYNC_N` comes from `eq` length plus
+`|last eq − net0|` on measured rows.
 
 ## 4. Section 03 — results
 
 - Starts directly with the main results table. The verdict strip goes below
   the gates table, before Section 04.
 - Default filter on load: approved/eligible configs (per that stage's
-  existing verdict logic), with a toggle to view all rows. No text search
-  input in the results toolbar (remove the element and its JS wiring;
-  block/arm/state filters stay).
-- Frozen `DEFAULTS` reference row on top of tbody (Stage 4 pattern:
-  `def-badge` DEFAULTS, `בסיס`, `—` cells, pill `בסיס`), column-count matched.
+  existing verdict logic; Stage 4 `stateFilter="eligible"`, Stage 2
+  `resV="APPROVED"`). It is the first/active button in the `.filters`
+  button group; the `""`/all button views every row. No text search
+  input in the results toolbar (remove the element and all JS wiring —
+  Stage 4 is the pattern; Stage 2 still has a dead `q=""` branch, do not
+  copy it. Block/arm/state filters stay.)
+- Frozen `DEFAULTS` reference row on top of tbody: copy Stage 4
+  `defaultsRowHTML()` cell-for-cell (`def-badge` DEFAULTS, `בסיס`,
+  baseline note, `—` cells, pill `בסיס`), column-count matched.
 - Column groups, contiguous, classes on both `th` and `td`:
   - `.cg-id` — block, config, params
-  - `.cg-perf` — Net, ROI, Win, MaxDD, Deployed, Returned, Equity, Drag/Tail
+  - `.cg-perf` — Net 0%, Net 3% (where reported), parent Net and worst
+    window (Stage 4), ROI, Win, MaxDD, Deployed, Returned, Equity, Drag/Tail
   - `.cg-gate` — retention measures, neighbours, other pass measurements
-  - `.cg-verdict` — verdict, eligible, reason
+  - `.cg-verdict` — verdict, eligible (where the stage derives it), reason
   Assign any new column by meaning to exactly one group and extend header,
   rows, and defaults row together. Add `.res-group-legend` with the four
   Stage 4 pills (זהות ופרמטרים / ביצועים / מדידות מעבר / פסק דין וזכאות).
@@ -190,53 +214,80 @@ from the window count (`eq` length, else `M.windows`); `LOG_SYNC_N` from
   not add page-local CSS for this.
 - Second table: heading and first column header are both `תנאי מעבר`. Rows
   are the active conditions only (Section 3.2 order). The frozen verdict row
-  on top requires all conditions (AND).
+  on top requires all conditions (AND); its subtitle states the actual
+  active count (Stage 4: `כל 9 התנאים יחד (AND)`).
 
 ## 5. Data contract (what the templates expect)
 
-Per row: `block`, `arm`/`group`/`track`, `id`, `parent`, `params{...}`,
+Canonical (Stage 4-style) row: `block`, `arm`, `id`, `parent`, `params{...}`,
 `measured`, `net0`, `net3` (optional), `parentNet`, `retention` (vs parent,
-percent), `worst` (optional), `gate{is, oos, retention, maxdd, neighbors,
-verdict}` (legacy keys acceptable), `eligible`, `eq[]` (cumulative
-per-window PnL), `paired` (optional).
+percent), `worst` (optional), `eq[]` (cumulative per-window PnL), `b0`
+(equity-chart opening value, else 0), `paired` (optional), and
+`gate{is, oos, retention (chron, not vs parent), maxdd, neighbors,
+verdict, drag_tail, is_windows?, oos_windows?}` (legacy keys acceptable).
+There is no row `eligible` field: eligibility is derived by `eligOf()`
+(Section 3.5), never read from the payload. Legacy Stage 2 rows instead
+carry `label` (the template parses it into params), `group`/`metric`,
+`blockName`, and `gate.retentionR`/`chron_early_pw`/`chron_late_pw` plus
+row `roi`/`win`/`deployed`/`returned`/`equity`. New stages use the
+canonical row shape; do not rename fields a stage template already reads
+in a layout-only PR.
 
-Meta: `windows`, `blocks`, `scored`/`planned`, `dates`, `status`, `source`,
-`checklist`, `pool`, `binary`, `record`, `built`, `sha`.
+Meta (common): `windows`, `blocks`, `dates`, `status`, `statusNote`
+(Stage 4 banner prints it verbatim), `source`, `built`, `sha`,
+`checklist[]`, `pool{}`, `binary{hash, time}`, `record{...}`.
+`scored`/`planned` (Stage 4) and `configs`/`verdicts`/`groups` (Stage 2)
+are stage-specific meta: keep the names the stage template reads.
 
 ## 6. Sync and build rules
 
 - The committed built HTML is the durable record. Sync it from the template
-  by expanding placeholders only: `__SHARED_CSS__` → `tournament/dashboard.css`,
-  `__DATA__` → the exact payload extracted from the current built HTML
-  (Stage 1: `const D = ...;`, Stages 2/3/4: `const DATA = ...;`).
-- Do not run a stage `build_dashboard.py` blindly: it rewrites meta and
-  `record.json`. If you must rebuild from logs, follow that stage's script
-  instructions and treat any `record.json` change as a deliberate, reviewed
+  by expanding placeholders only: `__SHARED_CSS__` → the contents of
+  `tournament/dashboard.css`; `__DATA__` → the RHS object literal only,
+  copied byte-for-byte from the current built HTML. Keep the template's
+  own prefix (`const D =` for Stage 1, `const DATA =` for Stages 2/3/4):
+  never nest a second `const`, and never re-serialize the JSON.
+- Do not run a stage builder blindly (`build_data.py` for Stage 1,
+  `build_dashboard.py` for Stages 2–4): it recomputes meta and rewrites
+  the built HTML and `data.json` (Stages 3/4 also rewrite `record.json`).
+  If you must rebuild from logs, follow that stage's script instructions
+  and treat any `data.json`/`record.json` change as a deliberate, reviewed
   part of the PR.
 - Never change data values, meta values, or counts as part of a layout PR.
 
 ## 7. Verification (required evidence in every dashboard PR)
 
-1. Preview screenshots of Sections 01–03: 0 `.katex-error` elements, every
-   formula on one line (`scrollWidth <= clientWidth` for every `.crit-val`),
-   no overflow anywhere.
+1. Preview screenshots of Sections 01–03 at viewport ≥1200px: 0
+   `.katex-error` elements, every formula on one line
+   (`scrollWidth <= clientWidth` for every `.crit-val`), no page-level
+   horizontal overflow. (961–1150px wrapping is the known limitation in
+   3.4, not a new failure.)
 2. Counts unchanged: approved/eligible and scored row counts identical
    before/after (state the numbers).
-3. `node --check` passes on each synced HTML main script.
+3. `node --check` passes on each synced HTML main script: extract the
+   inline `<script>` containing `const DATA =`/`const D =` to a temp `.js`
+   file first (never check the `.html` file itself).
 4. Sync proof: built HTML equals template + `dashboard.css` + byte-identical
-   DATA payload.
+   DATA payload. Prove it by reconstructing the expected file (both
+   placeholders replaced) and diffing it against the built HTML
+   (`git diff --no-index`).
 5. `git diff --check` clean; diff touches only the intended dashboard files.
 
 ## 8. Future stage checklist
 
 1. Copy Stage 4's `template.html` and `build_dashboard.py` as the starting
-   point. Rename only: title, eyebrow/H1/sub, PLAN.md link, stage-specific
-   JS ids the script depends on, and DATA builder specifics.
+   point. Rename: title, eyebrow/H1/sub, builder PLAN/record/output
+   paths, `BLOCKCANON`/`PARENTNUM`/`ARM` maps, stage-specific JS ids
+   (e.g. `promCount4`, `eqChart4`), and DATA builder specifics. Replace
+   all stage-specific copy and logic (status banner, KPIs, verdict strip,
+   Section 04 charts, Section 05 tables, Section 06 notes): only the
+   layout pattern carries over.
 2. Define the stage's conditions first (Section 3 naming + order). Write
    them into the Hub accordion, then the dashboard. Notes must match verbatim.
 3. Build the candidate matrix columns from the stage's real params (Section 2:
    run-level = `arg-col`, model = `param-col`; document `CAND_DEFAULTS`
    baselines in the PR).
-4. Provide rows/meta per the data contract (Section 5), including `eq[]` if
-   the stage has sample-size/log-sync conditions.
+4. Provide rows/meta per the data contract (Section 5), including `eq[]`
+   if the stage has `LOG_SYNC_N` or an equity chart. `MIN_SAMPLE_N` alone
+   can use `gate.is_windows`/`oos_windows` or `M.windows` instead.
 5. Run Section 7 verification before opening the PR.
