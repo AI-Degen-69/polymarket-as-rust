@@ -413,11 +413,6 @@ const bf = document.getElementById("fBlock"), tf = document.getElementById("fTra
 });
 
 const tblBody = document.querySelector("#tbl tbody");
-function resolvedSearchText(r){
-  const p = parseCandLabel(r.label || "");
-  Object.assign(p, CAND_BLOCK_OVR[r.block.split("-").slice(0,2).join("-")] || {});
-  return Object.entries(p).map(([k,v]) => k + " " + v).join(" ");
-}
 function rowHTML(r){
   const g = r.gate || {};
   const ddW = g.maxdd==null?0:Math.min(g.maxdd,100);
@@ -813,18 +808,7 @@ function openRow(r, op){
   var bodyEl = document.getElementById("gatesBody");
   var countEl = document.getElementById("gatesCount");
   if(!headEl || !bodyEl) return;
-  function parseDragTail(s){
-    if(!s) return [null, null];
-    var p2 = String(s).replace(/%/g, "").split("/").map(function(x){ return parseFloat(x); });
-    return [isNaN(p2[0]) ? null : p2[0], isNaN(p2[1]) ? null : p2[1]];
-  }
   function nbrNum(r){ var n = parseFloat(((r.gate || {}).neighbors)); return isNaN(n) ? null : n; }
-  function tailBound(r){
-    if(r.track === "A") return -12.50;
-    var b = parseFloat(r.bankroll);
-    if(!isNaN(b) && b > 0) return -0.035 * b;
-    return null;
-  }
   function eqLen(r){ return (r.eq && r.eq.length) ? r.eq.length : null; }
   function logSync(r){
     var eq = r.eq || [];
@@ -844,9 +828,7 @@ function openRow(r, op){
     else if(id === "OOS_NET_0_USD" || id === "G2") st = g.oos == null ? null : g.oos > 0;
     else if(id === "CHRON_RET_PCT" || id === "G3") st = g.retention == null ? null : g.retention >= 50;
     else if(id === "MAX_DD_PCT" || id === "G4"){ if(g.is != null && g.is > 0) st = g.maxdd == null ? null : g.maxdd <= 25; }
-    else if(id === "G5"){ var dt = parseDragTail(g.drag_tail); if(dt[0] != null && dt[1] != null) st = dt[0] <= 30 && dt[1] <= 50; }
     else if(id === "NBR_PCT" || id === "G6") st = nbrNum(r) == null ? null : nbrNum(r) >= 60;
-    else if(id === "TAIL"){ var bnd = tailBound(r); if(r.worst != null && bnd != null) st = r.worst >= bnd; }
     /* Displayed gate values are rounded (MaxDD 25.4% prints as 25%); the recorded
        verdict is computed from exact values, so it overrides a rounded pass. */
     if(st === true && (g.verdict || "") === "FAIL(" + failKey + ")") return false;
@@ -854,7 +836,7 @@ function openRow(r, op){
   }
   /* Verdict and heading counts are derived from the gate values (null never passes);
      the payload verdict string stays as the displayed text. */
-  function approvedOf(r){ return ["G1","G2","G3","G4","G6"].every(function(id){ return gatePass(r, id) === true; }); }
+  function approvedOf(r){ return ["MIN_SAMPLE_N","LOG_SYNC_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT"].every(function(id){ return gatePass(r, id) === true; }); }
   function gateVal(r, id){
     var g = r.gate || {};
     if(!r.stage3) return "—";
@@ -866,8 +848,6 @@ function openRow(r, op){
       case "MAX_DD_PCT": case "G4": return pp(g.maxdd);
       case "NBR_PCT": case "G6": return g.neighbors || "—";
       case "LOG_SYNC_N": var ls = logSync(r); return ls == null ? "—" : "$" + ls.toFixed(3);
-      case "G5": return dragTailHTML(g.drag_tail);
-      case "TAIL": return r.worst == null ? "—" : money(r.worst);
     }
     return "—";
   }
@@ -894,7 +874,7 @@ function openRow(r, op){
     var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">כל שבעת התנאים</span></td>' + cols.map(function(r){
       var v = vd3(r);
       var ok = approvedOf(r);
-      var wait = !ok && ["G1","G2","G3","G4","G6"].every(function(id){ return gatePass(r, id) !== false; });
+      var wait = !ok && ["MIN_SAMPLE_N","LOG_SYNC_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT"].every(function(id){ return gatePass(r, id) !== false; });
       var cls = ok ? "g-pass" : wait ? "g-na" : "g-fail";
       var txt = ok ? "עובר" : wait ? "ממתין" : "נכשל";
       return '<td class="' + cls + '">' + esc(v) + '<span class="g-note">' + txt + '</span></td>';
