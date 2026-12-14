@@ -32,12 +32,21 @@
   <p class="kpi-warn"><b>השלב לא מוסיף חלונות.</b> כל <bdi dir="ltr">903</bdi> החלונות נראו בשלב 1 או 2.</p>
 
   <h2>מועמדים והגדרות שנבחנו <span class="tag">01</span></h2>
-  <p class="note">תשעה בלוקים, <bdi dir="ltr">41</bdi> הגדרות. כל שורה משנה משתנה אחד בלבד מול ההורה שלה. התאים נקראים מהתווית של הבלוק, ולכן הם זהים לתכנית גם לפני שהבלוק רץ. תא ריק אינו חל.</p>
+  <p class="note">תשעה בלוקים, <bdi dir="ltr">41</bdi> הגדרות. כל שורה משנה משתנה אחד בלבד מול ההורה שלה. שורת <bdi dir="ltr">DEFAULTS</bdi> קפואה בראש הטבלה ומציגה את ערך הבסיס של כל עמודה. תא מודגש שונה מערך הבסיס של העמודה שלו, ותא עם קו אלכסוני אינו חל בבלוק הזה.</p>
   <div class="matrix-filters">
     <input type="text" id="cmQ" placeholder="חיפוש: בלוק, שורה או הגדרה…">
     <select id="cmBlock"></select>
-    <select id="cmArm"></select>
+    <label><input type="checkbox" id="cmChanged"> הצג רק פרמטרים שהשתנו</label>
+    <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
     <span class="small" id="cmCount"></span>
+  </div>
+  <div class="legend-inline">
+    <span class="legend-item"><span class="def-badge">DEFAULTS</span> שורת בסיס קפואה</span>
+    <span class="legend-item"><span class="val-mod">0.08</span> ערך שונה מ־<bdi dir="ltr">DEFAULTS</bdi></span>
+    <span class="legend-item"><span class="val-default">0.12</span> תואם ל־<bdi dir="ltr">DEFAULTS</bdi></span>
+    <span class="legend-item"><span class="val-on">on</span> דלוק</span>
+    <span class="legend-item"><span class="val-off">off</span> כבוי</span>
+    <span class="legend-item"><span class="na-swatch"></span> לא הוגדר</span>
   </div>
   <div class="matrix-wrap">
     <table id="candMatrix"><thead></thead><tbody></tbody></table>
@@ -326,30 +335,68 @@ document.getElementById("kpis").innerHTML = [
 
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
 
-/* ---- 01 parameter matrix ---- */
-(function matrix(){
+/* ---- 01 parameter matrix (shared Stage 1/2 candMatrix template) ---- */
+const CAND_DEFAULTS = {"Bankroll":"off","EP":"0.8","c":"off","Tox":"off","Cap":"$300","Lat":"40"};
+const CAND_ARG = ["Cap","Lat"];
+const CAND_COLS = ["Bankroll","EP","c","Tox","Cap","Lat"];
+const CAND_NAMES = {Bankroll:"Bankroll", EP:"Entry Prob", c:"Kelly c", Tox:"Toxic Spr", Cap:"KellyHardCap", Lat:"Latency ms"};
+const CAND_STICKY = ["בלוק", "הגדרה", "ציר"];
+function candRows(){
+  return ROWS.map(r => ({g:[bcode(r), ccode(r), ARM[r.arm] || r.arm], p:r.params || {}, m:r.measured,
+    q:(bcode(r) + " " + ccode(r) + " " + r.block + " " + r.id + " " + (ARM[r.arm] || "") + " " + pcode(r.parent) + " " + JSON.stringify(r.params || {}))}));
+}
+(function candMatrix(){
   const tbl = document.getElementById("candMatrix");
-  const qEl = document.getElementById("cmQ"), bEl = document.getElementById("cmBlock"), aEl = document.getElementById("cmArm");
+  if(!tbl) return;
+  const qEl = document.getElementById("cmQ"), bEl = document.getElementById("cmBlock");
+  const chEl = document.getElementById("cmChanged"), naEl = document.getElementById("cmHideNA");
   const cntEl = document.getElementById("cmCount");
-  const COLS = ["Bankroll","EP","c","Tox","Cap","Lat"];
-  const NAMES = {Bankroll:"Bankroll", EP:"Entry Prob", c:"Kelly c", Tox:"Toxic Spr", Cap:"KellyHardCap", Lat:"Latency ms"};
-  const blocks = [...new Set(ROWS.map(r=>r.block))];
-  bEl.innerHTML = '<option value="">כל הבלוקים</option>' + blocks.map(b=>`<option value="${b}">${bcodeOf(b)}</option>`).join("");
-  aEl.innerHTML = '<option value="">כל הצירים</option>' + Object.entries(ARM).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
-  function render(){
-    const q = (qEl.value||"").trim().toLowerCase(), b = bEl.value, a = aEl.value;
-    const shown = ROWS.filter(r => (!b || r.block===b) && (!a || r.arm===a) &&
-      (!q || (bcode(r)+" "+ccode(r)+" "+r.block+" "+r.id+" "+ARM[r.arm]+" "+JSON.stringify(r.params)).toLowerCase().includes(q)));
-    const head = `<thead><tr><th class="he-col col-stick-1">בלוק</th><th class="he-col">ציר</th><th class="he-col">הגדרה</th>` +
-      COLS.map(k=>`<th>${NAMES[k]}</th>`).join("") + `<th class="he-col">סטטוס</th></tr></thead>`;
-    const body = shown.map(r=>`<tr>
-      <td class="src col-stick-1">${esc(bcode(r))}</td><td class="he-col">${ARM[r.arm]}</td><td class="src">${esc(ccode(r))}</td>` +
-      COLS.map(k=>r.params[k]!=null?`<td class="src"><span class="v">${esc(r.params[k])}</span></td>`:`<td class="cell-na"></td>`).join("") +
-      `<td>${r.measured?`<span class="pill pass">נמדד</span>`:`<span class="pill n">ממתין</span>`}</td></tr>`).join("");
-    tbl.innerHTML = head + `<tbody>${body}</tbody>`;
-    cntEl.textContent = `${shown.length} מתוך ${ROWS.length} הגדרות`;
+  const rows = candRows();
+  const blocks = [...new Set(rows.map(r => r.g[0]))];
+  bEl.innerHTML = '<option value="">כל הבלוקים</option>' +
+    blocks.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
+  /* No eff() fallback to CAND_DEFAULTS: Stage 4 records only the params that vary
+     in each block, so a missing key stays diagonal instead of showing a default
+     that may not match the block's parent. Baselines only drive coloring. */
+  const eff = (p, k) => p[k];
+  const isOn = v => { const s = String(v).toLowerCase(); return s === "true" || s === "on" || s === "yes"; };
+  const isOff = v => { const s = String(v).toLowerCase(); return s === "false" || s === "off"; };
+  function cellHTML(k, p){
+    const v = eff(p, k);
+    if(v == null || v === "") return `<td class="cell-na" data-k="${esc(k)}"></td>`;
+    const s = String(v);
+    if(isOn(s)) return `<td data-k="${esc(k)}"><span class="v val-on">on</span></td>`;
+    if(isOff(s)) return `<td data-k="${esc(k)}"><span class="v val-off">off</span></td>`;
+    const d = CAND_DEFAULTS[k];
+    const mod = d == null || String(d) !== s;
+    return `<td data-k="${esc(k)}"><span class="v${mod ? " val-mod" : ""}">${esc(s)}</span></td>`;
   }
-  qEl.oninput = render; bEl.onchange = render; aEl.onchange = render; render();
+  function render(){
+    const q = (qEl.value || "").trim().toLowerCase(), b = bEl.value;
+    const shown = rows.filter(r => {
+      if(b && r.g[0] !== b) return false;
+      if(!q) return true;
+      return (r.g.join(" ") + " " + (r.q || "")).toLowerCase().includes(q);
+    });
+    const changed = k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== "" && String(v) !== String(CAND_DEFAULTS[k] ?? ""); });
+    const defined = k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== ""; });
+    let cols = CAND_COLS;
+    if(chEl.checked) cols = cols.filter(changed);
+    if(naEl.checked) cols = cols.filter(defined);
+    const head = `<thead><tr>${CAND_STICKY.map((h, i) =>
+      `<th class="col-stick-${i + 1}">${esc(h)}</th>`).join("")}${cols.map(k =>
+      `<th data-k="${esc(k)}" class="${CAND_ARG.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc(CAND_NAMES[k])}</th>`).join("")}<th class="he-col">סטטוס</th></tr></thead>`;
+    const defRow = `<tr class="defaults-row">${CAND_STICKY.map((_, i) =>
+      `<td class="col-stick-${i + 1}">${i === 0 ? "DEFAULTS" : i === 1 ? "DEFAULTS.json" : "—"}</td>`).join("")}${cols.map(k =>
+      cellHTML(k, CAND_DEFAULTS)).join("")}<td>—</td></tr>`;
+    const body = shown.map(r => `<tr>${r.g.map((v, i) =>
+      `<td class="col-stick-${i + 1}">${esc(v)}</td>`).join("")}${cols.map(k =>
+      cellHTML(k, r.p)).join("")}<td>${r.m?`<span class="pill pass">נמדד</span>`:`<span class="pill n">ממתין</span>`}</td></tr>`).join("");
+    tbl.innerHTML = head + `<tbody>${defRow}${body}</tbody>`;
+    cntEl.textContent = `${shown.length} מתוך ${rows.length} שורות · ${cols.length} עמודות פרמטר`;
+  }
+  qEl.oninput = render; bEl.onchange = render; chEl.onchange = render; naEl.onchange = render;
+  render();
 })();
 
 /* ---- 03 results ---- */
