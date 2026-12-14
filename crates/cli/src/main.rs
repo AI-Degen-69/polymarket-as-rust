@@ -722,9 +722,16 @@ enum Commands {
         /// Source mode (`live` WebSockets, `sim-epoch` simulated 300s epoch, or `replay` JSONL log).
         #[arg(long, value_enum, default_value_t = CliLifecycleSource::SimEpoch)]
         source: CliLifecycleSource,
-        /// Terminal display mode (`stream` events + 5s/1s heartbeats, or `raw` 10 Hz tick lines).
+        /// Terminal display mode (`stream` events + periodic heartbeats, or `raw` 10 Hz tick lines).
         #[arg(long, value_enum, default_value_t = CliLifecycleDisplay::Stream)]
         display: CliLifecycleDisplay,
+        /// Periodic heartbeat interval in seconds for `--display stream` (`15` default, `>= 1`).
+        #[arg(
+            long,
+            default_value_t = lifecycle_report::DEFAULT_HEARTBEAT_SECS,
+            value_parser = clap::value_parser!(u64).range(1..)
+        )]
+        heartbeat_secs: u64,
         /// Print every latency row, disabling the 10s nominal health-check throttle.
         #[arg(long, default_value_t = false)]
         verbose_latency: bool,
@@ -901,6 +908,7 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         Commands::Lifecycle {
             source,
             display,
+            heartbeat_secs,
             verbose_latency,
             input,
             duration,
@@ -936,6 +944,7 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 CliLifecycleDisplay::Stream => lifecycle_report::LifecycleDisplayMode::Stream,
                 CliLifecycleDisplay::Raw => lifecycle_report::LifecycleDisplayMode::Raw,
             },
+            heartbeat_secs,
             verbose_latency,
             input,
             duration,
@@ -1830,6 +1839,22 @@ mod tests {
             Commands::Lifecycle { latency_ms, .. } => assert_eq!(latency_ms, 75),
             _ => panic!("expected Lifecycle"),
         }
+    }
+
+    #[test]
+    fn cli_lifecycle_heartbeat_secs_defaults_to_15_and_rejects_zero() {
+        let default_cli = Cli::try_parse_from(["poly-as", "lifecycle"]).unwrap();
+        match default_cli.command {
+            Commands::Lifecycle { heartbeat_secs, .. } => assert_eq!(heartbeat_secs, 15),
+            _ => panic!("expected Lifecycle"),
+        }
+        let custom_cli =
+            Cli::try_parse_from(["poly-as", "lifecycle", "--heartbeat-secs", "30"]).unwrap();
+        match custom_cli.command {
+            Commands::Lifecycle { heartbeat_secs, .. } => assert_eq!(heartbeat_secs, 30),
+            _ => panic!("expected Lifecycle"),
+        }
+        assert!(Cli::try_parse_from(["poly-as", "lifecycle", "--heartbeat-secs", "0"]).is_err());
     }
 
     #[test]

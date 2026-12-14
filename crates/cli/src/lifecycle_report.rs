@@ -21,8 +21,8 @@ use crate::window_gate::format_utc_hms;
 pub(crate) const PRICING_BUDGET_US: u64 = 25;
 pub(crate) const RISK_BUDGET_US: u64 = 10;
 pub(crate) const TOTAL_BUDGET_US: u64 = 100;
-pub(crate) const HEARTBEAT_NORMAL_MS: u64 = 5_000;
-pub(crate) const HEARTBEAT_FAST_MS: u64 = 1_000;
+pub(crate) const DEFAULT_HEARTBEAT_SECS: u64 = 15;
+pub(crate) const DEFAULT_HEARTBEAT_MS: u64 = DEFAULT_HEARTBEAT_SECS * 1_000;
 
 /// Nominal latency rows are reported as a health check at most this often.
 const LATENCY_PERIOD_MS: u64 = 10_000;
@@ -680,6 +680,7 @@ pub(crate) struct LifecycleHeaderInfo<'a> {
     pub(crate) source_label: &'a str,
     pub(crate) replay_input: Option<&'a Path>,
     pub(crate) display: LifecycleDisplayMode,
+    pub(crate) heartbeat_secs: u64,
     pub(crate) verbose_latency: bool,
     pub(crate) candidate_gate: Option<CandidateGateHeaderConfig>,
     pub(crate) candidate_id: Option<&'a str>,
@@ -724,10 +725,15 @@ pub(crate) fn format_kv_line(t: Theme, label: &str, value: &str) -> String {
 pub(crate) fn format_lifecycle_header(t: Theme, info: &LifecycleHeaderInfo<'_>) -> String {
     let display_label = match (info.display, info.verbose_latency) {
         (LifecycleDisplayMode::Stream, true) => {
-            "stream (events + 5s/1s heartbeat, verbose-latency)"
+            format!(
+                "stream (events + {}s heartbeat, verbose-latency)",
+                info.heartbeat_secs
+            )
         }
-        (LifecycleDisplayMode::Stream, false) => "stream (events + 5s/1s heartbeat)",
-        (LifecycleDisplayMode::Raw, _) => "raw (every 10 Hz tick)",
+        (LifecycleDisplayMode::Stream, false) => {
+            format!("stream (events + {}s heartbeat)", info.heartbeat_secs)
+        }
+        (LifecycleDisplayMode::Raw, _) => "raw (every 10 Hz tick)".to_string(),
     };
     let run_mode = match (info.candidate_id, info.candidate_gate) {
         (Some(_), _) => format!(
@@ -812,7 +818,7 @@ pub(crate) fn format_lifecycle_header(t: Theme, info: &LifecycleHeaderInfo<'_>) 
             &input_path.display().to_string(),
         ));
     }
-    lines.push(format_kv_line(t, "Display Mode:", display_label));
+    lines.push(format_kv_line(t, "Display Mode:", &display_label));
     lines.push(format_kv_line(t, "Capital / Sizing:", &sizing));
     if let Some(kelly_summary) = &info.kelly_summary {
         lines.push(format_kv_line(t, "Kelly Sizing:", kelly_summary));
@@ -1062,6 +1068,7 @@ pub(crate) struct LifecycleStepRow<'a> {
 pub(crate) struct LifecycleStreamReporter {
     display: LifecycleDisplayMode,
     theme: Theme,
+    heartbeat_ms: u64,
     last_heartbeat_ms: Option<u64>,
     last_suppression: Option<SuppressionReason>,
     last_cancel_all_reason: Option<String>,
@@ -1083,6 +1090,7 @@ impl LifecycleStreamReporter {
         Self {
             display,
             theme,
+            heartbeat_ms: DEFAULT_HEARTBEAT_MS,
             last_heartbeat_ms: None,
             last_suppression: None,
             last_cancel_all_reason: None,
@@ -1098,6 +1106,12 @@ impl LifecycleStreamReporter {
             suppressed_minor_breaches: 0,
             verbose_latency: false,
         }
+    }
+
+    /// Sets the periodic heartbeat cadence in seconds (`>= 1`, default `15s`).
+    pub(crate) fn with_heartbeat_secs(mut self, secs: u64) -> Self {
+        self.heartbeat_ms = secs.max(1).saturating_mul(1_000);
+        self
     }
 
     /// Enables `--verbose-latency`: every tick prints its latency row, bypassing throttling.
@@ -1582,17 +1596,10 @@ impl LifecycleStreamReporter {
             self.suppressed_minor_breaches = self.suppressed_minor_breaches.saturating_add(1);
         }
 
-        // 4. Periodic 1-line heartbeat (1s during MandatoryFlatten/T3/T4, else 5s)
-        let fast_heartbeat = row.phase == EpochPhase::MandatoryFlatten
-            || matches!(row.tier, RiskTier::Tier3OneSided | RiskTier::Tier4HardStop);
-        let interval_ms = if fast_heartbeat {
-            HEARTBEAT_FAST_MS
-        } else {
-            HEARTBEAT_NORMAL_MS
-        };
+        // 4. Periodic 1-line heartbeat at configured cadence (default 15s across all phases)
         if self
             .last_heartbeat_ms
-            .is_none_or(|last| row.now_ms.saturating_sub(last) >= interval_ms)
+            .is_none_or(|last| row.now_ms.saturating_sub(last) >= self.heartbeat_ms)
         {
             self.last_heartbeat_ms = Some(row.now_ms);
             lines.push(self.format_heartbeat_line(row, &utc));
@@ -3869,7 +3876,7 @@ mod tests {
     }
 
     #[test]
-    fn stream_mode_suppresses_10hz_hold_noise_and_respects_5s_and_1s_heartbeats() {
+    fn stream_mode_suppresses_10hz_hold_noise_and_respects_heartbeat_cadence() {
         let mut rep = LifecycleStreamReporter::new(LifecycleDisplayMode::Stream, Theme::plain());
         let hold = OrderAction::Hold;
         let base_ms = 1_795_345_200_000_u64;
@@ -3894,31 +3901,60 @@ mod tests {
             l0[0]
         );
 
-        // 100ms..4900ms idle Hold ticks emit nothing.
-        for offset in (100..5_000).step_by(100) {
+        // 100ms..14900ms idle Hold ticks emit no heartbeats (10s latency check excluded).
+        for offset in (100..DEFAULT_HEARTBEAT_MS).step_by(100) {
             let lines = rep.format_step(&sample_row(base_ms + offset, 299, &hold, &hold));
             assert!(
-                lines.is_empty(),
-                "unexpected output at +{offset}ms: {lines:?}"
+                lines.iter().all(|l| !l.contains("[BEAT]")),
+                "unexpected heartbeat at +{offset}ms: {lines:?}"
             );
         }
 
-        // At +5000ms: next heartbeat fires.
-        let l5 = rep.format_step(&sample_row(base_ms + 5_000, 295, &hold, &hold));
-        assert_eq!(l5.len(), 1);
+        // At +15000ms: next heartbeat fires.
+        let l15 = rep.format_step(&sample_row(
+            base_ms + DEFAULT_HEARTBEAT_MS,
+            285,
+            &hold,
+            &hold,
+        ));
+        assert!(l15.iter().any(|l| l.contains("[BEAT]")));
 
-        // MandatoryFlatten switches heartbeat cadence to 1s.
-        let mut flatten_row = sample_row(base_ms + 6_000, 28, &hold, &hold);
+        // MandatoryFlatten keeps the same 15s cadence (no 1s spam).
+        let mut flatten_row = sample_row(base_ms + DEFAULT_HEARTBEAT_MS + 1_000, 28, &hold, &hold);
         flatten_row.phase = EpochPhase::MandatoryFlatten;
-        let lf1 = rep.format_step(&flatten_row);
-        assert_eq!(lf1.len(), 1);
-        assert!(lf1[0].contains("[FLATTEN]"));
+        assert!(
+            rep.format_step(&flatten_row)
+                .iter()
+                .all(|l| !l.contains("[BEAT]"))
+        );
 
-        // +500ms into MandatoryFlatten is silent, +1000ms emits.
-        flatten_row.now_ms = base_ms + 6_500;
-        assert!(rep.format_step(&flatten_row).is_empty());
-        flatten_row.now_ms = base_ms + 7_000;
-        assert_eq!(rep.format_step(&flatten_row).len(), 1);
+        flatten_row.now_ms = base_ms + DEFAULT_HEARTBEAT_MS * 2;
+        let lf = rep.format_step(&flatten_row);
+        assert!(
+            lf.iter()
+                .any(|l| l.contains("[BEAT]") && l.contains("[FLATTEN]"))
+        );
+
+        // Custom override `--heartbeat-secs 5` fires at +5s.
+        let mut custom = LifecycleStreamReporter::new(LifecycleDisplayMode::Stream, Theme::plain())
+            .with_heartbeat_secs(5);
+        assert_eq!(
+            custom
+                .format_step(&sample_row(base_ms, 300, &hold, &hold))
+                .len(),
+            1
+        );
+        assert!(
+            custom
+                .format_step(&sample_row(base_ms + 4_900, 295, &hold, &hold))
+                .is_empty()
+        );
+        assert_eq!(
+            custom
+                .format_step(&sample_row(base_ms + 5_000, 295, &hold, &hold))
+                .len(),
+            1
+        );
     }
 
     #[test]
@@ -4215,7 +4251,7 @@ mod tests {
         row1.resting_bid_dn = Some(MicroUsdc(740_000));
         row1.net_pnl_micro = Some(157_800);
 
-        let mut row2 = sample_row(base_ms + 5_000, 173, &hold, &hold);
+        let mut row2 = sample_row(base_ms + DEFAULT_HEARTBEAT_MS, 173, &hold, &hold);
         row2.phase = EpochPhase::PreExpiryLockout;
         row2.tier = RiskTier::Tier2ModerateSkew;
         row2.u_e6 = 455_000;
@@ -4231,7 +4267,7 @@ mod tests {
         row2.net_delta = -1;
         row2.net_pnl_micro = Some(-202_800);
 
-        let mut row3 = sample_row(base_ms + 10_000, 28, &hold, &hold);
+        let mut row3 = sample_row(base_ms + DEFAULT_HEARTBEAT_MS * 2, 28, &hold, &hold);
         row3.phase = EpochPhase::MandatoryFlatten;
         row3.tier = RiskTier::Tier3OneSided;
         row3.u_e6 = 800_000;
@@ -4247,7 +4283,7 @@ mod tests {
         row3.net_delta = 9;
         row3.net_pnl_micro = Some(0);
 
-        let mut row4 = sample_row(base_ms + 15_000, 5, &hold, &hold);
+        let mut row4 = sample_row(base_ms + DEFAULT_HEARTBEAT_MS * 3, 5, &hold, &hold);
         row4.phase = EpochPhase::TerminalLockout;
         row4.tier = RiskTier::Tier4HardStop;
         row4.u_e6 = 1_000_000;
@@ -4259,7 +4295,7 @@ mod tests {
         row4.net_delta = 0;
         row4.net_pnl_micro = Some(1_234_567);
 
-        let mut row5 = sample_row(base_ms + 20_000, 140, &hold, &hold);
+        let mut row5 = sample_row(base_ms + DEFAULT_HEARTBEAT_MS * 4, 140, &hold, &hold);
         row5.u_e6 = 200_000;
         row5.spot_usd = None;
         row5.best_bid_up = Some(MicroUsdc(473_318));
@@ -4350,14 +4386,13 @@ mod tests {
         assert_eq!(first.len(), 1);
         assert!(first[0].contains("[BEAT]"));
 
-        // +5s: heartbeat only, nominal latency stays quiet.
+        // +5s: both heartbeat (15s) and nominal latency (10s) stay quiet.
         let mid = rep.format_step(&sample_row(base_ms + 5_000, 295, &hold, &hold));
-        assert_eq!(mid.len(), 1);
-        assert!(mid[0].contains("[BEAT]"));
+        assert!(mid.is_empty());
 
-        // +10s: periodic health check returns.
+        // +10s: periodic latency health check returns (no heartbeat yet at 10s).
         let periodic = rep.format_step(&sample_row(base_ms + 10_000, 290, &hold, &hold));
-        assert_eq!(periodic.len(), 2);
+        assert_eq!(periodic.len(), 1);
         assert!(periodic[0].contains("[LATENCY]"));
         assert!(!periodic[0].contains(">"));
 
@@ -4848,7 +4883,7 @@ mod tests {
             assert!(theme::visible_width(&beat) <= TERMINAL_WIDTH, "{plain}");
 
             // Tripped breaker + None PnL + huge inventory stays bounded <= TERMINAL_WIDTH.
-            let mut tripped = sample_row(base_ms + 5_000, 120, &hold, &hold);
+            let mut tripped = sample_row(base_ms + DEFAULT_HEARTBEAT_MS, 120, &hold, &hold);
             tripped.breaker = BreakerStatus::Tripped {
                 reason: BreakerReason::PolymarketFeedStale,
             };
@@ -4874,6 +4909,7 @@ mod tests {
                 source_label: "Offline Replay (JSONL)",
                 replay_input: Some(Path::new("logs/captures/cap.jsonl")),
                 display: LifecycleDisplayMode::Stream,
+                heartbeat_secs: DEFAULT_HEARTBEAT_SECS,
                 verbose_latency: false,
                 candidate_gate: None,
                 candidate_id: None,
@@ -4914,6 +4950,7 @@ mod tests {
                 source_label: "Offline Replay (JSONL)",
                 replay_input: Some(Path::new("logs/captures/cap.jsonl")),
                 display: LifecycleDisplayMode::Stream,
+                heartbeat_secs: DEFAULT_HEARTBEAT_SECS,
                 verbose_latency: false,
                 candidate_gate: Some(CandidateGateHeaderConfig {
                     mode: "admit-cancel",
@@ -4953,6 +4990,7 @@ mod tests {
                 source_label: "Offline Replay (JSONL)",
                 replay_input: Some(Path::new("logs/captures/cap.jsonl")),
                 display: LifecycleDisplayMode::Stream,
+                heartbeat_secs: DEFAULT_HEARTBEAT_SECS,
                 verbose_latency: false,
                 candidate_gate: Some(CandidateGateHeaderConfig {
                     mode: "admit-cancel",
