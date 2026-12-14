@@ -461,16 +461,16 @@
         <text x="805" y="177" fill="#e8ecf4" font-size="13" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">"המשרד הראשי והנהלת חשבונות"</text>
         <text x="805" y="203" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• קובע חוקים (RegionFloor)</text>
         <text x="805" y="224" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• רואה חשבוניות וקרדיטים</text>
-        <text x="805" y="245" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• פרופיל CLI: poly-aws</text>
+        <text x="805" y="245" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• פרופיל CLI: management</text>
         <text x="805" y="272" fill="#f87171" font-size="12" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">לא מריצים כאן שרתים!</text>
 
         <!-- Card 2: Project / Workload (Center) -->
         <rect x="350" y="128" width="280" height="164" rx="12" fill="#12161f" stroke="#34d399" stroke-width="2.2" />
-        <text x="490" y="156" fill="#34d399" font-size="15" font-weight="800" text-anchor="middle" font-family="Segoe UI, Arial">2. First Bot Server / New Project</text>
+        <text x="490" y="156" fill="#34d399" font-size="15" font-weight="800" text-anchor="middle" font-family="Segoe UI, Arial">2. First Bot Server (eu-west-1)</text>
         <text x="490" y="177" fill="#e8ecf4" font-size="13" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">"הדירה שבה יושב הבוט"</text>
         <text x="490" y="203" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• כאן הרצנו את שרת הבדיקה</text>
         <text x="490" y="224" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• אזור עבודה: eu-west-1 (אירלנד)</text>
-        <text x="490" y="245" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• פרופיל CLI: poly-aws-eu</text>
+        <text x="490" y="245" fill="#9aa4b8" font-size="12.5" text-anchor="middle" font-family="Segoe UI, Arial">• פרופיל CLI: poly-bot</text>
         <text x="490" y="272" fill="#34d399" font-size="12" font-weight="700" text-anchor="middle" font-family="Segoe UI, Arial">כאן מריצים את הבוט בעתיד</text>
 
         <!-- Card 3: Identity Admin (Left) -->
@@ -499,7 +499,7 @@
       </div>
       <div class="box">
         <h3><code>Security Group</code> (חומת אש)</h3>
-        <p>רשימת הדלתות הפתוחות אל השרת. פתחנו רק דלת אחת (<code>SSH 22</code>) שפתוחה <strong>רק מהבית שלך</strong>.</p>
+        <p>רשימת הדלתות הפתוחות אל השרת. פורט <code>22</code> נשאר סגור לגמרי — פותחים רק פורט מותאם (<code>29417</code>) <strong>ורק מכתובת הבית שלך</strong>.</p>
       </div>
       <div class="box">
         <h3><code>Key Pair</code> (המפתח לדלת)</h3>
@@ -512,10 +512,10 @@
     </div>
 
     <div class="callout green">
-      <b class="up">מה כבר הוגדר אצלך ומוכן לעבודה עתידית:</b>
-      • הותקן במחשב שלך <code>AWS CLI 2.43.7</code> עם שני פרופילים מוכנים: <code>poly-aws</code> (הנהלה) ו-<code>poly-aws-eu</code> (חשבון הפרויקט באירלנד).<br />
-      • עודכנה מדיניות <code>RegionFloor</code> בארגון כך ש-<code>eu-west-1</code> פתוחה באופן קבוע.<br />
-      • בוצעה בדיקת עשן מלאה על שרת אמיתי באירלנד, ואז מחקנו את השרת, חומת האש והמפתח כדי לא לשלם כלום בזמן ההמתנה.
+      <b class="up">מה כבר הוגדר והוקשח אצלך ב-AWS (בחינם, <span class="num">$0</span>):</b>
+      • הותקן <code>AWS CLI 2.43.7</code> עם שני פרופילים בשמות ברורים: <strong><code>management</code></strong> (חשבון ההנהלה) ו-<strong><code>poly-bot</code></strong> (חשבון הבוט באירלנד — השם הרשמי בארגון כבר <code>First Bot Server (eu-west-1, London)</code>, גם אם מסך ההתחברות בדפדפן מציג זמנית את השם הישן <code>New Project</code>).<br />
+      • עודכנה מדיניות <code>RegionFloor</code> כך ש-<code>eu-west-1</code> פתוחה באופן קבוע.<br />
+      • <strong>הקשחות אבטחה שכבר פועלות בחשבונות שלך:</strong> הצפנת דיסקים אוטומטית (<code>EBS Encryption</code>), חובת <code>IMDSv2</code> בכל שרת עתידי, חסימה גורפת של שיתוף צילומי דיסק (<code>Snapshot Block</code>), וחסימת גישה ציבורית ל-<code>S3</code> בשני החשבונות.
     </div>
   </section>
 
@@ -728,8 +728,8 @@
         <ul>
           <li>התחברות דרך הדפדפן — <strong>אין סיסמאות או מפתחות קבועים</strong> שצריך להדביק.</li>
           <li>כל חיבור תקף ל-<strong><span class="num">12</span> שעות</strong> ומתחדש אוטומטית עד <strong><span class="num">90</span> יום</strong>.</li>
-          <li><strong><code>poly-aws</code></strong> = חשבון ההנהלה (חשבוניות וחוקים).</li>
-          <li><strong><code>poly-aws-eu</code></strong> = חשבון הפרויקט (שרתים באירלנד).</li>
+          <li><strong><code>management</code></strong> = חשבון ההנהלה (חשבוניות, תקציבים וחוקי אזורים).</li>
+          <li><strong><code>poly-bot</code></strong> = חשבון הבוט (שרתים באירלנד <code>eu-west-1</code>).</li>
         </ul>
       </div>
       <div class="box">
@@ -745,9 +745,9 @@
     <div>
       <p style="font-size:14px; color:var(--mut); margin-bottom:8px;"><strong>בדיקת קריאה בלבד ב-PowerShell</strong> (בטוחה לגמרי, לא משנה ולא מוחקת כלום — רק מציגה אם רץ משהו באירלנד):</p>
 <pre>$aws = "$env:LOCALAPPDATA\Programs\Amazon\AWSCLIV2\aws.exe"
-&amp; $aws ec2 describe-instances --filters Name=instance-state-name,Values=pending,running,stopping,stopped --region eu-west-1 --profile poly-aws-eu --query "Reservations[*].Instances[*].{Id:InstanceId,State:State.Name}"
-&amp; $aws ec2 describe-volumes --region eu-west-1 --profile poly-aws-eu --query "Volumes[*].VolumeId"
-&amp; $aws ec2 describe-addresses --region eu-west-1 --profile poly-aws-eu --query "Addresses[*].AllocationId"</pre>
+&amp; $aws ec2 describe-instances --filters Name=instance-state-name,Values=pending,running,stopping,stopped --region eu-west-1 --profile poly-bot --query "Reservations[*].Instances[*].{Id:InstanceId,State:State.Name}"
+&amp; $aws ec2 describe-volumes --region eu-west-1 --profile poly-bot --query "Volumes[*].VolumeId"
+&amp; $aws ec2 describe-addresses --region eu-west-1 --profile poly-bot --query "Addresses[*].AllocationId"</pre>
       <p style="font-size:13px; color:var(--mut); margin-top:6px;">אם שלוש השורות מחזירות <code>[]</code> — אתה על <strong><span class="num">$0</span></strong> מובטח באירלנד.</p>
     </div>
   </section>
@@ -770,12 +770,12 @@
         3. לתקן שורה קטנה ב-<code>preflight.rs</code> (שכרגע בודקת שירות שעון של Windows במקום <code>chronyc</code>).</p>
       </div>
       <div class="box">
-        <h3>למה לא השתמשנו ב-Nginx או בפורטים 80/443?</h3>
-        <p>הבוט שלנו הוא <strong>לקוח יוצא בלבד</strong> — הוא פונה לבורסות, אף אחד לא צריך לגלוש אליו מהאינטרנט. סגירת פורטים <code>80</code> ו-<code>443</code> משאירה את השרת מוגן הרבה יותר.</p>
+        <h3>פורט <code>SSH</code> מותאם (<code>29417</code>) והקשחת שרת</h3>
+        <p>פורט <code>22</code> חוטף סריקות אוטומטיות מכל העולם. לכן מעבירים את <code>SSH</code> כבר בהדלקה הראשונה לפורט <strong><code>29417</code></strong> (מתחת לטווח הפורטים הזמניים של לינוקס <code>32768–60999</code>), נועלים אותו ל-IP הביתי בלבד, מכבים התחברות בסיסמה ו-<code>root</code>, ומפעילים <code>ufw</code> + <code>fail2ban</code> + עדכוני אבטחה אוטומטיים. לשרת קבוע אפשר גם <strong><code>AWS SSM</code></strong> עם <strong><span class="num">0</span> פורטים פתוחים</strong>.</p>
       </div>
       <div class="box">
-        <h3>אבטחת מידע ופרטיות בגיט</h3>
-        <p>בדקנו אוטומטית שאין בתיעוד, בנתוני הבדיקה או ב-PR אף כתובת IP ביתית, מספר חשבון AWS, כתובת מייל או מפתח פרטי. התשתית שלנו מתועדת מעכשיו בצורה אחידה על AWS בלבד.</p>
+        <h3>אבטחת מידע, הגדרות AWS ופרטיות בגיט</h3>
+        <p>הפעלנו בחשבונות שלך הצפנת דיסקים אוטומטית, <code>IMDSv2</code> חובה, וחסימת גישה ציבורית ל-<code>S3</code> ול-<code>Snapshots</code> — הכל ב-<code>$0</code>. בנוסף וידאנו שאין בתיעוד ובגיט אף IP ביתי, מספר חשבון, מייל או מפתח פרטי.</p>
       </div>
     </div>
   </section>

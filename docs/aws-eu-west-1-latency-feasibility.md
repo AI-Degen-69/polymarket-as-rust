@@ -138,20 +138,24 @@ A resting order in `PendingCancel` remains fillable until the cancel reaches `eu
 
 ---
 
-## 5. Disposable AWS `eu-west-1` Setup, 24h Probe & Zero-Spend Teardown Runbook
+## 5. Disposable AWS `eu-west-1` Setup, Hardening, 24h Probe & Zero-Spend Teardown Runbook
 
-> **Security rules:** Never save `.pem` keys inside the Git repository (store under `$HOME\.ssh\` with single-user read ACL). Never open inbound ports `80` or `443` — `poly-as` and `latency_probe.py` are outbound-only.
+> **Security baseline (verified active on AWS at `$0`):**
+> - **Account-level AWS defaults enabled (`eu-west-1` & `eu-north-1`):** EBS encryption by default (`true`), EC2 IMDSv2 required (`HttpTokens=required`, hop limit `1`), EBS snapshot public sharing blocked (`block-all-sharing`), and S3 account-level Block Public Access (all 4 flags `true` on both Management and Bot accounts).
+> - **Profile separation:** `management` (Management Account — billing, Organizations SCPs, budgets only; never runs servers) and `poly-bot` (Bot Workload Account — `eu-west-1` EC2 servers).
+> - **Host & network hardening:** Never save `.pem` keys inside the Git repository (store under `$HOME\.ssh\` with single-user read ACL). Never open inbound ports `22`, `80`, or `443` — use **custom SSH port `29417`** (below Linux's `32768–60999` ephemeral range) configured via cloud-init at first boot, locked strictly to `<your-home-IP>/32`, with ED25519 key-only auth (`PasswordAuthentication no`, `PermitRootLogin no`), `ufw`, `fail2ban`, and `unattended-upgrades`. For persistent production servers, prefer **AWS SSM Session Manager** (`0` inbound ports open).
 
 ### Prerequisites (One-Time Account Setup)
 
-- On the new AWS experience, unlock `eu-west-1` by upgrading to Paid Plan, activating Advanced Features, and adding `"eu-west-1"` to the Organizations `RegionFloor` Service Control Policy (`AdvancedModeRegionRestrictionSecurityControlPolicy`) from the Management Account.
-- Authenticate AWS CLI v2 via browser flow (`aws login --region eu-west-1 --profile poly-aws-eu`) targeting the workload/project account (not the Management Account).
+- On the new AWS experience, unlock `eu-west-1` by upgrading to Paid Plan, activating Advanced Features, and adding `"eu-west-1"` to the Organizations `RegionFloor` Service Control Policy (`AdvancedModeRegionRestrictionSecurityControlPolicy`) using `--profile management`.
+- Authenticate AWS CLI v2 via browser flow (`aws login --region eu-west-1 --profile poly-bot`) targeting the Bot workload account (`First Bot Server (eu-west-1, London)`).
 
-### Step A — Provision Disposable `t4g.micro` in `eu-west-1` (PowerShell)
+### Step A — Provision Hardened Disposable `t4g.micro` in `eu-west-1` (PowerShell)
 
 ```powershell
 $region = 'eu-west-1'
-$profile = 'poly-aws-eu'
+$profile = 'poly-bot'
+$sshPort = 29417
 $keyName = 'poly-as-eu-west-1-probe'
 $keyPath = Join-Path $HOME ".ssh\$keyName.pem"
 
@@ -165,23 +169,56 @@ $keyLines = aws ec2 create-key-pair --key-name $keyName --key-type ed25519 --reg
 [System.IO.File]::WriteAllText($keyPath, ($keyLines -join "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
 icacls $keyPath /inheritance:r /grant:r "${env:USERNAME}:(R)" | Out-Null
 
-# 3. Create SSH-only security group for your current /32 IP
+# 3. Create hardened Security Group: ONLY custom SSH port 29417 from your /32 IP (port 22 never opens)
 $myIp = (Invoke-RestMethod -Uri 'https://checkip.amazonaws.com').Trim()
-$sgId = aws ec2 create-security-group --group-name "$keyName-sg" --description "SSH-only probe SG" --vpc-id $vpcId --region $region --profile $profile --query 'GroupId' --output text
-aws ec2 authorize-security-group-ingress --group-id $sgId --protocol tcp --port 22 --cidr "$myIp/32" --region $region --profile $profile | Out-Null
+$sgId = aws ec2 create-security-group --group-name "$keyName-sg" --description "Hardened SSH-only probe SG (port $sshPort)" --vpc-id $vpcId --region $region --profile $profile --query 'GroupId' --output text
+aws ec2 authorize-security-group-ingress --group-id $sgId --protocol tcp --port $sshPort --cidr "$myIp/32" --region $region --profile $profile | Out-Null
 
-# 4. Launch t4g.micro with auto-deleting 8 GB gp3 root volume
-$bdm = '[{"DeviceName":"/dev/sda1","Ebs":{"VolumeSize":8,"VolumeType":"gp3","DeleteOnTermination":true}}]'
-$instanceId = aws ec2 run-instances --image-id $amiId --instance-type t4g.micro --key-name $keyName --security-group-ids $sgId --subnet-id $subnetId --associate-public-ip-address --block-device-mappings $bdm --region $region --profile $profile --query 'Instances[0].InstanceId' --output text
+# 4. Cloud-init hardening: move SSH to port 29417 on first boot, disable root/password login, enable ufw + fail2ban + chrony
+$userData = @"
+#!/bin/bash
+set -e
+mkdir -p /etc/ssh/sshd_config.d
+cat <<'EOF' > /etc/ssh/sshd_config.d/99-poly-hardening.conf
+Port $sshPort
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+MaxAuthTries 3
+AllowUsers ubuntu
+EOF
+systemctl daemon-reload
+systemctl disable --now ssh.socket || true
+systemctl enable --now ssh.service
+systemctl restart ssh.service
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq chrony ufw fail2ban unattended-upgrades
+printf 'server 169.254.169.123 prefer iburst minpoll 4 maxpoll 4\n' > /etc/chrony/conf.d/aws-time-sync.conf
+systemctl restart chrony
+ufw default deny incoming
+ufw default allow outgoing
+ufw allow $sshPort/tcp
+ufw --force enable
+systemctl enable --now fail2ban
+"@ -replace "`r`n", "`n"
+$udFile = Join-Path $env:TEMP "poly-as-userdata.sh"
+[System.IO.File]::WriteAllText($udFile, $userData, (New-Object System.Text.UTF8Encoding($false)))
+
+# 5. Launch t4g.micro with encrypted, auto-deleting 8 GB gp3 root volume & IMDSv2 required
+$bdm = '[{"DeviceName":"/dev/sda1","Ebs":{"VolumeSize":8,"VolumeType":"gp3","Encrypted":true,"DeleteOnTermination":true}}]'
+$instanceId = aws ec2 run-instances --image-id $amiId --instance-type t4g.micro --key-name $keyName --security-group-ids $sgId --subnet-id $subnetId --associate-public-ip-address --block-device-mappings $bdm --metadata-options "HttpTokens=required,HttpPutResponseHopLimit=1,HttpEndpoint=enabled" --user-data "file://$udFile" --region $region --profile $profile --query 'Instances[0].InstanceId' --output text
+Remove-Item -Force $udFile
 aws ec2 wait instance-running --instance-ids $instanceId --region $region --profile $profile
 $pubIp = aws ec2 describe-instances --instance-ids $instanceId --region $region --profile $profile --query 'Reservations[0].Instances[0].PublicIpAddress' --output text
 ```
 
-### Step B — Configure Amazon Time Sync (`chrony`) & Run Synchronized 24h Probe
+### Step B — Verify Clock Sync & Run Synchronized 24h Probe (Port `29417`)
 
 ```powershell
-scp -i $keyPath scripts/latency_probe.py "ubuntu@${pubIp}:~/latency_probe.py"
-ssh -i $keyPath "ubuntu@$pubIp" "sudo apt-get update -qq && sudo apt-get install -y -qq chrony && printf 'server 169.254.169.123 prefer iburst minpoll 4 maxpoll 4\n' | sudo tee /etc/chrony/conf.d/aws-time-sync.conf >/dev/null && sudo systemctl restart chrony && chronyc waitsync 10 0.01 && chronyc tracking"
+scp -P $sshPort -i $keyPath scripts/latency_probe.py "ubuntu@${pubIp}:~/latency_probe.py"
+ssh -p $sshPort -i $keyPath "ubuntu@$pubIp" "chronyc waitsync 10 0.01 && chronyc tracking && sudo ufw status"
 ```
 
 Start both hosts in the same UTC window (`86400 s`, `< $0.40` total AWS credit):
@@ -197,7 +234,7 @@ Start both hosts in the same UTC window (`86400 s`, `< $0.40` total AWS credit):
 
 Pull artifacts back to Windows:
 ```powershell
-scp -r -i $keyPath "ubuntu@${pubIp}:~/probe-24h" logs/aws-eu-west-1-latency/aws-24h
+scp -P $sshPort -r -i $keyPath "ubuntu@${pubIp}:~/probe-24h" logs/aws-eu-west-1-latency/aws-24h
 ```
 
 ### Step C — Zero-Spend Teardown & Verification (PowerShell)
