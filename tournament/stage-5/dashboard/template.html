@@ -105,8 +105,8 @@
           <th class="num cg-gate">DayCI95 Lo</th>
           <th class="num cg-gate">שימור כרונולוגי</th>
           <th class="num cg-gate">שכנים (Nbr)</th>
-          <th class="cg-verdict">פסק דין</th>
-          <th class="cg-verdict">כשיר להקפאה</th>
+          <th class="cg-verdict">שערי בלוק</th>
+          <th class="cg-verdict">כשיר להקפאה (9 שערים)</th>
           <th class="why cg-verdict">סיבה / הערה</th>
         </tr></thead>
         <tbody></tbody>
@@ -866,20 +866,33 @@ function openRow(r, op){
       return;
     }
     headEl.innerHTML = "<tr><th>תנאי מעבר</th>" + cols.map(function(r){ return "<th>" + esc(ccode(r)) + "</th>"; }).join("") + "</tr>";
+    var SHORT_GATE = {
+      MIN_SAMPLE_N: "מדגם", LOG_SYNC_N: "סנכרון", IS_NET_0_USD: "IS",
+      OOS_NET_0_USD: "OOS", NET_0_USD: "Net 5–60ms", DAY_CI95_LO_USD_W: "DayCI95",
+      CHRON_RET_PCT: "שימור", MAX_DD_PCT: "MaxDD", NBR_PCT: "שכנים"
+    };
     var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">כל 9 התנאים יחד (AND)</span></td>' + cols.map(function(r){
       if(!r.measured) return '<td class="g-na">ממתין<span class="g-note">טרם רץ</span></td>';
-      var v = (r.gate || {}).verdict || "n/a";
       var states = ACTIVE_GATES.map(function(id){ return gatePass(r, id); });
+      var passCnt = states.filter(function(s){ return s === true; }).length;
+      if(r.family === "bench"){
+        return '<td class="g-na">בקרה<span class="g-note"><bdi dir="ltr">' + passCnt + '/9</bdi> שערים</span></td>';
+      }
       var ok = states.every(function(s){ return s === true; });
       var wait = !ok && states.indexOf(false) === -1;
-      var cls = ok ? "g-pass" : wait ? "g-na" : "g-fail";
-      var txt = ok ? "עובר" : wait ? "ממתין" : "נכשל";
-      return '<td class="' + cls + '">' + esc(v) + '<span class="g-note">' + txt + '</span></td>';
+      if(ok) return '<td class="g-pass">עובר<span class="g-note"><bdi dir="ltr">9/9</bdi> · כשיר להקפאה</span></td>';
+      if(wait) return '<td class="g-na">ממתין<span class="g-note"><bdi dir="ltr">' + passCnt + '/9</bdi> נמדדו</span></td>';
+      var firstFailIdx = states.indexOf(false);
+      var failLbl = firstFailIdx >= 0 ? (SHORT_GATE[ACTIVE_GATES[firstFailIdx]] || ACTIVE_GATES[firstFailIdx]) : "";
+      return '<td class="g-fail">לא עובר<span class="g-note"><bdi dir="ltr">' + passCnt + '/9</bdi>' + (failLbl ? ' · נפל ב־' + esc(failLbl) : '') + '</span></td>';
     }).join("") + "</tr>";
     bodyEl.innerHTML = verdictRow + gates.map(function(gt){
       return '<tr><td class="gate-name">' + gt.id + '<span class="g-sub">' + gt.sub + '</span></td>' + cols.map(function(r){
         var st = gatePass(r, gt.id);
         var txt = st === true ? "עובר" : st === false ? "לא עובר" : "ממתין";
+        if(gt.id === "DAY_CI95_LO_USD_W" && st === false && r.arm !== "lat20" && r.dayCiLo != null && r.dayCiLo > 0){
+          txt = "חיובי כאן · נכשל ב־20ms";
+        }
         var cls = st === true ? "g-pass" : st === false ? "g-fail" : "g-na";
         return '<td class="' + cls + '">' + gateVal(r, gt.id) + '<span class="g-note">' + txt + '</span></td>';
       }).join("") + "</tr>";
