@@ -1,6 +1,6 @@
 # Stage 5 results — read of `2026-12-14`
 
-- **Status:** `READ COMPLETE` — `15` of `15` blocks ran (`71`–`85`). `48` of `48` configuration rows scored (`43,344` window replays). **Freeze decision open for operator approval.**
+- **Status:** `CLOSED — FROZEN TO STAGE 6` — `15` of `15` blocks ran (`71`–`85`). `48` of `48` configuration rows scored (`43,344` window replays). **Operator approved freeze of `65-b` + `46-b` into [`../../stage-6/PLAN.md`](../../stage-6/PLAN.md) on `2026-12-15`.**
 - **Plan:** [`PLAN.md`](../PLAN.md), locked `2026-12-14`.
 - **Dashboard:** [`stage-5-dashboard.html`](../dashboard/stage-5-dashboard.html) (backed by [`record.json`](../dashboard/record.json)).
 - **Pool:** [`../../stage-3/inputs/pristine-903w.txt`](../../stage-3/inputs/pristine-903w.txt), `903` rows across `11` UTC dates (`2026-11-28`..`2026-12-08`), `SHA-256` `8E75D610CC93...`, `0` virgin windows touched.
@@ -54,10 +54,11 @@ All `13` unique Track B Kelly configurations plus `2` Benchmark controls (anchor
 4. **Non-monotonic `40 ms` peak (hypothesis, not proven):** Almost every candidate earns highest raw Net at `40 ms`, while `Cap $300` `MaxDD` drops in half away from `40 ms` (`16%–17%` → `6%–11%`). Two plausible mechanisms: (a) parameter selection at `40 ms` in Stages 1–4 induces regression to the mean at other delays, and (b) queue-timing / adverse-selection changes alter fill timing on `2026-11-30` and `2026-12-08`. Stage 6 virgin OOS is required to separate real edge from `903w` selection effect.
 5. **Clear benchmark alpha:** `65-b` beats the best flat Benchmark at every delay (`3.6×` at `5 ms`, `2.9×` at `20 ms`, `3.8×` at `40 ms`, `2.1×` at `60 ms`) with lower drawdown everywhere.
 
-## 5. Open operator decision (before Stage 6 freeze)
+## 5. Operator freeze decision (`2026-12-15` — CLOSED)
 
-No candidate is frozen without explicit operator sign-off because `0/13` passed the strict `20 ms DAY_CI95_LO > $0` gate:
+Following the microstructure and statistical-power audit (confirming monotonic 1s/5s markout decay from `5 ms → 20 ms → 60 ms`, `40 ms` Winner's Curse across `11/13` selected Kelly configs vs. `0/2` unselected Benchmarks, and `96.9%` positive `20 ms` bootstrap draws on `65-b` pulled `0.6%` across zero by a single missed `+$30.54` merge window on the 24-window partial day `2026-12-08`), the operator explicitly waived the Stage 5 `20 ms` 11-day boundary miss and locked [`../../stage-6/PLAN.md`](../../stage-6/PLAN.md):
 
-- **Primary `Cap $300` candidate:** `65-b (=66-c)` (`Cap $300 · EP 0.8 · Tox $0.02 · kf 0.25 · alpha 0.2`) — `4/4 APPROVED`, `MinNet +$191.83`, `AvgNet +$279.98`, `MaxDD 6%–16%`, `DAY_CI95_LO > 0` at `5 ms` & `40 ms`, only positive 4-delay average CI (`+$0.0104/w`), missed `20 ms` zero by `-$0.0129/w`.
-- **Conservative `Cap $100` co-finalist:** `46-b (63-b)` (`Cap $100 · EP 0.7 · Tox $0.02 · kf 0.25 · alpha 0.2`) — `4/4 APPROVED`, lowest drawdown in the tournament (`5%–6%` across all 4 delays), `9/11` green days at `20 ms` & `60 ms`, `MinNet +$95.40`, `AvgNet +$175.28`.
-- **Stage 6 readiness:** `181 / 300` virgin pristine windows ready across `6` UTC dates (`119` more needed before Stage 6 virgin OOS can run).
+- **Frozen Primary `Cap $300` candidate:** `65-b (=66-c)` (`Cap $300 · EP 0.8 · Tox $0.02 · kf 0.25 · alpha 0.2`) — `4/4 APPROVED`, `MinNet +$191.83`, `AvgNet +$279.98`, `MaxDD 6%–16%`, `DAY_CI95_LO > 0` at `5 ms` & `40 ms`, only positive 4-delay average CI (`+$0.0104/w`), `Markout 5s`: `+14.3 / +4.1 / -18.1 bps` (`5 / 20 / 60 ms`).
+- **Frozen Conservative `Cap $100` co-finalist:** `46-b (63-b)` (`Cap $100 · EP 0.7 · Tox $0.02 · kf 0.25 · alpha 0.2`) — `4/4 APPROVED`, lowest drawdown in the tournament (`5%–6%` across all 4 delays), `9/11` green days at `20 ms` & `60 ms`, `MinNet +$95.40`, `AvgNet +$175.28`, `Markout 5s`: `+23.1 / +8.7 / -11.0 bps` (`5 / 20 / 60 ms`).
+- **Benchmark control:** `44-c` (`DEFAULTS.json`).
+- **Stage 6 readiness (`2026-12-14T22:55Z`):** `181 / 300` virgin pristine windows ready across `6 / 12` UTC dates (`>= 119` windows across `>= 6` additional UTC dates needed before Stage 6 virgin OOS runs with zero gate waivers).
