@@ -1,7 +1,8 @@
 # Stage 5 — Delay Envelope (`5 / 20 / 40 / 60 ms`) & Benchmark Comparison
 
-- **Status:** `LOCKED` (`2026-12-14`) — ready to run via `pwsh -NoProfile -File scripts/run-stage5.ps1`.
+- **Status:** `READ COMPLETE` (`2026-12-14`) — `15/15` blocks (`48/48` rows) measured; freeze decision open for operator approval.
 - **Pre-registration:** [`PLAN.md`](PLAN.md).
+- **Results ledger:** [`ledger/results.md`](ledger/results.md).
 - **Dashboard:** [`dashboard/stage-5-dashboard.html`](dashboard/stage-5-dashboard.html) (rebuild with `py -3 tournament/stage-5/dashboard/build_dashboard.py`).
 - **Scope (`903w` pinned pool, `0` virgin windows touched):**
   - `13` unique Track B Kelly configurations (`12` unique from Stage 4's `14` eligible rows + operator-approved `46-b` / `63-b` carry-in) **plus `2` Benchmark controls** (`DEFAULTS.json` `44-c` + `Flat EP=0.7` `44-a`), organized into `5` blocks (`16` rows per delay, including `65-b == 66-c` determinism check).

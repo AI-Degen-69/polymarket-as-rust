@@ -522,15 +522,18 @@ document.getElementById("verdictStrip").innerHTML = [
 
 /* ---- 04 analysis ---- */
 document.getElementById("armCards").innerHTML = ["lat5","lat20","lat60"].map(a=>{
+  const armRows = ROWS.filter(r=>r.arm===a);
+  const kellyRows = armRows.filter(r=>r.family!=="bench" && !(r.grid==="02c" && r.idx===3));
   const st = (M.armStat||{})[a] || {measured:0, approved:0, eligible:0, onTrack:0};
-  const blocks = [...new Set(ROWS.filter(r=>r.arm===a).map(r=>r.block))];
+  const blocks = [...new Set(armRows.map(r=>r.block))];
   const done = blocks.filter(b => (M.blocksInfo||[]).find(x=>x.block===b&&x.run)).length;
-  const bigNum = M.blocksRun === M.blocks ? st.eligible : st.approved;
-  const bigLbl = M.blocksRun === M.blocks ? "כשירות" : "APPROVED";
+  const ciPos = kellyRows.filter(r=>r.measured && r.dayCiLo!=null && r.dayCiLo>0).length;
+  const bigNum = st.approved;
+  const bigLbl = `APPROVED מתוך ${st.measured || armRows.length}`;
   return `<div class="card ${a==="lat20"?"trackB":a==="lat5"?"trackR":"trackA"}">
     <h3><bdi dir="ltr">${ARM[a]}</bdi></h3>
-    <div class="big">${bigNum} <span style="font-size:14px;color:var(--dim);font-weight:400">${bigLbl}</span></div>
-    <div class="small">${st.measured} נמדדו · ${done} מתוך ${blocks.length} בלוקים</div>
+    <div class="big">${bigNum} <span style="font-size:13px;color:var(--dim);font-weight:400">${bigLbl}</span></div>
+    <div class="small">${done} מתוך ${blocks.length} בלוקים · <bdi dir="ltr">DayCI95_Lo &gt; $0</bdi>: <b>${ciPos}/13</b> Kelly</div>
     <div class="small" style="margin-top:8px">${{
       lat5:"שרת AWS לונדון (eu-west-2 / euw2-az1) לאחר אישור KYC/KYB. מראה את הגבול המהיר ביותר וכמה דולרים שווה הגישה ללונדון.",
       lat20:"שרת AWS אירלנד (eu-west-1) לפי מדידת ה־smoke test (11.7ms WS · 22.2ms REST). נקודת הבדיקה הראשית שפתוחה לנו כבר היום.",
@@ -603,23 +606,20 @@ document.getElementById("latTag").textContent = M.scored === 0 ? "ממתין ל�
   svg += `<line x1="${pL}" x2="${W-pR}" y1="${pT+ph}" y2="${pT+ph}" stroke="#253348"/>`;
   svg += `<text x="${(pL+W-pR)/2}" y="${H-3}" text-anchor="middle" font-size="9" fill="#64748b">דיליי (ms) · לונדון ← אירלנד ← ברירת מחדל ← לחץ</text>`;
 
-  const lblPos = series.map((s, idx) => {
-    const lastP = s.pts[s.pts.length - 1];
-    return { idx, x: X(lastP.xi) + 7, y: Y(lastP.v) + 3, txt: s.r.sourceId.split(" ")[0], col: s.color };
-  }).sort((a, b) => a.y - b.y);
-  for(let i = 1; i < lblPos.length; i++){
-    if(lblPos[i].y - lblPos[i - 1].y < 10.5) lblPos[i].y = lblPos[i - 1].y + 10.5;
-  }
-  const lblByIdx = {}; lblPos.forEach(l => { lblByIdx[l.idx] = l; });
+  const topTwo = series.slice().sort((a, b) => b.pts[b.pts.length - 1].v - a.pts[a.pts.length - 1].v).slice(0, 2);
+  const topSet = new Set(topTwo.map(s => s.r.sourceId));
   series.forEach((s, idx) => {
     const d = s.pts.map((p, k) => `${k===0?"M":"L"}${X(p.xi).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
-    const lp = lblByIdx[idx];
+    const isTop = topSet.has(s.r.sourceId);
     svg += `<g class="lc-s" data-i="${idx}">`;
-    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.dash?1.6:1.85}" opacity="0.86"${s.dash?' stroke-dasharray="5 3"':""}/>`;
+    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${isTop ? 2.2 : (s.dash ? 1.55 : 1.5)}" opacity="${isTop ? 1 : 0.72}"${s.dash?' stroke-dasharray="5 3"':""}/>`;
     s.pts.forEach(p => {
-      svg += `<circle cx="${X(p.xi).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3.4" fill="${s.color}" stroke="#0b0f17" stroke-width="1.1"/>`;
+      svg += `<circle cx="${X(p.xi).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="${isTop ? 3.8 : 3.0}" fill="${s.color}" stroke="#0b0f17" stroke-width="1.1"/>`;
     });
-    svg += `<text x="${lp.x.toFixed(1)}" y="${lp.y.toFixed(1)}" font-size="8.5" fill="${s.color}" font-family="var(--mono)" opacity="0.95">${esc(lp.txt)}</text>`;
+    if(isTop){
+      const lp = s.pts[s.pts.length - 1];
+      svg += `<text x="${(X(lp.xi) - 7).toFixed(1)}" y="${(Y(lp.v) - 7).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="700" fill="${s.color}" font-family="var(--mono)">${esc(s.r.sourceId.split(" ")[0])}</text>`;
+    }
     svg += `</g>`;
   });
   // Left Start pill + Right End pill for leading curve
