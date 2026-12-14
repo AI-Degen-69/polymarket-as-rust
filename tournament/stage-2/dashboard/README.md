@@ -21,7 +21,7 @@ All `49` rows share one `Win` rule: windows won over windows with results, zero-
 
 ## Page layout
 
-The page uses the shared stage design and the shared seven-section order: gates, candidates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left. The style comes from [`../../dashboard.css`](../../dashboard.css), inlined at build time; the template holds only the `<style>__SHARED_CSS__</style>` placeholder.
+The page uses the shared stage design and the shared seven-section order: gates, candidates, method, results, analysis, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left. The style comes from [`../../dashboard.css`](../../dashboard.css), inlined at build time; the template holds only the `<style>__SHARED_CSS__</style>` placeholder.
 
 ## Rebuild
 
@@ -31,7 +31,7 @@ Run from the repository root:
 py -3 tournament/stage-2/dashboard/build_dashboard.py
 ```
 
-It writes `data.json` and renders `stage-2-dashboard.html` from `template.html`. It takes a few seconds. It needs the local sweep logs, which are git-ignored, so the committed `stage-2-dashboard.html` is the durable record.
+It writes `data.json` and renders `stage-2-dashboard.html` from `template.html`. It takes a few seconds. It needs the local sweep logs, which are git-ignored, so the committed `stage-2-dashboard.html` is the durable record. The build also reads per-window `window_end` tails through `scripts/equity_series.py` for the section `05` account-value chart (every series verified against its row Net). `--logs-dir` points the summary and log roots at another checkout.
 
 ## Files
 
@@ -44,7 +44,7 @@ It writes `data.json` and renders `stage-2-dashboard.html` from `template.html`.
 
 ## Advancement groups
 
-Section `03` lists the `10` rows that moved to Stage 3, one row per configuration, with the reason in the last column. Columns follow the shared order: identity, performance, stage gates, then the verdict and the reason. The frozen `DEFAULTS` row is the `S2-01a` control row.
+Section `04` lists the `10` rows that moved to Stage 3, one row per configuration, with the reason in the last column. Columns follow the shared order: identity, performance, stage gates, then the verdict and the reason. The frozen `DEFAULTS` row is the `S2-01a` control row.
 
 The page labels `10` rows for Stage 3. A green `G1` badge marks the `5` configurations that cleared the amended Tier A gates. A blue `G2` badge marks the `5` owner-directed metric leaders (Net 0%, Net 3%, ROI, Retention, Retain R, Tail gate). Use the **All groups** filter to show one set. The roster and values live in [../plan.md](../plan.md) §3.4. The badges come from the `GROUP1` and `GROUP2` tables in `build_dashboard.py`.
 

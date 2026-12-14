@@ -109,6 +109,7 @@ def scan_sweep(sweep_dir):
             cumulative.append(running / 1e6)
         entry["net_usd"] = running / 1e6
         entry["maxdd_usd"], entry["maxdd_pct_peak"] = drawdown_pair(cumulative, entry["bankroll"])
+        entry["eq"] = [round(v, 2) for v in cumulative]
         del entry["nets"]
     return per_config
 
@@ -294,6 +295,7 @@ def main():
                               if bankroll and dd_pct > 0 else None),
                 "bankroll": round(bankroll, 2) if bankroll else None,
                 "windows": entry["windows"],
+                "eq": entry.get("eq"),
             })
 
         romads = [c["romad"] for c in cfgs if c["romad"] is not None]

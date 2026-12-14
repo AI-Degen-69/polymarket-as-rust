@@ -60,7 +60,26 @@
   <div class="matrix-wrap">
     <table id="candMatrix"><thead></thead><tbody></tbody></table>
   </div>
-<h2>תוצאות <span class="tag">03</span></h2>
+
+  <h2>שיטה וכלל בחירה <span class="tag">03</span></h2>
+  <p class="note">שלב 2 הוא מסננת, לא דירוג. הוא מקדם כל שורה שעוברת את השערים, ואז מוסיף מוביל אחד לכל מדד כקבוצה נפרדת.</p>
+  <div class="crit-list">
+    <div class="crit-row"><span class="crit-var">שימור כרונולוגי (G3)</span><span class="crit-val">\(\text{retention} = \dfrac{\text{Net}_{\text{late}}/166}{\text{Net}_{\text{early}}/387}\)</span><span class="crit-note">387 החלונות הראשונים בסדר זמן, ואז 166 האחרונים. ערך שלילי פירושו שהחלק המאוחר הפסיד.</span></div>
+    <div class="crit-row"><span class="crit-var">קידום Tier A</span><span class="crit-val">\(G_1 \;\text{AND}\; G_2 \;\text{AND}\; G_3 \;\text{AND}\; G_4 \;\text{AND}\; G_6\ \text{@}\ 0\%\ \;\text{AND}\;\ 3\%\)</span><span class="crit-note">G5 מדווח בלבד. הקידום קורא את עמודת 0%.</span></div>
+    <div class="crit-row"><span class="crit-var">קבוצה 2</span><span class="crit-val">\(\text{lead}(\text{Net}_{0\%},\text{Net}_{3\%},\text{ROI},\text{retention},R,\text{Tail})\)</span><span class="crit-note">מוביל אחד לכל מדד. סט נפרד, לא מחליף אישור Tier A.</span></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>סדר העבודה</h3>
+    <ol class="steps">
+      <li>להריץ את כל <bdi dir="ltr">49</bdi> ההגדרות שקודמו על <bdi dir="ltr">553</bdi> החלונות שלא נגעו, עם פרמטרים קפואים.</li>
+      <li>למדוד כל שורה בששת השערים ב־<bdi dir="ltr">0%</bdi> ושוב ב־<bdi dir="ltr">3%</bdi> החזר.</li>
+      <li><b>קידום Tier A:</b> השורה מחזיקה <bdi dir="ltr">G1–G4</bdi>, <bdi dir="ltr">G5</bdi> מדווח, ו־<bdi dir="ltr">G6</bdi> עובר, בשתי רמות ההחזר. קבוצה 1.</li>
+      <li><b>קבוצה 2:</b> מוביל אחד לכל מדד. גם היא עולה, והיא לא מחליפה שורה מקבוצה 1.</li>
+      <li>אף סף לא זז אחרי הקריאה. שורה שנכשלת בשער נרשמת ככישלון ולא מורצת שוב.</li>
+    </ol>
+  </div>
+
+<h2>תוצאות <span class="tag">04</span></h2>
   <p class="note">ארבעה סיכומים, אחריהם שתי טבלאות עם אותן שורות. ראשונה תוצאות רגילות של כל הגדרה בפני עצמה, בלי שערים. שנייה שערים מול הגדרות. סדר העמודות בכל הטבלאות: זהות, ביצועים, מדידות של השלב, והחלטה. כותרת הטבלה ושתי העמודות הראשונות נשארות במקומן בגלילה. לחיצה על שורה בטבלה הראשונה פותחת את כל הפרטים שלה.</p>
 
   <div class="verdict-strip" id="verdictStrip"></div>
@@ -81,6 +100,7 @@
         <thead><tr>
           <th data-k="block" aria-sort="none"><button class="sortbtn" type="button">בלוק</button></th>
           <th data-k="id" aria-sort="none"><button class="sortbtn" type="button">הגדרה</button></th>
+          <th>פרמטרים שהשתנו</th>
           <th class="num" data-k="net0" aria-sort="none"><button class="sortbtn" type="button">Net 0%</button></th>
           <th class="num" data-k="net3" aria-sort="none"><button class="sortbtn" type="button">Net 3%</button></th>
           <th class="num" data-k="roi" aria-sort="none"><button class="sortbtn" type="button">ROI</button></th>
@@ -93,7 +113,6 @@
           <th class="num" data-k="deployed" aria-sort="none"><button class="sortbtn" type="button">Deployed</button></th>
           <th class="num" data-k="returned" aria-sort="none"><button class="sortbtn" type="button">Returned</button></th>
           <th class="num" data-k="equity" aria-sort="none"><button class="sortbtn" type="button">Equity</button></th>
-          <th>פרמטרים שהשתנו</th>
           <th data-k="verdict" aria-sort="none"><button class="sortbtn" type="button">פסק דין</button></th>
           <th class="why">סיבת הקידום</th>
         </tr></thead>
@@ -104,8 +123,8 @@
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h3>שערים לפי הגדרה</h3>
-    <p class="chart-cap">שורות הן שערי <bdi dir="ltr">G1–G6</bdi>, עמודות הן ההגדרות. ירוק = עומד בסף, אדום = מתחת לסף. שורת הפסק הקפואה בראש נוסחה לפי תנאי השלב: <bdi dir="ltr">G1</bdi> ו־<bdi dir="ltr">G2</bdi>, <bdi dir="ltr">G3 ≥ 50%</bdi>, <bdi dir="ltr">G4 ≤ 25%</bdi> כשהוא נקרא, ו־<bdi dir="ltr">G6 ≥ 60%</bdi>. <bdi dir="ltr">G5</bdi> הוא דיווח בלבד — כשל בו אינו משנה את הפסק. הערכים של <bdi dir="ltr">0%</bdi> החזר. <bdi dir="ltr">GATED</bdi> פירושו שהשער לא נקרא כי <bdi dir="ltr">G1</bdi> לא עבר.</p>
+    <div class="gates-hdr"><h3>שערים לפי הגדרה</h3><span class="small" id="gatesCount"></span></div>
+    <p class="chart-cap">שורות הן שערי <bdi dir="ltr">G1–G6</bdi>, עמודות הן ההגדרות (מושפע מהסינון והמיון של הטבלה למעלה). ירוק = עומד בסף, אדום = מתחת לסף. שורת הפסק הקפואה בראש נוסחה לפי תנאי השלב: <bdi dir="ltr">G1</bdi> ו־<bdi dir="ltr">G2</bdi>, <bdi dir="ltr">G3 ≥ 50%</bdi>, <bdi dir="ltr">G4 ≤ 25%</bdi> כשהוא נקרא, ו־<bdi dir="ltr">G6 ≥ 60%</bdi>. <bdi dir="ltr">G5</bdi> הוא דיווח בלבד — כשל בו אינו משנה את הפסק. הערכים של <bdi dir="ltr">0%</bdi> החזר. <bdi dir="ltr">GATED</bdi> פירושו שהשער לא נקרא כי <bdi dir="ltr">G1</bdi> לא עבר.</p>
     <div class="gates-wrap" style="margin-top:10px">
       <table id="gatesTbl">
         <thead id="gatesHead"></thead>
@@ -114,8 +133,26 @@
     </div>
   </div>
 
-<h2>ניתוח השלב מכיוונים שונים <span class="tag">04</span></h2>
-  <p class="note">ארבעה מבטים משלימים על אותן <bdi dir="ltr">49</bdi> שורות: משפך הסינון, רווח <bdi dir="ltr">0%</bdi> מול <bdi dir="ltr">3%</bdi>, הפשרה בין רווח לירידה מקסימלית, ויציבות בין מדגם למחוץ למדגם. העבירו עכבר מעל העמודות והנקודות לפרטים.</p>
+<h2>ניתוח השלב מכיוונים שונים <span class="tag">05</span></h2>
+  <p class="note">גרף ערך החשבון ראשון, אחריו ארבעה מבטים משלימים על אותן <bdi dir="ltr">49</bdi> שורות: משפך הסינון, רווח <bdi dir="ltr">0%</bdi> מול <bdi dir="ltr">3%</bdi>, הפשרה בין רווח לירידה מקסימלית, ויציבות בין מדגם למחוץ למדגם. העבירו עכבר מעל העמודות והנקודות לפרטים.</p>
+
+  <div class="card" style="margin-top:14px">
+    <div class="gates-hdr"><h3>ערך החשבון לאורך החלונות</h3><span class="small" id="eqCount2"></span></div>
+    <p class="chart-cap">ציר X הוא מספר החלון: <bdi dir="ltr">0</bdi> = פתיחת חלון 1, ו־<bdi dir="ltr">n</bdi> = סגירת החלון האחרון. ציר Y הוא ערך החשבון בדולרים. הערך בפתיחת חלון הוא ערך הסגירה של החלון הקודם. פתיחה ראשונה היא bankroll של Kelly, ואפס בהגדרות גודל קבוע. ריחוף מעל הגרף מציג, לכל קו סמוך, ערך פתיחה, ערך סגירה ו־Net של החלון. לחיצה על תג באגדה מסתירה קו ומציגה אותו בחזרה.</p>
+    <div class="toolbar" style="margin-top:8px">
+      <select id="eqVerdict2" aria-label="סינון לפי פסק דין"></select>
+      <select id="eqGroup2" aria-label="קיבוץ צבעים">
+        <option value="config">צבע לפי הגדרה</option>
+        <option value="verdict">צבע לפי פסק דין</option>
+        <option value="grp">צבע לפי קבוצת קידום</option>
+        <option value="block">צבע לפי בלוק</option>
+      </select>
+      <span class="muted" id="eqShown2"></span>
+    </div>
+    <div class="chartbox" id="eqChart2"></div>
+    <div class="legend-row" id="eqLegend2" style="margin-top:8px;max-height:130px;overflow:auto"></div>
+  </div>
+
   <div class="charts-grid">
     <div class="chart-card">
       <h3><span>1. משפך הסינון</span><span class="pill n" id="funnelTag2"></span></h3>
@@ -137,30 +174,14 @@
       <h3><span>3. תשואה מול ירידה מקסימלית</span><span class="pill warn">סף 25%</span></h3>
       <p class="chart-cap">ציר X הוא <bdi dir="ltr">MaxDD%</bdi>. הקו המקווקו הוא תקרת השער <bdi dir="ltr">25%</bdi>.</p>
       <div class="chartbox" id="chartScatter2"></div>
+      <div class="legend-row" id="legendScatter2"></div>
     </div>
     <div class="chart-card">
       <h3><span>4. יציבות: במדגם מול מחוץ למדגם</span><span class="pill n">G1 &amp; G2</span></h3>
       <p class="chart-cap">הקו המקווקו הוא יחס <bdi dir="ltr">30/70</bdi> מדויק. נקודה מעליו שומרת קצב מחוץ למדגם גבוה מהחלק שלו בחלונות.</p>
       <div class="chartbox" id="chartStability2"></div>
+      <div class="legend-row" id="legendStability2"></div>
     </div>
-  </div>
-
-  <h2>שיטה וכלל בחירה <span class="tag">05</span></h2>
-  <p class="note">שלב 2 הוא מסננת, לא דירוג. הוא מקדם כל שורה שעוברת את השערים, ואז מוסיף מוביל אחד לכל מדד כקבוצה נפרדת.</p>
-  <div class="crit-list">
-    <div class="crit-row"><span class="crit-var">שימור כרונולוגי (G3)</span><span class="crit-val">\(\text{retention} = \dfrac{\text{Net}_{\text{late}}/166}{\text{Net}_{\text{early}}/387}\)</span><span class="crit-note">387 החלונות הראשונים בסדר זמן, ואז 166 האחרונים. ערך שלילי פירושו שהחלק המאוחר הפסיד.</span></div>
-    <div class="crit-row"><span class="crit-var">קידום Tier A</span><span class="crit-val">\(G_1 \;\text{AND}\; G_2 \;\text{AND}\; G_3 \;\text{AND}\; G_4 \;\text{AND}\; G_6\ \text{@}\ 0\%\ \;\text{AND}\;\ 3\%\)</span><span class="crit-note">G5 מדווח בלבד. הקידום קורא את עמודת 0%.</span></div>
-    <div class="crit-row"><span class="crit-var">קבוצה 2</span><span class="crit-val">\(\text{lead}(\text{Net}_{0\%},\text{Net}_{3\%},\text{ROI},\text{retention},R,\text{Tail})\)</span><span class="crit-note">מוביל אחד לכל מדד. סט נפרד, לא מחליף אישור Tier A.</span></div>
-  </div>
-  <div class="card" style="margin-top:14px">
-    <h3>סדר העבודה</h3>
-    <ol class="steps">
-      <li>להריץ את כל <bdi dir="ltr">49</bdi> ההגדרות שקודמו על <bdi dir="ltr">553</bdi> החלונות שלא נגעו, עם פרמטרים קפואים.</li>
-      <li>למדוד כל שורה בששת השערים ב־<bdi dir="ltr">0%</bdi> ושוב ב־<bdi dir="ltr">3%</bdi> החזר.</li>
-      <li><b>קידום Tier A:</b> השורה מחזיקה <bdi dir="ltr">G1–G4</bdi>, <bdi dir="ltr">G5</bdi> מדווח, ו־<bdi dir="ltr">G6</bdi> עובר, בשתי רמות ההחזר. קבוצה 1.</li>
-      <li><b>קבוצה 2:</b> מוביל אחד לכל מדד. גם היא עולה, והיא לא מחליפה שורה מקבוצה 1.</li>
-      <li>אף סף לא זז אחרי הקריאה. שורה שנכשלת בשער נרשמת ככישלון ולא מורצת שוב.</li>
-    </ol>
   </div>
 
   <hr class="sectionsep">
@@ -233,9 +254,9 @@ const recRows = [
   ["הגדרות שנמדדו", M.configs],
   ["בלוקי Kelly", M.kellyBlocks],
   ["בלוקים לא Kelly", M.nonKellyBlocks],
-  ["אושרו ב־0% החזר", `<bdi dir="ltr">${M.approved0}</bdi> מתוך <bdi dir="ltr">${M.configs}</bdi>`],
-  ["אושרו ב־3% החזר", `<bdi dir="ltr">${M.approved3}</bdi> מתוך <bdi dir="ltr">${M.configs}</bdi>`],
-  ["רווח חיובי מחוץ למדגם", `<bdi dir="ltr">${M.oosPositive}</bdi> מתוך <bdi dir="ltr">${M.configs}</bdi>`],
+  ["אושרו ב־0% החזר", `${M.approved0} מתוך ${M.configs}`],
+  ["אושרו ב־3% החזר", `${M.approved3} מתוך ${M.configs}`],
+  ["רווח חיובי מחוץ למדגם", `${M.oosPositive} מתוך ${M.configs}`],
   ["תיקיית הריצה", "logs/sweeps/stage2-gatefix/"],
   ["חתימת המקור", M.sha],
   ["נבנה", fmtTime(M.built)],
@@ -353,7 +374,7 @@ const bf = document.getElementById("blockFilter"), vf = document.getElementById(
 blocks.forEach(b => bf.insertAdjacentHTML("beforeend", `<option value="${esc(b)}">${esc(bcodeOf(b))}</option>`));
 vk.forEach(v => vf.insertAdjacentHTML("beforeend", `<option value="${esc(v)}">${esc(v)}</option>`));
 
-let sortK="net0", sortDir=-1;
+let sortK="net0", sortDir=-1, lastFilteredRows=ROWS;
 const tbl = document.querySelector("#cfg tbody");
 const pw = v => v==null ? "—" : "$"+Number(v).toFixed(2);
 function chronDetail(g){
@@ -391,6 +412,7 @@ function rowHTML(r){
   return `<tr tabindex="0" data-row="${ROWS.indexOf(r)}">
     <td><span class="src">${esc(bcode(r))}</span></td>
     <td class="num" style="text-align:start"><bdi dir="ltr">${esc(ccode(r))}</bdi></td>
+    <td>${chips}</td>
     <td class="num ${cls(r.net0)}">${money(r.net0)}</td>
     <td class="num ${cls(r.net3)}">${money(r.net3)}</td>
     <td class="num">${r.roi==null?"—":r.roi.toFixed(2)+"%"}</td>
@@ -403,7 +425,6 @@ function rowHTML(r){
     <td class="num">${r.deployed==null?"—":money(r.deployed)}</td>
     <td class="num">${r.returned==null?"—":money(r.returned)}</td>
     <td class="num">${r.equity==null?"—":money(r.equity)}</td>
-    <td>${chips}</td>
     <td><span class="pill ${pass?'pass':v==='n/a'?'n':'fail'}">${esc(v)}</span></td>
     <td class="why">${why}</td></tr>`;
 }
@@ -426,6 +447,8 @@ function render(){
   document.querySelectorAll("#cfg thead tr:last-child th").forEach(th =>
     th.setAttribute("aria-sort", th.dataset.k===sortK ? (sortDir===1?"ascending":"descending") : "none"));
   document.getElementById("count").textContent = rows.length + " מתוך " + ROWS.length + " הגדרות";
+  lastFilteredRows = rows;
+  if(window.__renderGates) window.__renderGates(rows);
 }
 bf.onchange = vf.onchange = gf.onchange = render;
 document.getElementById("search").oninput = render;
@@ -536,12 +559,35 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
     });
   })();
 
+  function starPts(cx, cy, ro, ri){
+    var pts = [];
+    for(var k = 0; k < 10; k++){
+      var a = -Math.PI / 2 + k * Math.PI / 5, rad = (k % 2 === 0) ? ro : ri;
+      pts.push((cx + rad * Math.cos(a)).toFixed(1) + "," + (cy + rad * Math.sin(a)).toFixed(1));
+    }
+    return pts.join(" ");
+  }
+  function fmtDollar(v){ return (v < 0 ? "−$" : "$") + Math.abs(Math.round(v)); }
+  function fmtSignedDollar(v){ return (v < 0 ? "−$" : "+$") + Math.abs(Math.round(v)); }
+  var appRows = ROWS.filter(function(r){ return vdOf(r) === "APPROVED" && r.net0 != null; });
+  var bestRow = (appRows.length ? appRows : ROWS.filter(function(r){ return r.net0 != null; }))
+    .slice().sort(function(a,b){ return b.net0 - a.net0; })[0] || null;
+  function legendHTML(id, best){
+    var el = document.getElementById(id);
+    if(!el) return;
+    el.innerHTML =
+      '<span><i class="dot g-mark"></i>אושרה</span>' +
+      '<span><i class="dot a-mark"></i>נפסלה בשער אחר / ממתין</span>' +
+      '<span><i class="dot r-mark"></i>נפסלה ב־G1 / G2</span>' +
+      (best ? '<span class="star-legend"><svg width="14" height="14" viewBox="-10 -10 20 20" aria-hidden="true"><polygon points="' + starPts(0,0,8.5,3.8) + '" fill="#ffe066" stroke="var(--bg)" stroke-width="1.4"/></svg>התצפית הטובה ביותר (' + esc(ccode(best)) + ')</span>' : '');
+  }
+
   // 2. net0 vs net3 bars: zero baseline keeps losses on the negative side
   (function(){
     var box = document.getElementById("chartBars2");
     if(!box) return;
     var top = ROWS.filter(function(r){ return r.net0 != null; }).sort(function(a,b){ return b.net0 - a.net0; }).slice(0, 14);
-    var W = 540, rowH = 23, padL = 104, padR = 40, padT = 10, H = padT + top.length * rowH + 20;
+    var W = 540, rowH = 23, padL = 96, padR = 62, padT = 10, padB = 34, H = padT + top.length * rowH + padB;
     var vals = [0];
     top.forEach(function(r){ vals.push(r.net0, r.net3 || 0); });
     var maxV = Math.max.apply(null, vals), minV = Math.min.apply(null, vals);
@@ -549,7 +595,13 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
     var X = function(v){ return padL + (v - minV) / span * (W - padL - padR); };
     var x0 = X(0);
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
-    svg += '<line x1="' + x0.toFixed(1) + '" x2="' + x0.toFixed(1) + '" y1="' + padT + '" y2="' + (padT + top.length * rowH) + '" stroke="var(--line2)"/>';
+    [0, 0.25, 0.5, 0.75, 1].forEach(function(t){
+      var tv = minV + span * t, tx = X(tv);
+      svg += '<line x1="' + tx.toFixed(1) + '" x2="' + tx.toFixed(1) + '" y1="' + padT + '" y2="' + (padT + top.length * rowH) + '" stroke="var(--line2)"/>';
+      svg += '<text x="' + tx.toFixed(1) + '" y="' + (padT + top.length * rowH + 14) + '" text-anchor="middle" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">' + fmtDollar(tv) + '</text>';
+    });
+    svg += '<line x1="' + x0.toFixed(1) + '" x2="' + x0.toFixed(1) + '" y1="' + padT + '" y2="' + (padT + top.length * rowH) + '" stroke="var(--ink)" opacity="0.35"/>';
+    svg += '<text x="' + ((padL + W - padR) / 2) + '" y="' + (H - 4) + '" text-anchor="middle" font-size="10" fill="var(--dim)">Net ($)</text>';
     var bar = function(v, color, op, y, h){
       var x1 = Math.min(x0, X(v)), w = Math.abs(X(v) - x0);
       return '<rect x="' + x1.toFixed(1) + '" y="' + y + '" width="' + Math.max(1, w).toFixed(1) + '" height="' + h + '" rx="2.5" fill="' + color + '" opacity="' + op + '"/>';
@@ -560,13 +612,13 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
       svg += '<text x="' + (padL - 8) + '" y="' + (y + 13) + '" text-anchor="end" font-size="10" fill="var(--ink)" font-family="var(--mono)">' + esc(ccode(r)) + '</text>';
       svg += bar(r.net3 || 0, "var(--blue)", "0.3", y + 3, 12);
       svg += bar(r.net0, vcol(r), "0.92", y + 3, 12);
-      svg += '<text x="' + (W - 4) + '" y="' + (y + 13) + '" text-anchor="end" font-size="9" fill="var(--dim)" font-family="var(--mono)">' + r.net0.toFixed(0) + '</text></g>';
+      svg += '<text x="' + (W - 4) + '" y="' + (y + 13) + '" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">' + fmtSignedDollar(r.net0) + '</text></g>';
     });
     svg += '</svg>';
     box.innerHTML = svg;
     box.querySelectorAll(".brow2").forEach(function(g){
       var r = top[+g.getAttribute("data-i")];
-      bindTip(g, "<b>" + esc(bcode(r)) + " · " + esc(ccode(r)) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>Net 3%: " + (r.net3||0).toFixed(2) + "<br>" + esc(stTxt(r)));
+      bindTip(g, "<b>" + esc(bcode(r)) + " · " + esc(ccode(r)) + "</b><br>Net 0%: " + money(r.net0) + "<br>Net 3%: " + money(r.net3||0) + "<br>" + esc(stTxt(r)));
     });
   })();
 
@@ -574,7 +626,7 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
   (function(){
     var box = document.getElementById("chartScatter2");
     if(!box) return;
-    var W = 520, H = 290, padL = 52, padR = 18, padT = 20, padB = 40;
+    var W = 520, H = 290, padL = 56, padR = 18, padT = 20, padB = 40;
     var dds = ROWS.map(function(r){ return (r.gate || {}).maxdd; }).filter(function(v){ return v != null; });
     var maxX = Math.max(70, Math.max.apply(null, dds.concat([25])));
     maxX = Math.ceil(maxX / 25) * 25;
@@ -589,9 +641,10 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
       svg += '<line x1="' + X(t) + '" x2="' + X(t) + '" y1="' + padT + '" y2="' + (H-padB) + '" stroke="var(--line2)"/>';
       svg += '<text x="' + X(t) + '" y="' + (H-padB+14) + '" text-anchor="middle" font-size="10" fill="var(--dim)" font-family="var(--mono)">' + t + '%</text>';
     }
-    [minY, 0, maxY].forEach(function(v, i, arr){
-      if(i > 0 && Math.abs(v - arr[i-1]) < 0.01) return;
-      svg += '<text x="' + (padL-6) + '" y="' + (Y(v)+3.5) + '" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">' + v.toFixed(0) + '</text>';
+    [0, 0.25, 0.5, 0.75, 1].forEach(function(t){
+      var yv = minY + spanY * t;
+      svg += '<line x1="' + padL + '" x2="' + (W-padR) + '" y1="' + Y(yv).toFixed(1) + '" y2="' + Y(yv).toFixed(1) + '" stroke="var(--line2)"/>';
+      svg += '<text x="' + (padL-6) + '" y="' + (Y(yv)+3.5).toFixed(1) + '" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">' + fmtDollar(yv) + '</text>';
     });
     var x25 = X(25);
     svg += '<rect x="' + padL + '" y="' + padT + '" width="' + (x25-padL) + '" height="' + (H-padT-padB) + '" fill="var(--green)" opacity="0.05"/>';
@@ -602,14 +655,20 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
     svg += '<text transform="translate(12 ' + ((padT + H - padB)/2) + ') rotate(-90)" text-anchor="middle" font-size="10" fill="var(--dim)">Net 0% ($)</text>';
     ROWS.forEach(function(r, i){
       var g = r.gate || {};
-      if(g.maxdd == null || r.net0 == null) return;
+      if(g.maxdd == null || r.net0 == null || r === bestRow) return;
       svg += '<circle class="sp2" data-i="' + i + '" cx="' + X(g.maxdd).toFixed(1) + '" cy="' + Y(r.net0).toFixed(1) + '" r="5" fill="' + vcol(r) + '" stroke="var(--panel)" stroke-width="1.3" opacity="0.92"/>';
     });
+    if(bestRow && (bestRow.gate||{}).maxdd != null && bestRow.net0 != null){
+      var bi = ROWS.indexOf(bestRow);
+      svg += '<polygon class="sp2 star-best" data-i="' + bi + '" points="' + starPts(X(bestRow.gate.maxdd), Y(bestRow.net0), 9, 4) + '" fill="#ffe066" stroke="var(--bg)" stroke-width="1.5"/>';
+    }
     svg += '</svg>';
     box.innerHTML = svg;
+    legendHTML("legendScatter2", bestRow);
     box.querySelectorAll(".sp2").forEach(function(c){
       var r = ROWS[+c.getAttribute("data-i")], g = r.gate || {};
-      bindTip(c, "<b>" + esc(bcode(r)) + " · " + esc(ccode(r)) + "</b><br>Net 0%: " + r.net0.toFixed(2) + "<br>MaxDD: " + g.maxdd + "%<br>שימור: " + (g.retention==null?"—":g.retention + "%") + "<br>" + esc(stTxt(r)));
+      var bTag = r === bestRow ? '<span style="color:#b8860b;font-weight:700">★ התצפית הטובה ביותר</span><br>' : '';
+      bindTip(c, bTag + "<b>" + esc(bcode(r)) + " · " + esc(ccode(r)) + "</b><br>Net 0%: " + money(r.net0) + "<br>MaxDD: " + g.maxdd + "%<br>שימור: " + (g.retention==null?"—":g.retention + "%") + "<br>" + esc(stTxt(r)));
     });
   })();
 
@@ -617,7 +676,7 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
   (function(){
     var box = document.getElementById("chartStability2");
     if(!box) return;
-    var W = 520, H = 290, padL = 52, padR = 18, padT = 20, padB = 40;
+    var W = 520, H = 290, padL = 56, padR = 18, padT = 20, padB = 40;
     var pts = ROWS.filter(function(r){ return (r.gate||{}).is != null && (r.gate||{}).oos != null; });
     var xs = pts.map(function(r){ return r.gate.is; }), ys = pts.map(function(r){ return r.gate.oos; });
     var minX = Math.min.apply(null, xs.concat([0])), maxX = Math.max.apply(null, xs.concat([0])) || 1;
@@ -628,23 +687,30 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
     [0, .25, .5, .75, 1].forEach(function(t){
       svg += '<line x1="' + X(minX + spanX*t) + '" x2="' + X(minX + spanX*t) + '" y1="' + padT + '" y2="' + (H-padB) + '" stroke="var(--line2)"/>';
-      svg += '<text x="' + X(minX + spanX*t) + '" y="' + (H-padB+14) + '" text-anchor="middle" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">$' + Math.round(minX + spanX*t) + '</text>';
+      svg += '<text x="' + X(minX + spanX*t) + '" y="' + (H-padB+14) + '" text-anchor="middle" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">' + fmtDollar(minX + spanX*t) + '</text>';
       svg += '<line x1="' + padL + '" x2="' + (W-padR) + '" y1="' + Y(minY + spanY*t) + '" y2="' + Y(minY + spanY*t) + '" stroke="var(--line2)"/>';
-      svg += '<text x="' + (padL-6) + '" y="' + (Y(minY + spanY*t)+3.5) + '" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">$' + Math.round(minY + spanY*t) + '</text>';
+      svg += '<text x="' + (padL-6) + '" y="' + (Y(minY + spanY*t)+3.5) + '" text-anchor="end" font-size="9.5" fill="var(--dim)" font-family="var(--mono)">' + fmtDollar(minY + spanY*t) + '</text>';
     });
     svg += '<line x1="' + X(0) + '" y1="' + Y(0) + '" x2="' + X(maxX) + '" y2="' + Y(maxX * 166/387) + '" stroke="var(--teal)" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.75"/>';
     svg += '<text x="' + X(maxX*0.62) + '" y="' + Y(maxX*0.62*166/387) + '" font-size="9" fill="var(--teal)" font-family="var(--mono)">30/70</text>';
     svg += '<text x="' + ((padL + W - padR)/2) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="var(--dim)">Net IS · 387 חלונות ($)</text>';
     svg += '<text transform="translate(12 ' + ((padT + H - padB)/2) + ') rotate(-90)" text-anchor="middle" font-size="10" fill="var(--dim)">Net OOS · 166 ($)</text>';
     pts.forEach(function(r){
+      if(r === bestRow) return;
       var i = ROWS.indexOf(r);
       svg += '<circle class="st2" data-i="' + i + '" cx="' + X(r.gate.is).toFixed(1) + '" cy="' + Y(r.gate.oos).toFixed(1) + '" r="4.8" fill="' + vcol(r) + '" stroke="var(--panel)" stroke-width="1.3" opacity="0.92"/>';
     });
+    if(bestRow && (bestRow.gate||{}).is != null && (bestRow.gate||{}).oos != null){
+      var bi2 = ROWS.indexOf(bestRow);
+      svg += '<polygon class="st2 star-best" data-i="' + bi2 + '" points="' + starPts(X(bestRow.gate.is), Y(bestRow.gate.oos), 9, 4) + '" fill="#ffe066" stroke="var(--bg)" stroke-width="1.5"/>';
+    }
     svg += '</svg>';
     box.innerHTML = svg;
+    legendHTML("legendStability2", bestRow);
     box.querySelectorAll(".st2").forEach(function(c){
       var r = ROWS[+c.getAttribute("data-i")], g = r.gate || {};
-      bindTip(c, "<b>" + esc(bcode(r)) + " · " + esc(ccode(r)) + "</b><br>IS: " + g.is.toFixed(2) + "<br>OOS: " + g.oos.toFixed(2) + "<br>" + esc(stTxt(r)));
+      var bTag = r === bestRow ? '<span style="color:#b8860b;font-weight:700">★ התצפית הטובה ביותר</span><br>' : '';
+      bindTip(c, bTag + "<b>" + esc(bcode(r)) + " · " + esc(ccode(r)) + "</b><br>IS: " + money(g.is) + "<br>OOS: " + money(g.oos) + "<br>" + esc(stTxt(r)));
     });
   })();
 })();
@@ -700,10 +766,11 @@ function openRow(r, op){
   window.__rowModalShow(op);
 }
 
-/* ---------- gates matrix (section 03, table 2) ---------- */
+/* ---------- gates matrix (section 04, table 2) ---------- */
 (function gatesMatrix(){
   var headEl = document.getElementById("gatesHead");
   var bodyEl = document.getElementById("gatesBody");
+  var countEl = document.getElementById("gatesCount");
   if(!headEl || !bodyEl) return;
   function parseDragTail(s){
     if(!s) return [null, null];
@@ -748,32 +815,129 @@ function openRow(r, op){
     {id:"G5", sub:"Drag ≤ 30% ו־Tail ≤ 50% · דיווח בלבד, אינו חוסם"},
     {id:"G6", sub:"Nbr ≥ 60% · שכנים בצעד ציר אחד"}
   ];
-  var cols = ROWS;
-  headEl.innerHTML = "<tr><th>שער \\ הגדרה</th>" + cols.map(function(r){
-    return "<th>" + esc(ccode(r)) + "</th>";
-  }).join("") + "</tr>";
-  var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">G1+G2+G3+G4+G6 · G5 מדווח</span></td>' + cols.map(function(r){
-    var v = vdOf(r);
-    var ok = approvedOf(r);
-    var wait = !ok && ["G1","G2","G3","G4","G6"].every(function(id){ return gatePass(r, id) !== false; });
-    var cls = ok ? "g-pass" : wait ? "g-na" : "g-fail";
-    var txt = ok ? "עובר" : wait ? "ממתין" : "נכשל";
-    return '<td class="' + cls + '">' + esc(v) + '<span class="g-note">' + txt + '</span></td>';
-  }).join("") + "</tr>";
-  bodyEl.innerHTML = verdictRow + gates.map(function(gt){
-    return '<tr><td class="gate-name">' + gt.id + '<span class="g-sub">' + gt.sub + '</span></td>' + cols.map(function(r){
-      var st = gatePass(r, gt.id);
-      var cls = st === true ? "g-pass" : st === false ? "g-fail" : "g-na";
-      var txt = gt.id === "G5" ? (st === true ? "עומד · דיווח" : st === false ? "מתחת · דיווח" : "—")
-        : st === true ? "עובר" : st === false ? "לא עובר" : (gt.id === "G4" && (r.gate||{}).is != null && (r.gate||{}).is <= 0 ? "GATED" : "—");
-      if(gt.id === "G5") return '<td class="gate-report">' + gateVal(r, "G5") + '<span class="g-note">' + txt + '</span></td>';
-      return '<td class="' + cls + '">' + gateVal(r, gt.id) + '<span class="g-note">' + txt + '</span></td>';
+  function renderGates(cols){
+    cols = cols || ROWS;
+    if(countEl) countEl.textContent = cols.length + " מתוך " + ROWS.length + " עמודות";
+    if(!cols.length){
+      headEl.innerHTML = "<tr><th>שער \\ הגדרה</th></tr>";
+      bodyEl.innerHTML = '<tr><td class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>';
+      return;
+    }
+    headEl.innerHTML = "<tr><th>שער \\ הגדרה</th>" + cols.map(function(r){
+      return "<th>" + esc(ccode(r)) + "</th>";
     }).join("") + "</tr>";
-  }).join("");
+    var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">G1+G2+G3+G4+G6 · G5 מדווח</span></td>' + cols.map(function(r){
+      var v = vdOf(r);
+      var ok = approvedOf(r);
+      var wait = !ok && ["G1","G2","G3","G4","G6"].every(function(id){ return gatePass(r, id) !== false; });
+      var cls = ok ? "g-pass" : wait ? "g-na" : "g-fail";
+      var txt = ok ? "עובר" : wait ? "ממתין" : "נכשל";
+      return '<td class="' + cls + '">' + esc(v) + '<span class="g-note">' + txt + '</span></td>';
+    }).join("") + "</tr>";
+    bodyEl.innerHTML = verdictRow + gates.map(function(gt){
+      return '<tr><td class="gate-name">' + gt.id + '<span class="g-sub">' + gt.sub + '</span></td>' + cols.map(function(r){
+        var st = gatePass(r, gt.id);
+        var cls = st === true ? "g-pass" : st === false ? "g-fail" : "g-na";
+        var txt = gt.id === "G5" ? (st === true ? "עומד · דיווח" : st === false ? "מתחת · דיווח" : "—")
+          : st === true ? "עובר" : st === false ? "לא עובר" : (gt.id === "G4" && (r.gate||{}).is != null && (r.gate||{}).is <= 0 ? "GATED" : "—");
+        if(gt.id === "G5") return '<td class="gate-report">' + gateVal(r, "G5") + '<span class="g-note">' + txt + '</span></td>';
+        return '<td class="' + cls + '">' + gateVal(r, gt.id) + '<span class="g-note">' + txt + '</span></td>';
+      }).join("") + "</tr>";
+    }).join("");
+  }
+  window.__renderGates = renderGates;
+  renderGates(lastFilteredRows);
   var pc = document.getElementById("promCount2");
   if(pc) pc.textContent = String(ROWS.filter(approvedOf).length);
   var pt = document.getElementById("promTotal2");
   if(pt) pt.textContent = String(ROWS.length);
+})();
+
+/* ---- §05 account-value chart: opening -> closing per window ---- */
+(function eqChart(){
+  const box = document.getElementById("eqChart2"); if(!box) return;
+  const S = ROWS.filter(r => r.eq && r.eq.length).map(r => ({
+    label: bcode(r) + " " + ccode(r), verdict: (r.gate || {}).verdict || "n/a",
+    block: bcode(r), grp: r.group || "ללא קבוצה", b0: r.b0 || 0, eq: r.eq }));
+  const cnt = document.getElementById("eqCount2");
+  if(cnt) cnt.textContent = S.length + " הגדרות עם נתוני חלונות";
+  if(!S.length){ box.innerHTML = '<p class="small">אין נתוני ערך לפי חלון בבנייה זו — לוגי הריצה לא היו זמינים לבונה.</p>'; return; }
+  const vSel = document.getElementById("eqVerdict2"), gSel = document.getElementById("eqGroup2"),
+        leg = document.getElementById("eqLegend2"), shownEl = document.getElementById("eqShown2");
+  const verdicts = [...new Set(S.map(s => s.verdict))].sort();
+  vSel.innerHTML = '<option value="">כל פסקי הדין</option>' + verdicts.map(v => `<option value="${esc(v)}">${esc(v)} (${S.filter(s => s.verdict === v).length})</option>`).join("");
+  const PAL = ["#4fd1c5","#7aa2f7","#9ece6a","#e3b341","#b48ead","#ef6a6a","#5bc0de","#f78c6c","#a3be8c","#d08770","#8fbcbb","#ebcb8b"];
+  const hidden = new Set();
+  const fmt$ = v => (v < 0 ? "−$" : "$") + Math.abs(Math.round(v));
+  const fmtS = v => (v < 0 ? "−$" : "+$") + Math.abs(v).toFixed(2);
+  function colors(mode){
+    if(mode === "verdict") return S.map(s => s.verdict === "APPROVED" ? "#56d364" : /^FAIL/.test(s.verdict) ? "#ef6a6a" : "#e3b341");
+    if(mode === "config") return S.map((s, i) => PAL[i % PAL.length]);
+    const key = mode === "block" ? (s => s.block) : (s => s.grp);
+    const keys = [...new Set(S.map(key))], at = {};
+    keys.forEach((k, i) => at[k] = PAL[i % PAL.length]);
+    return S.map(s => at[key(s)]);
+  }
+  function render(){
+    const vf = vSel.value, mode = gSel.value, cols = colors(mode);
+    const visIdx = S.map((s, i) => i).filter(i => !hidden.has(i) && (!vf || S[i].verdict === vf));
+    if(shownEl) shownEl.textContent = visIdx.length + " מתוך " + S.length + " קווים";
+    if(!visIdx.length){ box.innerHTML = '<p class="small">אין קווים בסינון הנוכחי.</p>'; leg.innerHTML = ""; return; }
+    const N = Math.max(...visIdx.map(i => S[i].eq.length));
+    let lo = Infinity, hi = -Infinity;
+    visIdx.forEach(i => { const s = S[i]; lo = Math.min(lo, s.b0); hi = Math.max(hi, s.b0);
+      s.eq.forEach(v => { const a = s.b0 + v; if(a < lo) lo = a; if(a > hi) hi = a; }); });
+    const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+    const W = 1120, H = 400, pL = 66, pR = 14, pT = 12, pB = 36, pw = W - pL - pR, ph = H - pT - pB;
+    const X = x => pL + pw * x / N, Y = v => pT + ph * (1 - (v - lo) / (hi - lo));
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="ערך חשבון לאורך חלונות">`;
+    for(let g = 0; g <= 4; g++){ const v = lo + (hi - lo) * g / 4, y = Y(v);
+      svg += `<line x1="${pL}" x2="${W-pR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line2)"/><text x="${pL-6}" y="${(y+3).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--dim)" font-family="var(--mono)">${fmt$(v)}</text>`; }
+    if(lo < 0 && hi > 0) svg += `<line x1="${pL}" x2="${W-pR}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--ink)" opacity="0.3" stroke-dasharray="4 3"/>`;
+    for(let g = 0; g <= 4; g++){ const x = Math.round(N * g / 4);
+      svg += `<text x="${X(x).toFixed(1)}" y="${H-20}" text-anchor="middle" font-size="10" fill="var(--dim)" font-family="var(--mono)">${x}</text>`; }
+    svg += `<text x="${(pL+W-pR)/2}" y="${H-4}" text-anchor="middle" font-size="10.5" fill="var(--dim)">חלון — 0 = פתיחת חלון 1, n = סגירת החלון האחרון</text>`;
+    visIdx.forEach(i => { const s = S[i];
+      let d = `M${X(0).toFixed(1)},${Y(s.b0).toFixed(1)}`;
+      s.eq.forEach((v, k) => { d += ` L${X(k+1).toFixed(1)},${Y(s.b0+v).toFixed(1)}`; });
+      svg += `<path d="${d}" fill="none" stroke="${cols[i]}" stroke-width="1.3" opacity="0.85" pointer-events="none"/>`; });
+    svg += `<g class="eq-cross" style="display:none"></g>`;
+    svg += `<rect class="eq-hit" x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="transparent"/>`;
+    svg += `</svg>`;
+    box.innerHTML = svg;
+    leg.innerHTML = S.map((s, i) => {
+      const fin = s.b0 + s.eq[s.eq.length - 1], off = hidden.has(i) || (vf && s.verdict !== vf);
+      return `<button type="button" class="eq-chip${off ? " off" : ""}" data-i="${i}" title="${esc(s.label)} · ${esc(s.verdict)}"><i style="background:${cols[i]}"></i>${esc(s.label)} <span class="mono">${fmtS(fin)}</span></button>`;
+    }).join("");
+    leg.querySelectorAll(".eq-chip").forEach(ch => ch.onclick = () => { const i = +ch.dataset.i; if(hidden.has(i)) hidden.delete(i); else hidden.add(i); render(); });
+    const svgEl = box.querySelector("svg"), hit = box.querySelector(".eq-hit"), cross = box.querySelector(".eq-cross"), tip = document.getElementById("tip");
+    hit.addEventListener("mousemove", e => {
+      const r = svgEl.getBoundingClientRect();
+      const mx = (e.clientX - r.left) / r.width * W, my = (e.clientY - r.top) / r.height * H;
+      const k = Math.max(0, Math.min(N, Math.round((mx - pL) / pw * N)));
+      const near = visIdx.filter(i => k <= S[i].eq.length)
+        .map(i => ({ i, d: Math.abs(Y(k === 0 ? S[i].b0 : S[i].b0 + S[i].eq[k - 1]) - my) }))
+        .sort((a, b) => a.d - b.d).slice(0, 10);
+      let dots = `<line x1="${X(k).toFixed(1)}" x2="${X(k).toFixed(1)}" y1="${pT}" y2="${pT+ph}" stroke="var(--ink)" opacity="0.5"/>`;
+      near.forEach(n => { const s = S[n.i], v = k === 0 ? s.b0 : s.b0 + s.eq[k - 1];
+        dots += `<circle cx="${X(k).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3.2" fill="${cols[n.i]}" stroke="var(--bg)" stroke-width="1"/>`; });
+      cross.innerHTML = dots; cross.style.display = "";
+      if(tip){
+        const lines = near.map(n => { const s = S[n.i];
+          const close = k === 0 ? s.b0 : s.b0 + s.eq[k - 1], open = k <= 1 ? s.b0 : s.b0 + s.eq[k - 2];
+          return `<span style="color:${cols[n.i]}">●</span> <b>${esc(s.label)}</b> ${esc(s.verdict)}<br>פתיחה ${fmtS(open)} ← סגירה ${fmtS(close)}${k === 0 ? "" : ` · Net חלון ${fmtS(close - open)}`}`;
+        }).join("<br>");
+        tip.innerHTML = `<b>${k === 0 ? "פתיחת חלון 1" : "סגירת חלון " + k + " מתוך " + N}</b><br>${lines}`;
+        tip.classList.add("on");
+        tip.style.left = Math.min(e.clientX + 14, window.innerWidth - 340) + "px";
+        tip.style.top = (e.clientY + 14) + "px";
+      }
+    });
+    hit.addEventListener("mouseleave", () => { cross.style.display = "none"; if(tip) tip.classList.remove("on"); });
+  }
+  vSel.onchange = () => render();
+  gSel.onchange = () => render();
+  render();
 })();
 
 </script>

@@ -20,7 +20,7 @@ Run:
     py -3 tournament/stage-4/dashboard/build_dashboard.py --run-dir <dir> --parent-dir <dir>
     py -3 tournament/stage-4/dashboard/build_dashboard.py --refresh-paired ...
 """
-import argparse, datetime, hashlib, json, pathlib, re, subprocess, sys
+import argparse, datetime, hashlib, importlib.util, json, pathlib, re, subprocess, sys
 
 BASE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -230,6 +230,28 @@ def worst_from_logs(run_dir):
     return worst, void
 
 
+def load_eq_module():
+    script = ROOT / "scripts/equity_series.py"
+    if not script.exists():
+        return None
+    spec = importlib.util.spec_from_file_location("equity_series", script)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def equity_for_block(eqs_mod, run_dir, block, parsed):
+    """Per-window account series {cid: {b0, eq}} for one measured block."""
+    if eqs_mod is None or not (run_dir / block).is_dir():
+        return {}
+    series = eqs_mod.block_series(run_dir / block)
+    text = (run_dir / block / "summary.txt").read_text(encoding="utf-8-sig", errors="replace")
+    mx = re.search(r"MaxPair=\$([\d.]+)", text)
+    maxpair = f"{float(mx.group(1)) * 1e6:.0f}" if mx else "980000"
+    net0 = {cid: b.get("net0") for cid, b in parsed["board"].items()}
+    return eqs_mod.attach(series, parsed["params"], net0, maxpair)
+
+
 def paired_stale(run_dir, parent_dir):
     """Return (reason, newer log) when paired.json lags the run logs."""
     newest = None
@@ -318,6 +340,7 @@ def main():
     parent_net_cache = {}
     worst_live, void_rows = worst_from_logs(run_dir) if run_dir.exists() else ({}, [])
     rows, block_info = [], []
+    eqs_mod = load_eq_module()
     for block, arm, pblock, count, grid in BLOCKS:
         sp = run_dir / block / "summary.txt"
         measured = sp.exists()
@@ -336,9 +359,10 @@ def main():
                              "parent": f"{short(pblock)} {PARENT_ROW.get(block, {}).get(i, f'#{i}/{count}')}",
                              "params": grid[i - 1], "measured": False, "net0": None, "net3": None,
                              "parentNet": None, "retention": None, "gate": None,
-                             "worst": None, "eligible": False})
+                             "worst": None, "eligible": False, "eq": None, "b0": None})
             continue
         ranks = {cid: i + 1 for i, cid in enumerate(parsed["params"])}
+        eqs = equity_for_block(eqs_mod, run_dir, block, parsed)
         for cid, p in parsed["params"].items():
             rid = f"#{cid}/{count}"
             g0 = next((g for g in parsed["gates"]
@@ -359,7 +383,9 @@ def main():
                                               grid[int(cid) - 1] if int(cid) <= len(grid) else {}),
                          "measured": True, "net0": b.get("net0"), "net3": b.get("net3"),
                          "parentNet": p_net, "retention": ret, "gate": g0,
-                         "worst": worst, "eligible": eligible})
+                         "worst": worst, "eligible": eligible,
+                         "eq": (eqs.get(cid) or {}).get("eq"),
+                         "b0": (eqs.get(cid) or {}).get("b0")})
 
     # Paired 95% interval for Net vs parent, from scripts/stage4-paired.py.
     # The file is the measured record: one run reads 50,000 window logs.

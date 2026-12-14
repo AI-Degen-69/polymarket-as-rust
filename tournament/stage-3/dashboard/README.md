@@ -2,7 +2,7 @@
 
 Static page for the full chronological confirmation. It shows the locked plan, the `15` approved configurations, all `26` rows with their track, the gates, the Stage 4 advancement rule, the tail flags and the pinned pool.
 
-Section `03` lists the `15` rows that moved to Stage 4, one row per configuration, with the reason in the last column. Columns follow the shared order: identity, performance, stage gates, then the tail flag, the verdict and the reason. The frozen `DEFAULTS` row is the `S2-01a` control row. The tail bound is report-only since the `2026-12-11` amendment (PR 243): a row is never dropped for one bad window, and no finalist is named at this stage.
+Section `04` lists the `15` rows that moved to Stage 4, one row per configuration, with the reason in the last column. Columns follow the shared order: identity, performance, stage gates, then the tail flag, the verdict and the reason. The frozen `DEFAULTS` row is the `S2-01a` control row. The tail bound is report-only since the `2026-12-11` amendment (PR 243): a row is never dropped for one bad window, and no finalist is named at this stage.
 
 Status at first build: not run. `0` of `7` blocks. `26` rows in `4` tracks: `2` Track A, `17` Track B, `3` Track A reserve, `4` diagnostic.
 
@@ -21,7 +21,7 @@ Stage 3 values are drawn from the `CONFIG LEADERBOARD` and `STRATEGY VERIFICATIO
 
 ## Page layout
 
-The page uses the shared stage design and the shared seven-section order: gates, candidates, results, analysis, method, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left. The style comes from [`../../dashboard.css`](../../dashboard.css), inlined at build time; the template holds only the `<style>__SHARED_CSS__</style>` placeholder.
+The page uses the shared stage design and the shared seven-section order: gates, candidates, method, results, analysis, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left. The style comes from [`../../dashboard.css`](../../dashboard.css), inlined at build time; the template holds only the `<style>__SHARED_CSS__</style>` placeholder.
 
 ## Rebuild
 
@@ -31,7 +31,7 @@ Run from the repository root:
 py -3 tournament/stage-3/dashboard/build_dashboard.py
 ```
 
-It writes `data.json` and renders `stage-3-dashboard.html` from `template.html`. It takes a few seconds. The sweep logs are git-ignored. When they are absent, the builder reads `record.json`, the committed row record of the `2026-12-11` read, so the page can still be rebuilt.
+It writes `data.json` and renders `stage-3-dashboard.html` from `template.html`. It takes a few seconds. The sweep logs are git-ignored. When they are absent, the builder reads `record.json`, the committed row record of the `2026-12-11` read, so the page can still be rebuilt. A live build also reads per-window `window_end` tails through `scripts/equity_series.py` for the section `05` account-value chart (every series verified against its row Net) and refreshes the `record.json` rows, so an archive rebuild keeps the chart. `--logs-dir`, `--data-dir` and `--bin` point the inputs at another checkout.
 
 ## Recorded vs measured
 

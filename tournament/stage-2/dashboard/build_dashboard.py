@@ -7,15 +7,21 @@ Reads each block from the newest run that has it, in this order:
 3. logs/sweeps/stage2-kellyfix/ - the five Kelly blocks after PR #212.
 4. logs/sweeps/stage2/         - first run, kept as history.
 """
-import json, pathlib, re, hashlib, datetime
+import argparse, importlib.util, json, pathlib, re, hashlib, datetime
+
+_ap = argparse.ArgumentParser()
+_ap.add_argument("--logs-dir", default=None,
+                 help="logs/sweeps parent (default: <root>/logs/sweeps)")
+A = _ap.parse_args()
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 BASE = pathlib.Path(__file__).resolve().parent
+LOGS = pathlib.Path(A.logs_dir) if A.logs_dir else ROOT / "logs/sweeps"
 SRC = {
-    "gatefix": ROOT / "logs/sweeps/stage2-gatefix",
-    "winfix": ROOT / "logs/sweeps/stage2-win-fix",
-    "kellyfix": ROOT / "logs/sweeps/stage2-kellyfix",
-    "old": ROOT / "logs/sweeps/stage2",
+    "gatefix": LOGS / "stage2-gatefix",
+    "winfix": LOGS / "stage2-win-fix",
+    "kellyfix": LOGS / "stage2-kellyfix",
+    "old": LOGS / "stage2",
 }
 # Search order. The first folder that holds a block wins.
 ORDER = ("gatefix", "winfix", "kellyfix", "old")
@@ -159,6 +165,19 @@ def chron_inputs(net, retention_pct, n_early, n_late):
             "chron_source": "derived"}
 
 
+def _load_eq_module():
+    script = ROOT / "scripts/equity_series.py"
+    if not script.exists():
+        return None
+    spec = importlib.util.spec_from_file_location("equity_series", script)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+EQS_MOD = _load_eq_module()
+
+
 def parse(path):
     params, board, gates, header, diag = {}, {}, [], [], {}
     mode = None
@@ -252,6 +271,21 @@ def parse(path):
                                 for k, short in SHOW if k in p and (k, p[k]) not in SKIP),
             "gate": gate0,
             "gate3": gate3})
+    # Per-window account series from the same run's logs (path.parent is the
+    # block dir). Verified inside attach(): stem match + sum vs Net.
+    eqs = {}
+    if EQS_MOD is not None and path.parent.is_dir():
+        series = EQS_MOD.block_series(path.parent)
+        if series:
+            text = path.read_text(encoding="utf-8-sig", errors="replace")
+            mx = re.search(r"MaxPair=\$([\d.]+)", text)
+            maxpair = f"{float(mx.group(1)) * 1e6:.0f}" if mx else "980000"
+            net0_by_cid = {cid: b.get("net0") for cid, b in board.items()}
+            eqs = EQS_MOD.attach(series, params, net0_by_cid, maxpair)
+    for r in rows:
+        cid = r["id"].split("/")[0].lstrip("#")
+        hit = eqs.get(cid) or {}
+        r["eq"], r["b0"] = hit.get("eq"), hit.get("b0")
     rows.sort(key=lambda r: (r.get("net0") is None, -(r.get("net0") or 0)))
     return rows
 
