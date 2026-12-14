@@ -228,6 +228,7 @@ if ($Phase -ne "all") {
 }
 
 if ($Block.Count -gt 0) {
+    $Block = @($Block | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" })
     $unknown = @($Block | Where-Object { $needle = $_; -not ($blocks | Where-Object { $_.Name -eq $needle -or $_.Canon -eq $needle }) })
     if ($unknown.Count -gt 0) { Stop-Run "unknown block name: $($unknown -join ', ')" }
     $wanted = @($Block | Select-Object -Unique)
@@ -365,7 +366,7 @@ foreach ($b in $queuedBlocks) {
             $bar = Format-ProgressBar -Done $totalWinDone -Total $totalWindowsPlanned -Width 18
             $blkPct = if ($blockTargetWindows -gt 0) { 100.0 * $blockWinDone / $blockTargetWindows } else { 0.0 }
             $tsNow = (Get-Date).ToString("HH:mm:ss")
-            Write-Host ("[{0}] {1} | Blk {2}/{3} ({4}): {5,5:n0}/{6:n0}w ({7,5:0.1}%) | Total: {8:n0}/{9:n0}w | {10,4:0.1} w/s | Blk ETA {11} | All ETA {12}" -f `
+            Write-Host ("[{0}] {1} | Blk {2}/{3} ({4}): {5,5:n0}/{6:n0}w ({7,5:F1}%) | Total: {8:n0}/{9:n0}w | {10,4:F1} w/s | Blk ETA {11} | All ETA {12}" -f `
                 $tsNow, $bar, $blockNum, $queuedBlocks.Count, $b.Canon, $blockWinDone, $blockTargetWindows, $blkPct, $totalWinDone, $totalWindowsPlanned, $rateTotal, $blockEtaStr, $totalEtaStr) -ForegroundColor Yellow
         }
         $proc.WaitForExit()
