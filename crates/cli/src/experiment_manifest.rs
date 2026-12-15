@@ -752,12 +752,10 @@ mod tests {
         // Second write to the same manifest path must fail closed!
         assert!(write_run_manifest_sidecar(&ctx).is_err());
 
-        let stats = LifecycleReportStats {
-            windows_total: 2,
-            windows_complete: 2,
-            reconciliation_diff_micro: 0,
-            ..Default::default()
-        };
+        let mut stats = LifecycleReportStats::default();
+        stats.windows_total = 2;
+        stats.windows_complete = 2;
+        stats.reconciliation_diff_micro = 0;
         write_finalization_sidecar(&receipt, &jsonl_path, &stats).unwrap();
         assert!(write_finalization_sidecar(&receipt, &jsonl_path, &stats).is_err());
 
@@ -1050,11 +1048,9 @@ mod tests {
             args: &args,
         })
         .unwrap();
-        let stats = LifecycleReportStats {
-            windows_total: 1,
-            windows_complete: 1,
-            ..Default::default()
-        };
+        let mut stats = LifecycleReportStats::default();
+        stats.windows_total = 1;
+        stats.windows_complete = 1;
         write_finalization_sidecar(&receipt, &jsonl_path, &stats).unwrap();
 
         let manifest_path = manifest_path_for_jsonl(&jsonl_path);

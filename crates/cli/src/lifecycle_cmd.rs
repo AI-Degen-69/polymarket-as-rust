@@ -977,11 +977,9 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
     let mut pricing_lat = LatencyTracker::new()?;
     let mut risk_lat = LatencyTracker::new()?;
     let mut total_lat = LatencyTracker::new()?;
-    let mut stats = LifecycleReportStats {
-        ledger_accounting_available: false,
-        entry_gate_enabled: false,
-        ..Default::default()
-    };
+    let mut stats = LifecycleReportStats::default();
+    stats.ledger_accounting_available = false;
+    stats.entry_gate_enabled = false;
 
     let (harness, mut priority_rx, mut routine_rx) = ActorPipelineHarness::new(64, 16);
 
@@ -1918,10 +1916,11 @@ impl LivePaperSimulator {
             window_max_abs_unpaired_micro: 0,
             reporter: LifecycleStreamReporter::new(display, theme::current())
                 .with_verbose_latency(verbose_latency),
-            stats: LifecycleReportStats {
-                entry_gate_enabled: entry_toxicity_cfg.is_some(),
-                entry_gate_mode: entry_toxicity_cfg.map(EntryToxicityConfig::mode_str),
-                ..Default::default()
+            stats: {
+                let mut stats = LifecycleReportStats::default();
+                stats.entry_gate_enabled = entry_toxicity_cfg.is_some();
+                stats.entry_gate_mode = entry_toxicity_cfg.map(EntryToxicityConfig::mode_str);
+                stats
             },
         };
         let _ = sim.publish_registry_snapshot();
@@ -4064,7 +4063,6 @@ impl LivePaperSimulator {
         self.stats.epochs_completed = self.stats.epochs_completed.saturating_add(1);
         self.stats.settlement_pnl_micro =
             self.stats.settlement_pnl_micro.saturating_add(settle_delta);
-        self.stats.realized_pnl_micro = self.ledger.realized_pnl_micro;
         self.epoch_settled = true;
         // Per-window net PnL: delta since this window started (settlement locks
         // realized, so window net = post-settle realized - window start realized).
@@ -4634,9 +4632,9 @@ impl LivePaperSimulator {
             )?;
         }
 
-        self.stats.realized_pnl_micro = self.ledger.realized_pnl_micro;
         let total_unreal = self.ledger.unrealized_pnl_micro(mid_up, mid_dn);
-        self.stats.unrealized_pnl_micro = total_unreal;
+        self.stats
+            .set_pnl(self.ledger.realized_pnl_micro, total_unreal);
         self.stats.incomplete_window_mtm_pnl_micro =
             if self.epoch_settled { 0 } else { total_unreal };
         self.stats.windows_total = self.windows_total;

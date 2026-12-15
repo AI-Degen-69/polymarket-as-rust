@@ -96,8 +96,8 @@ pub(crate) struct LifecycleReportStats {
     pub(crate) total_merge_gain_micro: i64,
     pub(crate) positive_merge_gain_micro: u64,
     pub(crate) negative_merge_loss_micro: u64,
-    pub(crate) realized_pnl_micro: i64,
-    pub(crate) unrealized_pnl_micro: i64,
+    pnl_realized_micro: i64,
+    pnl_unrealized_micro: i64,
     pub(crate) settlement_pnl_micro: i64,
     pub(crate) fees_paid_micro: u64,
     pub(crate) estimated_rebate_micro: u64,
@@ -148,6 +148,26 @@ pub(crate) struct LifecycleReportStats {
 }
 
 impl LifecycleReportStats {
+    /// Sole writer for the realized/unrealized pair. Called once at finalize,
+    /// from the ledger snapshot, so the report can never drift from it.
+    pub(crate) fn set_pnl(&mut self, realized_micro: i64, unrealized_micro: i64) {
+        self.pnl_realized_micro = realized_micro;
+        self.pnl_unrealized_micro = unrealized_micro;
+    }
+
+    pub(crate) fn realized_pnl_micro(&self) -> i64 {
+        self.pnl_realized_micro
+    }
+
+    pub(crate) fn unrealized_pnl_micro(&self) -> i64 {
+        self.pnl_unrealized_micro
+    }
+
+    pub(crate) fn net_pnl_micro(&self) -> i64 {
+        self.pnl_realized_micro
+            .saturating_add(self.pnl_unrealized_micro)
+    }
+
     pub(crate) fn set_final_inventory(&mut self, q_up: SharesMicro, q_dn: SharesMicro) {
         self.final_q_up = q_up;
         self.final_q_dn = q_dn;
@@ -191,8 +211,8 @@ impl Default for LifecycleReportStats {
             total_merge_gain_micro: 0,
             positive_merge_gain_micro: 0,
             negative_merge_loss_micro: 0,
-            realized_pnl_micro: 0,
-            unrealized_pnl_micro: 0,
+            pnl_realized_micro: 0,
+            pnl_unrealized_micro: 0,
             settlement_pnl_micro: 0,
             fees_paid_micro: 0,
             estimated_rebate_micro: 0,
@@ -2812,9 +2832,7 @@ fn format_lifecycle_summary(
     risk_lat: &LatencySummary,
     total_lat: &LatencySummary,
 ) -> String {
-    let net_pnl_micro = stats
-        .realized_pnl_micro
-        .saturating_add(stats.unrealized_pnl_micro);
+    let net_pnl_micro = stats.net_pnl_micro();
     let mut out = format_section_banner(
         t,
         "LIFECYCLE SUMMARY",
@@ -2894,12 +2912,12 @@ fn format_lifecycle_summary(
         na.clone()
     };
     let realized = if stats.ledger_accounting_available {
-        t.fmt_pnl(stats.realized_pnl_micro)
+        t.fmt_pnl(stats.realized_pnl_micro())
     } else {
         na.clone()
     };
     let unrealized = if stats.ledger_accounting_available {
-        t.fmt_pnl(stats.unrealized_pnl_micro)
+        t.fmt_pnl(stats.unrealized_pnl_micro())
     } else {
         na.clone()
     };
@@ -3556,9 +3574,7 @@ pub(crate) fn record_lifecycle_summary_jsonl(
     risk_lat: &LatencySummary,
     total_lat: &LatencySummary,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let net_pnl_micro = stats
-        .realized_pnl_micro
-        .saturating_add(stats.unrealized_pnl_micro);
+    let net_pnl_micro = stats.net_pnl_micro();
     jsonl.write_event(
         now_ms,
         mono_ns,
@@ -3595,8 +3611,8 @@ pub(crate) fn record_lifecycle_summary_jsonl(
             q_up_micro: stats.final_q_up.0,
             q_dn_micro: stats.final_q_dn.0,
             net_delta_micro: stats.resolved_net_delta_micro(),
-            realized_pnl_micro: stats.realized_pnl_micro,
-            unrealized_pnl_micro: stats.unrealized_pnl_micro,
+            realized_pnl_micro: stats.realized_pnl_micro(),
+            unrealized_pnl_micro: stats.unrealized_pnl_micro(),
             net_pnl_micro,
             settlement_pnl_micro: stats.settlement_pnl_micro,
             fees_paid_micro: stats.fees_paid_micro,
@@ -5324,8 +5340,8 @@ mod summary_tests {
             merges_count: 58,
             total_pairs_merged: SharesMicro::from_raw(58_000_000),
             total_merge_gain_micro: 150_000,
-            realized_pnl_micro: 120_000,
-            unrealized_pnl_micro: -20_000,
+            pnl_realized_micro: 120_000,
+            pnl_unrealized_micro: -20_000,
             settlement_pnl_micro: 50_000,
             fees_paid_micro: 10_000,
             estimated_rebate_micro: 2_500,
@@ -5500,6 +5516,23 @@ mod summary_tests {
             "no breach highlight in summary"
         );
         assert!(styled.contains("\x1b[33m"), "breaker count not highlighted");
+    }
+
+    #[test]
+    fn pnl_accessors_derive_net_from_the_single_pair() {
+        let mut stats = LifecycleReportStats::default();
+        assert_eq!(stats.net_pnl_micro(), 0);
+
+        stats.set_pnl(120_000, -20_000);
+        assert_eq!(stats.realized_pnl_micro(), 120_000);
+        assert_eq!(stats.unrealized_pnl_micro(), -20_000);
+        assert_eq!(stats.net_pnl_micro(), 100_000);
+
+        // Saturating add: extremes of each leg must not overflow the sum.
+        stats.set_pnl(i64::MAX, 1);
+        assert_eq!(stats.net_pnl_micro(), i64::MAX);
+        stats.set_pnl(i64::MIN, -1);
+        assert_eq!(stats.net_pnl_micro(), i64::MIN);
     }
 
     #[test]
