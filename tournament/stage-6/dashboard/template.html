@@ -29,7 +29,7 @@
   <a class="backbtn" href="../../tournament-hub.html">חזרה ללוח הטורניר</a>
   <div class="eyebrow">טורניר · שלב 6</div>
   <h1>מבחן <bdi dir="ltr">OOS</bdi> בתולי נעול (<bdi dir="ltr">65-b</bdi> ו־<bdi dir="ltr">46-b</bdi> · <bdi dir="ltr">20ms</bdi> ו־<bdi dir="ltr">5ms</bdi>)</h1>
-  <div class="sub">מבחן חיצוני נקי בירייה אחת על <bdi dir="ltr">&ge; 300</bdi> חלונות בתולים על פני <bdi dir="ltr">&ge; 12</bdi> ימי <bdi dir="ltr">UTC</bdi> (אפס חפיפה לשלבים <bdi dir="ltr">1–5</bdi>): המועמד הראשי <bdi dir="ltr">65-b</bdi> (<bdi dir="ltr">Cap $300</bdi>), המועמד השמרני <bdi dir="ltr">46-b</bdi> (<bdi dir="ltr">Cap $100</bdi>) ובקרת <bdi dir="ltr">44-c</bdi> (<bdi dir="ltr">DEFAULTS.json</bdi>) בזרוע הראשית <bdi dir="ltr">Ireland 20ms</bdi> ובזרוע <bdi dir="ltr">London 5ms</bdi>.</div>
+  <div class="sub">מבחן חיצוני נקי בירייה אחת על <bdi dir="ltr">&ge; __GATE_MIN_WINDOWS__</bdi> חלונות בתולים על פני <bdi dir="ltr">&ge; __GATE_MIN_UTC_DATES__</bdi> ימי <bdi dir="ltr">UTC</bdi> (אפס חפיפה לשלבים <bdi dir="ltr">1–5</bdi>): המועמד הראשי <bdi dir="ltr">65-b</bdi> (<bdi dir="ltr">Cap $300</bdi>), המועמד השמרני <bdi dir="ltr">46-b</bdi> (<bdi dir="ltr">Cap $100</bdi>) ובקרת <bdi dir="ltr">44-c</bdi> (<bdi dir="ltr">DEFAULTS.json</bdi>) בזרוע הראשית <bdi dir="ltr">Ireland 20ms</bdi> ובזרוע <bdi dir="ltr">London 5ms</bdi>.</div>
   <div class="metaline" id="metaline"></div>
 </div></header>
 
@@ -51,12 +51,12 @@
 
   <h2>דרישות מעבר (תנאים למעבר שלב / קידום) <span class="tag">02</span></h2>
   <div class="crit-list">
-    <div class="crit-row"><span class="crit-var">VIRGIN_POOL_OK</span><span class="crit-val">\(N_{\text{virgin}} \ge 300\ \wedge\ \text{UTC Dates} \ge 12\ \wedge\ \text{Overlap} = 0\)</span><span class="crit-note">לפחות 300 חלונות בתולים על פני 12 תאריכי <code>UTC</code> לפחות, עם 0 חפיפה מול שלבים 1–5 ומול <code>data/holdout-sealed/</code>.</span></div>
-    <div class="crit-row"><span class="crit-var">LOG_SYNC_N</span><span class="crit-val">\(\text{Sample Size} = N_{\text{pool}}\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\)</span><span class="crit-note">כל חלונות המאגר הבתולי הושלמו (0 חלונות חסרים), וסכום רווחי החלונות בלוגים תואם ל-<code>NET_0_USD</code> עד <code>$0.005</code>.</span></div>
+    <div class="crit-row"><span class="crit-var">VIRGIN_POOL_OK</span><span class="crit-val">\(N_{\text{virgin}} \ge __GATE_MIN_WINDOWS__\ \wedge\ \text{UTC Dates} \ge __GATE_MIN_UTC_DATES__\ \wedge\ \text{Overlap} = 0\)</span><span class="crit-note">לפחות __GATE_MIN_WINDOWS__ חלונות בתולים על פני __GATE_MIN_UTC_DATES__ תאריכי <code>UTC</code> לפחות, עם 0 חפיפה מול שלבים 1–5 ומול <code>data/holdout-sealed/</code>.</span></div>
+    <div class="crit-row"><span class="crit-var">LOG_SYNC_N</span><span class="crit-val">\(\text{Sample Size} = N_{\text{pool}}\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$__GATE_LOG_SYNC_TOL__\)</span><span class="crit-note">כל חלונות המאגר הבתולי הושלמו (0 חלונות חסרים), וסכום רווחי החלונות בלוגים תואם ל-<code>NET_0_USD</code> עד <code>$__GATE_LOG_SYNC_TOL__</code>.</span></div>
     <div class="crit-row"><span class="crit-var">EXEC_INTEGRITY</span><span class="crit-val">\(\text{flatten\_failures} = 0\ \wedge\ \text{reconciliation\_diff\_micro} = 0\)</span><span class="crit-note">אפס כשלי סגירה (<code>flatten_failures</code>) ואפס פערי התאמה חשבונאית על פני כל חלונות המאגר.</span></div>
     <div class="crit-row"><span class="crit-var">NET_0_USD</span><span class="crit-val">\(\text{Sum of PnL (virgin OOS)} > \$0\)</span><span class="crit-note">סך הרווח הנקי ב-<code>0%</code> החזר על פני כל החלונות הבתולים גדול מ-<code>$0</code> ברמת הדיליי הנמדדת (<code>20ms</code> ראשית).</span></div>
-    <div class="crit-row"><span class="crit-var">DAY_CI95_LO_USD_W</span><span class="crit-val">\(\text{Lower }95\%\text{ CI (10,000 UTC-day resamples)} > \$0/\text{w}\)</span><span class="crit-note">הגבול התחתון של רווח הסמך 95% היומי (10,000 דגימות אשכול לפי ימי <code>UTC</code>) גדול מ-<code>$0/w</code>. ללא ויתור.</span></div>
-    <div class="crit-row"><span class="crit-var">MAX_DD_PCT</span><span class="crit-val">\(\max_{\text{time}}\frac{\text{Peak Equity}-\text{Current Equity}}{\text{Peak Equity}}\times100\% \le 25\%\)</span><span class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר היא 25% לכל היותר.</span></div>
+    <div class="crit-row"><span class="crit-var">BLOCK_BOOT_POS_PCT</span><span class="crit-val">\(\text{Equal-size chronological block bootstrap: } P(\text{pooled mean} > 0) \ge __GATE_BLOCK_BOOT_PCT__\%\)</span><span class="crit-note">חלק הדגימות החיוביות ב-Bootstrap של בלוקים כרונולוגיים שווים בגודלם (<code>K = max(12, round(N/25))</code>, 10,000 דגימות) הוא <code>__GATE_BLOCK_BOOT_PCT__%</code> לפחות. ללא ויתור. <code>DAY_CI95_LO_USD_W</code> נשאר אבחון בלבד.</span></div>
+    <div class="crit-row"><span class="crit-var">MAX_DD_PCT</span><span class="crit-val">\(\max_{\text{time}}\frac{\text{Peak Equity}-\text{Current Equity}}{\text{Peak Equity}}\times100\% \le __GATE_MAX_DD_PCT__\%\)</span><span class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר היא __GATE_MAX_DD_PCT__% לכל היותר.</span></div>
     <div class="crit-row"><span class="crit-var">BEATS_BENCH_NET</span><span class="crit-val">\(\text{Candidate NET\_0\_USD} > \text{44-c (DEFAULTS.json) NET\_0\_USD}\)</span><span class="crit-note">הרווח הנקי של המועמד גבוה מהרווח הנקי של בקרת <code>44-c</code> (<code>DEFAULTS.json</code>) על אותם חלונות בתולים.</span></div>
   </div>
 
@@ -155,7 +155,7 @@
     </div>
     <div class="chart-card">
       <h3><span>2. רווח יומי ו־DayCI95_Lo מול MaxDD (20ms ו־5ms)</span><span class="pill n" id="riskTag"></span></h3>
-      <p class="chart-cap">אזור ירוק = עמידה ב־<bdi dir="ltr">DAY_CI95_LO &gt; $0/w</bdi> וב־<bdi dir="ltr">MaxDD &le; 25%</bdi>. אין ויתור על <bdi dir="ltr">DAY_CI95_LO</bdi>.</p>
+      <p class="chart-cap">תרשים אבחון בלבד: <bdi dir="ltr">DAY_CI95_LO</bdi> מול <bdi dir="ltr">MaxDD &le; __GATE_MAX_DD_PCT__%</bdi>. שער החסימה הוא <bdi dir="ltr">BLOCK_BOOT_POS_PCT &ge; __GATE_BLOCK_BOOT_PCT__%</bdi>.</p>
       <div class="chartbox" id="chartCiRisk6"></div>
       <div class="legend-row">
         <span><i class="g-mark"></i>עובר 7 שערים (PASS)</span>
@@ -175,7 +175,7 @@
       <tbody></tbody>
     </table>
   </div>
-  <p class="note" style="margin-top:22px">התפלגות חלונות בתולים לפי תאריך <bdi dir="ltr">UTC</bdi>: <bdi dir="ltr" id="virginCountInline">—</bdi> מתוך <bdi dir="ltr">300</bdi> נדרשים (<bdi dir="ltr" id="virginDatesInline">—</bdi> מתוך <bdi dir="ltr">12</bdi> ימי <bdi dir="ltr">UTC</bdi>). <span id="poolSrc"></span></p>
+  <p class="note" style="margin-top:22px">התפלגות חלונות בתולים לפי תאריך <bdi dir="ltr">UTC</bdi>: <bdi dir="ltr" id="virginCountInline">—</bdi> מתוך <bdi dir="ltr">__GATE_MIN_WINDOWS__</bdi> נדרשים (<bdi dir="ltr" id="virginDatesInline">—</bdi> מתוך <bdi dir="ltr">__GATE_MIN_UTC_DATES__</bdi> ימי <bdi dir="ltr">UTC</bdi>). <span id="poolSrc"></span></p>
   <div class="tblwrap" style="max-height:none">
     <table id="poolTbl">
       <thead><tr><th>תאריך UTC</th><th class="num">חלונות</th><th class="num">משקל</th></tr></thead>
@@ -194,7 +194,7 @@
   <div class="card" style="margin-top:10px">
     <ul style="margin:0;padding-inline-start:20px;color:#c3cfdf">
       <li id="statusKnowLi"></li>
-      <li><span class="pill fail">אפס ויתור</span> <b>אין ויתור על <bdi dir="ltr">DAY_CI95_LO_USD_W &gt; $0/w</bdi>.</b> בשלב <bdi dir="ltr">6</bdi> אין הטיית בחירה (<bdi dir="ltr">903w</bdi>), וכל מועמד חייב לעבור את כל <bdi dir="ltr">7</bdi> שערי ה־<bdi dir="ltr">AND</bdi> במקביל.</li>
+      <li><span class="pill fail">אפס ויתור</span> <b>אין ויתור על <bdi dir="ltr">BLOCK_BOOT_POS_PCT &ge; __GATE_BLOCK_BOOT_PCT__%</bdi>.</b> בשלב <bdi dir="ltr">6</bdi> אין הטיית בחירה (<bdi dir="ltr">903w</bdi>), וכל מועמד חייב לעבור את כל <bdi dir="ltr">7</bdi> שערי ה־<bdi dir="ltr">AND</bdi> במקביל.</li>
       <li><span class="pill warn">ירייה אחת</span> <b>הרצה חד־פעמית (Single-Shot):</b> מרגע נעילת המאגר הבתולי ותחילת ההרצה הראשונה, אסור לשנות פרמטרים, להחליף מועמדים, להשמיט ימים או לרכך ספים.</li>
       <li><span class="pill n">אבחון</span> <b>מדדי <bdi dir="ltr">Markout 1s/5s</bdi>, <bdi dir="ltr">WorstWin</bdi> (<bdi dir="ltr">G7</bdi>) ו־<bdi dir="ltr">Drag/Tail</bdi> (<bdi dir="ltr">G5</bdi>) הם לדיווח בלבד</b> ואינם חוסמים קידום.</li>
       <li><span class="pill n">נדחה</span> <b>בניית <bdi dir="ltr">Linux ARM64</bdi>, בדיקת <bdi dir="ltr">24</bdi> שעות ב־<bdi dir="ltr">AWS</bdi> ושלב <bdi dir="ltr">7</bdi> (<bdi dir="ltr">Tier 2</bdi>)</b> ייפתחו רק לאחר מעבר שלב <bdi dir="ltr">6</bdi>. <bdi dir="ltr">canary-live</bdi> נשאר נעול.</li>
@@ -211,6 +211,7 @@
 <script>
 const DATA = __DATA__;
 const M = DATA.meta, ROWS = DATA.rows;
+const G = M.gates;
 
 const BLOCKCANON = {
   "S6-01-cand-lat20": [86, "oos-ie20-cand"],
@@ -266,7 +267,7 @@ function logSyncOf(r){
 function logSyncPass(r){
   const s = logSyncOf(r);
   if(!s || !M.poolFrozen || !M.windows) return null;
-  return s.n === (+M.windows) && s.diff <= 0.005 && (r.logBad == null || r.logBad === 0);
+  return s.n === (+M.windows) && s.diff <= G.logSyncTolUsd && (r.logBad == null || r.logBad === 0);
 }
 function execIntegrityPass(r){
   if(!r.measured || r.flattenFailures == null || r.reconDiffAbsSum == null) return null;
@@ -283,16 +284,15 @@ function gateMap(r){
     LOG_SYNC_N: logSyncPass(r),
     EXEC_INTEGRITY: execIntegrityPass(r),
     NET_0_USD: r.net0 == null ? null : r.net0 > 0,
-    DAY_CI95_LO_USD_W: r.dayCiLo == null ? null : r.dayCiLo > 0,
-    MAX_DD_PCT: g.maxdd == null ? null : g.maxdd <= 25,
+    BLOCK_BOOT_POS_PCT: r.blockBootPosPct == null ? null : r.blockBootPosPct >= G.blockBootPosPctMin,
+    MAX_DD_PCT: g.maxdd == null ? null : g.maxdd <= G.maxDdPctMax,
     BEATS_BENCH_NET: r.role === "bench" ? null : (r.beatsBench == null ? null : r.beatsBench === true)
   };
 }
 function eligOf(r){
   if(!r.measured || r.role === "bench") return false;
   const gm = gateMap(r);
-  return ["VIRGIN_POOL_OK","LOG_SYNC_N","EXEC_INTEGRITY","NET_0_USD","DAY_CI95_LO_USD_W","MAX_DD_PCT","BEATS_BENCH_NET"]
-    .every(k => gm[k] === true);
+  return G.blocking.every(k => gm[k] === true);
 }
 function rowFailReason(r){
   if(!r.measured) return r.note || "ממתין להשלמת המאגר הבתולי ולריצת שלב 6";
@@ -303,8 +303,8 @@ function rowFailReason(r){
   if(gm.LOG_SYNC_N === false) fails.push("LOG_SYNC_N");
   if(gm.EXEC_INTEGRITY === false) fails.push("EXEC_INTEGRITY");
   if(gm.NET_0_USD === false) fails.push("NET_0_USD ≤ $0");
-  if(gm.DAY_CI95_LO_USD_W === false) fails.push(`DayCI95_Lo ${r.dayCiLo.toFixed(4)}/w ≤ $0`);
-  if(gm.MAX_DD_PCT === false) fails.push("MaxDD > 25%");
+  if(gm.BLOCK_BOOT_POS_PCT === false) fails.push(`BLOCK_BOOT_POS_PCT ${r.blockBootPosPct.toFixed(1)}% < ${G.blockBootPosPctMin}%`);
+  if(gm.MAX_DD_PCT === false) fails.push(`MaxDD > ${G.maxDdPctMax}%`);
   if(gm.BEATS_BENCH_NET === false) fails.push("לא עובר את בקרת 44-c");
   if(fails.length) return "נכשל: " + fails.join(" · ");
   if(!eligOf(r)) return "ממתין להשלמת תנאי מעבר";
@@ -316,21 +316,21 @@ const ELIG_5 = ROWS.filter(r => r.arm === "lat5" && eligOf(r)).length;
 const ELIG_TOTAL = ROWS.filter(eligOf).length;
 
 document.getElementById("metaline").innerHTML = [
-  ["חלונות בתולים", `${M.virginReady ?? 0}/${M.poolFrozen ? M.windows : 300}`],
-  ["תאריכי UTC", `${M.virginDates ?? 0}/12`],
+  ["חלונות בתולים", `${M.virginReady ?? 0}/${M.poolFrozen ? M.windows : G.virginPoolMinWindows}`],
+  ["תאריכי UTC", `${M.virginDates ?? 0}/${G.virginPoolMinUtcDates}`],
   ["בלוקים", M.blocks],
   ["מצב", statusHe(M.status)]
 ].map(([k,v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join("");
 document.getElementById("built").textContent = fmtTime(M.built);
 document.getElementById("sha").textContent = M.sha;
 document.getElementById("srcFooter").textContent = M.scored === 0
-  ? "הדף במצב שלד נעול טרום־ריצה (ממתין למאגר בתולי >= 300w / 12 ימים)."
+  ? `הדף במצב שלד נעול טרום־ריצה (ממתין למאגר בתולי >= ${G.virginPoolMinWindows}w / ${G.virginPoolMinUtcDates} ימים).`
   : "הערכים נקראו מ־summary.txt ומלוגי החלונות הבתולים.";
 document.getElementById("virginCountInline").textContent = M.virginReady != null ? String(M.virginReady) : "—";
 document.getElementById("virginDatesInline").textContent = M.virginDates != null ? String(M.virginDates) : "—";
 document.getElementById("poolLeadNote").innerHTML = M.poolFrozen
   ? `המאגר הבתולי נעול ב־<code>tournament/stage-6/inputs/pristine-virgin-oos.txt</code> (<bdi dir="ltr">${M.windows}</bdi> חלונות על פני <bdi dir="ltr">${M.dates}</bdi> ימי <bdi dir="ltr">UTC</bdi>, <bdi dir="ltr">0</bdi> חפיפה לשלבים <bdi dir="ltr">1–5</bdi>).`
-  : `תמונת מצב חיה (קריאת metadata בלבד מתוך <code>data/pristine/manifest.json</code> ללא פתיחת קובצי <code>.jsonl</code>): נאספו <bdi dir="ltr">${M.virginReady ?? 0}</bdi> מתוך <bdi dir="ltr">300</bdi> חלונות בתולים על פני <bdi dir="ltr">${M.virginDates ?? 0}</bdi> מתוך <bdi dir="ltr">12</bdi> ימי <bdi dir="ltr">UTC</bdi>.`;
+  : `תמונת מצב חיה (קריאת metadata בלבד מתוך <code>data/pristine/manifest.json</code> ללא פתיחת קובצי <code>.jsonl</code>): נאספו <bdi dir="ltr">${M.virginReady ?? 0}</bdi> מתוך <bdi dir="ltr">${G.virginPoolMinWindows}</bdi> חלונות בתולים על פני <bdi dir="ltr">${M.virginDates ?? 0}</bdi> מתוך <bdi dir="ltr">${G.virginPoolMinUtcDates}</bdi> ימי <bdi dir="ltr">UTC</bdi>.`;
 
 const sb = document.getElementById("statusBanner");
 sb.className = "banner" + (M.status === "READ COMPLETE" ? "" : " warn");
@@ -344,14 +344,14 @@ if(statusKnowEl){
   } else if(M.poolFrozen){
     statusKnowEl.innerHTML = '<span class="pill warn">מוכן</span> <b>המאגר הבתולי נעול.</b> להרצת כל שלב 6 בפקודה אחת: <code>.\\scripts\\run-stage6.ps1</code>.';
   } else {
-    statusKnowEl.innerHTML = '<span class="pill warn">איסוף</span> <b>ממתינים ל־300w בתולים על פני 12 ימי UTC (ב־20.12).</b> לנעילה והרצה: <code>.\\scripts\\run-stage6.ps1 -FreezePool</code> ← קומיט ← <code>.\\scripts\\run-stage6.ps1</code>.';
+    statusKnowEl.innerHTML = `<span class="pill warn">איסוף</span> <b>ממתינים ל־${G.virginPoolMinWindows}w בתולים על פני ${G.virginPoolMinUtcDates} ימי UTC (ב־20.12).</b> לנעילה והרצה: <code>.\\scripts\\run-stage6.ps1 -FreezePool</code> ← קומיט ← <code>.\\scripts\\run-stage6.ps1</code>.`;
   }
 }
 
 document.getElementById("kpis").innerHTML = [
   ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocksRun || 0} מתוך ${M.blocks} בלוקים הסתיימו (20ms + 5ms)`],
   ["עוברות 7 שערים (20ms ראשי)", frac(ELIG_20, 2), "65-b (Cap $300) + 46-b (Cap $100) · ללא ויתור"],
-  ["מאגר בתולים מוכן", frac(M.virginReady ?? 0, 300), `${M.virginDates ?? 0}/12 ימי UTC · 0 חפיפה לשלבים 1–5`]
+  ["מאגר בתולים מוכן", frac(M.virginReady ?? 0, G.virginPoolMinWindows), `${M.virginDates ?? 0}/${G.virginPoolMinUtcDates} ימי UTC · 0 חפיפה לשלבים 1–5`]
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
 
 /* ---- 01 parameter matrix ---- */
@@ -420,7 +420,7 @@ function candRows(){
 })();
 
 /* ---- 03 results ---- */
-function ddClass(v){ return v==null ? "c-na" : v>25 ? "c-bad" : "c-good"; }
+function ddClass(v){ return v==null ? "c-na" : v>G.maxDdPctMax ? "c-bad" : "c-good"; }
 const bf = document.getElementById("fBlock"), af = document.getElementById("fArm"), rf = document.getElementById("fRole");
 [...new Set(ROWS.map(r=>r.block))].forEach(b=>bf.insertAdjacentHTML("beforeend",`<option value="${esc(b)}">${esc(bcodeOf(b))}</option>`));
 const tblBody = document.querySelector("#tbl tbody");
@@ -463,7 +463,7 @@ function rowHTML(r){
     <td class="cg-id">${chips}</td>
     <td class="num cg-perf ${cls(r.net0)}">${r.measured?money(r.net0):"—"}</td>
     <td class="num cg-perf ${cls(r.deltaBenchNet)}">${r.measured && r.role!=="bench" ? money(r.deltaBenchNet) : "—"}</td>
-    <td class="num cg-perf"><span class="${ddClass(g.maxdd)}">${r.measured?pp(g.maxdd):"—"}</span>${r.measured?`<span class="mini"><span style="width:${dd}%;background:${(g.maxdd||0)>25?'#ef6a6a':'#56d364'}"></span></span>`:""}</td>
+    <td class="num cg-perf"><span class="${ddClass(g.maxdd)}">${r.measured?pp(g.maxdd):"—"}</span>${r.measured?`<span class="mini"><span style="width:${dd}%;background:${(g.maxdd||0)>G.maxDdPctMax?'#ef6a6a':'#56d364'}"></span></span>`:""}</td>
     <td class="num cg-perf">${r.measured?bps(r.mo5s):"—"}</td>
     <td class="num cg-gate ${cls(r.dayCiLo)}">${r.measured?money4(r.dayCiLo):"—"}</td>
     <td class="num cg-gate">${r.measured && r.posDays!=null ? `<bdi dir="ltr">${r.posDays}/${r.days}</bdi>` : "—"}</td>
@@ -507,7 +507,7 @@ const oc = OUTCOME_HE[M.decisionOutcome] || OUTCOME_HE.PENDING;
 document.getElementById("verdictStrip").innerHTML = [
   {c:ELIG_20>0?"ok":"warn", k:"עוברות 7 שערים (20ms)", v:frac(ELIG_20, 2), s:"הזרוע הראשית החוסמת (Ireland 20ms)"},
   {c:ELIG_5>0?"ok":"info", k:"עוברות 7 שערים (5ms)", v:frac(ELIG_5, 2), s:"זרוע קו־לוקיישן (London 5ms)"},
-  {c:M.virginPoolOk?"ok":"info", k:"מאגר בתולים", v:frac(M.virginReady ?? 0, 300), s:`${M.virginDates ?? 0}/12 ימי UTC · 0 חפיפה`},
+  {c:M.virginPoolOk?"ok":"info", k:"מאגר בתולים", v:frac(M.virginReady ?? 0, G.virginPoolMinWindows), s:`${M.virginDates ?? 0}/${G.virginPoolMinUtcDates} ימי UTC · 0 חפיפה`},
   {c:oc[1]==="pass"?"ok":oc[1]==="fail"?"bad":"warn", k:"החלטת שלב 6", v:oc[0], s:oc[2]}
 ].map(o=>`<div class="vcard ${o.c}"><div class="vk"><span>${o.k}</span></div><div class="vv" style="font-size:${String(o.v).length>14?'16px':'24px'}">${o.v}</div><div class="vs">${o.s}</div></div>`).join("");
 
@@ -528,7 +528,7 @@ document.getElementById("armCards").innerHTML = [
     <h3>מטריצת החלטה (<bdi dir="ltr">PLAN §6</bdi>)</h3>
     <div class="big" style="font-size:18px">${esc(oc[0])}</div>
     <div class="small">${esc(oc[2])}</div>
-    <div class="small" style="margin-top:8px">אפס ויתור על <bdi dir="ltr">DAY_CI95_LO_USD_W &gt; $0/w</bdi>.</div>
+    <div class="small" style="margin-top:8px">אפס ויתור על <bdi dir="ltr">BLOCK_BOOT_POS_PCT &ge; ${G.blockBootPosPctMin}%</bdi>.</div>
   </div>`
 ].join("");
 
@@ -606,16 +606,16 @@ document.getElementById("riskTag").textContent = M.scored === 0 ? "ממתין ל
   const fmtCi = v => (v < -1e-9 ? "−$" : (v > 1e-9 ? "+$" : "$")) + Math.abs(v).toFixed(2);
   let svg = `<div class="tv-chart-wrap"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="DayCI95_Lo מול MaxDD">`;
   svg += `<rect x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="#0b0f17"/>`;
-  if(Y(0) > pT) svg += `<rect x="${pL}" y="${pT}" width="${Math.max(0, X(25) - pL).toFixed(1)}" height="${Math.max(0, Y(0) - pT).toFixed(1)}" fill="#26a69a" opacity="0.08"/>`;
+  if(Y(0) > pT) svg += `<rect x="${pL}" y="${pT}" width="${Math.max(0, X(G.maxDdPctMax) - pL).toFixed(1)}" height="${Math.max(0, Y(0) - pT).toFixed(1)}" fill="#26a69a" opacity="0.08"/>`;
   rSc.ticks.forEach(v => {
     const y = Y(v), isZ = Math.abs(v) < 1e-9;
     svg += `<line x1="${pL}" x2="${W-pR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${isZ?"#26a69a":"#182234"}"${isZ?' stroke-dasharray="4 3"':""}/>`;
     svg += `<text x="${W-pR+7}" y="${(y+3.5).toFixed(1)}" text-anchor="start" font-size="9.5" fill="${isZ?"#26a69a":"#8fa0b6"}" font-family="var(--mono)">${fmtCi(v)}</text>`;
   });
-  [0, 5, 10, 15, 20, 25].forEach(dd => {
+  [0, 5, 10, 15, 20, G.maxDdPctMax].forEach(dd => {
     const x = X(dd);
-    svg += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${pT}" y2="${pT+ph}" stroke="${dd===25?"#ef5350":"#151e2e"}"${dd===25?' stroke-dasharray="4 3"':""}/>`;
-    svg += `<text x="${x.toFixed(1)}" y="${pT+ph+15}" text-anchor="middle" font-size="9.5" fill="${dd===25?"#ef5350":"#94a3b8"}" font-family="var(--mono)">${dd}%</text>`;
+    svg += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${pT}" y2="${pT+ph}" stroke="${dd===G.maxDdPctMax?"#ef5350":"#151e2e"}"${dd===G.maxDdPctMax?' stroke-dasharray="4 3"':""}/>`;
+    svg += `<text x="${x.toFixed(1)}" y="${pT+ph+15}" text-anchor="middle" font-size="9.5" fill="${dd===G.maxDdPctMax?"#ef5350":"#94a3b8"}" font-family="var(--mono)">${dd}%</text>`;
   });
   pts.forEach((r, idx) => {
     const cx = X(r.gate.maxdd), cy = Y(r.dayCiLo);
@@ -640,7 +640,7 @@ const rowsRec = [
   ["חתימת SHA-256 של הקובץ הבינארי", (M.binary||{}).hash],
   ["חתימה נעולה ב־PLAN.md", (M.binary||{}).pinnedHash],
   ["חתימת PLAN.md", rec.planSha],
-  ["חתימת המאגר הבתולי הנעול", rec.poolSha || "טרם ננעל — ממתין ל־300w / 12 ימים"],
+  ["חתימת המאגר הבתולי הנעול", rec.poolSha || `טרם ננעל — ממתין ל־${G.virginPoolMinWindows}w / ${G.virginPoolMinUtcDates} ימים`],
   ["חלונות בתולים / תאריכי UTC", `${M.virginReady ?? 0} חלונות · ${M.virginDates ?? 0} ימי UTC (חפיפה: ${rec.overlapCount ?? 0} · Holdout: ${rec.holdoutHits ?? 0})`],
   ["חלונות במניפסט data/pristine", rec.manifest],
   ["תיקיית הריצה", rec.runDir],
@@ -716,15 +716,15 @@ function openRow(r, op){
 (function gatesMatrix(){
   var headEl = document.getElementById("gatesHead"), bodyEl = document.getElementById("gatesBody"), countEl = document.getElementById("gatesCount");
   if(!headEl || !bodyEl) return;
-  var ACTIVE_GATES = ["VIRGIN_POOL_OK","LOG_SYNC_N","EXEC_INTEGRITY","NET_0_USD","DAY_CI95_LO_USD_W","MAX_DD_PCT","BEATS_BENCH_NET"];
-  var SHORT_GATE = { VIRGIN_POOL_OK:"מאגר", LOG_SYNC_N:"סנכרון", EXEC_INTEGRITY:"ביצוע", NET_0_USD:"Net", DAY_CI95_LO_USD_W:"DayCI95", MAX_DD_PCT:"MaxDD", BEATS_BENCH_NET:"מול 44-c" };
+  var ACTIVE_GATES = G.blocking;
+  var SHORT_GATE = { VIRGIN_POOL_OK:"מאגר", LOG_SYNC_N:"סנכרון", EXEC_INTEGRITY:"ביצוע", NET_0_USD:"Net", BLOCK_BOOT_POS_PCT:"BlockBoot", MAX_DD_PCT:"MaxDD", BEATS_BENCH_NET:"מול 44-c" };
   var gates = [
-    {id:"VIRGIN_POOL_OK", sub:"מאגר בתולי >= 300w על פני >= 12 ימי UTC · 0 חפיפה · 0 Holdout"},
-    {id:"LOG_SYNC_N", sub:"כל חלונות המאגר הושלמו וסכום הלוגים תואם עד $0.005"},
+    {id:"VIRGIN_POOL_OK", sub:`מאגר בתולי >= ${G.virginPoolMinWindows}w על פני >= ${G.virginPoolMinUtcDates} ימי UTC · 0 חפיפה · 0 Holdout`},
+    {id:"LOG_SYNC_N", sub:`כל חלונות המאגר הושלמו וסכום הלוגים תואם עד $${G.logSyncTolUsd}`},
     {id:"EXEC_INTEGRITY", sub:"flatten_failures = 0 ואפס פערי התאמה חשבונאית"},
     {id:"NET_0_USD", sub:"סך רווח נקי 0% > $0 על החלונות הבתולים"},
-    {id:"DAY_CI95_LO_USD_W", sub:"גבול תחתון 95% (10,000 דגימות יומיות) > $0/w · ללא ויתור"},
-    {id:"MAX_DD_PCT", sub:"ירידה מקסימלית משיא ההון <= 25%"},
+    {id:"BLOCK_BOOT_POS_PCT", sub:`חלק הדגימות החיוביות ב-Bootstrap בלוקים כרונולוגי >= ${G.blockBootPosPctMin}% · ללא ויתור`},
+    {id:"MAX_DD_PCT", sub:`ירידה מקסימלית משיא ההון <= ${G.maxDdPctMax}%`},
     {id:"BEATS_BENCH_NET", sub:"Net 0% גבוה מבקרת 44-c (DEFAULTS.json) באותו דיליי"}
   ];
   function gateVal(r, id){
@@ -735,7 +735,7 @@ function openRow(r, op){
       case "LOG_SYNC_N": { var s = logSyncOf(r); return s ? '<bdi dir="ltr">' + s.n + 'w · Δ$' + s.diff.toFixed(3) + '</bdi>' : "—"; }
       case "EXEC_INTEGRITY": return (r.flattenFailures!=null && r.reconDiffAbsSum!=null) ? '<bdi dir="ltr">F:' + r.flattenFailures + ' R:' + r.reconDiffAbsSum + '</bdi>' : "—";
       case "NET_0_USD": return money(r.net0);
-      case "DAY_CI95_LO_USD_W": return money4(r.dayCiLo);
+      case "BLOCK_BOOT_POS_PCT": return r.blockBootPosPct == null ? "—" : '<bdi dir="ltr">' + r.blockBootPosPct.toFixed(1) + '%</bdi>';
       case "MAX_DD_PCT": return pp(g.maxdd);
       case "BEATS_BENCH_NET": return r.role === "bench" ? "בקרה" : (r.deltaBenchNet == null ? "—" : money(r.deltaBenchNet));
     }
