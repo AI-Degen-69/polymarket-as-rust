@@ -2448,6 +2448,42 @@ impl LivePaperSimulator {
         self.window_max_abs_unpaired_micro = self.window_max_abs_unpaired_micro.max(unpaired);
     }
 
+    /// Shared window-close accounting for the settled and incomplete paths:
+    /// classify the residual unpaired queue into dust vs stranded, then fold
+    /// the window into the cumulative counters. Returns the (dust, stranded)
+    /// split for the window_end event.
+    fn close_window_counters(
+        &mut self,
+        unpaired_micro: u64,
+        complete: bool,
+        window_realized: i64,
+    ) -> (u64, u64) {
+        let min_order_micro = self.desc.min_order_size_micro.as_u64();
+        let (window_dust_shares_micro, window_stranded_shares_micro) = if unpaired_micro == 0 {
+            (0, 0)
+        } else if unpaired_micro < min_order_micro {
+            (unpaired_micro, 0)
+        } else {
+            (0, unpaired_micro)
+        };
+        self.sum_window_realized_pnl_micro = self
+            .sum_window_realized_pnl_micro
+            .saturating_add(window_realized);
+        self.windows_total = self.windows_total.saturating_add(1);
+        if complete {
+            self.windows_complete = self.windows_complete.saturating_add(1);
+        } else {
+            self.windows_incomplete = self.windows_incomplete.saturating_add(1);
+        }
+        self.cum_residual_dust_shares_micro = self
+            .cum_residual_dust_shares_micro
+            .saturating_add(window_dust_shares_micro);
+        self.cum_residual_stranded_shares_micro = self
+            .cum_residual_stranded_shares_micro
+            .saturating_add(window_stranded_shares_micro);
+        (window_dust_shares_micro, window_stranded_shares_micro)
+    }
+
     /// Consumes L2 depth filled by a simulated taker flatten so subsequent 10Hz ticks do not
     /// repeatedly fill against already-depleted book levels before the next market update.
     fn consume_book_liquidity(
@@ -4176,25 +4212,8 @@ impl LivePaperSimulator {
             .saturating_sub(self.window_start_markout_5s_sum_micro);
         let window_mo5s_bps = window_markout_bps(window_mo5s_sum, window_mo5s_samples);
         let unpaired_micro = residual_q_up_micro.abs_diff(residual_q_dn_micro);
-        let min_order_micro = self.desc.min_order_size_micro.as_u64();
-        let (window_dust_shares_micro, window_stranded_shares_micro) = if unpaired_micro == 0 {
-            (0, 0)
-        } else if unpaired_micro < min_order_micro {
-            (unpaired_micro, 0)
-        } else {
-            (0, unpaired_micro)
-        };
-        self.sum_window_realized_pnl_micro = self
-            .sum_window_realized_pnl_micro
-            .saturating_add(window_realized);
-        self.windows_total = self.windows_total.saturating_add(1);
-        self.windows_complete = self.windows_complete.saturating_add(1);
-        self.cum_residual_dust_shares_micro = self
-            .cum_residual_dust_shares_micro
-            .saturating_add(window_dust_shares_micro);
-        self.cum_residual_stranded_shares_micro = self
-            .cum_residual_stranded_shares_micro
-            .saturating_add(window_stranded_shares_micro);
+        let (window_dust_shares_micro, window_stranded_shares_micro) =
+            self.close_window_counters(unpaired_micro, true, window_realized);
         let window_kelly_open_snap = self.kelly.as_ref().map(KellySizer::snapshot);
         let window_kelly_v_max_micro = self.active_window_v_max_micro.0;
         let kelly_snap = if let Some(ks) = self.kelly.as_mut() {
@@ -4557,25 +4576,8 @@ impl LivePaperSimulator {
                 .saturating_sub(self.window_start_markout_5s_sum_micro);
             let window_mo5s_bps = window_markout_bps(window_mo5s_sum, window_mo5s_samples);
             let unpaired_micro = self.ledger.filled_up.0.abs_diff(self.ledger.filled_dn.0);
-            let min_order_micro = self.desc.min_order_size_micro.as_u64();
-            let (window_dust_shares_micro, window_stranded_shares_micro) = if unpaired_micro == 0 {
-                (0, 0)
-            } else if unpaired_micro < min_order_micro {
-                (unpaired_micro, 0)
-            } else {
-                (0, unpaired_micro)
-            };
-            self.sum_window_realized_pnl_micro = self
-                .sum_window_realized_pnl_micro
-                .saturating_add(window_realized);
-            self.windows_total = self.windows_total.saturating_add(1);
-            self.windows_incomplete = self.windows_incomplete.saturating_add(1);
-            self.cum_residual_dust_shares_micro = self
-                .cum_residual_dust_shares_micro
-                .saturating_add(window_dust_shares_micro);
-            self.cum_residual_stranded_shares_micro = self
-                .cum_residual_stranded_shares_micro
-                .saturating_add(window_stranded_shares_micro);
+            let (window_dust_shares_micro, window_stranded_shares_micro) =
+                self.close_window_counters(unpaired_micro, false, window_realized);
             self.update_window_max_unpaired();
             let slug = self.desc.slug.clone();
             let window_index = self.epoch_num;
