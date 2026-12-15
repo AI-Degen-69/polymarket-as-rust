@@ -9,7 +9,7 @@ This page holds no measurements of its own. It points at the evidence.
 |---|---|
 | Primary region | AWS `eu-west-1` (Dublin, Ireland) — **GO**, verified on a paired 5-minute probe |
 | London `eu-west-2` | Blocked for us until Polymarket KYC/KYB co-location approval |
-| Fallback region | `eu-north-1` (Stockholm) |
+| Fallback region | `eu-central-2` (Zurich) first, `eu-north-1` (Stockholm) secondary |
 | Profiles | `management` (billing/org only, never runs servers), `poly-bot` (workload account that runs EC2) |
 | Hardening baseline | SSH port `29417` from home IP /32 only, key-only auth, no root/password login, `ufw`, `fail2ban`, `unattended-upgrades`, `chrony` to Amazon Time Sync, IMDSv2 required |
 | Live status | Paper only. `canary-live` stays hard-gated off in code until Stage 6/7 gates pass |
