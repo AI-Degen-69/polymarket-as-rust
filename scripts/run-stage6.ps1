@@ -42,8 +42,8 @@ param(
     [string]$Stage3PoolList = "tournament/stage-3/inputs/pristine-903w.txt",
     [string]$DataDir = "",
     [string]$Root = "logs/sweeps/stage-6",
-    [int]$MinVirginWindows = 300,
-    [int]$MinUtcDates = 7,
+    [int]$MinVirginWindows = 0,
+    [int]$MinUtcDates = 0,
     [switch]$FreezePool,
     [switch]$SkipGateVerify,
     [switch]$SkipDashboard,
@@ -58,6 +58,17 @@ if ($HeartbeatSeconds -lt 1) { $HeartbeatSeconds = 1 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $repoRoot
+
+# Thresholds live in tournament/stage-6/gates.json. PLAN.md owns the rule; the
+# registry holds the number, and the builder and the page read the same file.
+$gatesPath = Join-Path $repoRoot "tournament/stage-6/gates.json"
+if (-not (Test-Path -LiteralPath $gatesPath)) {
+    Write-Host "STOP: gate registry missing at $gatesPath" -ForegroundColor Red
+    exit 1
+}
+$gates = Get-Content -LiteralPath $gatesPath -Raw | ConvertFrom-Json
+if ($MinVirginWindows -le 0) { $MinVirginWindows = [int]$gates.virginPoolMinWindows }
+if ($MinUtcDates -le 0) { $MinUtcDates = [int]$gates.virginPoolMinUtcDates }
 
 function Stop-Run([string]$Message) {
     Write-Host "STOP: $Message" -ForegroundColor Red
@@ -146,12 +157,12 @@ function Show-BlockSummary([string]$SummaryPath) {
     }
 }
 
-# Hard floor check (PLAN.md section 4)
-if ($MinVirginWindows -lt 300) {
-    Stop-Run "MinVirginWindows=$MinVirginWindows violates PLAN.md hard floor (>= 300)."
+# Hard floor check (gates.json == PLAN.md section 4)
+if ($MinVirginWindows -lt $gates.virginPoolMinWindows) {
+    Stop-Run "MinVirginWindows=$MinVirginWindows violates PLAN.md hard floor (>= $($gates.virginPoolMinWindows))."
 }
-if ($MinUtcDates -lt 7) {
-    Stop-Run "MinUtcDates=$MinUtcDates violates PLAN.md hard floor (>= 7 UTC dates)."
+if ($MinUtcDates -lt $gates.virginPoolMinUtcDates) {
+    Stop-Run "MinUtcDates=$MinUtcDates violates PLAN.md hard floor (>= $($gates.virginPoolMinUtcDates) UTC dates)."
 }
 
 if ([string]::IsNullOrWhiteSpace($BinPath)) {

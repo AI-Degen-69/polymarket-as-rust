@@ -39,12 +39,27 @@ RECORD = BASE / "record.json"
 BIN_REL = "target/release/poly-as.exe"
 PINNED_BIN_SHA = "72135CC8D585C501A5116EA6E3D3E99CB6878831909842709F4B1E240B24590A"
 
-MIN_VIRGIN_WINDOWS = 300
-MIN_UTC_DATES = 7
+# Single source for every Stage 6 threshold. PLAN.md owns the rule; this file
+# holds the number, and the launcher and the page read it too.
+GATES_PATH = ROOT / "tournament/stage-6/gates.json"
+GATES = json.loads(GATES_PATH.read_text(encoding="utf-8"))
 
-# Pre-registered UTC-day bootstrap constants (matches scripts/exp_window_verdict.py).
-BOOTSTRAP_RESAMPLES = 10_000
-BOOTSTRAP_SEED = 20261129
+# Static prose in template.html restates these numbers. Substituting them at
+# build time keeps the labels and the evaluated gates on one source.
+GATE_TOKENS = {
+    "__GATE_MIN_WINDOWS__": str(GATES["virginPoolMinWindows"]),
+    "__GATE_MIN_UTC_DATES__": str(GATES["virginPoolMinUtcDates"]),
+    "__GATE_BLOCK_BOOT_PCT__": str(GATES["blockBootPosPctMin"]),
+    "__GATE_MAX_DD_PCT__": str(GATES["maxDdPctMax"]),
+    "__GATE_LOG_SYNC_TOL__": str(GATES["logSyncTolUsd"]),
+}
+
+MIN_VIRGIN_WINDOWS = GATES["virginPoolMinWindows"]
+MIN_UTC_DATES = GATES["virginPoolMinUtcDates"]
+
+# Pre-registered equal-size chronological block bootstrap (Stage 6 Amendment 1).
+BOOTSTRAP_RESAMPLES = GATES["blockBootDraws"]
+BOOTSTRAP_SEED = GATES["blockBootSeed"]
 
 TAIL_BYTES = 32768
 
@@ -292,7 +307,7 @@ def day_bootstrap_ci(
 
 def equal_block_bootstrap(
     nets_usd: list[float],
-    target_size: int = 25,
+    target_size: int = GATES["blockBootTargetWindows"],
     resamples: int = BOOTSTRAP_RESAMPLES,
     seed: int = BOOTSTRAP_SEED,
 ) -> tuple[float, float, int, int, float] | None:
@@ -303,7 +318,7 @@ def equal_block_bootstrap(
     n_tot = len(nets_usd)
     if n_tot < 2:
         return None
-    k = max(12, round(n_tot / target_size))
+    k = max(GATES["blockBootMinBlocks"], round(n_tot / target_size))
     if k > n_tot:
         k = n_tot
     base, rem = divmod(n_tot, k)
@@ -685,12 +700,13 @@ def evaluate_stage6(rows: list[dict], pw_maps: dict[str, dict[str, tuple[str, fl
 
         g_pool = pool_ok
         g_sync = (r.get("logN") == n_pool and n_pool > 0 and r.get("logBad") == 0
-                  and r.get("logDiff") is not None and r["logDiff"] <= 0.005)
+                  and r.get("logDiff") is not None and r["logDiff"] <= GATES["logSyncTolUsd"])
         g_exec = (r.get("flattenFailures") == 0 and r.get("reconDiffAbsSum") == 0
                   and r.get("logN") == n_pool and r.get("logBad") == 0)
         g_net = (r.get("net0") is not None and r["net0"] > 0)
-        g_ci = (r.get("blockBootPosPct") is not None and r["blockBootPosPct"] >= 60.0)
-        g_dd = (dd is not None and dd <= 25.0)
+        g_ci = (r.get("blockBootPosPct") is not None
+                and r["blockBootPosPct"] >= GATES["blockBootPosPctMin"])
+        g_dd = (dd is not None and dd <= GATES["maxDdPctMax"])
         g_beat = (r.get("beatsBench") is True)
 
         r["stage6State"] = "pass" if all([g_pool, g_sync, g_exec, g_net, g_ci, g_dd, g_beat]) else "fail"
@@ -883,7 +899,7 @@ def main() -> None:
     checklist = [
         dict(n=1, item="אישור ונעילת תכנית שלב 6 (PLAN.md · 65-b + 46-b + 44-c)",
              ok=bool(plan_sha), detail=str(plan_sha)[:16] if plan_sha else "חסר", src="measured"),
-        dict(n=2, item="מאגר בתולי >= 300 חלונות על פני >= 12 ימי UTC (0 חפיפה, 0 Holdout)",
+        dict(n=2, item=f"מאגר בתולי >= {MIN_VIRGIN_WINDOWS} חלונות על פני >= {MIN_UTC_DATES} ימי UTC (0 חפיפה, 0 Holdout)",
              ok=(True if v_ok else None),
              detail=f"{v_n}/{MIN_VIRGIN_WINDOWS} חלונות · {v_d}/{MIN_UTC_DATES} ימים"
                     + (" · נעול" if pool_frozen else " · באיסוף"),
@@ -902,7 +918,7 @@ def main() -> None:
 
     if len(measured) == 0 and not pool_frozen:
         status = "LOCKED — COLLECTING VIRGIN DATA"
-        note = (f"תכנית שלב 6 נעולה (65-b + 46-b + בקרת 44-c ב־20ms וב־5ms · 7 שערי AND ללא ויתור על DAY_CI95_LO > $0/w). "
+        note = (f"תכנית שלב 6 נעולה (65-b + 46-b + בקרת 44-c ב־20ms וב־5ms · 7 שערי AND ללא ויתור על BLOCK_BOOT_POS_PCT ≥ {GATES['blockBootPosPctMin']}%). "
                 f"ממתין להשלמת המאגר הבתולי: {v_n}/{MIN_VIRGIN_WINDOWS} חלונות על פני {v_d}/{MIN_UTC_DATES} ימי UTC.")
     elif len(measured) == 0:
         status = "READY TO RUN"
@@ -970,6 +986,7 @@ def main() -> None:
             if k in archive["meta"]:
                 meta[k] = archive["meta"][k]
 
+    meta["gates"] = GATES
     payload = {"meta": meta, "rows": rows}
     js = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     (BASE / "data.json").write_text(js, encoding="utf-8")
@@ -985,6 +1002,11 @@ def main() -> None:
         .replace("__TABLE_SORT__", TABLE_SORT.read_text(encoding="utf-8"))
         .replace("__DATA__", js.replace("<", "\\u003c"))
     )
+    unknown = set(re.findall(r"__GATE_[A-Z0-9_]+__", page)) - set(GATE_TOKENS)
+    if unknown:
+        raise SystemExit(f"unknown gate token(s) in template: {sorted(unknown)}")
+    for token, value in GATE_TOKENS.items():
+        page = page.replace(token, value)
     (BASE / "stage-6-dashboard.html").write_text(page, encoding="utf-8")
 
     print(f"status={status} outcome={decision_outcome} rows={len(rows)} measured={len(measured)} virgin={v_n}w ({v_d}d)")

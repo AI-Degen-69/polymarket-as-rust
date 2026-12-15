@@ -1,0 +1,25 @@
+{
+  "source": "tournament/stage-6/PLAN.md section 3 (Amendment 1, 2026-12-15)",
+  "blocking": [
+    "VIRGIN_POOL_OK",
+    "LOG_SYNC_N",
+    "EXEC_INTEGRITY",
+    "NET_0_USD",
+    "BLOCK_BOOT_POS_PCT",
+    "MAX_DD_PCT",
+    "BEATS_BENCH_NET"
+  ],
+  "reportOnly": [
+    "BLOCK_CI95_LO_USD_W",
+    "DAY_CI95_LO_USD_W"
+  ],
+  "virginPoolMinWindows": 300,
+  "virginPoolMinUtcDates": 7,
+  "blockBootPosPctMin": 60.0,
+  "blockBootDraws": 10000,
+  "blockBootSeed": 20261129,
+  "blockBootTargetWindows": 25,
+  "blockBootMinBlocks": 12,
+  "maxDdPctMax": 25.0,
+  "logSyncTolUsd": 0.005
+}

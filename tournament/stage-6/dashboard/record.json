@@ -1,14 +1,14 @@
 {
  "meta": {
   "status": "LOCKED — COLLECTING VIRGIN DATA",
-  "statusNote": "תכנית שלב 6 נעולה (65-b + 46-b + בקרת 44-c ב־20ms וב־5ms · 7 שערי AND ללא ויתור על DAY_CI95_LO > $0/w). ממתין להשלמת המאגר הבתולי: 218/300 חלונות על פני 7/7 ימי UTC.",
+  "statusNote": "תכנית שלב 6 נעולה (65-b + 46-b + בקרת 44-c ב־20ms וב־5ms · 7 שערי AND ללא ויתור על BLOCK_BOOT_POS_PCT ≥ 60.0%). ממתין להשלמת המאגר הבתולי: 234/300 חלונות על פני 7/7 ימי UTC.",
   "decisionOutcome": "PENDING",
   "source": "live",
-  "windows": 218,
+  "windows": 234,
   "dates": 7,
   "poolFrozen": false,
   "virginPoolOk": false,
-  "virginReady": 218,
+  "virginReady": 234,
   "virginDates": 7,
   "blocks": 4,
   "blocksRun": 0,
@@ -34,7 +34,7 @@
    "2026-12-12": 17,
    "2026-12-13": 41,
    "2026-12-14": 25,
-   "2026-12-15": 33
+   "2026-12-15": 49
   },
   "blocksInfo": [
    {
@@ -80,9 +80,9 @@
    },
    {
     "n": 2,
-    "item": "מאגר בתולי >= 300 חלונות על פני >= 12 ימי UTC (0 חפיפה, 0 Holdout)",
+    "item": "מאגר בתולי >= 300 חלונות על פני >= 7 ימי UTC (0 חפיפה, 0 Holdout)",
     "ok": null,
-    "detail": "218/300 חלונות · 7/7 ימים · באיסוף",
+    "detail": "234/300 חלונות · 7/7 ימים · באיסוף",
     "src": "measured"
    },
    {
@@ -113,20 +113,45 @@
    "pinnedHash": "72135CC8D585C501A5116EA6E3D3E99CB6878831909842709F4B1E240B24590A"
   },
   "record": {
-   "head": "82b9807",
+   "head": "8098b1f",
    "lastRust": "e9356bb 2026-12-15T02:00:21+02:00",
    "poolSha": null,
    "planSha": "d137f2e3c9a7987e1d25944e0113a44560e8e6d4d3289f5e59016bb7ade02fe1",
-   "poolRows": 218,
+   "poolRows": 234,
    "overlapCount": 0,
    "holdoutHits": 0,
-   "manifest": 1121,
-   "manifestUpdated": "2026-12-15T16:35:41Z",
-   "runDir": "C:\\Users\\Tiger\\.gemini\\antigravity\\worktrees\\polymarket-as-rust\\frozen_rocket_drifts_17h14\\logs\\sweeps\\stage-6",
+   "manifest": 1137,
+   "manifestUpdated": "2026-12-15T21:53:22Z",
+   "runDir": "C:\\Users\\Tiger\\.local\\share\\opencode\\worktree\\e67ba2\\swift-circuit\\logs\\sweeps\\stage-6",
    "dataDir": "C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\data"
   },
-  "built": "2026-12-15T19:32Z",
-  "sha": "33a96d991798"
+  "built": "2026-12-15T23:02Z",
+  "sha": "010347d328e1",
+  "gates": {
+   "source": "tournament/stage-6/PLAN.md section 3 (Amendment 1, 2026-12-15)",
+   "blocking": [
+    "VIRGIN_POOL_OK",
+    "LOG_SYNC_N",
+    "EXEC_INTEGRITY",
+    "NET_0_USD",
+    "BLOCK_BOOT_POS_PCT",
+    "MAX_DD_PCT",
+    "BEATS_BENCH_NET"
+   ],
+   "reportOnly": [
+    "BLOCK_CI95_LO_USD_W",
+    "DAY_CI95_LO_USD_W"
+   ],
+   "virginPoolMinWindows": 300,
+   "virginPoolMinUtcDates": 7,
+   "blockBootPosPctMin": 60.0,
+   "blockBootDraws": 10000,
+   "blockBootSeed": 20261129,
+   "blockBootTargetWindows": 25,
+   "blockBootMinBlocks": 12,
+   "maxDdPctMax": 25.0,
+   "logSyncTolUsd": 0.005
+  }
  },
  "rows": [
   {
