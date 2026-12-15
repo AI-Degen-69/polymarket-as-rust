@@ -640,7 +640,7 @@ const rowsRec = [
   ["חתימת SHA-256 של הקובץ הבינארי", (M.binary||{}).hash],
   ["חתימה נעולה ב־PLAN.md", (M.binary||{}).pinnedHash],
   ["חתימת PLAN.md", rec.planSha],
-  ["חתימת המאגר הבתולי הנעול", rec.poolSha || "טרם ננעל — ממתין ל־300w / 12 ימים"],
+  ["חתימת המאגר הבתולי הנעול", rec.poolSha || `טרם ננעל — ממתין ל־${G.virginPoolMinWindows}w / ${G.virginPoolMinUtcDates} ימים`],
   ["חלונות בתולים / תאריכי UTC", `${M.virginReady ?? 0} חלונות · ${M.virginDates ?? 0} ימי UTC (חפיפה: ${rec.overlapCount ?? 0} · Holdout: ${rec.holdoutHits ?? 0})`],
   ["חלונות במניפסט data/pristine", rec.manifest],
   ["תיקיית הריצה", rec.runDir],
