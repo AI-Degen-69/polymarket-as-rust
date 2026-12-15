@@ -44,7 +44,7 @@ The written quality bar for this repo. These are non-negotiable gates; anything 
 | Prohibited files (`.env`, `logs/`) | **Enforced** (regex `^(.*/)?\.env$\|^logs/`) | Not checked | **Manual diff review required** |
 | Prohibited files (`.env.*`, `data/`, `*.jsonl`, `*.log`, secret content) | Not checked by hook regex | Not checked | **Manual diff review required** |
 
-> Note: `.github/workflows/ci.yml` skips the `rust-windows` job (both Rust and PowerShell checks) when a PR modifies only `*.md` or `docs/**` via `paths-ignore`.
+> Note: `.github/workflows/ci.yml` skips the `rust-windows` job (both Rust and PowerShell checks) when a PR modifies only `*.md`, `docs/**`, or `tournament/**` (via the `changes` job filter).
 
 ## Hook activation
 
