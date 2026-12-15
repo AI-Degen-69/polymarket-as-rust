@@ -16,9 +16,10 @@ permissions:
   contents: read
 
 jobs:
-  # Docs-only PRs skip the Rust job: Markdown and docs/ cannot change compiled
-  # behavior, so the local fmt gate and PR review are enough for them. The flag
-  # guard below still runs, because it reads docs/experiments/*.md.
+  # Docs- and tournament-only PRs skip the Rust job: Markdown, docs/, and
+  # tournament/ cannot change compiled Rust or scripts/*.ps1 behavior, so the
+  # local fmt gate and PR review are enough for them. The Python guard below
+  # still runs, because it reads docs/experiments/*.md.
   changes:
     name: Detect non-doc changes
     runs-on: ubuntu-latest
@@ -40,7 +41,7 @@ jobs:
             exit 0
           fi
           changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
-            | grep -Ev '(^|/)docs/|\.md$' || true)
+            | grep -Ev '(^|/)docs/|^tournament/|\.md$' || true)
           if [ -n "$changed" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
