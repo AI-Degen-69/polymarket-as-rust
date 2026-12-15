@@ -699,7 +699,7 @@ def main():
                 f"Ireland 20ms: {done_5a}/5 · London 5ms: {done_5b}/5 · Stress 60ms: {done_5c}/5.")
     else:
         status = "READ COMPLETE"
-        note = "כל 15 הבלוקים הסתיימו (48 שורות · 43,344 חלונות). כל 9 תנאי המעבר ו־DAY_CI95_LO חושבו; ממתין להחלטת מפעיל על ההקפאה לשלב 6."
+        note = "כל 15 הבלוקים הסתיימו (48 שורות · 43,344 חלונות). שלב 5 הושלם ונסגר: 65-b (Cap $300) ו־46-b (Cap $100) הוקפאו לשלב 6 באישור מפעיל לצד בקרת 44-c (DEFAULTS.json)."
 
     arm_stat = {
         a_k: {
@@ -755,7 +755,7 @@ def main():
                 meta[k] = archive["meta"][k]
         rec_chk = {c["n"]: c for c in archive["meta"].get("checklist", [])}
         for c in checklist:
-            if c["n"] in rec_chk and c["ok"] is None:
+            if c["n"] in rec_chk and (c["ok"] is None or (c["n"] == 3 and virgin_ready is None)):
                 c.update(ok=rec_chk[c["n"]]["ok"], detail=rec_chk[c["n"]]["detail"], src="recorded")
 
     payload = {"meta": meta, "rows": rows}
