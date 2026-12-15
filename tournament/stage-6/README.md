@@ -9,3 +9,10 @@
 - **Virgin Pool Floor:** `>= 300` virgin pristine `5m` windows across **`>= 7` distinct UTC dates** (`0` overlap with `pristine-903w.txt` / Stages `1–5` / `data/holdout-sealed/`).
 - **Blocking Gates (`7`, `AND`, Zero Waiver):** `VIRGIN_POOL_OK`, `LOG_SYNC_N`, `EXEC_INTEGRITY`, `NET_0_USD > $0`, `BLOCK_BOOT_POS_PCT >= 60.0%` (`~25w` equal chronological blocks, `10,000` resamples), `MAX_DD_PCT <= 25%`, `BEATS_BENCH_NET`. `BLOCK_CI95_LO`, legacy `DAY_CI95_LO`, `Markout 1s/5s`, `WorstWin` (`G7`), and `Drag/Tail` (`G5`) are report-only diagnostics.
 - **Subfolders:** `inputs/`, `ledger/`, `dashboard/`.
+- **Launcher & Dashboard:**
+  - Pre-run / live dashboard: [`dashboard/stage-6-dashboard.html`](dashboard/stage-6-dashboard.html) (rebuilt by [`dashboard/build_dashboard.py`](dashboard/build_dashboard.py))
+  - Single-command launcher: [`../../scripts/run-stage6.ps1`](../../scripts/run-stage6.ps1)
+  - On `20.12` (once `>= 300` virgin windows across `>= 12` UTC dates are collected):
+    1. `pwsh -NoProfile -File scripts/run-stage6.ps1 -FreezePool`
+    2. Commit `tournament/stage-6/inputs/pristine-virgin-oos.txt`
+    3. `pwsh -NoProfile -File scripts/run-stage6.ps1` (runs all `6` configs, verifies `LOG_SYNC_N` & `EXEC_INTEGRITY`, and rebuilds `stage-6-dashboard.html` automatically)

@@ -42,7 +42,7 @@ tournament/
 | **Stage 3** | Full Chronological Confirmation | **Done** | `26` rows on `903w` (`11` UTC dates). `15/26` passed, `4` survived the tail bound. Track B finalist `S2-02a #2/4`. [Dashboard](stage-3/dashboard/stage-3-dashboard.html) · [Results](stage-3/ledger/results.md) |
 | **Stage 4** | Targeted Mechanism Ablation | **Done** | `9` blocks, `41` rows on `903w`: cap `$100`, toxic neighbour, `100 ms`. `22` rows pass the gates, `10` flags cleared, `1` held, and `14` of `15` rows advance to Stage 5. [Dashboard](stage-4/dashboard/stage-4-dashboard.html) |
 | **Stage 5** | Delay Envelope & Benchmark | **Done (Frozen)** | `15` blocks (`71`–`85`, `48` runs) on `903w`: `5 ms` London, `20 ms` Ireland, `40 ms` anchor, `60 ms` stress. `65-b` + `46-b` frozen into Stage 6. [Plan](stage-5/PLAN.md) · [Results](stage-5/ledger/results.md) · [Dashboard](stage-5/dashboard/stage-5-dashboard.html) |
-| **Stage 6** | Pre-Registered Clean OOS | **Locked (Collecting)** | `>= 300` virgin windows across `>= 7` UTC dates (`216/300` across `7` dates ready). Frozen: `65-b` + `46-b` + `44-c` control at `20 ms` & `5 ms` (`86`–`89`); `~25w` equal-block gate. [Plan](stage-6/PLAN.md) · [Stage 6](stage-6/README.md) |
+| **Stage 6** | Pre-Registered Clean OOS | **Locked (Collecting)** | `>= 300` virgin windows across `>= 7` UTC dates (`216/300` across `7` dates ready). Frozen: `65-b` + `46-b` + `44-c` control at `20 ms` & `5 ms` (`86`–`89`); `~25w` equal-block gate. [Plan](stage-6/PLAN.md) · [Stage 6](stage-6/README.md) · [Dashboard](stage-6/dashboard/stage-6-dashboard.html) |
 | **Stage 7** | `Live-Readiness Tier 2` & Relayer | **Planned** | Live paper, `fill_ratio` audit, signed ABI relayer. [Stage 7](stage-7/README.md) |
 | **Stage 8** | Canary Live (`8a`) & Scale (`8b`) | **Hard-Gated** | Track A `<= $25` (`8a`) -> Track B Kelly `>= $500` (`8b`). [Stage 8](stage-8/README.md) |
 
@@ -119,5 +119,5 @@ Stage 1 states that it has no gates: `G1`–`G4` were deferred, so it screens an
 - [Stage 3 Dashboard](stage-3/dashboard/stage-3-dashboard.html) · [Results](stage-3/ledger/results.md)
 - [Stage 4 Dashboard](stage-4/dashboard/stage-4-dashboard.html) · [Results](stage-4/ledger/results.md)
 - [Stage 5 Dashboard](stage-5/dashboard/stage-5-dashboard.html) · [Plan](stage-5/PLAN.md) · [Results](stage-5/ledger/results.md)
-- [Stage 6 Plan](stage-6/PLAN.md) · [Stage 6 README](stage-6/README.md)
+- [Stage 6 Plan](stage-6/PLAN.md) · [Stage 6 README](stage-6/README.md) · [Stage 6 Dashboard](stage-6/dashboard/stage-6-dashboard.html)
 - [Project State](../PROJECT_STATE.md) · [Documentation Index](../docs/README.md)
