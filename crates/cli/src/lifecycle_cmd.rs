@@ -977,11 +977,9 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
     let mut pricing_lat = LatencyTracker::new()?;
     let mut risk_lat = LatencyTracker::new()?;
     let mut total_lat = LatencyTracker::new()?;
-    let mut stats = LifecycleReportStats {
-        ledger_accounting_available: false,
-        entry_gate_enabled: false,
-        ..Default::default()
-    };
+    let mut stats = LifecycleReportStats::default();
+    stats.ledger_accounting_available = false;
+    stats.entry_gate_enabled = false;
 
     let (harness, mut priority_rx, mut routine_rx) = ActorPipelineHarness::new(64, 16);
 
@@ -1918,10 +1916,11 @@ impl LivePaperSimulator {
             window_max_abs_unpaired_micro: 0,
             reporter: LifecycleStreamReporter::new(display, theme::current())
                 .with_verbose_latency(verbose_latency),
-            stats: LifecycleReportStats {
-                entry_gate_enabled: entry_toxicity_cfg.is_some(),
-                entry_gate_mode: entry_toxicity_cfg.map(EntryToxicityConfig::mode_str),
-                ..Default::default()
+            stats: {
+                let mut stats = LifecycleReportStats::default();
+                stats.entry_gate_enabled = entry_toxicity_cfg.is_some();
+                stats.entry_gate_mode = entry_toxicity_cfg.map(EntryToxicityConfig::mode_str);
+                stats
             },
         };
         let _ = sim.publish_registry_snapshot();
@@ -2447,6 +2446,42 @@ impl LivePaperSimulator {
     fn update_window_max_unpaired(&mut self) {
         let unpaired = self.ledger.filled_up.0.abs_diff(self.ledger.filled_dn.0);
         self.window_max_abs_unpaired_micro = self.window_max_abs_unpaired_micro.max(unpaired);
+    }
+
+    /// Shared window-close accounting for the settled and incomplete paths:
+    /// classify the residual unpaired queue into dust vs stranded, then fold
+    /// the window into the cumulative counters. Returns the (dust, stranded)
+    /// split for the window_end event.
+    fn close_window_counters(
+        &mut self,
+        unpaired_micro: u64,
+        complete: bool,
+        window_realized: i64,
+    ) -> (u64, u64) {
+        let min_order_micro = self.desc.min_order_size_micro.as_u64();
+        let (window_dust_shares_micro, window_stranded_shares_micro) = if unpaired_micro == 0 {
+            (0, 0)
+        } else if unpaired_micro < min_order_micro {
+            (unpaired_micro, 0)
+        } else {
+            (0, unpaired_micro)
+        };
+        self.sum_window_realized_pnl_micro = self
+            .sum_window_realized_pnl_micro
+            .saturating_add(window_realized);
+        self.windows_total = self.windows_total.saturating_add(1);
+        if complete {
+            self.windows_complete = self.windows_complete.saturating_add(1);
+        } else {
+            self.windows_incomplete = self.windows_incomplete.saturating_add(1);
+        }
+        self.cum_residual_dust_shares_micro = self
+            .cum_residual_dust_shares_micro
+            .saturating_add(window_dust_shares_micro);
+        self.cum_residual_stranded_shares_micro = self
+            .cum_residual_stranded_shares_micro
+            .saturating_add(window_stranded_shares_micro);
+        (window_dust_shares_micro, window_stranded_shares_micro)
     }
 
     /// Consumes L2 depth filled by a simulated taker flatten so subsequent 10Hz ticks do not
@@ -4064,7 +4099,6 @@ impl LivePaperSimulator {
         self.stats.epochs_completed = self.stats.epochs_completed.saturating_add(1);
         self.stats.settlement_pnl_micro =
             self.stats.settlement_pnl_micro.saturating_add(settle_delta);
-        self.stats.realized_pnl_micro = self.ledger.realized_pnl_micro;
         self.epoch_settled = true;
         // Per-window net PnL: delta since this window started (settlement locks
         // realized, so window net = post-settle realized - window start realized).
@@ -4178,25 +4212,8 @@ impl LivePaperSimulator {
             .saturating_sub(self.window_start_markout_5s_sum_micro);
         let window_mo5s_bps = window_markout_bps(window_mo5s_sum, window_mo5s_samples);
         let unpaired_micro = residual_q_up_micro.abs_diff(residual_q_dn_micro);
-        let min_order_micro = self.desc.min_order_size_micro.as_u64();
-        let (window_dust_shares_micro, window_stranded_shares_micro) = if unpaired_micro == 0 {
-            (0, 0)
-        } else if unpaired_micro < min_order_micro {
-            (unpaired_micro, 0)
-        } else {
-            (0, unpaired_micro)
-        };
-        self.sum_window_realized_pnl_micro = self
-            .sum_window_realized_pnl_micro
-            .saturating_add(window_realized);
-        self.windows_total = self.windows_total.saturating_add(1);
-        self.windows_complete = self.windows_complete.saturating_add(1);
-        self.cum_residual_dust_shares_micro = self
-            .cum_residual_dust_shares_micro
-            .saturating_add(window_dust_shares_micro);
-        self.cum_residual_stranded_shares_micro = self
-            .cum_residual_stranded_shares_micro
-            .saturating_add(window_stranded_shares_micro);
+        let (window_dust_shares_micro, window_stranded_shares_micro) =
+            self.close_window_counters(unpaired_micro, true, window_realized);
         let window_kelly_open_snap = self.kelly.as_ref().map(KellySizer::snapshot);
         let window_kelly_v_max_micro = self.active_window_v_max_micro.0;
         let kelly_snap = if let Some(ks) = self.kelly.as_mut() {
@@ -4559,25 +4576,8 @@ impl LivePaperSimulator {
                 .saturating_sub(self.window_start_markout_5s_sum_micro);
             let window_mo5s_bps = window_markout_bps(window_mo5s_sum, window_mo5s_samples);
             let unpaired_micro = self.ledger.filled_up.0.abs_diff(self.ledger.filled_dn.0);
-            let min_order_micro = self.desc.min_order_size_micro.as_u64();
-            let (window_dust_shares_micro, window_stranded_shares_micro) = if unpaired_micro == 0 {
-                (0, 0)
-            } else if unpaired_micro < min_order_micro {
-                (unpaired_micro, 0)
-            } else {
-                (0, unpaired_micro)
-            };
-            self.sum_window_realized_pnl_micro = self
-                .sum_window_realized_pnl_micro
-                .saturating_add(window_realized);
-            self.windows_total = self.windows_total.saturating_add(1);
-            self.windows_incomplete = self.windows_incomplete.saturating_add(1);
-            self.cum_residual_dust_shares_micro = self
-                .cum_residual_dust_shares_micro
-                .saturating_add(window_dust_shares_micro);
-            self.cum_residual_stranded_shares_micro = self
-                .cum_residual_stranded_shares_micro
-                .saturating_add(window_stranded_shares_micro);
+            let (window_dust_shares_micro, window_stranded_shares_micro) =
+                self.close_window_counters(unpaired_micro, false, window_realized);
             self.update_window_max_unpaired();
             let slug = self.desc.slug.clone();
             let window_index = self.epoch_num;
@@ -4634,9 +4634,9 @@ impl LivePaperSimulator {
             )?;
         }
 
-        self.stats.realized_pnl_micro = self.ledger.realized_pnl_micro;
         let total_unreal = self.ledger.unrealized_pnl_micro(mid_up, mid_dn);
-        self.stats.unrealized_pnl_micro = total_unreal;
+        self.stats
+            .set_pnl(self.ledger.realized_pnl_micro, total_unreal);
         self.stats.incomplete_window_mtm_pnl_micro =
             if self.epoch_settled { 0 } else { total_unreal };
         self.stats.windows_total = self.windows_total;
