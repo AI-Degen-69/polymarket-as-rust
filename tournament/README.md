@@ -2,13 +2,13 @@
 
 Central, consistent workspace for every stage of the `polymarket-as-rust` parameter tournament and validation pipeline.
 
-> **Unified Hub:** Open [`tournament-hub.html`](tournament-hub.html) for the single entry point. It holds `לוח הטורניר` (the bracket board and window progress), one tab per finished stage with its embedded dashboard (`שלב 1`, `שלב 2`, `שלב 3`, `שלב 4`), an access card for every stage, and `שלבים 5–8` as the roadmap.
+> **Unified Hub:** Open [`tournament-hub.html`](tournament-hub.html) for the single entry point. It holds `לוח הטורניר` (the results table, live bracket board, stage cards, and pass criteria), one tab per stage with its embedded dashboard (`שלב 1`, `שלב 2`, `שלב 3`, `שלב 4`, `שלב 5`), an access card for every stage, and `שלבים 5–8` as the roadmap.
 
 ## Directory Layout
 
 ```text
 tournament/
-├── tournament-hub.html                         # Unified Tournament Hub (Board + Stage 1 + Stage 2 + Stage 3 + Stage 4 + Stages 5–8)
+├── tournament-hub.html                         # Unified Tournament Hub (Board + Stage 1 + Stage 2 + Stage 3 + Stage 4 + Stage 5 + Stages 5–8)
 ├── README.md                          # Master index (this file)
 ├── general/
 │   └── roadmap.md                     # End-to-end Stages 0–8a/8b roadmap & dual-track governance
@@ -27,8 +27,8 @@ tournament/
 │   └── artifacts/                     # Stage 2 scorecards & analysis artifacts
 ├── stage-3/                           # Full Chronological Confirmation (903w, 0 new OOS) — DONE, 1 Track B finalist
 ├── stage-4/                           # Targeted Mechanism Ablation — DONE (9 blocks, 41 rows)
-├── stage-5/                           # Candidate Freeze & Dual-Track Twin 2 Latency — PLANNED
-├── stage-6/                           # Pre-Registered Clean OOS (>= 300w fresh post-freeze) — PLANNED
+├── stage-5/                           # Delay Envelope & Benchmark — DONE (15 blocks, 48 rows, 65-b + 46-b frozen to Stage 6)
+├── stage-6/                           # Pre-Registered Clean OOS — LOCKED (collecting >= 300w / >= 12 UTC dates virgin OOS)
 ├── stage-7/                           # Live-Readiness Tier 2, Fill-Rate Audit & Signed Relayer — PLANNED
 └── stage-8/                           # Live Rollout: 8a Canary (<= $25) -> 8b Kelly Scale (>= $500) — HARD-GATED
 ```
@@ -117,4 +117,7 @@ Stage 1 states that it has no gates: `G1`–`G4` were deferred, so it screens an
 - [Stage 1 Split A Dashboard](stage-1/dashboard/stage-1-dashboard.html) · [Section order](#dashboard-section-order)
 - [Stage 2 Dashboard](stage-2/dashboard/stage-2-dashboard.html) · [Plan](stage-2/plan.md)
 - [Stage 3 Dashboard](stage-3/dashboard/stage-3-dashboard.html) · [Results](stage-3/ledger/results.md)
+- [Stage 4 Dashboard](stage-4/dashboard/stage-4-dashboard.html) · [Results](stage-4/ledger/results.md)
+- [Stage 5 Dashboard](stage-5/dashboard/stage-5-dashboard.html) · [Plan](stage-5/PLAN.md) · [Results](stage-5/ledger/results.md)
+- [Stage 6 Plan](stage-6/PLAN.md) · [Stage 6 README](stage-6/README.md)
 - [Project State](../PROJECT_STATE.md) · [Documentation Index](../docs/README.md)
