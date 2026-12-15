@@ -250,6 +250,7 @@ impl EntryToxicityTracker {
 pub(crate) struct LifecycleArgs {
     pub(crate) source: LifecycleSourceMode,
     pub(crate) display: LifecycleDisplayMode,
+    pub(crate) heartbeat_secs: u64,
     pub(crate) verbose_latency: bool,
     pub(crate) input: Option<PathBuf>,
     pub(crate) duration: String,
@@ -926,6 +927,7 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
         source_label,
         replay_input: replay_input.as_deref(),
         display: args.display,
+        heartbeat_secs: args.heartbeat_secs,
         verbose_latency: args.verbose_latency,
         candidate_gate,
         candidate_id: args.candidate_id.as_deref(),
@@ -1054,6 +1056,7 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
     print_stream_column_header(args.display);
     print_epoch_banner(1, "sim-epoch", None, start_ms, expiry_ms);
     let mut reporter = LifecycleStreamReporter::new(args.display, theme::current())
+        .with_heartbeat_secs(args.heartbeat_secs)
         .with_verbose_latency(args.verbose_latency);
     let mut resting_bid_up: Option<MicroUsdc> = None;
     let mut resting_bid_dn: Option<MicroUsdc> = None;
@@ -1923,6 +1926,11 @@ impl LivePaperSimulator {
         };
         let _ = sim.publish_registry_snapshot();
         Ok(sim)
+    }
+
+    fn with_heartbeat_secs(mut self, secs: u64) -> Self {
+        self.reporter = self.reporter.with_heartbeat_secs(secs);
+        self
     }
 
     fn with_exp_leg1_max_notional_micro(mut self, cap: Option<u64>) -> Self {
@@ -4850,6 +4858,7 @@ fn spawn_managed_session(
         priority_rx,
         routine_rx,
     )?
+    .with_heartbeat_secs(args.heartbeat_secs)
     .with_exp_leg1_max_notional_micro(args.exp_leg1_max_notional_micro);
     if let Some((sizer, state_path)) = kelly_opt {
         sim = sim.with_kelly(sizer, state_path);
@@ -7011,6 +7020,7 @@ mod tests {
         let err = run(LifecycleArgs {
             source: LifecycleSourceMode::SimEpoch,
             display: LifecycleDisplayMode::Stream,
+            heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
             verbose_latency: false,
             input: None,
             duration: "10s".to_string(),
@@ -7051,6 +7061,7 @@ mod tests {
         let err = run(LifecycleArgs {
             source: LifecycleSourceMode::SimEpoch,
             display: LifecycleDisplayMode::Stream,
+            heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
             verbose_latency: false,
             input: None,
             duration: "10s".to_string(),
@@ -7276,6 +7287,7 @@ mod tests {
         let err_live = run(LifecycleArgs {
             source: LifecycleSourceMode::Live,
             display: LifecycleDisplayMode::Stream,
+            heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
             verbose_latency: false,
             input: Some(fixture.clone()),
             duration: "10s".to_string(),
@@ -7308,6 +7320,7 @@ mod tests {
         let err_overwrite = run(LifecycleArgs {
             source: LifecycleSourceMode::Replay,
             display: LifecycleDisplayMode::Stream,
+            heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
             verbose_latency: false,
             input: Some(fixture.clone()),
             duration: "10s".to_string(),
@@ -7343,6 +7356,7 @@ mod tests {
         let ok_res = run(LifecycleArgs {
             source: LifecycleSourceMode::Replay,
             display: LifecycleDisplayMode::Stream,
+            heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
             verbose_latency: false,
             input: Some(fixture.clone()),
             duration: "10s".to_string(),
@@ -7394,6 +7408,7 @@ mod tests {
         let make_args = |jsonl: PathBuf| LifecycleArgs {
             source: LifecycleSourceMode::Replay,
             display: LifecycleDisplayMode::Stream,
+            heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
             verbose_latency: false,
             input: Some(fixture.clone()),
             duration: "10s".to_string(),
@@ -7473,6 +7488,7 @@ mod tests {
         run(LifecycleArgs {
             source: LifecycleSourceMode::Replay,
             display: LifecycleDisplayMode::Stream,
+            heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
             verbose_latency: false,
             input: Some(fixture.clone()),
             duration: "10s".to_string(),
@@ -8080,6 +8096,7 @@ mod tests {
         let make_spread_args = |src| LifecycleArgs {
             source: src,
             display: LifecycleDisplayMode::Stream,
+            heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
             verbose_latency: false,
             input: None,
             duration: "10s".to_string(),
@@ -8432,6 +8449,7 @@ mod tests {
         run(LifecycleArgs {
             source: LifecycleSourceMode::Replay,
             display: LifecycleDisplayMode::Stream,
+            heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
             verbose_latency: false,
             input: Some(in_path.clone()),
             duration: "10s".to_string(),
@@ -9654,6 +9672,7 @@ mod tests {
                 source_label: "Offline Replay (JSONL)",
                 replay_input: Some(Path::new("logs/captures/cap.jsonl")),
                 display: LifecycleDisplayMode::Stream,
+                heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
                 verbose_latency: false,
                 candidate_gate: None,
                 candidate_id: None,
@@ -9781,6 +9800,7 @@ mod tests {
         let base_args = |src: LifecycleSourceMode| LifecycleArgs {
             source: src,
             display: LifecycleDisplayMode::Stream,
+            heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
             verbose_latency: false,
             input: None,
             duration: "10s".to_string(),
@@ -10379,6 +10399,7 @@ mod tests {
         run(LifecycleArgs {
             source: LifecycleSourceMode::Replay,
             display: LifecycleDisplayMode::Raw,
+            heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
             verbose_latency: false,
             input: Some(fixture.clone()),
             duration: "10s".to_string(),
@@ -10441,6 +10462,7 @@ mod tests {
         run(LifecycleArgs {
             source: LifecycleSourceMode::Replay,
             display: LifecycleDisplayMode::Raw,
+            heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
             verbose_latency: false,
             input: Some(fixture.clone()),
             duration: "10s".to_string(),

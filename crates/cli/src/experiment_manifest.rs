@@ -693,6 +693,7 @@ mod tests {
         LifecycleArgs {
             source: crate::lifecycle_cmd::LifecycleSourceMode::Replay,
             display: crate::lifecycle_report::LifecycleDisplayMode::Stream,
+            heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
             verbose_latency: false,
             input: None,
             duration: "10s".to_string(),
