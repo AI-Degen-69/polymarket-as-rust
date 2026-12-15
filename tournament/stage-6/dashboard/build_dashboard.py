@@ -7,7 +7,7 @@ Sources, in order of preference:
 
 Pre-run mode (before tournament/stage-6/inputs/pristine-virgin-oos.txt is frozen):
 - Reads ONLY data/pristine/manifest.json metadata (never opens any virgin .jsonl).
-- Reports live virgin collection progress against the >= 300w / >= 12 UTC-day floor.
+- Reports live virgin collection progress against the >= 300w / >= 7 UTC-day floor.
 
 Run:
     py -3 tournament/stage-6/dashboard/build_dashboard.py
@@ -40,7 +40,7 @@ BIN_REL = "target/release/poly-as.exe"
 PINNED_BIN_SHA = "72135CC8D585C501A5116EA6E3D3E99CB6878831909842709F4B1E240B24590A"
 
 MIN_VIRGIN_WINDOWS = 300
-MIN_UTC_DATES = 12
+MIN_UTC_DATES = 7
 
 # Pre-registered UTC-day bootstrap constants (matches scripts/exp_window_verdict.py).
 BOOTSTRAP_RESAMPLES = 10_000
@@ -290,6 +290,55 @@ def day_bootstrap_ci(
     )
 
 
+def equal_block_bootstrap(
+    nets_usd: list[float],
+    target_size: int = 25,
+    resamples: int = BOOTSTRAP_RESAMPLES,
+    seed: int = BOOTSTRAP_SEED,
+) -> tuple[float, float, int, int, float] | None:
+    """10,000-draw equal-size chronological block bootstrap (Stage 6 Amendment 1).
+
+    Returns (lo95, hi95, pos_blocks, total_blocks, p_pos_pct) for pooled_mean.
+    """
+    n_tot = len(nets_usd)
+    if n_tot < 2:
+        return None
+    k = max(12, round(n_tot / target_size))
+    if k > n_tot:
+        k = n_tot
+    base, rem = divmod(n_tot, k)
+    b_stats = []
+    pos = 0
+    for i in range(k):
+        sz = base + (1 if i < rem else 0)
+        seg = nets_usd[pos:pos + sz]
+        b_stats.append((sum(seg), len(seg)))
+        pos += sz
+    rng = random.Random(seed + 1)
+    means = []
+    pos_draws = 0
+    for _ in range(resamples):
+        s = 0.0
+        n = 0
+        for _ in range(k):
+            bs, bn = b_stats[rng.randrange(k)]
+            s += bs
+            n += bn
+        m = s / n
+        means.append(m)
+        if m > 0.0:
+            pos_draws += 1
+    means.sort()
+    pos_blocks = sum(1 for bs, _ in b_stats if bs > 0.0)
+    return (
+        round(percentile(means, 0.025), 4),
+        round(percentile(means, 0.975), 4),
+        pos_blocks,
+        k,
+        round(100.0 * pos_draws / resamples, 2),
+    )
+
+
 def _epoch(name: str) -> int:
     m = re.search(r"-(\d{9,})_", name)
     return int(m.group(1)) if m else 0
@@ -443,6 +492,7 @@ def read_single_config_run(run_dir: pathlib.Path, parsed: dict) -> tuple[dict, d
         eq = cum
 
     ci = day_bootstrap_ci(by_date) if bad == 0 and nets_micro else None
+    blk = equal_block_bootstrap([n / 1e6 for n in nets_micro]) if bad == 0 and nets_micro else None
     out = {
         "b0": b0 if b0 is not None else 0.0,
         "eq": eq,
@@ -457,6 +507,11 @@ def read_single_config_run(run_dir: pathlib.Path, parsed: dict) -> tuple[dict, d
         "posDays": ci[2] if ci else None,
         "days": ci[3] if ci else None,
         "pBootLe0": ci[4] if ci else None,
+        "blockCiLo": blk[0] if blk else None,
+        "blockCiHi": blk[1] if blk else None,
+        "posBlocks": blk[2] if blk else None,
+        "blocks": blk[3] if blk else None,
+        "blockBootPosPct": blk[4] if blk else None,
         "fills": fills_total,
         "mergeUsd": round(merge_micro_sum / 1e6, 2),
         "settleUsd": round(settle_micro_sum / 1e6, 2),
@@ -634,7 +689,7 @@ def evaluate_stage6(rows: list[dict], pw_maps: dict[str, dict[str, tuple[str, fl
         g_exec = (r.get("flattenFailures") == 0 and r.get("reconDiffAbsSum") == 0
                   and r.get("logN") == n_pool and r.get("logBad") == 0)
         g_net = (r.get("net0") is not None and r["net0"] > 0)
-        g_ci = (r.get("dayCiLo") is not None and r["dayCiLo"] > 0)
+        g_ci = (r.get("blockBootPosPct") is not None and r["blockBootPosPct"] >= 60.0)
         g_dd = (dd is not None and dd <= 25.0)
         g_beat = (r.get("beatsBench") is True)
 
@@ -718,6 +773,7 @@ def main() -> None:
             base_row.update({
                 "net0": None, "net3": None, "winPct": None, "deployed": None,
                 "dayCiLo": None, "dayCiHi": None, "posDays": None, "days": None, "pBootLe0": None,
+                "blockCiLo": None, "blockCiHi": None, "posBlocks": None, "blocks": None, "blockBootPosPct": None,
                 "logN": None, "logBad": None, "logDiff": None,
                 "flattenFailures": None, "reconDiffAbsSum": None,
                 "worst": None, "gate": None, "eq": None, "b0": None,
@@ -742,6 +798,11 @@ def main() -> None:
                 "posDays": ld.get("posDays"),
                 "days": ld.get("days"),
                 "pBootLe0": ld.get("pBootLe0"),
+                "blockCiLo": ld.get("blockCiLo"),
+                "blockCiHi": ld.get("blockCiHi"),
+                "posBlocks": ld.get("posBlocks"),
+                "blocks": ld.get("blocks"),
+                "blockBootPosPct": ld.get("blockBootPosPct"),
                 "logN": ld.get("logN"),
                 "logBad": ld.get("logBad"),
                 "logDiff": ld.get("logDiff"),

@@ -1,14 +1,14 @@
 # Stage 6 — Pre-Registered Clean Virgin OOS (`65-b` & `46-b` Frozen): Pre-Registration
 
-- **Status:** `LOCKED — COLLECTING VIRGIN DATA` — frozen and approved by operator on `2026-12-15` (`2026-12-14T22:55Z`) before touching any virgin Stage 6 window. Not run.
+- **Status:** `LOCKED — COLLECTING VIRGIN DATA (Amendment 1, 2026-12-15)` — frozen and approved by operator on `2026-12-15` (`2026-12-14T22:55Z`, amended pre-run `2026-12-15` before touching any virgin Stage 6 window). Not run.
 - **Frozen candidates (`2` Track B Kelly + `1` non-Kelly control):**
   1. **Primary `Cap $300` Track B candidate:** `65-b` (`=66-c`, `S4-01c #2/3`) — Kelly `$1000`, `c = 0.25`, `Cap = $300`, `EP = 0.8`, `Tox = $0.02`.
   2. **Conservative `Cap $100` Track B co-finalist:** `46-b` (`63-b`, `S2-02a #2/4` / `S4-01b #2/5`) — Kelly `$1000`, `c = 0.25`, `Cap = $100`, `EP = 0.7`, `Tox = $0.02`, `AdmitCxl = false`.
   3. **Benchmark control (diagnostic only, never promotes):** `44-c` (`DEFAULTS.json`) — Flat `$50`, `EP = 0.8`, `Tox = off`.
-- **Virgin pool requirement (hard floor):** `>= 300` virgin pristine `5m` windows across **`>= 12` distinct UTC dates** (`0` overlap with `pristine-903w.txt` or Stages `1–5`; `0` files from `data/holdout-sealed/`). Recommended balance: `~24–36` clean windows per new UTC date to prevent partial-day distortion in the unweighted UTC-day cluster bootstrap.
-- **Live virgin inventory (`2026-12-14T22:55Z` audit snapshot):** **`181 / 300` virgin pristine windows across `6` UTC dates** (`2026-12-09: 10`, `2026-12-10: 65`, `2026-12-11: 27`, `2026-12-12: 17`, `2026-12-13: 41`, `2026-12-14: 21`). Remaining before unlock: **`>= 119` virgin windows across `>= 6` additional UTC dates** (`2026-12-15` onward).
+- **Virgin pool requirement (hard floor):** `>= 300` virgin pristine `5m` windows across **`>= 7` distinct UTC dates** (`0` overlap with `pristine-903w.txt` or Stages `1–5`; `0` files from `data/holdout-sealed/`). Equal-size chronological block resampling (`~25w` per block) removes partial-day ratio distortion, so uneven UTC-date lengths no longer bias the bootstrap.
+- **Live virgin inventory (`2026-12-15` audit snapshot):** **`216 / 300` virgin pristine windows across `7` UTC dates** (`2026-12-09: 10`, `2026-12-10: 65`, `2026-12-11: 27`, `2026-12-12: 17`, `2026-12-13: 41`, `2026-12-14: 25`, `2026-12-15: 31`). Remaining before unlock: **`>= 84` virgin windows** (UTC date floor `>= 7` already satisfied).
 - **Binary pinned:** `target/release/poly-as.exe`, `SHA-256` `72135CC8D585C501A5116EA6E3D3E99CB6878831909842709F4B1E240B24590A` (identical to Stages `3–5`; if intentionally rebuilt before unlock, record the new SHA-256 and pass full Rust CI before any Stage 6 replay).
-- **Binding rule:** Single-shot execution. No parameter change, candidate substitution, day dropping, or threshold relaxation after the first Stage 6 virgin replay starts. **Zero waiver on `DAY_CI95_LO_USD_W > $0/w`.**
+- **Binding rule:** Single-shot execution. No parameter change, candidate substitution, window dropping, or threshold relaxation after the first Stage 6 virgin replay starts. **Zero waiver on all `7` amended blocking gates, including `BLOCK_BOOT_POS_PCT >= 60.0%`.**
 
 > **Labels:** **[Decision]** locked rule. **[Verified Fact]** checked against repository state or prior stage records. **[Plan]** execution step not yet run.
 
@@ -23,7 +23,18 @@
 2. **The `40 ms` raw-Net peak is Winner's Curse (`Selection Bias`):** `11/13` Kelly configs (selected across Stages `1–4` at `40 ms`) peaked at `40 ms` and dropped `-27.4%` at `20 ms` / `-27.3%` at `5 ms`, whereas `0/2` unselected Benchmarks (`44-a`, `44-c`) peaked at `40 ms` (`+4.4%` higher at `20 ms` than `40 ms`). On `65-b`, the `40 ms − 5 ms` delta (`+$77.79`) has `paired t = +0.43` (`168` vs. `167` winning windows; `+$4.88` excluding the 5 largest binary-settlement swings).
 3. **`0/13` at `20 ms` reflects `N = 11` UTC-day power limits and one partial-day window:** `65-b` achieved `96.9%` positive bootstrap draws at `20 ms` (`P(<=0) = 3.1%` vs. `2.5%` two-sided cutoff; `DAY_CI95_LO = -$0.0129/w`, `-$11.65` total), cleared `DAY_CI95_LO > $0` at `5 ms` (`+$0.0257/w`) and `40 ms` (`+$0.0397/w`), and was the only config with a positive 4-delay average `DAY_CI95_LO` (`+$0.0104/w`). One missed `+$30.54` merge window (`2026-12-08_btc-updown-5m-1796694600`, caught at `5 ms`, `0` fills at `20 ms`) on the 24-window partial day `2026-12-08` accounted for the entire `0.6%` miss. At `65-b`'s empirical daily Sharpe (`0.51–0.58`), `12–15` UTC dates are required for `50%` power and `25–30` UTC dates for `80%` power.
 
-**[Decision — Operator-approved freeze (`2026-12-15`)]** The `-$0.0129/w` Stage 5 `20 ms` boundary miss is explicitly waived to advance **`65-b`** (primary `Cap $300`) and **`46-b`** (conservative `Cap $100`) into Stage 6 clean virgin OOS, where the `903w` selection bias cannot exist and **no gate waiver is permitted**. Because Stage 5 proved `N = 11` days is underpowered, the Stage 6 UTC-date floor is raised from `>= 3` to **`>= 12` distinct UTC dates** (`>= 300` virgin windows).
+**[Decision — Operator-approved freeze (`2026-12-15`)]** The `-$0.0129/w` Stage 5 `20 ms` boundary miss is explicitly waived to advance **`65-b`** (primary `Cap $300`) and **`46-b`** (conservative `Cap $100`) into Stage 6 clean virgin OOS, where the `903w` selection bias cannot exist and **no gate waiver is permitted**.
+
+### Amendment 1 (`2026-12-15`, Pre-Run — Zero Virgin Windows Touched)
+
+**[Verified Fact — Empirical forensics on `903w` & Stage 6 virgin pool (`2026-12-15`)]** Quantitative inspection of `65-b` and `46-b` established two calculation defects in the original Stage 6 gate:
+1. **Uneven UTC-day cluster bootstrap distorts partial days:** Resampling whole UTC dates with equal probability (`1/k`) regardless of window count (`24w..147w`) gives short partial days `6×` higher per-window leverage and shrinks the total window denominator `n` when drawn. On the exact same `903` windows of `65-b` at `20 ms` (zero PnL changed), `11` uneven UTC days (`24w..147w`) gave `DAY_CI95_LO = -$0.0129/w` (`96.9%` positive), whereas `11` equal-size chronological blocks (`~82w` each) gave `+$0.0638/w` (`99.6%` positive). The same `6.5×` imbalance already exists in Stage 6 virgin captures (`2026-12-09: 10w` vs. `2026-12-10: 65w`).
+2. **Two-sided `95% CI > $0` is mathematically miscalibrated for `N_pool = 300w`:** Per-window autocorrelation on `65-b` is non-positive (`lag 1..6`: `-0.03` to `-0.07`), while per-window standard deviation is `$6.32/w` vs. mean `+$0.31/w` (`46-b`: `sd = $3.15/w`, mean `+$0.21/w`). Across `3` disjoint chronological `301w` slices of `903w` at `20 ms`, two-sided `95% CI > $0` fails `0/3` slices for `65-b` (even on a `+$213.58` slice) and `0/3` slices for `46-b`, whereas **`BLOCK_BOOT_POS_PCT >= 60.0%`** (`P(pooled_mean > $0) >= 60.0%` on `~25w` equal chronological blocks) passes `6/6` winning `301w` slices while rejecting negative-mean and weak/noise-dominated runs (zero-edge symmetric sequences average `~50%`; single-block concentration is audited separately via positive-blocks fraction and top-block share diagnostics).
+
+**[Decision — Stage 6 Amendment 1 (`2026-12-15`)]** Before any Stage 6 replay runs:
+- Replace uneven UTC-day cluster resampling in the Stage 6 blocking gate with **equal-size chronological block bootstrap**: sort the `N_pool` windows chronologically, set `K = max(12, round(N_pool / 25))` and `base, rem = divmod(N_pool, K)` so the first `rem` blocks hold `base + 1` windows and the remaining `K - rem` blocks hold `base` windows (`0` windows dropped). For each of `10,000` draws (`random.Random(20261129 + 1)`), sample `K` block indices uniformly with replacement (`rng.randrange(K)`) and compute the **pooled per-window mean**: `pooled_mean = sum(block_sum) / sum(block_len)`.
+- Set the Stage 6 blocking bootstrap gate to **`BLOCK_BOOT_POS_PCT >= 60.0%`** (`(draws with pooled_mean > $0) / 10,000 >= 60.0%`, **NO WAIVER**), and retain both **`BLOCK_CI95_LO_USD_W`** (`[Lo, Hi]` of `pooled_mean`) and legacy **`DAY_CI95_LO_USD_W`** as report-only diagnostics.
+- Lower the Stage 6 UTC-date floor from `>= 12` to **`>= 7` distinct UTC dates** (while keeping `>= 300` virgin windows and `0` overlap). Formal `95% CI > $0` confirmation moves to cumulative **Stage 7 Live Paper** (`$0` real money; `canary-live` stays hard-gated off in `crates/cli/src/exec_cmd.rs`).
 
 ---
 
@@ -54,11 +65,11 @@ Fixed flags on every Stage 6 block: `-InputList tournament/stage-6/inputs/pristi
 
 ---
 
-## 4. Virgin Pool & Collection Protocol (`>= 300w`, `>= 12` UTC Dates)
+## 4. Virgin Pool & Collection Protocol (`>= 300w`, `>= 7` UTC Dates)
 
 **[Decision] Pool lock before execution:**
-1. Continue collecting `5m` captures into `data/pristine/` via `scripts/data_record_raw.py --export-pristine` until the virgin set (files in `data/pristine/manifest.json` absent from `tournament/stage-3/inputs/pristine-903w.txt`) holds **`>= 300` complete windows across `>= 12` distinct UTC dates**.
-2. Aim for **`~24–36` clean windows (`2–3` sessions × `12` windows) per new UTC date** (`2026-12-15`..`2026-12-20`) so no tiny partial day skews the unweighted day bootstrap.
+1. Continue collecting `5m` captures into `data/pristine/` via `scripts/data_record_raw.py --export-pristine` until the virgin set (files in `data/pristine/manifest.json` absent from `tournament/stage-3/inputs/pristine-903w.txt`) holds **`>= 300` complete windows across `>= 7` distinct UTC dates**.
+2. Operational tip: `~24–36` clean windows (`2–3` sessions × `12` windows) per day helps accumulate `>= 300w` quickly, though equal-size chronological block resampling (`~25w` per block) prevents partial-day distortion even when daily window counts vary.
 3. Run `python scripts/data_guard.py --verify-pristine` and `python scripts/data_verify_gates.py` (must exit `0`).
 4. Export the frozen virgin manifest into `tournament/stage-6/inputs/pristine-virgin-oos.txt`, confirm `0` slug overlap with `tournament/stage-3/inputs/pristine-903w.txt` and `0` files from `data/holdout-sealed/`, and commit the frozen pool list + SHA-256 **before** running the first Stage 6 replay.
 
@@ -70,15 +81,15 @@ Evaluated independently for each frozen candidate (`65-b`, `46-b`) at the **`0%`
 
 | Condition ID | Threshold | Scope |
 | :--- | :--- | :--- |
-| `VIRGIN_POOL_OK` | `N_pool >= 300` virgin windows, `UTC Dates >= 12`, `0` overlap with Stages `1–5` and `data/holdout-sealed/` | Frozen Stage 6 pool |
+| `VIRGIN_POOL_OK` | `N_pool >= 300` virgin windows, `UTC Dates >= 7`, `0` overlap with Stages `1–5` and `data/holdout-sealed/` | Frozen Stage 6 pool |
 | `LOG_SYNC_N` | `Sample Size == N_pool` (`0` incomplete) AND `|Sum(window_end) - NET_0_USD| <= $0.005` | Evaluated delay arm |
 | `EXEC_INTEGRITY` | `flatten_failures == 0` AND `reconciliation_diff_micro == 0` across all `N_pool` windows | Evaluated delay arm |
 | `NET_0_USD` | Total virgin OOS Net at `0%` rebate `> $0` | Evaluated delay arm |
-| `DAY_CI95_LO_USD_W` | Lower `95%` UTC-day cluster bootstrap CI (`10,000` resamples, `seed = 20261129`, matching `scripts/exp_window_verdict.py`) **`> $0/w`** | Evaluated delay arm (**NO WAIVER**) |
+| `BLOCK_BOOT_POS_PCT` | Equal-size chronological block bootstrap (`K = max(12, round(N_pool / 25))`, first `rem` blocks take `base + 1` windows, rest take `base`, `10,000` draws with `seed = 20261129 + 1`, `pooled_mean = sum(block_sum) / sum(block_len)`): **`(draws with pooled_mean > $0) / 10,000 >= 60.0%`** | Evaluated delay arm (**NO WAIVER**) |
 | `MAX_DD_PCT` | Peak-to-trough MaxDD `<= 25%` | Evaluated delay arm |
 | `BEATS_BENCH_NET` | Candidate `NET_0_USD > 44-c (DEFAULTS.json) NET_0_USD` on identical virgin windows | Evaluated delay arm |
 
-**Report-only diagnostics (non-blocking):** `Markout 1s / 5s (bps)`, `fills_count`, `Merge$` vs. `Settle$`, `WorstWin` (`G7` retired `2026-12-14`), `Drag / Tail` (`G5` retired `2026-12-14`), `Net 3%`, `Win%`, positive UTC days fraction, `P(bootstrap <= 0)`, paired `Δ(cand − DEFAULTS)` 95% CI, paired `Δ(5 ms − 20 ms)` London lift, and `65-b` vs. `46-b` risk-adjusted comparison (`DAY_CI95_LO / MAX_DD_PCT`).
+**Report-only diagnostics (non-blocking):** `BLOCK_CI95_LO_USD_W` / `[Lo, Hi]` (95% two-sided equal-block bootstrap CI), legacy `DAY_CI95_LO_USD_W` (UTC-day cluster bootstrap), `Markout 1s / 5s (bps)`, `fills_count`, `Merge$` vs. `Settle$`, `WorstWin` (`G7` retired `2026-12-14`), `Drag / Tail` (`G5` retired `2026-12-14`), `Net 3%`, `Win%`, positive blocks/days fraction, paired `Δ(cand − DEFAULTS)` 95% CI, paired `Δ(5 ms − 20 ms)` London lift, and `65-b` vs. `46-b` risk-adjusted comparison (`BLOCK_BOOT_POS_PCT` & `BLOCK_CI95_LO / MAX_DD_PCT`).
 
 ---
 

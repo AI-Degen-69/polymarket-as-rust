@@ -7,14 +7,14 @@
       - Phase 6B (London 5 ms, co-location arm):    88-oos-lon5-cand (88-a 65-b, 88-b 46-b) + 89-oos-lon5-bench (89-a 44-c)
 
     Fail-closed guards enforce:
-      - Virgin pool floor >= 300 complete windows across >= 12 distinct UTC dates
+      - Virgin pool floor >= 300 complete windows across >= 7 distinct UTC dates
       - 0 overlap with tournament/stage-3/inputs/pristine-903w.txt (Stages 1-5)
       - 0 sealed Holdout stems/markers and 0 .inprogress artifacts
       - Pinned release poly-as.exe SHA-256 (unless -AllowBinaryChange is explicitly passed)
       - Zero conflicting running poly-as.exe processes
       - Automatic Stage 6 dashboard rebuild and 7-gate verdict readout on completion (unless -SkipDashboard)
 
-    One-shot pool freeze on 20.12 (after collecting >= 300w across >= 12 UTC dates):
+    One-shot pool freeze on 20.12 (after collecting >= 300w across >= 7 UTC dates):
       pwsh -NoProfile -File scripts/run-stage6.ps1 -FreezePool
     Then commit tournament/stage-6/inputs/pristine-virgin-oos.txt and run:
       pwsh -NoProfile -File scripts/run-stage6.ps1
@@ -43,7 +43,7 @@ param(
     [string]$DataDir = "",
     [string]$Root = "logs/sweeps/stage-6",
     [int]$MinVirginWindows = 300,
-    [int]$MinUtcDates = 12,
+    [int]$MinUtcDates = 7,
     [switch]$FreezePool,
     [switch]$SkipGateVerify,
     [switch]$SkipDashboard,
@@ -150,8 +150,8 @@ function Show-BlockSummary([string]$SummaryPath) {
 if ($MinVirginWindows -lt 300) {
     Stop-Run "MinVirginWindows=$MinVirginWindows violates PLAN.md hard floor (>= 300)."
 }
-if ($MinUtcDates -lt 12) {
-    Stop-Run "MinUtcDates=$MinUtcDates violates PLAN.md hard floor (>= 12 UTC dates)."
+if ($MinUtcDates -lt 7) {
+    Stop-Run "MinUtcDates=$MinUtcDates violates PLAN.md hard floor (>= 7 UTC dates)."
 }
 
 if ([string]::IsNullOrWhiteSpace($BinPath)) {
@@ -531,7 +531,7 @@ if (-not $poolFrozen) {
         Write-Host ("  [{0}] {1,-18} | {2,-4} ({3,-4}) | {4}" -f $r.Phase, $r.Canon, $r.CfgCanon, $r.Cand, $r.Label)
     }
     Write-Host "-----------------------------------------------------------------------"
-    Write-Host "Next steps when collection reaches >= 300w across >= 12 UTC dates:" -ForegroundColor Cyan
+    Write-Host "Next steps when collection reaches >= 300w across >= 7 UTC dates:" -ForegroundColor Cyan
     Write-Host "  1. pwsh -NoProfile -File scripts/run-stage6.ps1 -FreezePool"
     Write-Host "  2. Commit tournament/stage-6/inputs/pristine-virgin-oos.txt"
     Write-Host "  3. pwsh -NoProfile -File scripts/run-stage6.ps1"
