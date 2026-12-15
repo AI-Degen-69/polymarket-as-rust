@@ -67,8 +67,8 @@ if (-not (Test-Path -LiteralPath $gatesPath)) {
     exit 1
 }
 $gates = Get-Content -LiteralPath $gatesPath -Raw | ConvertFrom-Json
-if ($MinVirginWindows -le 0) { $MinVirginWindows = [int]$gates.virginPoolMinWindows }
-if ($MinUtcDates -le 0) { $MinUtcDates = [int]$gates.virginPoolMinUtcDates }
+if (-not $PSBoundParameters.ContainsKey('MinVirginWindows')) { $MinVirginWindows = [int]$gates.virginPoolMinWindows }
+if (-not $PSBoundParameters.ContainsKey('MinUtcDates')) { $MinUtcDates = [int]$gates.virginPoolMinUtcDates }
 
 function Stop-Run([string]$Message) {
     Write-Host "STOP: $Message" -ForegroundColor Red
