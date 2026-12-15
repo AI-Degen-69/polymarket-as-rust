@@ -204,6 +204,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       <button type="button" class="tabbtn" data-tab="stage-3">שלב 3 <span class="pill">הושלם · 15 מתקדמים</span></button>
       <button type="button" class="tabbtn" data-tab="stage-4">שלב 4 <span class="pill">הושלם · 41 שורות</span></button>
       <button type="button" class="tabbtn" data-tab="stage-5">שלב 5 <span class="pill">הושלם · 48 שורות</span></button>
+      <button type="button" class="tabbtn" data-tab="stage-6">שלב 6 <span class="pill">נעול · 216/300</span></button>
       <button type="button" class="tabbtn" data-tab="stages-5-8">שלבים 5–8 <span class="pill">מפת דרכים</span></button>
     </div>
   </div>
@@ -372,7 +373,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">LOG_SYNC_N</div>
-                  <div class="crit-val">\(\text{Sample Size} = 903\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\ \text{@ 40ms, 100ms}\)</div>
+                  <div class="crit-val">\(\text{Sample Size} = 903\ \text{AND}\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\ \text{@ 40ms, 100ms}\)</div>
                   <div class="crit-note">כל 903 החלונות הושלמו בכל דיליי בנפרד (<code>40ms</code> ו-<code>100ms</code>), וסכום רווחי החלונות בלוגים תואם ל-<code>NET_0_USD</code> בסיכום עד <code>$0.005</code>.</div>
                 </div>
                 <div class="crit-row">
@@ -424,7 +425,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">LOG_SYNC_N</div>
-                  <div class="crit-val">\(\text{Sample Size} = 903\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\ \text{@ 40ms, 100ms}\)</div>
+                  <div class="crit-val">\(\text{Sample Size} = 903\ \text{AND}\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\ \text{@ 40ms, 100ms}\)</div>
                   <div class="crit-note">כל 903 החלונות הושלמו בכל דיליי בנפרד (<code>40ms</code> ו-<code>100ms</code>), וסכום רווחי החלונות בלוגים תואם ל-<code>NET_0_USD</code> בסיכום עד <code>$0.005</code>.</div>
                 </div>
                 <div class="crit-row">
@@ -486,7 +487,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">LOG_SYNC_N</div>
-                  <div class="crit-val">\(\text{Sample Size} = 903\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\ \text{@ 5–60ms}\)</div>
+                  <div class="crit-val">\(\text{Sample Size} = 903\ \text{AND}\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\ \text{@ 5–60ms}\)</div>
                   <div class="crit-note">כל 903 החלונות הושלמו בכל רמת דיליי (<code>5ms</code>, <code>20ms</code>, <code>40ms</code>, <code>60ms</code>), וסכום הלוגים תואם ל-<code>NET_0_USD</code> עד <code>$0.005</code>.</div>
                 </div>
                 <div class="crit-row">
@@ -543,17 +544,17 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
               <div class="crit-list">
                 <div class="crit-row">
                   <div class="crit-var">VIRGIN_POOL_OK</div>
-                  <div class="crit-val">\(N_{\text{virgin}} \ge 300\ \wedge\ \text{UTC Dates} \ge 7\ \wedge\ \text{Overlap} = 0\)</div>
+                  <div class="crit-val">\(N_{\text{virgin}} \ge 300\ \text{AND}\ \text{UTC Dates} \ge 7\ \text{AND}\ \text{Overlap} = 0\)</div>
                   <div class="crit-note">לפחות 300 חלונות בתולים על פני 7 תאריכי <code>UTC</code> לפחות, עם 0 חפיפה מול שלבים 1–5 ומול <code>data/holdout-sealed/</code>.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">LOG_SYNC_N</div>
-                  <div class="crit-val">\(\text{Sample Size} = N_{\text{pool}}\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\)</div>
+                  <div class="crit-val">\(\text{Sample Size} = N_{\text{pool}}\ \text{AND}\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\)</div>
                   <div class="crit-note">כל חלונות המאגר הבתולי הושלמו (0 חלונות חסרים), וסכום רווחי החלונות בלוגים תואם ל-<code>NET_0_USD</code> עד <code>$0.005</code>.</div>
                 </div>
                 <div class="crit-row">
                   <div class="crit-var">EXEC_INTEGRITY</div>
-                  <div class="crit-val">\(\text{flatten\_failures} = 0\ \wedge\ \text{reconciliation\_diff\_micro} = 0\)</div>
+                  <div class="crit-val">\(\text{flatten\_failures} = 0\ \text{AND}\ \text{reconciliation\_diff\_micro} = 0\)</div>
                   <div class="crit-note">אפס כשלי סגירה (<code>flatten_failures</code>) ואפס פערי התאמה חשבונאית על פני כל חלונות המאגר.</div>
                 </div>
                 <div class="crit-row">
@@ -778,6 +779,71 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     </section>
   </div>
 
+  <!-- TAB 5C: STAGE 6 -->
+  <div class="tab-panel" id="tab-stage-6">
+    <div class="subbar">
+      <div><strong>Stage 6</strong> · <code>Clean OOS</code> בתולי · <code>216/300</code> חלונות · <code>7/7</code> ימי <code>UTC</code> · <code>7</code> שערי <code>AND</code></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <a class="navlink" href="stage-6/PLAN.md">תוכנית נעולה</a>
+        <a class="navlink" href="stage-6/README.md">README</a>
+      </div>
+    </div>
+
+    <div class="note">
+      <span>ⓘ</span>
+      <div><b>סטטוס <code>Stage 6</code>: נעול (<code>LOCKED</code>, Amendment 1 · <code>2026-12-15</code>).</b> אוסף דאטה בתולי (<code>216</code> מתוך <code>300</code> חלונות, <code>7</code> ימי <code>UTC</code>). נדרשים עוד <code>&gt;= 84</code> חלונות בתולים. אין ויתור על שערים. ירייה חד-פעמית בבלוקים <code>86</code>–<code>89</code> (<code>20ms</code> אירלנד ראשי, <code>5ms</code> לונדון).</div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="k">חלונות בתולים</div><div class="v num">216 / 300</div><div class="s"><code>7</code> ימי <code>UTC</code> · <code>0</code> חפיפה מול שלבים 1–5</div></div>
+      <div class="kpi"><div class="k">שערי מעבר</div><div class="v num">7</div><div class="s"><code>AND</code> · ללא ויתור · <code>BLOCK_BOOT_POS_PCT &gt;= 60%</code></div></div>
+      <div class="kpi"><div class="k">מוקפאים</div><div class="v num">3</div><div class="s"><code>65-b</code> (<code>Cap $300</code>) · <code>46-b</code> (<code>Cap $100</code>) · בקרה <code>44-c</code></div></div>
+    </div>
+
+    <section>
+      <h2>שערי מעבר <code>Stage 6</code> <span class="n">01</span></h2>
+      <p class="lead">כל <code>7</code> השערים נדרשים יחד (<code>AND</code>) על המאגר הבתולי. אין ויתור על תנאי סף.</p>
+      <div class="crit-head"><span>מזהה תנאי (ID)</span><span>נוסחת מעבר</span><span>תיאור התנאי</span></div>
+      <div class="crit-list">
+        <div class="crit-row">
+          <div class="crit-var">VIRGIN_POOL_OK</div>
+          <div class="crit-val">\(N_{\text{virgin}} \ge 300\ \text{AND}\ \text{UTC Dates} \ge 7\ \text{AND}\ \text{Overlap} = 0\)</div>
+          <div class="crit-note">לפחות 300 חלונות בתולים על פני 7 תאריכי <code>UTC</code> לפחות, עם 0 חפיפה מול שלבים 1–5 ומול <code>data/holdout-sealed/</code>.</div>
+        </div>
+        <div class="crit-row">
+          <div class="crit-var">LOG_SYNC_N</div>
+          <div class="crit-val">\(\text{Sample Size} = N_{\text{pool}}\ \text{AND}\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\)</div>
+          <div class="crit-note">כל חלונות המאגר הבתולי הושלמו (0 חלונות חסרים), וסכום רווחי החלונות בלוגים תואם ל-<code>NET_0_USD</code> עד <code>$0.005</code>.</div>
+        </div>
+        <div class="crit-row">
+          <div class="crit-var">EXEC_INTEGRITY</div>
+          <div class="crit-val">\(\text{flatten\_failures} = 0\ \text{AND}\ \text{reconciliation\_diff\_micro} = 0\)</div>
+          <div class="crit-note">אפס כשלי סגירה (<code>flatten_failures</code>) ואפס פערי התאמה חשבונאית על פני כל חלונות המאגר.</div>
+        </div>
+        <div class="crit-row">
+          <div class="crit-var">NET_0_USD</div>
+          <div class="crit-val">\(\text{Sum of PnL (virgin OOS)} > \$0\)</div>
+          <div class="crit-note">סך הרווח הנקי ב-<code>0%</code> החזר על פני כל החלונות הבתולים גדול מ-<code>$0</code> ברמת הדיליי הנמדדת (<code>20ms</code> ראשית).</div>
+        </div>
+        <div class="crit-row">
+          <div class="crit-var">BLOCK_BOOT_POS_PCT</div>
+          <div class="crit-val">\(P(\bar{X}_{\text{block}} > \$0) \ge 60.0\%\ (\sim 25\text{w equal blocks, }10{,}000\text{ resamples})\)</div>
+          <div class="crit-note">דגימת <code>bootstrap</code> של בלוקים כרונולוגיים שווי-גודל (כ-25 חלונות לבלוק, 10,000 הגרלות): לפחות 60% תוצאות חיוביות. ללא ויתור. (<code>BLOCK_CI95_LO</code> ו־<code>DAY_CI95_LO</code> מדווחים בלבד.)</div>
+        </div>
+        <div class="crit-row">
+          <div class="crit-var">MAX_DD_PCT</div>
+          <div class="crit-val">\(\max_{\text{time}}\frac{\text{Peak Equity}-\text{Current Equity}}{\text{Peak Equity}}\times100\% \le 25\%\)</div>
+          <div class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר היא 25% לכל היותר.</div>
+        </div>
+        <div class="crit-row">
+          <div class="crit-var">BEATS_BENCH_NET</div>
+          <div class="crit-val">\(\text{Candidate NET\_0\_USD} > \text{44-c (DEFAULTS.json) NET\_0\_USD}\)</div>
+          <div class="crit-note">הרווח הנקי של המועמד גבוה מהרווח הנקי של בקרת <code>44-c</code> (<code>DEFAULTS.json</code>) על אותם חלונות בתולים.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <!-- TAB 6: STAGES 5-8 ROADMAP -->
   <div class="tab-panel" id="tab-stages-5-8">
     <div class="subbar">
@@ -837,7 +903,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
 
   <footer>
     <span>מרכז הטורניר המאוחד · <code>tournament/tournament-hub.html</code></span>
-    <span><code>Stage 1</code>: <code>350</code> חלונות, <code>425</code> הגדרות · <code>Stage 2</code>: <code>553</code> חלונות חדשים, <bdi dir="ltr">5</bdi> מתוך <bdi dir="ltr">49</bdi> עברו שערי שלב · <code>Stage 3</code>: <code>903</code> חלונות, 15 מתקדמים, 0 ב-<code>Track A</code> · <code>Stage 4</code>: <code>41</code> שורות, 22 עברו שערים, 14 מתוך 15 מתקדמים · <code>Stage 5</code>: <code>903</code> חלונות, <code>15/15</code> בלוקים, <code>48</code> שורות, הוקפאו <code>65-b</code> + <code>46-b</code> · <code>Stage 6</code>: נעול, <code>181/300</code> בתולים, <code>6/12</code> ימים</span>
+    <span><code>Stage 1</code>: <code>350</code> חלונות, <code>425</code> הגדרות · <code>Stage 2</code>: <code>553</code> חלונות חדשים, <bdi dir="ltr">5</bdi> מתוך <bdi dir="ltr">49</bdi> עברו שערי שלב · <code>Stage 3</code>: <code>903</code> חלונות, 15 מתקדמים, 0 ב-<code>Track A</code> · <code>Stage 4</code>: <code>41</code> שורות, 22 עברו שערים, 14 מתוך 15 מתקדמים · <code>Stage 5</code>: <code>903</code> חלונות, <code>15/15</code> בלוקים, <code>48</code> שורות, הוקפאו <code>65-b</code> + <code>46-b</code> · <code>Stage 6</code>: נעול, <code>216/300</code> בתולים, <code>7/7</code> ימים</span>
   </footer>
 
 </div>
@@ -901,7 +967,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     btn.addEventListener('click', () => activateTab(btn.dataset.tab, true));
   });
 
-  const validTabs = new Set(['board', 'stage-1', 'stage-2', 'stage-3', 'stage-4', 'stage-5', 'stages-5-8']);
+  const validTabs = new Set(['board', 'stage-1', 'stage-2', 'stage-3', 'stage-4', 'stage-5', 'stage-6', 'stages-5-8']);
   const tabFromHash = () => {
     let h = location.hash.replace('#', '');
     if (h === 'stages-3-8' || h === 'stages-4-8') h = 'stages-5-8';
