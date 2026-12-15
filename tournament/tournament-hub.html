@@ -204,6 +204,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       <button type="button" class="tabbtn" data-tab="stage-3">שלב 3 <span class="pill">הושלם · 15 מתקדמים</span></button>
       <button type="button" class="tabbtn" data-tab="stage-4">שלב 4 <span class="pill">הושלם · 41 שורות</span></button>
       <button type="button" class="tabbtn" data-tab="stage-5">שלב 5 <span class="pill">הושלם · 48 שורות</span></button>
+      <button type="button" class="tabbtn" data-tab="stage-6">שלב 6 <span class="pill">נעול · טרום־ריצה</span></button>
       <button type="button" class="tabbtn" data-tab="stages-5-8">שלבים 5–8 <span class="pill">מפת דרכים</span></button>
     </div>
   </div>
@@ -255,7 +256,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
         <div class="stage-card"><div class="hdr"><h3>שלב 3</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>903</code> חלונות · <code>26</code> שורות (10 בשם + 16 שכנות) · 15 עברו שערים · 15 התקדמו · 11 TAIL-REVIEW</div><div class="links"><a href="#stage-3">דשבורד</a><a href="stage-3/ledger/results.md">תוצאות</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 4</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>903</code> חלונות · <code>41</code> שורות · <code>22</code> עברו שערי שלב · <bdi dir="ltr"><code>14</code></bdi> מתוך <bdi dir="ltr"><code>15</code></bdi> התקדמו</div><div class="links"><a href="#stage-4">דשבורד</a><a href="stage-4/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 5</h3><span class="badge b-mat">הושלם · הוקפא</span></div><div class="meta"><code>903</code> חלונות · <code>15/15</code> בלוקים · <code>48</code> שורות · הוקפאו <code>65-b</code> + <code>46-b</code></div><div class="links"><a href="#stage-5">דשבורד</a><a href="stage-5/ledger/results.md">תוצאות</a><a href="stage-5/PLAN.md">תוכנית</a></div></div>
-        <div class="stage-card cur"><div class="hdr"><h3>שלב 6</h3><span class="badge b-risk">נעול · אוסף דאטה</span></div><div class="meta"><code>181/300</code> בתולים · <code>6/12</code> ימי <code>UTC</code> · מוקפאים: <code>65-b</code> + <code>46-b</code> (+ <code>44-c</code>)</div><div class="links"><a href="stage-6/PLAN.md">תוכנית נעולה</a><a href="stage-6/README.md">README</a></div></div>
+        <div class="stage-card cur"><div class="hdr"><h3>שלב 6</h3><span class="badge b-risk">נעול · אוסף דאטה</span></div><div class="meta"><code>181/300</code> בתולים · <code>6/12</code> ימי <code>UTC</code> · מוקפאים: <code>65-b</code> + <code>46-b</code> (+ <code>44-c</code>)</div><div class="links"><a href="#stage-6">דשבורד</a><a href="stage-6/PLAN.md">תוכנית נעולה</a><a href="stage-6/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 7</h3><span class="badge b-purp">מתוכנן</span></div><div class="meta"><code>Tier 2</code> · <code>fill_ratio</code> · <code>Relayer</code></div><div class="links"><a href="stage-7/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 8</h3><span class="badge b-below">נעול</span></div><div class="meta"><code>8a</code> Canary -> <code>8b</code> Kelly</div><div class="links"><a href="stage-8/README.md">README</a></div></div>
       </div>
@@ -778,6 +779,35 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     </section>
   </div>
 
+  <!-- TAB 5C: STAGE 6 EMBEDDED DASHBOARD -->
+  <div class="tab-panel" id="tab-stage-6">
+    <div class="subbar">
+      <div><strong>Stage 6 Dashboard</strong> · נעול (<bdi dir="ltr">65-b</bdi> + <bdi dir="ltr">46-b</bdi> + בקרת <bdi dir="ltr">44-c</bdi>) · <code>20ms</code> &amp; <code>5ms</code> · <code>7</code> שערי <code>AND</code></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <a class="navlink" href="stage-6/PLAN.md">תוכנית נעולה</a>
+        <a class="navlink" href="stage-6/README.md">README</a>
+        <a class="navlink" href="stage-6/dashboard/stage-6-dashboard.html" target="_blank" rel="noopener">פתח במסך מלא ↗</a>
+      </div>
+    </div>
+
+    <div class="note warn">
+      <span>ⓘ</span>
+      <div><b>סטטוס <code>Stage 6</code>: נעול — אוסף חלונות בתולים (<code>&ge; 300w</code> על פני <code>&ge; 12</code> ימי <code>UTC</code>).</b> התוכנית, סקריפט ההרצה (<code>scripts/run-stage6.ps1</code>) ודשבורד שלב 6 מוכנים מראש בלי לגעת בחלונות הבתולים. ב־<code>20.12</code>: נעילת מאגר עם <code>-FreezePool</code>, קומיט, והרצה בפקודה אחת.</div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="k">יעד מאגר בתולי</div><div class="v num">&ge; 300w</div><div class="s">על פני <code>&ge; 12</code> ימי <code>UTC</code> · <code>0</code> חפיפה לשלבים <code>1–5</code></div></div>
+      <div class="kpi"><div class="k">מועמדים מוקפאים</div><div class="v up">65-b + 46-b</div><div class="s"><code>Cap $300</code> + <code>Cap $100</code> · + בקרת <code>44-c</code> (<code>20ms</code> / <code>5ms</code>)</div></div>
+      <div class="kpi"><div class="k">תנאי מעבר</div><div class="v warn">7 שערי AND</div><div class="s">ללא ויתור על <code>DAY_CI95_LO_USD_W &gt; $0/w</code></div></div>
+    </div>
+
+    <section>
+      <h2>דשבורד <code>Stage 6</code> <span class="n">01</span></h2>
+      <p class="lead">דשבורד שלב 6 טרום־ריצה (מתמלא אוטומטית בסיום <code>scripts/run-stage6.ps1</code>).</p>
+      <iframe id="stage6Frame" data-src="stage-6/dashboard/stage-6-dashboard.html" title="Stage 6 Dashboard" style="width:100%;height:calc(100vh - 190px);min-height:720px;border:1px solid var(--line);border-radius:14px;background:var(--bg)"></iframe>
+    </section>
+  </div>
+
   <!-- TAB 6: STAGES 5-8 ROADMAP -->
   <div class="tab-panel" id="tab-stages-5-8">
     <div class="subbar">
@@ -850,7 +880,8 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     'stage-2': document.getElementById('stage2Frame'),
     'stage-3': document.getElementById('stage3Frame'),
     'stage-4': document.getElementById('stage4Frame'),
-    'stage-5': document.getElementById('stage5Frame')
+    'stage-5': document.getElementById('stage5Frame'),
+    'stage-6': document.getElementById('stage6Frame')
   };
   function mirror(frameId) {
     const f = document.getElementById(frameId);
@@ -901,7 +932,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     btn.addEventListener('click', () => activateTab(btn.dataset.tab, true));
   });
 
-  const validTabs = new Set(['board', 'stage-1', 'stage-2', 'stage-3', 'stage-4', 'stage-5', 'stages-5-8']);
+  const validTabs = new Set(['board', 'stage-1', 'stage-2', 'stage-3', 'stage-4', 'stage-5', 'stage-6', 'stages-5-8']);
   const tabFromHash = () => {
     let h = location.hash.replace('#', '');
     if (h === 'stages-3-8' || h === 'stages-4-8') h = 'stages-5-8';
