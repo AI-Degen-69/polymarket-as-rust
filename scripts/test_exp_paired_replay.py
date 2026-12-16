@@ -585,6 +585,41 @@ def test_verify_capture_file_rejects_incomplete_and_truncated_captures(
     assert any("unexpected_shutdown_reason=interrupted" in i for i in meta["issues"])
 
 
+def test_verify_capture_file_counts_malformed_lines_without_crashing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = tmp_path / "malformed.jsonl"
+    valid_head = {"ts_unix_ms": 1795800000000, "mono_ns": 100, "event": "clock_sync", "payload": {}}
+    missing_mono = {"ts_unix_ms": 1795800000100, "event": "clock_sync", "payload": {}}
+    valid_tail = {"ts_unix_ms": 1795800000200, "mono_ns": 300, "event": "clock_sync", "payload": {}}
+    capture.write_bytes(
+        b"".join(
+            [
+                (json.dumps(valid_head) + "\n").encode("utf-8"),
+                (json.dumps(missing_mono) + "\n").encode("utf-8"),
+                b'{"ts_unix_ms":1795800000150,"mono_ns":250,"event":"clock_sync","payload":{"note":"'
+                + b"\xff"
+                + b'"}}\n',
+                (json.dumps(valid_tail) + "\n").encode("utf-8"),
+            ]
+        )
+    )
+
+    fake_bin = tmp_path / "poly-as.exe"
+    fake_bin.write_bytes(b"bin")
+    monkeypatch.setattr(ftp, "assert_no_dotenv", lambda _cwd=None: None)
+    monkeypatch.setattr(
+        ftp.subprocess,
+        "run",
+        lambda *a, **kw: subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
+    )
+
+    meta = ftp.verify_capture_file(capture, binary=fake_bin, cwd=tmp_path)
+    assert meta["invalid_lines"] == 2
+    assert meta["outer_non_monotonic"] == 0
+    assert any("invalid_json_lines=2" in i for i in meta["issues"])
+
+
 def test_record_lock_blocks_live_pid_and_recovers_from_dead_pid(tmp_path: Path) -> None:
     dirs = ftp.prepare_experiment_dirs(tmp_path, "exp-lock-v1")
     lock_path = ftp.acquire_record_lock(dirs, "exp-lock-v1")
