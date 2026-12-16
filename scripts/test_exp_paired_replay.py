@@ -597,7 +597,9 @@ def test_verify_capture_file_counts_malformed_lines_without_crashing(
             [
                 (json.dumps(valid_head) + "\n").encode("utf-8"),
                 (json.dumps(missing_mono) + "\n").encode("utf-8"),
-                b"\xff\xfe not utf8\n",
+                b'{"ts_unix_ms":1795800000150,"mono_ns":250,"event":"clock_sync","payload":{"note":"'
+                + b"\xff"
+                + b'"}}\n',
                 (json.dumps(valid_tail) + "\n").encode("utf-8"),
             ]
         )

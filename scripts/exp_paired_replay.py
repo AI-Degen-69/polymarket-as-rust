@@ -907,9 +907,13 @@ def verify_capture_file(
     outer_non_monotonic = 0
     invalid_lines = 0
 
-    with resolved.open("r", encoding="utf-8", errors="replace") as fh:
+    with resolved.open("rb") as fh:
         for raw_line in fh:
-            line = raw_line.strip()
+            try:
+                line = raw_line.decode("utf-8").strip()
+            except UnicodeDecodeError:
+                invalid_lines += 1
+                continue
             if not line:
                 continue
             try:
