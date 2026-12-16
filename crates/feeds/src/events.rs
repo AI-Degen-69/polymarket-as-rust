@@ -4,7 +4,7 @@ use core_types::{FixedBook, LatencySummary, MicroUsdc, OrderSide, Outcome, Share
 use serde::{Deserialize, Serialize};
 
 /// Default per-feed `rtrb` SPSC ringbuffer capacity (power of two, >= 4096 slots).
-pub const DEFAULT_RING_CAPACITY: usize = 4096;
+pub const DEFAULT_RING_CAPACITY: usize = 16_384;
 
 /// Logical market data feed identifier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -317,6 +317,9 @@ pub struct FeedStats {
     pub pings_replied: u64,
     /// Health channel events dropped because control channel was full or closed.
     pub health_events_dropped: u64,
+    /// Seamless `(epoch, seq)`-aligned CLOB WebSocket handovers completed without disconnecting.
+    #[serde(default)]
+    pub seamless_handovers: u64,
     /// Ingress frame parse latency percentiles (`None` if zero frames parsed).
     pub latency: Option<LatencySummary>,
 }

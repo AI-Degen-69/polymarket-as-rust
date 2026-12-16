@@ -764,6 +764,7 @@ const fn zero_feed_stats(feed: FeedId) -> FeedStats {
         pongs_received: 0,
         pings_replied: 0,
         health_events_dropped: 0,
+        seamless_handovers: 0,
         latency: None,
     }
 }

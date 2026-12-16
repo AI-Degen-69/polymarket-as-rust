@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use core_types::{BookLevel, LatencyTracker, MicroUsdc, MonotonicClock, Outcome, SharesMicro};
@@ -8,9 +9,14 @@ use serde::{Deserialize, Serialize};
 use tokio::net::TcpStream;
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Message;
-use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async_with_config};
 
 use crate::book_maintainer::BookMaintainer;
+use crate::clob_handover::{
+    ACTIVE_ROTATE_FRAMES, BufferedStandbyFrame, FAST_ROTATE_COOLDOWN, HANDOVER_COOLDOWN,
+    MAX_OVERLAP_WAIT, MAX_STANDBY_BUFFER_FRAMES, QueueLagTracker, STANDBY_AHEAD_SEQS,
+    STANDBY_BEHIND_SEQS, STANDBY_MAX_AGE, STANDBY_SPAWN_FRAMES, SeqCursor, extract_frame_seq_span,
+};
 use crate::discovery::GammaDiscoveryClient;
 use crate::error::FeedError;
 use crate::events::{FeedHealthEvent, FeedId, FeedStats, PolyMarketEvent};
@@ -49,6 +55,12 @@ pub struct ClobWsConfig {
     /// Base delay before reconnect; doubles per consecutive failed session up to 30s
     /// (`500ms` default). Resets after a session reaches `Ready`.
     pub reconnect_backoff: Duration,
+    /// Relative queue-lag threshold on the active CLOB WS stream that spawns a standby
+    /// connection for seamless `(epoch, seq)` handover (`200ms` default; `0` disables).
+    pub handover_lag_threshold: Duration,
+    /// Minimum duration queue lag must remain at or above `handover_lag_threshold` before
+    /// spawning a standby connection (`150ms` default).
+    pub handover_lag_sustain: Duration,
 }
 
 impl ClobWsConfig {
@@ -64,6 +76,8 @@ impl ClobWsConfig {
             pong_timeout: Duration::from_secs(15),
             stale_timeout: Duration::from_millis(3_000),
             reconnect_backoff: Duration::from_millis(500),
+            handover_lag_threshold: Duration::from_millis(200),
+            handover_lag_sustain: Duration::from_millis(150),
         }
     }
 }
@@ -106,6 +120,10 @@ pub struct ClobMarketWsActor {
     clock: MonotonicClock,
     throttle: HealthThrottle,
     scratch: ClobParseScratch,
+    seq_cursor: Option<SeqCursor>,
+    lag_tracker: QueueLagTracker,
+    last_active_rx_mono_ns: u64,
+    last_active_exch_ts_ms: Option<u64>,
 }
 
 #[derive(Debug, Default)]
@@ -138,6 +156,10 @@ impl ClobMarketWsActor {
             clock: MonotonicClock::start(),
             throttle: HealthThrottle::default(),
             scratch: ClobParseScratch::default(),
+            seq_cursor: None,
+            lag_tracker: QueueLagTracker::default(),
+            last_active_rx_mono_ns: 0,
+            last_active_exch_ts_ms: None,
         })
     }
 
@@ -187,7 +209,7 @@ impl ClobMarketWsActor {
             Ok(ws) => ws,
             Err(exit) => return Ok(exit),
         };
-        let (mut writer, mut reader) = ws_stream.split();
+        let (mut writer, reader) = ws_stream.split();
         if let Err(reason) = send_subscribe(&mut writer, &self.active_up, &self.active_dn).await {
             self.emit_disconnect(health_tx, reason).await?;
             return Ok(SessionExit::Reconnect);
@@ -198,7 +220,7 @@ impl ClobMarketWsActor {
         {
             return Ok(exit);
         }
-        self.pump_session_frames(&mut writer, &mut reader, producer, health_tx, cmd_rx)
+        self.pump_session_frames(writer, reader, producer, health_tx, cmd_rx)
             .await
     }
 
@@ -238,6 +260,10 @@ impl ClobMarketWsActor {
         self.dn_synced = false;
         self.ready_emitted = false;
         self.crossed_since = None;
+        self.seq_cursor = None;
+        self.lag_tracker.reset();
+        self.last_active_rx_mono_ns = 0;
+        self.last_active_exch_ts_ms = None;
     }
 
     fn commit_rollover(&mut self, new_up: String, new_dn: String) -> u64 {
@@ -332,6 +358,8 @@ impl ClobMarketWsActor {
             }
         }
         self.crossed_since = None;
+        self.lag_tracker.reset();
+        self.last_active_exch_ts_ms = None;
         self.maybe_emit_ready(health_tx).await?;
         Ok(None)
     }
@@ -407,8 +435,8 @@ impl ClobMarketWsActor {
 
     async fn pump_session_frames(
         &mut self,
-        writer: &mut WsWriter,
-        reader: &mut WsReader,
+        mut writer: WsWriter,
+        mut reader: WsReader,
         producer: &mut rtrb::Producer<PolyMarketEvent>,
         health_tx: &mpsc::Sender<FeedHealthEvent>,
         cmd_rx: &mut mpsc::Receiver<ClobWsCommand>,
@@ -420,25 +448,364 @@ impl ClobMarketWsActor {
         let mut watchdog_tick = tokio::time::interval(watchdog_step);
         watchdog_tick.tick().await;
         let mut io = ClobSessionIo {
-            writer,
+            writer: &mut writer,
             producer,
             health_tx,
             cmd_rx,
             last_msg_at: Instant::now(),
             awaiting_pong: None,
+            pending_disconnect_reason: None,
         };
+        let mut standby_conn: Option<StandbyConnectTask> = None;
+        let mut standby_live: Option<LiveStandby> = None;
+        let mut standby_retry_after: Option<Instant> = None;
+        let session_started_at = Instant::now();
+        let mut active_frames_on_conn: u64 = 0;
         loop {
+            enum SelectStep {
+                Main(Option<SessionExit>),
+                StandbyConnected(Instant, Result<(WsWriter, WsReader), String>),
+                StandbyFrame(Option<Result<Message, tokio_tungstenite::tungstenite::Error>>),
+            }
+            let before_frames = self.stats.frames_received;
             let step = tokio::select! {
-                biased;
-                cmd = io.cmd_rx.recv() => self.on_command(cmd, &mut io).await?,
-                _ = ping_tick.tick() => self.send_app_ping(&mut io).await?,
-                _ = watchdog_tick.tick() => self.on_watchdog(&mut io).await?,
-                frame = reader.next() => self.on_ws_frame(frame, &mut io).await?,
+                cmd = io.cmd_rx.recv() => {
+                    abort_standby(&mut standby_conn, &mut standby_live);
+                    SelectStep::Main(self.on_command(cmd, &mut io).await?)
+                }
+                _ = ping_tick.tick() => SelectStep::Main(self.send_app_ping(&mut io).await?),
+                _ = watchdog_tick.tick() => SelectStep::Main(self.on_watchdog(&mut io).await?),
+                (started_at, res) = poll_standby_connect(&mut standby_conn), if standby_conn.is_some() => {
+                    SelectStep::StandbyConnected(started_at, res)
+                }
+                sb_frame = poll_standby_frame(&mut standby_live), if standby_live.is_some() => {
+                    SelectStep::StandbyFrame(sb_frame)
+                }
+                frame = reader.next() => SelectStep::Main(self.on_ws_frame(frame, &mut io).await?),
             };
-            if let Some(exit) = step {
-                return Ok(exit);
+            active_frames_on_conn = active_frames_on_conn
+                .saturating_add(self.stats.frames_received.saturating_sub(before_frames));
+            match step {
+                SelectStep::Main(Some(SessionExit::Reconnect)) => {
+                    if let Some(reason) = io.pending_disconnect_reason.take() {
+                        let can_failover = self.seq_cursor.is_some()
+                            && standby_live.as_ref().is_some_and(|sb| sb.overlapped);
+                        if can_failover {
+                            if let Some(exit) = self
+                                .cutover_to_standby(
+                                    &mut standby_live,
+                                    &mut reader,
+                                    &mut io,
+                                    &mut ping_tick,
+                                    &mut standby_retry_after,
+                                    &mut active_frames_on_conn,
+                                )
+                                .await?
+                            {
+                                return Ok(exit);
+                            }
+                            continue;
+                        }
+                        abort_standby(&mut standby_conn, &mut standby_live);
+                        self.emit_disconnect(io.health_tx, reason).await?;
+                    } else {
+                        abort_standby(&mut standby_conn, &mut standby_live);
+                    }
+                    return Ok(SessionExit::Reconnect);
+                }
+                SelectStep::Main(Some(exit)) => {
+                    abort_standby(&mut standby_conn, &mut standby_live);
+                    return Ok(exit);
+                }
+                SelectStep::Main(None) => {
+                    let now = Instant::now();
+                    let active_lag_tripped =
+                        self.last_active_exch_ts_ms
+                            .take()
+                            .is_some_and(|exch_ts_ms| {
+                                self.lag_tracker.observe(
+                                    self.last_active_rx_mono_ns,
+                                    exch_ts_ms,
+                                    now,
+                                    self.config.handover_lag_threshold,
+                                    self.config.handover_lag_sustain,
+                                )
+                            });
+                    if let (Some(act), Some(sb)) = (&self.seq_cursor, standby_live.as_mut()) {
+                        sb.update_overlap_and_evict(act);
+                        if sb.is_ready_to_takeover(
+                            act,
+                            active_frames_on_conn,
+                            active_lag_tripped,
+                            self.config.handover_lag_sustain,
+                            now,
+                        ) {
+                            if let Some(exit) = self
+                                .cutover_to_standby(
+                                    &mut standby_live,
+                                    &mut reader,
+                                    &mut io,
+                                    &mut ping_tick,
+                                    &mut standby_retry_after,
+                                    &mut active_frames_on_conn,
+                                )
+                                .await?
+                            {
+                                return Ok(exit);
+                            }
+                            continue;
+                        }
+                        if sb.should_recycle(Some(act), now) {
+                            abort_standby(&mut standby_conn, &mut standby_live);
+                            standby_retry_after = Some(now + HANDOVER_COOLDOWN);
+                        }
+                    } else if let Some((started_at, _)) = &standby_conn
+                        && started_at.elapsed() >= MAX_OVERLAP_WAIT
+                    {
+                        abort_standby(&mut standby_conn, &mut standby_live);
+                        standby_retry_after = Some(now + HANDOVER_COOLDOWN);
+                    }
+                    if standby_conn.is_none()
+                        && standby_live.is_none()
+                        && self.seq_cursor.is_some()
+                        && !self.config.handover_lag_threshold.is_zero()
+                        && standby_retry_after.is_none_or(|t| now >= t)
+                        && (active_frames_on_conn >= STANDBY_SPAWN_FRAMES
+                            || session_started_at.elapsed() >= HANDOVER_COOLDOWN)
+                    {
+                        let ws_url = self.config.ws_url.clone();
+                        let timeout = self.config.connect_timeout;
+                        let up = self.active_up.clone();
+                        let dn = self.active_dn.clone();
+                        let handle = tokio::spawn(async move {
+                            connect_standby(&ws_url, timeout, &up, &dn).await
+                        });
+                        standby_conn = Some((now, handle));
+                    }
+                }
+                SelectStep::StandbyConnected(started_at, res) => {
+                    standby_conn = None;
+                    match res {
+                        Ok((sw, sr)) => {
+                            standby_live = Some(LiveStandby {
+                                started_at,
+                                writer: sw,
+                                reader: sr,
+                                frames_received: 0,
+                                first_seq: None,
+                                latest_seq: None,
+                                overlapped: false,
+                                ahead_since: None,
+                                behind_since: None,
+                                buffered: VecDeque::new(),
+                            });
+                        }
+                        Err(_) => {
+                            standby_retry_after = Some(Instant::now() + HANDOVER_COOLDOWN);
+                        }
+                    }
+                }
+                SelectStep::StandbyFrame(sb_frame) => {
+                    let drop_standby = self.handle_standby_frame(sb_frame, &mut standby_live).await;
+                    if drop_standby {
+                        abort_standby(&mut standby_conn, &mut standby_live);
+                        standby_retry_after = Some(Instant::now() + HANDOVER_COOLDOWN);
+                    } else if let (Some(act), Some(sb)) = (&self.seq_cursor, standby_live.as_mut())
+                    {
+                        sb.update_overlap_and_evict(act);
+                        let now = Instant::now();
+                        if sb.is_ready_to_takeover(
+                            act,
+                            active_frames_on_conn,
+                            false,
+                            self.config.handover_lag_sustain,
+                            now,
+                        ) && let Some(exit) = self
+                            .cutover_to_standby(
+                                &mut standby_live,
+                                &mut reader,
+                                &mut io,
+                                &mut ping_tick,
+                                &mut standby_retry_after,
+                                &mut active_frames_on_conn,
+                            )
+                            .await?
+                        {
+                            return Ok(exit);
+                        }
+                    }
+                }
             }
         }
+    }
+
+    async fn handle_standby_frame(
+        &self,
+        frame: Option<Result<Message, tokio_tungstenite::tungstenite::Error>>,
+        standby_live: &mut Option<LiveStandby>,
+    ) -> bool {
+        let Some(sb) = standby_live.as_mut() else {
+            return false;
+        };
+        let msg = match frame {
+            None | Some(Err(_)) => return true,
+            Some(Ok(m)) => m,
+        };
+        match msg {
+            Message::Text(txt) => {
+                sb.frames_received = sb.frames_received.saturating_add(1);
+                let span = extract_frame_seq_span(&txt);
+                if sb.first_seq.is_none()
+                    && let Some(s) = span.as_ref()
+                    && s.is_price_change
+                {
+                    sb.first_seq = Some(SeqCursor {
+                        epoch: s.epoch.clone(),
+                        seq: s.min_seq,
+                    });
+                }
+                if let Some(s) = span.as_ref() {
+                    if let Some(cur) = sb.latest_seq.as_mut() {
+                        cur.observe(&s.epoch, s.max_seq);
+                    } else {
+                        sb.latest_seq = Some(SeqCursor {
+                            epoch: s.epoch.clone(),
+                            seq: s.max_seq,
+                        });
+                    }
+                }
+                let buffered_frame = if let Some(s) = span {
+                    BufferedStandbyFrame {
+                        text: txt.to_string(),
+                        epoch: Some(s.epoch),
+                        max_seq: Some(s.max_seq),
+                        unseq_floor: None,
+                    }
+                } else {
+                    BufferedStandbyFrame {
+                        text: txt.to_string(),
+                        epoch: sb.latest_seq.as_ref().map(|c| c.epoch.clone()),
+                        max_seq: None,
+                        unseq_floor: sb.latest_seq.as_ref().map(|c| c.seq),
+                    }
+                };
+                if let Some(act) = &self.seq_cursor {
+                    if !sb.overlapped
+                        && sb
+                            .first_seq
+                            .as_ref()
+                            .is_some_and(|f| act.reaches_standby_start(f))
+                    {
+                        sb.overlapped = true;
+                    }
+                    if buffered_frame.is_obsolete(act, sb.overlapped) {
+                        return false;
+                    }
+                }
+                if sb.buffered.len() >= MAX_STANDBY_BUFFER_FRAMES {
+                    return true;
+                }
+                sb.buffered.push_back(buffered_frame);
+                false
+            }
+            Message::Ping(data) => sb.writer.send(Message::Pong(data)).await.is_err(),
+            Message::Close(_) => true,
+            Message::Pong(_) | Message::Binary(_) | Message::Frame(_) => false,
+        }
+    }
+
+    async fn cutover_to_standby(
+        &mut self,
+        standby_live: &mut Option<LiveStandby>,
+        reader: &mut WsReader,
+        io: &mut ClobSessionIo<'_>,
+        ping_tick: &mut tokio::time::Interval,
+        standby_retry_after: &mut Option<Instant>,
+        active_frames_on_conn: &mut u64,
+    ) -> Result<Option<SessionExit>, FeedError> {
+        let Some(mut sb) = standby_live.take() else {
+            return Ok(None);
+        };
+        let Some(active_cur) = self.seq_cursor.clone() else {
+            return Ok(None);
+        };
+        sb.update_overlap_and_evict(&active_cur);
+        let mut old_writer = std::mem::replace(io.writer, sb.writer);
+        *reader = sb.reader;
+        tokio::spawn(async move {
+            close_ws_bounded(&mut old_writer).await;
+        });
+        io.awaiting_pong = None;
+        ping_tick.reset();
+        self.lag_tracker.reset();
+        self.last_active_exch_ts_ms = None;
+        io.last_msg_at = Instant::now();
+        *active_frames_on_conn = sb.frames_received;
+        self.stats.seamless_handovers = self.stats.seamless_handovers.saturating_add(1);
+        *standby_retry_after = Some(Instant::now() + FAST_ROTATE_COOLDOWN);
+        self.replay_standby_buffer(sb.buffered, &active_cur, io)
+            .await
+    }
+
+    async fn replay_standby_buffer(
+        &mut self,
+        buffered: VecDeque<BufferedStandbyFrame>,
+        active_cur: &SeqCursor,
+        io: &mut ClobSessionIo<'_>,
+    ) -> Result<Option<SessionExit>, FeedError> {
+        let mut cutover_seq = active_cur.seq;
+        let mut cutover_passed = true;
+        for frame in buffered {
+            let rx_ns = self.clock.now_ns()?;
+            let mut filter = StandbyReplayFilter {
+                cutover_epoch: &active_cur.epoch,
+                cutover_seq: &mut cutover_seq,
+                cutover_passed: &mut cutover_passed,
+            };
+            let t0 = self.clock.now_ns()?;
+            let parsed = parse_clob_ws_text_with_scratch(
+                &frame.text,
+                &self.active_up,
+                &self.active_dn,
+                &mut self.book_up,
+                &mut self.book_dn,
+                rx_ns,
+                &mut self.scratch,
+                Some(&mut filter),
+            );
+            let dt_ns = self.clock.now_ns()?.saturating_sub(t0);
+            self.tracker.record_ns(dt_ns)?;
+            if let Err(err) = parsed {
+                self.warn(err.to_string(), io.health_tx)?;
+                continue;
+            }
+            let needed = self.scratch.batch.events.len();
+            if needed > 0 {
+                for _ in 0..25_u8 {
+                    if io.producer.slots() >= needed {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(2)).await;
+                }
+            }
+            if let Some(exit) = self
+                .flush_scratch_batch(io.producer, io.health_tx, io.cmd_rx, false, rx_ns)
+                .await?
+            {
+                return Ok(Some(exit));
+            }
+        }
+        if cutover_passed {
+            if let Some(cur) = self.seq_cursor.as_mut() {
+                cur.observe(&active_cur.epoch, cutover_seq);
+            } else {
+                self.seq_cursor = Some(SeqCursor {
+                    epoch: active_cur.epoch.clone(),
+                    seq: cutover_seq,
+                });
+            }
+        }
+        Ok(None)
     }
 
     async fn on_command(
@@ -484,8 +851,7 @@ impl ClobMarketWsActor {
         io: &mut ClobSessionIo<'_>,
     ) -> Result<Option<SessionExit>, FeedError> {
         if let Err(err) = io.writer.send(Message::Text("PING".into())).await {
-            self.emit_disconnect(io.health_tx, format!("PING send failed: {err}"))
-                .await?;
+            io.pending_disconnect_reason = Some(format!("PING send failed: {err}"));
             return Ok(Some(SessionExit::Reconnect));
         }
         io.awaiting_pong.get_or_insert_with(Instant::now);
@@ -500,8 +866,10 @@ impl ClobMarketWsActor {
             && sent_at.elapsed() >= self.config.pong_timeout
         {
             close_ws_bounded(io.writer).await;
-            let reason = format!("PONG timeout after {}ms", sent_at.elapsed().as_millis());
-            self.emit_disconnect(io.health_tx, reason).await?;
+            io.pending_disconnect_reason = Some(format!(
+                "PONG timeout after {}ms",
+                sent_at.elapsed().as_millis()
+            ));
             return Ok(Some(SessionExit::Reconnect));
         }
         if self.check_sustained_cross(io.health_tx)? {
@@ -531,13 +899,11 @@ impl ClobMarketWsActor {
     ) -> Result<Option<SessionExit>, FeedError> {
         let msg = match frame {
             None => {
-                self.emit_disconnect(io.health_tx, "stream EOF".to_string())
-                    .await?;
+                io.pending_disconnect_reason = Some("stream EOF".to_string());
                 return Ok(Some(SessionExit::Reconnect));
             }
             Some(Err(err)) => {
-                self.emit_disconnect(io.health_tx, format!("WS read error: {err}"))
-                    .await?;
+                io.pending_disconnect_reason = Some(format!("WS read error: {err}"));
                 return Ok(Some(SessionExit::Reconnect));
             }
             Some(Ok(msg)) => msg,
@@ -559,8 +925,7 @@ impl ClobMarketWsActor {
             Message::Ping(data) => {
                 self.stats.pings_replied = self.stats.pings_replied.saturating_add(1);
                 if let Err(err) = io.writer.send(Message::Pong(data)).await {
-                    self.emit_disconnect(io.health_tx, format!("RFC6455 Pong failed: {err}"))
-                        .await?;
+                    io.pending_disconnect_reason = Some(format!("RFC6455 Pong failed: {err}"));
                     return Ok(Some(SessionExit::Reconnect));
                 }
             }
@@ -569,8 +934,7 @@ impl ClobMarketWsActor {
                 self.stats.pongs_received = self.stats.pongs_received.saturating_add(1);
             }
             Message::Close(c) => {
-                self.emit_disconnect(io.health_tx, format!("server close: {c:?}"))
-                    .await?;
+                io.pending_disconnect_reason = Some(format!("server close: {c:?}"));
                 return Ok(Some(SessionExit::Reconnect));
             }
             Message::Binary(bin) => {
@@ -598,8 +962,7 @@ impl ClobMarketWsActor {
         if trimmed == "PING" {
             self.stats.pings_replied = self.stats.pings_replied.saturating_add(1);
             if let Err(err) = io.writer.send(Message::Text("PONG".into())).await {
-                self.emit_disconnect(io.health_tx, format!("app PONG send failed: {err}"))
-                    .await?;
+                io.pending_disconnect_reason = Some(format!("app PONG send failed: {err}"));
                 return Ok(Some(SessionExit::Reconnect));
             }
             return Ok(None);
@@ -624,6 +987,7 @@ impl ClobMarketWsActor {
             &mut self.book_dn,
             t0,
             &mut self.scratch,
+            None,
         );
         let dt_ns = self.clock.now_ns()?.saturating_sub(t0);
         self.tracker.record_ns(dt_ns)?;
@@ -631,7 +995,8 @@ impl ClobMarketWsActor {
             self.warn(err.to_string(), health_tx)?;
             return Ok(None);
         }
-        self.flush_scratch_batch(producer, health_tx, cmd_rx).await
+        self.flush_scratch_batch(producer, health_tx, cmd_rx, true, t0)
+            .await
     }
 
     async fn flush_scratch_batch(
@@ -639,6 +1004,8 @@ impl ClobMarketWsActor {
         producer: &mut rtrb::Producer<PolyMarketEvent>,
         health_tx: &mpsc::Sender<FeedHealthEvent>,
         cmd_rx: &mut mpsc::Receiver<ClobWsCommand>,
+        track_active_lag: bool,
+        rx_mono_ns: u64,
     ) -> Result<Option<SessionExit>, FeedError> {
         let mut scratch = std::mem::take(&mut self.scratch);
         for ev in &mut scratch.batch.events {
@@ -656,6 +1023,17 @@ impl ClobMarketWsActor {
                 mono_ns,
             };
             emit_health_transition(health_tx, &mut self.stats, resolved_ev).await;
+        }
+        if let Some(seq) = scratch.batch.latest_seq.take() {
+            if let Some(cur) = self.seq_cursor.as_mut() {
+                cur.observe(&seq.epoch, seq.seq);
+            } else {
+                self.seq_cursor = Some(seq);
+            }
+        }
+        if track_active_lag && let Some(exch_ts_ms) = scratch.batch.latest_exch_ts_ms.take() {
+            self.last_active_rx_mono_ns = rx_mono_ns;
+            self.last_active_exch_ts_ms = Some(exch_ts_ms);
         }
         let needs_resync = scratch.batch.needs_resync || self.check_sustained_cross(health_tx)?;
         scratch.batch.clear();
@@ -830,6 +1208,8 @@ pub struct ClobParseBatch {
     pub needs_resync: bool,
     /// `true` if the WS feed delivered a `market_resolved` frame.
     pub market_resolved: bool,
+    pub(crate) latest_seq: Option<SeqCursor>,
+    pub(crate) latest_exch_ts_ms: Option<u64>,
 }
 
 impl ClobParseBatch {
@@ -838,7 +1218,37 @@ impl ClobParseBatch {
         self.warnings.clear();
         self.needs_resync = false;
         self.market_resolved = false;
+        self.latest_seq = None;
+        self.latest_exch_ts_ms = None;
     }
+
+    fn record_seq(&mut self, epoch: Option<&str>, seq: Option<u64>) {
+        if let (Some(ep), Some(s)) = (epoch, seq) {
+            let trimmed = ep.trim();
+            if !trimmed.is_empty() {
+                if let Some(cur) = self.latest_seq.as_mut() {
+                    cur.observe(trimmed, s);
+                } else {
+                    self.latest_seq = Some(SeqCursor {
+                        epoch: trimmed.to_string(),
+                        seq: s,
+                    });
+                }
+            }
+        }
+    }
+
+    fn record_exch_ts(&mut self, ts_ms: u64) {
+        if ts_ms > 0 {
+            self.latest_exch_ts_ms = Some(self.latest_exch_ts_ms.map_or(ts_ms, |m| m.max(ts_ms)));
+        }
+    }
+}
+
+struct StandbyReplayFilter<'a> {
+    cutover_epoch: &'a str,
+    cutover_seq: &'a mut u64,
+    cutover_passed: &'a mut bool,
 }
 
 /// Pure testable parser for Polymarket CLOB WebSocket JSON frames (`book`, `price_change`, `last_trade_price`, `tick_size_change`, `best_bid_ask`).
@@ -859,10 +1269,12 @@ pub fn parse_clob_ws_text(
         book_dn,
         rx_mono_ns,
         &mut scratch,
+        None,
     )?;
     Ok(scratch.batch)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn parse_clob_ws_text_with_scratch(
     text: &str,
     up_id: &str,
@@ -871,6 +1283,7 @@ fn parse_clob_ws_text_with_scratch(
     book_dn: &mut BookMaintainer,
     rx_mono_ns: u64,
     scratch: &mut ClobParseScratch,
+    mut filter: Option<&mut StandbyReplayFilter<'_>>,
 ) -> Result<(), FeedError> {
     scratch.batch.clear();
     let trimmed = text.trim();
@@ -880,13 +1293,24 @@ fn parse_clob_ws_text_with_scratch(
     if trimmed.starts_with('[') {
         let frames: Vec<ClobWsFrame<'_>> = decode_json_value(trimmed, "clob_ws_array")?;
         for frame in frames {
-            process_clob_frame(frame, up_id, dn_id, book_up, book_dn, rx_mono_ns, scratch);
+            process_clob_frame(
+                frame,
+                up_id,
+                dn_id,
+                book_up,
+                book_dn,
+                rx_mono_ns,
+                scratch,
+                filter.as_deref_mut(),
+            );
         }
         return Ok(());
     }
     if trimmed.starts_with('{') {
         let frame: ClobWsFrame<'_> = decode_json_value(trimmed, "clob_ws_object")?;
-        process_clob_frame(frame, up_id, dn_id, book_up, book_dn, rx_mono_ns, scratch);
+        process_clob_frame(
+            frame, up_id, dn_id, book_up, book_dn, rx_mono_ns, scratch, filter,
+        );
         return Ok(());
     }
     Err(FeedError::WebSocket {
@@ -902,6 +1326,7 @@ fn decode_json_value<'a, T: Deserialize<'a>>(
     serde_json::from_str(trimmed).map_err(|source| FeedError::Json { context, source })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn process_clob_frame(
     frame: ClobWsFrame<'_>,
     up_id: &str,
@@ -910,10 +1335,13 @@ fn process_clob_frame(
     book_dn: &mut BookMaintainer,
     rx_mono_ns: u64,
     scratch: &mut ClobParseScratch,
+    filter: Option<&mut StandbyReplayFilter<'_>>,
 ) {
     match frame {
         ClobWsFrame::Book(f) => {
-            decode_book_frame(f, up_id, dn_id, book_up, book_dn, rx_mono_ns, scratch);
+            decode_book_frame(
+                f, up_id, dn_id, book_up, book_dn, rx_mono_ns, scratch, filter,
+            );
         }
         ClobWsFrame::PriceChange(f) => {
             decode_price_change_frame(
@@ -924,18 +1352,33 @@ fn process_clob_frame(
                 book_dn,
                 rx_mono_ns,
                 &mut scratch.batch,
+                filter,
             );
         }
         ClobWsFrame::LastTradePrice(f) => {
+            if filter.is_some_and(|flt| !*flt.cutover_passed) {
+                return;
+            }
             decode_last_trade_frame(f, up_id, dn_id, rx_mono_ns, &mut scratch.batch);
         }
         ClobWsFrame::TickSizeChange(f) => {
+            if filter.is_some_and(|flt| !*flt.cutover_passed) {
+                return;
+            }
             decode_tick_size_frame(f, up_id, dn_id, rx_mono_ns, &mut scratch.batch);
         }
         ClobWsFrame::BestBidAsk(f) => {
+            if filter.is_some_and(|flt| !*flt.cutover_passed) {
+                return;
+            }
             decode_bba_frame(f, up_id, dn_id, rx_mono_ns, &mut scratch.batch);
         }
-        ClobWsFrame::MarketResolved => scratch.batch.market_resolved = true,
+        ClobWsFrame::MarketResolved => {
+            if filter.is_some_and(|flt| !*flt.cutover_passed) {
+                return;
+            }
+            scratch.batch.market_resolved = true;
+        }
         ClobWsFrame::NewMarket => {}
         ClobWsFrame::Unknown => scratch
             .batch
@@ -966,6 +1409,7 @@ fn extract_timestamp_warn(ts: Option<u64>, label: &'static str, out: &mut ClobPa
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn decode_book_frame(
     f: WsBookFrame<'_>,
     up_id: &str,
@@ -974,7 +1418,23 @@ fn decode_book_frame(
     book_dn: &mut BookMaintainer,
     rx_mono_ns: u64,
     scratch: &mut ClobParseScratch,
+    filter: Option<&mut StandbyReplayFilter<'_>>,
 ) {
+    let book_ep = f.epoch.as_deref().map(str::trim);
+    let book_seq = f.seq;
+    if let Some(flt) = filter {
+        let Some(s) = book_seq else {
+            return;
+        };
+        if book_ep == Some(flt.cutover_epoch) && s <= *flt.cutover_seq {
+            return;
+        }
+        if book_ep == Some(flt.cutover_epoch) && s > *flt.cutover_seq {
+            *flt.cutover_seq = s;
+            *flt.cutover_passed = true;
+        }
+    }
+    scratch.batch.record_seq(book_ep, book_seq);
     let outcome = match map_outcome(&f.asset_id, up_id, dn_id) {
         Ok(o) => o,
         Err(w) => {
@@ -990,6 +1450,7 @@ fn decode_book_frame(
         scratch.batch.needs_resync = true;
         return;
     };
+    scratch.batch.record_exch_ts(ts_ms);
     if let Err(err) = parse_ws_levels_into(&f.bids, &f.asks, &mut scratch.bids, &mut scratch.asks) {
         scratch.batch.warnings.push(err.to_string());
         scratch.batch.needs_resync = true;
@@ -1014,6 +1475,7 @@ fn decode_book_frame(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn decode_price_change_frame(
     f: WsPriceChangeFrame<'_>,
     up_id: &str,
@@ -1022,9 +1484,30 @@ fn decode_price_change_frame(
     book_dn: &mut BookMaintainer,
     rx_mono_ns: u64,
     out: &mut ClobParseBatch,
+    filter: Option<&mut StandbyReplayFilter<'_>>,
 ) {
     let ts_ms = extract_timestamp_warn(f.timestamp, "price_change", out);
+    out.record_exch_ts(ts_ms);
+    let pre_frame_seq = filter.as_ref().map(|flt| *flt.cutover_seq);
+    let cutover_epoch = filter.as_ref().map(|flt| flt.cutover_epoch);
+    let mut frame_max_seq: Option<u64> = None;
     for item in f.price_changes {
+        let item_ep = item.epoch.as_deref().map(str::trim);
+        let item_seq = item.seq;
+        if let (Some(ep), Some(s)) = (item_ep, item_seq)
+            && !ep.is_empty()
+        {
+            out.record_seq(Some(ep), Some(s));
+            if cutover_epoch == Some(ep) {
+                frame_max_seq = Some(frame_max_seq.map_or(s, |m| m.max(s)));
+            }
+        }
+        if let (Some(ce), Some(pre_s)) = (cutover_epoch, pre_frame_seq)
+            && item_ep == Some(ce)
+            && item_seq.is_some_and(|s| s <= pre_s)
+        {
+            continue;
+        }
         decode_price_change_item(
             item,
             (up_id, dn_id),
@@ -1032,6 +1515,12 @@ fn decode_price_change_frame(
             (rx_mono_ns, ts_ms),
             out,
         );
+    }
+    if let (Some(flt), Some(max_s)) = (filter, frame_max_seq)
+        && max_s > *flt.cutover_seq
+    {
+        *flt.cutover_seq = max_s;
+        *flt.cutover_passed = true;
     }
 }
 
@@ -1121,6 +1610,7 @@ fn decode_last_trade_frame(
         return;
     };
     let exch_ts_ms = extract_timestamp_warn(f.timestamp, "last_trade_price", out);
+    out.record_exch_ts(exch_ts_ms);
     out.events.push(PolyMarketEvent::LastTrade {
         outcome,
         side,
@@ -1154,6 +1644,7 @@ fn decode_tick_size_frame(
         return;
     };
     let exch_ts_ms = extract_timestamp_warn(f.timestamp, "tick_size_change", out);
+    out.record_exch_ts(exch_ts_ms);
     out.events.push(PolyMarketEvent::TickSizeChange {
         outcome,
         new_tick_micro,
@@ -1188,6 +1679,7 @@ fn decode_bba_frame(
         return;
     };
     let exch_ts_ms = extract_timestamp_warn(f.timestamp, "best_bid_ask", out);
+    out.record_exch_ts(exch_ts_ms);
     out.events.push(PolyMarketEvent::BestBidAsk {
         outcome,
         best_bid,
@@ -1276,6 +1768,152 @@ async fn send_subscribe(
         .map_err(|e| format!("subscribe send failed: {e}"))
 }
 
+type StandbyConnectTask = (
+    Instant,
+    tokio::task::JoinHandle<Result<(WsWriter, WsReader), String>>,
+);
+
+struct LiveStandby {
+    started_at: Instant,
+    writer: WsWriter,
+    reader: WsReader,
+    frames_received: u64,
+    first_seq: Option<SeqCursor>,
+    latest_seq: Option<SeqCursor>,
+    overlapped: bool,
+    ahead_since: Option<Instant>,
+    behind_since: Option<Instant>,
+    buffered: VecDeque<BufferedStandbyFrame>,
+}
+
+impl LiveStandby {
+    fn update_overlap_and_evict(&mut self, active: &SeqCursor) {
+        if !self.overlapped
+            && self
+                .first_seq
+                .as_ref()
+                .is_some_and(|f| active.reaches_standby_start(f))
+        {
+            self.overlapped = true;
+        }
+        while self
+            .buffered
+            .front()
+            .is_some_and(|f| f.is_obsolete(active, self.overlapped))
+        {
+            self.buffered.pop_front();
+        }
+    }
+
+    fn is_ready_to_takeover(
+        &mut self,
+        active: &SeqCursor,
+        active_frames_on_conn: u64,
+        active_lag_tripped: bool,
+        sustain: Duration,
+        now: Instant,
+    ) -> bool {
+        if !self.overlapped {
+            return false;
+        }
+        let Some(sb_latest) = &self.latest_seq else {
+            return false;
+        };
+        if sb_latest.epoch != active.epoch {
+            return false;
+        }
+        if active_frames_on_conn >= ACTIVE_ROTATE_FRAMES && sb_latest.seq >= active.seq {
+            return true;
+        }
+        if active_lag_tripped && sb_latest.seq >= active.seq {
+            return true;
+        }
+        if sb_latest.seq >= active.seq.saturating_add(STANDBY_AHEAD_SEQS) {
+            let since = *self.ahead_since.get_or_insert(now);
+            now.saturating_duration_since(since) >= sustain
+        } else {
+            self.ahead_since = None;
+            false
+        }
+    }
+
+    fn should_recycle(&mut self, active: Option<&SeqCursor>, now: Instant) -> bool {
+        if !self.overlapped && self.started_at.elapsed() >= MAX_OVERLAP_WAIT {
+            return true;
+        }
+        if self.overlapped && self.started_at.elapsed() >= STANDBY_MAX_AGE {
+            return true;
+        }
+        if let (Some(act), Some(sb_lat)) = (active, &self.latest_seq)
+            && sb_lat.epoch == act.epoch
+            && act.seq >= sb_lat.seq.saturating_add(STANDBY_BEHIND_SEQS)
+        {
+            let since = *self.behind_since.get_or_insert(now);
+            return now.saturating_duration_since(since) >= Duration::from_millis(300);
+        }
+        self.behind_since = None;
+        false
+    }
+}
+
+async fn connect_standby(
+    ws_url: &str,
+    connect_timeout: Duration,
+    asset_up: &str,
+    asset_dn: &str,
+) -> Result<(WsWriter, WsReader), String> {
+    let ws = match tokio::time::timeout(
+        connect_timeout,
+        connect_async_with_config(ws_url, None, true),
+    )
+    .await
+    {
+        Ok(Ok((ws, _))) => ws,
+        Ok(Err(err)) => return Err(format!("standby connect failed: {err}")),
+        Err(_) => return Err("standby connect timeout".to_string()),
+    };
+    let (mut writer, reader) = ws.split();
+    send_subscribe(&mut writer, asset_up, asset_dn).await?;
+    Ok((writer, reader))
+}
+
+async fn poll_standby_connect(
+    slot: &mut Option<StandbyConnectTask>,
+) -> (Instant, Result<(WsWriter, WsReader), String>) {
+    let Some((started_at, handle)) = slot.as_mut() else {
+        return std::future::pending().await;
+    };
+    let started = *started_at;
+    let res = match handle.await {
+        Ok(r) => r,
+        Err(e) => Err(format!("standby connect task failed: {e}")),
+    };
+    (started, res)
+}
+
+async fn poll_standby_frame(
+    slot: &mut Option<LiveStandby>,
+) -> Option<Result<Message, tokio_tungstenite::tungstenite::Error>> {
+    let Some(sb) = slot.as_mut() else {
+        return std::future::pending().await;
+    };
+    sb.reader.next().await
+}
+
+fn abort_standby(
+    standby_conn: &mut Option<StandbyConnectTask>,
+    standby_live: &mut Option<LiveStandby>,
+) {
+    if let Some((_, handle)) = standby_conn.take() {
+        handle.abort();
+    }
+    if let Some(mut sb) = standby_live.take() {
+        tokio::spawn(async move {
+            close_ws_bounded(&mut sb.writer).await;
+        });
+    }
+}
+
 struct ClobSessionIo<'a> {
     writer: &'a mut WsWriter,
     producer: &'a mut rtrb::Producer<PolyMarketEvent>,
@@ -1283,6 +1921,7 @@ struct ClobSessionIo<'a> {
     cmd_rx: &'a mut mpsc::Receiver<ClobWsCommand>,
     last_msg_at: Instant,
     awaiting_pong: Option<Instant>,
+    pending_disconnect_reason: Option<String>,
 }
 
 #[derive(PartialEq, Eq)]
@@ -1331,6 +1970,10 @@ struct WsBookFrame<'a> {
     bids: Vec<WsLevelDto<'a>>,
     #[serde(default, borrow)]
     asks: Vec<WsLevelDto<'a>>,
+    #[serde(default, borrow)]
+    epoch: Option<Cow<'a, str>>,
+    #[serde(default, deserialize_with = "de_opt_string_or_u64")]
+    seq: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -1355,6 +1998,10 @@ struct WsPriceChangeItemDto<'a> {
     best_bid: Option<Cow<'a, str>>,
     #[serde(default, borrow)]
     best_ask: Option<Cow<'a, str>>,
+    #[serde(default, borrow)]
+    epoch: Option<Cow<'a, str>>,
+    #[serde(default, deserialize_with = "de_opt_string_or_u64")]
+    seq: Option<u64>,
 }
 
 #[derive(Deserialize)]
