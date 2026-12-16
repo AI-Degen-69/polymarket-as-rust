@@ -499,51 +499,14 @@ impl LivePaperSimulator {
         while let Ok(cmd) = self.priority_rx.try_recv() {
             match cmd {
                 ExecutionCommand::CancelAll { reason } => {
-                    let cancel_reason = if r_trace
-                        .is_some_and(|t| matches!(t.breaker, BreakerStatus::Tripped { .. }))
-                    {
-                        CancelReason::CircuitBreaker
-                    } else {
-                        CancelReason::LifecycleLockout
-                    };
-                    let _ = self.cancel_all_and_record(
-                        CancelAllParams {
-                            now_ms,
-                            now_ns,
-                            tau_secs,
-                            cancel_reason,
-                            reason_str: &reason,
-                            r_trace,
-                        },
-                        jsonl,
+                    self.handle_cancel_all_command(
+                        reason, now_ms, now_ns, tau_secs, r_trace, jsonl,
                     )?;
-                    for outcome in [Outcome::Up, Outcome::Down] {
-                        if !self.has_any_active_broker_order(outcome, OrderSide::Buy) {
-                            self.pending_feedback
-                                .push(RiskFeedback::OnCancelAck { outcome });
-                        }
-                    }
                 }
                 ExecutionCommand::Cancel {
                     outcome, order_id, ..
                 } => {
-                    let canceled_now = if self.cancel_leg_order(outcome, &order_id, now_ms) {
-                        self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
-                        if let Ok(sim_id) = order_id.parse::<u64>() {
-                            self.record_cancel_initiated_lifecycle(sim_id, now_ms, now_ns, jsonl)?;
-                            self.broker
-                                .get_order(sim_id)
-                                .is_some_and(|o| o.status == SimOrderStatus::Cancelled)
-                        } else {
-                            !self.has_any_active_broker_order(outcome, OrderSide::Buy)
-                        }
-                    } else {
-                        !self.has_any_active_broker_order(outcome, OrderSide::Buy)
-                    };
-                    if canceled_now {
-                        self.pending_feedback
-                            .push(RiskFeedback::OnCancelAck { outcome });
-                    }
+                    self.handle_cancel_command(outcome, &order_id, now_ms, now_ns, jsonl)?;
                 }
                 ExecutionCommand::ExecuteFlattenFak {
                     outcome,
@@ -551,64 +514,9 @@ impl LivePaperSimulator {
                     size,
                     reason,
                 } => {
-                    let kind = if is_profitable_cross_reason(&reason) {
-                        PendingFlattenKind::ProfitableCross
-                    } else {
-                        PendingFlattenKind::Emergency
-                    };
-                    let cancel_reason = match kind {
-                        PendingFlattenKind::Emergency => CancelReason::LifecycleLockout,
-                        PendingFlattenKind::ProfitableCross => CancelReason::CrossesBook,
-                    };
-                    let _ = self.cancel_all_and_record(
-                        CancelAllParams {
-                            now_ms,
-                            now_ns,
-                            tau_secs,
-                            cancel_reason,
-                            reason_str: &reason,
-                            r_trace,
-                        },
-                        jsonl,
+                    self.schedule_flatten_from_command(
+                        outcome, price, size, reason, now_ms, now_ns, tau_secs, r_trace, jsonl,
                     )?;
-                    for o in [Outcome::Up, Outcome::Down] {
-                        if !self.has_any_active_broker_order(o, OrderSide::Buy) {
-                            self.pending_feedback
-                                .push(RiskFeedback::OnCancelAck { outcome: o });
-                        }
-                    }
-
-                    let (target_shares, opposite_shares) = match outcome {
-                        Outcome::Up => (self.ledger.filled_up, self.ledger.filled_dn),
-                        Outcome::Down => (self.ledger.filled_dn, self.ledger.filled_up),
-                    };
-                    let net_delta = target_shares.0.abs_diff(opposite_shares.0);
-                    let requested_shares = size.0.min(net_delta);
-                    let side = if target_shares > opposite_shares {
-                        OrderSide::Sell
-                    } else {
-                        OrderSide::Buy
-                    };
-
-                    if requested_shares > 0 {
-                        if self.pending_flatten.is_none() {
-                            let execute_at_ms = now_ms.saturating_add(self.flatten_latency_ms());
-                            self.pending_flatten = Some(PendingFlattenFak {
-                                kind,
-                                outcome,
-                                side,
-                                limit_price: price,
-                                requested_shares,
-                                reason,
-                                submitted_at_ms: now_ms,
-                                execute_at_ms,
-                                tau_secs_at_submit: tau_secs,
-                            });
-                        }
-                    } else {
-                        self.pending_feedback
-                            .push(RiskFeedback::ClearFlattenInFlight);
-                    }
                 }
                 _ => {}
             }
@@ -621,67 +529,9 @@ impl LivePaperSimulator {
                     price,
                     size,
                 } => {
-                    if let Some(existing_id) = self
-                        .broker
-                        .active_order(outcome, OrderSide::Buy)
-                        .map(|o| o.sim_id)
-                        && self.broker.cancel(existing_id, now_ms).is_ok()
-                    {
-                        self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
-                        self.record_cancel_initiated_lifecycle(existing_id, now_ms, now_ns, jsonl)?;
-                        record_order_action_jsonl(
-                            jsonl,
-                            now_ms,
-                            now_ns,
-                            outcome,
-                            &OrderAction::Cancel {
-                                outcome,
-                                order_id: existing_id.to_string(),
-                                reason: CancelReason::RiskSuppressed,
-                            },
-                            tau_secs,
-                            telemetry,
-                        )?;
-                    }
-                    if let Some((sim_id, capped_size)) =
-                        self.submit_broker_order(outcome, price, size, now_ms)
-                    {
-                        self.stats.orders_submitted = self.stats.orders_submitted.saturating_add(1);
-                        self.telemetry.record_order_posted(capped_size);
-                        self.record_order_lifecycle_for_order(
-                            jsonl,
-                            now_ms,
-                            now_ns,
-                            sim_id,
-                            "submitted",
-                            None,
-                            None,
-                        )?;
-                        if self
-                            .broker
-                            .get_order(sim_id)
-                            .is_some_and(|o| o.status == SimOrderStatus::Live)
-                        {
-                            self.record_order_lifecycle_for_order(
-                                jsonl,
-                                now_ms,
-                                now_ns,
-                                sim_id,
-                                "place_ack",
-                                None,
-                                None,
-                            )?;
-                            self.pending_feedback.push(RiskFeedback::OnPlaceAck {
-                                outcome,
-                                order_id: sim_id.to_string(),
-                                price,
-                                size: capped_size,
-                            });
-                        }
-                    } else if !self.has_any_active_broker_order(outcome, OrderSide::Buy) {
-                        self.pending_feedback
-                            .push(RiskFeedback::OnCancelAck { outcome });
-                    }
+                    self.handle_submit_new_command(
+                        outcome, price, size, now_ms, now_ns, tau_secs, telemetry, jsonl,
+                    )?;
                 }
                 ExecutionCommand::CancelAndReplace {
                     outcome,
@@ -690,93 +540,23 @@ impl LivePaperSimulator {
                     new_size,
                     reason,
                 } => {
-                    let canceled_old = self.cancel_leg_order(outcome, &old_order_id, now_ms);
-                    if canceled_old && let Ok(old_id) = old_order_id.parse::<u64>() {
-                        self.record_cancel_initiated_lifecycle(old_id, now_ms, now_ns, jsonl)?;
-                    }
-                    self.telemetry.record_cancel_replace(now_ms);
-                    let old_immediately_cancelled = !canceled_old
-                        || old_order_id
-                            .parse::<u64>()
-                            .ok()
-                            .and_then(|id| self.broker.get_order(id))
-                            .is_some_and(|o| o.status == SimOrderStatus::Cancelled);
-                    if old_immediately_cancelled {
-                        self.pending_feedback
-                            .push(RiskFeedback::OnCancelAck { outcome });
-                    }
-                    if let Some((new_id, capped_size)) =
-                        self.submit_broker_order(outcome, new_price, new_size, now_ms)
-                    {
-                        self.stats.orders_replaced = self.stats.orders_replaced.saturating_add(1);
-                        self.telemetry.record_order_posted(capped_size);
-                        self.record_order_lifecycle_for_order(
-                            jsonl,
-                            now_ms,
-                            now_ns,
-                            new_id,
-                            "submitted",
-                            None,
-                            None,
-                        )?;
-                        if self
-                            .broker
-                            .get_order(new_id)
-                            .is_some_and(|o| o.status == SimOrderStatus::Live)
-                        {
-                            self.record_order_lifecycle_for_order(
-                                jsonl,
-                                now_ms,
-                                now_ns,
-                                new_id,
-                                "place_ack",
-                                None,
-                                None,
-                            )?;
-                            self.pending_feedback.push(RiskFeedback::OnPlaceAck {
-                                outcome,
-                                order_id: new_id.to_string(),
-                                price: new_price,
-                                size: capped_size,
-                            });
-                        }
-                    } else if canceled_old {
-                        self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
-                        record_order_action_jsonl(
-                            jsonl,
-                            now_ms,
-                            now_ns,
-                            outcome,
-                            &OrderAction::Cancel {
-                                outcome,
-                                order_id: old_order_id,
-                                reason,
-                            },
-                            tau_secs,
-                            telemetry,
-                        )?;
-                    }
+                    self.handle_cancel_and_replace_command(
+                        outcome,
+                        old_order_id,
+                        new_price,
+                        new_size,
+                        reason,
+                        now_ms,
+                        now_ns,
+                        tau_secs,
+                        telemetry,
+                        jsonl,
+                    )?;
                 }
                 ExecutionCommand::Cancel {
                     outcome, order_id, ..
                 } => {
-                    let canceled_now = if self.cancel_leg_order(outcome, &order_id, now_ms) {
-                        self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
-                        if let Ok(sim_id) = order_id.parse::<u64>() {
-                            self.record_cancel_initiated_lifecycle(sim_id, now_ms, now_ns, jsonl)?;
-                            self.broker
-                                .get_order(sim_id)
-                                .is_some_and(|o| o.status == SimOrderStatus::Cancelled)
-                        } else {
-                            !self.has_any_active_broker_order(outcome, OrderSide::Buy)
-                        }
-                    } else {
-                        !self.has_any_active_broker_order(outcome, OrderSide::Buy)
-                    };
-                    if canceled_now {
-                        self.pending_feedback
-                            .push(RiskFeedback::OnCancelAck { outcome });
-                    }
+                    self.handle_cancel_command(outcome, &order_id, now_ms, now_ns, jsonl)?;
                 }
                 _ => {}
             }
@@ -784,6 +564,227 @@ impl LivePaperSimulator {
 
         self.process_due_pending_flatten(now_ms, now_ns, jsonl)?;
         let _ = self.publish_registry_snapshot();
+        Ok(())
+    }
+
+    fn handle_cancel_all_command(
+        &mut self,
+        reason: String,
+        now_ms: u64,
+        now_ns: u64,
+        tau_secs: u64,
+        r_trace: Option<&RiskActorTrace>,
+        jsonl: &mut JsonlWriter,
+    ) -> Result<(), Box<dyn Error>> {
+        let cancel_reason =
+            if r_trace.is_some_and(|t| matches!(t.breaker, BreakerStatus::Tripped { .. })) {
+                CancelReason::CircuitBreaker
+            } else {
+                CancelReason::LifecycleLockout
+            };
+        let _ = self.cancel_all_and_record(
+            CancelAllParams {
+                now_ms,
+                now_ns,
+                tau_secs,
+                cancel_reason,
+                reason_str: &reason,
+                r_trace,
+            },
+            jsonl,
+        )?;
+        for outcome in [Outcome::Up, Outcome::Down] {
+            if !self.has_any_active_broker_order(outcome, OrderSide::Buy) {
+                self.pending_feedback
+                    .push(RiskFeedback::OnCancelAck { outcome });
+            }
+        }
+        Ok(())
+    }
+
+    fn handle_cancel_command(
+        &mut self,
+        outcome: Outcome,
+        order_id: &str,
+        now_ms: u64,
+        now_ns: u64,
+        jsonl: &mut JsonlWriter,
+    ) -> Result<(), Box<dyn Error>> {
+        let canceled_now = if self.cancel_leg_order(outcome, order_id, now_ms) {
+            self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
+            if let Ok(sim_id) = order_id.parse::<u64>() {
+                self.record_cancel_initiated_lifecycle(sim_id, now_ms, now_ns, jsonl)?;
+                self.broker
+                    .get_order(sim_id)
+                    .is_some_and(|o| o.status == SimOrderStatus::Cancelled)
+            } else {
+                !self.has_any_active_broker_order(outcome, OrderSide::Buy)
+            }
+        } else {
+            !self.has_any_active_broker_order(outcome, OrderSide::Buy)
+        };
+        if canceled_now {
+            self.pending_feedback
+                .push(RiskFeedback::OnCancelAck { outcome });
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn handle_submit_new_command(
+        &mut self,
+        outcome: Outcome,
+        price: MicroUsdc,
+        size: SharesMicro,
+        now_ms: u64,
+        now_ns: u64,
+        tau_secs: u64,
+        telemetry: OrderActionTelemetry,
+        jsonl: &mut JsonlWriter,
+    ) -> Result<(), Box<dyn Error>> {
+        if let Some(existing_id) = self
+            .broker
+            .active_order(outcome, OrderSide::Buy)
+            .map(|o| o.sim_id)
+            && self.broker.cancel(existing_id, now_ms).is_ok()
+        {
+            self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
+            self.record_cancel_initiated_lifecycle(existing_id, now_ms, now_ns, jsonl)?;
+            record_order_action_jsonl(
+                jsonl,
+                now_ms,
+                now_ns,
+                outcome,
+                &OrderAction::Cancel {
+                    outcome,
+                    order_id: existing_id.to_string(),
+                    reason: CancelReason::RiskSuppressed,
+                },
+                tau_secs,
+                telemetry,
+            )?;
+        }
+        if let Some((sim_id, capped_size)) = self.submit_broker_order(outcome, price, size, now_ms)
+        {
+            self.stats.orders_submitted = self.stats.orders_submitted.saturating_add(1);
+            self.telemetry.record_order_posted(capped_size);
+            self.record_order_lifecycle_for_order(
+                jsonl,
+                now_ms,
+                now_ns,
+                sim_id,
+                "submitted",
+                None,
+                None,
+            )?;
+            if self
+                .broker
+                .get_order(sim_id)
+                .is_some_and(|o| o.status == SimOrderStatus::Live)
+            {
+                self.record_order_lifecycle_for_order(
+                    jsonl,
+                    now_ms,
+                    now_ns,
+                    sim_id,
+                    "place_ack",
+                    None,
+                    None,
+                )?;
+                self.pending_feedback.push(RiskFeedback::OnPlaceAck {
+                    outcome,
+                    order_id: sim_id.to_string(),
+                    price,
+                    size: capped_size,
+                });
+            }
+        } else if !self.has_any_active_broker_order(outcome, OrderSide::Buy) {
+            self.pending_feedback
+                .push(RiskFeedback::OnCancelAck { outcome });
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn handle_cancel_and_replace_command(
+        &mut self,
+        outcome: Outcome,
+        old_order_id: String,
+        new_price: MicroUsdc,
+        new_size: SharesMicro,
+        reason: CancelReason,
+        now_ms: u64,
+        now_ns: u64,
+        tau_secs: u64,
+        telemetry: OrderActionTelemetry,
+        jsonl: &mut JsonlWriter,
+    ) -> Result<(), Box<dyn Error>> {
+        let canceled_old = self.cancel_leg_order(outcome, &old_order_id, now_ms);
+        if canceled_old && let Ok(old_id) = old_order_id.parse::<u64>() {
+            self.record_cancel_initiated_lifecycle(old_id, now_ms, now_ns, jsonl)?;
+        }
+        self.telemetry.record_cancel_replace(now_ms);
+        let old_immediately_cancelled = !canceled_old
+            || old_order_id
+                .parse::<u64>()
+                .ok()
+                .and_then(|id| self.broker.get_order(id))
+                .is_some_and(|o| o.status == SimOrderStatus::Cancelled);
+        if old_immediately_cancelled {
+            self.pending_feedback
+                .push(RiskFeedback::OnCancelAck { outcome });
+        }
+        if let Some((new_id, capped_size)) =
+            self.submit_broker_order(outcome, new_price, new_size, now_ms)
+        {
+            self.stats.orders_replaced = self.stats.orders_replaced.saturating_add(1);
+            self.telemetry.record_order_posted(capped_size);
+            self.record_order_lifecycle_for_order(
+                jsonl,
+                now_ms,
+                now_ns,
+                new_id,
+                "submitted",
+                None,
+                None,
+            )?;
+            if self
+                .broker
+                .get_order(new_id)
+                .is_some_and(|o| o.status == SimOrderStatus::Live)
+            {
+                self.record_order_lifecycle_for_order(
+                    jsonl,
+                    now_ms,
+                    now_ns,
+                    new_id,
+                    "place_ack",
+                    None,
+                    None,
+                )?;
+                self.pending_feedback.push(RiskFeedback::OnPlaceAck {
+                    outcome,
+                    order_id: new_id.to_string(),
+                    price: new_price,
+                    size: capped_size,
+                });
+            }
+        } else if canceled_old {
+            self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
+            record_order_action_jsonl(
+                jsonl,
+                now_ms,
+                now_ns,
+                outcome,
+                &OrderAction::Cancel {
+                    outcome,
+                    order_id: old_order_id,
+                    reason,
+                },
+                tau_secs,
+                telemetry,
+            )?;
+        }
         Ok(())
     }
 }

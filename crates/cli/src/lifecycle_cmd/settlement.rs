@@ -5,9 +5,6 @@ use super::*;
 
 impl LivePaperSimulator {
     pub(super) fn resolve_winning_outcome(&self) -> Outcome {
-        if let Some(explicit) = self.explicit_winning_outcome {
-            return explicit;
-        }
         let imp_up = self
             .market_latest_up
             .as_ref()
@@ -16,50 +13,13 @@ impl LivePaperSimulator {
             .market_latest_dn
             .as_ref()
             .and_then(terminal_implied_price);
-
-        // 1. Unambiguous terminal CLOB consensus (`>= $0.85` vs `<= $0.15`,
-        //    including one-sided `$0.99 / None` or `None / $0.01` books at expiry).
-        const HIGH_CONF: u64 = 850_000;
-        const LOW_CONF: u64 = 150_000;
-        if let Some(u) = imp_up
-            && u.0 >= HIGH_CONF
-            && imp_dn.is_none_or(|d| d.0 <= LOW_CONF)
-        {
-            return Outcome::Up;
-        }
-        if let Some(d) = imp_dn
-            && d.0 >= HIGH_CONF
-            && imp_up.is_none_or(|u| u.0 <= LOW_CONF)
-        {
-            return Outcome::Down;
-        }
-        if let Some(u) = imp_up
-            && u.0 <= LOW_CONF
-            && imp_dn.is_none()
-        {
-            return Outcome::Down;
-        }
-        if let Some(d) = imp_dn
-            && d.0 <= LOW_CONF
-            && imp_up.is_none()
-        {
-            return Outcome::Up;
-        }
-
-        // 2. Terminal instantaneous spot vs strike (never trailing 60s TWAP).
-        if let (Some(spot), Some(strike)) = (self.latest_spot, self.strike_usd) {
-            if spot >= strike {
-                return Outcome::Up;
-            }
-            return Outcome::Down;
-        }
-
-        // 3. Fallback book-implied tiebreaker.
-        if imp_up.unwrap_or(MicroUsdc(500_000)) >= imp_dn.unwrap_or(MicroUsdc(500_000)) {
-            Outcome::Up
-        } else {
-            Outcome::Down
-        }
+        resolve_winning_outcome_from(
+            self.explicit_winning_outcome,
+            imp_up,
+            imp_dn,
+            self.latest_spot,
+            self.strike_usd,
+        )
     }
 
     pub(super) fn settle_expired_epoch_if_needed(
@@ -685,5 +645,144 @@ impl LivePaperSimulator {
             self.stats.kelly_final_regime = Some(snap.regime.as_str());
         }
         Ok(())
+    }
+}
+
+/// Terminal winner resolution from an explicit override, book-implied
+/// prices, and instantaneous spot vs strike. Pure: the inputs mirror the
+/// simulator fields the old method read directly.
+pub(super) fn resolve_winning_outcome_from(
+    explicit: Option<Outcome>,
+    imp_up: Option<MicroUsdc>,
+    imp_dn: Option<MicroUsdc>,
+    latest_spot: Option<f64>,
+    strike_usd: Option<f64>,
+) -> Outcome {
+    if let Some(explicit) = explicit {
+        return explicit;
+    }
+
+    // 1. Unambiguous terminal CLOB consensus (`>= $0.85` vs `<= $0.15`,
+    //    including one-sided `$0.99 / None` or `None / $0.01` books at expiry).
+    const HIGH_CONF: u64 = 850_000;
+    const LOW_CONF: u64 = 150_000;
+    if let Some(u) = imp_up
+        && u.0 >= HIGH_CONF
+        && imp_dn.is_none_or(|d| d.0 <= LOW_CONF)
+    {
+        return Outcome::Up;
+    }
+    if let Some(d) = imp_dn
+        && d.0 >= HIGH_CONF
+        && imp_up.is_none_or(|u| u.0 <= LOW_CONF)
+    {
+        return Outcome::Down;
+    }
+    if let Some(u) = imp_up
+        && u.0 <= LOW_CONF
+        && imp_dn.is_none()
+    {
+        return Outcome::Down;
+    }
+    if let Some(d) = imp_dn
+        && d.0 <= LOW_CONF
+        && imp_up.is_none()
+    {
+        return Outcome::Up;
+    }
+
+    // 2. Terminal instantaneous spot vs strike (never trailing 60s TWAP).
+    if let (Some(spot), Some(strike)) = (latest_spot, strike_usd) {
+        if spot >= strike {
+            return Outcome::Up;
+        }
+        return Outcome::Down;
+    }
+
+    // 3. Fallback book-implied tiebreaker.
+    if imp_up.unwrap_or(MicroUsdc(500_000)) >= imp_dn.unwrap_or(MicroUsdc(500_000)) {
+        Outcome::Up
+    } else {
+        Outcome::Down
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn px(v: u64) -> Option<MicroUsdc> {
+        Some(MicroUsdc(v))
+    }
+
+    #[test]
+    fn explicit_outcome_wins_over_books_and_spot() {
+        assert_eq!(
+            resolve_winning_outcome_from(
+                Some(Outcome::Down),
+                px(990_000),
+                px(10_000),
+                Some(200.0),
+                Some(100.0),
+            ),
+            Outcome::Down
+        );
+    }
+
+    #[test]
+    fn terminal_consensus_decides_without_spot() {
+        assert_eq!(
+            resolve_winning_outcome_from(None, px(900_000), px(100_000), None, None),
+            Outcome::Up
+        );
+        assert_eq!(
+            resolve_winning_outcome_from(None, px(100_000), px(900_000), None, None),
+            Outcome::Down
+        );
+        // One-sided books at expiry.
+        assert_eq!(
+            resolve_winning_outcome_from(None, px(990_000), None, None, None),
+            Outcome::Up
+        );
+        assert_eq!(
+            resolve_winning_outcome_from(None, px(10_000), None, None, None),
+            Outcome::Down
+        );
+        assert_eq!(
+            resolve_winning_outcome_from(None, None, px(10_000), None, None),
+            Outcome::Up
+        );
+    }
+
+    #[test]
+    fn ambiguous_books_fall_through_to_spot_vs_strike() {
+        assert_eq!(
+            resolve_winning_outcome_from(None, px(500_000), px(500_000), Some(101.0), Some(100.0),),
+            Outcome::Up
+        );
+        assert_eq!(
+            resolve_winning_outcome_from(None, px(500_000), px(500_000), Some(100.0), Some(100.0),),
+            Outcome::Up
+        );
+        assert_eq!(
+            resolve_winning_outcome_from(None, px(500_000), px(500_000), Some(99.0), Some(100.0),),
+            Outcome::Down
+        );
+    }
+
+    #[test]
+    fn fallback_compares_implied_prices() {
+        assert_eq!(
+            resolve_winning_outcome_from(None, px(600_000), px(400_000), None, None),
+            Outcome::Up
+        );
+        assert_eq!(
+            resolve_winning_outcome_from(None, px(400_000), px(600_000), None, None),
+            Outcome::Down
+        );
+        assert_eq!(
+            resolve_winning_outcome_from(None, None, None, None, None),
+            Outcome::Up
+        );
     }
 }
