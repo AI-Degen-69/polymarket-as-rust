@@ -1484,12 +1484,13 @@ mod tests {
         let mut up = BookMaintainer::new(Outcome::Up);
         let mut dn = BookMaintainer::new(Outcome::Down);
         let arr = r#"[
-            {"event_type":"book","asset_id":"UP1","timestamp":"1782753350000","epoch":"ep1","seq":"n/a","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]},
-            {"event_type":"price_change","timestamp":"1782753350010","price_changes":[{"asset_id":"UP1","price":"0.49","size":"15","side":"BUY","epoch":"ep1","seq":"bad"}]}
+            {"event_type":"book","asset_id":"UP1","timestamp":"1782753350000","epoch":123,"seq":"n/a","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]},
+            {"event_type":"price_change","timestamp":"1782753350010","price_changes":[{"asset_id":"UP1","price":"0.49","size":"15","side":"BUY","epoch":{"bad":true},"seq":"bad"}]}
         ]"#;
         let out = parse_clob_ws_text(arr, "UP1", "DN1", &mut up, &mut dn, 100).unwrap();
         assert_eq!(out.events.len(), 2);
         assert!(out.warnings.is_empty());
+        assert!(crate::clob_handover::extract_frame_seq_span(arr).is_none());
     }
 
     #[tokio::test]

@@ -5,7 +5,7 @@ use core_types::{MicroUsdc, OrderSide, Outcome, SharesMicro};
 use serde::Deserialize;
 
 use crate::events::PolyMarketEvent;
-use crate::parse::de_opt_lenient_u64;
+use crate::parse::{de_opt_lenient_epoch, de_opt_lenient_u64};
 
 pub(crate) const MAX_STANDBY_BUFFER_FRAMES: usize = 32_768;
 pub(crate) const MAX_OVERLAP_WAIT: Duration = Duration::from_secs(6);
@@ -140,7 +140,7 @@ enum StandbySeqProbe<'a> {
     },
     #[serde(rename = "book")]
     Book {
-        #[serde(default, borrow)]
+        #[serde(default, borrow, deserialize_with = "de_opt_lenient_epoch")]
         epoch: Option<Cow<'a, str>>,
         #[serde(default, deserialize_with = "de_opt_lenient_u64")]
         seq: Option<u64>,
@@ -151,7 +151,7 @@ enum StandbySeqProbe<'a> {
 
 #[derive(Deserialize)]
 struct StandbySeqItem<'a> {
-    #[serde(default, borrow)]
+    #[serde(default, borrow, deserialize_with = "de_opt_lenient_epoch")]
     epoch: Option<Cow<'a, str>>,
     #[serde(default, deserialize_with = "de_opt_lenient_u64")]
     seq: Option<u64>,

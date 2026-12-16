@@ -22,7 +22,8 @@ use crate::discovery::GammaDiscoveryClient;
 use crate::error::FeedError;
 use crate::events::{FeedHealthEvent, FeedId, FeedStats, PolyMarketEvent};
 use crate::parse::{
-    de_opt_lenient_u64, de_opt_string_or_u64, parse_decimal_micro_flexible, parse_order_side,
+    de_opt_lenient_epoch, de_opt_lenient_u64, de_opt_string_or_u64, parse_decimal_micro_flexible,
+    parse_order_side,
 };
 use crate::ws_common::{
     ConnectStep, HealthThrottle, check_stale_watchdog, close_ws_bounded, connect_ws_bounded,
@@ -2066,7 +2067,7 @@ struct WsBookFrame<'a> {
     bids: Vec<WsLevelDto<'a>>,
     #[serde(default, borrow)]
     asks: Vec<WsLevelDto<'a>>,
-    #[serde(default, borrow)]
+    #[serde(default, borrow, deserialize_with = "de_opt_lenient_epoch")]
     epoch: Option<Cow<'a, str>>,
     #[serde(default, deserialize_with = "de_opt_lenient_u64")]
     seq: Option<u64>,
@@ -2094,7 +2095,7 @@ struct WsPriceChangeItemDto<'a> {
     best_bid: Option<Cow<'a, str>>,
     #[serde(default, borrow)]
     best_ask: Option<Cow<'a, str>>,
-    #[serde(default, borrow)]
+    #[serde(default, borrow, deserialize_with = "de_opt_lenient_epoch")]
     epoch: Option<Cow<'a, str>>,
     #[serde(default, deserialize_with = "de_opt_lenient_u64")]
     seq: Option<u64>,
