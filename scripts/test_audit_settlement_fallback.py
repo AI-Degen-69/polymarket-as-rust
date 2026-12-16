@@ -11,6 +11,7 @@ from audit_settlement_fallback import (
     AuditRecord,
     build_summary,
     compute_flip_pnl_delta_micro,
+    detect_engine_env_overrides,
     fetch_official_outcome,
     load_input_pool,
     parse_clob_market_response,
@@ -43,8 +44,9 @@ def test_load_input_pool_parses_entries_and_rejects_holdout(tmp_path: Path) -> N
     input_list.write_text(
         "# comment\n2026-11-28 btc-updown-5m-100 fwd\n", encoding="utf-8"
     )
-    entries = load_input_pool(input_list, pristine_dir)
+    entries, virgin_count = load_input_pool(input_list, pristine_dir)
     assert len(entries) == 1
+    assert virgin_count == 0
     assert entries[0].slug == "btc-updown-5m-100"
     assert entries[0].condition_id == "0xabc"
 
@@ -260,3 +262,60 @@ def test_fetch_official_outcome_url_encodes_condition_id() -> None:
 
     assert winner == "Up"
     assert captured_urls == ["https://clob.polymarket.com/markets/0xabc%2F123%3Fx%3D1"]
+
+
+def test_load_input_pool_checks_consumed_pool_and_holdout_before_open(tmp_path: Path) -> None:
+    holdout_dir = tmp_path / "holdout-sealed"
+    holdout_dir.mkdir()
+    # Invalid JSON proves the file is never opened before Holdout rejection.
+    (holdout_dir / "2026-11-28_btc-updown-5m-100_1w.jsonl").write_text(
+        "{NOT_JSON", encoding="utf-8"
+    )
+    pool_list = tmp_path / "pool.txt"
+    pool_list.write_text("2026-11-28 btc-updown-5m-100 fwd\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Holdout"):
+        load_input_pool(pool_list, holdout_dir)
+
+    pristine_dir = tmp_path / "pristine"
+    pristine_dir.mkdir()
+    _write_tape(
+        pristine_dir / "2026-12-10_btc-updown-5m-999_1w.jsonl",
+        "btc-updown-5m-999",
+        "0x999",
+    )
+    consumed_list = tmp_path / "consumed.txt"
+    consumed_list.write_text("2026-11-28 btc-updown-5m-100 fwd\n", encoding="utf-8")
+    virgin_list = tmp_path / "virgin.txt"
+    virgin_list.write_text("2026-12-10 btc-updown-5m-999 live\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Virgin window"):
+        load_input_pool(virgin_list, pristine_dir, consumed_pool_path=consumed_list)
+
+    entries, virgin_count = load_input_pool(
+        virgin_list, pristine_dir, consumed_pool_path=consumed_list, allow_virgin=True
+    )
+    assert len(entries) == 1
+    assert virgin_count == 1
+
+
+def test_detect_engine_env_overrides_and_report_rendering(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("API_KEY=secret\nENGINE_GAMMA=0.5\n", encoding="utf-8")
+    monkeypatch.setenv("ENGINE_TAU_MS", "1000")
+    overrides = detect_engine_env_overrides(dotenv)
+    assert overrides == ["ENGINE_GAMMA", "ENGINE_TAU_MS"]
+
+    summary = build_summary(
+        [],
+        tmp_path / "pool.txt",
+        tmp_path / "pristine",
+        tmp_path / "poly-as.exe",
+        True,
+        virgin_windows_touched=2,
+        engine_env_overrides=overrides,
+    )
+    md = render_markdown_report(summary)
+    assert "`2` virgin Stage 6 windows touched" in md
+    assert "ENGINE_* overrides: ENGINE_GAMMA, ENGINE_TAU_MS" in md

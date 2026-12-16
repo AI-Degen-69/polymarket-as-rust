@@ -3,7 +3,7 @@
 ## Scope & Governance
 - **Input pool:** `tournament/stage-3/inputs/pristine-903w.txt` (`903` windows across `11` UTC dates: `2026-11-28`..`2026-12-08`)
 - **Virgin & Holdout isolation:** `0` virgin Stage 6 windows touched; `0` sealed Holdout files accessed.
-- **Replay binary & mode:** `target/i152-audit/release/poly-as.exe` (`lifecycle --source replay --queue-decay conservative`, `DEFAULTS.json` parameters)
+- **Replay binary & mode:** `target/i152-audit/release/poly-as.exe` (`lifecycle --source replay --queue-decay conservative`, DEFAULTS.json parameters (0 ENGINE_* overrides))
 - **Official ground truth:** Polymarket CLOB API (`GET /markets/{condition_id}`, `tokens[].winner`, `api_verified=903/903`)
 
 ## Resolution Source Breakdown

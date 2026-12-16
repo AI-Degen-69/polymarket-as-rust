@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import json
+import os
 import subprocess
 import sys
 import time
@@ -86,13 +87,52 @@ def extract_market_discovered(tape_path: Path) -> tuple[str, str]:
     raise ValueError(f"No market_discovered event found in {tape_path}")
 
 
-def load_input_pool(input_list_path: Path, pristine_dir: Path) -> list[PoolEntry]:
-    """Load and validate an input list against pristine tapes with fail-closed Holdout checks."""
+def _load_consumed_slugs(consumed_pool_path: Path) -> set[str]:
+    if not consumed_pool_path.is_file():
+        raise FileNotFoundError(f"Consumed pool list not found: {consumed_pool_path}")
+    slugs: set[str] = set()
+    for raw_line in consumed_pool_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) >= 2:
+            slugs.add(parts[1])
+        elif len(parts) == 1 and parts[0].endswith(".jsonl"):
+            slugs.add(Path(parts[0]).stem)
+    return slugs
+
+
+def detect_engine_env_overrides(dotenv_path: Path = Path(".env")) -> list[str]:
+    """Return sorted ENGINE_* variable names present in os.environ or .env (never reads values)."""
+    keys = {k for k in os.environ if k.startswith("ENGINE_")}
+    if dotenv_path.is_file():
+        for raw_line in dotenv_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key = line.split("=", 1)[0].strip()
+            if key.startswith("ENGINE_"):
+                keys.add(key)
+    return sorted(keys)
+
+
+def load_input_pool(
+    input_list_path: Path,
+    pristine_dir: Path,
+    consumed_pool_path: Path | None = None,
+    allow_virgin: bool = False,
+) -> tuple[list[PoolEntry], int]:
+    """Load and validate an input list against pristine tapes with fail-closed Holdout/virgin checks."""
     if not input_list_path.is_file():
         raise FileNotFoundError(f"Input list not found: {input_list_path}")
 
+    consumed_slugs = (
+        _load_consumed_slugs(consumed_pool_path) if consumed_pool_path is not None else None
+    )
     entries: list[PoolEntry] = []
     seen_slugs: set[str] = set()
+    virgin_count = 0
     lines = input_list_path.read_text(encoding="utf-8").splitlines()
     for raw_line in lines:
         line = raw_line.strip()
@@ -105,6 +145,8 @@ def load_input_pool(input_list_path: Path, pristine_dir: Path) -> list[PoolEntry
             tape_path = candidate if candidate.is_file() else pristine_dir / candidate
             if not tape_path.is_file():
                 raise FileNotFoundError(f"Missing tape file: {tape_path}")
+            _assert_not_holdout(tape_path.name, "tape filename")
+            _assert_not_holdout(str(tape_path.resolve()), "resolved tape path")
             discovered_slug, condition_id = extract_market_discovered(tape_path)
             date_str = tape_path.name[:10]
             slug = discovered_slug
@@ -115,6 +157,8 @@ def load_input_pool(input_list_path: Path, pristine_dir: Path) -> list[PoolEntry
             tape_path = pristine_dir / f"{date_str}_{slug}_1w.jsonl"
             if not tape_path.is_file():
                 raise FileNotFoundError(f"Missing pristine tape: {tape_path}")
+            _assert_not_holdout(tape_path.name, "tape filename")
+            _assert_not_holdout(str(tape_path.resolve()), "resolved tape path")
             discovered_slug, condition_id = extract_market_discovered(tape_path)
             if discovered_slug != slug:
                 raise ValueError(
@@ -123,11 +167,15 @@ def load_input_pool(input_list_path: Path, pristine_dir: Path) -> list[PoolEntry
         else:
             raise ValueError(f"Unrecognized input list line: {raw_line!r}")
 
-        _assert_not_holdout(tape_path.name, "tape filename")
-        _assert_not_holdout(str(tape_path.resolve()), "resolved tape path")
         if slug in seen_slugs:
             raise ValueError(f"Duplicate slug in input pool: {slug}")
         seen_slugs.add(slug)
+        if consumed_slugs is not None and slug not in consumed_slugs:
+            if not allow_virgin:
+                raise ValueError(
+                    f"Virgin window {slug} is outside consumed pool {consumed_pool_path}"
+                )
+            virgin_count += 1
         entries.append(
             PoolEntry(
                 date=date_str,
@@ -140,7 +188,7 @@ def load_input_pool(input_list_path: Path, pristine_dir: Path) -> list[PoolEntry
 
     if not entries:
         raise ValueError(f"No entries loaded from {input_list_path}")
-    return entries
+    return entries, virgin_count
 
 
 def parse_window_end_jsonl(jsonl_path: Path) -> ReplayOutcome:
@@ -302,6 +350,8 @@ def build_summary(
     pristine_dir: Path,
     bin_path: Path | None,
     api_skipped: bool,
+    virgin_windows_touched: int = 0,
+    engine_env_overrides: list[str] | None = None,
 ) -> dict[str, Any]:
     """Aggregate per-window audit records into summary statistics."""
     total = len(records)
@@ -342,6 +392,9 @@ def build_summary(
         "bin_path": str(bin_path).replace("\\", "/") if bin_path else None,
         "api_skipped": api_skipped,
         "windows_audited": total,
+        "virgin_windows_touched": virgin_windows_touched,
+        "holdout_windows_touched": 0,
+        "engine_env_overrides": list(engine_env_overrides or []),
         "utc_dates_count": len(dates),
         "utc_date_start": dates[0] if dates else None,
         "utc_date_end": dates[-1] if dates else None,
@@ -359,13 +412,21 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
     """Render the verified Markdown audit report."""
     total = summary["windows_audited"]
     mismatches = summary["mismatches"]
+    virgin_touched = summary.get("virgin_windows_touched", 0)
+    holdout_touched = summary.get("holdout_windows_touched", 0)
+    env_overrides = summary.get("engine_env_overrides") or []
+    config_note = (
+        "DEFAULTS.json parameters (0 ENGINE_* overrides)"
+        if not env_overrides
+        else f"ENGINE_* overrides: {', '.join(env_overrides)}"
+    )
     lines = [
         f"# Settlement Fallback & Official CLOB Ground-Truth Audit ({total} Consumed Windows)",
         "",
         "## Scope & Governance",
         f"- **Input pool:** `{summary['input_list']}` (`{total}` windows across `{summary['utc_dates_count']}` UTC dates: `{summary['utc_date_start']}`..`{summary['utc_date_end']}`)",
-        "- **Virgin & Holdout isolation:** `0` virgin Stage 6 windows touched; `0` sealed Holdout files accessed.",
-        f"- **Replay binary & mode:** `{summary['bin_path']}` (`lifecycle --source replay --queue-decay conservative`, `DEFAULTS.json` parameters)",
+        f"- **Virgin & Holdout isolation:** `{virgin_touched}` virgin Stage 6 windows touched; `{holdout_touched}` sealed Holdout files accessed.",
+        f"- **Replay binary & mode:** `{summary['bin_path']}` (`lifecycle --source replay --queue-decay conservative`, {config_note})",
         f"- **Official ground truth:** Polymarket CLOB API (`GET /markets/{{condition_id}}`, `tokens[].winner`, `api_verified={summary['api_verified']}/{total}`)",
         "",
         "## Resolution Source Breakdown",
@@ -448,12 +509,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--api-workers", type=int, default=8)
     parser.add_argument("--skip-api", action="store_true")
+    parser.add_argument(
+        "--consumed-pool",
+        type=Path,
+        default=Path("tournament/stage-3/inputs/pristine-903w.txt"),
+    )
+    parser.add_argument("--allow-virgin", action="store_true")
     args = parser.parse_args(argv)
 
     if args.bin_path is None or not args.bin_path.is_file():
         raise FileNotFoundError(f"Replay binary not found: {args.bin_path}")
 
-    entries = load_input_pool(args.input_list, args.pristine_dir)
+    entries, virgin_touched = load_input_pool(
+        args.input_list,
+        args.pristine_dir,
+        consumed_pool_path=args.consumed_pool,
+        allow_virgin=args.allow_virgin,
+    )
+    engine_overrides = detect_engine_env_overrides()
     total = len(entries)
     print(f"[audit] Loaded {total} consumed windows from {args.input_list}", flush=True)
 
@@ -538,7 +611,15 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
 
-    summary = build_summary(records, args.input_list, args.pristine_dir, args.bin_path, args.skip_api)
+    summary = build_summary(
+        records,
+        args.input_list,
+        args.pristine_dir,
+        args.bin_path,
+        args.skip_api,
+        virgin_windows_touched=virgin_touched,
+        engine_env_overrides=engine_overrides,
+    )
     args.summary_json.parent.mkdir(parents=True, exist_ok=True)
     args.summary_json.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     args.report_md.parent.mkdir(parents=True, exist_ok=True)
