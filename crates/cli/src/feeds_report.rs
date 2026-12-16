@@ -648,8 +648,8 @@ fn print_section_d(data: &CaptureReportData, clob: &FeedStats, binance: &FeedSta
         t.kv(
             "Counters:",
             &format!(
-                "overflows={total_overflows} (clob={}, bin={}) | stale={} | warnings={total_warnings} | reconnects={total_reconnects} | pongs={total_pongs}/pings={total_pings} | health_drops={health_drops}",
-                clob.ring_overflows, binance.ring_overflows, data.health_counts.stale_timeouts,
+                "overflows={total_overflows} (clob={}, bin={}) | stale={} | warnings={total_warnings} | reconnects={total_reconnects} | handovers={} | pongs={total_pongs}/pings={total_pings} | health_drops={health_drops}",
+                clob.ring_overflows, binance.ring_overflows, data.health_counts.stale_timeouts, clob.seamless_handovers,
             )
         )
     );
