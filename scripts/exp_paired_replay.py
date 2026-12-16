@@ -907,19 +907,19 @@ def verify_capture_file(
     outer_non_monotonic = 0
     invalid_lines = 0
 
-    with resolved.open("r", encoding="utf-8") as fh:
+    with resolved.open("r", encoding="utf-8", errors="replace") as fh:
         for raw_line in fh:
             line = raw_line.strip()
             if not line:
                 continue
             try:
                 rec = json.loads(line)
-            except json.JSONDecodeError:
+                ts_ms = int(rec["ts_unix_ms"])
+                mono_ns = int(rec["mono_ns"])
+                ev = str(rec["event"])
+            except (KeyError, TypeError, ValueError):
                 invalid_lines += 1
                 continue
-            ts_ms = int(rec["ts_unix_ms"])
-            mono_ns = int(rec["mono_ns"])
-            ev = str(rec["event"])
             payload = rec.get("payload") or {}
             event_counts[ev] += 1
             if first_ts_ms is None:
