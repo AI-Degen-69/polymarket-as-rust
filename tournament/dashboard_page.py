@@ -21,8 +21,8 @@ _TOKENS = (
     "__TITLE__", "__EYEBROW__", "__H1__", "__SUB__", "__HEADER_TAIL__",
     "__BANNER__", "__SEC01__", "__CRITERIA__", "__RESULTS__", "__VERDICT__",
     "__ANALYSIS__", "__INPUTS__", "__NOTES__", "__FOOTER__", "__SCRIPT_OPEN__",
-    "__STAGE_SCRIPT__", "__SHARED_CSS__", "__CHARTS_JS__", "__TABLE_SORT__",
-    "__DATA__",
+    "__STAGE_SCRIPT__", "__PAGE_JS__", "__SHARED_CSS__", "__CHARTS_JS__",
+    "__TABLE_SORT__", "__DATA__",
 )
 
 
@@ -42,6 +42,9 @@ def render_page(stage_dir, data_js, extra_tokens=None):
     page = (tournament / "dashboard-page.html").read_text(encoding="utf-8")
     fragments = parse_fragments((stage_dir / "page.html").read_text(encoding="utf-8"))
     fragments["STAGE_SCRIPT"] = (stage_dir / "page.js").read_text(encoding="utf-8")
+    # Stages share dashboard-page.js unless their page.html opts out with an
+    # empty PAGE_JS fragment (Stage 1, whose script is bespoke).
+    fragments.setdefault("PAGE_JS", (tournament / "dashboard-page.js").read_text(encoding="utf-8"))
     for name, text in fragments.items():
         page = page.replace(f"__{name}__", text)
     page = (

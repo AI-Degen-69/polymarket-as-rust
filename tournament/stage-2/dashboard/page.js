@@ -7,12 +7,7 @@ const bnum = slug => { const m = BLOCKCANON[slug]; return m ? String(m[0]).padSt
 const bcodeOf = slug => { const m = BLOCKCANON[slug]; return m ? String(m[0]).padStart(2,"0") + "-" + m[1] : slug; };
 const bcode = r => bcodeOf(r.block);
 const ccode = r => { const m = /^#(\d+)\//.exec(r.id || ""); const n = bnum(r.block); return m && n ? n + "-" + String.fromCharCode(96 + (+m[1])) : r.id; };
-const money = v => v==null ? "—" : "<bdi dir=\"ltr\">" + (v<0?"−$":"+$") + Math.abs(v).toFixed(2) + "</bdi>";
 const plain = v => v==null ? "—" : "$" + v.toFixed(2);
-const pp = v => v==null ? "—" : "<bdi dir=\"ltr\">" + v.toFixed(0) + "%</bdi>";
-const cls = v => v==null ? "" : v>0 ? "g" : v<0 ? "r" : "";
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const fmtTime = s => (s||"").replace("T"," ").replace("Z"," UTC");
 
 document.getElementById("metaline").innerHTML = [
   ["חלונות", M.windows], ["תאריכי UTC", M.dates], ["בלוקים", M.blocks],
@@ -98,58 +93,9 @@ function candRows(){
 }
 const CAND_STICKY = ["סבב/בלוק", "הגדרה", "מסלול/קבוצה"];
 
-(function candMatrix(){
-  const tbl = document.getElementById("candMatrix");
-  if(!tbl) return;
-  const qEl = document.getElementById("cmQ"), bEl = document.getElementById("cmBlock");
-  const chEl = document.getElementById("cmChanged"), naEl = document.getElementById("cmHideNA");
-  const cntEl = document.getElementById("cmCount");
-  const rows = candRows();
-  const blocks = [...new Set(rows.map(r => r.g[0]))];
-  bEl.innerHTML = '<option value="">כל הבלוקים</option>' +
-    blocks.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
-  const eff = (p, k) => { const v = p[k]; return (v == null || v === "") ? CAND_DEFAULTS[k] : v; };
-  const isOn = v => { const s = String(v).toLowerCase(); return s === "true" || s === "on" || s === "yes"; };
-  const isOff = v => { const s = String(v).toLowerCase(); return s === "false" || s === "off"; };
-  function cellHTML(k, p){
-    const v = eff(p, k);
-    if(v == null || v === "") return `<td class="cell-na" data-k="${esc(k)}"></td>`;
-    const s = String(v);
-    if(isOn(s)) return `<td data-k="${esc(k)}"><span class="v val-on">on</span></td>`;
-    if(isOff(s)) return `<td data-k="${esc(k)}"><span class="v val-off">off</span></td>`;
-    const d = CAND_DEFAULTS[k];
-    const mod = d == null || String(d) !== s;
-    return `<td data-k="${esc(k)}"><span class="v${mod ? " val-mod" : ""}">${esc(s)}</span></td>`;
-  }
-  function render(){
-    const q = (qEl.value || "").trim().toLowerCase(), b = bEl.value;
-    const shown = rows.filter(r => {
-      if(b && r.g[0] !== b) return false;
-      if(!q) return true;
-      const hay = (r.g.join(" ") + " " + (r.q || "") + " " +
-        CAND_ALL.map(k => eff(r.p, k)).join(" ")).toLowerCase();
-      return hay.includes(q);
-    });
-    const changed = k => shown.some(r => String(eff(r.p, k) ?? "") !== String(CAND_DEFAULTS[k] ?? ""));
-    const defined = k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== ""; });
-    let cols = CAND_ALL;
-    if(chEl.checked) cols = cols.filter(changed);
-    if(naEl.checked) cols = cols.filter(defined);
-    const head = `<thead><tr>${CAND_STICKY.map((h, i) =>
-      `<th class="col-stick-${i + 1}">${esc(h)}</th>`).join("")}${cols.map(k =>
-      `<th data-k="${esc(k)}" class="${CAND_RUN.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc(k)}</th>`).join("")}<th class="he-col">סטטוס</th></tr></thead>`;
-    const defRow = `<tr class="defaults-row">${CAND_STICKY.map((_, i) =>
-      `<td class="col-stick-${i + 1}">${i === 0 ? "DEFAULTS" : i === 1 ? "DEFAULTS.json" : "—"}</td>`).join("")}${cols.map(k =>
-      cellHTML(k, {})).join("")}<td>—</td></tr>`;
-    const body = shown.map(r => `<tr>${r.g.map((v, i) =>
-      `<td class="col-stick-${i + 1}">${esc(v)}</td>`).join("")}${cols.map(k =>
-      cellHTML(k, r.p)).join("")}<td>${r.m ? '<span class="pill pass">נמדד</span>' : '<span class="pill n">ממתין</span>'}</td></tr>`).join("");
-    tbl.innerHTML = head + `<tbody>${defRow}${body}</tbody>`;
-    cntEl.textContent = `${shown.length} מתוך ${rows.length} שורות · ${cols.length} עמודות פרמטר`;
-  }
-  qEl.oninput = render; bEl.onchange = render; chEl.onchange = render; naEl.onchange = render;
-  render();
-})();
+initCandMatrix({defaults:CAND_DEFAULTS, cols:CAND_ALL, argCols:CAND_RUN,
+  sticky:CAND_STICKY, rows:candRows(), effMode:"fallback",
+  searchExtra:function(r, eff){ return CAND_ALL.map(k => eff(r.p, k)).join(" "); }});
 function vdOf(r){ return ((r.gate||{}).verdict) || "n/a"; }
 const blocks = [...new Set(ROWS.map(r=>r.block))];
 const vk = Object.keys(M.verdicts).sort((a,b)=>M.verdicts[b]-M.verdicts[a]);
@@ -167,11 +113,6 @@ function chronDetail(g){
   if(!g || g.chron_early_pw==null || g.chron_late_pw==null) return '<span class="chron-detail"><bdi dir="ltr">—</bdi> / <bdi dir="ltr">—</bdi></span>';
   return '<span class="chron-detail"><bdi dir="ltr">'+pw(g.chron_early_pw)+'</bdi> / <bdi dir="ltr">'+pw(g.chron_late_pw)+'</bdi></span>';
 }
-function retClass(v){ return v==null ? "c-na" : v>=100 ? "c-good" : v>=50 ? "c-ok" : "c-bad"; }
-function dragClass(v){ return v==null ? "c-na" : v<=30 ? "c-good" : v<=50 ? "c-ok" : "c-bad"; }
-function tailClass(v){ return v==null ? "c-na" : v<=50 ? "c-good" : v<=80 ? "c-ok" : "c-bad"; }
-function nbrClass(s){ const v=parseFloat(s); return Number.isFinite(v) ? (v>=60 ? "c-good" : v>=50 ? "c-ok" : "c-bad") : "c-na"; }
-function ddClass(v){ return v==null ? "c-na" : v>25 ? "c-bad" : "c-good"; }
 function reasonText(r){
   const v=vdOf(r);
   if(r.group==="G2") return "מוביל מדד: "+(r.metric||"");
@@ -396,7 +337,6 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
     }
     return pts.join(" ");
   }
-  function fmtDollar(v){ return (v < 0 ? "−$" : "$") + Math.abs(Math.round(v)); }
   function fmtSignedDollar(v){ return (v < 0 ? "−$" : "+$") + Math.abs(Math.round(v)); }
   var appRows = ROWS.filter(function(r){ return vdOf(r) === "APPROVED" && r.net0 != null; });
   var bestRow = (appRows.length ? appRows : ROWS.filter(function(r){ return r.net0 != null; }))
@@ -555,29 +495,7 @@ function survived(k){ return ROWS.filter(function(r){ return gateIdx(vdOf(r)) > 
   })();
 })();
 /* ---- row detail modal (shared pattern, Stage 1) ---- */
-(function rowModal(){
-  const modal = document.getElementById("modal"), sheet = document.getElementById("sheet");
-  if(!modal || !sheet) return;
-  let opener = null;
-  const kv = items => '<div class="kv">' + items.map(([k,v]) => '<div><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div></div>').join("") + '</div>';
-  const grid = p => '<div class="paramgrid">' + Object.entries(p).sort((a,b) => a[0].localeCompare(b[0])).map(([k,v]) => '<span><b>' + esc(k) + '</b> ' + esc(v) + '</span>').join("") + '</div>';
-  function show(op){ if(!modal.classList.contains("on")){ opener = op || document.activeElement; const mw = document.getElementById("main"); if(mw) mw.inert = true; } modal.classList.add("on"); const c = sheet.querySelector(".close"); if(c){ c.onclick = closeModal; c.focus(); } }
-  function closeModal(){ modal.classList.remove("on"); const mw = document.getElementById("main"); if(mw) mw.inert = false; const t = opener; opener = null; if(t && t.isConnected && typeof t.focus === "function") t.focus(); }
-  modal.addEventListener("click", e => { if(e.target === modal) closeModal(); });
-  document.addEventListener("keydown", e => {
-    if(e.key === "Escape" && modal.classList.contains("on")) closeModal();
-    if(e.key === "Tab" && modal.classList.contains("on")){
-      const f = [...sheet.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')];
-      if(!f.length) return;
-      const first = f[0], last = f[f.length - 1];
-      if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
-      else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
-    }
-  });
-  document.addEventListener("click", e => { const tr = e.target.closest("tr[data-row]"); if(tr) openRow(ROWS[+tr.dataset.row], tr); });
-  document.addEventListener("keydown", e => { if(e.key !== "Enter" && e.key !== " ") return; const tr = e.target.closest && e.target.closest("tr[data-row]"); if(tr){ e.preventDefault(); openRow(ROWS[+tr.dataset.row], tr); } });
-  window.__rowModalShow = show; window.__rowModalKv = kv; window.__rowModalGrid = grid;
-})();
+initRowModal(openRow);
 
 function openRow(r, op){
   if(!r) return;
@@ -607,106 +525,83 @@ function openRow(r, op){
 }
 
 /* ---------- pass conditions matrix (section 03, table 2) ---------- */
-(function gatesMatrix(){
-  var headEl = document.getElementById("gatesHead");
-  var bodyEl = document.getElementById("gatesBody");
-  var countEl = document.getElementById("gatesCount");
-  if(!headEl || !bodyEl) return;
-  function nbrNum(r){ var n = parseFloat(((r.gate || {}).neighbors)); return isNaN(n) ? null : n; }
-  function winCount(r){
-    var g = r.gate || {};
-    if(g.is_windows != null && g.oos_windows != null) return (+g.is_windows) + (+g.oos_windows);
-    return M.windows != null ? +M.windows : null;
+var headEl = document.getElementById("gatesHead");
+var bodyEl = document.getElementById("gatesBody");
+var countEl = document.getElementById("gatesCount");
+function nbrNum(r){ var n = parseFloat(((r.gate || {}).neighbors)); return isNaN(n) ? null : n; }
+function winCount(r){
+  var g = r.gate || {};
+  if(g.is_windows != null && g.oos_windows != null) return (+g.is_windows) + (+g.oos_windows);
+  return M.windows != null ? +M.windows : null;
+}
+var ACTIVE_GATES = ["MIN_SAMPLE_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT"];
+function gatePass(r, id){
+  var g = r.gate || {};
+  var st = null;
+  var legacy = null;
+  if(id === "MIN_SAMPLE_N"){
+    var w = winCount(r);
+    st = w == null ? null : w >= 400;
+  } else if(id === "IS_NET_0_USD" || id === "G1"){
+    legacy = "G1";
+    st = g.is == null ? null : g.is > 0;
+  } else if(id === "OOS_NET_0_USD" || id === "G2"){
+    legacy = "G2";
+    st = g.oos == null ? null : g.oos > 0;
+  } else if(id === "CHRON_RET_PCT" || id === "G3"){
+    legacy = "G3";
+    st = g.retention == null ? null : g.retention >= 50;
+  } else if(id === "MAX_DD_PCT" || id === "G4"){
+    legacy = "G4";
+    if(g.is != null && g.is > 0) st = g.maxdd == null ? null : g.maxdd <= 25;
+  } else if(id === "NBR_PCT" || id === "G6"){
+    legacy = "G6";
+    st = nbrNum(r) == null ? null : nbrNum(r) >= 60;
   }
-  var ACTIVE_GATES = ["MIN_SAMPLE_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT"];
-  function gatePass(r, id){
-    var g = r.gate || {};
-    var st = null;
-    var legacy = null;
-    if(id === "MIN_SAMPLE_N"){
-      var w = winCount(r);
-      st = w == null ? null : w >= 400;
-    } else if(id === "IS_NET_0_USD" || id === "G1"){
-      legacy = "G1";
-      st = g.is == null ? null : g.is > 0;
-    } else if(id === "OOS_NET_0_USD" || id === "G2"){
-      legacy = "G2";
-      st = g.oos == null ? null : g.oos > 0;
-    } else if(id === "CHRON_RET_PCT" || id === "G3"){
-      legacy = "G3";
-      st = g.retention == null ? null : g.retention >= 50;
-    } else if(id === "MAX_DD_PCT" || id === "G4"){
-      legacy = "G4";
-      if(g.is != null && g.is > 0) st = g.maxdd == null ? null : g.maxdd <= 25;
-    } else if(id === "NBR_PCT" || id === "G6"){
-      legacy = "G6";
-      st = nbrNum(r) == null ? null : nbrNum(r) >= 60;
-    }
-    /* Displayed gate values are rounded (MaxDD 25.4% prints as 25%); the recorded
-       verdict is computed from exact values, so it overrides a rounded pass. */
-    var vd = g.verdict || "";
-    if(st === true && (vd === "FAIL(" + id + ")" || (legacy && vd === "FAIL(" + legacy + ")"))) return false;
-    return st;
+  /* Displayed gate values are rounded (MaxDD 25.4% prints as 25%); the recorded
+     verdict is computed from exact values, so it overrides a rounded pass. */
+  var vd = g.verdict || "";
+  if(st === true && (vd === "FAIL(" + id + ")" || (legacy && vd === "FAIL(" + legacy + ")"))) return false;
+  return st;
+}
+/* Verdict and heading counts are derived from the 6 active conditions (null never passes);
+   the payload verdict string stays as the displayed text. */
+function approvedOf(r){ return ACTIVE_GATES.every(function(id){ return gatePass(r, id) === true; }); }
+function gateVal(r, id){
+  var g = r.gate || {};
+  switch(id){
+    case "MIN_SAMPLE_N": { var w = winCount(r); return w == null ? "—" : '<bdi dir="ltr">' + w + 'w</bdi>'; }
+    case "IS_NET_0_USD": return g.is == null ? "—" : money(g.is);
+    case "OOS_NET_0_USD": return g.oos == null ? "—" : money(g.oos);
+    case "CHRON_RET_PCT": return pp(g.retention);
+    case "MAX_DD_PCT": return pp(g.maxdd);
+    case "NBR_PCT": return esc(g.neighbors || "—");
   }
-  /* Verdict and heading counts are derived from the 6 active conditions (null never passes);
-     the payload verdict string stays as the displayed text. */
-  function approvedOf(r){ return ACTIVE_GATES.every(function(id){ return gatePass(r, id) === true; }); }
-  function gateVal(r, id){
-    var g = r.gate || {};
-    switch(id){
-      case "MIN_SAMPLE_N": { var w = winCount(r); return w == null ? "—" : '<bdi dir="ltr">' + w + 'w</bdi>'; }
-      case "IS_NET_0_USD": return g.is == null ? "—" : money(g.is);
-      case "OOS_NET_0_USD": return g.oos == null ? "—" : money(g.oos);
-      case "CHRON_RET_PCT": return pp(g.retention);
-      case "MAX_DD_PCT": return pp(g.maxdd);
-      case "NBR_PCT": return esc(g.neighbors || "—");
-    }
-    return "—";
-  }
-  var gates = [
-    {id:"MIN_SAMPLE_N", sub:"חלונות שלמים ≥ 400 (300 שניות לחלון)"},
-    {id:"IS_NET_0_USD", sub:"חציון רווח 70% פנימי (200 פיצולים) > $0"},
-    {id:"OOS_NET_0_USD", sub:"חציון רווח 30% חיצוני (200 פיצולים) > $0"},
-    {id:"CHRON_RET_PCT", sub:"שימור כרונולוגי (30% אחרונים / 70% ראשונים) ≥ 50%"},
-    {id:"MAX_DD_PCT", sub:"ירידה מקסימלית ≤ 25% | בהינתן IS_NET_0_USD > $0"},
-    {id:"NBR_PCT", sub:"שכנים צמודים עוברים ≥ 60% | בהינתן ≥ 1 שכן"}
-  ];
-  function renderGates(cols){
-    cols = cols || ROWS;
-    if(countEl) countEl.textContent = cols.length + " מתוך " + ROWS.length + " עמודות";
-    if(!cols.length){
-      headEl.innerHTML = "<tr><th>תנאי מעבר</th></tr>";
-      bodyEl.innerHTML = '<tr><td class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>';
-      return;
-    }
-    headEl.innerHTML = "<tr><th>תנאי מעבר</th>" + cols.map(function(r){
-      return "<th>" + esc(ccode(r)) + "</th>";
-    }).join("") + "</tr>";
-    var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">כל 6 התנאים יחד (AND) · 0% החזר</span></td>' + cols.map(function(r){
-      var v = vdOf(r);
-      var ok = approvedOf(r);
-      var wait = !ok && ACTIVE_GATES.every(function(id){ return gatePass(r, id) !== false; });
-      var cls = ok ? "g-pass" : wait ? "g-na" : "g-fail";
-      var txt = ok ? "עובר" : wait ? "ממתין" : "נכשל";
-      return '<td class="' + cls + '">' + esc(v) + '<span class="g-note">' + txt + '</span></td>';
-    }).join("") + "</tr>";
-    bodyEl.innerHTML = verdictRow + gates.map(function(gt){
-      return '<tr><td class="gate-name"><span class="mono">' + gt.id + '</span><span class="g-sub">' + gt.sub + '</span></td>' + cols.map(function(r){
-        var st = gatePass(r, gt.id);
-        var cls = st === true ? "g-pass" : st === false ? "g-fail" : "g-na";
-        var txt = st === true ? "עובר" : st === false ? "לא עובר"
-          : (gt.id === "MAX_DD_PCT" && (r.gate||{}).is != null && (r.gate||{}).is <= 0 ? "GATED" : "—");
-        return '<td class="' + cls + '">' + gateVal(r, gt.id) + '<span class="g-note">' + txt + '</span></td>';
-      }).join("") + "</tr>";
-    }).join("");
-  }
-  window.__renderGates = renderGates;
-  renderGates(lastFilteredRows);
-  var pc = document.getElementById("promCount2");
-  if(pc) pc.textContent = String(ROWS.filter(approvedOf).length);
-  var pt = document.getElementById("promTotal2");
-  if(pt) pt.textContent = String(ROWS.length);
-})();
+  return "—";
+}
+var gates = [
+  {id:"MIN_SAMPLE_N", sub:"חלונות שלמים ≥ 400 (300 שניות לחלון)"},
+  {id:"IS_NET_0_USD", sub:"חציון רווח 70% פנימי (200 פיצולים) > $0"},
+  {id:"OOS_NET_0_USD", sub:"חציון רווח 30% חיצוני (200 פיצולים) > $0"},
+  {id:"CHRON_RET_PCT", sub:"שימור כרונולוגי (30% אחרונים / 70% ראשונים) ≥ 50%"},
+  {id:"MAX_DD_PCT", sub:"ירידה מקסימלית ≤ 25% | בהינתן IS_NET_0_USD > $0"},
+  {id:"NBR_PCT", sub:"שכנים צמודים עוברים ≥ 60% | בהינתן ≥ 1 שכן"}
+];
+initGatesMatrix({gates:gates, gatePass:gatePass, gateVal:gateVal,
+  verdictLabel:"כל 6 התנאים יחד (AND) · 0% החזר",
+  verdictCell:function(r, states){
+    var v = vdOf(r);
+    var ok = approvedOf(r);
+    var wait = !ok && ACTIVE_GATES.every(function(id){ return gatePass(r, id) !== false; });
+    var cls = ok ? "g-pass" : wait ? "g-na" : "g-fail";
+    var txt = ok ? "עובר" : wait ? "ממתין" : "נכשל";
+    return '<td class="' + cls + '">' + esc(v) + '<span class="g-note">' + txt + '</span></td>';
+  },
+  cellNote:function(gt, r, st){ return (gt.id === "MAX_DD_PCT" && st == null && (r.gate || {}).is != null && (r.gate || {}).is <= 0) ? "GATED" : null; },
+  gateNameHtml:function(gt){ return '<span class="mono">' + gt.id + '</span><span class="g-sub">' + gt.sub + '</span>'; },
+  initialRows:function(){ return lastFilteredRows; },
+  promCountId:"promCount2", promTotalId:"promTotal2",
+  promCountFn:function(){ return ROWS.filter(approvedOf).length; }});
 
 /* ---- §04 account-value chart: TradingView style ---- */
 (function eqChart(){

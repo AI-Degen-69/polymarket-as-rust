@@ -8,12 +8,7 @@ const bcodeOf = slug => { const m = BLOCKCANON[slug]; return m ? String(m[0]).pa
 const bcode = r => bcodeOf(r.block);
 const ccode = r => { const m = /^#(\d+)\//.exec(r.id || ""); const n = bnum(r.block); return m && n ? n + "-" + String.fromCharCode(96 + (+m[1])) : r.id; };
 const ccodeText = s => { const m = /^(\S+) #(\d+)\//.exec(s || ""); if (!m) return s; const slug = Object.keys(BLOCKCANON).find(k => k.split("-").slice(0,2).join("-") === m[1]) || m[1]; const n = bnum(slug); return n ? n + "-" + String.fromCharCode(96 + (+m[2])) : s; };
-const money = v => v==null ? "—" : `<bdi dir="ltr">${v<0?"−$":"+$"}${Math.abs(v).toFixed(2)}</bdi>`;
 const plain = v => v==null ? "—" : "$" + v.toFixed(2);
-const pp = v => v==null ? "—" : "<bdi dir=\"ltr\">" + v.toFixed(0) + "%</bdi>";
-const cls = v => v==null ? "" : v>0 ? "g" : v<0 ? "r" : "";
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const fmtTime = s => (s||"").replace("T"," ").replace("Z"," UTC");
 
 const STATUS_HE = {"READ COMPLETE":"הקריאה הושלמה", "NOT RUN":"לא רץ"};
 const statusHe = s => STATUS_HE[s] || s;
@@ -77,11 +72,6 @@ function tailPill(r){
   if(r.tailFlag==="PASS") return `<span class="pill pass" title="${esc(bound)}">בתוך הגבול</span>`;
   return `<span class="pill n">לא נמדד</span>`;
 }
-function retClass(v){ return v==null ? "c-na" : v>=100 ? "c-good" : v>=50 ? "c-ok" : "c-bad"; }
-function dragClass(v){ return v==null ? "c-na" : v<=30 ? "c-good" : v<=50 ? "c-ok" : "c-bad"; }
-function tailClass(v){ return v==null ? "c-na" : v<=50 ? "c-good" : v<=80 ? "c-ok" : "c-bad"; }
-function nbrClass(s){ const v=parseFloat(s); return Number.isFinite(v) ? (v>=60 ? "c-good" : v>=50 ? "c-ok" : "c-bad") : "c-na"; }
-function ddClass(v){ return v==null ? "c-na" : v>25 ? "c-bad" : "c-good"; }
 function dragTailHTML(s){
   if(!s || s==="—") return "—";
   const p = String(s).replace(/%/g,"").split("/").map(x=>parseFloat(x));
@@ -141,58 +131,9 @@ function candRows(){
 }
 const CAND_STICKY = ["סבב/בלוק", "הגדרה", "מסלול/קבוצה"];
 
-(function candMatrix(){
-  const tbl = document.getElementById("candMatrix");
-  if(!tbl) return;
-  const qEl = document.getElementById("cmQ"), bEl = document.getElementById("cmBlock");
-  const chEl = document.getElementById("cmChanged"), naEl = document.getElementById("cmHideNA");
-  const cntEl = document.getElementById("cmCount");
-  const rows = candRows();
-  const blocks = [...new Set(rows.map(r => r.g[0]))];
-  bEl.innerHTML = '<option value="">כל הבלוקים</option>' +
-    blocks.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
-  const eff = (p, k) => { const v = p[k]; return (v == null || v === "") ? CAND_DEFAULTS[k] : v; };
-  const isOn = v => { const s = String(v).toLowerCase(); return s === "true" || s === "on" || s === "yes"; };
-  const isOff = v => { const s = String(v).toLowerCase(); return s === "false" || s === "off"; };
-  function cellHTML(k, p){
-    const v = eff(p, k);
-    if(v == null || v === "") return `<td class="cell-na" data-k="${esc(k)}"></td>`;
-    const s = String(v);
-    if(isOn(s)) return `<td data-k="${esc(k)}"><span class="v val-on">on</span></td>`;
-    if(isOff(s)) return `<td data-k="${esc(k)}"><span class="v val-off">off</span></td>`;
-    const d = CAND_DEFAULTS[k];
-    const mod = d == null || String(d) !== s;
-    return `<td data-k="${esc(k)}"><span class="v${mod ? " val-mod" : ""}">${esc(s)}</span></td>`;
-  }
-  function render(){
-    const q = (qEl.value || "").trim().toLowerCase(), b = bEl.value;
-    const shown = rows.filter(r => {
-      if(b && r.g[0] !== b) return false;
-      if(!q) return true;
-      const hay = (r.g.join(" ") + " " + (r.q || "") + " " +
-        CAND_ALL.map(k => eff(r.p, k)).join(" ")).toLowerCase();
-      return hay.includes(q);
-    });
-    const changed = k => shown.some(r => String(eff(r.p, k) ?? "") !== String(CAND_DEFAULTS[k] ?? ""));
-    const defined = k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== ""; });
-    let cols = CAND_ALL;
-    if(chEl.checked) cols = cols.filter(changed);
-    if(naEl.checked) cols = cols.filter(defined);
-    const head = `<thead><tr>${CAND_STICKY.map((h, i) =>
-      `<th class="col-stick-${i + 1}">${esc(h)}</th>`).join("")}${cols.map(k =>
-      `<th data-k="${esc(k)}" class="${CAND_RUN.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc(k)}</th>`).join("")}<th class="he-col">סטטוס</th></tr></thead>`;
-    const defRow = `<tr class="defaults-row">${CAND_STICKY.map((_, i) =>
-      `<td class="col-stick-${i + 1}">${i === 0 ? "DEFAULTS" : i === 1 ? "DEFAULTS.json" : "—"}</td>`).join("")}${cols.map(k =>
-      cellHTML(k, {})).join("")}<td>—</td></tr>`;
-    const body = shown.map(r => `<tr>${r.g.map((v, i) =>
-      `<td class="col-stick-${i + 1}">${esc(v)}</td>`).join("")}${cols.map(k =>
-      cellHTML(k, r.p)).join("")}<td>${r.m?`<span class="pill pass">נמדד</span>`:`<span class="pill n">ממתין</span>`}</td></tr>`).join("");
-    tbl.innerHTML = head + `<tbody>${defRow}${body}</tbody>`;
-    cntEl.textContent = `${shown.length} מתוך ${rows.length} שורות · ${cols.length} עמודות פרמטר`;
-  }
-  qEl.oninput = render; bEl.onchange = render; chEl.onchange = render; naEl.onchange = render;
-  render();
-})();
+initCandMatrix({defaults:CAND_DEFAULTS, cols:CAND_ALL, argCols:CAND_RUN,
+  sticky:CAND_STICKY, rows:candRows(), effMode:"fallback",
+  searchExtra:function(r, eff){ return CAND_ALL.map(k => eff(r.p, k)).join(" "); }});
 function vd3(r){ return r.stage3 ? (((r.gate||{}).verdict) || "n/a") : "PENDING"; }
 const bf = document.getElementById("fBlock"), tf = document.getElementById("fTrack"),
       gf = document.getElementById("fGroup");
@@ -391,7 +332,6 @@ function vcol3(r){ var v = vd3(r); return v === "APPROVED" ? "var(--green)" : v 
     }
     return pts.join(" ");
   }
-  function fmtDollar(v){ return (v < 0 ? "−$" : "$") + Math.abs(Math.round(v)); }
   function fmtSignedDollar(v){ return (v < 0 ? "−$" : "+$") + Math.abs(Math.round(v)); }
   var s3Rows = ROWS.filter(function(r){ return r.stage3 && r.net0 != null; });
   var appRows3 = s3Rows.filter(function(r){ return vd3(r) === "APPROVED"; });
@@ -549,29 +489,7 @@ function vcol3(r){ var v = vd3(r); return v === "APPROVED" ? "var(--green)" : v 
   })();
 })();
 /* ---- row detail modal (shared pattern, Stage 1) ---- */
-(function rowModal(){
-  const modal = document.getElementById("modal"), sheet = document.getElementById("sheet");
-  if(!modal || !sheet) return;
-  let opener = null;
-  const kv = items => '<div class="kv">' + items.map(([k,v]) => '<div><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div></div>').join("") + '</div>';
-  const grid = p => '<div class="paramgrid">' + Object.entries(p).sort((a,b) => a[0].localeCompare(b[0])).map(([k,v]) => '<span><b>' + esc(k) + '</b> ' + esc(v) + '</span>').join("") + '</div>';
-  function show(op){ if(!modal.classList.contains("on")){ opener = op || document.activeElement; const mw = document.getElementById("main"); if(mw) mw.inert = true; } modal.classList.add("on"); const c = sheet.querySelector(".close"); if(c){ c.onclick = closeModal; c.focus(); } }
-  function closeModal(){ modal.classList.remove("on"); const mw = document.getElementById("main"); if(mw) mw.inert = false; const t = opener; opener = null; if(t && t.isConnected && typeof t.focus === "function") t.focus(); }
-  modal.addEventListener("click", e => { if(e.target === modal) closeModal(); });
-  document.addEventListener("keydown", e => {
-    if(e.key === "Escape" && modal.classList.contains("on")) closeModal();
-    if(e.key === "Tab" && modal.classList.contains("on")){
-      const f = [...sheet.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')];
-      if(!f.length) return;
-      const first = f[0], last = f[f.length - 1];
-      if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
-      else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
-    }
-  });
-  document.addEventListener("click", e => { const tr = e.target.closest("tr[data-row]"); if(tr) openRow(ROWS[+tr.dataset.row], tr); });
-  document.addEventListener("keydown", e => { if(e.key !== "Enter" && e.key !== " ") return; const tr = e.target.closest && e.target.closest("tr[data-row]"); if(tr){ e.preventDefault(); openRow(ROWS[+tr.dataset.row], tr); } });
-  window.__rowModalShow = show; window.__rowModalKv = kv; window.__rowModalGrid = grid;
-})();
+initRowModal(openRow);
 
 function openRow(r, op){
   if(!r) return;
@@ -604,100 +522,76 @@ function openRow(r, op){
 }
 
 /* ---------- gates matrix (section 03, table 2) ---------- */
-(function gatesMatrix(){
-  var headEl = document.getElementById("gatesHead");
-  var bodyEl = document.getElementById("gatesBody");
-  var countEl = document.getElementById("gatesCount");
-  if(!headEl || !bodyEl) return;
-  function nbrNum(r){ var n = parseFloat(((r.gate || {}).neighbors)); return isNaN(n) ? null : n; }
-  function eqLen(r){ return (r.eq && r.eq.length) ? r.eq.length : null; }
-  function logSync(r){
-    var eq = r.eq || [];
-    if(!eq.length || r.net0 == null) return null;
-    return Math.abs(eq[eq.length - 1] - r.net0);
+var headEl = document.getElementById("gatesHead");
+var bodyEl = document.getElementById("gatesBody");
+var countEl = document.getElementById("gatesCount");
+function nbrNum(r){ var n = parseFloat(((r.gate || {}).neighbors)); return isNaN(n) ? null : n; }
+function eqLen(r){ return (r.eq && r.eq.length) ? r.eq.length : null; }
+function logSync(r){
+  var eq = r.eq || [];
+  if(!eq.length || r.net0 == null) return null;
+  return Math.abs(eq[eq.length - 1] - r.net0);
+}
+/* Canonical Stage 3 IDs map onto the recorded gate fields (G1..G6) so an
+   older record.json still resolves every condition. */
+function gatePass(r, id){
+  if(!r.stage3) return null;
+  var g = r.gate || {};
+  var failKey = {IS_NET_0_USD:"G1", OOS_NET_0_USD:"G2", CHRON_RET_PCT:"G3", MAX_DD_PCT:"G4", NBR_PCT:"G6"}[id] || id;
+  var st = null;
+  if(id === "MIN_SAMPLE_N" || id === "MIN_WIN_N"){ var n = eqLen(r); st = n == null ? null : n >= 400; }
+  else if(id === "LOG_SYNC_N"){ var ls = logSync(r); var w = eqLen(r); if(ls != null && w != null) st = w === 903 && ls <= 0.005; }
+  else if(id === "IS_NET_0_USD" || id === "G1") st = g.is == null ? null : g.is > 0;
+  else if(id === "OOS_NET_0_USD" || id === "G2") st = g.oos == null ? null : g.oos > 0;
+  else if(id === "CHRON_RET_PCT" || id === "G3") st = g.retention == null ? null : g.retention >= 50;
+  else if(id === "MAX_DD_PCT" || id === "G4"){ if(g.is != null && g.is > 0) st = g.maxdd == null ? null : g.maxdd <= 25; }
+  else if(id === "NBR_PCT" || id === "G6") st = nbrNum(r) == null ? null : nbrNum(r) >= 60;
+  /* Displayed gate values are rounded (MaxDD 25.4% prints as 25%); the recorded
+     verdict is computed from exact values, so it overrides a rounded pass. */
+  if(st === true && (g.verdict || "") === "FAIL(" + failKey + ")") return false;
+  return st;
+}
+/* Verdict and heading counts are derived from the gate values (null never passes);
+   the payload verdict string stays as the displayed text. */
+var ACTIVE_GATES = ["MIN_SAMPLE_N","LOG_SYNC_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT"];
+function approvedOf(r){ return ACTIVE_GATES.every(function(id){ return gatePass(r, id) === true; }); }
+function gateVal(r, id){
+  var g = r.gate || {};
+  if(!r.stage3) return "—";
+  switch(id){
+    case "MIN_SAMPLE_N": var n = eqLen(r); return n == null ? "—" : String(n);
+    case "IS_NET_0_USD": case "G1": return g.is == null ? "—" : money(g.is);
+    case "OOS_NET_0_USD": case "G2": return g.oos == null ? "—" : money(g.oos);
+    case "CHRON_RET_PCT": case "G3": return pp(g.retention);
+    case "MAX_DD_PCT": case "G4": return pp(g.maxdd);
+    case "NBR_PCT": case "G6": return g.neighbors || "—";
+    case "LOG_SYNC_N": var ls = logSync(r); return ls == null ? "—" : "$" + ls.toFixed(3);
   }
-  /* Canonical Stage 3 IDs map onto the recorded gate fields (G1..G6) so an
-     older record.json still resolves every condition. */
-  function gatePass(r, id){
-    if(!r.stage3) return null;
-    var g = r.gate || {};
-    var failKey = {IS_NET_0_USD:"G1", OOS_NET_0_USD:"G2", CHRON_RET_PCT:"G3", MAX_DD_PCT:"G4", NBR_PCT:"G6"}[id] || id;
-    var st = null;
-    if(id === "MIN_SAMPLE_N" || id === "MIN_WIN_N"){ var n = eqLen(r); st = n == null ? null : n >= 400; }
-    else if(id === "LOG_SYNC_N"){ var ls = logSync(r); var w = eqLen(r); if(ls != null && w != null) st = w === 903 && ls <= 0.005; }
-    else if(id === "IS_NET_0_USD" || id === "G1") st = g.is == null ? null : g.is > 0;
-    else if(id === "OOS_NET_0_USD" || id === "G2") st = g.oos == null ? null : g.oos > 0;
-    else if(id === "CHRON_RET_PCT" || id === "G3") st = g.retention == null ? null : g.retention >= 50;
-    else if(id === "MAX_DD_PCT" || id === "G4"){ if(g.is != null && g.is > 0) st = g.maxdd == null ? null : g.maxdd <= 25; }
-    else if(id === "NBR_PCT" || id === "G6") st = nbrNum(r) == null ? null : nbrNum(r) >= 60;
-    /* Displayed gate values are rounded (MaxDD 25.4% prints as 25%); the recorded
-       verdict is computed from exact values, so it overrides a rounded pass. */
-    if(st === true && (g.verdict || "") === "FAIL(" + failKey + ")") return false;
-    return st;
-  }
-  /* Verdict and heading counts are derived from the gate values (null never passes);
-     the payload verdict string stays as the displayed text. */
-  var ACTIVE_GATES = ["MIN_SAMPLE_N","LOG_SYNC_N","IS_NET_0_USD","OOS_NET_0_USD","CHRON_RET_PCT","MAX_DD_PCT","NBR_PCT"];
-  function approvedOf(r){ return ACTIVE_GATES.every(function(id){ return gatePass(r, id) === true; }); }
-  function gateVal(r, id){
-    var g = r.gate || {};
-    if(!r.stage3) return "—";
-    switch(id){
-      case "MIN_SAMPLE_N": var n = eqLen(r); return n == null ? "—" : String(n);
-      case "IS_NET_0_USD": case "G1": return g.is == null ? "—" : money(g.is);
-      case "OOS_NET_0_USD": case "G2": return g.oos == null ? "—" : money(g.oos);
-      case "CHRON_RET_PCT": case "G3": return pp(g.retention);
-      case "MAX_DD_PCT": case "G4": return pp(g.maxdd);
-      case "NBR_PCT": case "G6": return g.neighbors || "—";
-      case "LOG_SYNC_N": var ls = logSync(r); return ls == null ? "—" : "$" + ls.toFixed(3);
-    }
-    return "—";
-  }
-  var gates = [
-    {id:"MIN_SAMPLE_N", sub:"≥ 400 חלונות שלמים"},
-    {id:"LOG_SYNC_N", sub:"903 חלונות · הפרש לוג ≤ $0.005"},
-    {id:"IS_NET_0_USD", sub:"חציון IS > $0 · 200 פיצולים"},
-    {id:"OOS_NET_0_USD", sub:"חציון OOS > $0 · 903 חלונות"},
-    {id:"CHRON_RET_PCT", sub:"שימור ≥ 50% · סדר זמן"},
-    {id:"MAX_DD_PCT", sub:"MaxDD ≤ 25% · נקרא רק כש־IS עובר"},
-    {id:"NBR_PCT", sub:"Nbr ≥ 60% · שכנים בצעד ציר אחד"}
-  ];
-  function renderGates(cols){
-    cols = cols || ROWS;
-    if(countEl) countEl.textContent = cols.length + " מתוך " + ROWS.length + " עמודות";
-    if(!cols.length){
-      headEl.innerHTML = "<tr><th>תנאי מעבר</th></tr>";
-      bodyEl.innerHTML = '<tr><td class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>';
-      return;
-    }
-    headEl.innerHTML = "<tr><th>תנאי מעבר</th>" + cols.map(function(r){
-      return "<th>" + esc(ccode(r)) + "</th>";
-    }).join("") + "</tr>";
-    var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">כל 7 התנאים יחד (AND)</span></td>' + cols.map(function(r){
-      var v = vd3(r);
-      var ok = approvedOf(r);
-      var wait = !ok && ACTIVE_GATES.every(function(id){ return gatePass(r, id) !== false; });
-      var cls = ok ? "g-pass" : wait ? "g-na" : "g-fail";
-      var txt = ok ? "עובר" : wait ? "ממתין" : "נכשל";
-      return '<td class="' + cls + '">' + esc(v) + '<span class="g-note">' + txt + '</span></td>';
-    }).join("") + "</tr>";
-    bodyEl.innerHTML = verdictRow + gates.map(function(gt){
-      return '<tr><td class="gate-name">' + gt.id + '<span class="g-sub">' + gt.sub + '</span></td>' + cols.map(function(r){
-        var st = gatePass(r, gt.id);
-        var gated = (gt.id === "MAX_DD_PCT" || gt.id === "G4") && r.stage3 && (r.gate||{}).is != null && (r.gate||{}).is <= 0;
-        var txt = st === true ? "עובר" : st === false ? "לא עובר" : gated ? "GATED" : "—";
-        var cls = st === true ? "g-pass" : st === false ? "g-fail" : "g-na";
-        return '<td class="' + cls + '">' + gateVal(r, gt.id) + '<span class="g-note">' + txt + '</span></td>';
-      }).join("") + "</tr>";
-    }).join("");
-  }
-  window.__renderGates = renderGates;
-  renderGates(lastFilteredRows);
-  var pc = document.getElementById("promCount3");
-  if(pc) pc.textContent = String(ROWS.filter(approvedOf).length);
-  var pt = document.getElementById("promTotal3");
-  if(pt) pt.textContent = String(ROWS.length);
-})();
+  return "—";
+}
+var gates = [
+  {id:"MIN_SAMPLE_N", sub:"≥ 400 חלונות שלמים"},
+  {id:"LOG_SYNC_N", sub:"903 חלונות · הפרש לוג ≤ $0.005"},
+  {id:"IS_NET_0_USD", sub:"חציון IS > $0 · 200 פיצולים"},
+  {id:"OOS_NET_0_USD", sub:"חציון OOS > $0 · 903 חלונות"},
+  {id:"CHRON_RET_PCT", sub:"שימור ≥ 50% · סדר זמן"},
+  {id:"MAX_DD_PCT", sub:"MaxDD ≤ 25% · נקרא רק כש־IS עובר"},
+  {id:"NBR_PCT", sub:"Nbr ≥ 60% · שכנים בצעד ציר אחד"}
+];
+initGatesMatrix({gates:gates, gatePass:gatePass, gateVal:gateVal,
+  verdictLabel:"כל 7 התנאים יחד (AND)",
+  verdictCell:function(r, states){
+    var v = vd3(r);
+    var ok = approvedOf(r);
+    var wait = !ok && ACTIVE_GATES.every(function(id){ return gatePass(r, id) !== false; });
+    var cls = ok ? "g-pass" : wait ? "g-na" : "g-fail";
+    var txt = ok ? "עובר" : wait ? "ממתין" : "נכשל";
+    return '<td class="' + cls + '">' + esc(v) + '<span class="g-note">' + txt + '</span></td>';
+  },
+  cellNote:function(gt, r, st){ return ((gt.id === "MAX_DD_PCT" || gt.id === "G4") && st == null && r.stage3 && (r.gate || {}).is != null && (r.gate || {}).is <= 0) ? "GATED" : null; },
+  initialRows:function(){ return lastFilteredRows; },
+  promCountId:"promCount3", promTotalId:"promTotal3",
+  promCountFn:function(){ return ROWS.filter(approvedOf).length; }});
 
 /* ---- §04 account-value chart: TradingView style ---- */
 (function eqChart(){
