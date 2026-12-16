@@ -594,12 +594,6 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       <a class="navlink" href="stage-1/dashboard/stage-1-dashboard.html" target="_blank" rel="noopener">פתח במסך מלא ↗</a>
     </div>
     <iframe id="stage1Frame" data-src="stage-1/dashboard/stage-1-dashboard.html" title="Stage 1 Split A Dashboard" style="width:100%;height:calc(100vh - 150px);min-height:760px;border:1px solid var(--line);border-radius:14px;background:var(--bg)"></iframe>
-    <section>
-      <h2>הגדרות שנבחנו בשלב 1</h2>
-      <p class="lead">אותה טבלת פרמטרים של הדשבורד, עם ההגדרות של השלב הזה. שורת <code>DEFAULTS</code> קפואה בראש. תג צבעוני = ערך ששונה מ־<code>DEFAULTS</code>. קו אלכסוני = לא הוגדר.</p>
-      <div class="hub-matrix" id="mirror-stage-1"></div>
-    </section>
-
   </div>
 
   <!-- TAB 3: STAGE 2 RESULTS & 553W POOL -->
@@ -623,12 +617,6 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       <h2>דשבורד <code>Stage 2</code> <span class="n">01</span></h2>
       <p class="lead">כל <code>49</code> השורות של <code>Stage 2</code>: שערים, <code>Net</code>, <code>MaxDD</code>, דראג וזנב, ומצב כל שורה.</p>
       <iframe id="stage2Frame" data-src="stage-2/dashboard/stage-2-dashboard.html" title="Stage 2 Dashboard" style="width:100%;height:calc(100vh - 190px);min-height:720px;border:1px solid var(--line);border-radius:14px;background:var(--bg)"></iframe>
-    </section>
-
-    <section>
-      <h2>הגדרות שנבחנו בשלב 2</h2>
-      <p class="lead">אותה טבלת פרמטרים של הדשבורד, עם ההגדרות של השלב הזה. שורת <code>DEFAULTS</code> קפואה בראש. תג צבעוני = ערך ששונה מ־<code>DEFAULTS</code>. קו אלכסוני = לא הוגדר.</p>
-      <div class="hub-matrix" id="mirror-stage-2"></div>
     </section>
 
   </div>
@@ -710,12 +698,6 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     <section>
       <h2>דשבורד <code>Stage 3</code> <span class="n">04</span></h2>
       <iframe id="stage3Frame" data-src="stage-3/dashboard/stage-3-dashboard.html" title="Stage 3 Dashboard" style="width:100%;height:calc(100vh - 190px);min-height:720px;border:1px solid var(--line);border-radius:14px;background:var(--bg)"></iframe>
-    <section>
-      <h2>הגדרות שנבחנו בשלב 3</h2>
-      <p class="lead">אותה טבלת פרמטרים של הדשבורד, עם ההגדרות של השלב הזה. שורת <code>DEFAULTS</code> קפואה בראש. תג צבעוני = ערך ששונה מ־<code>DEFAULTS</code>. קו אלכסוני = לא הוגדר.</p>
-      <div class="hub-matrix" id="mirror-stage-3"></div>
-    </section>
-
     </section>
   </div>
 
@@ -743,11 +725,6 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       <iframe id="stage4Frame" data-src="stage-4/dashboard/stage-4-dashboard.html" title="Stage 4 Dashboard" style="width:100%;height:calc(100vh - 190px);min-height:720px;border:1px solid var(--line);border-radius:14px;background:var(--bg)"></iframe>
     </section>
 
-    <section>
-      <h2>הגדרות שנבחנו בשלב 4</h2>
-      <p class="lead">אותה טבלת פרמטרים של הדשבורד, עם ההגדרות של השלב הזה. שורת <code>DEFAULTS</code> קפואה בראש. תג צבעוני = ערך ששונה מ־<code>DEFAULTS</code>. קו אלכסוני = לא הוגדר.</p>
-      <div class="hub-matrix" id="mirror-stage-4"></div>
-    </section>
   </div>
 
   <!-- TAB 5B: STAGE 5 EMBEDDED DASHBOARD -->
@@ -872,7 +849,6 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
 
 </div>
 
-<style>.hub-matrix{margin-top:12px}.hub-matrix .fallback{padding:14px 16px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13px}</style>
 <script>
 (function() {
   const FRAMES = {
@@ -883,43 +859,6 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     'stage-5': document.getElementById('stage5Frame'),
     'stage-6': document.getElementById('stage6Frame')
   };
-  function mirror(frameId) {
-    const f = document.getElementById(frameId);
-    const host = document.getElementById('mirror-' + frameId.replace('Frame', '').replace(/^stage/, 'stage-'));
-    if (!f || !host) return;
-    let doc = null;
-    try { doc = f.contentDocument; } catch (e) { doc = null; }
-    const wrap = doc && doc.querySelector('.matrix-wrap');
-    const legend = doc && doc.querySelector('.legend-inline');
-    const styleEl = doc && doc.querySelector('style');
-    if (!wrap || !styleEl) {
-      if (!host.shadowRoot && !host.textContent.trim()) {
-        const a = f.getAttribute('src') || f.dataset.src || '';
-        host.innerHTML = '<div class="fallback">הטבלה מוצגת בתוך הדשבורד. <a href="' + a + '" target="_blank" rel="noopener">פתח את הדשבורד ↗</a></div>';
-      }
-      return;
-    }
-    const cs = doc.defaultView.getComputedStyle(doc.documentElement);
-    const names = (styleEl.textContent.match(/--[a-z0-9-]+(?=\s*:)/g) || []);
-    names.forEach(n => host.style.setProperty(n, cs.getPropertyValue(n).trim()));
-    if (!host.shadowRoot) host.attachShadow({ mode: 'open' });
-    const sr = host.shadowRoot;
-    sr.innerHTML = '';
-    const st = document.createElement('style');
-    st.textContent = styleEl.textContent;
-    const box = document.createElement('div');
-    if (legend) box.append(legend.cloneNode(true));
-    box.append(wrap.cloneNode(true));
-    sr.append(st, box);
-  }
-
-  Object.values(FRAMES).forEach(f => {
-    if (!f) return;
-    f.addEventListener('load', () => {
-      setTimeout(() => mirror(f.id), 120);
-    });
-  });
-
   function activateTab(tabId, updateHash) {
     document.querySelectorAll('#hubTabs .tabbtn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabId));
