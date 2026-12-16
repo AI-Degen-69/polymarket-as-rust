@@ -76,6 +76,8 @@ Each project document has a distinct responsibility.
 
 * `PROJECT_STATE.md`: Current project status, active research, decisions, progress, and next priorities.
 
+* `docs/strategy-ledger/ledger.md`: Append-only decision digest of measured findings. Raw evidence stays in `tournament/` and `docs/experiments/`.
+
 Read the relevant documents before beginning significant work.
 
 Do not duplicate their contents unnecessarily.
@@ -99,6 +101,22 @@ Never silently choose whichever instruction is easier to follow.
 Treat implementation plans as technical specifications, not as proof that their contents are currently implemented or verified.
 
 Historical phase gates must not automatically block unrelated current research after those phases have been completed. Apply a gate when its scope is relevant.
+
+### Strategy Findings Ledger (Mandatory)
+
+At a decision point, check for a candidate finding before you close the work. Decision points are a stage close, a gate verdict, a freeze, an incident, a new confirmation dataset, or a direct operator request to record a finding.
+
+Write one entry in `docs/strategy-ledger/ledger.md` only when all three tests pass:
+
+1. A measured result with unit, sample, and window exists.
+2. The result changes a decision or a Current best practice rule.
+3. The evidence is pinned and reproducible.
+
+Verify every number against the pinned artifact. Draft the entry as `pending`. Update Current best practice only when the finding changes it. Report an evidence table and open questions to the operator.
+
+A separate reviewer pass in fresh context reads the evidence first, tries to refute each number, and records a verdict (`adopted`, `rejected`, or `inconclusive`) with a date and rationale. The authoring pass never marks its own entry `adopted`. `inconclusive` verdicts escalate to the operator with the missing evidence named. The operator may override a verdict only with a new correction entry.
+
+Never edit raw artifacts under `tournament/` to fit an entry. Correct an old entry with a new entry or a `Supersedes` note.
 
 ### Canonical Tournament IDs (Mandatory)
 

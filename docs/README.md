@@ -22,6 +22,10 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 
 - [../tournament/README.md](../tournament/README.md) — unified `Stage 1`–`Stage 8` tournament directory (`general/`, `stage-1/`, `stage-2/`, ...), [index.html](../tournament/tournament-hub.html) (single combined Tournament Hub), and [roadmap.md](../tournament/general/roadmap.md).
 
+## Strategy findings ledger
+
+- [strategy-ledger/README.md](strategy-ledger/README.md) — append-only decision digest of measured findings that changed a decision. Raw tournament artifacts stay under `tournament/`, and frozen experiments stay in `experiments/`.
+
 ## Strategy research
 
 - [tournament/stage-2/plan.md](../tournament/stage-2/plan.md) — Stage 2 holdback pool zero-overlap proof (`553w`), `-InputList` execution rules (`-SampleSplit holdback` removed), promoted roster (`49` runs / `47` unique configs across `S2-01..S2-05`), and the dual-track Stages `0–8a/8b` roadmap.
@@ -48,7 +52,6 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 - [boundary-sweep-rerun-runbook.md](boundary-sweep-rerun-runbook.md) — exact scoring and comparison steps for a finished `9`-config sweep. Fixes the published margin and the dimension baselines in one table.
 - [sweep-param-reference.md](sweep-param-reference.md) — every sweep knob in one table (26 grid axes, behaviors, disjoint sampling, and JSON coverage ledger).
 - [../scripts/sweep_ledger.py](../scripts/sweep_ledger.py) — inspects `logs/sweeps/sweep-ledger.json` for tested vs untested parameters, exports Markdown reports, and backfills existing runs.
-- [../scripts/stage2-gate-report.py](../scripts/stage2-gate-report.py) — builds the Stage 2 gate table from the `summary.txt` files in `logs/sweeps/stage2-gatefix/`, paired with the earlier runs. It shows Net, both retentions, drawdown new vs old, drag, tail, the first failed gate, and the `0%` and `3%` verdicts. Run it with `python scripts/stage2-gate-report.py`.
 - [poly-as-cheatsheet.md](poly-as-cheatsheet.md) — every `poly-as` subcommand, flag, env override, and `data/raw` → `data/pristine` pipeline command in one page.
 - [aws-server/README.md](aws-server/README.md) — canonical hub for all AWS server work: current region state, pointer table to every server doc, local station (`aws-server\`) layout, and binding server rules. Start here for anything server-related.
 - [aws-eu-west-1-latency-feasibility.md](aws-eu-west-1-latency-feasibility.md) — **GO** feasibility study for AWS `eu-west-1` (Dublin, Ireland): synchronized 5-minute paired probe (`22.25 / 27.22 ms` CLOB REST, `11.74 / 16.68 ms` CLOB WS, `247.89 ms` Binance WS with `0` drops, `0.002 ms` `chrony` offset), AWS EU region matrix, Linux/ARM64 compatibility audit, strategy latency impact, and disposable EC2 setup/teardown runbook.
