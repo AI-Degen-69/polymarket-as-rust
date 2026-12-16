@@ -25,12 +25,12 @@ import argparse, datetime, hashlib, json, pathlib, re, subprocess, sys
 BASE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tournament"))
+import dashboard_page
 import sweep_row
 from functools import partial
 from sweep_row import cells, parse_summary, sha256_of
 
 git = partial(sweep_row.git, ROOT)
-CSS = ROOT / "tournament/dashboard.css"
 PLAN = ROOT / "tournament/stage-4/PLAN.md"
 POOL = ROOT / "tournament/stage-3/inputs/pristine-903w.txt"
 MANIFEST = ROOT / "data/pristine/manifest.json"
@@ -482,13 +482,7 @@ def main():
     if (measured and len(measured) >= prev_measured) or not started:
         (BASE / "record.json").write_text(json.dumps(payload, ensure_ascii=False, indent=1),
                                          encoding="utf-8")
-    tpl = (BASE / "template.html").read_text(encoding="utf-8")
-    table_sorter = (ROOT / "tournament/dashboard-table-sort.js").read_text(encoding="utf-8")
-    charts_js = (ROOT / "tournament/dashboard-charts.js").read_text(encoding="utf-8")
-    page = (tpl.replace("__SHARED_CSS__", CSS.read_text(encoding="utf-8"))
-               .replace("__CHARTS_JS__", charts_js)
-               .replace("__TABLE_SORT__", table_sorter)
-               .replace("__DATA__", js.replace("<", "\\u003c")))
+    page = dashboard_page.render_page(BASE, js)
     (BASE / "stage-4-dashboard.html").write_text(page, encoding="utf-8")
 
     print(f"status={status} blocks={len(BLOCKS)} run={len(ran)} rows={len(rows)} measured={len(measured)}")

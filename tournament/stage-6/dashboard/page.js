@@ -1,214 +1,4 @@
-<!doctype html>
-<html lang="he" dir="rtl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>שלב 6 — מבחן OOS בתולי נעול (65-b ו־46-b)</title>
-<style>__SHARED_CSS__</style>
-<style>
-.crit-list{direction:ltr;text-align:left}
-.crit-row{grid-template-columns:185px 1fr 320px}
-.crit-row>:nth-child(1){text-align:center}
-.crit-row>:nth-child(2){text-align:center;align-self:stretch;display:flex;align-items:center;justify-content:center;border-inline-start:1px solid var(--line);border-inline-end:1px solid var(--line)}
-.crit-var{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--teal);letter-spacing:.01em}
-.crit-val{background:transparent;border:0;border-radius:0;padding:0;overflow:visible}
-.crit-val .katex{font-size:1.35em}
-.res-wrap tbody tr.defaults-row{cursor:default}
-@media(max-width:960px){.crit-row{grid-template-columns:1fr;gap:8px}.crit-row>:nth-child(2){border:0;align-self:auto}}
-</style>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
-<script>document.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){renderMathInElement(document.body,{delimiters:[{left:"\\(",right:"\\)",display:false},{left:"\\[",right:"\\]",display:true}],throwOnError:false});}});</script>
-</head>
-<body>
-<header><div class="wrap">
-  <a class="backbtn" href="../../tournament-hub.html">חזרה ללוח הטורניר</a>
-  <div class="eyebrow">טורניר · שלב 6</div>
-  <h1>מבחן <bdi dir="ltr">OOS</bdi> בתולי נעול (<bdi dir="ltr">65-b</bdi> ו־<bdi dir="ltr">46-b</bdi> · <bdi dir="ltr">20ms</bdi> ו־<bdi dir="ltr">5ms</bdi>)</h1>
-  <div class="sub">מבחן חיצוני נקי בירייה אחת על <bdi dir="ltr">&ge; __GATE_MIN_WINDOWS__</bdi> חלונות בתולים על פני <bdi dir="ltr">&ge; __GATE_MIN_UTC_DATES__</bdi> ימי <bdi dir="ltr">UTC</bdi> (אפס חפיפה לשלבים <bdi dir="ltr">1–5</bdi>): המועמד הראשי <bdi dir="ltr">65-b</bdi> (<bdi dir="ltr">Cap $300</bdi>), המועמד השמרני <bdi dir="ltr">46-b</bdi> (<bdi dir="ltr">Cap $100</bdi>) ובקרת <bdi dir="ltr">44-c</bdi> (<bdi dir="ltr">DEFAULTS.json</bdi>) בזרוע הראשית <bdi dir="ltr">Ireland 20ms</bdi> ובזרוע <bdi dir="ltr">London 5ms</bdi>.</div>
-  <div class="metaline" id="metaline"></div>
-</div></header>
 
-<div class="wrap" id="main">
-  <div class="banner" id="statusBanner"></div>
-  <div class="kpis" id="kpis"></div>
-
-  <h2>מועמדים והגדרות שנבחנו <span class="tag">01</span></h2>
-  <div class="matrix-filters">
-    <input type="text" id="cmQ" placeholder="חיפוש: בלוק, שורה או הגדרה…">
-    <select id="cmBlock"></select>
-    <label><input type="checkbox" id="cmChanged"> הצג רק פרמטרים שהשתנו</label>
-    <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
-    <span class="small" id="cmCount"></span>
-  </div>
-  <div class="matrix-wrap">
-    <table id="candMatrix"><thead></thead><tbody></tbody></table>
-  </div>
-
-  <h2>דרישות מעבר (תנאים למעבר שלב / קידום) <span class="tag">02</span></h2>
-  <div class="crit-list">
-    <div class="crit-row"><span class="crit-var">VIRGIN_POOL_OK</span><span class="crit-val">\(N_{\text{virgin}} \ge __GATE_MIN_WINDOWS__\ \wedge\ \text{UTC Dates} \ge __GATE_MIN_UTC_DATES__\ \wedge\ \text{Overlap} = 0\)</span><span class="crit-note">לפחות __GATE_MIN_WINDOWS__ חלונות בתולים על פני __GATE_MIN_UTC_DATES__ תאריכי <code>UTC</code> לפחות, עם 0 חפיפה מול שלבים 1–5 ומול <code>data/holdout-sealed/</code>.</span></div>
-    <div class="crit-row"><span class="crit-var">LOG_SYNC_N</span><span class="crit-val">\(\text{Sample Size} = N_{\text{pool}}\ \wedge\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$__GATE_LOG_SYNC_TOL__\)</span><span class="crit-note">כל חלונות המאגר הבתולי הושלמו (0 חלונות חסרים), וסכום רווחי החלונות בלוגים תואם ל-<code>NET_0_USD</code> עד <code>$__GATE_LOG_SYNC_TOL__</code>.</span></div>
-    <div class="crit-row"><span class="crit-var">EXEC_INTEGRITY</span><span class="crit-val">\(\text{flatten\_failures} = 0\ \wedge\ \text{reconciliation\_diff\_micro} = 0\)</span><span class="crit-note">אפס כשלי סגירה (<code>flatten_failures</code>) ואפס פערי התאמה חשבונאית על פני כל חלונות המאגר.</span></div>
-    <div class="crit-row"><span class="crit-var">NET_0_USD</span><span class="crit-val">\(\text{Sum of PnL (virgin OOS)} > \$0\)</span><span class="crit-note">סך הרווח הנקי ב-<code>0%</code> החזר על פני כל החלונות הבתולים גדול מ-<code>$0</code> ברמת הדיליי הנמדדת (<code>20ms</code> ראשית).</span></div>
-    <div class="crit-row"><span class="crit-var">BLOCK_BOOT_POS_PCT</span><span class="crit-val">\(\text{Equal-size chronological block bootstrap: } P(\text{pooled mean} > 0) \ge __GATE_BLOCK_BOOT_PCT__\%\)</span><span class="crit-note">חלק הדגימות החיוביות ב-Bootstrap של בלוקים כרונולוגיים שווים בגודלם (<code>K = max(12, round(N/25))</code>, 10,000 דגימות) הוא <code>__GATE_BLOCK_BOOT_PCT__%</code> לפחות. ללא ויתור. <code>DAY_CI95_LO_USD_W</code> נשאר אבחון בלבד.</span></div>
-    <div class="crit-row"><span class="crit-var">MAX_DD_PCT</span><span class="crit-val">\(\max_{\text{time}}\frac{\text{Peak Equity}-\text{Current Equity}}{\text{Peak Equity}}\times100\% \le __GATE_MAX_DD_PCT__\%\)</span><span class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר היא __GATE_MAX_DD_PCT__% לכל היותר.</span></div>
-    <div class="crit-row"><span class="crit-var">BEATS_BENCH_NET</span><span class="crit-val">\(\text{Candidate NET\_0\_USD} > \text{44-c (DEFAULTS.json) NET\_0\_USD}\)</span><span class="crit-note">הרווח הנקי של המועמד גבוה מהרווח הנקי של בקרת <code>44-c</code> (<code>DEFAULTS.json</code>) על אותם חלונות בתולים.</span></div>
-  </div>
-
-  <h2>תוצאות <span class="tag">03</span></h2>
-
-  <div class="card" style="margin-top:14px">
-    <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount6">0</bdi> מתוך <bdi dir="ltr" id="promTotal6">6</bdi></h3>
-    <div class="result-controls">
-    <div class="filters" id="resFilters" role="group" aria-label="סינון לפי מצב המדידה"></div>
-    <div class="toolbar" role="group" aria-label="סינון לפי בלוק, דיליי ותפקיד">
-      <select id="fBlock" aria-label="סינון לפי בלוק"><option value="">כל הבלוקים</option></select>
-      <select id="fArm" aria-label="סינון לפי רמת דיליי">
-        <option value="">כל רמות הדיליי</option>
-        <option value="lat20">Ireland delay (20ms)</option>
-        <option value="lat5">London delay (5ms)</option>
-      </select>
-      <select id="fRole" aria-label="סינון לפי תפקיד">
-        <option value="">כל המועמדים</option>
-        <option value="primary">ראשי — 65-b (Cap $300)</option>
-        <option value="conservative">שמרני — 46-b (Cap $100)</option>
-        <option value="bench">בקרה — 44-c (DEFAULTS.json)</option>
-      </select>
-      <span class="muted" id="count"></span>
-    </div>
-    </div>
-    <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
-      <span class="muted">קבוצות עמודות:</span>
-      <span class="cg-pill cg-id">זהות ופרמטרים</span>
-      <span class="cg-pill cg-perf">ביצועים</span>
-      <span class="cg-pill cg-gate">מדידות מעבר</span>
-      <span class="cg-pill cg-verdict">פסק דין שלב 6</span>
-    </div>
-    <div class="res-wrap" style="margin-top:6px">
-      <table id="tbl">
-        <thead><tr>
-          <th class="cg-id">בלוק</th>
-          <th class="cg-id">הגדרה</th>
-          <th class="cg-id">פרמטרים</th>
-          <th class="num cg-perf">Net 0%</th>
-          <th class="num cg-perf">Δ מול 44-c</th>
-          <th class="num cg-perf">MaxDD</th>
-          <th class="num cg-perf">MO 5s (bps)</th>
-          <th class="num cg-gate">DayCI95 Lo</th>
-          <th class="num cg-gate">ימים חיוביים</th>
-          <th class="cg-gate">Exec / Sync</th>
-          <th class="cg-verdict">פסק דין (7 שערים)</th>
-          <th class="why cg-verdict">סיבה / הערה</th>
-        </tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-  </div>
-
-  <div class="card" style="margin-top:14px">
-    <div class="gates-hdr"><h3>תנאי מעבר</h3><span class="small" id="gatesCount"></span></div>
-    <div class="gates-wrap" style="margin-top:10px">
-      <table id="gatesTbl">
-        <thead id="gatesHead"></thead>
-        <tbody id="gatesBody"></tbody>
-      </table>
-    </div>
-  </div>
-
-  <div class="verdict-strip" id="verdictStrip"></div>
-
-  <h2>ניתוח השלב מכיוונים שונים <span class="tag">04</span></h2>
-  <p class="note">הזרוע הראשית החוסמת היא <bdi dir="ltr">Ireland delay (20ms)</bdi> (<bdi dir="ltr">AWS eu-west-1</bdi>), וזרוע <bdi dir="ltr">London delay (5ms)</bdi> (<bdi dir="ltr">AWS eu-west-2</bdi>) מודדת את תוספת הביצוע של קו־לוקיישן מול שלב <bdi dir="ltr">5</bdi>.</p>
-  <div class="grid3" id="armCards"></div>
-
-  <div class="card" style="margin-top:14px">
-    <div class="gates-hdr"><h3>ערך החשבון לאורך החלונות הבתולים</h3><span class="small" id="eqCount6"></span></div>
-    <div class="toolbar" style="margin-top:8px">
-      <select id="eqVerdict6" aria-label="סינון לפי פסק דין"></select>
-      <select id="eqGroup6" aria-label="קיבוץ צבעים">
-        <option value="config">צבע לפי הגדרה</option>
-        <option value="verdict">צבע לפי פסק דין</option>
-        <option value="grp">צבע לפי רמת דיליי</option>
-        <option value="block">צבע לפי בלוק</option>
-      </select>
-      <span class="muted" id="eqShown6"></span>
-    </div>
-    <div class="chartbox" id="eqChart6"></div>
-    <div class="legend-row" id="eqLegend6" style="margin-top:8px;max-height:130px;overflow:auto"></div>
-  </div>
-
-  <div class="charts-grid">
-    <div class="chart-card">
-      <h3><span>1. השוואת Virgin OOS מול Stage 5 (20ms ו־5ms)</span><span class="pill n" id="cmpTag"></span></h3>
-      <p class="chart-cap">השוואת <bdi dir="ltr">Net 0%</bdi> במאגר הבתולי (שלב <bdi dir="ltr">6</bdi>) מול <bdi dir="ltr">903</bdi> חלונות שלב <bdi dir="ltr">5</bdi> עבור <bdi dir="ltr">65-b</bdi>, <bdi dir="ltr">46-b</bdi> ובקרת <bdi dir="ltr">44-c</bdi>.</p>
-      <div class="chartbox" id="chartCompare6"></div>
-      <div class="legend-row">
-        <span><i class="g-mark"></i>Ireland 20ms (זרוע ראשית)</span>
-        <span><i class="b-mark"></i>London 5ms (קו־לוקיישן)</span>
-        <span><i class="a-mark"></i>עוגן Stage 5 (903w)</span>
-      </div>
-    </div>
-    <div class="chart-card">
-      <h3><span>2. רווח יומי ו־DayCI95_Lo מול MaxDD (20ms ו־5ms)</span><span class="pill n" id="riskTag"></span></h3>
-      <p class="chart-cap">תרשים אבחון בלבד: <bdi dir="ltr">DAY_CI95_LO</bdi> מול <bdi dir="ltr">MaxDD &le; __GATE_MAX_DD_PCT__%</bdi>. שער החסימה הוא <bdi dir="ltr">BLOCK_BOOT_POS_PCT &ge; __GATE_BLOCK_BOOT_PCT__%</bdi>.</p>
-      <div class="chartbox" id="chartCiRisk6"></div>
-      <div class="legend-row">
-        <span><i class="g-mark"></i>עובר 7 שערים (PASS)</span>
-        <span><i class="r-mark"></i>נכשל בשער שלב 6 (FAIL)</span>
-        <span><i class="b-mark"></i>בקרה (44-c Benchmark)</span>
-      </div>
-    </div>
-  </div>
-
-  <hr class="sectionsep">
-
-  <h2>קלטים ויומן ריצה <span class="tag">05</span></h2>
-  <p class="note" id="poolLeadNote"></p>
-  <div class="tblwrap" style="max-height:none">
-    <table id="recTbl">
-      <thead><tr><th>פריט</th><th>ערך</th><th>מקור</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-  <p class="note" style="margin-top:22px">התפלגות חלונות בתולים לפי תאריך <bdi dir="ltr">UTC</bdi>: <bdi dir="ltr" id="virginCountInline">—</bdi> מתוך <bdi dir="ltr">__GATE_MIN_WINDOWS__</bdi> נדרשים (<bdi dir="ltr" id="virginDatesInline">—</bdi> מתוך <bdi dir="ltr">__GATE_MIN_UTC_DATES__</bdi> ימי <bdi dir="ltr">UTC</bdi>). <span id="poolSrc"></span></p>
-  <div class="tblwrap" style="max-height:none">
-    <table id="poolTbl">
-      <thead><tr><th>תאריך UTC</th><th class="num">חלונות</th><th class="num">משקל</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-  <p class="note" style="margin-top:22px">רשימת הבדיקה של שלב 6:</p>
-  <div class="tblwrap" style="max-height:none">
-    <table class="chk" id="chkTbl">
-      <thead><tr><th>#</th><th>פריט</th><th>תוצאה</th><th>פירוט</th><th>מקור</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <h2>מה כדאי לדעת <span class="tag">06</span></h2>
-  <div class="card" style="margin-top:10px">
-    <ul style="margin:0;padding-inline-start:20px;color:#c3cfdf">
-      <li id="statusKnowLi"></li>
-      <li><span class="pill fail">אפס ויתור</span> <b>אין ויתור על <bdi dir="ltr">BLOCK_BOOT_POS_PCT &ge; __GATE_BLOCK_BOOT_PCT__%</bdi>.</b> בשלב <bdi dir="ltr">6</bdi> אין הטיית בחירה (<bdi dir="ltr">903w</bdi>), וכל מועמד חייב לעבור את כל <bdi dir="ltr">7</bdi> שערי ה־<bdi dir="ltr">AND</bdi> במקביל.</li>
-      <li><span class="pill warn">ירייה אחת</span> <b>הרצה חד־פעמית (Single-Shot):</b> מרגע נעילת המאגר הבתולי ותחילת ההרצה הראשונה, אסור לשנות פרמטרים, להחליף מועמדים, להשמיט ימים או לרכך ספים.</li>
-      <li><span class="pill n">אבחון</span> <b>מדדי <bdi dir="ltr">Markout 1s/5s</bdi>, <bdi dir="ltr">WorstWin</bdi> (<bdi dir="ltr">G7</bdi>) ו־<bdi dir="ltr">Drag/Tail</bdi> (<bdi dir="ltr">G5</bdi>) הם לדיווח בלבד</b> ואינם חוסמים קידום.</li>
-      <li><span class="pill n">נדחה</span> <b>בניית <bdi dir="ltr">Linux ARM64</bdi>, בדיקת <bdi dir="ltr">24</bdi> שעות ב־<bdi dir="ltr">AWS</bdi> ושלב <bdi dir="ltr">7</bdi> (<bdi dir="ltr">Tier 2</bdi>)</b> ייפתחו רק לאחר מעבר שלב <bdi dir="ltr">6</bdi>. <bdi dir="ltr">canary-live</bdi> נשאר נעול.</li>
-      <li><span class="pill n">בנייה</span> לבנות מחדש עם <code>py -3 tournament/stage-6/dashboard/build_dashboard.py</code>.</li>
-    </ul>
-  </div>
-<footer>נבנה ב־<span id="built"></span>. הסכומים בדולרים. <bdi dir="ltr">Net</bdi> לא כולל החזר. <span id="srcFooter"></span> חתימת המקור <span class="src" id="sha"></span>.</footer>
-</div>
-
-<div class="tip" id="tip"></div>
-<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="sheet" id="sheet"></div></div>
-<script>__CHARTS_JS__</script>
-
-<script>
 const DATA = __DATA__;
 const M = DATA.meta, ROWS = DATA.rows;
 const G = M.gates;
@@ -223,14 +13,8 @@ const bcodeOf = slug => { const m = BLOCKCANON[slug]; return m ? String(m[0]).pa
 const bcode = r => r.canonBlock || bcodeOf(r.block);
 const ccode = r => r.cfgCanon || r.id;
 
-const money = v => v==null ? "—" : `<bdi dir="ltr">${v<0?"−$":"+$"}${Math.abs(v).toFixed(2)}</bdi>`;
 const money4 = v => v==null ? "—" : `<bdi dir="ltr">${v<0?"−$":"+$"}${Math.abs(v).toFixed(4)}/w</bdi>`;
-const pp = v => v==null ? "—" : `<bdi dir="ltr">${v.toFixed(0)}%</bdi>`;
 const bps = v => v==null ? "—" : `<bdi dir="ltr">${v>=0?"+":""}${v.toFixed(1)}</bdi>`;
-const frac = (a,b) => `<bdi dir="ltr">${a}</bdi> מתוך <bdi dir="ltr">${b}</bdi>`;
-const cls = v => v==null ? "" : v>0 ? "g" : v<0 ? "r" : "";
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const fmtTime = s => (s||"").replace("T"," ").replace("Z"," UTC");
 
 const ARM = {lat20:"Ireland delay (20ms)", lat5:"London delay (5ms)"};
 const ROLE = {primary:"ראשי — 65-b (Cap $300)", conservative:"שמרני — 46-b (Cap $100)", bench:"בקרה — 44-c (DEFAULTS)"};
@@ -368,62 +152,11 @@ function candRows(){
     q:(bcode(r) + " " + ccode(r) + " " + r.block + " " + (r.sourceId || "") + " " + (ARM[r.arm] || "") + " " + (ROLE[r.role] || "") + " " + JSON.stringify(r.params || {}))
   }));
 }
-(function candMatrix(){
-  const tbl = document.getElementById("candMatrix");
-  if(!tbl) return;
-  const qEl = document.getElementById("cmQ"), bEl = document.getElementById("cmBlock");
-  const chEl = document.getElementById("cmChanged"), naEl = document.getElementById("cmHideNA");
-  const cntEl = document.getElementById("cmCount");
-  const rows = candRows();
-  const blocks = [...new Set(rows.map(r => r.g[0]))];
-  bEl.innerHTML = '<option value="">כל הבלוקים</option>' +
-    blocks.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
-  const eff = (p, k) => p[k];
-  const isOn = v => { const s = String(v).toLowerCase(); return s === "true" || s === "on" || s === "yes"; };
-  const isOff = v => { const s = String(v).toLowerCase(); return s === "false" || s === "off"; };
-  function cellHTML(k, p){
-    const v = eff(p, k);
-    if(v == null || v === "") return `<td class="cell-na" data-k="${esc(k)}"></td>`;
-    const s = String(v);
-    if(isOn(s)) return `<td data-k="${esc(k)}"><span class="v val-on">on</span></td>`;
-    if(isOff(s)) return `<td data-k="${esc(k)}"><span class="v val-off">off</span></td>`;
-    const d = CAND_DEFAULTS[k];
-    const mod = d == null || String(d) !== s;
-    return `<td data-k="${esc(k)}"><span class="v${mod ? " val-mod" : ""}">${esc(s)}</span></td>`;
-  }
-  function render(){
-    const q = (qEl.value || "").trim().toLowerCase(), b = bEl.value;
-    const shown = rows.filter(r => {
-      if(b && r.g[0] !== b) return false;
-      if(!q) return true;
-      return (r.g.join(" ") + " " + (r.q || "")).toLowerCase().includes(q);
-    });
-    const changed = k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== "" && String(v) !== String(CAND_DEFAULTS[k] ?? ""); });
-    const defined = k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== ""; });
-    let cols = CAND_COLS;
-    if(chEl.checked) cols = cols.filter(changed);
-    if(naEl.checked) cols = cols.filter(defined);
-    const head = `<thead><tr>${CAND_STICKY.map((h, i) =>
-      `<th class="col-stick-${i + 1}">${esc(h)}</th>`).join("")}${cols.map(k =>
-      `<th data-k="${esc(k)}" class="${CAND_ARG.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc(CAND_NAMES[k])}</th>`).join("")}<th class="he-col">סטטוס</th></tr></thead>`;
-    const defRow = `<tr class="defaults-row">${CAND_STICKY.map((_, i) =>
-      `<td class="col-stick-${i + 1}">${i === 0 ? "DEFAULTS" : i === 1 ? "DEFAULTS.json" : "—"}</td>`).join("")}${cols.map(k =>
-      cellHTML(k, CAND_DEFAULTS)).join("")}<td>—</td></tr>`;
-    const body = shown.map(r => `<tr>${r.g.map((v, i) =>
-      `<td class="col-stick-${i + 1}">${i < 2 || /^[A-Za-z]/.test(v) ? `<bdi dir="ltr">${esc(v)}</bdi>` : esc(v)}</td>`).join("")}${cols.map(k =>
-      cellHTML(k, r.p)).join("")}<td>${r.m?`<span class="pill pass">נמדד</span>`:`<span class="pill n">ממתין</span>`}</td></tr>`).join("");
-    tbl.innerHTML = head + `<tbody>${defRow}${body}</tbody>`;
-    cntEl.textContent = `${shown.length} מתוך ${rows.length} שורות · ${cols.length} עמודות פרמטר`;
-  }
-  qEl.oninput = render; bEl.onchange = render; chEl.onchange = render; naEl.onchange = render;
-  render();
-})();
+initCandMatrix({defaults:CAND_DEFAULTS, cols:CAND_COLS, argCols:CAND_ARG, names:CAND_NAMES,
+  sticky:CAND_STICKY, rows:candRows(), eff:function(p, k){ return p[k]; }, stickyMode:"auto"});
 
 /* ---- 03 results ---- */
 function ddClass(v){ return v==null ? "c-na" : v>G.maxDdPctMax ? "c-bad" : "c-good"; }
-const bf = document.getElementById("fBlock"), af = document.getElementById("fArm"), rf = document.getElementById("fRole");
-[...new Set(ROWS.map(r=>r.block))].forEach(b=>bf.insertAdjacentHTML("beforeend",`<option value="${esc(b)}">${esc(bcodeOf(b))}</option>`));
-const tblBody = document.querySelector("#tbl tbody");
 
 function defaultsRowHTML(){
   const d20 = ROWS.find(r => r.cfgCanon === "87-a" && r.measured);
@@ -472,36 +205,12 @@ function rowHTML(r){
     <td class="why cg-verdict">${esc(why)}</td></tr>`;
 }
 
-let stateFilter = ELIG_TOTAL > 0 ? "eligible" : (M.scored > 0 ? "measured" : "");
-let lastFilteredRows = ROWS;
-function okState(r){
-  if(stateFilter === "measured") return r.measured;
-  if(stateFilter === "pending") return !r.measured;
-  if(stateFilter === "eligible") return eligOf(r);
-  return true;
-}
-function render(){
-  const b = bf.value, a = af.value, rl = rf.value;
-  const rows = ROWS.filter(r => (!b || r.block===b) && (!a || r.arm===a) && (!rl || r.role===rl) && okState(r));
-  tblBody.innerHTML = defaultsRowHTML() + (rows.length ? rows.map(rowHTML).join("") : '<tr><td colspan="12" class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>');
-  document.getElementById("count").textContent = rows.length + " מתוך " + ROWS.length + " הגדרות";
-  lastFilteredRows = rows;
-  if(window.__renderGates) window.__renderGates(rows);
-}
-bf.onchange = af.onchange = rf.onchange = render;
-
-document.getElementById("resFilters").innerHTML = [["eligible","עוברות 7 שערים"],["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]
-  .map(([v,t])=>{
-    const cnt = v==="eligible" ? ROWS.filter(eligOf).length : v==="" ? ROWS.length : v==="measured" ? ROWS.filter(r=>r.measured).length : ROWS.filter(r=>!r.measured).length;
-    const act = v === stateFilter;
-    return `<button type="button" class="f-btn${act?" active":""}" aria-pressed="${act}" data-v="${v}">${t} <span class="f-count">(${cnt})</span></button>`;
-  }).join("");
-document.getElementById("resFilters").addEventListener("click", e=>{
-  const btn = e.target.closest(".f-btn"); if(!btn) return;
-  document.querySelectorAll("#resFilters .f-btn").forEach(x=>{x.classList.remove("active");x.setAttribute("aria-pressed","false");});
-  btn.classList.add("active"); btn.setAttribute("aria-pressed","true"); stateFilter = btn.getAttribute("data-v"); render();
-});
-render();
+initResults({eligOf:eligOf, rowHTML:rowHTML, defaultsRowHTML:defaultsRowHTML, colspan:12,
+  initialState:(ELIG_TOTAL > 0 ? "eligible" : (M.scored > 0 ? "measured" : "")),
+  selects:[{id:"fBlock", fillBlocks:true, test:function(r, v){ return !v || r.block === v; }},
+           {id:"fArm", test:function(r, v){ return !v || r.arm === v; }},
+           {id:"fRole", test:function(r, v){ return !v || r.role === v; }}],
+  buttons:[["eligible","עוברות 7 שערים"],["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]});
 
 const oc = OUTCOME_HE[M.decisionOutcome] || OUTCOME_HE.PENDING;
 document.getElementById("verdictStrip").innerHTML = [
@@ -666,20 +375,7 @@ document.querySelector("#poolTbl tbody").innerHTML = poolRows.length
   : '<tr><td colspan="3" class="gates-empty">אין חלונות בתולים זמינים עדיין.</td></tr>';
 
 /* ---- row detail modal ---- */
-(function rowModal(){
-  const modal = document.getElementById("modal"), sheet = document.getElementById("sheet");
-  if(!modal || !sheet) return;
-  let opener = null;
-  const kv = items => '<div class="kv">' + items.map(([k,v]) => '<div><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div></div>').join("") + '</div>';
-  const grid = p => '<div class="paramgrid">' + Object.entries(p).sort((a,b) => a[0].localeCompare(b[0])).map(([k,v]) => '<span><b>' + esc(k) + '</b> ' + esc(v) + '</span>').join("") + '</div>';
-  function show(op){ if(!modal.classList.contains("on")){ opener = op || document.activeElement; const mw = document.getElementById("main"); if(mw) mw.inert = true; } modal.classList.add("on"); const c = sheet.querySelector(".close"); if(c){ c.onclick = closeModal; c.focus(); } }
-  function closeModal(){ modal.classList.remove("on"); const mw = document.getElementById("main"); if(mw) mw.inert = false; const t = opener; opener = null; if(t && t.isConnected && typeof t.focus === "function") t.focus(); }
-  modal.addEventListener("click", e => { if(e.target === modal) closeModal(); });
-  document.addEventListener("keydown", e => { if(e.key === "Escape" && modal.classList.contains("on")) closeModal(); });
-  document.addEventListener("click", e => { const tr = e.target.closest("tr[data-row]"); if(tr) openRow(ROWS[+tr.dataset.row], tr); });
-  document.addEventListener("keydown", e => { if(e.key !== "Enter" && e.key !== " ") return; const tr = e.target.closest && e.target.closest("tr[data-row]"); if(tr){ e.preventDefault(); openRow(ROWS[+tr.dataset.row], tr); } });
-  window.__rowModalShow = show; window.__rowModalKv = kv; window.__rowModalGrid = grid;
-})();
+initRowModal(openRow);
 
 function openRow(r, op){
   if(!r) return;
@@ -713,71 +409,53 @@ function openRow(r, op){
 }
 
 /* ---- pass conditions matrix (section 03, table 2) ---- */
-(function gatesMatrix(){
-  var headEl = document.getElementById("gatesHead"), bodyEl = document.getElementById("gatesBody"), countEl = document.getElementById("gatesCount");
-  if(!headEl || !bodyEl) return;
-  var ACTIVE_GATES = G.blocking;
-  var SHORT_GATE = { VIRGIN_POOL_OK:"מאגר", LOG_SYNC_N:"סנכרון", EXEC_INTEGRITY:"ביצוע", NET_0_USD:"Net", BLOCK_BOOT_POS_PCT:"BlockBoot", MAX_DD_PCT:"MaxDD", BEATS_BENCH_NET:"מול 44-c" };
-  var gates = [
-    {id:"VIRGIN_POOL_OK", sub:`מאגר בתולי >= ${G.virginPoolMinWindows}w על פני >= ${G.virginPoolMinUtcDates} ימי UTC · 0 חפיפה · 0 Holdout`},
-    {id:"LOG_SYNC_N", sub:`כל חלונות המאגר הושלמו וסכום הלוגים תואם עד $${G.logSyncTolUsd}`},
-    {id:"EXEC_INTEGRITY", sub:"flatten_failures = 0 ואפס פערי התאמה חשבונאית"},
-    {id:"NET_0_USD", sub:"סך רווח נקי 0% > $0 על החלונות הבתולים"},
-    {id:"BLOCK_BOOT_POS_PCT", sub:`חלק הדגימות החיוביות ב-Bootstrap בלוקים כרונולוגי >= ${G.blockBootPosPctMin}% · ללא ויתור`},
-    {id:"MAX_DD_PCT", sub:`ירידה מקסימלית משיא ההון <= ${G.maxDdPctMax}%`},
-    {id:"BEATS_BENCH_NET", sub:"Net 0% גבוה מבקרת 44-c (DEFAULTS.json) באותו דיליי"}
-  ];
-  function gateVal(r, id){
-    var g = r.gate || {};
-    if(id === "VIRGIN_POOL_OK") return '<bdi dir="ltr">' + (M.virginReady ?? 0) + 'w / ' + (M.virginDates ?? 0) + 'd</bdi>';
-    if(!r.measured) return "—";
-    switch(id){
-      case "LOG_SYNC_N": { var s = logSyncOf(r); return s ? '<bdi dir="ltr">' + s.n + 'w · Δ$' + s.diff.toFixed(3) + '</bdi>' : "—"; }
-      case "EXEC_INTEGRITY": return (r.flattenFailures!=null && r.reconDiffAbsSum!=null) ? '<bdi dir="ltr">F:' + r.flattenFailures + ' R:' + r.reconDiffAbsSum + '</bdi>' : "—";
-      case "NET_0_USD": return money(r.net0);
-      case "BLOCK_BOOT_POS_PCT": return r.blockBootPosPct == null ? "—" : '<bdi dir="ltr">' + r.blockBootPosPct.toFixed(1) + '%</bdi>';
-      case "MAX_DD_PCT": return pp(g.maxdd);
-      case "BEATS_BENCH_NET": return r.role === "bench" ? "בקרה" : (r.deltaBenchNet == null ? "—" : money(r.deltaBenchNet));
-    }
-    return "—";
+var headEl = document.getElementById("gatesHead"), bodyEl = document.getElementById("gatesBody"), countEl = document.getElementById("gatesCount");
+var ACTIVE_GATES = G.blocking;
+var SHORT_GATE = { VIRGIN_POOL_OK:"מאגר", LOG_SYNC_N:"סנכרון", EXEC_INTEGRITY:"ביצוע", NET_0_USD:"Net", BLOCK_BOOT_POS_PCT:"BlockBoot", MAX_DD_PCT:"MaxDD", BEATS_BENCH_NET:"מול 44-c" };
+var gates = [
+  {id:"VIRGIN_POOL_OK", sub:`מאגר בתולי >= ${G.virginPoolMinWindows}w על פני >= ${G.virginPoolMinUtcDates} ימי UTC · 0 חפיפה · 0 Holdout`},
+  {id:"LOG_SYNC_N", sub:`כל חלונות המאגר הושלמו וסכום הלוגים תואם עד $${G.logSyncTolUsd}`},
+  {id:"EXEC_INTEGRITY", sub:"flatten_failures = 0 ואפס פערי התאמה חשבונאית"},
+  {id:"NET_0_USD", sub:"סך רווח נקי 0% > $0 על החלונות הבתולים"},
+  {id:"BLOCK_BOOT_POS_PCT", sub:`חלק הדגימות החיוביות ב-Bootstrap בלוקים כרונולוגי >= ${G.blockBootPosPctMin}% · ללא ויתור`},
+  {id:"MAX_DD_PCT", sub:`ירידה מקסימלית משיא ההון <= ${G.maxDdPctMax}%`},
+  {id:"BEATS_BENCH_NET", sub:"Net 0% גבוה מבקרת 44-c (DEFAULTS.json) באותו דיליי"}
+];
+function gateVal(r, id){
+  var g = r.gate || {};
+  if(id === "VIRGIN_POOL_OK") return '<bdi dir="ltr">' + (M.virginReady ?? 0) + 'w / ' + (M.virginDates ?? 0) + 'd</bdi>';
+  if(!r.measured) return "—";
+  switch(id){
+    case "LOG_SYNC_N": { var s = logSyncOf(r); return s ? '<bdi dir="ltr">' + s.n + 'w · Δ$' + s.diff.toFixed(3) + '</bdi>' : "—"; }
+    case "EXEC_INTEGRITY": return (r.flattenFailures!=null && r.reconDiffAbsSum!=null) ? '<bdi dir="ltr">F:' + r.flattenFailures + ' R:' + r.reconDiffAbsSum + '</bdi>' : "—";
+    case "NET_0_USD": return money(r.net0);
+    case "BLOCK_BOOT_POS_PCT": return r.blockBootPosPct == null ? "—" : '<bdi dir="ltr">' + r.blockBootPosPct.toFixed(1) + '%</bdi>';
+    case "MAX_DD_PCT": return pp(g.maxdd);
+    case "BEATS_BENCH_NET": return r.role === "bench" ? "בקרה" : (r.deltaBenchNet == null ? "—" : money(r.deltaBenchNet));
   }
-  function renderGates(cols){
-    cols = cols || ROWS;
-    if(countEl) countEl.textContent = cols.length + " מתוך " + ROWS.length + " עמודות";
-    if(!cols.length){
-      headEl.innerHTML = "<tr><th>תנאי מעבר</th></tr>";
-      bodyEl.innerHTML = '<tr><td class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>';
-      return;
+  return "—";
+}
+initGatesMatrix({gates:gates, gatePass:function(r, id){ return gateMap(r)[id]; }, gateVal:gateVal,
+  verdictLabel:"כל 7 התנאים יחד (AND)", nullTxt:"ממתין",
+  headCell:function(r){ return esc(ccode(r)) + " (" + esc(r.cand) + ")"; },
+  verdictCell:function(r, states){
+    if(!r.measured) return '<td class="g-na">ממתין<span class="g-note">טרם רץ</span></td>';
+    if(r.role === "bench") return '<td class="g-na">בקרה<span class="g-note">אבחוני בלבד</span></td>';
+    var passCnt = states.filter(function(s){ return s === true; }).length;
+    if(states.every(function(s){ return s === true; })) return '<td class="g-pass">עובר<span class="g-note"><bdi dir="ltr">7/7</bdi> · PASS</span></td>';
+    var fi = states.indexOf(false);
+    if(fi < 0) return '<td class="g-na">ממתין<span class="g-note"><bdi dir="ltr">' + passCnt + '/7</bdi></span></td>';
+    return '<td class="g-fail">נכשל<span class="g-note"><bdi dir="ltr">' + passCnt + '/7</bdi> · נפל ב־' + esc(SHORT_GATE[ACTIVE_GATES[fi]] || ACTIVE_GATES[fi]) + '</span></td>';
+  },
+  cellOverride:function(gt, r, st){
+    if(r.role === "bench" && gt.id === "BEATS_BENCH_NET"){
+      return '<td class="g-na">בקרה<span class="g-note">עוגן השוואה</span></td>';
     }
-    headEl.innerHTML = "<tr><th>תנאי מעבר</th>" + cols.map(function(r){ return "<th>" + esc(ccode(r)) + " (" + esc(r.cand) + ")</th>"; }).join("") + "</tr>";
-    var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">כל 7 התנאים יחד (AND)</span></td>' + cols.map(function(r){
-      if(!r.measured) return '<td class="g-na">ממתין<span class="g-note">טרם רץ</span></td>';
-      if(r.role === "bench") return '<td class="g-na">בקרה<span class="g-note">אבחוני בלבד</span></td>';
-      var gm = gateMap(r);
-      var states = ACTIVE_GATES.map(function(id){ return gm[id]; });
-      var passCnt = states.filter(function(s){ return s === true; }).length;
-      if(states.every(function(s){ return s === true; })) return '<td class="g-pass">עובר<span class="g-note"><bdi dir="ltr">7/7</bdi> · PASS</span></td>';
-      var fi = states.indexOf(false);
-      if(fi < 0) return '<td class="g-na">ממתין<span class="g-note"><bdi dir="ltr">' + passCnt + '/7</bdi></span></td>';
-      return '<td class="g-fail">נכשל<span class="g-note"><bdi dir="ltr">' + passCnt + '/7</bdi> · נפל ב־' + esc(SHORT_GATE[ACTIVE_GATES[fi]] || ACTIVE_GATES[fi]) + '</span></td>';
-    }).join("") + "</tr>";
-    bodyEl.innerHTML = verdictRow + gates.map(function(gt){
-      return '<tr><td class="gate-name">' + gt.id + '<span class="g-sub">' + gt.sub + '</span></td>' + cols.map(function(r){
-        var st = gateMap(r)[gt.id];
-        if(r.role === "bench" && gt.id === "BEATS_BENCH_NET"){
-          return '<td class="g-na">בקרה<span class="g-note">עוגן השוואה</span></td>';
-        }
-        var txt = st === true ? "עובר" : st === false ? "לא עובר" : "ממתין";
-        var cl = st === true ? "g-pass" : st === false ? "g-fail" : "g-na";
-        return '<td class="' + cl + '">' + gateVal(r, gt.id) + '<span class="g-note">' + txt + '</span></td>';
-      }).join("") + "</tr>";
-    }).join("");
-  }
-  window.__renderGates = renderGates;
-  renderGates(lastFilteredRows);
-  var pc = document.getElementById("promCount6"); if(pc) pc.textContent = String(ELIG_TOTAL);
-  var pt = document.getElementById("promTotal6"); if(pt) pt.textContent = String(ROWS.length);
-})();
+    return null;
+  },
+  initialRows:function(){ return window.__filteredRows || ROWS; },
+  promCountId:"promCount6", promTotalId:"promTotal6",
+  promCountFn:function(){ return ELIG_TOTAL; }});
 
 /* ---- §04 account-value chart ---- */
 (function eqChart(){
@@ -805,7 +483,3 @@ function openRow(r, op){
     emptyHtml: 'אין נתוני ערך חשבון עדיין — שלב <bdi dir="ltr">6</bdi> ממתין להשלמת המאגר הבתולי ולהרצה ב־<bdi dir="ltr">20.12</bdi>.'
   });
 })();
-</script>
-<script>__TABLE_SORT__</script>
-</body>
-</html>

@@ -31,7 +31,7 @@ Run from the repository root:
 py -3 tournament/stage-3/dashboard/build_dashboard.py
 ```
 
-It writes `data.json` and renders `stage-3-dashboard.html` from `template.html`. It takes a few seconds. The sweep logs are git-ignored. When they are absent, the builder reads `record.json`, the committed row record of the `2026-12-11` read, so the page can still be rebuilt. A live build also reads per-window `window_end` tails through `scripts/equity_series.py` for the section `05` account-value chart (every series verified against its row Net) and refreshes the `record.json` rows, so an archive rebuild keeps the chart. `--logs-dir`, `--data-dir` and `--bin` point the inputs at another checkout.
+It writes `data.json` and renders `stage-3-dashboard.html` through `dashboard_page.py` (shared shell + `page.html`/`page.js`). It takes a few seconds. The sweep logs are git-ignored. When they are absent, the builder reads `record.json`, the committed row record of the `2026-12-11` read, so the page can still be rebuilt. A live build also reads per-window `window_end` tails through `scripts/equity_series.py` for the section `05` account-value chart (every series verified against its row Net) and refreshes the `record.json` rows, so an archive rebuild keeps the chart. `--logs-dir`, `--data-dir` and `--bin` point the inputs at another checkout.
 
 ## Recorded vs measured
 
@@ -52,7 +52,7 @@ The archive fallback exists because the logs are not in Git. It never upgrades a
 | File | Committed | Role |
 |---|---|---|
 | `stage-3-dashboard.html` | yes | The record. Values embedded |
-| `template.html` | yes | Page source |
+| `page.html` + `page.js` | yes | Stage copy blocks + stage script (shared shell: `../../dashboard-page.html`) |
 | `build_dashboard.py` | yes | Parses `summary.txt`, builds the payload, renders the page |
 | `record.json` | yes | Row record of the `2026-12-11` read, used when the logs are absent |
 | `data.json` | no | Derived payload |

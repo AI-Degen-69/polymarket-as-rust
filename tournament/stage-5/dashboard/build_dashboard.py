@@ -20,13 +20,12 @@ from concurrent.futures import ThreadPoolExecutor
 BASE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tournament"))
+import dashboard_page
 import sweep_row
 from functools import partial
 from sweep_row import parse_summary, pct, sha256_of
 
 git = partial(sweep_row.git, ROOT)
-CSS = ROOT / "tournament/dashboard.css"
-TABLE_SORT = ROOT / "tournament/dashboard-table-sort.js"
 PLAN = ROOT / "tournament/stage-5/PLAN.md"
 POOL = ROOT / "tournament/stage-3/inputs/pristine-903w.txt"
 STAGE4_RECORD = ROOT / "tournament/stage-4/dashboard/record.json"
@@ -660,12 +659,7 @@ def main():
     if not used_archive and len(measured) >= prev_measured:
         RECORD.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    tpl = (BASE / "template.html").read_text(encoding="utf-8")
-    charts_js = (ROOT / "tournament/dashboard-charts.js").read_text(encoding="utf-8")
-    page = (tpl.replace("__SHARED_CSS__", CSS.read_text(encoding="utf-8"))
-               .replace("__CHARTS_JS__", charts_js)
-               .replace("__TABLE_SORT__", TABLE_SORT.read_text(encoding="utf-8"))
-               .replace("__DATA__", js.replace("<", "\\u003c")))
+    page = dashboard_page.render_page(BASE, js)
     (BASE / "stage-5-dashboard.html").write_text(page, encoding="utf-8")
 
     print(f"status={status} blocks={len(block_info)} run={len(ran_blocks)} rows={len(rows)} measured={len(measured)}")

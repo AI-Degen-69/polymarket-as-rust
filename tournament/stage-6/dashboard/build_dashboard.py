@@ -29,14 +29,12 @@ from concurrent.futures import ThreadPoolExecutor
 BASE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tournament"))
+import dashboard_page
 import sweep_row
 from functools import partial
 from sweep_row import parse_summary, sha256_of
 
 git = partial(sweep_row.git, ROOT)
-CSS = ROOT / "tournament/dashboard.css"
-CHARTS_JS = ROOT / "tournament/dashboard-charts.js"
-TABLE_SORT = ROOT / "tournament/dashboard-table-sort.js"
 PLAN = ROOT / "tournament/stage-6/PLAN.md"
 POOL_DEFAULT = ROOT / "tournament/stage-6/inputs/pristine-virgin-oos.txt"
 STAGE3_POOL = ROOT / "tournament/stage-3/inputs/pristine-903w.txt"
@@ -900,18 +898,10 @@ def main() -> None:
     if not used_archive and len(measured) >= prev_measured:
         RECORD.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    tpl = (BASE / "template.html").read_text(encoding="utf-8")
-    page = (
-        tpl.replace("__SHARED_CSS__", CSS.read_text(encoding="utf-8"))
-        .replace("__CHARTS_JS__", CHARTS_JS.read_text(encoding="utf-8"))
-        .replace("__TABLE_SORT__", TABLE_SORT.read_text(encoding="utf-8"))
-        .replace("__DATA__", js.replace("<", "\\u003c"))
-    )
-    unknown = set(re.findall(r"__GATE_[A-Z0-9_]+__", page)) - set(GATE_TOKENS)
+    page = dashboard_page.render_page(BASE, js, GATE_TOKENS)
+    unknown = set(re.findall(r"__GATE_[A-Z0-9_]+__", page))
     if unknown:
         raise SystemExit(f"unknown gate token(s) in template: {sorted(unknown)}")
-    for token, value in GATE_TOKENS.items():
-        page = page.replace(token, value)
     (BASE / "stage-6-dashboard.html").write_text(page, encoding="utf-8")
 
     print(f"status={status} outcome={decision_outcome} rows={len(rows)} measured={len(measured)} virgin={v_n}w ({v_d}d)")
