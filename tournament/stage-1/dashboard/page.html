@@ -1,0 +1,214 @@
+<!--TITLE-->שלב 1 — טורניר הפרמטרים של Split A<!--/TITLE-->
+<!--EYEBROW-->טורניר · שלב 1<!--/EYEBROW-->
+<!--H1-->טורניר הפרמטרים של Split A<!--/H1-->
+<!--SUB--><bdi dir="ltr" id="metaSw">43</bdi> בלוקים, <bdi dir="ltr" id="metaCfg">425</bdi> שורות הגדרה, <bdi dir="ltr">285–300</bdi> חלונות בכל בלוק, זרע <bdi dir="ltr">42</bdi>. כל מספר בדף הזה מחושב מהלוג, למעט ערכי השלב שנרשמו ב־<code>build_data.py</code> ו־<bdi dir="ltr">377</bdi> הגדרות ייחודיות שנרשם בלדג'ר.<!--/SUB-->
+<!--HEADER_TAIL--></div>
+  <div class="metaline">
+    <span class="chip">חלונות <b><bdi dir="ltr">350</bdi></b></span>
+    <span class="chip">תאריכי UTC <b><bdi dir="ltr">5</bdi></b></span>
+    <span class="chip">בלוקים <b><bdi dir="ltr">43</bdi></b></span>
+
+
+    <span class="chip status-done">מצב <b>בוצע</b></span>
+  </div>
+</div></header>
+
+<div class="wrap" id="main">
+  <!--/HEADER_TAIL-->
+<!--BANNER--><div class="banner">
+    <div><b>אלה תוצאות סינון, לא מסקנה סופית.</b> אין אימות על מדגם נשמר, אין מודל עלויות מלא ואין בדיקה קדימה. רף המעבר הוא <bdi dir="ltr">Δ ≥ +$0.03/w</bdi> והזנב בתוך <bdi dir="ltr">5pp</bdi> מהבסיס. ירידה של <bdi dir="ltr">5pp</bdi> ומעלה ב־<bdi dir="ltr">Drag/Tail</bdi> בלי הפסד מעבר ל־<bdi dir="ltr">$0.001/w</bdi> מסומנת כבקרת סיכון ואינה מעבירה שורה. הדף מדרג שורות לפי שינוי הרווח הממוצע לחלון ואחוז הזנב מול בסיס הבלוק.</div>
+  </div><!--/BANNER-->
+<!--SEC01-->
+
+  <div class="kpis" id="kpis"></div>
+  <h2>מועמדים והגדרות שנבחנו <span class="tag">01</span></h2>
+  <div class="matrix-filters">
+    <input type="text" id="cmQ" placeholder="חיפוש: בלוק, הגדרה או פרמטר…">
+    <select id="cmBlock"></select>
+    <label><input type="checkbox" id="cmChanged"> הצג רק פרמטרים שהשתנו</label>
+    <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
+    <span class="small" id="cmCount"></span>
+  </div>
+  <div class="matrix-wrap">
+    <table id="candMatrix"><thead></thead><tbody></tbody></table>
+  </div>
+
+  <!--/SEC01-->
+<!--CRITERIA-->
+    <div class="crit-row"><span class="crit-var">DELTA_NET_0_USD_W</span><span class="crit-val">\(\text{Avg PnL/w}-\text{Base Avg PnL/w} \ge +\$0.03/\text{w}\)</span><span class="crit-note">הרווח הממוצע לחלון ב-<code>0%</code> החזר גבוה ב-<code>$0.03/w</code> לפחות מהרווח הממוצע של בסיס הבלוק.</span></div>
+    <div class="crit-row"><span class="crit-var">TAIL_DELTA_PP</span><span class="crit-val">\(\text{Tail\%}-\text{Base Tail\%} \le +5\text{pp}\)</span><span class="crit-note">אחוז הזנב של ההגדרה אינו גבוה ביותר מ-5 נקודות אחוז מאחוז הזנב של בסיס הבלוק.</span></div>
+  </div>
+
+<!--/CRITERIA-->
+<!--RESULTS--><h2>תוצאות <span class="tag">03</span></h2>
+  <div class="card" style="margin-top:14px">
+    <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount">80</bdi> מתוך <bdi dir="ltr" id="promTotal">425</bdi></h3>
+    <div class="result-controls">
+    <div class="filters" id="resFilters" role="group" aria-label="סינון לפי פסק דין"></div>
+    <div class="toolbar" role="group" aria-label="סינון לפי בלוק וחלונות">
+      <select id="fSweep"></select>
+      <select id="fWin"><option value="">כל החלונות</option><option value="300">300 חלונות</option><option value="295">295 חלונות</option><option value="285">285 חלונות</option></select>
+      <label class="small">זנב מקסימלי <input type="number" id="fTail" placeholder="—" style="width:80px;min-width:80px" min="0" max="200"></label>
+      <span class="small" id="rowcount"></span>
+      <span class="small" id="winHint"></span>
+    </div>
+    </div>
+    <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
+      <span class="muted">קבוצות עמודות:</span>
+      <span class="cg-pill cg-id">זהות ופרמטרים</span>
+      <span class="cg-pill cg-perf">ביצועים</span>
+      <span class="cg-pill cg-gate">מדידות מעבר</span>
+      <span class="cg-pill cg-verdict">פסק דין וזכאות</span>
+    </div>
+    <div class="res-wrap" style="margin-top:10px">
+      <table id="tbl">
+        <thead><tr>
+          <th class="cg-id" data-k="sweep"><button type="button" class="thbtn" data-k="sweep">בלוק</button></th>
+          <th class="cg-id" data-k="id"><button type="button" class="thbtn" data-k="id">הגדרה</button></th>
+          <th class="cg-id" data-k="params"><button type="button" class="thbtn" data-k="params">פרמטרים שהשתנו</button></th>
+          <th class="num cg-perf" data-k="net0"><button type="button" class="thbtn" data-k="net0">Net 0%</button></th>
+          <th class="num cg-perf" data-k="w"><button type="button" class="thbtn" data-k="w">Net לחלון</button></th>
+          <th class="num cg-perf" data-k="roi"><button type="button" class="thbtn" data-k="roi">ROI</button></th>
+          <th class="num cg-perf" data-k="dd"><button type="button" class="thbtn" data-k="dd">MaxDD</button></th>
+          <th class="num cg-perf" data-k="romad"><button type="button" class="thbtn" data-k="romad">ROMAD</button></th>
+          <th class="num cg-perf" data-k="drag"><button type="button" class="thbtn" data-k="drag">Drag / Tail</button></th>
+          <th class="num cg-perf" data-k="dep"><button type="button" class="thbtn" data-k="dep">Deployed</button></th>
+          <th class="num cg-perf" data-k="eq"><button type="button" class="thbtn" data-k="eq">Equity</button></th>
+          <th class="num cg-gate" data-k="d"><button type="button" class="thbtn" data-k="d">Δ לחלון מול הבסיס</button></th>
+          <th class="num cg-gate" data-k="droi"><button type="button" class="thbtn" data-k="droi">ROI מול הבסיס</button></th>
+          <th class="num cg-gate" data-k="tail"><button type="button" class="thbtn" data-k="tail">זנב מול הבסיס</button></th>
+          <th class="num cg-gate" data-k="nbr"><button type="button" class="thbtn" data-k="nbr">שכנים (Nbr)</button></th>
+          <th class="cg-verdict" data-k="b"><button type="button" class="thbtn" data-k="b">פסק דין</button></th>
+          <th class="why cg-verdict" data-k="reason"><button type="button" class="thbtn" data-k="reason">סיבת המעבר</button></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!--/RESULTS-->
+<!--VERDICT--><div class="verdict-strip" id="verdictStrip"></div>
+
+<!--/VERDICT-->
+<!--ANALYSIS--><h2>ניתוח השלב מכיוונים שונים <span class="tag">04</span></h2>
+  <p class="note">גרף ערך החשבון ראשון, אחריו ארבעה מבטים על אותן שורות, בשתי עמודות: כל בלוק, הפיזור בתוך בלוק, תשואה מול סיכון, ומפת חום. אחר כך סייר הצירים מציג את אותו ציר בכל הבלוקים.</p>
+
+  <div class="card" style="margin-top:14px">
+    <div class="gates-hdr"><h3>ערך החשבון לאורך החלונות</h3><span class="small" id="eqCount1"></span></div>
+    <p class="chart-cap">ציר X הוא מספר החלון: <bdi dir="ltr">0</bdi> = פתיחת חלון 1, ו־<bdi dir="ltr">n</bdi> = סגירת החלון האחרון של ההרצה. ציר Y הוא ערך החשבון בדולרים. הערך בפתיחת חלון הוא ערך הסגירה של החלון הקודם. פתיחה ראשונה היא bankroll של Kelly, ואפס בהגדרות גודל קבוע. ריחוף מעל הגרף מציג, לכל קו סמוך, ערך פתיחה, ערך סגירה ו־Net של החלון. לחיצה על תג באגדה מסתירה קו ומציגה אותו בחזרה. כל בלוק נמדד על מספר חלונות משלו (<bdi dir="ltr">285 / 295 / 300</bdi>) וקווים מסתיימים בסוף הרצת הבלוק שלהם.</p>
+    <div class="toolbar" style="margin-top:8px">
+      <select id="eqVerdict1" aria-label="סינון לפי תוצאה"></select>
+      <select id="eqGroup1" aria-label="קיבוץ צבעים">
+        <option value="config">צבע לפי הגדרה</option>
+        <option value="verdict">צבע לפי תוצאה</option>
+        <option value="block">צבע לפי בלוק</option>
+      </select>
+      <span class="muted" id="eqShown1"></span>
+    </div>
+    <div class="chartbox" id="eqChart1"></div>
+    <div class="legend-row" id="eqLegend1" style="margin-top:8px;max-height:130px;overflow:auto"></div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3>כל בלוק במבט אחד</h3>
+      <p class="note" id="s2lead" style="margin:0"></p>
+      <div class="controls" style="margin:2px 0 0">
+        <div class="seg" id="segB"><button data-b="d" class="on">Δ/w הטוב</button><button data-b="romad" id="segRomad">ROMAD</button></div>
+        <div class="seg" id="segW" style="display:none"></div>
+      </div>
+      <div class="chartbox" id="bars"></div>
+      <p class="cap" id="barcap"></p>
+    </div>
+
+    <div class="chart-card">
+      <h3>פיזור Net0 לחלון בתוך כל בלוק</h3>
+      <div class="controls" style="margin:0">
+        <div class="seg" id="segD"><button data-d="w" class="on">Net0 לחלון</button><button data-d="d">Δ לחלון</button></div>
+        <span class="small" id="distHint"></span>
+      </div>
+      <div class="chartbox" id="dist"></div>
+      <div class="legend" id="distlegend"></div>
+      <p class="cap" id="distcap"></p>
+    </div>
+
+    <div class="chart-card">
+      <h3>תשואה מול סיכון</h3>
+      <div class="controls" style="margin:0">
+        <div class="seg" id="segX"><button data-x="drag" class="on">X: Drag</button><button data-x="tail">X: Tail</button></div>
+        <div class="seg" id="segY"><button data-y="w" class="on">Y: Net0 לחלון</button><button data-y="d">Y: Δ לחלון</button></div>
+        <label class="small"><input type="checkbox" id="onlyMat"> רק מעל הרף</label>
+      </div>
+      <div class="chartbox" id="scatter"></div>
+      <div class="legend" id="sclegend"></div>
+      <p class="cap" id="sccap"></p>
+      <p class="note" id="s3lead" style="margin:0"></p>
+    </div>
+
+    <div class="chart-card">
+      <h3>מפת חום: פרמטר מול פרמטר</h3>
+      <div class="controls" style="margin:0"><select id="heatSel"></select><span class="small" id="heatHint"></span></div>
+      <div id="heat"></div>
+      <p class="cap" id="heatcap"></p>
+    </div>
+  </div>
+
+  <p class="note" id="romadNote"><b>ROMAD = תשואה חלקי הירידה המקסימלית</b> על N חלונות, בלי שנתון. בצורת יחידות <bdi dir="ltr">Net0 ÷ MaxDD($)</bdi> מתאים לגודל קבוע. בצורת אחוז: <bdi dir="ltr">(Net0 ÷ הון) ÷ MaxDD%</bdi> מול שיא ההון מתאים לצמיחת הון. <bdi dir="ltr">MaxDD%</bdi> נמדד מול שיא ההון, לא מול Deployed. השוואה תקפה רק לאותו מספר חלונות (<bdi dir="ltr">285 / 295 / 300</bdi> כאן). Calmar היה מכפיל תשואה יומית בכ־<bdi dir="ltr">365</bdi> ולא מוסיף מידע.</p>
+
+  <h3 style="font-size:15px;margin:26px 0 6px">סייר הצירים</h3>
+  <p class="note">לכל פרמטר: ממוצע <bdi dir="ltr">Δ/w</bdi> לכל ערך מול הבסיס של הבלוק. הכרטיס העליון מציג את כל הערכים של הציר יחד, והרשת מתחתיו מציגה בלוק אחד בכל משבצת. הרצועה הדקה היא הטווח בין הבלוקים, לא רווח סמך.</p>
+  <div class="controls">
+    <select id="axisSel"></select>
+    <span class="small" id="axisHint"></span>
+  </div>
+  <div class="card" id="axisSum"></div>
+  <div class="card" id="axisCharts"></div>
+
+  <hr class="sectionsep">
+
+  <!--/ANALYSIS-->
+<!--INPUTS--><h2>קלטים ויומן ריצה <span class="tag">05</span></h2>
+  <p class="note">המספרים של שלב <bdi dir="ltr">1</bdi> נקראים מהלוג ומבניית הדשבורד. מספרי השלבים המאוחרים ברשימת המסלול הוקלדו ביד.</p>
+  <p class="note">שלב 1 מריץ ציר אחד בכל פעם מול בסיס ברירת מחדל, ואז שומר את השורות שעוברות את המסננת.</p>
+  <div class="card" style="margin-top:10px">
+    <ol class="steps">
+      <li>להריץ <bdi dir="ltr">43</bdi> בלוקים על מאגר Split A: <bdi dir="ltr">350</bdi> חלונות נקיים על <bdi dir="ltr">5</bdi> תאריכי UTC, <bdi dir="ltr">285–300</bdi> חלונות בכל בלוק, זרע <bdi dir="ltr">42</bdi>.</li>
+      <li>כל בלוק משווה את השורות שלו עם הבסיס של אותו בלוק. הדלתא היא השינוי ברווח לחלון מול הבסיס הזה.</li>
+      <li>מסננת <b>משמעותיות</b>: <bdi dir="ltr">Δ/w ≥ +$0.03</bdi>, בלי הגדלת זנב מעל <bdi dir="ltr">5pp</bdi>.</li>
+      <li>מסננת נוספת לבחינת <b>בקרת סיכון</b>: ירידה של <bdi dir="ltr">5pp</bdi> לפחות ב־Drag/Tail, בלי הפסד ב־Net0.</li>
+      <li>לפסול בלוק כשאין בו שורה שעוברת את המסננת. לקדם את השורדים לשלב 2: <bdi dir="ltr">21</bdi> ריצות Tier A ו־<bdi dir="ltr">28</bdi> ריצות Tier B.</li>
+      <li>לא לקרוא מעבר כאן כאישור. השערים רצים בשלב 2.</li>
+    </ol>
+  </div>
+  <div class="tblwrap" style="max-height:none">
+    <table id="recTbl">
+      <thead><tr><th>פריט</th><th>ערך</th></tr></thead>
+      <tbody>
+        <tr><td>מקור</td><td class="src">logs/sweeps/stage1/stage1-directional-ledger.jsonl</td></tr>
+        <tr><td>נקרא גם</td><td class="src">stage1-directional-ledger.md · drawdown.json</td></tr>
+        <tr><td>בלוקים</td><td><bdi dir="ltr">43</bdi></td></tr>
+        <tr><td>שורות הגדרה</td><td><bdi dir="ltr">425</bdi> (<bdi dir="ltr">377</bdi> ייחודיות)</td></tr>
+        <tr><td>מאגר הנתונים</td><td><bdi dir="ltr">350</bdi> חלונות ייחודיים, <bdi dir="ltr">5</bdi> תאריכי UTC, <bdi dir="ltr">2026-12-03</bdi> עד <bdi dir="ltr">2026-12-07</bdi></td></tr>
+        <tr><td>חלונות בכל בלוק</td><td><bdi dir="ltr">285 / 295 / 300</bdi></td></tr>
+        <tr><td>זרע</td><td><bdi dir="ltr">42</bdi></td></tr>
+        <tr><td>מצב תור</td><td>שמרן</td></tr>
+        <tr><td>תנאי המעבר בשלב 2</td><td><bdi dir="ltr">MIN_SAMPLE_N</bdi>, <bdi dir="ltr">IS_NET_0_USD</bdi>, <bdi dir="ltr">OOS_NET_0_USD</bdi>, <bdi dir="ltr">CHRON_RET_PCT</bdi>, <bdi dir="ltr">MAX_DD_PCT</bdi>, <bdi dir="ltr">NBR_PCT</bdi></td></tr>
+        <tr><td>בסיס DEFAULTS</td><td><bdi dir="ltr">+$62.21</bdi> · <bdi dir="ltr">+$0.2074</bdi> לחלון · ROI <bdi dir="ltr">+5.77%</bdi> · Drag/Tail <bdi dir="ltr">21% / 33%</bdi> על סט 7 של <bdi dir="ltr">300</bdi> חלונות</td></tr>
+        <tr><td>קודמו</td><td><bdi dir="ltr">49</bdi> ריצות לשלב 2 (<bdi dir="ltr">21</bdi> Tier A, <bdi dir="ltr">28</bdi> Tier B)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!--/INPUTS-->
+<!--NOTES--><h2>מה כדאי לדעת <span class="tag">06</span></h2>
+  <p class="note">תוצאות שצריכות בדיקה נוספת לפני שמישהו סומך עליהן.</p>
+  <p class="note">עמודת <bdi dir="ltr">Win</bdi> לא מוצגת: שיעור הניצחון של שלב 1 חושב בשתי שיטות שונות לפני תיקון השיטה. עמודת <bdi dir="ltr">MaxDD</bdi> היא בדולרים, לא באחוזים.</p>
+  <p class="note">ה־<bdi dir="ltr">pp</bdi> בעמודת הזנב הוא השינוי מול הבסיס של הבלוק, וירוק פירושו זנב קטן יותר. מיון לפי <bdi dir="ltr">Net 0%</bdi> לבדו מטעה: כדאי לקרוא גם <bdi dir="ltr">Deployed</bdi> ו־<bdi dir="ltr">ROI מול הבסיס</bdi>.</p>
+  <p class="note">מדד השכנים והסיכון ב־<bdi dir="ltr">Drag/Tail</bdi> הם דיווח בלבד בשלב 1 ואינם מעבירים שורה. תנאי המדגם, הרווח במדגם ובמחוץ למדגם, השימור הכרונולוגי, הירידה המקסימלית והשכנים נבדקים בשלב 2.</p>
+  <div id="suspects"></div>
+
+  <!--/NOTES-->
+<!--FOOTER--><footer>מקור: <span class="mono">stage1-directional-ledger.jsonl</span> + <span class="mono">stage1-directional-ledger.md</span> + <span class="mono">drawdown.json</span>. רוב המספרים מחושבים מהלוג. ערכי השלב (<bdi dir="ltr">350</bdi> חלונות, <bdi dir="ltr">49</bdi> שורות, <bdi dir="ltr">21</bdi>/<bdi dir="ltr">28</bdi> Tier) נרשמו ב־<code>build_data.py</code>, ו־<bdi dir="ltr">377</bdi> הגדרות ייחודיות נרשם בלדג'ר. לבנות מחדש עם <code>py -3 tournament/stage-1/dashboard/build_data.py</code>.</footer><!--/FOOTER-->
+<!--SCRIPT_OPEN-->
+
+<script><!--/SCRIPT_OPEN-->

@@ -1,0 +1,183 @@
+<!--TITLE-->שלב 3 — אישור לאורך כל הציר הזמני<!--/TITLE-->
+<!--EYEBROW-->טורניר · שלב 3<!--/EYEBROW-->
+<!--H1-->אישור לאורך כל הציר הזמני<!--/H1-->
+<!--SUB-->עשר הגדרות בשם מפורש (חמש שעברו את השערים וחמש שנבחרו בידי הבעלים לפי מדד) משוחזרות על כל <bdi dir="ltr">903</bdi> החלונות הנקיים, במסלול אחד רצוף על פני <bdi dir="ltr">11</bdi> תאריכי UTC. השלב הזה לא מוסיף נתונים חדשים מחוץ למדגם. הוא מודד את צורת המסלול. כל שורה שאושרה מתקדמת לשלב 4. אין בחירת פיינליסט ואין תקרת מספר בשלב הזה.<!--/SUB-->
+<!--HEADER_TAIL--></div>
+  <div class="metaline" id="metaline"></div>
+</div></header>
+
+<div class="wrap" id="main">
+  <!--/HEADER_TAIL-->
+<!--BANNER--><div class="banner" id="statusBanner"></div><!--/BANNER-->
+<!--SEC01-->
+
+  <div class="kpis" id="kpis"></div>
+
+  <h2>מועמדים והגדרות שנבחנו <span class="tag">01</span></h2>
+  <div class="matrix-filters">
+    <input type="text" id="cmQ" placeholder="חיפוש: בלוק, שורה או פרמטר…">
+    <select id="cmBlock"></select>
+    <label><input type="checkbox" id="cmChanged"> הצג רק פרמטרים שהשתנו</label>
+    <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
+    <span class="small" id="cmCount"></span>
+  </div>
+  <div class="matrix-wrap">
+    <table id="candMatrix"><thead></thead><tbody></tbody></table>
+  </div>
+
+  <!--/SEC01-->
+<!--CRITERIA-->
+    <div class="crit-row"><span class="crit-var">MIN_SAMPLE_N</span><span class="crit-val">\(\text{Sample Size} \ge 400\)</span><span class="crit-note">מספר החלונות השלמים במדגם (300 שניות כל אחד) הוא 400 לפחות.</span></div>
+    <div class="crit-row"><span class="crit-var">LOG_SYNC_N</span><span class="crit-val">\(\text{Sample Size} = 903\ \text{AND}\ \left|\text{Sum of window logs}-\text{NET\_0\_USD}\right| \le \$0.005\ \text{@ 40ms, 100ms}\)</span><span class="crit-note">כל 903 החלונות הושלמו בכל דיליי בנפרד (<code>40ms</code> ו-<code>100ms</code>), וסכום רווחי החלונות בלוגים תואם ל-<code>NET_0_USD</code> בסיכום עד <code>$0.005</code>.</span></div>
+    <div class="crit-row"><span class="crit-var">IS_NET_0_USD</span><span class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in }70\%\text{ of windows}\right] > \$0\)</span><span class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק הפנימי (70% מהחלונות), על פני 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</span></div>
+    <div class="crit-row"><span class="crit-var">OOS_NET_0_USD</span><span class="crit-val">\(\text{median}_{200\ \text{splits}}\left[\text{Sum of PnL in remaining }30\%\right] > \$0\)</span><span class="crit-note">החציון של סך הרווח ב-<code>0%</code> החזר בחלק החיצוני (30% הנותרים), על פני אותם 200 פיצולים אקראיים, גדול מ-<code>$0</code>.</span></div>
+    <div class="crit-row"><span class="crit-var">CHRON_RET_PCT</span><span class="crit-val">\(\frac{\text{Avg PnL/w (last 30\%)}}{\text{Avg PnL/w (first 70\%)}}\times100\% \ge 50\% \mid \text{Avg PnL/w (first 70\%)} > \$0\)</span><span class="crit-note">בסידור כרונולוגי של המדגם, הרווח הממוצע לחלון ב-30% החלונות האחרונים הוא 50% לפחות מהרווח הממוצע לחלון ב-70% החלונות הראשונים (בהינתן ממוצע חיובי ב-70% הראשונים).</span></div>
+    <div class="crit-row"><span class="crit-var">MAX_DD_PCT</span><span class="crit-val">\(\max_{\text{time}}\frac{\text{Peak Equity}-\text{Current Equity}}{\text{Peak Equity}}\times100\% \le 25\% \mid \text{IS\_NET\_0\_USD} > \$0\)</span><span class="crit-note">הירידה המקסימלית בעקומת ההון מהשיא המצטבר (מהון פתיחה של בנקרול או <code>$250</code>) היא 25% לכל היותר (בהינתן מעבר <code>IS_NET_0_USD</code>).</span></div>
+    <div class="crit-row"><span class="crit-var">NBR_PCT</span><span class="crit-val">\(\frac{\text{Passing adjacent configs (1 step, 1 param)}}{\text{Total adjacent configs in block}}\times100\% \ge 60\% \mid \text{Adjacent configs} \ge 1\)</span><span class="crit-note">לפחות 60% מהשכנים הצמודים באותו בלוק (צעד אחד בפרמטר אחד) עוברים <code>IS_NET_0_USD &gt; $0</code> וגם <code>OOS_NET_0_USD &gt; $0</code> (בהינתן שכן אחד לפחות בבלוק).</span></div>
+  </div>
+
+<!--/CRITERIA-->
+<!--RESULTS--><h2>תוצאות <span class="tag">03</span></h2>
+
+  <div class="card" style="margin-top:14px">
+    <h3 id="resCountTitle">הגדרות שעברו את השלב — <bdi dir="ltr" id="promCount3">15</bdi> מתוך <bdi dir="ltr" id="promTotal3">26</bdi></h3>
+    <div class="result-controls">
+    <div class="filters" id="resFilters3" role="group" aria-label="סינון לפי מצב המדידה"></div>
+    <div class="toolbar" role="group" aria-label="סינון לפי בלוק, מסלול וקבוצה">
+      <select id="fBlock"><option value="">כל הבלוקים</option></select>
+      <select id="fTrack"><option value="">כל המסלולים</option><option value="A">מסלול A</option><option value="B">מסלול B</option><option value="reserve">עתודה</option><option value="diag">אבחון</option></select>
+      <select id="fGroup"><option value="">כל השורות</option><option value="roster">הרשימה בשם (10)</option><option value="G1">קבוצה 1</option><option value="G2">קבוצה 2</option><option value="ctx">שורות הקשר</option></select>
+      <span class="muted" id="count"></span>
+    </div>
+    </div>
+    <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
+      <span class="muted">קבוצות עמודות:</span>
+      <span class="cg-pill cg-id">זהות ופרמטרים</span>
+      <span class="cg-pill cg-perf">ביצועים</span>
+      <span class="cg-pill cg-gate">מדידות מעבר</span>
+      <span class="cg-pill cg-verdict">פסק דין</span>
+    </div>
+    <div class="res-wrap" style="margin-top:6px">
+      <table id="tbl">
+        <thead><tr>
+          <th class="cg-id">בלוק</th>
+          <th class="cg-id">הגדרה</th>
+          <th class="cg-id">פרמטרים שהשתנו</th>
+          <th class="num cg-perf">Net 0%</th>
+          <th class="num cg-perf">Net 3%</th>
+          <th class="num cg-perf">ROI</th>
+          <th class="num cg-perf">Win</th>
+          <th class="num cg-perf">MaxDD</th>
+          <th class="num cg-gate">שימור כרונולוגי</th>
+          <th class="num cg-gate">שימור R</th>
+          <th class="num cg-gate">Nbr</th>
+          <th class="num cg-gate">Drag / Tail</th>
+          <th class="num cg-perf">חלון גרוע</th>
+          <th class="cg-verdict">TAIL-REVIEW</th>
+          <th class="cg-verdict">פסק דין</th>
+          <th class="why cg-verdict">סיבת הקידום</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!--/RESULTS-->
+<!--VERDICT--><div class="verdict-strip" id="verdictStrip" style="margin-top:14px"></div>
+
+<!--/VERDICT-->
+<!--ANALYSIS--><h2>ניתוח השלב מכיוונים שונים <span class="tag">04</span></h2>
+  <p class="note">כל שורה שאושרה מתקדמת לשלב 4. המסלול קובע את גבול הדיווח של הזנב ואת התאמת הקנרית. אין תחרות ואין בחירת מנצח בשלב הזה. מסלול A הוא מסלול הקנרית הקטן, עד <bdi dir="ltr">$25</bdi>. מסלול B הוא מסלול Kelly מוגדל. שורות הגודל הקבוע של <bdi dir="ltr">$50</bdi> הן עתודה, ובלוק הגודל הקבוע של <bdi dir="ltr">$100</bdi> הוא אבחון בלבד.</p>
+  <div class="grid3" id="trackCards"></div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="gates-hdr"><h3>ערך החשבון לאורך החלונות</h3><span class="small" id="eqCount3"></span></div>
+    <div class="toolbar" style="margin-top:8px">
+      <select id="eqVerdict3" aria-label="סינון לפי פסק דין"></select>
+      <select id="eqGroup3" aria-label="קיבוץ צבעים">
+        <option value="config">צבע לפי הגדרה</option>
+        <option value="verdict">צבע לפי פסק דין</option>
+        <option value="grp">צבע לפי מסלול</option>
+        <option value="block">צבע לפי בלוק</option>
+      </select>
+      <span class="muted" id="eqShown3"></span>
+    </div>
+    <div class="chartbox" id="eqChart3"></div>
+    <div class="legend-row" id="eqLegend3" style="margin-top:8px;max-height:130px;overflow:auto"></div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3><span>1. משפך הסינון לשלב 4</span><span class="pill n" id="funnelTag3"></span></h3>
+      <p class="chart-cap">כמה שורות שרדו בכל תנאי. רוב השדה נופל בתנאי הירידה המקסימלית <code>MAX_DD_PCT</code>.</p>
+      <div class="chartbox" id="chartFunnel3"></div>
+    </div>
+    <div class="chart-card">
+      <h3><span>2. רווח נקי: 0% מול 3% החזר</span><span class="pill pass">כל השורות</span></h3>
+      <p class="chart-cap">העמודה הצבעונית היא <bdi dir="ltr">Net 0%</bdi> לפי פסק דין; הרקע הכחול הוא התוספת ב־<bdi dir="ltr">3%</bdi> החזר.</p>
+      <div class="chartbox" id="chartBars3"></div>
+      <div class="legend-row">
+        <span><i class="dot g-mark"></i>אושרה</span>
+        <span><i class="dot r-mark"></i>נפסלה בשער</span>
+        <span><i class="dot b-mark"></i>תוספת 3% החזר</span>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3><span>3. תשואה מול ירידה מקסימלית</span><span class="pill warn">סף 25%</span></h3>
+      <p class="chart-cap">ציר X הוא <bdi dir="ltr">MaxDD%</bdi>. הקו המקווקו הוא תקרת התנאי <bdi dir="ltr">25%</bdi>. כל נקודה מעל הקו נפסלה ב־<code>MAX_DD_PCT</code>.</p>
+      <div class="chartbox" id="chartScatter3"></div>
+      <div class="legend-row" id="legendScatter3"></div>
+    </div>
+    <div class="chart-card">
+      <h3><span>4. יציבות: במדגם מול מחוץ למדגם</span><span class="pill n"><code>IS_NET_0_USD</code> + <code>OOS_NET_0_USD</code></span></h3>
+      <p class="chart-cap">הקו המקווקו הוא יחס <bdi dir="ltr">30/70</bdi> מדויק. נקודה מעליו שומרת קצב מחוץ למדגם גבוה מהחלק שלו בחלונות.</p>
+      <div class="chartbox" id="chartStability3"></div>
+      <div class="legend-row" id="legendStability3"></div>
+    </div>
+  </div>
+
+  <hr class="sectionsep">
+
+  <!--/ANALYSIS-->
+<!--INPUTS--><h2>קלטים ויומן ריצה <span class="tag">05</span></h2>
+  <p class="note">הקלטים המדויקים של השלב. חתימת SHA-256 שונה היא רישום מוקדם חדש, לא הרצה חוזרת. תשובה שלילית פירושה עצור. פריט <bdi dir="ltr">3</bdi> משווה את זמן הקובץ הבינארי עם שינוי ה־Rust האחרון.</p>
+  <p class="note" id="srcNote"></p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="recTbl">
+      <thead><tr><th>פריט</th><th>ערך</th><th>מקור</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:22px"><bdi dir="ltr">903</bdi> חלונות, אחד לשורה, הועברו עם <code>-InputList</code>. <bdi dir="ltr">75</bdi> החלונות של <bdi dir="ltr">9–10</bdi> בדצמבר נשארים בחוץ ולא נוגעים בהם עד שלב <bdi dir="ltr">6</bdi>. הבר מימין לכל תאריך מראה את משקלו במאגר. <span id="poolSrc"></span></p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="poolTbl">
+      <thead><tr><th>תאריך UTC</th><th class="num">חלונות</th><th class="num">משקל</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:22px">רשימת הבדיקה שלפני הריצה:</p>
+  <div class="tblwrap" style="max-height:none">
+    <table class="chk" id="chkTbl">
+      <thead><tr><th>#</th><th>פריט</th><th>תוצאה</th><th>פירוט</th><th>מקור</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!--/INPUTS-->
+<!--NOTES--><h2>מה כדאי לדעת <span class="tag">06</span></h2>
+  <div class="card" style="margin-top:10px">
+    <ul style="margin:0;padding-inline-start:20px;color:#c3cfdf">
+      <li><span class="pill fail">מגבלה</span> <b>אפס חלונות חדשים מחוץ למדגם.</b> שלב <bdi dir="ltr">1</bdi> השתמש ב־<bdi dir="ltr">350</bdi>, שלב <bdi dir="ltr">2</bdi> ביתר <bdi dir="ltr">553</bdi>. כל חלון כאן כבר נראה קודם. רק שלב <bdi dir="ltr">6</bdi> נותן ראיות חדשות.</li>
+      <li><span class="pill warn">פירוש</span> <b>מעבר הוא לא הבטחת רווח.</b> הוא אומר שהשורה שמרה על ההתנהגות שנמדדה במסלול אחד רצוף של <bdi dir="ltr">11</bdi> ימים. הוא לא אומר דבר על השהיה או על משטר שוק אחר.</li>
+      <li><span class="pill n">החזר</span> <b>עמודת ההחזר של <bdi dir="ltr">3%</bdi> היא תזכורת.</b> היא לא הופכת כישלון להצלחה. עמודת <bdi dir="ltr">0%</bdi> היא הקובעת.</li>
+      <li><span class="pill pass">בדיקה</span> <b>החלון הגרוע מחושב, לא נקרא.</b> אם סכום ה־Net של סוף החלונות לא שווה ל־Net של השורה, הלוג פגום והשורה בטלה.</li>
+      <li><span class="pill n">סיכון</span> <b>מסלול אחד הוא דגימה אחת של סדר משטרים.</b> המילוי מדומה. סיכון ההחלקה על מחיר אפס נשאר פתוח עד שלב <bdi dir="ltr">7</bdi>.</li>
+      <li><span class="pill n">בנייה</span> לבנות מחדש עם <code>py -3 tournament/stage-3/dashboard/build_dashboard.py</code>. ה־<code>stage-3-dashboard.html</code> שנשמר במאגר הוא התיעוד, כי הלוגים לא נשמרים ב־git.</li>
+    </ul>
+  </div>
+<!--/NOTES-->
+<!--FOOTER--><footer>נבנה ב־<span id="built"></span>. הסכומים בדולרים. Net לא כולל החזר, אלא אם קוראים את עמודת <bdi dir="ltr">3%</bdi>. <span id="srcFooter"></span> חתימת המקור <span class="src" id="sha"></span>.</footer><!--/FOOTER-->
+<!--SCRIPT_OPEN-->
+
+
+<script><!--/SCRIPT_OPEN-->
