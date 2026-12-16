@@ -7,7 +7,7 @@ Reads each block from the newest run that has it, in this order:
 3. logs/sweeps/stage2-kellyfix/ - the five Kelly blocks after PR #212.
 4. logs/sweeps/stage2/         - first run, kept as history.
 """
-import argparse, importlib.util, json, pathlib, re, hashlib, datetime
+import argparse, json, pathlib, re, hashlib, datetime, sys
 
 _ap = argparse.ArgumentParser()
 _ap.add_argument("--logs-dir", default=None,
@@ -15,6 +15,10 @@ _ap.add_argument("--logs-dir", default=None,
 A = _ap.parse_args()
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tournament"))
+import sweep_row
+from sweep_row import parse_summary
+
 BASE = pathlib.Path(__file__).resolve().parent
 LOGS = pathlib.Path(A.logs_dir) if A.logs_dir else ROOT / "logs/sweeps"
 SRC = {
@@ -114,26 +118,6 @@ def cand_params(block, label):
     return p
 
 
-def cells(line):
-    return [c.strip() for c in line.strip().strip("|").split("|")]
-
-
-def money(s):
-    if not s:
-        return None
-    m = re.search(r"[-+]?\$[\d,]+\.?\d*", s.strip())
-    return float(m.group().replace("$", "").replace(",", "")) if m else None
-
-
-def nums(s):
-    return [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", s or "")]
-
-
-def pct(s):
-    v = nums(s)
-    return v[0] if v else None
-
-
 def chron_inputs(net, retention_pct, n_early, n_late):
     """Derive early/late totals from Net and chronological retention.
 
@@ -165,79 +149,20 @@ def chron_inputs(net, retention_pct, n_early, n_late):
             "chron_source": "derived"}
 
 
-def _load_eq_module():
-    script = ROOT / "scripts/equity_series.py"
-    if not script.exists():
-        return None
-    spec = importlib.util.spec_from_file_location("equity_series", script)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+EQS_MOD = sweep_row.load_module(ROOT, "equity_series", "scripts/equity_series.py")
 
 
-EQS_MOD = _load_eq_module()
-
-
-def parse(path):
-    params, board, gates, header, diag = {}, {}, [], [], {}
-    mode = None
-    for ln in path.read_text(errors="replace").splitlines():
-        s = ln.strip()
-        if s.startswith("CONFIG PARAMETERS"):
-            mode = "p"; continue
-        if s.startswith("CONFIG LEADERBOARD"):
-            mode = "b"; continue
-        if s.startswith("STRATEGY VERIFICATION"):
-            mode = "g"; continue
-        if s.startswith("SPLIT DIAGNOSTICS"):
-            mode = "d"; continue
-        if mode == "d":
-            fs = [x for x in re.split(r"\s{2,}", s) if x]
-            if len(fs) >= 8 and fs[0].isdigit() and fs[1] in ("0%", "3%"):
-                diag[(int(fs[0]), fs[1])] = {
-                    "is_windows": pct(fs[2]), "oos_windows": pct(fs[3]),
-                    "chron_early": money(fs[6]), "chron_late": money(fs[5])}
-            continue
-        if mode == "g":
-            fs = [x for x in re.split(r"\s{2,}", s) if x]
-            if len(fs) == 9 and fs[0].isdigit() and fs[1] in ("0%", "3%"):
-                # Under the amended gates fs[4] is G3 C/R: chronological
-                # tail retention per window (G3) / random-split median retention.
-                retain = nums(fs[4])
-                gates.append({
-                    "rank": int(fs[0]), "tier": fs[1], "is": money(fs[2]), "oos": money(fs[3]),
-                    "retention": retain[0] if retain else None,
-                    "retentionR": retain[1] if len(retain) > 1 else None,
-                    "maxdd": pct(fs[5]), "drag_tail": fs[6],
-                    "neighbors": fs[7], "verdict": fs[8]})
-            continue
-        if "|" not in ln:
-            continue
-        c = cells(ln)
-        if len(c) < 3 or set(c[0]) <= set("-+"):
-            continue
-        if mode == "p" and c[0] == "Rank":
-            header = c[2:]; continue
-        if mode == "p":
-            rid = re.search(r"#(\d+)/(\d+)", c[1])
-            if rid:
-                params[rid.group(1)] = dict(zip(header, c[2:]))
-        elif mode == "b" and len(c) >= 11:
-            rid = re.search(r"#(\d+)/(\d+)", c[1])
-            if rid:
-                roi = nums(c[6])
-                board[rid.group(1)] = {
-                    "deployed": money(c[2]), "pairs": money(c[3]), "returned": money(c[4]),
-                    "win": pct(c[5]), "roi": roi[1] if len(roi) > 1 else None,
-                    "net0": money(c[8]), "net3": money(c[10]),
-                    "equity": money(c[11]) if len(c) > 11 else None}
+def build_rows(path):
+    parsed = parse_summary(path)
+    params, board, gates = parsed["params"], parsed["board"], parsed["gates"]
     # Merge SPLIT DIAGNOSTICS rows (present only in runs after PR #220) into the
     # gate rows. Window counts come from there when present; the builder
     # supplies 387/166 for the 553-window gatefix run otherwise.
     for g in gates:
-        d = diag.get((g["rank"], g["tier"]))
-        if d:
-            g.update(d)
+        sp = parsed["splits"].get((g["rank"], g["tier"]))
+        if sp:
+            g.update({"is_windows": sp["is_windows"], "oos_windows": sp["oos_windows"],
+                      "chron_early": sp["chron_is"], "chron_late": sp["chron_oos"]})
     # CONFIG PARAMETERS and the gate rows are both ranked by Net at 0% rebate.
     # params keeps that file order, so position + 1 is the gate rank for a config id.
     ranks = {cid: i + 1 for i, cid in enumerate(params)}
@@ -298,7 +223,7 @@ for bid, name, _src in BLOCKS:
         raise SystemExit(f"missing summary.txt for {bid} in {list(SRC)}")
     src = next(s for s in ORDER if SRC[s] / bid / "summary.txt" == p)
     used[src] = used.get(src, 0) + 1
-    rows = parse(p)
+    rows = build_rows(p)
     srcs[str(p)] = hashlib.sha256(p.read_bytes()).hexdigest()
     for r in rows:
         r["block"] = bid

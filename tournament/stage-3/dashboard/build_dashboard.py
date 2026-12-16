@@ -12,7 +12,7 @@ Sources, in order of preference:
 
 The committed stage-3-dashboard.html is the durable record. Logs are git-ignored.
 """
-import argparse, importlib.util, json, pathlib, re, hashlib, datetime, subprocess
+import argparse, json, pathlib, re, hashlib, datetime, subprocess, sys
 
 _ap = argparse.ArgumentParser()
 _ap.add_argument("--logs-dir", default=None,
@@ -23,6 +23,12 @@ _ap.add_argument("--bin", default=None, help="poly-as.exe path (default: <root>/
 A = _ap.parse_args()
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tournament"))
+import sweep_row
+from functools import partial
+from sweep_row import nums, parse_summary, sha256_of
+
+git = partial(sweep_row.git, ROOT)
 BASE = pathlib.Path(__file__).resolve().parent
 LOGS = pathlib.Path(A.logs_dir) if A.logs_dir else ROOT / "logs/sweeps"
 DATA_DIR = pathlib.Path(A.data_dir) if A.data_dir else ROOT / "data"
@@ -106,83 +112,6 @@ def cand_params(block, label):
     return p
 
 
-def cells(line):
-    return [c.strip() for c in line.strip().strip("|").split("|")]
-
-
-def money(s):
-    if not s:
-        return None
-    m = re.search(r"[-+]?\$[\d,]+\.?\d*", str(s).strip())
-    return float(m.group().replace("$", "").replace(",", "")) if m else None
-
-
-def nums(s):
-    return [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", s or "")]
-
-
-def pct(s):
-    v = nums(s)
-    return v[0] if v else None
-
-
-def parse(path):
-    """Parse one summary.txt into params, board, gates and the block header."""
-    params, board, gates, header, head = {}, {}, [], [], {}
-    mode = None
-    for ln in path.read_text(errors="replace").splitlines():
-        s = ln.strip()
-        if s.startswith("Captures:") and "V_max=" in s and not head.get("vmax"):
-            m = re.search(r"V_max=\$?([\d,]+).*?Base=([\d,]+)", s)
-            if m:
-                head["vmax"] = float(m.group(1).replace(",", ""))
-                head["base"] = float(m.group(2).replace(",", ""))
-            m = re.search(r"Captures:\s*(\d+)\s*\((\d+)w total\)", s)
-            if m:
-                head["captures"] = int(m.group(1))
-                head["windows"] = int(m.group(2))
-        if s.startswith("CONFIG PARAMETERS"):
-            mode = "p"; continue
-        if s.startswith("CONFIG LEADERBOARD"):
-            mode = "b"; continue
-        if s.startswith("STRATEGY VERIFICATION"):
-            mode = "g"; continue
-        if s.startswith("SPLIT DIAGNOSTICS"):
-            mode = "d"; continue
-        if mode == "g":
-            fs = [x for x in re.split(r"\s{2,}", s) if x]
-            if len(fs) >= 9 and fs[0].isdigit() and fs[1] in ("0%", "3%"):
-                retain = nums(fs[4])
-                gates.append({
-                    "rank": int(fs[0]), "tier": fs[1],
-                    "is": money(fs[2]), "oos": money(fs[3]),
-                    "retention": retain[0] if retain else None,
-                    "retentionR": retain[1] if len(retain) > 1 else None,
-                    "maxdd": pct(fs[5]), "drag_tail": fs[6],
-                    "neighbors": fs[7], "verdict": fs[8]})
-            continue
-        if "|" not in ln:
-            continue
-        c = cells(ln)
-        if len(c) < 3 or set(c[0]) <= set("-+"):
-            continue
-        if mode == "p" and c[0] == "Rank":
-            header = c[2:]; continue
-        if mode == "p":
-            rid = re.search(r"#(\d+)/(\d+)", c[1])
-            if rid:
-                params[rid.group(1)] = dict(zip(header, c[2:]))
-        elif mode == "b" and len(c) >= 11:
-            rid = re.search(r"#(\d+)/(\d+)", c[1])
-            if rid:
-                roi = nums(c[6])
-                board[rid.group(1)] = {
-                    "deployed": money(c[2]), "pairs": money(c[3]), "returned": money(c[4]),
-                    "win": pct(c[5]), "roi": roi[1] if len(roi) > 1 else None,
-                    "net0": money(c[8]), "net3": money(c[10])}
-    return {"params": params, "board": board, "gates": gates, "head": head}
-
-
 def bankroll_of(p):
     s = p.get("Bankroll", "")
     m = re.search(r"\((\d+)\)", s)
@@ -222,17 +151,7 @@ def label_of(p):
     return " | ".join(out)
 
 
-def load_eq_module():
-    script = ROOT / "scripts/equity_series.py"
-    if not script.exists():
-        return None
-    spec = importlib.util.spec_from_file_location("equity_series", script)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-EQS_MOD = load_eq_module()
+EQS_MOD = sweep_row.load_module(ROOT, "equity_series", "scripts/equity_series.py")
 
 
 def equity_for_block(block, src):
@@ -252,8 +171,8 @@ def build_rows(block, name):
     """Rows for one block, with Stage 3 values when a Stage 3 summary exists."""
     s3p = S3 / block / "summary.txt"
     s2p = S2 / block / "summary.txt"
-    s3 = parse(s3p) if s3p.exists() else None
-    src = s3 if s3 else (parse(s2p) if s2p.exists() else None)
+    s3 = parse_summary(s3p) if s3p.exists() else None
+    src = s3 if s3 else (parse_summary(s2p) if s2p.exists() else None)
     if src is None:
         return [], {"block": block, "name": name, "run": bool(s3), "windows": None}
     params = src["params"]
@@ -314,18 +233,6 @@ if MANIFEST.exists():
         manifest_n = json.loads(MANIFEST.read_text()).get("window_count")
     except Exception:
         manifest_n = None
-
-
-def git(*args):
-    try:
-        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True,
-                              text=True, timeout=20).stdout.strip()
-    except Exception:
-        return ""
-
-
-def sha256_of(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 
 HEAD_COMMIT = git("rev-parse", "--short", "HEAD")
