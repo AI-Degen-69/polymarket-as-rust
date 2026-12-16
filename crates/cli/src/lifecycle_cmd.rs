@@ -1016,7 +1016,7 @@ async fn run_sim_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<(),
     let risk_engine = DollarNotionalRiskEngine::new(risk_config)?;
 
     let hyst_config = HysteresisConfig {
-        hysteresis_buf: 0.25,
+        hysteresis_buf: sim_cfg.hysteresis_tick_buffer,
         min_order_size_shares: 5,
     };
     let hysteresis = HysteresisGate::new(hyst_config)?;
@@ -4700,6 +4700,7 @@ fn window_markout_bps(sum_micro: i64, samples: u64) -> f64 {
 fn build_risk_actor(
     harness: ActorPipelineHarness,
     risk_config: RiskConfig,
+    hysteresis_buf: f64,
     entry_open_delay_secs: u64,
     entry_cutoff_secs: Option<u64>,
     initial_tick_size: MicroUsdc,
@@ -4712,13 +4713,13 @@ fn build_risk_actor(
     let min_order_size_shares = risk_config.min_order_size_shares;
     let risk_engine = DollarNotionalRiskEngine::new(risk_config)?;
     let hysteresis = HysteresisGate::new(HysteresisConfig {
-        hysteresis_buf: 0.25,
+        hysteresis_buf,
         min_order_size_shares,
     })?;
+    // pre_expiry_lockout_secs / terminal_lockout_secs come from
+    // LifecycleConfig::default() (60 / 15): one home for those defaults.
     let lifecycle = EpochLifecycleController::new(LifecycleConfig {
-        pre_expiry_lockout_secs: 60,
         mandatory_flatten_secs: REPLAY_MANDATORY_FLATTEN_SECS,
-        terminal_lockout_secs: 15,
         min_order_size_shares,
         entry_open_delay_secs,
         entry_cutoff_secs,
@@ -4812,6 +4813,7 @@ fn spawn_managed_session(
             kelly_halted,
             ..Default::default()
         },
+        cfg.hysteresis_tick_buffer,
         cfg.entry_open_delay_secs,
         cfg.entry_cutoff_secs,
         desc.tick_size_micro,
@@ -6117,6 +6119,7 @@ mod tests {
                 min_order_size_shares: 5,
                 ..Default::default()
             },
+            0.25,
             0,
             None,
             desc.tick_size_micro,
