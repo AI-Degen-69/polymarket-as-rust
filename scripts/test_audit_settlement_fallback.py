@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import io
 import json
 from pathlib import Path
+from typing import Self
+from unittest.mock import patch
 
 import pytest
 from audit_settlement_fallback import (
     AuditRecord,
     build_summary,
     compute_flip_pnl_delta_micro,
+    fetch_official_outcome,
     load_input_pool,
     parse_clob_market_response,
     parse_window_end_jsonl,
@@ -185,5 +189,74 @@ def test_build_summary_and_render_markdown_report(tmp_path: Path) -> None:
 
     md = render_markdown_report(summary)
     assert "`clob_consensus` | 1 | 50.00%" in md
-    assert "`spot_vs_strike` | 1 | 50.00% | 1 | 0 | 1 | 100.00% | 1 | `$-4.0000`" in md or "`$-4.0000`" in md or "`-$4.0000`" in md
+    assert "`spot_vs_strike` | 1 | 50.00% | 1 | 0 | 1 | 100.00% | 1 | `$-4.0000`" in md
     assert "btc-updown-5m-200" in md
+
+
+def test_parse_window_end_jsonl_rejects_multiple_window_end(tmp_path: Path) -> None:
+    jsonl = tmp_path / "dup.jsonl"
+    row = json.dumps(
+        {
+            "event": "window_end",
+            "payload": {
+                "market_slug": "btc-updown-5m-100",
+                "complete": True,
+                "winning_outcome": "Up",
+                "resolution_source": "clob_consensus",
+                "residual_q_up_micro": 0,
+                "residual_q_dn_micro": 0,
+                "settlement_pnl_delta_micro": 0,
+                "net_pnl_micro": 0,
+                "fills_count": 0,
+            },
+        }
+    )
+    jsonl.write_text(row + "\n" + row + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Multiple window_end"):
+        parse_window_end_jsonl(jsonl)
+
+
+def test_load_input_pool_rejects_holdout_parent_dir(tmp_path: Path) -> None:
+    holdout_dir = tmp_path / "holdout-sealed"
+    holdout_dir.mkdir()
+    _write_tape(
+        holdout_dir / "2026-11-28_btc-updown-5m-100_1w.jsonl",
+        "btc-updown-5m-100",
+        "0xabc",
+    )
+    pool_list = tmp_path / "pool.txt"
+    pool_list.write_text("2026-11-28 btc-updown-5m-100 fwd\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Holdout"):
+        load_input_pool(pool_list, holdout_dir)
+
+
+def test_fetch_official_outcome_url_encodes_condition_id() -> None:
+    body = json.dumps(
+        {
+            "market_slug": "btc-updown-5m-100",
+            "closed": True,
+            "tokens": [
+                {"outcome": "Up", "winner": True},
+                {"outcome": "Down", "winner": False},
+            ],
+        }
+    ).encode("utf-8")
+
+    class _FakeResp(io.BytesIO):
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            self.close()
+
+    captured_urls: list[str] = []
+
+    def _fake_urlopen(req: object, timeout: float = 0.0) -> _FakeResp:
+        captured_urls.append(req.full_url)  # type: ignore[attr-defined]
+        return _FakeResp(body)
+
+    with patch("urllib.request.urlopen", side_effect=_fake_urlopen):
+        winner = fetch_official_outcome("0xabc/123?x=1", "btc-updown-5m-100")
+
+    assert winner == "Up"
+    assert captured_urls == ["https://clob.polymarket.com/markets/0xabc%2F123%3Fx%3D1"]

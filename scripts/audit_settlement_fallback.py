@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from dataclasses import asdict, dataclass
@@ -123,6 +124,7 @@ def load_input_pool(input_list_path: Path, pristine_dir: Path) -> list[PoolEntry
             raise ValueError(f"Unrecognized input list line: {raw_line!r}")
 
         _assert_not_holdout(tape_path.name, "tape filename")
+        _assert_not_holdout(str(tape_path.resolve()), "resolved tape path")
         if slug in seen_slugs:
             raise ValueError(f"Duplicate slug in input pool: {slug}")
         seen_slugs.add(slug)
@@ -154,6 +156,8 @@ def parse_window_end_jsonl(jsonl_path: Path) -> ReplayOutcome:
                 continue
             obj = json.loads(line)
             if obj.get("event") == "window_end":
+                if found is not None:
+                    raise ValueError(f"Multiple window_end events in {jsonl_path}")
                 found = obj.get("payload") or {}
 
     if found is None:
@@ -253,7 +257,7 @@ def fetch_official_outcome(
     max_retries: int = 3,
 ) -> str:
     """Fetch official Polymarket CLOB market resolution with retries."""
-    url = CLOB_MARKET_URL.format(condition_id=condition_id)
+    url = CLOB_MARKET_URL.format(condition_id=urllib.parse.quote(condition_id, safe=""))
     last_err: Exception | None = None
     for attempt in range(max_retries + 1):
         try:
@@ -482,19 +486,21 @@ def main(argv: list[str] | None = None) -> int:
                 f"[clob-api] Fetching {len(missing_entries)} uncached markets ({len(official)} cached)...",
                 flush=True,
             )
-            with concurrent.futures.ThreadPoolExecutor(max_workers=args.api_workers) as pool:
-                futures = {
-                    pool.submit(fetch_official_outcome, entry.condition_id, entry.slug): entry
-                    for entry in missing_entries
-                }
-                for fetched, fut in enumerate(concurrent.futures.as_completed(futures), start=1):
-                    entry = futures[fut]
-                    winner = fut.result()
-                    official[entry.slug] = winner
-                    cache[entry.condition_id] = {"slug": entry.slug, "official_winner": winner}
-                    if fetched % 50 == 0 or fetched == len(missing_entries):
-                        print(f"[clob-api] {fetched}/{len(missing_entries)} fetched", flush=True)
-            _save_cache(args.cache_json, cache)
+            try:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=args.api_workers) as pool:
+                    futures = {
+                        pool.submit(fetch_official_outcome, entry.condition_id, entry.slug): entry
+                        for entry in missing_entries
+                    }
+                    for fetched, fut in enumerate(concurrent.futures.as_completed(futures), start=1):
+                        entry = futures[fut]
+                        winner = fut.result()
+                        official[entry.slug] = winner
+                        cache[entry.condition_id] = {"slug": entry.slug, "official_winner": winner}
+                        if fetched % 50 == 0 or fetched == len(missing_entries):
+                            print(f"[clob-api] {fetched}/{len(missing_entries)} fetched", flush=True)
+            finally:
+                _save_cache(args.cache_json, cache)
         else:
             print(f"[clob-api] All {total} markets loaded from cache {args.cache_json}", flush=True)
 
