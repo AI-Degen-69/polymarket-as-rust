@@ -18,16 +18,22 @@ import argparse
 import collections
 import datetime
 import hashlib
-import importlib.util
 import json
 import pathlib
 import random
 import re
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 
 BASE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tournament"))
+import sweep_row
+from functools import partial
+from sweep_row import parse_summary, sha256_of
+
+git = partial(sweep_row.git, ROOT)
 CSS = ROOT / "tournament/dashboard.css"
 CHARTS_JS = ROOT / "tournament/dashboard-charts.js"
 TABLE_SORT = ROOT / "tournament/dashboard-table-sort.js"
@@ -147,117 +153,11 @@ def _resolve_repo_or_common(rel_path: str) -> pathlib.Path:
     return local
 
 
-def git(*args: str) -> str:
-    try:
-        return subprocess.run(
-            ["git", *args], cwd=str(ROOT), capture_output=True, text=True, timeout=20
-        ).stdout.strip()
-    except Exception:
-        return ""
-
-
-def sha256_of(path: pathlib.Path) -> str | None:
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
-
-
 def is_holdout_text(s: str) -> bool:
     low = (s or "").lower()
     if ".inprogress" in low or "inprogress" in low:
         return True
     return any(m in low for m in HOLDOUT_MARKERS)
-
-
-def cells(line: str) -> list[str]:
-    return [c.strip() for c in line.strip().strip("|").split("|")]
-
-
-def money(s: str | None) -> float | None:
-    if not s:
-        return None
-    m = re.search(r"[-+]?\$[\d,]+\.?\d*", str(s).strip())
-    return float(m.group().replace("$", "").replace(",", "")) if m else None
-
-
-def nums(s: str | None) -> list[float]:
-    return [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", s or "")]
-
-
-def pct(s: str | None) -> float | None:
-    v = nums(s)
-    return v[0] if v else None
-
-
-def parse_summary(path: pathlib.Path) -> dict:
-    """Parse one single-config Stage 6 summary.txt."""
-    params, board, gates, splits, header, head = {}, {}, [], {}, [], {}
-    mode = None
-    for ln in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
-        s = ln.strip()
-        if s.startswith("Captures:") and not head.get("windows"):
-            m = re.search(r"Captures:\s*(\d+)\s*\((\d+)w total\)", s)
-            if m:
-                head["captures"], head["windows"] = int(m.group(1)), int(m.group(2))
-        if s.startswith("Latency"):
-            m = re.search(r"Latency\s*:\s*(\d+)\s*ms", s)
-            if m:
-                head["latency"] = int(m.group(1))
-        if s.startswith("CONFIG PARAMETERS"):
-            mode = "p"; continue
-        if s.startswith("CONFIG LEADERBOARD"):
-            mode = "b"; continue
-        if s.startswith("STRATEGY VERIFICATION"):
-            mode = "g"; continue
-        if s.startswith("SPLIT DIAGNOSTICS"):
-            mode = "s"; continue
-        if mode == "g":
-            fs = [x for x in re.split(r"\s{2,}", s) if x]
-            if len(fs) >= 9 and fs[0].isdigit() and fs[1] in ("0%", "3%"):
-                ret = nums(fs[4])
-                gates.append({
-                    "rank": int(fs[0]), "tier": fs[1],
-                    "is": money(fs[2]), "oos": money(fs[3]),
-                    "retention": ret[0] if ret else None,
-                    "retentionR": ret[1] if len(ret) > 1 else None,
-                    "maxdd": pct(fs[5]), "drag_tail": fs[6],
-                    "neighbors": fs[7], "verdict": fs[8],
-                })
-            continue
-        if mode == "s":
-            fs = [x for x in re.split(r"\s{2,}", s) if x]
-            if len(fs) >= 8 and fs[0].isdigit() and fs[1] in ("0%", "3%"):
-                splits[(int(fs[0]), fs[1])] = {
-                    "is_windows": int(fs[2]),
-                    "oos_windows": int(fs[3]),
-                    "oos_p10": money(fs[4]),
-                    "chron_oos": money(fs[5]),
-                    "chron_is": money(fs[6]),
-                }
-            continue
-        if "|" not in ln:
-            continue
-        c = cells(ln)
-        if len(c) < 3 or set(c[0]) <= set("-+"):
-            continue
-        if mode == "p" and c[0] == "Rank":
-            header = c[2:]; continue
-        if mode == "p":
-            rid = re.search(r"#(\d+)/(\d+)", c[1])
-            if rid:
-                params[rid.group(1)] = dict(zip(header, c[2:]))
-        elif mode == "b" and len(c) >= 11:
-            rid = re.search(r"#(\d+)/(\d+)", c[1])
-            if rid:
-                board[rid.group(1)] = {
-                    "deployed": money(c[2]),
-                    "win_pct": pct(c[5]),
-                    "net0": money(c[8]),
-                    "net3": money(c[10]),
-                }
-    for g in gates:
-        sp = splits.get((g["rank"], g["tier"]))
-        if sp:
-            g.update(sp)
-    return {"params": params, "board": board, "gates": gates, "head": head}
 
 
 def percentile(sorted_xs: list[float], p: float) -> float:
@@ -761,6 +661,11 @@ def main() -> None:
         sp = r_dir / "summary.txt"
         ran = sp.is_file()
         parsed = parse_summary(sp) if ran else None
+        if parsed:
+            for g in parsed["gates"]:
+                sp_ = parsed["splits"].get((g["rank"], g["tier"]))
+                if sp_:
+                    g.update(sp_)
         ld, pw_map = read_single_config_run(r_dir, parsed) if ran else ({}, {})
         if pw_map:
             pw_maps[s["cfgCanon"]] = pw_map
@@ -807,7 +712,7 @@ def main() -> None:
             base_row.update({
                 "net0": b.get("net0"),
                 "net3": b.get("net3"),
-                "winPct": b.get("win_pct"),
+                "winPct": b.get("win"),
                 "deployed": b.get("deployed"),
                 "dayCiLo": ld.get("dayCiLo"),
                 "dayCiHi": ld.get("dayCiHi"),

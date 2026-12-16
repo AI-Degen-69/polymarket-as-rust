@@ -20,10 +20,16 @@ Run:
     py -3 tournament/stage-4/dashboard/build_dashboard.py --run-dir <dir> --parent-dir <dir>
     py -3 tournament/stage-4/dashboard/build_dashboard.py --refresh-paired ...
 """
-import argparse, datetime, hashlib, importlib.util, json, pathlib, re, subprocess, sys
+import argparse, datetime, hashlib, json, pathlib, re, subprocess, sys
 
 BASE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tournament"))
+import sweep_row
+from functools import partial
+from sweep_row import cells, parse_summary, sha256_of
+
+git = partial(sweep_row.git, ROOT)
 CSS = ROOT / "tournament/dashboard.css"
 PLAN = ROOT / "tournament/stage-4/PLAN.md"
 POOL = ROOT / "tournament/stage-3/inputs/pristine-903w.txt"
@@ -90,79 +96,9 @@ def short(block):
     return "-".join(block.split("-")[:2])
 
 
-def cells(line):
-    return [c.strip() for c in line.strip().strip("|").split("|")]
-
-
-def money(s):
-    if not s:
-        return None
-    m = re.search(r"[-+]?\$[\d,]+\.?\d*", str(s).strip())
-    return float(m.group().replace("$", "").replace(",", "")) if m else None
-
-
-def nums(s):
-    return [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", s or "")]
-
-
-def pct(s):
-    v = nums(s)
-    return v[0] if v else None
-
-
-def parse(path):
-    """Parse one summary.txt into params, board, gates and the block header."""
-    params, board, gates, header, head = {}, {}, [], [], {}
-    mode = None
-    for ln in path.read_text(errors="replace").splitlines():
-        s = ln.strip()
-        if s.startswith("Captures:") and "V_max=" in s and not head.get("vmax"):
-            m = re.search(r"Captures:\s*(\d+)\s*\((\d+)w total\)", s)
-            if m:
-                head["captures"], head["windows"] = int(m.group(1)), int(m.group(2))
-        if s.startswith("Latency"):
-            m = re.search(r"Latency\s*:\s*(\d+)\s*ms", s)
-            if m:
-                head["latency"] = int(m.group(1))
-        if s.startswith("CONFIG PARAMETERS"):
-            mode = "p"; continue
-        if s.startswith("CONFIG LEADERBOARD"):
-            mode = "b"; continue
-        if s.startswith("STRATEGY VERIFICATION"):
-            mode = "g"; continue
-        if mode == "g":
-            fs = [x for x in re.split(r"\s{2,}", s) if x]
-            if len(fs) >= 9 and fs[0].isdigit() and fs[1] in ("0%", "3%"):
-                ret = nums(fs[4])
-                gates.append({
-                    "rank": int(fs[0]), "tier": fs[1],
-                    "is": money(fs[2]), "oos": money(fs[3]),
-                    "retention": ret[0] if ret else None,
-                    "retentionR": ret[1] if len(ret) > 1 else None,
-                    "maxdd": pct(fs[5]), "drag_tail": fs[6],
-                    "neighbors": fs[7], "verdict": fs[8]})
-            continue
-        if "|" not in ln:
-            continue
-        c = cells(ln)
-        if len(c) < 3 or set(c[0]) <= set("-+"):
-            continue
-        if mode == "p" and c[0] == "Rank":
-            header = c[2:]; continue
-        if mode == "p":
-            rid = re.search(r"#(\d+)/(\d+)", c[1])
-            if rid:
-                params[rid.group(1)] = dict(zip(header, c[2:]))
-        elif mode == "b" and len(c) >= 11:
-            rid = re.search(r"#(\d+)/(\d+)", c[1])
-            if rid:
-                board[rid.group(1)] = {"net0": money(c[8]), "net3": money(c[10])}
-    return {"params": params, "board": board, "gates": gates, "head": head}
-
-
 def board_nets(path):
     """Map full row id ('#2/5') -> Net 0% from one summary."""
-    p = parse(path)
+    p = parse_summary(path)
     total = len(p["params"]) or len(p["board"])
     return {f"#{cid}/{total}": b["net0"] for cid, b in p["board"].items()}
 
@@ -188,18 +124,6 @@ def live_params(p, head, fallback):
     if head.get("latency"):
         out["Lat"] = str(head["latency"])
     return out
-
-
-def git(*args):
-    try:
-        return subprocess.run(["git", *args], cwd=str(ROOT), capture_output=True,
-                              text=True, timeout=20).stdout.strip()
-    except Exception:
-        return ""
-
-
-def sha256_of(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 
 def worst_from_logs(run_dir):
@@ -230,16 +154,6 @@ def worst_from_logs(run_dir):
         if c[2] == "-":
             void.append(key)
     return worst, void
-
-
-def load_eq_module():
-    script = ROOT / "scripts/equity_series.py"
-    if not script.exists():
-        return None
-    spec = importlib.util.spec_from_file_location("equity_series", script)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def equity_for_block(eqs_mod, run_dir, block, parsed):
@@ -342,11 +256,11 @@ def main():
     parent_net_cache = {}
     worst_live, void_rows = worst_from_logs(run_dir) if run_dir.exists() else ({}, [])
     rows, block_info = [], []
-    eqs_mod = load_eq_module()
+    eqs_mod = sweep_row.load_module(ROOT, "equity_series", "scripts/equity_series.py")
     for block, arm, pblock, count, grid in BLOCKS:
         sp = run_dir / block / "summary.txt"
         measured = sp.exists()
-        parsed = parse(sp) if measured else None
+        parsed = parse_summary(sp) if measured else None
         if pblock not in parent_net_cache:
             pp = parent_dir / pblock / "summary.txt"
             parent_net_cache[pblock] = board_nets(pp) if pp.exists() else {}

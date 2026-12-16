@@ -14,11 +14,17 @@ Run:
         --data-dir C:/Users/Tiger/projects/ai-trading/polymarket-as-rust/data \
         --bin C:/Users/Tiger/projects/ai-trading/polymarket-as-rust/target/release/poly-as.exe
 """
-import argparse, collections, datetime, hashlib, importlib.util, json, pathlib, random, re, subprocess
+import argparse, collections, datetime, hashlib, json, pathlib, random, re, sys
 from concurrent.futures import ThreadPoolExecutor
 
 BASE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tournament"))
+import sweep_row
+from functools import partial
+from sweep_row import parse_summary, pct, sha256_of
+
+git = partial(sweep_row.git, ROOT)
 CSS = ROOT / "tournament/dashboard.css"
 TABLE_SORT = ROOT / "tournament/dashboard-table-sort.js"
 PLAN = ROOT / "tournament/stage-5/PLAN.md"
@@ -124,124 +130,6 @@ BLOCK_CANON = {
     "S5-02b-lat60": "83-s60-capscale",    "S5-01c-lat60": "84-s60-ep08tox",
     "S5-02c-lat60": "85-s60-toxscale",
 }
-
-
-def _load_mod(name, rel_path):
-    p = ROOT / rel_path
-    if not p.exists():
-        return None
-    spec = importlib.util.spec_from_file_location(name, p)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def git(*args):
-    try:
-        return subprocess.run(["git", *args], cwd=str(ROOT), capture_output=True,
-                              text=True, timeout=20).stdout.strip()
-    except Exception:
-        return ""
-
-
-def sha256_of(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
-
-
-def cells(line):
-    return [c.strip() for c in line.strip().strip("|").split("|")]
-
-
-def money(s):
-    if not s:
-        return None
-    m = re.search(r"[-+]?\$[\d,]+\.?\d*", str(s).strip())
-    return float(m.group().replace("$", "").replace(",", "")) if m else None
-
-
-def nums(s):
-    return [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", s or "")]
-
-
-def pct(s):
-    v = nums(s)
-    return v[0] if v else None
-
-
-def parse_summary(path):
-    """Parse one Stage 5 summary.txt into params, board, gates, split diagnostics, header."""
-    params, board, gates, splits, header, head = {}, {}, [], {}, [], {}
-    mode = None
-    for ln in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
-        s = ln.strip()
-        if s.startswith("Captures:") and not head.get("windows"):
-            m = re.search(r"Captures:\s*(\d+)\s*\((\d+)w total\)", s)
-            if m:
-                head["captures"], head["windows"] = int(m.group(1)), int(m.group(2))
-            mx = re.search(r"MaxPair=\$([\d.]+)", s)
-            if mx:
-                head["maxpair"] = f"{float(mx.group(1)) * 1e6:.0f}"
-        if s.startswith("Latency"):
-            m = re.search(r"Latency\s*:\s*(\d+)\s*ms", s)
-            if m:
-                head["latency"] = int(m.group(1))
-        if s.startswith("CONFIG PARAMETERS"):
-            mode = "p"; continue
-        if s.startswith("CONFIG LEADERBOARD"):
-            mode = "b"; continue
-        if s.startswith("STRATEGY VERIFICATION"):
-            mode = "g"; continue
-        if s.startswith("SPLIT DIAGNOSTICS"):
-            mode = "s"; continue
-        if mode == "g":
-            fs = [x for x in re.split(r"\s{2,}", s) if x]
-            if len(fs) >= 9 and fs[0].isdigit() and fs[1] in ("0%", "3%"):
-                ret = nums(fs[4])
-                gates.append({
-                    "rank": int(fs[0]), "tier": fs[1],
-                    "is": money(fs[2]), "oos": money(fs[3]),
-                    "retention": ret[0] if ret else None,
-                    "retentionR": ret[1] if len(ret) > 1 else None,
-                    "maxdd": pct(fs[5]), "drag_tail": fs[6],
-                    "neighbors": fs[7], "verdict": fs[8],
-                })
-            continue
-        if mode == "s":
-            fs = [x for x in re.split(r"\s{2,}", s) if x]
-            if len(fs) >= 8 and fs[0].isdigit() and fs[1] in ("0%", "3%"):
-                splits[(int(fs[0]), fs[1])] = {
-                    "is_windows": int(fs[2]),
-                    "oos_windows": int(fs[3]),
-                    "oos_p10": money(fs[4]),
-                    "chron_oos": money(fs[5]),
-                    "chron_is": money(fs[6]),
-                }
-            continue
-        if "|" not in ln:
-            continue
-        c = cells(ln)
-        if len(c) < 3 or set(c[0]) <= set("-+"):
-            continue
-        if mode == "p" and c[0] == "Rank":
-            header = c[2:]; continue
-        if mode == "p":
-            rid = re.search(r"#(\d+)/(\d+)", c[1])
-            if rid:
-                params[rid.group(1)] = dict(zip(header, c[2:]))
-        elif mode == "b" and len(c) >= 11:
-            rid = re.search(r"#(\d+)/(\d+)", c[1])
-            if rid:
-                board[rid.group(1)] = {
-                    "deployed": money(c[2]),
-                    "win_pct": pct(c[5]),
-                    "net0": money(c[8]),
-                    "net3": money(c[10]),
-                }
-    for g in gates:
-        sp = splits.get((g["rank"], g["tier"]))
-        if sp:
-            g.update(sp)
-    return {"params": params, "board": board, "gates": gates, "head": head}
 
 
 def percentile(sorted_xs, p):
@@ -518,8 +406,8 @@ def main():
     s4_ci = stage4_anchor_ci(pool_dates_seq)
 
     # --- parse live Stage 5 blocks ----------------------------------------
-    eqs_mod = _load_mod("equity_series", "scripts/equity_series.py")
-    tc_mod = _load_mod("stage3_tailcheck", "scripts/stage3-tailcheck.py")
+    eqs_mod = sweep_row.load_module(ROOT, "equity_series", "scripts/equity_series.py")
+    tc_mod = sweep_row.load_module(ROOT, "stage3_tailcheck", "scripts/stage3-tailcheck.py")
 
     rows = []
     block_info = []
@@ -532,6 +420,11 @@ def main():
             sp = run_dir / block / "summary.txt"
             ran = sp.exists()
             parsed = parse_summary(sp) if ran else None
+            if parsed:
+                for g in parsed["gates"]:
+                    sp_ = parsed["splits"].get((g["rank"], g["tier"]))
+                    if sp_:
+                        g.update(sp_)
             log_data = read_block_logs(run_dir / block, parsed, eqs_mod, tc_mod) if ran else {}
             count = len(cfgs)
             block_info.append({
@@ -573,7 +466,7 @@ def main():
                         "id": f"#{i}/{count}", "sourceId": cfg["sourceId"],
                         "params": p, "measured": True,
                         "net0": b.get("net0"), "net3": b.get("net3"),
-                        "winPct": b.get("win_pct"),
+                        "winPct": b.get("win"),
                         "base40Net": cfg["base40Net"], "base40DD": cfg["base40DD"],
                         "base40Worst": cfg["base40Worst"],
                         "base40DayCiLo": a_ci.get("lo"), "base40DayCiHi": a_ci.get("hi"),
