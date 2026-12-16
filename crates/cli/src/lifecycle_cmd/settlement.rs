@@ -3,8 +3,28 @@
 
 use super::*;
 
+/// Which resolution branch in [`resolve_winning_outcome_from`] decided the epoch winner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ResolutionSource {
+    Explicit,
+    ClobConsensus,
+    SpotVsStrike,
+    BookTiebreak,
+}
+
+impl ResolutionSource {
+    pub(super) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Explicit => "explicit",
+            Self::ClobConsensus => "clob_consensus",
+            Self::SpotVsStrike => "spot_vs_strike",
+            Self::BookTiebreak => "book_tiebreak",
+        }
+    }
+}
+
 impl LivePaperSimulator {
-    pub(super) fn resolve_winning_outcome(&self) -> Outcome {
+    pub(super) fn resolve_winning_outcome_with_source(&self) -> (Outcome, ResolutionSource) {
         let imp_up = self
             .market_latest_up
             .as_ref()
@@ -20,6 +40,11 @@ impl LivePaperSimulator {
             self.latest_spot,
             self.strike_usd,
         )
+    }
+
+    #[cfg(test)]
+    pub(super) fn resolve_winning_outcome(&self) -> Outcome {
+        self.resolve_winning_outcome_with_source().0
     }
 
     pub(super) fn settle_expired_epoch_if_needed(
@@ -56,7 +81,7 @@ impl LivePaperSimulator {
         self.update_window_max_unpaired();
         let window_max_abs_unpaired_micro = self.window_max_abs_unpaired_micro;
 
-        let winning_outcome = self.resolve_winning_outcome();
+        let (winning_outcome, resolution_source) = self.resolve_winning_outcome_with_source();
         let settle_delta = self.ledger.settle_epoch(winning_outcome);
         self.stats.epochs_completed = self.stats.epochs_completed.saturating_add(1);
         self.stats.settlement_pnl_micro =
@@ -200,6 +225,7 @@ impl LivePaperSimulator {
                 window_index,
                 complete: true,
                 winning_outcome: Some(winning_outcome),
+                resolution_source: Some(resolution_source.as_str()),
                 net_pnl_micro: window_net,
                 realized_pnl_micro: window_realized,
                 unrealized_pnl_micro: 0,
@@ -552,6 +578,7 @@ impl LivePaperSimulator {
                     window_index,
                     complete: false,
                     winning_outcome: None,
+                    resolution_source: None,
                     net_pnl_micro: window_net,
                     realized_pnl_micro: window_realized,
                     unrealized_pnl_micro: unreal,
@@ -657,9 +684,9 @@ pub(super) fn resolve_winning_outcome_from(
     imp_dn: Option<MicroUsdc>,
     latest_spot: Option<f64>,
     strike_usd: Option<f64>,
-) -> Outcome {
+) -> (Outcome, ResolutionSource) {
     if let Some(explicit) = explicit {
-        return explicit;
+        return (explicit, ResolutionSource::Explicit);
     }
 
     // 1. Unambiguous terminal CLOB consensus (`>= $0.85` vs `<= $0.15`,
@@ -670,40 +697,40 @@ pub(super) fn resolve_winning_outcome_from(
         && u.0 >= HIGH_CONF
         && imp_dn.is_none_or(|d| d.0 <= LOW_CONF)
     {
-        return Outcome::Up;
+        return (Outcome::Up, ResolutionSource::ClobConsensus);
     }
     if let Some(d) = imp_dn
         && d.0 >= HIGH_CONF
         && imp_up.is_none_or(|u| u.0 <= LOW_CONF)
     {
-        return Outcome::Down;
+        return (Outcome::Down, ResolutionSource::ClobConsensus);
     }
     if let Some(u) = imp_up
         && u.0 <= LOW_CONF
         && imp_dn.is_none()
     {
-        return Outcome::Down;
+        return (Outcome::Down, ResolutionSource::ClobConsensus);
     }
     if let Some(d) = imp_dn
         && d.0 <= LOW_CONF
         && imp_up.is_none()
     {
-        return Outcome::Up;
+        return (Outcome::Up, ResolutionSource::ClobConsensus);
     }
 
     // 2. Terminal instantaneous spot vs strike (never trailing 60s TWAP).
     if let (Some(spot), Some(strike)) = (latest_spot, strike_usd) {
         if spot >= strike {
-            return Outcome::Up;
+            return (Outcome::Up, ResolutionSource::SpotVsStrike);
         }
-        return Outcome::Down;
+        return (Outcome::Down, ResolutionSource::SpotVsStrike);
     }
 
     // 3. Fallback book-implied tiebreaker.
     if imp_up.unwrap_or(MicroUsdc(500_000)) >= imp_dn.unwrap_or(MicroUsdc(500_000)) {
-        Outcome::Up
+        (Outcome::Up, ResolutionSource::BookTiebreak)
     } else {
-        Outcome::Down
+        (Outcome::Down, ResolutionSource::BookTiebreak)
     }
 }
 
@@ -725,7 +752,7 @@ mod tests {
                 Some(200.0),
                 Some(100.0),
             ),
-            Outcome::Down
+            (Outcome::Down, ResolutionSource::Explicit)
         );
     }
 
@@ -733,24 +760,24 @@ mod tests {
     fn terminal_consensus_decides_without_spot() {
         assert_eq!(
             resolve_winning_outcome_from(None, px(900_000), px(100_000), None, None),
-            Outcome::Up
+            (Outcome::Up, ResolutionSource::ClobConsensus)
         );
         assert_eq!(
             resolve_winning_outcome_from(None, px(100_000), px(900_000), None, None),
-            Outcome::Down
+            (Outcome::Down, ResolutionSource::ClobConsensus)
         );
         // One-sided books at expiry.
         assert_eq!(
             resolve_winning_outcome_from(None, px(990_000), None, None, None),
-            Outcome::Up
+            (Outcome::Up, ResolutionSource::ClobConsensus)
         );
         assert_eq!(
             resolve_winning_outcome_from(None, px(10_000), None, None, None),
-            Outcome::Down
+            (Outcome::Down, ResolutionSource::ClobConsensus)
         );
         assert_eq!(
             resolve_winning_outcome_from(None, None, px(10_000), None, None),
-            Outcome::Up
+            (Outcome::Up, ResolutionSource::ClobConsensus)
         );
     }
 
@@ -758,15 +785,15 @@ mod tests {
     fn ambiguous_books_fall_through_to_spot_vs_strike() {
         assert_eq!(
             resolve_winning_outcome_from(None, px(500_000), px(500_000), Some(101.0), Some(100.0),),
-            Outcome::Up
+            (Outcome::Up, ResolutionSource::SpotVsStrike)
         );
         assert_eq!(
             resolve_winning_outcome_from(None, px(500_000), px(500_000), Some(100.0), Some(100.0),),
-            Outcome::Up
+            (Outcome::Up, ResolutionSource::SpotVsStrike)
         );
         assert_eq!(
             resolve_winning_outcome_from(None, px(500_000), px(500_000), Some(99.0), Some(100.0),),
-            Outcome::Down
+            (Outcome::Down, ResolutionSource::SpotVsStrike)
         );
     }
 
@@ -774,15 +801,15 @@ mod tests {
     fn fallback_compares_implied_prices() {
         assert_eq!(
             resolve_winning_outcome_from(None, px(600_000), px(400_000), None, None),
-            Outcome::Up
+            (Outcome::Up, ResolutionSource::BookTiebreak)
         );
         assert_eq!(
             resolve_winning_outcome_from(None, px(400_000), px(600_000), None, None),
-            Outcome::Down
+            (Outcome::Down, ResolutionSource::BookTiebreak)
         );
         assert_eq!(
             resolve_winning_outcome_from(None, None, None, None, None),
-            Outcome::Up
+            (Outcome::Up, ResolutionSource::BookTiebreak)
         );
     }
 }

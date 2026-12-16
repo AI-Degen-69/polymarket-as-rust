@@ -527,6 +527,8 @@ pub(crate) struct WindowEndEvent<'a> {
     pub(crate) window_index: usize,
     pub(crate) complete: bool,
     pub(crate) winning_outcome: Option<Outcome>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) resolution_source: Option<&'a str>,
     pub(crate) net_pnl_micro: i64,
     pub(crate) realized_pnl_micro: i64,
     pub(crate) unrealized_pnl_micro: i64,
@@ -5579,6 +5581,7 @@ mod summary_tests {
                 window_index: 1,
                 complete: true,
                 winning_outcome: Some(Outcome::Up),
+                resolution_source: Some("clob_consensus"),
                 net_pnl_micro: 200_000,
                 realized_pnl_micro: 200_000,
                 unrealized_pnl_micro: 0,
@@ -5644,5 +5647,77 @@ mod summary_tests {
         assert_eq!(w0["payload"]["markout_5s_bps"], 40.0);
         assert_eq!(w0["payload"]["markout_1s_samples"], 2);
         assert_eq!(w0["payload"]["markout_5s_samples"], 2);
+        assert_eq!(w0["payload"]["resolution_source"], "clob_consensus");
+    }
+
+    #[test]
+    fn window_end_omits_none_resolution_source() {
+        let path = std::env::temp_dir().join(format!(
+            "poly-as-window-end-omit-test-{}.jsonl",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let mut jsonl = JsonlWriter::create(&path).expect("create temp jsonl");
+        record_window_end_jsonl(
+            &mut jsonl,
+            1_000,
+            2_000,
+            &WindowEndEvent {
+                market_slug: "btc-updown-5m-1",
+                window_index: 1,
+                complete: false,
+                winning_outcome: None,
+                resolution_source: None,
+                net_pnl_micro: 0,
+                realized_pnl_micro: 0,
+                unrealized_pnl_micro: 0,
+                settlement_pnl_delta_micro: 0,
+                fees_paid_micro: 0,
+                estimated_rebate_micro: 0,
+                fills_count: 0,
+                merges_count: 0,
+                total_pairs_merged_micro: 0,
+                flatten_attempts: 0,
+                flattens_executed: 0,
+                flatten_shares_filled_micro: 0,
+                flatten_unavailable_ticks: 0,
+                profit_cross_attempts: 0,
+                profit_cross_filled: 0,
+                profit_cross_unfilled: 0,
+                profit_cross_shares_filled_micro: 0,
+                residual_dust_ticks: 0,
+                residual_q_up_micro: 0,
+                residual_q_dn_micro: 0,
+                max_abs_unpaired_micro: 0,
+                incomplete_window_mtm_pnl_micro: 0,
+                residual_dust_shares_micro: 0,
+                residual_stranded_shares_micro: 0,
+                entry_gate_evals: 0,
+                entry_gate_activations: 0,
+                entry_gate_suppressions: 0,
+                entry_gate_cancels: 0,
+                merge_gain_micro: 0,
+                positive_merge_gain_micro: 0,
+                negative_merge_loss_micro: 0,
+                markout_1s_bps: 0.0,
+                markout_5s_bps: 0.0,
+                markout_1s_samples: 0,
+                markout_5s_samples: 0,
+                kelly_bankroll_micro: None,
+                kelly_v_max_micro: None,
+                kelly_f_eff: None,
+                kelly_drawdown_pct: None,
+                kelly_regime: None,
+            },
+        )
+        .expect("write incomplete window_end");
+        drop(jsonl);
+
+        let contents = std::fs::read_to_string(&path).expect("read temp jsonl");
+        let _ = std::fs::remove_file(&path);
+        let w0: serde_json::Value =
+            serde_json::from_str(contents.trim()).expect("parse window_end");
+        assert_eq!(w0["payload"]["complete"], false);
+        assert!(w0["payload"].get("resolution_source").is_none());
     }
 }
