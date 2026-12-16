@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>__SHARED_CSS__</style>
+<style>
+.crit-list{direction:ltr;text-align:left}
+.crit-row{grid-template-columns:185px 1fr 320px}
+.crit-row>:nth-child(1){text-align:center}
+.crit-row>:nth-child(2){text-align:center;align-self:stretch;display:flex;align-items:center;justify-content:center;border-inline-start:1px solid var(--line);border-inline-end:1px solid var(--line)}
+.crit-var{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--teal);letter-spacing:.01em}
+.crit-val{background:transparent;border:0;border-radius:0;padding:0;overflow:visible}
+.crit-val .katex{font-size:1.35em}
+.res-wrap tbody tr.defaults-row{cursor:default}
+@media(max-width:960px){.crit-row{grid-template-columns:1fr;gap:8px}.crit-row>:nth-child(2){border:0;align-self:auto}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script>document.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){renderMathInElement(document.body,{delimiters:[{left:"\\(",right:"\\)",display:false},{left:"\\[",right:"\\]",display:true}],throwOnError:false});}});</script>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="backbtn" href="../../tournament-hub.html">חזרה ללוח הטורניר</a>
+  <div class="eyebrow">__EYEBROW__</div>
+  <h1>__H1__</h1>
+  <div class="sub">__SUB____HEADER_TAIL____BANNER____SEC01__<h2>דרישות מעבר (תנאים למעבר שלב / קידום) <span class="tag">02</span></h2>
+  <div class="crit-list">__CRITERIA____RESULTS__<div class="card" style="margin-top:14px">
+    <div class="gates-hdr"><h3>תנאי מעבר</h3><span class="small" id="gatesCount"></span></div>
+    <div class="gates-wrap" style="margin-top:10px">
+      <table id="gatesTbl">
+        <thead id="gatesHead"></thead>
+        <tbody id="gatesBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  __VERDICT____ANALYSIS____INPUTS____NOTES____FOOTER__
+</div>
+
+<div class="tip" id="tip"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="sheet" id="sheet"></div></div>
+<script>__CHARTS_JS__</script><script>__PAGE_JS__</script>__SCRIPT_OPEN____STAGE_SCRIPT__</script>
+<script>__TABLE_SORT__</script>
+</body>
+</html>

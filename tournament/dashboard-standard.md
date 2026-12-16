@@ -2,9 +2,11 @@
 
 Every stage dashboard (Stage 1–8) must follow this standard, and the hub
 accordions must follow Section 3's naming, order, formulas, and notes.
-Do not invent a new layout. Copy the
-canonical implementation in `tournament/stage-4/dashboard/template.html`
-(shared styles: `tournament/dashboard.css`) and adapt only stage-specific data.
+Do not invent a new layout. The canonical implementation is the shared
+page module: shell `tournament/dashboard-page.html`, renderer
+`tournament/dashboard_page.py`, shared script `tournament/dashboard-page.js`
+(shared styles: `tournament/dashboard.css`). Adapt only stage-specific copy
+(`page.html`), stage script logic (`page.js`), and builder data.
 
 This document is a static design specification. It describes how every
 tournament dashboard is built — in every case, at every stage, present and
@@ -33,13 +35,15 @@ Notes in Sections 04/05/06 stay, including `chart-cap` on Section 04
 analysis chart cards.
 
 Shared design tokens and components live in `tournament/dashboard.css`.
-The build inlines it via the `__SHARED_CSS__` placeholder. Page-local style
-overrides belong in one scoped `<style>` block after `__SHARED_CSS__` in the
-template (see Section 3.4 for the only sanctioned override).
+The build inlines it via the `__SHARED_CSS__` placeholder. The shell carries
+the one sanctioned page-local `<style>` override block after
+`__SHARED_CSS__` (Section 3.4, identical on every stage); do not add
+per-stage style blocks.
 
 ## 2. Section 01 — candidates
 
-Use the shared `candMatrix` template (canonical code in Stage 4):
+Use the shared `initCandMatrix` in `tournament/dashboard-page.js` (each
+stage passes its `CAND_*` config and `candRows()`):
 
 - Filters: search `cmQ`, block select `cmBlock`, checkboxes `cmChanged`
   ("הצג רק פרמטרים שהשתנו") and `cmHideNA` ("הסתר עמודות לא מוגדרות"), count text
@@ -106,7 +110,8 @@ after `X`.
 3. Write the formula in KaTeX only (see 3.5): `\(...\)`, English words in
    `\text{}`, fractions with `\frac`, conditionals with `\mid`, money `\$`,
    percents `\%`.
-4. Add it to the gates matrix JS in the stage template: `ACTIVE_GATES`
+4. Add it to the gates matrix config in the stage `page.js` (rendered by
+   `initGatesMatrix` in `tournament/dashboard-page.js`): `ACTIVE_GATES`
    (in 3.2 order), `gatePass()` (preserving the legacy `FAIL(Gx)` verdict
    override), `gateVal()`, and the `gates` array `{id, sub}` in the same
    order. Keep `gatePass()` backward-compatible with existing record fields:
@@ -247,7 +252,7 @@ else `M.windows`. `LOG_SYNC_N` comes from `eq` length plus
   on top requires all conditions (AND); its subtitle states the actual
   active count (Stage 4: `כל 9 התנאים יחד (AND)`).
 
-## 5. Data contract (what the templates expect)
+## 5. Data contract (what the page scripts expect)
 
 Canonical (Stage 4-style) row: `block`, `arm`, `id`, `parent`, `params{...}`,
 `measured`, `net0`, `net3` (optional), `parentNet`, `retention` (vs parent,
@@ -257,29 +262,33 @@ percent), `worst` (optional), `eq[]` (cumulative per-window PnL), `b0`
 verdict, drag_tail, is_windows?, oos_windows?}` (legacy keys acceptable).
 There is no row `eligible` field: eligibility is derived by `eligOf()`
 (Section 3.5), never read from the payload. Legacy Stage 2 rows instead
-carry `label` (the template parses it into params), `group`/`metric`,
+carry `label` (the stage script parses it into params), `group`/`metric`,
 `blockName`, and `gate.retentionR`/`chron_early_pw`/`chron_late_pw` plus
 row `roi`/`win`/`deployed`/`returned`/`equity`. New stages use the
-canonical row shape; do not rename fields a stage template already reads
+canonical row shape; do not rename fields a stage script already reads
 in a layout-only PR.
 
 Meta (common): `windows`, `blocks`, `dates`, `status`, `statusNote`
 (Stage 4 banner prints it verbatim), `source`, `built`, `sha`,
 `checklist[]`, `pool{}`, `binary{hash, time}`, `record{...}`.
 `scored`/`planned` (Stage 4) and `configs`/`verdicts`/`groups` (Stage 2)
-are stage-specific meta: keep the names the stage template reads.
+are stage-specific meta: keep the names the stage script reads.
 
 ## 6. Sync and build rules
 
-- The committed built HTML is the durable record. Sync it from the template
-  by expanding placeholders only: `__SHARED_CSS__` → the contents of
+- The committed built HTML is the durable record. Sync it by rendering
+  through `tournament/dashboard_page.py`: the `dashboard-page.html` shell
+  tokens are filled from the stage's `page.html` copy blocks and `page.js`,
+  then placeholders expand only: `__SHARED_CSS__` → the contents of
   `tournament/dashboard.css`; `__CHARTS_JS__` → the contents of
   `tournament/dashboard-charts.js` (TradingView-style equity chart with nice
-  round axis intervals and dual crosshair); `__TABLE_SORT__` → the contents of
+  round axis intervals and dual crosshair); `__PAGE_JS__` →
+  `tournament/dashboard-page.js` (Stage 1 opts out with an empty `PAGE_JS`
+  fragment); `__TABLE_SORT__` → the contents of
   `tournament/dashboard-table-sort.js`; `__DATA__` → the RHS object literal
-  only, copied byte-for-byte from the current built HTML. Keep the template's
-  own prefix (`const D =` for Stage 1, `const DATA =` for Stages 2/3/4/5):
-  never nest a second `const`, and never re-serialize the JSON.
+  only, copied byte-for-byte from the current built HTML. Keep the stage
+  script's own prefix (`const D =` for Stage 1, `const DATA =` for
+  Stages 2–6): never nest a second `const`, and never re-serialize the JSON.
 - Do not run a stage builder blindly (`build_data.py` for Stage 1,
   `build_dashboard.py` for Stages 2–4): it recomputes meta and rewrites
   the built HTML and `data.json` (Stages 3/4 also rewrite `record.json`).
@@ -300,26 +309,30 @@ are stage-specific meta: keep the names the stage template reads.
 2. Counts unchanged: approved/eligible and scored row counts identical
    before/after (state the numbers). Every pill count matches its filter
    predicate and stays fixed when the other selectors change.
-3. `node --check` passes on each synced HTML main script: extract the
-   inline `<script>` containing `const DATA =`/`const D =` to a temp `.js`
-   file first (never check the `.html` file itself).
+3. Classic-script parse passes on `tournament/dashboard-page.js` and each
+   stage `page.js` (for example `node --check` per file, or `vm.Script`;
+   plain `node --check` alone misses a top-level `return`).
 4. Sort proof: click each sortable header in both directions. Verify numeric
    order, exactly one `aria-sort`, and a pinned `DEFAULTS` row after every sort.
-5. Sync proof: built HTML equals template + `dashboard.css` + the sorter source
-   + byte-identical DATA payload. Reconstruct the expected file (all three
-   placeholders replaced) and diff it against the built HTML
-   (`git diff --no-index`).
+5. Sync proof: built HTML equals shell (`dashboard-page.html`) + stage
+   `page.html`/`page.js` + `dashboard.css` + `dashboard-charts.js` +
+   `dashboard-page.js` (except Stage 1) + the sorter source + byte-identical
+   DATA payload. Reconstruct with `dashboard_page.render_page` and diff it
+   against the built HTML (`git diff --no-index`).
 6. `git diff --check` clean; diff touches only the intended dashboard files.
 
 ## 8. Future stage checklist
 
-1. Copy Stage 4's `template.html` and `build_dashboard.py` as the starting
-   point. Rename: title, eyebrow/H1/sub, builder PLAN/record/output
-   paths, `BLOCKCANON`/`PARENTNUM`/`ARM` maps, stage-specific JS ids
-   (e.g. `promCount4`, `eqChart4`), and DATA builder specifics. Replace
-   all stage-specific copy and logic (status banner, KPIs, verdict strip,
-   Section 04 charts, Section 05 tables, Section 06 notes): only the
-   layout pattern carries over.
+1. Start from the shared page module; do not copy a stage template (there
+   is none). Write the stage's `dashboard/page.html` copy blocks (title,
+   eyebrow/H1/sub, criteria, results head, analysis, inputs, notes,
+   footer) and `dashboard/page.js` (status banner, KPIs, verdict strip,
+   Section 04 charts, Section 05 tables, modal rows, stage maps such as
+   `BLOCKCANON`/`PARENTNUM`/`ARM`, and the gates config passed to
+   `initGatesMatrix`), plus a builder that assembles rows/meta and calls
+   `dashboard_page.render_page`. Layout, the 01 matrix, results glue,
+   gates assembly, and the modal come from the shell and
+   `dashboard-page.js`; only stage-specific copy and logic are new.
 2. Define the stage's conditions first (Section 3 naming + order). Write
    them into the Hub accordion, then the dashboard. Notes must match verbatim.
 3. Build the candidate matrix columns from the stage's real params (Section 2:

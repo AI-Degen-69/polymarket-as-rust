@@ -16,6 +16,7 @@ A = _ap.parse_args()
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tournament"))
+import dashboard_page
 import sweep_row
 from sweep_row import parse_summary
 
@@ -29,7 +30,6 @@ SRC = {
 }
 # Search order. The first folder that holds a block wins.
 ORDER = ("gatefix", "winfix", "kellyfix", "old")
-CSS = ROOT / "tournament/dashboard.css"
 
 BLOCKS = [
     ("S2-01a-anchor-and-kelly-prob", "עוגן Kelly + רשת EP", "new"),
@@ -271,13 +271,7 @@ meta = {
 payload = {"meta": meta, "rows": out}
 js = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 (BASE / "data.json").write_text(js, encoding="utf-8")
-tpl = (BASE / "template.html").read_text(encoding="utf-8")
-shared_css = CSS.read_text(encoding="utf-8")
-table_sorter = (ROOT / "tournament/dashboard-table-sort.js").read_text(encoding="utf-8")
-charts_js = (ROOT / "tournament/dashboard-charts.js").read_text(encoding="utf-8")
-page = (tpl.replace("__SHARED_CSS__", shared_css).replace("__CHARTS_JS__", charts_js)
-        .replace("__TABLE_SORT__", table_sorter)
-        .replace("__DATA__", js.replace("<", "\\u003c")))
+page = dashboard_page.render_page(BASE, js)
 (BASE / "stage-2-dashboard.html").write_text(page, encoding="utf-8")
 print(f"blocks={len(BLOCKS)} configs={len(out)} new={len(new_rows)} old={len(old_rows)} used={used}")
 print(f"best={meta['best']} {meta['bestBlock']} {meta['bestId']} positive={meta['positive']}")

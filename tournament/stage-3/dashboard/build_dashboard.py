@@ -24,6 +24,7 @@ A = _ap.parse_args()
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tournament"))
+import dashboard_page
 import sweep_row
 from functools import partial
 from sweep_row import nums, parse_summary, sha256_of
@@ -38,7 +39,6 @@ PLAN = ROOT / "tournament/stage-3/PLAN.md"
 POOL = ROOT / "tournament/stage-3/inputs/pristine-903w.txt"
 MANIFEST = DATA_DIR / "pristine/manifest.json"
 BIN = pathlib.Path(A.bin) if A.bin else ROOT / "target/release/poly-as.exe"
-CSS = ROOT / "tournament/dashboard.css"
 
 # Block id, short name, track class. "mixed" holds Kelly rows and flat $50 rows.
 BLOCKS = [
@@ -426,13 +426,7 @@ if not arch_meta and ARCHIVE.exists() and any(r.get("eq") for r in out):
     ARCHIVE.write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
 js = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 (BASE / "data.json").write_text(js, encoding="utf-8")
-tpl = (BASE / "template.html").read_text(encoding="utf-8")
-shared_css = CSS.read_text(encoding="utf-8")
-table_sorter = (ROOT / "tournament/dashboard-table-sort.js").read_text(encoding="utf-8")
-charts_js = (ROOT / "tournament/dashboard-charts.js").read_text(encoding="utf-8")
-page = (tpl.replace("__SHARED_CSS__", shared_css).replace("__CHARTS_JS__", charts_js)
-        .replace("__TABLE_SORT__", table_sorter)
-        .replace("__DATA__", js.replace("<", "\\u003c")))
+page = dashboard_page.render_page(BASE, js)
 (BASE / "stage-3-dashboard.html").write_text(page, encoding="utf-8")
 print(f"status={status} blocks={len(BLOCKS)} run={len(ran)} rows={len(out)} roster={len(ROSTER)}")
 print(f"approved={len(approved)} best={meta['best']} {meta['bestId']} tracks={meta['tracks']}")

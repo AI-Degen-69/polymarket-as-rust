@@ -1,8 +1,9 @@
 """Build compact dashboard data from the stage1 ledger (jsonl + md). All figures computed, none typed."""
-import json, re, statistics as st, collections, os, hashlib
+import json, re, statistics as st, collections, os, hashlib, sys
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-CSS_PATH = os.path.join(BASE, "..", "..", "dashboard.css")
+sys.path.insert(0, os.path.join(BASE, "..", ".."))
+import dashboard_page
 LEDGER_DIR = os.environ.get("STAGE1_LEDGER_DIR") or next(
     (d for d in (os.path.join(BASE, "..", "..", "..", "logs", "sweeps", "stage1"),
                  os.path.join(BASE, "..", "..", "logs", "sweeps", "stage1"),
@@ -335,25 +336,10 @@ js = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
 with open(os.path.join(BASE, "data.json"), "w", encoding="utf-8") as f:
     f.write(js)
 
-tpl_path = os.path.join(BASE, "template.html")
-tpl = None
-if os.path.exists(tpl_path):
-    with open(tpl_path, encoding="utf-8") as f:
-        tpl = f.read()
-if tpl:
-    with open(CSS_PATH, encoding="utf-8") as f:
-        shared_css = f.read()
-    with open(os.path.join(BASE, "..", "..", "dashboard-table-sort.js"), encoding="utf-8") as f:
-        table_sorter = f.read()
-    with open(os.path.join(BASE, "..", "..", "dashboard-charts.js"), encoding="utf-8") as f:
-        charts_js = f.read()
-    page = (tpl.replace("__SHARED_CSS__", shared_css)
-            .replace("__CHARTS_JS__", charts_js)
-            .replace("__TABLE_SORT__", table_sorter)
-            .replace("__DATA__", js.replace("<", "\\u003c")))
-    with open(os.path.join(BASE, "stage-1-dashboard.html"), "w", encoding="utf-8") as f:
-        f.write(page)
-    print("stage-1-dashboard.html bytes", os.path.getsize(os.path.join(BASE, "stage-1-dashboard.html")))
+page = dashboard_page.render_page(BASE, js)
+with open(os.path.join(BASE, "stage-1-dashboard.html"), "w", encoding="utf-8") as f:
+    f.write(page)
+print("stage-1-dashboard.html bytes", os.path.getsize(os.path.join(BASE, "stage-1-dashboard.html")))
 print("sweeps", len(sweeps), "configs", len(payload), "bytes", len(js.encode("utf-8")))
 print("\nMISMATCH top5:", len(mismatch))
 for m in mismatch: print("  ", m)
