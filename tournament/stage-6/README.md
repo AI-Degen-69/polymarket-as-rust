@@ -11,7 +11,7 @@
 - **Subfolders:** `inputs/`, `ledger/`, `dashboard/`.
 - **Launcher & Dashboard:**
   - Pre-run / live dashboard: [`dashboard/stage-6-dashboard.html`](dashboard/stage-6-dashboard.html) (rebuilt by [`dashboard/build_dashboard.py`](dashboard/build_dashboard.py))
-  - Single-command launcher: [`../../scripts/run-stage6.ps1`](../../scripts/run-stage6.ps1)
+  - Single-command launcher: [`../../scripts/run-stage6.ps1`](../../scripts/run-stage6.ps1) (thin wrapper over [`../../scripts/run-stage.ps1`](../../scripts/run-stage.ps1); stage data in [`../../scripts/stages/stage6.json`](../../scripts/stages/stage6.json), thresholds in `gates.json`)
   - On `20.12` (once `>= 300` virgin windows across `>= 12` UTC dates are collected):
     1. `pwsh -NoProfile -File scripts/run-stage6.ps1 -FreezePool`
     2. Commit `tournament/stage-6/inputs/pristine-virgin-oos.txt`
