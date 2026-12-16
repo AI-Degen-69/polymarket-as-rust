@@ -17,7 +17,7 @@ py -3 tournament/stage-1/dashboard/build_data.py
 
 `drawdown.py` reads the `summary` event at the tail of every replay jsonl and prints `sweeps N | matched N | unmatched N`. It takes about four minutes, because it reads every replay file under the sweep root. Without it, `build_data.py` still renders the page, but `MaxDD`, `ROMAD` and the section `05` account-value series stay empty. The replay jsonls were cleaned after the Stage 1 runs, so a rebuild today matches `0` sweeps and the chart shows its empty state; with logs present the chart fills from the same cache.
 
-`build_data.py` takes seconds. It writes `data.json` and renders `stage-1-dashboard.html` from `template.html`.
+`build_data.py` takes seconds. It writes `data.json` and renders `stage-1-dashboard.html` through `dashboard_page.py` (shared shell `../../dashboard-page.html` + `page.html`/`page.js`).
 
 Both scripts find the ledger at `logs/sweeps/stage1/`. Set `STAGE1_LEDGER_DIR` to point at another sweep root.
 
@@ -26,7 +26,7 @@ Both scripts find the ledger at `logs/sweeps/stage1/`. Set `STAGE1_LEDGER_DIR` t
 | File | Committed | Role |
 |---|---|---|
 | `stage-1-dashboard.html` | yes | The record. Values embedded, so the page reads with no rebuild |
-| `template.html` | yes | Page source |
+| `page.html` + `page.js` | yes | Stage copy blocks + stage script (shared shell: `../../dashboard-page.html`) |
 | `drawdown.py` | yes | Max drawdown and ROMAD from replay settle events |
 | `build_data.py` | yes | Builds the payload and renders the page |
 | `data.json` | no | Derived payload |
@@ -50,11 +50,11 @@ Section `04` lists every configuration that passed, one row per configuration, w
 
 The page uses the shared stage design and the shared seven-section order: gates, candidates, method, results, analysis, inputs, caveats. See [../../README.md](../../README.md#dashboard-section-order). The interface is in Hebrew and reads right to left, as in the Stage 2 and Stage 3 dashboards. The page reads one sweep layer at a time in section 05.
 
-The style comes from [`../../dashboard.css`](../../dashboard.css), inlined at build time. The page source holds a `<style>__SHARED_CSS__</style>` placeholder and no local CSS.
+The style comes from [`../../dashboard.css`](../../dashboard.css), inlined at build time. The shared shell holds a `<style>__SHARED_CSS__</style>` placeholder and no local CSS.
 
 ## Reading the page
 
-The page shows no win rate. Its percentage columns are `ROI` and `ROI−Base`. `ROI` is total net PnL divided by total deployed dollars. It is dollar-weighted, so a window with a cent of fills carries little weight. Its effect is not zero, so a tiny fill can still change the ratio. The ledger still stores a `win_pct` per config, copied from each sweep's `Win` cell. Rows from sweeps run before PR #213 keep the old all-window denominator, so do not read `win_pct` as the current win rate. The template does not use the field.
+The page shows no win rate. Its percentage columns are `ROI` and `ROI−Base`. `ROI` is total net PnL divided by total deployed dollars. It is dollar-weighted, so a window with a cent of fills carries little weight. Its effect is not zero, so a tiny fill can still change the ratio. The ledger still stores a `win_pct` per config, copied from each sweep's `Win` cell. Rows from sweeps run before PR #213 keep the old all-window denominator, so do not read `win_pct` as the current win rate. The page script does not use the field.
 
 The `Tail vs Baseline` column pairs the config's tail percentage with its signed `pp` change against the sweep baseline. Green means a smaller tail. Red means a larger tail. Grey means a change under `0.05pp`.
 

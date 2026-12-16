@@ -16,7 +16,7 @@ template. See tournament/dashboard-standard.md section 8.
 import pathlib
 import re
 
-_FRAGMENT = re.compile(r"<!--([A-Z0-9_]+)-->(.*?)<!--/\1-->", re.S)
+_FRAGMENT = re.compile(r"<!--([A-Z0-9_]+)-->(.*?)<!--/\1-->", re.DOTALL)
 _TOKENS = (
     "__TITLE__", "__EYEBROW__", "__H1__", "__SUB__", "__HEADER_TAIL__",
     "__BANNER__", "__SEC01__", "__CRITERIA__", "__RESULTS__", "__VERDICT__",

@@ -31,14 +31,14 @@ Run from the repository root:
 py -3 tournament/stage-2/dashboard/build_dashboard.py
 ```
 
-It writes `data.json` and renders `stage-2-dashboard.html` from `template.html`. It takes a few seconds. It needs the local sweep logs, which are git-ignored, so the committed `stage-2-dashboard.html` is the durable record. The build also reads per-window `window_end` tails through `scripts/equity_series.py` for the section `05` account-value chart (every series verified against its row Net). `--logs-dir` points the summary and log roots at another checkout.
+It writes `data.json` and renders `stage-2-dashboard.html` through `dashboard_page.py` (shared shell + `page.html`/`page.js`). It takes a few seconds. It needs the local sweep logs, which are git-ignored, so the committed `stage-2-dashboard.html` is the durable record. The build also reads per-window `window_end` tails through `scripts/equity_series.py` for the section `05` account-value chart (every series verified against its row Net). `--logs-dir` points the summary and log roots at another checkout.
 
 ## Files
 
 | File | Committed | Role |
 |---|---|---|
 | `stage-2-dashboard.html` | yes | The record. Values embedded |
-| `template.html` | yes | Page source |
+| `page.html` + `page.js` | yes | Stage copy blocks + stage script (shared shell: `../../dashboard-page.html`) |
 | `build_dashboard.py` | yes | Parses `summary.txt`, builds the payload, renders the page |
 | `data.json` | no | Derived payload |
 

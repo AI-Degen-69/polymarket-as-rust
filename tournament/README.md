@@ -14,7 +14,7 @@ tournament/
 │   └── roadmap.md                     # End-to-end Stages 0–8a/8b roadmap & dual-track governance
 ├── stage-1/                           # Split A Tournament (350w union, 43 blocks, 425 rows) — DONE
 │   ├── README.md                      # Stage 1 summary & changelog
-│   ├── dashboard/                     # Interactive Stage 1 Split A dashboard (stage-1-dashboard.html, template.html, build_data.py, drawdown.py)
+│   ├── dashboard/                     # Interactive Stage 1 Split A dashboard (stage-1-dashboard.html, page.html, page.js, build_data.py, drawdown.py)
 │   ├── ledger/                        # Persistent directional ledger (stage1-directional-ledger.md), stage1-baseline.json, checklist (JSONL stays local under logs/sweeps/stage1/)
 │   ├── scripts/                       # Stage 1 directional analyzer (analyze_stage1_sweep.py)
 │   └── inputs/                        # Input lists placeholder
