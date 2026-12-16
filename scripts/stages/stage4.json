@@ -1,0 +1,116 @@
+{
+  "stage": 4,
+  "title": "STAGE 4",
+  "root": "logs/sweeps/stage-4",
+  "watch": true,
+  "watchLabel": "Stage 4",
+  "windows": 903,
+  "resume": false,
+  "phases": [],
+  "pool": {
+    "kind": "pinned",
+    "list": "tournament/stage-3/inputs/pristine-903w.txt",
+    "expectedRows": 903,
+    "sha256": "8E75D610CC93743DFC2A120A2C9266192CFC0BC2EE60F00AA5C3B0BB13DB0E1F"
+  },
+  "afterRun": [
+    "Read the result: py -3 scripts/stage4-report.py",
+    "Check the tail and the log sums: py -3 scripts/stage3-tailcheck.py --stage 4"
+  ],
+  "units": [
+    {
+      "name": "S4-01a-cap100",
+      "group": "cap",
+      "args": {
+        "Bankrolls": ["off", "large"],
+        "KellyFractions": ["0.25"],
+        "MaxEntryProbs": ["0.7", "0.8"],
+        "KellyHardCap": 100
+      }
+    },
+    {
+      "name": "S4-01b-cap100",
+      "group": "cap",
+      "args": {
+        "Bankrolls": ["large"],
+        "KellyFractions": ["0.25"],
+        "MaxEntryProbs": ["0.7"],
+        "ToxicEntrySpreads": ["off", "20000", "30000", "40000", "50000"],
+        "AdmitCancelOrders": ["false"],
+        "KellyHardCap": 100
+      }
+    },
+    {
+      "name": "S4-02b-cap100",
+      "group": "cap",
+      "args": {
+        "Bankrolls": ["500", "750", "1000"],
+        "KellyFractions": ["0.25", "0.30"],
+        "KellyHardCap": 100
+      }
+    },
+    {
+      "name": "S4-01c-ep08-toxic",
+      "group": "tox",
+      "args": {
+        "Bankrolls": ["large"],
+        "KellyFractions": ["0.25"],
+        "MaxEntryProbs": ["0.8"],
+        "ToxicEntrySpreads": ["off", "20000", "30000"]
+      }
+    },
+    {
+      "name": "S4-02b-tox20000",
+      "group": "tox",
+      "args": {
+        "Bankrolls": ["750", "1000"],
+        "KellyFractions": ["0.25", "0.30"],
+        "ToxicEntrySpreads": ["20000"]
+      }
+    },
+    {
+      "name": "S4-L01a-lat100",
+      "group": "lat",
+      "args": {
+        "Bankrolls": ["off", "large"],
+        "KellyFractions": ["0.25"],
+        "MaxEntryProbs": ["0.7", "0.8"],
+        "LatencyMs": 100
+      }
+    },
+    {
+      "name": "S4-L01b-lat100",
+      "group": "lat",
+      "args": {
+        "Bankrolls": ["large"],
+        "KellyFractions": ["0.25"],
+        "MaxEntryProbs": ["0.7"],
+        "ToxicEntrySpreads": ["off", "20000", "30000", "40000", "50000"],
+        "AdmitCancelOrders": ["false"],
+        "LatencyMs": 100
+      }
+    },
+    {
+      "name": "S4-L02a-lat100",
+      "group": "lat",
+      "args": {
+        "Bankrolls": ["large"],
+        "KellyFractions": ["0.25"],
+        "MaxEntryProbs": ["0.7"],
+        "KellyHardCap": 100,
+        "ToxicEntrySpreads": ["off", "20000", "30000", "40000"],
+        "AdmitCancelOrders": ["false"],
+        "LatencyMs": 100
+      }
+    },
+    {
+      "name": "S4-L02b-lat100",
+      "group": "lat",
+      "args": {
+        "Bankrolls": ["500", "750", "1000"],
+        "KellyFractions": ["0.25", "0.30"],
+        "LatencyMs": 100
+      }
+    }
+  ]
+}
