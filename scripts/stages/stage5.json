@@ -1,0 +1,126 @@
+{
+  "stage": 5,
+  "title": "STAGE 5",
+  "root": "logs/sweeps/stage-5",
+  "watch": false,
+  "resume": true,
+  "phases": ["5A", "5B", "5C"],
+  "est": { "mode": "fixed", "secondsPerConfig": 385 },
+  "pool": {
+    "kind": "pinned",
+    "list": "tournament/stage-3/inputs/pristine-903w.txt",
+    "expectedRows": 903,
+    "sha256": "8E75D610CC93743DFC2A120A2C9266192CFC0BC2EE60F00AA5C3B0BB13DB0E1F"
+  },
+  "afterRun": [
+    "Next: rebuild dashboard with:",
+    "  py -3 tournament/stage-5/dashboard/build_dashboard.py"
+  ],
+  "units": [
+    {
+      "phase": "5A", "canon": "71-ie20-bench", "name": "S5-00-bench-lat20", "label": "Ireland 20ms · Bench",
+      "args": {
+        "Bankrolls": ["off"], "MaxEntryProbs": ["0.7", "0.8"], "LatencyMs": 20
+      }
+    },
+    {
+      "phase": "5A", "canon": "72-ie20-ktoxic", "name": "S5-01b-lat20", "label": "Ireland 20ms",
+      "args": {
+        "Bankrolls": ["large"], "KellyFractions": ["0.25"], "MaxEntryProbs": ["0.7"],
+        "ToxicEntrySpreads": ["off", "20000", "30000", "40000", "50000"], "AdmitCancelOrders": ["false"],
+        "KellyHardCap": 100, "LatencyMs": 20
+      }
+    },
+    {
+      "phase": "5A", "canon": "73-ie20-capscale", "name": "S5-02b-lat20", "label": "Ireland 20ms",
+      "args": {
+        "Bankrolls": ["750"], "KellyFractions": ["0.25", "0.30"], "MaxEntryProbs": ["0.8"],
+        "KellyHardCap": 100, "LatencyMs": 20
+      }
+    },
+    {
+      "phase": "5A", "canon": "74-ie20-ep08tox", "name": "S5-01c-lat20", "label": "Ireland 20ms",
+      "args": {
+        "Bankrolls": ["large"], "KellyFractions": ["0.25"], "MaxEntryProbs": ["0.8"],
+        "ToxicEntrySpreads": ["off", "20000", "30000"], "LatencyMs": 20
+      }
+    },
+    {
+      "phase": "5A", "canon": "75-ie20-toxscale", "name": "S5-02c-lat20", "label": "Ireland 20ms",
+      "args": {
+        "Bankrolls": ["750", "1000"], "KellyFractions": ["0.25", "0.30"], "MaxEntryProbs": ["0.8"],
+        "ToxicEntrySpreads": ["20000"], "LatencyMs": 20
+      }
+    },
+    {
+      "phase": "5B", "canon": "76-lon5-bench", "name": "S5-00-bench-lat5", "label": "London 5ms · Bench",
+      "args": {
+        "Bankrolls": ["off"], "MaxEntryProbs": ["0.7", "0.8"], "LatencyMs": 5
+      }
+    },
+    {
+      "phase": "5B", "canon": "77-lon5-ktoxic", "name": "S5-01b-lat5", "label": "London 5ms",
+      "args": {
+        "Bankrolls": ["large"], "KellyFractions": ["0.25"], "MaxEntryProbs": ["0.7"],
+        "ToxicEntrySpreads": ["off", "20000", "30000", "40000", "50000"], "AdmitCancelOrders": ["false"],
+        "KellyHardCap": 100, "LatencyMs": 5
+      }
+    },
+    {
+      "phase": "5B", "canon": "78-lon5-capscale", "name": "S5-02b-lat5", "label": "London 5ms",
+      "args": {
+        "Bankrolls": ["750"], "KellyFractions": ["0.25", "0.30"], "MaxEntryProbs": ["0.8"],
+        "KellyHardCap": 100, "LatencyMs": 5
+      }
+    },
+    {
+      "phase": "5B", "canon": "79-lon5-ep08tox", "name": "S5-01c-lat5", "label": "London 5ms",
+      "args": {
+        "Bankrolls": ["large"], "KellyFractions": ["0.25"], "MaxEntryProbs": ["0.8"],
+        "ToxicEntrySpreads": ["off", "20000", "30000"], "LatencyMs": 5
+      }
+    },
+    {
+      "phase": "5B", "canon": "80-lon5-toxscale", "name": "S5-02c-lat5", "label": "London 5ms",
+      "args": {
+        "Bankrolls": ["750", "1000"], "KellyFractions": ["0.25", "0.30"], "MaxEntryProbs": ["0.8"],
+        "ToxicEntrySpreads": ["20000"], "LatencyMs": 5
+      }
+    },
+    {
+      "phase": "5C", "canon": "81-s60-bench", "name": "S5-00-bench-lat60", "label": "Stress 60ms · Bench",
+      "args": {
+        "Bankrolls": ["off"], "MaxEntryProbs": ["0.7", "0.8"], "LatencyMs": 60
+      }
+    },
+    {
+      "phase": "5C", "canon": "82-s60-ktoxic", "name": "S5-01b-lat60", "label": "Stress 60ms",
+      "args": {
+        "Bankrolls": ["large"], "KellyFractions": ["0.25"], "MaxEntryProbs": ["0.7"],
+        "ToxicEntrySpreads": ["off", "20000", "30000", "40000", "50000"], "AdmitCancelOrders": ["false"],
+        "KellyHardCap": 100, "LatencyMs": 60
+      }
+    },
+    {
+      "phase": "5C", "canon": "83-s60-capscale", "name": "S5-02b-lat60", "label": "Stress 60ms",
+      "args": {
+        "Bankrolls": ["750"], "KellyFractions": ["0.25", "0.30"], "MaxEntryProbs": ["0.8"],
+        "KellyHardCap": 100, "LatencyMs": 60
+      }
+    },
+    {
+      "phase": "5C", "canon": "84-s60-ep08tox", "name": "S5-01c-lat60", "label": "Stress 60ms",
+      "args": {
+        "Bankrolls": ["large"], "KellyFractions": ["0.25"], "MaxEntryProbs": ["0.8"],
+        "ToxicEntrySpreads": ["off", "20000", "30000"], "LatencyMs": 60
+      }
+    },
+    {
+      "phase": "5C", "canon": "85-s60-toxscale", "name": "S5-02c-lat60", "label": "Stress 60ms",
+      "args": {
+        "Bankrolls": ["750", "1000"], "KellyFractions": ["0.25", "0.30"], "MaxEntryProbs": ["0.8"],
+        "ToxicEntrySpreads": ["20000"], "LatencyMs": 60
+      }
+    }
+  ]
+}

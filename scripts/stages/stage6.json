@@ -1,0 +1,74 @@
+{
+  "stage": 6,
+  "title": "STAGE 6",
+  "root": "logs/sweeps/stage-6",
+  "watch": false,
+  "resume": true,
+  "phases": ["6A", "6B"],
+  "est": { "mode": "perWindow", "factor": 0.43, "min": 30 },
+  "pool": {
+    "kind": "virgin",
+    "list": "tournament/stage-6/inputs/pristine-virgin-oos.txt",
+    "stage3PoolList": "tournament/stage-3/inputs/pristine-903w.txt",
+    "stage3ExpectedRows": 903,
+    "gates": "tournament/stage-6/gates.json",
+    "plan": "tournament/stage-6/PLAN.md",
+    "pinnedBinSha256": "72135CC8D585C501A5116EA6E3D3E99CB6878831909842709F4B1E240B24590A",
+    "dashboard": "tournament/stage-6/dashboard/build_dashboard.py"
+  },
+  "afterRun": [],
+  "units": [
+    {
+      "phase": "6A", "canon": "86-oos-ie20-cand", "cfgCanon": "86-a", "cand": "65-b",
+      "blockDir": "S6-01-cand-lat20", "name": "S6-01-cand-lat20/86-a_65-b",
+      "label": "Ireland 20ms · Primary Cap $300",
+      "args": {
+        "Bankrolls": ["large"], "KellyFractions": ["0.25"], "MaxEntryProbs": ["0.8"],
+        "ToxicEntrySpreads": ["20000"], "LatencyMs": 20
+      }
+    },
+    {
+      "phase": "6A", "canon": "86-oos-ie20-cand", "cfgCanon": "86-b", "cand": "46-b",
+      "blockDir": "S6-01-cand-lat20", "name": "S6-01-cand-lat20/86-b_46-b",
+      "label": "Ireland 20ms · Conservative Cap $100",
+      "args": {
+        "Bankrolls": ["large"], "KellyFractions": ["0.25"], "MaxEntryProbs": ["0.7"],
+        "ToxicEntrySpreads": ["20000"], "AdmitCancelOrders": ["false"], "KellyHardCap": 100, "LatencyMs": 20
+      }
+    },
+    {
+      "phase": "6A", "canon": "87-oos-ie20-bench", "cfgCanon": "87-a", "cand": "44-c",
+      "blockDir": "S6-00-bench-lat20", "name": "S6-00-bench-lat20",
+      "label": "Ireland 20ms · Benchmark DEFAULTS",
+      "args": {
+        "Bankrolls": ["off"], "MaxEntryProbs": ["0.8"], "LatencyMs": 20
+      }
+    },
+    {
+      "phase": "6B", "canon": "88-oos-lon5-cand", "cfgCanon": "88-a", "cand": "65-b",
+      "blockDir": "S6-01-cand-lat5", "name": "S6-01-cand-lat5/88-a_65-b",
+      "label": "London 5ms · Primary Cap $300",
+      "args": {
+        "Bankrolls": ["large"], "KellyFractions": ["0.25"], "MaxEntryProbs": ["0.8"],
+        "ToxicEntrySpreads": ["20000"], "LatencyMs": 5
+      }
+    },
+    {
+      "phase": "6B", "canon": "88-oos-lon5-cand", "cfgCanon": "88-b", "cand": "46-b",
+      "blockDir": "S6-01-cand-lat5", "name": "S6-01-cand-lat5/88-b_46-b",
+      "label": "London 5ms · Conservative Cap $100",
+      "args": {
+        "Bankrolls": ["large"], "KellyFractions": ["0.25"], "MaxEntryProbs": ["0.7"],
+        "ToxicEntrySpreads": ["20000"], "AdmitCancelOrders": ["false"], "KellyHardCap": 100, "LatencyMs": 5
+      }
+    },
+    {
+      "phase": "6B", "canon": "89-oos-lon5-bench", "cfgCanon": "89-a", "cand": "44-c",
+      "blockDir": "S6-00-bench-lat5", "name": "S6-00-bench-lat5",
+      "label": "London 5ms · Benchmark DEFAULTS",
+      "args": {
+        "Bankrolls": ["off"], "MaxEntryProbs": ["0.8"], "LatencyMs": 5
+      }
+    }
+  ]
+}

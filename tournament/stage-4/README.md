@@ -25,7 +25,7 @@ py -3 scripts/stage4-report.py
 py -3 scripts/stage3-tailcheck.py --stage 4
 ```
 
-`run-stage4.ps1` stops the run when the release binary, the pool hash, the `903`-row count, a running `poly-as.exe`, or a block directory fails a check.
+`run-stage4.ps1` stops the run when the release binary, the pool hash, the `903`-row count, a running `poly-as.exe`, or a block directory fails a check. All stage launchers and watchers (`run-stage4/5/6.ps1`, `watch-stage3/4.ps1`) are thin wrappers over one launcher, `scripts/run-stage.ps1`; stage data lives in `scripts/stages/stage<N>.json`. The commands above are unchanged.
 
 The latency arm passes `-LatencyMs 100` to `scripts/sweep-params.ps1`. The sweep writes that value to its manifest and rejects a resume at another value.
 

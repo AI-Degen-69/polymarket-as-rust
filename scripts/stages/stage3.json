@@ -1,0 +1,19 @@
+{
+  "stage": 3,
+  "title": "STAGE 3",
+  "root": "logs/sweeps/stage-3",
+  "watch": true,
+  "watchLabel": "Stage 3",
+  "windows": 903,
+  "resume": false,
+  "phases": [],
+  "units": [
+    { "name": "S2-01a-anchor-and-kelly-prob", "configs": 4 },
+    { "name": "S2-01b-kelly-ep07-toxic-plateau", "configs": 5 },
+    { "name": "S2-02a-kelly-ep07-cap100", "configs": 4 },
+    { "name": "S2-02b-kelly-scale-grid", "configs": 6 },
+    { "name": "S2-04a-small-safe-canary", "configs": 2 },
+    { "name": "S2-04d-leg1-const-notional", "configs": 4 },
+    { "name": "S2-05d-maxpair-970k", "configs": 1 }
+  ]
+}
