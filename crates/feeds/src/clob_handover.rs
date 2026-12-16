@@ -1,9 +1,11 @@
 use std::borrow::Cow;
 use std::time::{Duration, Instant};
 
+use core_types::{MicroUsdc, OrderSide, Outcome, SharesMicro};
 use serde::Deserialize;
 
-use crate::parse::de_opt_string_or_u64;
+use crate::events::PolyMarketEvent;
+use crate::parse::de_opt_lenient_u64;
 
 pub(crate) const MAX_STANDBY_BUFFER_FRAMES: usize = 32_768;
 pub(crate) const MAX_OVERLAP_WAIT: Duration = Duration::from_secs(6);
@@ -140,7 +142,7 @@ enum StandbySeqProbe<'a> {
     Book {
         #[serde(default, borrow)]
         epoch: Option<Cow<'a, str>>,
-        #[serde(default, deserialize_with = "de_opt_string_or_u64")]
+        #[serde(default, deserialize_with = "de_opt_lenient_u64")]
         seq: Option<u64>,
     },
     #[serde(other)]
@@ -151,7 +153,7 @@ enum StandbySeqProbe<'a> {
 struct StandbySeqItem<'a> {
     #[serde(default, borrow)]
     epoch: Option<Cow<'a, str>>,
-    #[serde(default, deserialize_with = "de_opt_string_or_u64")]
+    #[serde(default, deserialize_with = "de_opt_lenient_u64")]
     seq: Option<u64>,
 }
 
@@ -218,6 +220,110 @@ pub(crate) fn extract_frame_seq_span(text: &str) -> Option<FrameSeqSpan> {
         return acc;
     }
     None
+}
+
+const MAX_BOUNDARY_UNSEQ: usize = 64;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BoundaryUnseqKey {
+    LastTrade {
+        outcome: Outcome,
+        side: OrderSide,
+        price: MicroUsdc,
+        size: SharesMicro,
+        exch_ts_ms: u64,
+    },
+    TickSizeChange {
+        outcome: Outcome,
+        new_tick_micro: MicroUsdc,
+        exch_ts_ms: u64,
+    },
+    BestBidAsk {
+        outcome: Outcome,
+        best_bid: Option<MicroUsdc>,
+        best_ask: Option<MicroUsdc>,
+        exch_ts_ms: u64,
+    },
+}
+
+impl BoundaryUnseqKey {
+    pub(crate) fn from_event(ev: &PolyMarketEvent) -> Option<Self> {
+        match *ev {
+            PolyMarketEvent::LastTrade {
+                outcome,
+                side,
+                price,
+                size,
+                exch_ts_ms,
+                ..
+            } => Some(Self::LastTrade {
+                outcome,
+                side,
+                price,
+                size,
+                exch_ts_ms,
+            }),
+            PolyMarketEvent::TickSizeChange {
+                outcome,
+                new_tick_micro,
+                exch_ts_ms,
+                ..
+            } => Some(Self::TickSizeChange {
+                outcome,
+                new_tick_micro,
+                exch_ts_ms,
+            }),
+            PolyMarketEvent::BestBidAsk {
+                outcome,
+                best_bid,
+                best_ask,
+                exch_ts_ms,
+                ..
+            } => Some(Self::BestBidAsk {
+                outcome,
+                best_bid,
+                best_ask,
+                exch_ts_ms,
+            }),
+            PolyMarketEvent::BookSnapshot { .. } | PolyMarketEvent::PriceChange { .. } => None,
+        }
+    }
+}
+
+/// Bounded log of unsequenced events emitted on the active stream since the last `seq` advance.
+///
+/// Used during handover replay to suppress duplicate boundary trades/BBAs already emitted by
+/// the active socket while preserving any unsequenced event that only the standby socket saw.
+#[derive(Debug, Default)]
+pub(crate) struct BoundaryUnseqLog {
+    entries: Vec<BoundaryUnseqKey>,
+}
+
+impl BoundaryUnseqLog {
+    pub(crate) fn clear(&mut self) {
+        self.entries.clear();
+    }
+
+    pub(crate) fn record(&mut self, ev: &PolyMarketEvent) {
+        if let Some(key) = BoundaryUnseqKey::from_event(ev) {
+            if self.entries.len() >= MAX_BOUNDARY_UNSEQ {
+                self.entries.remove(0);
+            }
+            self.entries.push(key);
+        }
+    }
+
+    pub(crate) fn consume_if_seen(&mut self, ev: &PolyMarketEvent) -> bool {
+        let Some(key) = BoundaryUnseqKey::from_event(ev) else {
+            return false;
+        };
+        if let Some(pos) = self.entries.iter().position(|e| *e == key) {
+            self.entries.remove(pos);
+            true
+        } else {
+            false
+        }
+    }
 }
 
 #[cfg(test)]
