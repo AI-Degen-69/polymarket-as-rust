@@ -214,7 +214,7 @@ function Invoke-PythonScript([string[]]$PyCmd, [string[]]$ScriptArgs) {
     }
     $exe = $PyCmd[0]
     $prefix = if ($PyCmd.Count -gt 1) { @($PyCmd[1..($PyCmd.Count - 1)]) } else { @() }
-    & $exe @($prefix + $ScriptArgs)
+    & $exe @($prefix + $ScriptArgs) | Out-Host
     return $LASTEXITCODE
 }
 
