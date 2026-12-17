@@ -92,14 +92,14 @@ SPECS = [
     dict(
         block="S6-01-cand-lat20", canonBlock="86-oos-ie20-cand", id="#1/2", idx=1, cfgCanon="86-a",
         runDir="S6-01-cand-lat20/86-a_65-b", arm="lat20", latMs="20",
-        role="primary", cand="65-b", sourceId="65-b (=66-c)",
+        role="primary", cand="65-b", sourceId="65-b",
         params=dict(Bankroll="large", EP="0.8", c="0.25", Tox="$0.02", AdmitCxl="false", Cap="$300", Lat="20"),
         note="מועמד ראשי Cap $300 · הוקפא משלב 5 באישור מפעיל",
     ),
     dict(
         block="S6-01-cand-lat20", canonBlock="86-oos-ie20-cand", id="#2/2", idx=2, cfgCanon="86-b",
         runDir="S6-01-cand-lat20/86-b_46-b", arm="lat20", latMs="20",
-        role="conservative", cand="46-b", sourceId="46-b (63-b)",
+        role="conservative", cand="46-b", sourceId="46-b",
         params=dict(Bankroll="large", EP="0.7", c="0.25", Tox="$0.02", AdmitCxl="false", Cap="$100", Lat="20"),
         note="מועמד שמרני Cap $100 · MaxDD נמוך בטורניר (5%–6%)",
     ),
@@ -113,14 +113,14 @@ SPECS = [
     dict(
         block="S6-01-cand-lat5", canonBlock="88-oos-lon5-cand", id="#1/2", idx=1, cfgCanon="88-a",
         runDir="S6-01-cand-lat5/88-a_65-b", arm="lat5", latMs="5",
-        role="primary", cand="65-b", sourceId="65-b (=66-c)",
+        role="primary", cand="65-b", sourceId="65-b",
         params=dict(Bankroll="large", EP="0.8", c="0.25", Tox="$0.02", AdmitCxl="false", Cap="$300", Lat="5"),
         note="מועמד ראשי Cap $300 · זרוע קו־לוקיישן לונדון 5ms",
     ),
     dict(
         block="S6-01-cand-lat5", canonBlock="88-oos-lon5-cand", id="#2/2", idx=2, cfgCanon="88-b",
         runDir="S6-01-cand-lat5/88-b_46-b", arm="lat5", latMs="5",
-        role="conservative", cand="46-b", sourceId="46-b (63-b)",
+        role="conservative", cand="46-b", sourceId="46-b",
         params=dict(Bankroll="large", EP="0.7", c="0.25", Tox="$0.02", AdmitCxl="false", Cap="$100", Lat="5"),
         note="מועמד שמרני Cap $100 · זרוע קו־לוקיישן לונדון 5ms",
     ),
@@ -913,7 +913,7 @@ def main() -> None:
             ci_s = f"{r['dayCiLo']:+.4f}" if r.get("dayCiLo") is not None else "n/a"
             net_s = f"${r['net0']:+.2f}" if r.get("net0") is not None else "n/a"
             dd_s = f"{(r.get('gate') or {}).get('maxdd')}%" if (r.get("gate") or {}).get("maxdd") is not None else "n/a"
-            print(f"  {r['cfgCanon']} ({r['cand']} @ {r['arm']}): state={r.get('stage6State')} net0={net_s} dd={dd_s} ciLo={ci_s}")
+            print(f"  {r['cand']} @ {r['arm']}: state={r.get('stage6State')} net0={net_s} dd={dd_s} ciLo={ci_s}")
     print("stage-6-dashboard.html bytes", (BASE / "stage-6-dashboard.html").stat().st_size)
 
 

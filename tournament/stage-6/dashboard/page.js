@@ -11,7 +11,7 @@ const BLOCKCANON = {
 };
 const bcodeOf = slug => { const m = BLOCKCANON[slug]; return m ? String(m[0]).padStart(2,"0") + "-" + m[1] : slug; };
 const bcode = r => r.canonBlock || bcodeOf(r.block);
-const ccode = r => r.cfgCanon || r.id;
+const ccode = r => r.cand || r.cfgCanon || r.id;
 
 const money4 = v => v==null ? "—" : `<bdi dir="ltr">${v<0?"−$":"+$"}${Math.abs(v).toFixed(4)}/w</bdi>`;
 const bps = v => v==null ? "—" : `<bdi dir="ltr">${v>=0?"+":""}${v.toFixed(1)}</bdi>`;
@@ -143,7 +143,7 @@ const CAND_DEFAULTS = {"Bankroll":"off","EP":"0.8","c":"off","Tox":"off","AdmitC
 const CAND_ARG = ["Lat"];
 const CAND_COLS = ["Bankroll","EP","c","Tox","AdmitCxl","Cap","Lat"];
 const CAND_NAMES = {Bankroll:"Bankroll", EP:"Entry Prob", c:"Kelly c", Tox:"Toxic Spr", AdmitCxl:"Admit Cxl", Cap:"KellyHardCap", Lat:"Latency ms"};
-const CAND_STICKY = ["בלוק", "הגדרה", "רמת דיליי"];
+const CAND_STICKY = ["בלוק הרצה", "מועמד", "רמת דיליי"];
 function candRows(){
   return ROWS.map(r => ({
     g:[bcode(r), ccode(r), ARM[r.arm] || r.arm],
@@ -167,7 +167,7 @@ function defaultsRowHTML(){
     : "עוגן Stage 5: +$83.99 (20ms) / +$79.41 (5ms) · יימדד מחדש ב־S6-00-bench מול המועמדים";
   return `<tr class="defaults-row">
     <td><span class="def-badge">DEFAULTS</span></td>
-    <td class="num" style="text-align:start">${d20 ? '<span class="src">87-a</span>' : "בסיס"}</td>
+    <td class="num" style="text-align:start">${d20 ? '<span class="src">44-c</span>' : "בסיס"}</td>
     <td><span class="val-default">בקרה (DEFAULTS.json · $50 · EP 0.8 · Tox off)</span></td>
     <td class="num ${d20 ? cls(d20.net0) : "c-na"}">${d20 ? money(d20.net0) : "—"}</td>
     <td class="num c-na">—</td>
@@ -192,7 +192,7 @@ function rowHTML(r){
   const syncCell = !r.measured ? "—" : syncOk ? `<span class="pill pass">0 err · ${r.logN}w</span>` : `<span class="pill fail">שגיאה</span>`;
   return `<tr tabindex="0" data-row="${ROWS.indexOf(r)}">
     <td class="cg-id"><span class="src">${esc(bcode(r))}</span></td>
-    <td class="cg-id"><span class="src">${esc(ccode(r))} · ${esc(r.cand)}</span></td>
+    <td class="cg-id"><span class="src">${esc(ccode(r))}</span></td>
     <td class="cg-id">${chips}</td>
     <td class="num cg-perf ${cls(r.net0)}">${r.measured?money(r.net0):"—"}</td>
     <td class="num cg-perf ${cls(r.deltaBenchNet)}">${r.measured && r.role!=="bench" ? money(r.deltaBenchNet) : "—"}</td>
@@ -277,7 +277,7 @@ document.getElementById("cmpTag").textContent = M.scored === 0 ? "ממתין ל�
   });
   ROWS.forEach((r, i) => {
     const cx = pL + pw * (i + 0.5) / ROWS.length;
-    svg += `<text x="${cx.toFixed(1)}" y="${pT+ph+16}" text-anchor="middle" font-size="9.5" fill="#cbd5e1" font-family="var(--mono)">${esc(r.cfgCanon)} ${esc(r.cand)}</text>`;
+    svg += `<text x="${cx.toFixed(1)}" y="${pT+ph+16}" text-anchor="middle" font-size="9.5" fill="#cbd5e1" font-family="var(--mono)">${esc(r.cand)}</text>`;
     svg += `<text x="${cx.toFixed(1)}" y="${pT+ph+29}" text-anchor="middle" font-size="8.5" fill="#64748b" font-family="var(--mono)">${r.arm==="lat20"?"20ms":"5ms"}</text>`;
     if(r.s5Net0 != null){
       const yTop = Math.min(y0, Y(r.s5Net0)), h = Math.max(2, Math.abs(Y(r.s5Net0) - y0));
@@ -293,7 +293,7 @@ document.getElementById("cmpTag").textContent = M.scored === 0 ? "ממתין ל�
   box.innerHTML = svg;
   box.querySelectorAll(".cmp-bar").forEach(el => {
     const r = ROWS[+el.getAttribute("data-i")];
-    bindTip(el, `<b>${esc(r.cfgCanon)} · ${esc(r.cand)} (${r.arm==="lat20"?"20ms":"5ms"})</b><br>Stage 6 Virgin: ${money(r.net0)}<br>Stage 5 (903w): ${money(r.s5Net0)}`);
+    bindTip(el, `<b>${esc(r.cand)} (${r.arm==="lat20"?"20ms":"5ms"})</b><br>Stage 6 Virgin: ${money(r.net0)}<br>Stage 5 (903w): ${money(r.s5Net0)}`);
   });
 })();
 
@@ -330,14 +330,14 @@ document.getElementById("riskTag").textContent = M.scored === 0 ? "ממתין ל
     const cx = X(r.gate.maxdd), cy = Y(r.dayCiLo);
     const col = r.role === "bench" ? "#2962ff" : eligOf(r) ? "#26a69a" : "#ef5350";
     svg += `<g class="rs6-pt" data-i="${idx}"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5.5" fill="${col}" stroke="#0b0f17" stroke-width="1.4"/>`;
-    svg += `<text x="${(cx+8).toFixed(1)}" y="${(cy+3).toFixed(1)}" font-size="9" fill="#cbd5e1" font-family="var(--mono)">${esc(r.cfgCanon)} ${esc(r.cand)}</text></g>`;
+    svg += `<text x="${(cx+8).toFixed(1)}" y="${(cy+3).toFixed(1)}" font-size="9" fill="#cbd5e1" font-family="var(--mono)">${esc(r.cand)} · ${esc(r.arm==="lat20"?"20ms":"5ms")}</text></g>`;
   });
   svg += `</svg></div>`;
   box.innerHTML = svg;
   window.tvAttachCrosshair(box.querySelector("svg"), { W, H, pL, pR, pT, pB, xMin: 0, xMax: maxX, yMin: rSc.lo, yMax: rSc.hi, fmtX: v => v.toFixed(1) + "%", fmtY: fmtCi });
   box.querySelectorAll(".rs6-pt").forEach(el => {
     const r = pts[+el.getAttribute("data-i")];
-    bindTip(el, `<b>${esc(r.cfgCanon)} · ${esc(r.cand)} (${esc(ARM[r.arm])})</b><br>Net: ${money(r.net0)} · MaxDD: ${pp(r.gate.maxdd)}<br>DayCI95_Lo: ${money4(r.dayCiLo)} · ימים חיוביים: ${r.posDays}/${r.days}`);
+    bindTip(el, `<b>${esc(r.cand)} (${esc(ARM[r.arm])})</b><br>Net: ${money(r.net0)} · MaxDD: ${pp(r.gate.maxdd)}<br>DayCI95_Lo: ${money4(r.dayCiLo)} · ימים חיוביים: ${r.posDays}/${r.days}`);
   });
 })();
 

@@ -118,6 +118,8 @@ function Get-UnitConfigs($Unit) {
 }
 
 function Get-UnitDisplay($Unit) {
+    $candId = Get-Prop $Unit "cand"
+    if (-not [string]::IsNullOrWhiteSpace([string]$candId)) { return [string]$candId }
     $cfg = Get-Prop $Unit "cfgCanon"
     if (-not [string]::IsNullOrWhiteSpace([string]$cfg)) { return [string]$cfg }
     $canon = Get-Prop $Unit "canon"
@@ -615,6 +617,7 @@ if ($Block.Count -gt 0) {
             $u = $_
             $needle -eq [string](Get-Prop $u "name") -or
             $needle -eq [string](Get-Prop $u "canon") -or
+            $needle -eq [string](Get-Prop $u "cand") -or
             $needle -eq [string](Get-Prop $u "cfgCanon") -or
             $needle -eq [string](Get-Prop $u "blockDir")
         })
@@ -625,6 +628,7 @@ if ($Block.Count -gt 0) {
         $u = $_
         $wanted -contains [string](Get-Prop $u "name") -or
         $wanted -contains [string](Get-Prop $u "canon") -or
+        $wanted -contains [string](Get-Prop $u "cand") -or
         $wanted -contains [string](Get-Prop $u "cfgCanon") -or
         $wanted -contains [string](Get-Prop $u "blockDir")
     })
@@ -717,7 +721,7 @@ if ($poolKind -eq "pinned") {
         Write-Host "-----------------------------------------------------------------------"
         Write-Host "Locked Stage 6 Plan (6 runs across 4 canonical blocks):"
         foreach ($u in $units) {
-            Write-Host ("  [{0}] {1,-18} | {2,-4} ({3,-4}) | {4}" -f (Get-Prop $u "phase"), (Get-Prop $u "canon"), (Get-Prop $u "cfgCanon"), (Get-Prop $u "cand"), (Get-Prop $u "label"))
+            Write-Host ("  [{0}] {1,-18} | {2,-4} | {3}" -f (Get-Prop $u "phase"), (Get-Prop $u "canon"), (Get-Prop $u "cand"), (Get-Prop $u "label"))
         }
         Write-Host "-----------------------------------------------------------------------"
         Write-Host "Next steps when collection reaches >= 300w across >= 7 UTC dates:" -ForegroundColor Cyan
