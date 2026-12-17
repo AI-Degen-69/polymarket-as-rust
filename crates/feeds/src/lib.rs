@@ -83,6 +83,42 @@ mod tests {
     use super::*;
 
     #[test]
+    fn clob_latest_snapshot_pair_start_picks_newest_complete_pair() {
+        use std::collections::VecDeque;
+
+        use crate::clob_handover::{BufferedStandbyFrame, latest_snapshot_pair_start};
+
+        let frame = |up: bool, dn: bool| BufferedStandbyFrame {
+            text: "{}".to_string(),
+            epoch: None,
+            max_seq: None,
+            unseq_floor: None,
+            has_up_book: up,
+            has_dn_book: dn,
+        };
+
+        let mut buf = VecDeque::new();
+        buf.push_back(frame(true, false));
+        buf.push_back(frame(false, true));
+        buf.push_back(frame(false, false));
+        buf.push_back(frame(true, false));
+        buf.push_back(frame(false, false));
+        buf.push_back(frame(false, true));
+        buf.push_back(frame(false, false));
+        assert_eq!(latest_snapshot_pair_start(&buf), Some(3));
+
+        let mut same_frame = VecDeque::new();
+        same_frame.push_back(frame(true, true));
+        same_frame.push_back(frame(false, false));
+        assert_eq!(latest_snapshot_pair_start(&same_frame), Some(0));
+
+        let mut missing_side = VecDeque::new();
+        missing_side.push_back(frame(true, false));
+        missing_side.push_back(frame(false, false));
+        assert_eq!(latest_snapshot_pair_start(&missing_side), None);
+    }
+
+    #[test]
     fn numeric_parse_e8_and_flexible_micro_vectors() {
         assert_eq!(parse_decimal_e8(b"91250.12345678"), Ok(9_125_012_345_678));
         assert_eq!(parse_decimal_e8(b"12.450"), Ok(1_245_000_000));
@@ -1410,7 +1446,7 @@ mod tests {
             let mut ws1 = accept_async(sock1).await.unwrap();
             let _ = ws1.next().await;
 
-            // Send 700 frames (>= STANDBY_SPAWN_FRAMES=600) with constant timestamp (0 lag).
+            // Send initial frames (>= STANDBY_SPAWN_FRAMES=1) with constant timestamp (0 lag).
             for s in 1..=700_u64 {
                 let _ = ws1.send(Message::Text(seq_frame(s).into())).await;
             }
@@ -1421,11 +1457,14 @@ mod tests {
             let _ = ws2.next().await;
             conn2_ready_srv.notify_one();
 
-            // Active continues up to seq=2_250 (>= ACTIVE_ROTATE_FRAMES=2_200); standby overlaps at seq=1_500..=2_300.
-            for s in 701..=2_250_u64 {
+            // Active continues up to seq=ACTIVE_ROTATE_FRAMES+50; standby overlaps at seq=1_500..=ACTIVE_ROTATE_FRAMES+100.
+            let rotate_at = crate::clob_handover::ACTIVE_ROTATE_FRAMES;
+            let active_end = rotate_at + 50;
+            let standby_end = rotate_at + 100;
+            for s in 701..=active_end {
                 let _ = ws1.send(Message::Text(seq_frame(s).into())).await;
             }
-            for s in 1_500..=2_300_u64 {
+            for s in 1_500..=standby_end {
                 let _ = ws2.send(Message::Text(seq_frame(s).into())).await;
             }
             tokio::time::sleep(Duration::from_secs(2)).await;
@@ -1439,7 +1478,7 @@ mod tests {
         cfg.handover_lag_sustain = Duration::from_secs(60);
         cfg.ping_interval = Duration::from_secs(30);
 
-        let (prod, mut cons) = RingBuffer::new(4096);
+        let (prod, mut cons) = RingBuffer::new(8192);
         let (htx, mut hrx) = mpsc::channel(64);
         let (ctx, crx) = mpsc::channel(8);
         let handle = tokio::spawn(
@@ -1452,13 +1491,15 @@ mod tests {
             .await
             .expect("standby should spawn via STANDBY_SPAWN_FRAMES");
 
+        let expected_total =
+            usize::try_from(crate::clob_handover::ACTIVE_ROTATE_FRAMES + 100).unwrap();
         let mut count = 0_usize;
         let deadline = Instant::now() + Duration::from_secs(5);
         while Instant::now() < deadline {
             while cons.pop().is_ok() {
                 count += 1;
             }
-            if count >= 2_300 {
+            if count >= expected_total {
                 break;
             }
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -1473,7 +1514,7 @@ mod tests {
                 disconnects += 1;
             }
         }
-        assert_eq!(count, 2_300);
+        assert_eq!(count, expected_total);
         assert_eq!(disconnects, 0);
         assert_eq!(stats.seamless_handovers, 1);
         assert_eq!(stats.reconnects, 0);
@@ -1781,6 +1822,310 @@ mod tests {
             saw_disconnected,
             "must emit Disconnected when epoch changes without overlap proof in new epoch"
         );
+        assert_eq!(stats.seamless_handovers, 0);
+    }
+
+    #[tokio::test]
+    async fn clob_disconnect_before_overlap_recovers_via_standby_snapshots_without_disconnect() {
+        let ws_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let ws_addr = ws_listener.local_addr().unwrap();
+        let conn2_ready = Arc::new(tokio::sync::Notify::new());
+        let conn2_ready_srv = Arc::clone(&conn2_ready);
+
+        let srv = tokio::spawn(async move {
+            let book_pair = r#"[
+                {"event_type":"book","asset_id":"UP1","timestamp":"1782753350000","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]},
+                {"event_type":"book","asset_id":"DN1","timestamp":"1782753350000","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]}
+            ]"#;
+            let seq_frame = |seq: u64| {
+                format!(
+                    r#"{{"event_type":"price_change","timestamp":"1782753350010","price_changes":[{{"asset_id":"UP1","price":"0.49","size":"10","side":"BUY","epoch":"ep1","seq":{seq}}}]}}"#
+                )
+            };
+
+            let (sock1, _) = ws_listener.accept().await.unwrap();
+            let mut ws1 = accept_async(sock1).await.unwrap();
+            let _ = ws1.next().await;
+            let _ = ws1.send(Message::Text(book_pair.into())).await;
+            for s in 1..=3_u64 {
+                let _ = ws1.send(Message::Text(seq_frame(s).into())).await;
+            }
+
+            // Standby connects at seq=100 (un-overlapped!) with both initial Up/Down book snapshots.
+            let (sock2, _) = ws_listener.accept().await.unwrap();
+            let mut ws2 = accept_async(sock2).await.unwrap();
+            let _ = ws2.next().await;
+            conn2_ready_srv.notify_one();
+            let _ = ws2.send(Message::Text(book_pair.into())).await;
+            let _ = ws2.send(Message::Text(seq_frame(100).into())).await;
+            let _ = ws2.send(Message::Text(seq_frame(101).into())).await;
+
+            // Active drops immediately before overlap.
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            let _ = ws1.close(None).await;
+            drop(ws1);
+
+            tokio::time::sleep(Duration::from_millis(40)).await;
+            let _ = ws2.send(Message::Text(seq_frame(102).into())).await;
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        });
+
+        let disc = GammaDiscoveryClient::new().unwrap();
+        let mut cfg = ClobWsConfig::new("UP1", "DN1");
+        cfg.ws_url = format!("ws://{ws_addr}");
+        cfg.ping_interval = Duration::from_secs(30);
+
+        let (prod, mut cons) = RingBuffer::new(256);
+        let (htx, mut hrx) = mpsc::channel(64);
+        let (ctx, crx) = mpsc::channel(8);
+        let handle = tokio::spawn(
+            ClobMarketWsActor::new(cfg, disc)
+                .unwrap()
+                .run(prod, htx, crx),
+        );
+
+        tokio::time::timeout(Duration::from_secs(3), conn2_ready.notified())
+            .await
+            .expect("standby should connect");
+
+        let mut books = 0_usize;
+        let mut pcs = 0_usize;
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < deadline {
+            while let Ok(ev) = cons.pop() {
+                match ev {
+                    PolyMarketEvent::BookSnapshot { .. } => books += 1,
+                    PolyMarketEvent::PriceChange { .. } => pcs += 1,
+                    _ => {}
+                }
+            }
+            if books >= 4 && pcs >= 6 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let _ = ctx.send(ClobWsCommand::Shutdown).await;
+        let stats = handle.await.unwrap().unwrap();
+        srv.abort();
+
+        let mut disconnects = 0_usize;
+        let mut resyncs = 0_usize;
+        while let Ok(ev) = hrx.try_recv() {
+            match ev {
+                FeedHealthEvent::Disconnected { .. } => disconnects += 1,
+                FeedHealthEvent::ResyncingRest { .. } => resyncs += 1,
+                _ => {}
+            }
+        }
+        assert_eq!(books, 4);
+        assert_eq!(pcs, 6);
+        assert_eq!(disconnects, 0);
+        assert_eq!(resyncs, 0);
+        assert_eq!(stats.reconnects, 0);
+        assert_eq!(stats.seamless_handovers, 0);
+    }
+
+    #[tokio::test]
+    async fn clob_degraded_active_behind_standby_promotes_via_snapshots_without_disconnect() {
+        let ws_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let ws_addr = ws_listener.local_addr().unwrap();
+        let conn2_ready = Arc::new(tokio::sync::Notify::new());
+        let conn2_ready_srv = Arc::clone(&conn2_ready);
+
+        let srv = tokio::spawn(async move {
+            let book_pair = r#"[
+                {"event_type":"book","asset_id":"UP1","timestamp":"1782753350000","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]},
+                {"event_type":"book","asset_id":"DN1","timestamp":"1782753350000","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]}
+            ]"#;
+            let seq_frame = |seq: u64| {
+                format!(
+                    r#"{{"event_type":"price_change","timestamp":"1782753350010","price_changes":[{{"asset_id":"UP1","price":"0.49","size":"10","side":"BUY","epoch":"ep1","seq":{seq}}}]}}"#
+                )
+            };
+
+            let (sock1, _) = ws_listener.accept().await.unwrap();
+            let mut ws1 = accept_async(sock1).await.unwrap();
+            let _ = ws1.next().await;
+            let _ = ws1.send(Message::Text(book_pair.into())).await;
+            for s in 1..=5_u64 {
+                let _ = ws1.send(Message::Text(seq_frame(s).into())).await;
+            }
+
+            // Standby starts far ahead (seq 2000..) with initial Up/Down snapshots and advances >1500 seqs ahead for >1.2s.
+            let (sock2, _) = ws_listener.accept().await.unwrap();
+            let mut ws2 = accept_async(sock2).await.unwrap();
+            let _ = ws2.next().await;
+            conn2_ready_srv.notify_one();
+            let _ = ws2.send(Message::Text(book_pair.into())).await;
+            let _ = ws2.send(Message::Text(seq_frame(2000).into())).await;
+            let _ = ws2.send(Message::Text(seq_frame(2001).into())).await;
+
+            // Keep active socket open and alive (no disconnect) while standby sustains lead past 1.2s.
+            tokio::time::sleep(Duration::from_millis(1350)).await;
+            let _ = ws2.send(Message::Text(seq_frame(2002).into())).await;
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        });
+
+        let disc = GammaDiscoveryClient::new().unwrap();
+        let mut cfg = ClobWsConfig::new("UP1", "DN1");
+        cfg.ws_url = format!("ws://{ws_addr}");
+        cfg.handover_lag_threshold = Duration::from_secs(60);
+        cfg.handover_lag_sustain = Duration::from_secs(60);
+        cfg.ping_interval = Duration::from_secs(30);
+
+        let (prod, mut cons) = RingBuffer::new(256);
+        let (htx, mut hrx) = mpsc::channel(64);
+        let (ctx, crx) = mpsc::channel(8);
+        let handle = tokio::spawn(
+            ClobMarketWsActor::new(cfg, disc)
+                .unwrap()
+                .run(prod, htx, crx),
+        );
+
+        tokio::time::timeout(Duration::from_secs(3), conn2_ready.notified())
+            .await
+            .expect("standby should connect");
+
+        let mut books = 0_usize;
+        let mut pcs = 0_usize;
+        let deadline = Instant::now() + Duration::from_secs(4);
+        while Instant::now() < deadline {
+            while let Ok(ev) = cons.pop() {
+                match ev {
+                    PolyMarketEvent::BookSnapshot { .. } => books += 1,
+                    PolyMarketEvent::PriceChange { .. } => pcs += 1,
+                    _ => {}
+                }
+            }
+            if books >= 4 && pcs >= 8 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let _ = ctx.send(ClobWsCommand::Shutdown).await;
+        let stats = handle.await.unwrap().unwrap();
+        srv.abort();
+
+        let mut disconnects = 0_usize;
+        let mut resyncs = 0_usize;
+        while let Ok(ev) = hrx.try_recv() {
+            match ev {
+                FeedHealthEvent::Disconnected { .. } => disconnects += 1,
+                FeedHealthEvent::ResyncingRest { .. } => resyncs += 1,
+                _ => {}
+            }
+        }
+        assert_eq!(books, 4);
+        assert_eq!(pcs, 8);
+        assert_eq!(disconnects, 0);
+        assert_eq!(resyncs, 0);
+        assert_eq!(stats.reconnects, 0);
+        assert_eq!(stats.seamless_handovers, 0);
+    }
+
+    #[tokio::test]
+    async fn clob_snapshot_replay_uses_latest_book_pair_without_ring_overflow() {
+        let ws_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let ws_addr = ws_listener.local_addr().unwrap();
+        let conn2_ready = Arc::new(tokio::sync::Notify::new());
+        let conn2_ready_srv = Arc::clone(&conn2_ready);
+
+        let srv = tokio::spawn(async move {
+            let book_pair = r#"[
+                {"event_type":"book","asset_id":"UP1","timestamp":"1782753350000","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]},
+                {"event_type":"book","asset_id":"DN1","timestamp":"1782753350000","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]}
+            ]"#;
+            let seq_frame = |seq: u64| {
+                format!(
+                    r#"{{"event_type":"price_change","timestamp":"1782753350010","price_changes":[{{"asset_id":"UP1","price":"0.49","size":"10","side":"BUY","epoch":"ep1","seq":{seq}}}]}}"#
+                )
+            };
+
+            let (sock1, _) = ws_listener.accept().await.unwrap();
+            let mut ws1 = accept_async(sock1).await.unwrap();
+            let _ = ws1.next().await;
+            let _ = ws1.send(Message::Text(book_pair.into())).await;
+            for s in 1..=3_u64 {
+                let _ = ws1.send(Message::Text(seq_frame(s).into())).await;
+            }
+
+            let (sock2, _) = ws_listener.accept().await.unwrap();
+            let mut ws2 = accept_async(sock2).await.unwrap();
+            let _ = ws2.next().await;
+            conn2_ready_srv.notify_one();
+            // Old snapshot pair at the head, ahead-of-active deltas, then a fresh pair and 40 deltas.
+            let _ = ws2.send(Message::Text(book_pair.into())).await;
+            for s in 100..=109_u64 {
+                let _ = ws2.send(Message::Text(seq_frame(s).into())).await;
+            }
+            let _ = ws2.send(Message::Text(book_pair.into())).await;
+            for s in 110..=149_u64 {
+                let _ = ws2.send(Message::Text(seq_frame(s).into())).await;
+            }
+
+            tokio::time::sleep(Duration::from_millis(30)).await;
+            let _ = ws1.close(None).await;
+            drop(ws1);
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        });
+
+        let disc = GammaDiscoveryClient::new().unwrap();
+        let mut cfg = ClobWsConfig::new("UP1", "DN1");
+        cfg.ws_url = format!("ws://{ws_addr}");
+        cfg.handover_lag_threshold = Duration::from_secs(60);
+        cfg.handover_lag_sustain = Duration::from_secs(60);
+        cfg.ping_interval = Duration::from_secs(30);
+
+        let (prod, mut cons) = RingBuffer::new(16);
+        let (htx, mut hrx) = mpsc::channel(64);
+        let (ctx, crx) = mpsc::channel(8);
+        let handle = tokio::spawn(
+            ClobMarketWsActor::new(cfg, disc)
+                .unwrap()
+                .run(prod, htx, crx),
+        );
+
+        tokio::time::timeout(Duration::from_secs(3), conn2_ready.notified())
+            .await
+            .expect("standby should connect");
+
+        let mut books = 0_usize;
+        let mut pcs = 0_usize;
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            while let Ok(ev) = cons.pop() {
+                match ev {
+                    PolyMarketEvent::BookSnapshot { .. } => books += 1,
+                    PolyMarketEvent::PriceChange { .. } => pcs += 1,
+                    _ => {}
+                }
+            }
+            if books >= 4 && pcs >= 43 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        let _ = ctx.send(ClobWsCommand::Shutdown).await;
+        let stats = handle.await.unwrap().unwrap();
+        srv.abort();
+
+        let mut disconnects = 0_usize;
+        let mut resyncs = 0_usize;
+        while let Ok(ev) = hrx.try_recv() {
+            match ev {
+                FeedHealthEvent::Disconnected { .. } => disconnects += 1,
+                FeedHealthEvent::ResyncingRest { .. } => resyncs += 1,
+                _ => {}
+            }
+        }
+        assert_eq!(books, 4, "replay must start at the latest snapshot pair");
+        assert_eq!(
+            pcs, 43,
+            "replay must emit only deltas after the latest pair"
+        );
+        assert_eq!(disconnects, 0);
+        assert_eq!(resyncs, 0);
+        assert_eq!(stats.ring_overflows, 0);
         assert_eq!(stats.seamless_handovers, 0);
     }
 }
