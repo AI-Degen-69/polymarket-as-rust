@@ -115,7 +115,7 @@
    "pinnedHash": "457D8935374F7CB284FC0679600E4FC4E6FF83D95B83D77540920439994AF8EC"
   },
   "record": {
-   "head": "fd3ddfd",
+   "head": "a9f5e73",
    "lastRust": "5d176f6 2026-12-17T17:26:04+02:00",
    "poolSha": "5488b1c75b1b94e9c228f2f1a47aad95224f4747e91d16f5629b667a5ffa0f44",
    "planSha": "7c7941fc169b671d5c5f052ed1ec5208697a39f65e923985a69e447d79a40ac5",
@@ -127,8 +127,8 @@
    "runDir": "C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\logs\\sweeps\\stage-6",
    "dataDir": "C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\data"
   },
-  "built": "2026-12-17T22:57Z",
-  "sha": "d666408c6501",
+  "built": "2026-12-17T23:33Z",
+  "sha": "e5cc74033c4f",
   "gates": {
    "source": "tournament/stage-6/PLAN.md section 3 (Amendment 1, 2026-12-15)",
    "blocking": [
@@ -165,7 +165,7 @@
    "arm": "lat20",
    "role": "primary",
    "cand": "65-b",
-   "sourceId": "65-b (=66-c)",
+   "sourceId": "65-b",
    "params": {
     "Bankroll": "large",
     "EP": "0.8",
@@ -229,7 +229,7 @@
    "arm": "lat20",
    "role": "conservative",
    "cand": "46-b",
-   "sourceId": "46-b (63-b)",
+   "sourceId": "46-b",
    "params": {
     "Bankroll": "large",
     "EP": "0.7",
@@ -357,7 +357,7 @@
    "arm": "lat5",
    "role": "primary",
    "cand": "65-b",
-   "sourceId": "65-b (=66-c)",
+   "sourceId": "65-b",
    "params": {
     "Bankroll": "large",
     "EP": "0.8",
@@ -421,7 +421,7 @@
    "arm": "lat5",
    "role": "conservative",
    "cand": "46-b",
-   "sourceId": "46-b (63-b)",
+   "sourceId": "46-b",
    "params": {
     "Bankroll": "large",
     "EP": "0.7",

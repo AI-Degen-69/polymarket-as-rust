@@ -12,9 +12,9 @@
 <!--SEC01-->
   <div class="kpis" id="kpis"></div>
 
-  <h2>מועמדים והגדרות שנבחנו <span class="tag">01</span></h2>
+  <h2>מועמדים והפרמטרים שלהם <span class="tag">01</span></h2>
   <div class="matrix-filters">
-    <input type="text" id="cmQ" placeholder="חיפוש: בלוק, שורה או הגדרה…">
+    <input type="text" id="cmQ" placeholder="חיפוש: מועמד, בלוק או פרמטר…">
     <select id="cmBlock"></select>
     <label><input type="checkbox" id="cmChanged"> הצג רק פרמטרים שהשתנו</label>
     <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
@@ -68,8 +68,8 @@
     <div class="res-wrap" style="margin-top:6px">
       <table id="tbl">
         <thead><tr>
-          <th class="cg-id">בלוק</th>
-          <th class="cg-id">הגדרה</th>
+          <th class="cg-id">בלוק הרצה</th>
+          <th class="cg-id">מועמד</th>
           <th class="cg-id">פרמטרים</th>
           <th class="num cg-perf">Net 0%</th>
           <th class="num cg-perf">Δ מול 44-c</th>
@@ -99,7 +99,7 @@
     <div class="toolbar" style="margin-top:8px">
       <select id="eqVerdict6" aria-label="סינון לפי פסק דין"></select>
       <select id="eqGroup6" aria-label="קיבוץ צבעים">
-        <option value="config">צבע לפי הגדרה</option>
+        <option value="config">צבע לפי מועמד</option>
         <option value="verdict">צבע לפי פסק דין</option>
         <option value="grp">צבע לפי רמת דיליי</option>
         <option value="block">צבע לפי בלוק</option>

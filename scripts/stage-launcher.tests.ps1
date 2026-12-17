@@ -124,12 +124,19 @@ try {
         (Join-Path $repoRoot "scripts/run-stage6.ps1"), "-DryRun")
     Assert-True ($r6.Code -eq 0) "stage6 wrapper DryRun exits 0 (exit $($r6.Code))"
     Assert-True ($r6.Text -match "86-a_65-b") "stage6 DryRun lists the first locked block"
+    Assert-True ($r6.Text -match "\[6A\] 65-b \(") "stage6 DryRun shows the candidate id as the identity"
 
     # Stage 6 selector by config id.
     $r6b = Invoke-Launcher @(
         (Join-Path $repoRoot "scripts/run-stage6.ps1"), "-DryRun", "-Block", "86-a")
-    Assert-True ($r6b.Code -eq 0 -and $r6b.Text -match "86-a") "stage6 DryRun accepts -Block 86-a"
+    Assert-True ($r6b.Code -eq 0 -and $r6b.Text -match "65-b") "stage6 DryRun accepts -Block 86-a"
     Assert-True ($r6b.Text -notmatch "89-a") "stage6 DryRun -Block 86-a excludes other configs"
+
+    # Stage 6 selector by candidate id covers both delay arms.
+    $r6c = Invoke-Launcher @(
+        (Join-Path $repoRoot "scripts/run-stage6.ps1"), "-DryRun", "-Block", "65-b")
+    Assert-True ($r6c.Code -eq 0 -and $r6c.Text -match "86-a_65-b" -and $r6c.Text -match "88-a_65-b") "stage6 DryRun -Block 65-b selects both arms"
+    Assert-True ($r6c.Text -notmatch "46-b") "stage6 DryRun -Block 65-b excludes other candidates"
 
     # Unknown block stops before any pre-flight.
     $rBad = Invoke-Launcher @(
