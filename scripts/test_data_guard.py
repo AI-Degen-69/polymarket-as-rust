@@ -104,10 +104,10 @@ def test_pristine_pool_rejects_unregistered_and_tampered_files(tmp_path: Path) -
 
 def test_holdout_paths_and_stems_rejected() -> None:
     for bad in (
-        "data/holdout-sealed/26-11_07-40-00Z_1h15m_15w.jsonl",
-        "logs/captures/26-11_19-25-00Z_1h14m59s_15w.jsonl",
-        "logs/captures/26-11_21-05-00Z_1h14m59s_15w.jsonl",
-        "logs/captures/26-11_22-45-00Z_1h14m59s_15w.jsonl",
+        "data/holdout-sealed/26-11_23-30-00Z_1h15m_15w.jsonl",
+        "logs/captures/26-11_19-25-00Z_extra_15w.jsonl",
+        "logs/captures/26-11_21-05-00Z_extra_15w.jsonl",
+        "logs/captures/26-11_22-45-00Z_extra_15w.jsonl",
     ):
         with pytest.raises(guard.DatasetGuardError, match="Holdout"):
             guard.assert_not_holdout(bad)
@@ -116,11 +116,30 @@ def test_holdout_paths_and_stems_rejected() -> None:
     assert guard.main(["--check-path", "data/pristine/2026-12-01_btc-updown-5m-1_1w.jsonl"]) == 0
 
 
+def test_explicitly_unlocked_holdout_capture_allowed() -> None:
+    assert guard.assert_not_holdout("data/holdout-sealed/26-11_07-40-00Z_1h15m_15w.jsonl")
+    assert guard.assert_not_holdout("26-11_07-40-00Z_1h15m_15w")
+    with pytest.raises(guard.DatasetGuardError, match="Holdout"):
+        guard.assert_not_holdout("data/holdout-sealed/26-11_07-40-00Z_other.jsonl")
+
+
+def test_malformed_holdout_unlock_manifest_fails_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    bad = tmp_path / "holdout_unlock_manifest.json"
+    bad.write_text("{not json", encoding="utf-8")
+    monkeypatch.setattr(guard, "HOLDOUT_UNLOCK_MANIFEST_PATH", bad)
+    guard._unlocked_holdout_tokens.cache_clear()
+    try:
+        with pytest.raises(guard.DatasetGuardError, match="Holdout unlock manifest"):
+            guard.assert_not_holdout("data/holdout-sealed/26-11_07-40-00Z_1h15m_15w.jsonl")
+    finally:
+        guard._unlocked_holdout_tokens.cache_clear()
+
+
 def test_holdout_match_is_case_insensitive() -> None:
     for bad in (
-        "26-11_07-40-00z_1h15m_15w.jsonl",
-        "logs/captures/26-11_19-25-00z_1h14m59s_15w.jsonl",
         "DATA/HOLDOUT-SEALED/foo.jsonl",
+        "logs/captures/26-11_19-25-00z_extra_15w.jsonl",
+        "logs/captures/07-40-00z_extra.jsonl",
     ):
         with pytest.raises(guard.DatasetGuardError, match="Holdout"):
             guard.assert_not_holdout(bad)

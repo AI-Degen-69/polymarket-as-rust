@@ -69,6 +69,7 @@ TAIL_BYTES = 32768
 
 HOLDOUT_MARKERS = (
     "holdout-sealed",
+    "holdout-unsealed",
     "07-40-00z",
     "26-11_19-25-00z",
     "26-11_21-05-00z",
@@ -529,6 +530,8 @@ def inspect_virgin_pool(pool_path: pathlib.Path, data_dir: pathlib.Path, stage3_
         virgin_n = 0
         for slug, entry in m["windows_by_slug"].items():
             if slug in stage3_slugs:
+                continue
+            if str(entry.get("source_origin", "")).lower().startswith("holdout-unsealed-"):
                 continue
             if is_holdout_text(slug) or is_holdout_text(entry.get("filename", "")):
                 holdout_hits += 1

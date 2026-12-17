@@ -220,6 +220,7 @@ function Invoke-PythonScript([string[]]$PyCmd, [string[]]$ScriptArgs) {
 
 $holdoutMarkers = @(
     "holdout-sealed",
+    "holdout-unsealed",
     "07-40-00z",
     "26-11_19-25-00z",
     "26-11_21-05-00z",
@@ -355,6 +356,7 @@ function Get-ManifestVirginInventory {
         $e = $prop.Value
         $utcDate = [string]$e.utc_date
         $origin = [string]$e.source_origin
+        if ($origin -like "holdout-unsealed-*") { continue }
         $fname = [string]$e.filename
         Assert-NotHoldoutLine $slug
         Assert-NotHoldoutLine $fname
