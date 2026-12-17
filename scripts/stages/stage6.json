@@ -13,7 +13,7 @@
     "stage3ExpectedRows": 903,
     "gates": "tournament/stage-6/gates.json",
     "plan": "tournament/stage-6/PLAN.md",
-    "pinnedBinSha256": "72135CC8D585C501A5116EA6E3D3E99CB6878831909842709F4B1E240B24590A",
+    "pinnedBinSha256": "457D8935374F7CB284FC0679600E4FC4E6FF83D95B83D77540920439994AF8EC",
     "dashboard": "tournament/stage-6/dashboard/build_dashboard.py"
   },
   "afterRun": [],
