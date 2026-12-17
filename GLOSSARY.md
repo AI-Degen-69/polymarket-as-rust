@@ -82,7 +82,7 @@ Terms that say how much a result is worth.
 | **In-sample** | Data used to select the candidate. | sweep report, `Dev-21` | Out-of-sample. Selection data cannot validate. |
 | **Out-of-sample** (`OOS`) | Data not used for selection, read once. | `docs/experiments/` | Forward data. OOS is still historical. |
 | **Forward data** | Windows captured after the candidate froze. | `fwd-20261128-cand_b_v1` | OOS. Forward data is the only untouched evidence left. |
-| **Holdout** | Sealed captures `#22` and `#24–#26`. Never opened. | `data/holdout-sealed/` | Forward data. Holdout needs a formal unlock manifest. |
+| **Holdout** | Sealed captures `#22` and `#24–#26`. Unsealed `2026-12-17`; all `60` windows passed checks and entered pristine. | `scripts/holdout_unlock_manifest.json`, [holdout-inspection-ledger.md](docs/holdout-inspection-ledger.md) | Forward data. No sealed Holdout remains. |
 | **Pristine** | Gate-verified 300s window, registered in `manifest.json`. | `data/pristine/` | Raw. Pristine has passed the clean gate. |
 | **`Dev-21`** | The 21 development captures, 241 windows, burned for selection. | `docs/experiments/` | Pristine pool. `Dev-21` is a subset of it. |
 | **`H5`** | Hypothesis 5 of seven in the flatten investigation: risk and lifecycle gates suppress passive hedges. | [mandatory-flatten-root-cause-investigation.md](docs/mandatory-flatten-root-cause-investigation.md) §A | `H5:CrossTickCap` is the runner's narrower label for the same gate. |
