@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "decision_utc": "2026-12-17T19:52:12Z",
+  "decision": "Operator-authorized unseal for pristine-eligibility inspection. Captures are retired from Holdout; clean windows enter data/pristine/ only after passing the clean gate and replay verification.",
+  "captures": [
+    {
+      "stem": "26-11_07-40-00Z_1h15m_15w",
+      "filename": "26-11_07-40-00Z_1h15m_15w.jsonl",
+      "byte_size": 2317882237,
+      "sha256": "0c76dfea44759539b2fe3ea2a98722b5a772c246d2b32f71f67d5242a948c540",
+      "status": "unlocked"
+    },
+    {
+      "stem": "26-11_19-25-00Z_1h14m59s_15w",
+      "filename": "26-11_19-25-00Z_1h14m59s_15w.jsonl",
+      "byte_size": 1199169117,
+      "sha256": "e58020384e487f41a38539e58c78ae8a5f498f785586b13ca7aa21126cabd6e1",
+      "status": "unlocked"
+    },
+    {
+      "stem": "26-11_21-05-00Z_1h14m59s_15w",
+      "filename": "26-11_21-05-00Z_1h14m59s_15w.jsonl",
+      "byte_size": 1338218422,
+      "sha256": "23c0e00e4346fb2760816ca0a854bb38aa46a07ee29813e0e8f46dc74bdf8f19",
+      "status": "unlocked"
+    },
+    {
+      "stem": "26-11_22-45-00Z_1h14m59s_15w",
+      "filename": "26-11_22-45-00Z_1h14m59s_15w.jsonl",
+      "byte_size": 1979522946,
+      "sha256": "b836d60baf3e7ce59706484138834f45922d8fc950c7c080461d27d95d32672d",
+      "status": "unlocked"
+    }
+  ]
+}

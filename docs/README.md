@@ -56,6 +56,7 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 - [aws-server/README.md](aws-server/README.md) — canonical hub for all AWS server work: current region state, pointer table to every server doc, local station (`aws-server\`) layout, and binding server rules. Start here for anything server-related.
 - [aws-eu-west-1-latency-feasibility.md](aws-eu-west-1-latency-feasibility.md) — **GO** feasibility study for AWS `eu-west-1` (Dublin, Ireland): synchronized 5-minute paired probe (`22.25 / 27.22 ms` CLOB REST, `11.74 / 16.68 ms` CLOB WS, `247.89 ms` Binance WS with `0` drops, `0.002 ms` `chrony` offset), AWS EU region matrix, Linux/ARM64 compatibility audit, strategy latency impact, and disposable EC2 setup/teardown runbook.
 - [../scripts/data_verify_gates.py](../scripts/data_verify_gates.py) — recomputes the six pristine gate values from every tape and diffs them against `manifest.json`. Run it after `data_guard.py --verify-pristine` when the question is whether the recorded gate summaries are true, not only in bounds.
+- [holdout-inspection-ledger.md](holdout-inspection-ledger.md) — record of the `2026-12-17` Holdout unseal, replay and clean-gate checks, and promotion of `60/60` windows into `data/pristine/`.
 
 ## Explainers
 

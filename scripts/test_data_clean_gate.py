@@ -164,7 +164,7 @@ def test_minor_book_silence_warns_but_passes(tmp_path: Path) -> None:
 
 def test_sealed_holdout_input_is_rejected() -> None:
     with pytest.raises(guard.DatasetGuardError, match="Holdout"):
-        gate.main(["--input", "data/holdout-sealed/26-11_07-40-00Z_1h15m_15w.jsonl"])
+        gate.main(["--input", "data/holdout-sealed/26-11_23-30-00Z_1h15m_15w.jsonl"])
 
 
 def test_empty_capture_does_not_corrupt_clean_count_and_strict_flags_integrity(

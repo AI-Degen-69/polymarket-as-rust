@@ -3,7 +3,8 @@
 
 Prevents sealed Holdout captures (#22, #24-#26, holdout-sealed/), active
 .inprogress captures, unknown stems, or out-of-directory paths from entering
-offline analysis or replay scripts.
+offline analysis or replay scripts. Exact captures listed as `unlocked` in
+`holdout_unlock_manifest.json` are retired from Holdout and accepted.
 """
 
 from __future__ import annotations
@@ -16,10 +17,12 @@ import re
 import subprocess
 import sys
 from collections.abc import Sequence
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 DEFAULT_MANIFEST_PATH = Path(__file__).resolve().with_name("dev_captures_manifest.json")
+HOLDOUT_UNLOCK_MANIFEST_PATH = Path(__file__).resolve().with_name("holdout_unlock_manifest.json")
 EXPECTED_DEV_COUNT = 21
 HOLDOUT_FORBIDDEN_STEMS = frozenset(
     {
@@ -111,9 +114,40 @@ def ensure_within_dir(base_dir: Path, target: Path, *, must_exist: bool = False)
     return resolved_target
 
 
+@lru_cache(maxsize=1)
+def _unlocked_holdout_tokens() -> tuple[frozenset[str], frozenset[str]]:
+    """Return lowercased `(stems, filenames)` retired from Holdout by explicit unlock."""
+    path = HOLDOUT_UNLOCK_MANIFEST_PATH
+    if not path.is_file():
+        return frozenset(), frozenset()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise DatasetGuardError(f"Failed to read Holdout unlock manifest {path}: {exc}") from exc
+    captures = data.get("captures") if isinstance(data, dict) else None
+    if not isinstance(captures, list):
+        raise DatasetGuardError(f"Holdout unlock manifest missing captures list: {path}")
+    stems: set[str] = set()
+    filenames: set[str] = set()
+    for entry in captures:
+        if isinstance(entry, dict) and entry.get("status") == "unlocked":
+            stem = entry.get("stem")
+            filename = entry.get("filename")
+            if isinstance(stem, str) and stem:
+                stems.add(stem.lower())
+            if isinstance(filename, str) and filename:
+                filenames.add(filename.lower())
+    return frozenset(stems), frozenset(filenames)
+
+
 def assert_not_holdout(path: Path | str) -> Path:
     """Fail closed if `path` references any sealed Holdout directory, stem, or marker."""
     p = Path(path)
+    unlocked_stems, unlocked_filenames = _unlocked_holdout_tokens()
+    name_lc = p.name.lower()
+    stem_lc = name_lc.removesuffix(".jsonl")
+    if name_lc in unlocked_filenames or stem_lc in unlocked_stems:
+        return p
     raw_str = str(path)
     resolved_str = str(p.resolve(strict=False))
     haystacks = (raw_str.lower(), resolved_str.lower())
