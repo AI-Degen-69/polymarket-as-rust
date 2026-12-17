@@ -45,5 +45,5 @@ The 7 windows exported earlier from `17-12_13-57-34Z_17m27s_3w`, `17-12_14-23-32
 ## Governance effect
 
 - No sealed Holdout remains. All four captures are retired and listed as `unlocked` in the tracked manifest.
-- The 60 windows are ordinary pristine windows. They do not enter the frozen Stage 6 virgin pool: `scripts/run-stage.ps1` and `tournament/stage-6/dashboard/build_dashboard.py` skip `holdout-unsealed-*` origins and reject those markers in pool rows. The Stage 6 inventory stays `309 / 300` across `9` UTC dates (`2026-12-09`..`2026-12-17`), and the frozen plan still requires `0` files from `data/holdout-sealed/`.
+- The 60 windows are ordinary pristine windows. They do not enter the frozen Stage 6 virgin pool: `scripts/run-stage.ps1` and `tournament/stage-6/dashboard/build_dashboard.py` skip `holdout-unsealed-*` origins and reject those markers in pool rows. At unlock the Stage 6 inventory was `309 / 300` across `9` UTC dates (`2026-12-09`..`2026-12-17`); the pool was later frozen at `321 / 300` across the same `9` dates on `2026-12-17` (after the `12w` export repair), and the frozen plan still requires `0` files from `data/holdout-sealed/`.
 - Any future experiment that uses these `60` windows must treat them as already opened data. They cannot serve as untouched Holdout.

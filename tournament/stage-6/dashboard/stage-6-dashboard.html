@@ -1187,10 +1187,213 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
   window.tvAttachCrosshair = tvAttachCrosshair;
   window.renderTVEquityChart = renderTVEquityChart;
 })();
+</script><script>/* Shared stage-dashboard page script (architecture review C5).
+   Loaded before each stage script (stages 2-6). Stage 1 opts out with an
+   empty PAGE_JS fragment because its script is bespoke. The helpers below
+   were identical copies in every stage script. The init* functions are the
+   shared implementations of the 01 parameter matrix, the 03 results glue,
+   the gates matrix assembly, and the row modal. Stage logic (eligOf, gate
+   thresholds, result columns, charts) stays in each stage script and is
+   passed in as callbacks. Note: Stage 6 declares its own ddClass after this
+   script loads (threshold from M.gates), overriding the shared one. */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money = v => v==null ? "—" : `<bdi dir="ltr">${v<0?"−$":"+$"}${Math.abs(v).toFixed(2)}</bdi>`;
+const pp = v => v==null ? "—" : "<bdi dir=\"ltr\">" + v.toFixed(0) + "%</bdi>";
+const ci = p => p==null ? "" : `<bdi dir="ltr">${Math.round(p.lo)}…${Math.round(p.hi)}</bdi>`;
+/* In RTL, two numbers in one run swap order. Isolate each number and keep the Hebrew word between them. */
+const frac = (a,b) => `<bdi dir="ltr">${a}</bdi> מתוך <bdi dir="ltr">${b}</bdi>`;
+const cls = v => v==null ? "" : v>0 ? "g" : v<0 ? "r" : "";
+const fmtTime = s => (s||"").replace("T"," ").replace("Z"," UTC");
+function fmtDollar(v){ return (v < 0 ? "−$" : "$") + Math.abs(Math.round(v)); }
+function retClass(v){ return v==null ? "c-na" : v>=100 ? "c-good" : v>=50 ? "c-ok" : "c-bad"; }
+function nbrClass(s){ const v=parseFloat(s); return Number.isFinite(v) ? (v>=60 ? "c-good" : v>=50 ? "c-ok" : "c-bad") : "c-na"; }
+function ddClass(v){ return v==null ? "c-na" : v>25 ? "c-bad" : "c-good"; }
+function dragClass(v){ return v==null ? "c-na" : v<=30 ? "c-good" : v<=50 ? "c-ok" : "c-bad"; }
+function tailClass(v){ return v==null ? "c-na" : v<=50 ? "c-good" : v<=80 ? "c-ok" : "c-bad"; }
+
+/* ---- 01 parameter matrix ----
+   cfg: {defaults, cols, argCols, names?, sticky, rows, eff?, effMode?,
+         searchExtra?(r, eff), stickyMode?} */
+function initCandMatrix(cfg){
+  const tbl = document.getElementById("candMatrix");
+  if(!tbl) return;
+  const qEl = document.getElementById("cmQ"), bEl = document.getElementById("cmBlock");
+  const chEl = document.getElementById("cmChanged"), naEl = document.getElementById("cmHideNA");
+  const cntEl = document.getElementById("cmCount");
+  const rows = cfg.rows;
+  const blocks = [...new Set(rows.map(r => r.g[0]))];
+  bEl.innerHTML = '<option value="">כל הבלוקים</option>' +
+    blocks.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
+  const eff = cfg.eff || ((p, k) => { const v = p[k]; return (v == null || v === "") ? cfg.defaults[k] : v; });
+  const isOn = v => { const s = String(v).toLowerCase(); return s === "true" || s === "on" || s === "yes"; };
+  const isOff = v => { const s = String(v).toLowerCase(); return s === "false" || s === "off"; };
+  function cellHTML(k, p){
+    const v = eff(p, k);
+    if(v == null || v === "") return `<td class="cell-na" data-k="${esc(k)}"></td>`;
+    const s = String(v);
+    if(isOn(s)) return `<td data-k="${esc(k)}"><span class="v val-on">on</span></td>`;
+    if(isOff(s)) return `<td data-k="${esc(k)}"><span class="v val-off">off</span></td>`;
+    const d = cfg.defaults[k];
+    const mod = d == null || String(d) !== s;
+    return `<td data-k="${esc(k)}"><span class="v${mod ? " val-mod" : ""}">${esc(s)}</span></td>`;
+  }
+  function render(){
+    const q = (qEl.value || "").trim().toLowerCase(), b = bEl.value;
+    const shown = rows.filter(r => {
+      if(b && r.g[0] !== b) return false;
+      if(!q) return true;
+      let hay = r.g.join(" ") + " " + (r.q || "");
+      if(cfg.searchExtra) hay += " " + cfg.searchExtra(r, eff);
+      return hay.toLowerCase().includes(q);
+    });
+    const changed = cfg.effMode === "fallback"
+      ? k => shown.some(r => String(eff(r.p, k) ?? "") !== String(cfg.defaults[k] ?? ""))
+      : k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== "" && String(v) !== String(cfg.defaults[k] ?? ""); });
+    const defined = k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== ""; });
+    let cols = cfg.cols;
+    if(chEl.checked) cols = cols.filter(changed);
+    if(naEl.checked) cols = cols.filter(defined);
+    const head = `<thead><tr>${cfg.sticky.map((h, i) =>
+      `<th class="col-stick-${i + 1}">${esc(h)}</th>`).join("")}${cols.map(k =>
+      `<th data-k="${esc(k)}" class="${cfg.argCols.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${cfg.names ? esc(cfg.names[k]) : esc(k)}</th>`).join("")}<th class="he-col">סטטוס</th></tr></thead>`;
+    const defRow = `<tr class="defaults-row">${cfg.sticky.map((_, i) =>
+      `<td class="col-stick-${i + 1}">${i === 0 ? "DEFAULTS" : i === 1 ? "DEFAULTS.json" : "—"}</td>`).join("")}${cols.map(k =>
+      cellHTML(k, cfg.defaults)).join("")}<td>—</td></tr>`;
+    const body = shown.map(r => `<tr>${r.g.map((v, i) =>
+      `<td class="col-stick-${i + 1}">${cfg.stickyMode === "auto" && (i < 2 || /^[A-Za-z]/.test(v)) ? `<bdi dir="ltr">${esc(v)}</bdi>` : esc(v)}</td>`).join("")}${cols.map(k =>
+      cellHTML(k, r.p)).join("")}<td>${r.m ? `<span class="pill pass">נמדד</span>` : `<span class="pill n">ממתין</span>`}</td></tr>`).join("");
+    tbl.innerHTML = head + `<tbody>${defRow}${body}</tbody>`;
+    cntEl.textContent = `${shown.length} מתוך ${rows.length} שורות · ${cols.length} עמודות פרמטר`;
+  }
+  qEl.oninput = render; bEl.onchange = render; chEl.onchange = render; naEl.onchange = render;
+  render();
+}
+
+/* ---- 03 results glue (stages 4-6) ----
+   cfg: {eligOf, rowHTML, defaultsRowHTML, colspan, initialState,
+         selects:[{id, test(r, value), fillBlocks?}], buttons:[[value, label], ...]} */
+function initResults(cfg){
+  const tblBody = document.querySelector("#tbl tbody");
+  cfg.selects.forEach(s => {
+    s.el = document.getElementById(s.id);
+    if(s.fillBlocks){
+      [...new Set(ROWS.map(r => r.block))].forEach(b => s.el.insertAdjacentHTML("beforeend", `<option value="${esc(b)}">${esc(bcodeOf(b))}</option>`));
+    }
+    s.el.onchange = render;
+  });
+  let stateFilter = cfg.initialState;
+  function okState(r){
+    if(stateFilter === "measured") return r.measured;
+    if(stateFilter === "pending") return !r.measured;
+    if(stateFilter === "eligible") return cfg.eligOf(r);
+    return true;
+  }
+  function render(){
+    const rows = ROWS.filter(r => cfg.selects.every(s => s.test(r, s.el.value)) && okState(r));
+    tblBody.innerHTML = cfg.defaultsRowHTML() + (rows.length ? rows.map(cfg.rowHTML).join("") : '<tr><td colspan="' + cfg.colspan + '" class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>');
+    document.getElementById("count").textContent = rows.length + " מתוך " + ROWS.length + " הגדרות";
+    window.__filteredRows = rows;
+    if(window.__renderGates) window.__renderGates(rows);
+  }
+  document.getElementById("resFilters").innerHTML = cfg.buttons
+    .map(([v,t]) => {
+      const count = v === "eligible" ? ROWS.filter(cfg.eligOf).length : v === "" ? ROWS.length : v === "measured" ? ROWS.filter(r => r.measured).length : ROWS.filter(r => !r.measured).length;
+      const act = v === stateFilter;
+      return `<button type="button" class="f-btn${act ? " active" : ""}" aria-pressed="${act}" data-v="${v}">${t} <span class="f-count">(${count})</span></button>`;
+    }).join("");
+  document.getElementById("resFilters").addEventListener("click", e => {
+    const btn = e.target.closest(".f-btn"); if(!btn) return;
+    document.querySelectorAll("#resFilters .f-btn").forEach(x => { x.classList.remove("active"); x.setAttribute("aria-pressed", "false"); });
+    btn.classList.add("active"); btn.setAttribute("aria-pressed", "true"); stateFilter = btn.getAttribute("data-v"); render();
+  });
+  render();
+}
+
+/* ---- pass conditions matrix assembly ----
+   cfg: {gates, gatePass, gateVal, verdictLabel, verdictCell(r, states),
+         cellNote?(gt, r, st, defTxt), cellOverride?(gt, r, st),
+         headCell?(r), gateNameHtml?(gt), nullTxt?, initialRows(),
+         promCountId?, promTotalId?, promCountFn?} */
+function initGatesMatrix(cfg){
+  var headEl = document.getElementById("gatesHead");
+  var bodyEl = document.getElementById("gatesBody");
+  var countEl = document.getElementById("gatesCount");
+  if(!headEl || !bodyEl) return;
+  var nullTxt = cfg.nullTxt || "—";
+  function renderGates(cols){
+    cols = cols || ROWS;
+    if(countEl) countEl.textContent = cols.length + " מתוך " + ROWS.length + " עמודות";
+    if(!cols.length){
+      headEl.innerHTML = "<tr><th>תנאי מעבר</th></tr>";
+      bodyEl.innerHTML = '<tr><td class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>';
+      return;
+    }
+    var headCell = cfg.headCell || function(r){ return esc(ccode(r)); };
+    headEl.innerHTML = "<tr><th>תנאי מעבר</th>" + cols.map(function(r){
+      return "<th>" + headCell(r) + "</th>";
+    }).join("") + "</tr>";
+    var gateNameHtml = cfg.gateNameHtml || function(gt){ return gt.id + '<span class="g-sub">' + gt.sub + '</span>'; };
+    var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">' + cfg.verdictLabel + '</span></td>' + cols.map(function(r){
+      var states = cfg.gates.map(function(gt){ return cfg.gatePass(r, gt.id); });
+      return cfg.verdictCell(r, states);
+    }).join("") + "</tr>";
+    bodyEl.innerHTML = verdictRow + cfg.gates.map(function(gt){
+      return '<tr><td class="gate-name">' + gateNameHtml(gt) + '</td>' + cols.map(function(r){
+        var st = cfg.gatePass(r, gt.id);
+        if(cfg.cellOverride){
+          var ov = cfg.cellOverride(gt, r, st);
+          if(ov) return ov;
+        }
+        var txt = st === true ? "עובר" : st === false ? "לא עובר" : nullTxt;
+        if(cfg.cellNote){
+          var note = cfg.cellNote(gt, r, st, txt);
+          if(note) txt = note;
+        }
+        var cls = st === true ? "g-pass" : st === false ? "g-fail" : "g-na";
+        return '<td class="' + cls + '">' + cfg.gateVal(r, gt.id) + '<span class="g-note">' + txt + '</span></td>';
+      }).join("") + "</tr>";
+    }).join("");
+  }
+  window.__renderGates = renderGates;
+  renderGates(cfg.initialRows());
+  if(cfg.promCountId){
+    var pc = document.getElementById(cfg.promCountId);
+    if(pc) pc.textContent = String(cfg.promCountFn());
+  }
+  if(cfg.promTotalId){
+    var pt = document.getElementById(cfg.promTotalId);
+    if(pt) pt.textContent = String(ROWS.length);
+  }
+}
+
+/* ---- row detail modal ---- */
+function initRowModal(openRow){
+  const modal = document.getElementById("modal"), sheet = document.getElementById("sheet");
+  if(!modal || !sheet) return;
+  let opener = null;
+  const kv = items => '<div class="kv">' + items.map(([k,v]) => '<div><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div></div>').join("") + '</div>';
+  const grid = p => '<div class="paramgrid">' + Object.entries(p).sort((a,b) => a[0].localeCompare(b[0])).map(([k,v]) => '<span><b>' + esc(k) + '</b> ' + esc(v) + '</span>').join("") + '</div>';
+  function show(op){ if(!modal.classList.contains("on")){ opener = op || document.activeElement; const mw = document.getElementById("main"); if(mw) mw.inert = true; } modal.classList.add("on"); const c = sheet.querySelector(".close"); if(c){ c.onclick = closeModal; c.focus(); } }
+  function closeModal(){ modal.classList.remove("on"); const mw = document.getElementById("main"); if(mw) mw.inert = false; const t = opener; opener = null; if(t && t.isConnected && typeof t.focus === "function") t.focus(); }
+  modal.addEventListener("click", e => { if(e.target === modal) closeModal(); });
+  document.addEventListener("keydown", e => {
+    if(e.key === "Escape" && modal.classList.contains("on")) closeModal();
+    if(e.key === "Tab" && modal.classList.contains("on")){
+      const f = [...sheet.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')];
+      if(!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+      else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+    }
+  });
+  document.addEventListener("click", e => { const tr = e.target.closest("tr[data-row]"); if(tr) openRow(ROWS[+tr.dataset.row], tr); });
+  document.addEventListener("keydown", e => { if(e.key !== "Enter" && e.key !== " ") return; const tr = e.target.closest && e.target.closest("tr[data-row]"); if(tr){ e.preventDefault(); openRow(ROWS[+tr.dataset.row], tr); } });
+  window.__rowModalShow = show; window.__rowModalKv = kv; window.__rowModalGrid = grid;
+}
 </script>
 
 <script>
-const DATA = {"meta":{"status":"LOCKED — COLLECTING VIRGIN DATA","statusNote":"תכנית שלב 6 נעולה (65-b + 46-b + בקרת 44-c ב־20ms וב־5ms · 7 שערי AND ללא ויתור על BLOCK_BOOT_POS_PCT ≥ 60.0%). ממתין להשלמת המאגר הבתולי: 234/300 חלונות על פני 7/7 ימי UTC.","decisionOutcome":"PENDING","source":"live","windows":234,"dates":7,"poolFrozen":false,"virginPoolOk":false,"virginReady":234,"virginDates":7,"blocks":4,"blocksRun":0,"rows":6,"planned":6,"scored":0,"armStat":{"lat20":{"measured":0,"pass":0,"fail":0},"lat5":{"measured":0,"pass":0,"fail":0}},"pool":{"2026-12-09":10,"2026-12-10":65,"2026-12-11":27,"2026-12-12":17,"2026-12-13":41,"2026-12-14":25,"2026-12-15":49},"blocksInfo":[{"block":"S6-01-cand-lat20","canon":"86-oos-ie20-cand","arm":"lat20","configs":2,"ran":0,"run":false},{"block":"S6-00-bench-lat20","canon":"87-oos-ie20-bench","arm":"lat20","configs":1,"ran":0,"run":false},{"block":"S6-01-cand-lat5","canon":"88-oos-lon5-cand","arm":"lat5","configs":2,"ran":0,"run":false},{"block":"S6-00-bench-lat5","canon":"89-oos-lon5-bench","arm":"lat5","configs":1,"ran":0,"run":false}],"checklist":[{"n":1,"item":"אישור ונעילת תכנית שלב 6 (PLAN.md · 65-b + 46-b + 44-c)","ok":true,"detail":"d137f2e3c9a7987e","src":"measured"},{"n":2,"item":"מאגר בתולי >= 300 חלונות על פני >= 7 ימי UTC (0 חפיפה, 0 Holdout)","ok":null,"detail":"234/300 חלונות · 7/7 ימים · באיסוף","src":"measured"},{"n":3,"item":"בדיקת בינארי release (תואם SHA-256 נעול משלב 5)","ok":true,"detail":"72135cc8d585c501... מ־2026-12-10T01:34Z","src":"measured"},{"n":4,"item":"זרוע ראשית Ireland 20ms הושלמה (86-oos-ie20-cand + 87-oos-ie20-bench)","ok":null,"detail":"0 מתוך 3 הגדרות","src":"measured"},{"n":5,"item":"זרוע קו־לוקיישן London 5ms הושלמה (88-oos-lon5-cand + 89-oos-lon5-bench)","ok":null,"detail":"0 מתוך 3 הגדרות","src":"measured"}],"binary":{"hash":"72135cc8d585c501a5116ea6e3d3e99cb6878831909842709f4b1e240b24590a","time":"2026-12-10T01:34Z","pinnedHash":"72135CC8D585C501A5116EA6E3D3E99CB6878831909842709F4B1E240B24590A"},"record":{"head":"6080da7","lastRust":"e9356bb 2026-12-15T02:00:21+02:00","poolSha":null,"planSha":"d137f2e3c9a7987e1d25944e0113a44560e8e6d4d3289f5e59016bb7ade02fe1","poolRows":234,"overlapCount":0,"holdoutHits":0,"manifest":1137,"manifestUpdated":"2026-12-15T21:53:22Z","runDir":"C:\\Users\\Tiger\\.local\\share\\opencode\\worktree\\e67ba2\\swift-circuit\\logs\\sweeps\\stage-6","dataDir":"C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\data"},"built":"2026-12-15T23:07Z","sha":"22d5e406cb84","gates":{"source":"tournament/stage-6/PLAN.md section 3 (Amendment 1, 2026-12-15)","blocking":["VIRGIN_POOL_OK","LOG_SYNC_N","EXEC_INTEGRITY","NET_0_USD","BLOCK_BOOT_POS_PCT","MAX_DD_PCT","BEATS_BENCH_NET"],"reportOnly":["BLOCK_CI95_LO_USD_W","DAY_CI95_LO_USD_W"],"virginPoolMinWindows":300,"virginPoolMinUtcDates":7,"blockBootPosPctMin":60.0,"blockBootDraws":10000,"blockBootSeed":20261129,"blockBootTargetWindows":25,"blockBootMinBlocks":12,"maxDdPctMax":25.0,"logSyncTolUsd":0.005}},"rows":[{"block":"S6-01-cand-lat20","canonBlock":"86-oos-ie20-cand","id":"#1/2","idx":1,"cfgCanon":"86-a","arm":"lat20","role":"primary","cand":"65-b","sourceId":"65-b (=66-c)","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.02","AdmitCxl":"false","Cap":"$300","Lat":"20"},"measured":false,"s5Net0":278.53,"s5DD":8.0,"s5DayCiLo":-0.0129,"s5Mo5s":4.1,"note":"מועמד ראשי Cap $300 · הוקפא משלב 5 באישור מפעיל","net0":null,"net3":null,"winPct":null,"deployed":null,"dayCiLo":null,"dayCiHi":null,"posDays":null,"days":null,"pBootLe0":null,"blockCiLo":null,"blockCiHi":null,"posBlocks":null,"blocks":null,"blockBootPosPct":null,"logN":null,"logBad":null,"logDiff":null,"flattenFailures":null,"reconDiffAbsSum":null,"worst":null,"gate":null,"eq":null,"b0":null,"fills":null,"mergeUsd":null,"settleUsd":null,"mo1s":null,"mo5s":null,"benchNet0":null,"deltaBenchNet":null,"beatsBench":null,"deltaBenchCiLo":null,"deltaBenchCiHi":null,"deltaLonNet":null,"deltaLonCiLo":null,"deltaLonCiHi":null,"riskAdj":null,"stage6State":"pending"},{"block":"S6-01-cand-lat20","canonBlock":"86-oos-ie20-cand","id":"#2/2","idx":2,"cfgCanon":"86-b","arm":"lat20","role":"conservative","cand":"46-b","sourceId":"46-b (63-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.02","AdmitCxl":"false","Cap":"$100","Lat":"20"},"measured":false,"s5Net0":190.01,"s5DD":6.0,"s5DayCiLo":-0.0267,"s5Mo5s":8.7,"note":"מועמד שמרני Cap $100 · MaxDD נמוך בטורניר (5%–6%)","net0":null,"net3":null,"winPct":null,"deployed":null,"dayCiLo":null,"dayCiHi":null,"posDays":null,"days":null,"pBootLe0":null,"blockCiLo":null,"blockCiHi":null,"posBlocks":null,"blocks":null,"blockBootPosPct":null,"logN":null,"logBad":null,"logDiff":null,"flattenFailures":null,"reconDiffAbsSum":null,"worst":null,"gate":null,"eq":null,"b0":null,"fills":null,"mergeUsd":null,"settleUsd":null,"mo1s":null,"mo5s":null,"benchNet0":null,"deltaBenchNet":null,"beatsBench":null,"deltaBenchCiLo":null,"deltaBenchCiHi":null,"deltaLonNet":null,"deltaLonCiLo":null,"deltaLonCiHi":null,"riskAdj":null,"stage6State":"pending"},{"block":"S6-00-bench-lat20","canonBlock":"87-oos-ie20-bench","id":"#1/1","idx":1,"cfgCanon":"87-a","arm":"lat20","role":"bench","cand":"44-c","sourceId":"44-c (DEFAULTS.json)","params":{"Bankroll":"off","EP":"0.8","c":"off","Tox":"off","AdmitCxl":"off","Cap":"$300","Lat":"20"},"measured":false,"s5Net0":83.99,"s5DD":13.0,"s5DayCiLo":-0.0346,"s5Mo5s":3.1,"note":"בקרת Benchmark (DEFAULTS.json · אבחוני בלבד, לא מתקדם)","net0":null,"net3":null,"winPct":null,"deployed":null,"dayCiLo":null,"dayCiHi":null,"posDays":null,"days":null,"pBootLe0":null,"blockCiLo":null,"blockCiHi":null,"posBlocks":null,"blocks":null,"blockBootPosPct":null,"logN":null,"logBad":null,"logDiff":null,"flattenFailures":null,"reconDiffAbsSum":null,"worst":null,"gate":null,"eq":null,"b0":null,"fills":null,"mergeUsd":null,"settleUsd":null,"mo1s":null,"mo5s":null,"benchNet0":null,"deltaBenchNet":null,"beatsBench":null,"deltaBenchCiLo":null,"deltaBenchCiHi":null,"deltaLonNet":null,"deltaLonCiLo":null,"deltaLonCiHi":null,"riskAdj":null,"stage6State":"pending"},{"block":"S6-01-cand-lat5","canonBlock":"88-oos-lon5-cand","id":"#1/2","idx":1,"cfgCanon":"88-a","arm":"lat5","role":"primary","cand":"65-b","sourceId":"65-b (=66-c)","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.02","AdmitCxl":"false","Cap":"$300","Lat":"5"},"measured":false,"s5Net0":285.88,"s5DD":9.0,"s5DayCiLo":0.0257,"s5Mo5s":14.3,"note":"מועמד ראשי Cap $300 · זרוע קו־לוקיישן לונדון 5ms","net0":null,"net3":null,"winPct":null,"deployed":null,"dayCiLo":null,"dayCiHi":null,"posDays":null,"days":null,"pBootLe0":null,"blockCiLo":null,"blockCiHi":null,"posBlocks":null,"blocks":null,"blockBootPosPct":null,"logN":null,"logBad":null,"logDiff":null,"flattenFailures":null,"reconDiffAbsSum":null,"worst":null,"gate":null,"eq":null,"b0":null,"fills":null,"mergeUsd":null,"settleUsd":null,"mo1s":null,"mo5s":null,"benchNet0":null,"deltaBenchNet":null,"beatsBench":null,"deltaBenchCiLo":null,"deltaBenchCiHi":null,"deltaLonNet":null,"deltaLonCiLo":null,"deltaLonCiHi":null,"riskAdj":null,"stage6State":"pending"},{"block":"S6-01-cand-lat5","canonBlock":"88-oos-lon5-cand","id":"#2/2","idx":2,"cfgCanon":"88-b","arm":"lat5","role":"conservative","cand":"46-b","sourceId":"46-b (63-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.02","AdmitCxl":"false","Cap":"$100","Lat":"5"},"measured":false,"s5Net0":157.88,"s5DD":5.0,"s5DayCiLo":-0.0648,"s5Mo5s":23.1,"note":"מועמד שמרני Cap $100 · זרוע קו־לוקיישן לונדון 5ms","net0":null,"net3":null,"winPct":null,"deployed":null,"dayCiLo":null,"dayCiHi":null,"posDays":null,"days":null,"pBootLe0":null,"blockCiLo":null,"blockCiHi":null,"posBlocks":null,"blocks":null,"blockBootPosPct":null,"logN":null,"logBad":null,"logDiff":null,"flattenFailures":null,"reconDiffAbsSum":null,"worst":null,"gate":null,"eq":null,"b0":null,"fills":null,"mergeUsd":null,"settleUsd":null,"mo1s":null,"mo5s":null,"benchNet0":null,"deltaBenchNet":null,"beatsBench":null,"deltaBenchCiLo":null,"deltaBenchCiHi":null,"deltaLonNet":null,"deltaLonCiLo":null,"deltaLonCiHi":null,"riskAdj":null,"stage6State":"pending"},{"block":"S6-00-bench-lat5","canonBlock":"89-oos-lon5-bench","id":"#1/1","idx":1,"cfgCanon":"89-a","arm":"lat5","role":"bench","cand":"44-c","sourceId":"44-c (DEFAULTS.json)","params":{"Bankroll":"off","EP":"0.8","c":"off","Tox":"off","AdmitCxl":"off","Cap":"$300","Lat":"5"},"measured":false,"s5Net0":79.41,"s5DD":12.0,"s5DayCiLo":-0.0231,"s5Mo5s":12.9,"note":"בקרת Benchmark (DEFAULTS.json · לונדון 5ms)","net0":null,"net3":null,"winPct":null,"deployed":null,"dayCiLo":null,"dayCiHi":null,"posDays":null,"days":null,"pBootLe0":null,"blockCiLo":null,"blockCiHi":null,"posBlocks":null,"blocks":null,"blockBootPosPct":null,"logN":null,"logBad":null,"logDiff":null,"flattenFailures":null,"reconDiffAbsSum":null,"worst":null,"gate":null,"eq":null,"b0":null,"fills":null,"mergeUsd":null,"settleUsd":null,"mo1s":null,"mo5s":null,"benchNet0":null,"deltaBenchNet":null,"beatsBench":null,"deltaBenchCiLo":null,"deltaBenchCiHi":null,"deltaLonNet":null,"deltaLonCiLo":null,"deltaLonCiHi":null,"riskAdj":null,"stage6State":"pending"}]};
+const DATA = {"meta":{"status":"READY TO RUN","statusNote":"המאגר הבתולי נעול (321 חלונות על פני 9 ימי UTC · 0 חפיפה). להרצה בפקודה אחת: .\\scripts\\run-stage6.ps1","decisionOutcome":"PENDING","source":"live","windows":321,"dates":9,"poolFrozen":true,"virginPoolOk":true,"virginReady":321,"virginDates":9,"blocks":4,"blocksRun":0,"rows":6,"planned":6,"scored":0,"armStat":{"lat20":{"measured":0,"pass":0,"fail":0},"lat5":{"measured":0,"pass":0,"fail":0}},"pool":{"2026-12-09":10,"2026-12-10":65,"2026-12-11":27,"2026-12-12":17,"2026-12-13":41,"2026-12-14":25,"2026-12-15":57,"2026-12-16":23,"2026-12-17":56},"blocksInfo":[{"block":"S6-01-cand-lat20","canon":"86-oos-ie20-cand","arm":"lat20","configs":2,"ran":0,"run":false},{"block":"S6-00-bench-lat20","canon":"87-oos-ie20-bench","arm":"lat20","configs":1,"ran":0,"run":false},{"block":"S6-01-cand-lat5","canon":"88-oos-lon5-cand","arm":"lat5","configs":2,"ran":0,"run":false},{"block":"S6-00-bench-lat5","canon":"89-oos-lon5-bench","arm":"lat5","configs":1,"ran":0,"run":false}],"checklist":[{"n":1,"item":"אישור ונעילת תכנית שלב 6 (PLAN.md · 65-b + 46-b + 44-c)","ok":true,"detail":"7c7941fc169b671d","src":"measured"},{"n":2,"item":"מאגר בתולי >= 300 חלונות על פני >= 7 ימי UTC (0 חפיפה, 0 Holdout)","ok":true,"detail":"321/300 חלונות · 9/7 ימים · נעול","src":"measured"},{"n":3,"item":"בדיקת בינארי release (תואם SHA-256 נעול משלב 5)","ok":true,"detail":"457d8935374f7cb2... מ־2026-12-17T15:31Z","src":"measured"},{"n":4,"item":"זרוע ראשית Ireland 20ms הושלמה (86-oos-ie20-cand + 87-oos-ie20-bench)","ok":null,"detail":"0 מתוך 3 הגדרות","src":"measured"},{"n":5,"item":"זרוע קו־לוקיישן London 5ms הושלמה (88-oos-lon5-cand + 89-oos-lon5-bench)","ok":null,"detail":"0 מתוך 3 הגדרות","src":"measured"}],"binary":{"hash":"457d8935374f7cb284fc0679600e4fc4e6ff83d95b83d77540920439994af8ec","time":"2026-12-17T15:31Z","pinnedHash":"457D8935374F7CB284FC0679600E4FC4E6FF83D95B83D77540920439994AF8EC"},"record":{"head":"fd3ddfd","lastRust":"5d176f6 2026-12-17T17:26:04+02:00","poolSha":"5488b1c75b1b94e9c228f2f1a47aad95224f4747e91d16f5629b667a5ffa0f44","planSha":"7c7941fc169b671d5c5f052ed1ec5208697a39f65e923985a69e447d79a40ac5","poolRows":321,"overlapCount":0,"holdoutHits":0,"manifest":1284,"manifestUpdated":"2026-12-17T21:52:19Z","runDir":"C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\logs\\sweeps\\stage-6","dataDir":"C:\\Users\\Tiger\\projects\\ai-trading\\polymarket-as-rust\\data"},"built":"2026-12-17T22:57Z","sha":"d666408c6501","gates":{"source":"tournament/stage-6/PLAN.md section 3 (Amendment 1, 2026-12-15)","blocking":["VIRGIN_POOL_OK","LOG_SYNC_N","EXEC_INTEGRITY","NET_0_USD","BLOCK_BOOT_POS_PCT","MAX_DD_PCT","BEATS_BENCH_NET"],"reportOnly":["BLOCK_CI95_LO_USD_W","DAY_CI95_LO_USD_W"],"virginPoolMinWindows":300,"virginPoolMinUtcDates":7,"blockBootPosPctMin":60.0,"blockBootDraws":10000,"blockBootSeed":20261129,"blockBootTargetWindows":25,"blockBootMinBlocks":12,"maxDdPctMax":25.0,"logSyncTolUsd":0.005}},"rows":[{"block":"S6-01-cand-lat20","canonBlock":"86-oos-ie20-cand","id":"#1/2","idx":1,"cfgCanon":"86-a","arm":"lat20","role":"primary","cand":"65-b","sourceId":"65-b (=66-c)","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.02","AdmitCxl":"false","Cap":"$300","Lat":"20"},"measured":false,"s5Net0":278.53,"s5DD":8.0,"s5DayCiLo":-0.0129,"s5Mo5s":4.1,"note":"מועמד ראשי Cap $300 · הוקפא משלב 5 באישור מפעיל","net0":null,"net3":null,"winPct":null,"deployed":null,"dayCiLo":null,"dayCiHi":null,"posDays":null,"days":null,"pBootLe0":null,"blockCiLo":null,"blockCiHi":null,"posBlocks":null,"blocks":null,"blockBootPosPct":null,"logN":null,"logBad":null,"logDiff":null,"flattenFailures":null,"reconDiffAbsSum":null,"worst":null,"gate":null,"eq":null,"b0":null,"fills":null,"mergeUsd":null,"settleUsd":null,"mo1s":null,"mo5s":null,"benchNet0":null,"deltaBenchNet":null,"beatsBench":null,"deltaBenchCiLo":null,"deltaBenchCiHi":null,"deltaLonNet":null,"deltaLonCiLo":null,"deltaLonCiHi":null,"riskAdj":null,"stage6State":"pending"},{"block":"S6-01-cand-lat20","canonBlock":"86-oos-ie20-cand","id":"#2/2","idx":2,"cfgCanon":"86-b","arm":"lat20","role":"conservative","cand":"46-b","sourceId":"46-b (63-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.02","AdmitCxl":"false","Cap":"$100","Lat":"20"},"measured":false,"s5Net0":190.01,"s5DD":6.0,"s5DayCiLo":-0.0267,"s5Mo5s":8.7,"note":"מועמד שמרני Cap $100 · MaxDD נמוך בטורניר (5%–6%)","net0":null,"net3":null,"winPct":null,"deployed":null,"dayCiLo":null,"dayCiHi":null,"posDays":null,"days":null,"pBootLe0":null,"blockCiLo":null,"blockCiHi":null,"posBlocks":null,"blocks":null,"blockBootPosPct":null,"logN":null,"logBad":null,"logDiff":null,"flattenFailures":null,"reconDiffAbsSum":null,"worst":null,"gate":null,"eq":null,"b0":null,"fills":null,"mergeUsd":null,"settleUsd":null,"mo1s":null,"mo5s":null,"benchNet0":null,"deltaBenchNet":null,"beatsBench":null,"deltaBenchCiLo":null,"deltaBenchCiHi":null,"deltaLonNet":null,"deltaLonCiLo":null,"deltaLonCiHi":null,"riskAdj":null,"stage6State":"pending"},{"block":"S6-00-bench-lat20","canonBlock":"87-oos-ie20-bench","id":"#1/1","idx":1,"cfgCanon":"87-a","arm":"lat20","role":"bench","cand":"44-c","sourceId":"44-c (DEFAULTS.json)","params":{"Bankroll":"off","EP":"0.8","c":"off","Tox":"off","AdmitCxl":"off","Cap":"$300","Lat":"20"},"measured":false,"s5Net0":83.99,"s5DD":13.0,"s5DayCiLo":-0.0346,"s5Mo5s":3.1,"note":"בקרת Benchmark (DEFAULTS.json · אבחוני בלבד, לא מתקדם)","net0":null,"net3":null,"winPct":null,"deployed":null,"dayCiLo":null,"dayCiHi":null,"posDays":null,"days":null,"pBootLe0":null,"blockCiLo":null,"blockCiHi":null,"posBlocks":null,"blocks":null,"blockBootPosPct":null,"logN":null,"logBad":null,"logDiff":null,"flattenFailures":null,"reconDiffAbsSum":null,"worst":null,"gate":null,"eq":null,"b0":null,"fills":null,"mergeUsd":null,"settleUsd":null,"mo1s":null,"mo5s":null,"benchNet0":null,"deltaBenchNet":null,"beatsBench":null,"deltaBenchCiLo":null,"deltaBenchCiHi":null,"deltaLonNet":null,"deltaLonCiLo":null,"deltaLonCiHi":null,"riskAdj":null,"stage6State":"pending"},{"block":"S6-01-cand-lat5","canonBlock":"88-oos-lon5-cand","id":"#1/2","idx":1,"cfgCanon":"88-a","arm":"lat5","role":"primary","cand":"65-b","sourceId":"65-b (=66-c)","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.02","AdmitCxl":"false","Cap":"$300","Lat":"5"},"measured":false,"s5Net0":285.88,"s5DD":9.0,"s5DayCiLo":0.0257,"s5Mo5s":14.3,"note":"מועמד ראשי Cap $300 · זרוע קו־לוקיישן לונדון 5ms","net0":null,"net3":null,"winPct":null,"deployed":null,"dayCiLo":null,"dayCiHi":null,"posDays":null,"days":null,"pBootLe0":null,"blockCiLo":null,"blockCiHi":null,"posBlocks":null,"blocks":null,"blockBootPosPct":null,"logN":null,"logBad":null,"logDiff":null,"flattenFailures":null,"reconDiffAbsSum":null,"worst":null,"gate":null,"eq":null,"b0":null,"fills":null,"mergeUsd":null,"settleUsd":null,"mo1s":null,"mo5s":null,"benchNet0":null,"deltaBenchNet":null,"beatsBench":null,"deltaBenchCiLo":null,"deltaBenchCiHi":null,"deltaLonNet":null,"deltaLonCiLo":null,"deltaLonCiHi":null,"riskAdj":null,"stage6State":"pending"},{"block":"S6-01-cand-lat5","canonBlock":"88-oos-lon5-cand","id":"#2/2","idx":2,"cfgCanon":"88-b","arm":"lat5","role":"conservative","cand":"46-b","sourceId":"46-b (63-b)","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.02","AdmitCxl":"false","Cap":"$100","Lat":"5"},"measured":false,"s5Net0":157.88,"s5DD":5.0,"s5DayCiLo":-0.0648,"s5Mo5s":23.1,"note":"מועמד שמרני Cap $100 · זרוע קו־לוקיישן לונדון 5ms","net0":null,"net3":null,"winPct":null,"deployed":null,"dayCiLo":null,"dayCiHi":null,"posDays":null,"days":null,"pBootLe0":null,"blockCiLo":null,"blockCiHi":null,"posBlocks":null,"blocks":null,"blockBootPosPct":null,"logN":null,"logBad":null,"logDiff":null,"flattenFailures":null,"reconDiffAbsSum":null,"worst":null,"gate":null,"eq":null,"b0":null,"fills":null,"mergeUsd":null,"settleUsd":null,"mo1s":null,"mo5s":null,"benchNet0":null,"deltaBenchNet":null,"beatsBench":null,"deltaBenchCiLo":null,"deltaBenchCiHi":null,"deltaLonNet":null,"deltaLonCiLo":null,"deltaLonCiHi":null,"riskAdj":null,"stage6State":"pending"},{"block":"S6-00-bench-lat5","canonBlock":"89-oos-lon5-bench","id":"#1/1","idx":1,"cfgCanon":"89-a","arm":"lat5","role":"bench","cand":"44-c","sourceId":"44-c (DEFAULTS.json)","params":{"Bankroll":"off","EP":"0.8","c":"off","Tox":"off","AdmitCxl":"off","Cap":"$300","Lat":"5"},"measured":false,"s5Net0":79.41,"s5DD":12.0,"s5DayCiLo":-0.0231,"s5Mo5s":12.9,"note":"בקרת Benchmark (DEFAULTS.json · לונדון 5ms)","net0":null,"net3":null,"winPct":null,"deployed":null,"dayCiLo":null,"dayCiHi":null,"posDays":null,"days":null,"pBootLe0":null,"blockCiLo":null,"blockCiHi":null,"posBlocks":null,"blocks":null,"blockBootPosPct":null,"logN":null,"logBad":null,"logDiff":null,"flattenFailures":null,"reconDiffAbsSum":null,"worst":null,"gate":null,"eq":null,"b0":null,"fills":null,"mergeUsd":null,"settleUsd":null,"mo1s":null,"mo5s":null,"benchNet0":null,"deltaBenchNet":null,"beatsBench":null,"deltaBenchCiLo":null,"deltaBenchCiHi":null,"deltaLonNet":null,"deltaLonCiLo":null,"deltaLonCiHi":null,"riskAdj":null,"stage6State":"pending"}]};
 const M = DATA.meta, ROWS = DATA.rows;
 const G = M.gates;
 
@@ -1204,14 +1407,8 @@ const bcodeOf = slug => { const m = BLOCKCANON[slug]; return m ? String(m[0]).pa
 const bcode = r => r.canonBlock || bcodeOf(r.block);
 const ccode = r => r.cfgCanon || r.id;
 
-const money = v => v==null ? "—" : `<bdi dir="ltr">${v<0?"−$":"+$"}${Math.abs(v).toFixed(2)}</bdi>`;
 const money4 = v => v==null ? "—" : `<bdi dir="ltr">${v<0?"−$":"+$"}${Math.abs(v).toFixed(4)}/w</bdi>`;
-const pp = v => v==null ? "—" : `<bdi dir="ltr">${v.toFixed(0)}%</bdi>`;
 const bps = v => v==null ? "—" : `<bdi dir="ltr">${v>=0?"+":""}${v.toFixed(1)}</bdi>`;
-const frac = (a,b) => `<bdi dir="ltr">${a}</bdi> מתוך <bdi dir="ltr">${b}</bdi>`;
-const cls = v => v==null ? "" : v>0 ? "g" : v<0 ? "r" : "";
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const fmtTime = s => (s||"").replace("T"," ").replace("Z"," UTC");
 
 const ARM = {lat20:"Ireland delay (20ms)", lat5:"London delay (5ms)"};
 const ROLE = {primary:"ראשי — 65-b (Cap $300)", conservative:"שמרני — 46-b (Cap $100)", bench:"בקרה — 44-c (DEFAULTS)"};
@@ -1349,62 +1546,11 @@ function candRows(){
     q:(bcode(r) + " " + ccode(r) + " " + r.block + " " + (r.sourceId || "") + " " + (ARM[r.arm] || "") + " " + (ROLE[r.role] || "") + " " + JSON.stringify(r.params || {}))
   }));
 }
-(function candMatrix(){
-  const tbl = document.getElementById("candMatrix");
-  if(!tbl) return;
-  const qEl = document.getElementById("cmQ"), bEl = document.getElementById("cmBlock");
-  const chEl = document.getElementById("cmChanged"), naEl = document.getElementById("cmHideNA");
-  const cntEl = document.getElementById("cmCount");
-  const rows = candRows();
-  const blocks = [...new Set(rows.map(r => r.g[0]))];
-  bEl.innerHTML = '<option value="">כל הבלוקים</option>' +
-    blocks.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
-  const eff = (p, k) => p[k];
-  const isOn = v => { const s = String(v).toLowerCase(); return s === "true" || s === "on" || s === "yes"; };
-  const isOff = v => { const s = String(v).toLowerCase(); return s === "false" || s === "off"; };
-  function cellHTML(k, p){
-    const v = eff(p, k);
-    if(v == null || v === "") return `<td class="cell-na" data-k="${esc(k)}"></td>`;
-    const s = String(v);
-    if(isOn(s)) return `<td data-k="${esc(k)}"><span class="v val-on">on</span></td>`;
-    if(isOff(s)) return `<td data-k="${esc(k)}"><span class="v val-off">off</span></td>`;
-    const d = CAND_DEFAULTS[k];
-    const mod = d == null || String(d) !== s;
-    return `<td data-k="${esc(k)}"><span class="v${mod ? " val-mod" : ""}">${esc(s)}</span></td>`;
-  }
-  function render(){
-    const q = (qEl.value || "").trim().toLowerCase(), b = bEl.value;
-    const shown = rows.filter(r => {
-      if(b && r.g[0] !== b) return false;
-      if(!q) return true;
-      return (r.g.join(" ") + " " + (r.q || "")).toLowerCase().includes(q);
-    });
-    const changed = k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== "" && String(v) !== String(CAND_DEFAULTS[k] ?? ""); });
-    const defined = k => shown.some(r => { const v = eff(r.p, k); return v != null && v !== ""; });
-    let cols = CAND_COLS;
-    if(chEl.checked) cols = cols.filter(changed);
-    if(naEl.checked) cols = cols.filter(defined);
-    const head = `<thead><tr>${CAND_STICKY.map((h, i) =>
-      `<th class="col-stick-${i + 1}">${esc(h)}</th>`).join("")}${cols.map(k =>
-      `<th data-k="${esc(k)}" class="${CAND_ARG.indexOf(k) >= 0 ? "arg-col" : "param-col"}">${esc(CAND_NAMES[k])}</th>`).join("")}<th class="he-col">סטטוס</th></tr></thead>`;
-    const defRow = `<tr class="defaults-row">${CAND_STICKY.map((_, i) =>
-      `<td class="col-stick-${i + 1}">${i === 0 ? "DEFAULTS" : i === 1 ? "DEFAULTS.json" : "—"}</td>`).join("")}${cols.map(k =>
-      cellHTML(k, CAND_DEFAULTS)).join("")}<td>—</td></tr>`;
-    const body = shown.map(r => `<tr>${r.g.map((v, i) =>
-      `<td class="col-stick-${i + 1}">${i < 2 || /^[A-Za-z]/.test(v) ? `<bdi dir="ltr">${esc(v)}</bdi>` : esc(v)}</td>`).join("")}${cols.map(k =>
-      cellHTML(k, r.p)).join("")}<td>${r.m?`<span class="pill pass">נמדד</span>`:`<span class="pill n">ממתין</span>`}</td></tr>`).join("");
-    tbl.innerHTML = head + `<tbody>${defRow}${body}</tbody>`;
-    cntEl.textContent = `${shown.length} מתוך ${rows.length} שורות · ${cols.length} עמודות פרמטר`;
-  }
-  qEl.oninput = render; bEl.onchange = render; chEl.onchange = render; naEl.onchange = render;
-  render();
-})();
+initCandMatrix({defaults:CAND_DEFAULTS, cols:CAND_COLS, argCols:CAND_ARG, names:CAND_NAMES,
+  sticky:CAND_STICKY, rows:candRows(), eff:function(p, k){ return p[k]; }, stickyMode:"auto"});
 
 /* ---- 03 results ---- */
 function ddClass(v){ return v==null ? "c-na" : v>G.maxDdPctMax ? "c-bad" : "c-good"; }
-const bf = document.getElementById("fBlock"), af = document.getElementById("fArm"), rf = document.getElementById("fRole");
-[...new Set(ROWS.map(r=>r.block))].forEach(b=>bf.insertAdjacentHTML("beforeend",`<option value="${esc(b)}">${esc(bcodeOf(b))}</option>`));
-const tblBody = document.querySelector("#tbl tbody");
 
 function defaultsRowHTML(){
   const d20 = ROWS.find(r => r.cfgCanon === "87-a" && r.measured);
@@ -1453,36 +1599,12 @@ function rowHTML(r){
     <td class="why cg-verdict">${esc(why)}</td></tr>`;
 }
 
-let stateFilter = ELIG_TOTAL > 0 ? "eligible" : (M.scored > 0 ? "measured" : "");
-let lastFilteredRows = ROWS;
-function okState(r){
-  if(stateFilter === "measured") return r.measured;
-  if(stateFilter === "pending") return !r.measured;
-  if(stateFilter === "eligible") return eligOf(r);
-  return true;
-}
-function render(){
-  const b = bf.value, a = af.value, rl = rf.value;
-  const rows = ROWS.filter(r => (!b || r.block===b) && (!a || r.arm===a) && (!rl || r.role===rl) && okState(r));
-  tblBody.innerHTML = defaultsRowHTML() + (rows.length ? rows.map(rowHTML).join("") : '<tr><td colspan="12" class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>');
-  document.getElementById("count").textContent = rows.length + " מתוך " + ROWS.length + " הגדרות";
-  lastFilteredRows = rows;
-  if(window.__renderGates) window.__renderGates(rows);
-}
-bf.onchange = af.onchange = rf.onchange = render;
-
-document.getElementById("resFilters").innerHTML = [["eligible","עוברות 7 שערים"],["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]
-  .map(([v,t])=>{
-    const cnt = v==="eligible" ? ROWS.filter(eligOf).length : v==="" ? ROWS.length : v==="measured" ? ROWS.filter(r=>r.measured).length : ROWS.filter(r=>!r.measured).length;
-    const act = v === stateFilter;
-    return `<button type="button" class="f-btn${act?" active":""}" aria-pressed="${act}" data-v="${v}">${t} <span class="f-count">(${cnt})</span></button>`;
-  }).join("");
-document.getElementById("resFilters").addEventListener("click", e=>{
-  const btn = e.target.closest(".f-btn"); if(!btn) return;
-  document.querySelectorAll("#resFilters .f-btn").forEach(x=>{x.classList.remove("active");x.setAttribute("aria-pressed","false");});
-  btn.classList.add("active"); btn.setAttribute("aria-pressed","true"); stateFilter = btn.getAttribute("data-v"); render();
-});
-render();
+initResults({eligOf:eligOf, rowHTML:rowHTML, defaultsRowHTML:defaultsRowHTML, colspan:12,
+  initialState:(ELIG_TOTAL > 0 ? "eligible" : (M.scored > 0 ? "measured" : "")),
+  selects:[{id:"fBlock", fillBlocks:true, test:function(r, v){ return !v || r.block === v; }},
+           {id:"fArm", test:function(r, v){ return !v || r.arm === v; }},
+           {id:"fRole", test:function(r, v){ return !v || r.role === v; }}],
+  buttons:[["eligible","עוברות 7 שערים"],["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]});
 
 const oc = OUTCOME_HE[M.decisionOutcome] || OUTCOME_HE.PENDING;
 document.getElementById("verdictStrip").innerHTML = [
@@ -1647,20 +1769,7 @@ document.querySelector("#poolTbl tbody").innerHTML = poolRows.length
   : '<tr><td colspan="3" class="gates-empty">אין חלונות בתולים זמינים עדיין.</td></tr>';
 
 /* ---- row detail modal ---- */
-(function rowModal(){
-  const modal = document.getElementById("modal"), sheet = document.getElementById("sheet");
-  if(!modal || !sheet) return;
-  let opener = null;
-  const kv = items => '<div class="kv">' + items.map(([k,v]) => '<div><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div></div>').join("") + '</div>';
-  const grid = p => '<div class="paramgrid">' + Object.entries(p).sort((a,b) => a[0].localeCompare(b[0])).map(([k,v]) => '<span><b>' + esc(k) + '</b> ' + esc(v) + '</span>').join("") + '</div>';
-  function show(op){ if(!modal.classList.contains("on")){ opener = op || document.activeElement; const mw = document.getElementById("main"); if(mw) mw.inert = true; } modal.classList.add("on"); const c = sheet.querySelector(".close"); if(c){ c.onclick = closeModal; c.focus(); } }
-  function closeModal(){ modal.classList.remove("on"); const mw = document.getElementById("main"); if(mw) mw.inert = false; const t = opener; opener = null; if(t && t.isConnected && typeof t.focus === "function") t.focus(); }
-  modal.addEventListener("click", e => { if(e.target === modal) closeModal(); });
-  document.addEventListener("keydown", e => { if(e.key === "Escape" && modal.classList.contains("on")) closeModal(); });
-  document.addEventListener("click", e => { const tr = e.target.closest("tr[data-row]"); if(tr) openRow(ROWS[+tr.dataset.row], tr); });
-  document.addEventListener("keydown", e => { if(e.key !== "Enter" && e.key !== " ") return; const tr = e.target.closest && e.target.closest("tr[data-row]"); if(tr){ e.preventDefault(); openRow(ROWS[+tr.dataset.row], tr); } });
-  window.__rowModalShow = show; window.__rowModalKv = kv; window.__rowModalGrid = grid;
-})();
+initRowModal(openRow);
 
 function openRow(r, op){
   if(!r) return;
@@ -1694,71 +1803,53 @@ function openRow(r, op){
 }
 
 /* ---- pass conditions matrix (section 03, table 2) ---- */
-(function gatesMatrix(){
-  var headEl = document.getElementById("gatesHead"), bodyEl = document.getElementById("gatesBody"), countEl = document.getElementById("gatesCount");
-  if(!headEl || !bodyEl) return;
-  var ACTIVE_GATES = G.blocking;
-  var SHORT_GATE = { VIRGIN_POOL_OK:"מאגר", LOG_SYNC_N:"סנכרון", EXEC_INTEGRITY:"ביצוע", NET_0_USD:"Net", BLOCK_BOOT_POS_PCT:"BlockBoot", MAX_DD_PCT:"MaxDD", BEATS_BENCH_NET:"מול 44-c" };
-  var gates = [
-    {id:"VIRGIN_POOL_OK", sub:`מאגר בתולי >= ${G.virginPoolMinWindows}w על פני >= ${G.virginPoolMinUtcDates} ימי UTC · 0 חפיפה · 0 Holdout`},
-    {id:"LOG_SYNC_N", sub:`כל חלונות המאגר הושלמו וסכום הלוגים תואם עד $${G.logSyncTolUsd}`},
-    {id:"EXEC_INTEGRITY", sub:"flatten_failures = 0 ואפס פערי התאמה חשבונאית"},
-    {id:"NET_0_USD", sub:"סך רווח נקי 0% > $0 על החלונות הבתולים"},
-    {id:"BLOCK_BOOT_POS_PCT", sub:`חלק הדגימות החיוביות ב-Bootstrap בלוקים כרונולוגי >= ${G.blockBootPosPctMin}% · ללא ויתור`},
-    {id:"MAX_DD_PCT", sub:`ירידה מקסימלית משיא ההון <= ${G.maxDdPctMax}%`},
-    {id:"BEATS_BENCH_NET", sub:"Net 0% גבוה מבקרת 44-c (DEFAULTS.json) באותו דיליי"}
-  ];
-  function gateVal(r, id){
-    var g = r.gate || {};
-    if(id === "VIRGIN_POOL_OK") return '<bdi dir="ltr">' + (M.virginReady ?? 0) + 'w / ' + (M.virginDates ?? 0) + 'd</bdi>';
-    if(!r.measured) return "—";
-    switch(id){
-      case "LOG_SYNC_N": { var s = logSyncOf(r); return s ? '<bdi dir="ltr">' + s.n + 'w · Δ$' + s.diff.toFixed(3) + '</bdi>' : "—"; }
-      case "EXEC_INTEGRITY": return (r.flattenFailures!=null && r.reconDiffAbsSum!=null) ? '<bdi dir="ltr">F:' + r.flattenFailures + ' R:' + r.reconDiffAbsSum + '</bdi>' : "—";
-      case "NET_0_USD": return money(r.net0);
-      case "BLOCK_BOOT_POS_PCT": return r.blockBootPosPct == null ? "—" : '<bdi dir="ltr">' + r.blockBootPosPct.toFixed(1) + '%</bdi>';
-      case "MAX_DD_PCT": return pp(g.maxdd);
-      case "BEATS_BENCH_NET": return r.role === "bench" ? "בקרה" : (r.deltaBenchNet == null ? "—" : money(r.deltaBenchNet));
-    }
-    return "—";
+var headEl = document.getElementById("gatesHead"), bodyEl = document.getElementById("gatesBody"), countEl = document.getElementById("gatesCount");
+var ACTIVE_GATES = G.blocking;
+var SHORT_GATE = { VIRGIN_POOL_OK:"מאגר", LOG_SYNC_N:"סנכרון", EXEC_INTEGRITY:"ביצוע", NET_0_USD:"Net", BLOCK_BOOT_POS_PCT:"BlockBoot", MAX_DD_PCT:"MaxDD", BEATS_BENCH_NET:"מול 44-c" };
+var gates = [
+  {id:"VIRGIN_POOL_OK", sub:`מאגר בתולי >= ${G.virginPoolMinWindows}w על פני >= ${G.virginPoolMinUtcDates} ימי UTC · 0 חפיפה · 0 Holdout`},
+  {id:"LOG_SYNC_N", sub:`כל חלונות המאגר הושלמו וסכום הלוגים תואם עד $${G.logSyncTolUsd}`},
+  {id:"EXEC_INTEGRITY", sub:"flatten_failures = 0 ואפס פערי התאמה חשבונאית"},
+  {id:"NET_0_USD", sub:"סך רווח נקי 0% > $0 על החלונות הבתולים"},
+  {id:"BLOCK_BOOT_POS_PCT", sub:`חלק הדגימות החיוביות ב-Bootstrap בלוקים כרונולוגי >= ${G.blockBootPosPctMin}% · ללא ויתור`},
+  {id:"MAX_DD_PCT", sub:`ירידה מקסימלית משיא ההון <= ${G.maxDdPctMax}%`},
+  {id:"BEATS_BENCH_NET", sub:"Net 0% גבוה מבקרת 44-c (DEFAULTS.json) באותו דיליי"}
+];
+function gateVal(r, id){
+  var g = r.gate || {};
+  if(id === "VIRGIN_POOL_OK") return '<bdi dir="ltr">' + (M.virginReady ?? 0) + 'w / ' + (M.virginDates ?? 0) + 'd</bdi>';
+  if(!r.measured) return "—";
+  switch(id){
+    case "LOG_SYNC_N": { var s = logSyncOf(r); return s ? '<bdi dir="ltr">' + s.n + 'w · Δ$' + s.diff.toFixed(3) + '</bdi>' : "—"; }
+    case "EXEC_INTEGRITY": return (r.flattenFailures!=null && r.reconDiffAbsSum!=null) ? '<bdi dir="ltr">F:' + r.flattenFailures + ' R:' + r.reconDiffAbsSum + '</bdi>' : "—";
+    case "NET_0_USD": return money(r.net0);
+    case "BLOCK_BOOT_POS_PCT": return r.blockBootPosPct == null ? "—" : '<bdi dir="ltr">' + r.blockBootPosPct.toFixed(1) + '%</bdi>';
+    case "MAX_DD_PCT": return pp(g.maxdd);
+    case "BEATS_BENCH_NET": return r.role === "bench" ? "בקרה" : (r.deltaBenchNet == null ? "—" : money(r.deltaBenchNet));
   }
-  function renderGates(cols){
-    cols = cols || ROWS;
-    if(countEl) countEl.textContent = cols.length + " מתוך " + ROWS.length + " עמודות";
-    if(!cols.length){
-      headEl.innerHTML = "<tr><th>תנאי מעבר</th></tr>";
-      bodyEl.innerHTML = '<tr><td class="gates-empty">אין הגדרות התואמות לסינון הנוכחי.</td></tr>';
-      return;
+  return "—";
+}
+initGatesMatrix({gates:gates, gatePass:function(r, id){ return gateMap(r)[id]; }, gateVal:gateVal,
+  verdictLabel:"כל 7 התנאים יחד (AND)", nullTxt:"ממתין",
+  headCell:function(r){ return esc(ccode(r)) + " (" + esc(r.cand) + ")"; },
+  verdictCell:function(r, states){
+    if(!r.measured) return '<td class="g-na">ממתין<span class="g-note">טרם רץ</span></td>';
+    if(r.role === "bench") return '<td class="g-na">בקרה<span class="g-note">אבחוני בלבד</span></td>';
+    var passCnt = states.filter(function(s){ return s === true; }).length;
+    if(states.every(function(s){ return s === true; })) return '<td class="g-pass">עובר<span class="g-note"><bdi dir="ltr">7/7</bdi> · PASS</span></td>';
+    var fi = states.indexOf(false);
+    if(fi < 0) return '<td class="g-na">ממתין<span class="g-note"><bdi dir="ltr">' + passCnt + '/7</bdi></span></td>';
+    return '<td class="g-fail">נכשל<span class="g-note"><bdi dir="ltr">' + passCnt + '/7</bdi> · נפל ב־' + esc(SHORT_GATE[ACTIVE_GATES[fi]] || ACTIVE_GATES[fi]) + '</span></td>';
+  },
+  cellOverride:function(gt, r, st){
+    if(r.role === "bench" && gt.id === "BEATS_BENCH_NET"){
+      return '<td class="g-na">בקרה<span class="g-note">עוגן השוואה</span></td>';
     }
-    headEl.innerHTML = "<tr><th>תנאי מעבר</th>" + cols.map(function(r){ return "<th>" + esc(ccode(r)) + " (" + esc(r.cand) + ")</th>"; }).join("") + "</tr>";
-    var verdictRow = '<tr class="gates-verdict-row"><td class="gate-name">פסק דין<span class="g-sub">כל 7 התנאים יחד (AND)</span></td>' + cols.map(function(r){
-      if(!r.measured) return '<td class="g-na">ממתין<span class="g-note">טרם רץ</span></td>';
-      if(r.role === "bench") return '<td class="g-na">בקרה<span class="g-note">אבחוני בלבד</span></td>';
-      var gm = gateMap(r);
-      var states = ACTIVE_GATES.map(function(id){ return gm[id]; });
-      var passCnt = states.filter(function(s){ return s === true; }).length;
-      if(states.every(function(s){ return s === true; })) return '<td class="g-pass">עובר<span class="g-note"><bdi dir="ltr">7/7</bdi> · PASS</span></td>';
-      var fi = states.indexOf(false);
-      if(fi < 0) return '<td class="g-na">ממתין<span class="g-note"><bdi dir="ltr">' + passCnt + '/7</bdi></span></td>';
-      return '<td class="g-fail">נכשל<span class="g-note"><bdi dir="ltr">' + passCnt + '/7</bdi> · נפל ב־' + esc(SHORT_GATE[ACTIVE_GATES[fi]] || ACTIVE_GATES[fi]) + '</span></td>';
-    }).join("") + "</tr>";
-    bodyEl.innerHTML = verdictRow + gates.map(function(gt){
-      return '<tr><td class="gate-name">' + gt.id + '<span class="g-sub">' + gt.sub + '</span></td>' + cols.map(function(r){
-        var st = gateMap(r)[gt.id];
-        if(r.role === "bench" && gt.id === "BEATS_BENCH_NET"){
-          return '<td class="g-na">בקרה<span class="g-note">עוגן השוואה</span></td>';
-        }
-        var txt = st === true ? "עובר" : st === false ? "לא עובר" : "ממתין";
-        var cl = st === true ? "g-pass" : st === false ? "g-fail" : "g-na";
-        return '<td class="' + cl + '">' + gateVal(r, gt.id) + '<span class="g-note">' + txt + '</span></td>';
-      }).join("") + "</tr>";
-    }).join("");
-  }
-  window.__renderGates = renderGates;
-  renderGates(lastFilteredRows);
-  var pc = document.getElementById("promCount6"); if(pc) pc.textContent = String(ELIG_TOTAL);
-  var pt = document.getElementById("promTotal6"); if(pt) pt.textContent = String(ROWS.length);
-})();
+    return null;
+  },
+  initialRows:function(){ return window.__filteredRows || ROWS; },
+  promCountId:"promCount6", promTotalId:"promTotal6",
+  promCountFn:function(){ return ELIG_TOTAL; }});
 
 /* ---- §04 account-value chart ---- */
 (function eqChart(){
