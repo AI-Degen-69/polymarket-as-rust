@@ -1,6 +1,6 @@
-# Stage 6 — Pre-Registered Clean Virgin OOS (`LOCKED — COLLECTING VIRGIN DATA`)
+# Stage 6 — Pre-Registered Clean Virgin OOS (`LOCKED — POOL FROZEN 321w / 9d · READY TO RUN`)
 
-- **Status:** `LOCKED (Amendment 1, 2026-12-15)` — pre-registration locked in [`PLAN.md`](PLAN.md). Awaiting virgin pristine pool completion (`216 / 300` virgin windows across `7` UTC dates as of `2026-12-15`).
+- **Status:** `LOCKED (Amendment 1, 2026-12-15)` — pre-registration locked in [`PLAN.md`](PLAN.md). Virgin pool frozen on `2026-12-17` at [`inputs/pristine-virgin-oos.txt`](inputs/pristine-virgin-oos.txt): **`321 / 300` virgin windows across `9` UTC dates** (`0` overlap, `SHA-256` `5488B1C75B1B94E9C228F2F1A47AAD95224F4747E91D16F5629B667A5FFA0F44`). Ready to run.
 - **Frozen Roster (`2` Track B Kelly + `1` Control):**
   - **Primary (`Cap $300`):** `65-b` (`=66-c`) — Kelly `$1000`, `c = 0.25`, `Cap = $300`, `EP = 0.8`, `Tox = $0.02`.
   - **Conservative Co-Finalist (`Cap $100`):** `46-b` (`63-b`) — Kelly `$1000`, `c = 0.25`, `Cap = $100`, `EP = 0.7`, `Tox = $0.02`, `AdmitCxl = false`.
@@ -12,7 +12,6 @@
 - **Launcher & Dashboard:**
   - Pre-run / live dashboard: [`dashboard/stage-6-dashboard.html`](dashboard/stage-6-dashboard.html) (rebuilt by [`dashboard/build_dashboard.py`](dashboard/build_dashboard.py))
   - Single-command launcher: [`../../scripts/run-stage6.ps1`](../../scripts/run-stage6.ps1) (thin wrapper over [`../../scripts/run-stage.ps1`](../../scripts/run-stage.ps1); stage data in [`../../scripts/stages/stage6.json`](../../scripts/stages/stage6.json), thresholds in `gates.json`)
-  - On `20.12` (once `>= 300` virgin windows across `>= 12` UTC dates are collected):
-    1. `pwsh -NoProfile -File scripts/run-stage6.ps1 -FreezePool`
-    2. Commit `tournament/stage-6/inputs/pristine-virgin-oos.txt`
-    3. `pwsh -NoProfile -File scripts/run-stage6.ps1` (runs all `6` configs, verifies `LOG_SYNC_N` & `EXEC_INTEGRITY`, and rebuilds `stage-6-dashboard.html` automatically)
+  - Current run (pool already frozen):
+    1. `pwsh -NoProfile -File scripts/run-stage6.ps1 -PoolSha256 5488B1C75B1B94E9C228F2F1A47AAD95224F4747E91D16F5629B667A5FFA0F44` (runs all `6` configs, verifies `LOG_SYNC_N` & `EXEC_INTEGRITY`, and rebuilds `stage-6-dashboard.html` automatically)
+    2. Add `-DryRun` to preview the `6` blocks and `1,926` window replays without running them

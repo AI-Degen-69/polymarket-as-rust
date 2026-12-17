@@ -204,7 +204,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       <button type="button" class="tabbtn" data-tab="stage-3">שלב 3 <span class="pill">הושלם · 15 מתקדמים</span></button>
       <button type="button" class="tabbtn" data-tab="stage-4">שלב 4 <span class="pill">הושלם · 41 שורות</span></button>
       <button type="button" class="tabbtn" data-tab="stage-5">שלב 5 <span class="pill">הושלם · 48 שורות</span></button>
-      <button type="button" class="tabbtn" data-tab="stage-6">שלב 6 <span class="pill">נעול · 216/300</span></button>
+      <button type="button" class="tabbtn" data-tab="stage-6">שלב 6 <span class="pill">נעול · 321/300</span></button>
       <button type="button" class="tabbtn" data-tab="stages-5-8">שלבים 5–8 <span class="pill">מפת דרכים</span></button>
     </div>
   </div>
@@ -256,7 +256,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
         <div class="stage-card"><div class="hdr"><h3>שלב 3</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>903</code> חלונות · <code>26</code> שורות (10 בשם + 16 שכנות) · 15 עברו שערים · 15 התקדמו · 11 TAIL-REVIEW</div><div class="links"><a href="#stage-3">דשבורד</a><a href="stage-3/ledger/results.md">תוצאות</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 4</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>903</code> חלונות · <code>41</code> שורות · <code>22</code> עברו שערי שלב · <bdi dir="ltr"><code>14</code></bdi> מתוך <bdi dir="ltr"><code>15</code></bdi> התקדמו</div><div class="links"><a href="#stage-4">דשבורד</a><a href="stage-4/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 5</h3><span class="badge b-mat">הושלם · הוקפא</span></div><div class="meta"><code>903</code> חלונות · <code>15/15</code> בלוקים · <code>48</code> שורות · הוקפאו <code>65-b</code> + <code>46-b</code></div><div class="links"><a href="#stage-5">דשבורד</a><a href="stage-5/ledger/results.md">תוצאות</a><a href="stage-5/PLAN.md">תוכנית</a></div></div>
-        <div class="stage-card cur"><div class="hdr"><h3>שלב 6</h3><span class="badge b-risk">נעול · אוסף דאטה</span></div><div class="meta"><code>216/300</code> בתולים · <code>7/7+</code> ימי <code>UTC</code> · מוקפאים: <code>65-b</code> + <code>46-b</code> (+ <code>44-c</code>)</div><div class="links"><a href="#stage-6">דשבורד</a><a href="stage-6/PLAN.md">תוכנית נעולה</a><a href="stage-6/README.md">README</a></div></div>
+        <div class="stage-card cur"><div class="hdr"><h3>שלב 6</h3><span class="badge b-risk">נעול · מאגר קפוא</span></div><div class="meta"><code>321/300</code> בתולים · <code>9/7+</code> ימי <code>UTC</code> · מוקפאים: <code>65-b</code> + <code>46-b</code> (+ <code>44-c</code>)</div><div class="links"><a href="#stage-6">דשבורד</a><a href="stage-6/PLAN.md">תוכנית נעולה</a><a href="stage-6/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 7</h3><span class="badge b-purp">מתוכנן</span></div><div class="meta"><code>Tier 2</code> · <code>fill_ratio</code> · <code>Relayer</code></div><div class="links"><a href="stage-7/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 8</h3><span class="badge b-below">נעול</span></div><div class="meta"><code>8a</code> Canary -> <code>8b</code> Kelly</div><div class="links"><a href="stage-8/README.md">README</a></div></div>
       </div>
@@ -769,13 +769,13 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
 
     <div class="note warn">
       <span>ⓘ</span>
-      <div><b>סטטוס <code>Stage 6</code>: נעול — אוסף חלונות בתולים (<code>&ge; 300w</code> על פני <code>&ge; 7</code> ימי <code>UTC</code>).</b> התוכנית, סקריפט ההרצה (<code>scripts/run-stage6.ps1</code>) ודשבורד שלב 6 מוכנים מראש בלי לגעת בחלונות הבתולים. ב־<code>20.12</code>: נעילת מאגר עם <code>-FreezePool</code>, קומיט, והרצה בפקודה אחת.</div>
+      <div><b>סטטוס <code>Stage 6</code>: נעול — המאגר הבתולי קפוא (<code>321/300</code> חלונות על פני <code>9</code> ימי <code>UTC</code>, <code>0</code> חפיפה, <code>SHA-256</code> <code>5488B1C7…0F44</code>).</b> התוכנית, סקריפט ההרצה (<code>scripts/run-stage6.ps1</code>) ודשבורד שלב 6 מוכנים להרצה חד־פעמית בפקודה אחת.</div>
     </div>
 
     <div class="kpis">
-      <div class="kpi"><div class="k">יעד מאגר בתולי</div><div class="v num">&ge; 300w</div><div class="s">על פני <code>&ge; 12</code> ימי <code>UTC</code> · <code>0</code> חפיפה לשלבים <code>1–5</code></div></div>
+      <div class="kpi"><div class="k">יעד מאגר בתולי</div><div class="v num">&ge; 300w</div><div class="s">מוקפא: <code>321w</code> על פני <code>9</code> ימי <code>UTC</code> · <code>0</code> חפיפה לשלבים <code>1–5</code></div></div>
       <div class="kpi"><div class="k">מועמדים מוקפאים</div><div class="v up">65-b + 46-b</div><div class="s"><code>Cap $300</code> + <code>Cap $100</code> · + בקרת <code>44-c</code> (<code>20ms</code> / <code>5ms</code>)</div></div>
-      <div class="kpi"><div class="k">תנאי מעבר</div><div class="v warn">7 שערי AND</div><div class="s">ללא ויתור על <code>DAY_CI95_LO_USD_W &gt; $0/w</code></div></div>
+      <div class="kpi"><div class="k">תנאי מעבר</div><div class="v warn">7 שערי AND</div><div class="s">אפס ויתורים · <code>BLOCK_BOOT_POS_PCT &gt;= 60.0%</code> נעול</div></div>
     </div>
 
     <section>
@@ -788,7 +788,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
   <!-- TAB 6: STAGES 5-8 ROADMAP -->
   <div class="tab-panel" id="tab-stages-5-8">
     <div class="subbar">
-      <div><strong>שלבים 5–8</strong> · <code>Stage 5</code> הושלם (<code>65-b</code> + <code>46-b</code> הוקפאו) · <code>Stage 6</code> נעול (איסוף <code>OOS</code> בתולי) · <code>Stage 7</code> <code>Tier 2</code> · <code>Stage 8a/8b</code> כסף אמיתי</div>
+      <div><strong>שלבים 5–8</strong> · <code>Stage 5</code> הושלם (<code>65-b</code> + <code>46-b</code> הוקפאו) · <code>Stage 6</code> נעול (מאגר בתולי קפוא · <code>321/300</code> · מוכן להרצה) · <code>Stage 7</code> <code>Tier 2</code> · <code>Stage 8a/8b</code> כסף אמיתי</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><a class="navlink" href="general/roadmap.md">מפת דרכים</a></div>
     </div>
 
@@ -824,8 +824,8 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
           <div>כל <code>15</code> הבלוקים הסתיימו (<code>41/48 APPROVED</code> בשערי בלוק, <code>0/13</code> עברו <code>20ms DAY_CI95_LO &gt; $0</code> על <code>11</code> ימים). המפעיל אישר ויתור והקפיא לשלב 6 את <code>65-b</code> (<code>Cap $300</code>) ו־<code>46-b</code> (<code>Cap $100</code>) לצד בקרת <code>44-c</code> (<code>DEFAULTS.json</code>).</div>
         </div>
         <div class="stage-card cur">
-          <div class="hdr"><h3>Stage 6 — Clean OOS בתולי</h3><span class="badge b-risk">נעול · אוסף דאטה (216/300)</span></div>
-          <div class="meta"><code>&gt;= 300w</code> בתולים · <code>&gt;= 7</code> ימי <code>UTC</code> (<code>216w</code> / <code>7</code> ימים מוכנים)</div>
+          <div class="hdr"><h3>Stage 6 — Clean OOS בתולי</h3><span class="badge b-risk">נעול · מאגר קפוא (321/300)</span></div>
+          <div class="meta"><code>&gt;= 300w</code> בתולים · <code>&gt;= 7</code> ימי <code>UTC</code> (<code>321w</code> / <code>9</code> ימים מוכנים)</div>
           <div>מבחן ירייה אחת נעול (בלוקים <code>86</code>–<code>89</code>): <code>65-b</code> + <code>46-b</code> + בקרת <code>44-c</code> ב־<code>20ms</code> (אירלנד, ראשי) ו־<code>5ms</code> (לונדון). <code>7</code> שערי <code>AND</code> מחמירים עם <code>BLOCK_BOOT_POS_PCT &gt;= 60%</code> (בלוקים כרונולוגיים שווי-גודל של <code>~25w</code>, ללא ויתור).</div>
         </div>
         <div class="stage-card">
@@ -844,7 +844,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
 
   <footer>
     <span>מרכז הטורניר המאוחד · <code>tournament/tournament-hub.html</code></span>
-    <span><code>Stage 1</code>: <code>350</code> חלונות, <code>425</code> הגדרות · <code>Stage 2</code>: <code>553</code> חלונות חדשים, <bdi dir="ltr">5</bdi> מתוך <bdi dir="ltr">49</bdi> עברו שערי שלב · <code>Stage 3</code>: <code>903</code> חלונות, 15 מתקדמים, 0 ב-<code>Track A</code> · <code>Stage 4</code>: <code>41</code> שורות, 22 עברו שערים, 14 מתוך 15 מתקדמים · <code>Stage 5</code>: <code>903</code> חלונות, <code>15/15</code> בלוקים, <code>48</code> שורות, הוקפאו <code>65-b</code> + <code>46-b</code> · <code>Stage 6</code>: נעול, <code>216/300</code> בתולים, <code>7/7</code> ימים</span>
+    <span><code>Stage 1</code>: <code>350</code> חלונות, <code>425</code> הגדרות · <code>Stage 2</code>: <code>553</code> חלונות חדשים, <bdi dir="ltr">5</bdi> מתוך <bdi dir="ltr">49</bdi> עברו שערי שלב · <code>Stage 3</code>: <code>903</code> חלונות, 15 מתקדמים, 0 ב-<code>Track A</code> · <code>Stage 4</code>: <code>41</code> שורות, 22 עברו שערים, 14 מתוך 15 מתקדמים · <code>Stage 5</code>: <code>903</code> חלונות, <code>15/15</code> בלוקים, <code>48</code> שורות, הוקפאו <code>65-b</code> + <code>46-b</code> · <code>Stage 6</code>: נעול, <code>321/300</code> בתולים, <code>9/7</code> ימים</span>
   </footer>
 
 </div>
@@ -907,9 +907,9 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       sub: "שלב 4 בחן אבלציות על 903w. שלב 5 השלים בדיקות 5 / 20 / 40 / 60ms (43,344 הרצות), והמפעיל הקפיא את 65-b ו־46-b (+ 44-c) לשלב 6.",
     },
     {
-      id: 5, width: "45%", cls: "t-now", pill: "b-risk", badge: "נעול · איסוף דאטה (216/300)",
+      id: 5, width: "45%", cls: "t-now", pill: "b-risk", badge: "נעול · מאגר קפוא (321/300)",
       title: "Stage 6 — הגמר (Clean Virgin OOS, ירייה אחת)",
-      nums: "65-b + 46-b (+ 44-c) · 216/300 חלונות · 7 ימי UTC",
+      nums: "65-b + 46-b (+ 44-c) · 321/300 חלונות · 9 ימי UTC",
       sub: "חלונות בתולים שמעולם לא נראו; בדיקה חד-פעמית ב־20ms ו־5ms תחת 7 שערי AND מחמירים עם BLOCK_BOOT_POS_PCT >= 60% (~25w בלוקים שווים) ללא ויתור.",
     },
     {
@@ -925,7 +925,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     { x: 200, cls: "h-done", txt: "Stage 2 · 553w (5 מתוך 49)" },
     { x: 388, cls: "h-done", txt: "Stage 3 · 903w (15 מתקדמים)" },
     { x: 576, cls: "h-done", txt: "Stage 4–5 · הושלמו (15/15)" },
-    { x: 764, cls: "h-now",  txt: "Stage 6 · נעול · איסוף OOS ★" },
+    { x: 764, cls: "h-now",  txt: "Stage 6 · נעול · מאגר קפוא ★" },
     { x: 952, cls: "h-cup",  txt: "Stage 7–8 · הגביע 🏆" }
   ];
 
@@ -951,7 +951,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     { id: "c4_1", rid: 4, x: 576, y: 124, h: 70, cls: "n-done", t: "Stage 5 הושלם · 15/15 בלוקים", s: "48 שורות · 41 APPROVED · הוקפאו 65-b + 46-b" },
     { id: "c4_2", rid: 4, x: 576, y: 368, h: 70, cls: "n-out",  t: "Stage 4–5: Track A חסום", s: "אין מועמד Track A משלב 3" },
 
-    { id: "c5_1", rid: 5, x: 764, y: 124, h: 70, cls: "n-now",  t: "Stage 6 נעול · 65-b + 46-b", s: "216/300w · 7+ ימים · 20ms & 5ms" },
+    { id: "c5_1", rid: 5, x: 764, y: 124, h: 70, cls: "n-now",  t: "Stage 6 נעול · 65-b + 46-b", s: "321/300w · 9 ימים · 20ms & 5ms" },
     { id: "c5_2", rid: 5, x: 764, y: 368, h: 70, cls: "n-wait", t: "Stage 6: Track A ממתין", s: "בקרת 44-c רצה כ-Benchmark בלבד" },
 
     { id: "c6_1", rid: 6, x: 952, y: 202, h: 64, cls: "n-diag", t: "Stage 7: Live Tier 2", s: "fill_ratio חי + Relayer חתום" },
