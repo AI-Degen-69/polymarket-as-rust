@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use core_types::{MicroUsdc, OrderSide, Outcome, SharesMicro};
@@ -9,13 +10,20 @@ use crate::parse::{de_opt_lenient_epoch, de_opt_lenient_u64};
 
 pub(crate) const MAX_STANDBY_BUFFER_FRAMES: usize = 32_768;
 pub(crate) const MAX_OVERLAP_WAIT: Duration = Duration::from_secs(6);
-pub(crate) const STANDBY_MAX_AGE: Duration = Duration::from_secs(8);
+pub(crate) const STANDBY_MAX_AGE: Duration = Duration::from_secs(25);
+pub(crate) const STANDBY_ROTATE_AGE: Duration = Duration::from_secs(15);
+pub(crate) const ACTIVE_PREWARM_AGE: Duration = Duration::from_secs(5);
+pub(crate) const ACTIVE_MAX_CONN_AGE: Duration = Duration::from_secs(12);
 pub(crate) const HANDOVER_COOLDOWN: Duration = Duration::from_millis(500);
-pub(crate) const FAST_ROTATE_COOLDOWN: Duration = Duration::ZERO;
 pub(crate) const STANDBY_SPAWN_FRAMES: u64 = 1;
-pub(crate) const ACTIVE_ROTATE_FRAMES: u64 = 1_500;
+pub(crate) const ACTIVE_PREWARM_FRAMES: u64 = 800;
+pub(crate) const ACTIVE_ROTATE_FRAMES: u64 = 2_400;
+pub(crate) const ACTIVE_ROTATE_BYTES: u64 = 1_800_000;
 pub(crate) const STANDBY_AHEAD_SEQS: u64 = 25;
-pub(crate) const STANDBY_BEHIND_SEQS: u64 = 50;
+pub(crate) const STANDBY_BEHIND_SEQS: u64 = 2_000;
+pub(crate) const STANDBY_BEHIND_SUSTAIN: Duration = Duration::from_millis(1_000);
+pub(crate) const DEGRADED_SNAPSHOT_AHEAD_SEQS: u64 = 1_500;
+pub(crate) const DEGRADED_SNAPSHOT_SUSTAIN: Duration = Duration::from_millis(1_200);
 
 /// Monotonic `(epoch, seq)` cursor for a sequenced Polymarket CLOB market stream.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,6 +107,14 @@ pub(crate) struct BufferedStandbyFrame {
     pub max_seq: Option<u64>,
     /// Standby's `latest_seq.seq` at the moment an unsequenced frame arrived (`None` before any sequenced frame).
     pub unseq_floor: Option<u64>,
+    /// Whether this frame contains an initial/periodic `book` snapshot for `Up`.
+    pub has_up_book: bool,
+    /// Whether this frame contains an initial/periodic `book` snapshot for `Down`.
+    pub has_dn_book: bool,
+    /// Exchange timestamp of the `Up` book snapshot in this frame, if present.
+    pub up_book_ts_ms: Option<u64>,
+    /// Exchange timestamp of the `Down` book snapshot in this frame, if present.
+    pub dn_book_ts_ms: Option<u64>,
 }
 
 impl BufferedStandbyFrame {
@@ -121,6 +137,40 @@ impl BufferedStandbyFrame {
     }
 }
 
+/// Returns the start index of the shortest suffix that holds a complete `(Up, Down)` book pair.
+///
+/// The suffix starts at `min(latest_up_idx, latest_dn_idx)` so replay restores both books from
+/// their newest snapshots and applies only the deltas that follow them.
+pub(crate) fn latest_snapshot_pair_start(
+    buffered: &VecDeque<BufferedStandbyFrame>,
+) -> Option<usize> {
+    let up_idx = buffered.iter().rposition(|f| f.has_up_book)?;
+    let dn_idx = buffered.iter().rposition(|f| f.has_dn_book)?;
+    Some(up_idx.min(dn_idx))
+}
+
+/// Returns the newest complete `(Up, Down)` snapshot pair start only when both snapshots
+/// carry exchange timestamps at least as new as `active_last_exch_ts_ms`.
+///
+/// Without that freshness evidence, replay could replace newer active books with older
+/// standby snapshots while the feed remains `Ready`.
+pub(crate) fn current_snapshot_pair_start(
+    buffered: &VecDeque<BufferedStandbyFrame>,
+    active_last_exch_ts_ms: Option<u64>,
+) -> Option<usize> {
+    let start_idx = latest_snapshot_pair_start(buffered)?;
+    if let Some(active_ts) = active_last_exch_ts_ms {
+        let up_idx = buffered.iter().rposition(|f| f.has_up_book)?;
+        let dn_idx = buffered.iter().rposition(|f| f.has_dn_book)?;
+        let up_ts = buffered.get(up_idx)?.up_book_ts_ms?;
+        let dn_ts = buffered.get(dn_idx)?.dn_book_ts_ms?;
+        if up_ts < active_ts || dn_ts < active_ts {
+            return None;
+        }
+    }
+    Some(start_idx)
+}
+
 /// Sequenced `(epoch, min_seq..=max_seq)` span extracted from a standby WS text frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FrameSeqSpan {
@@ -128,6 +178,16 @@ pub(crate) struct FrameSeqSpan {
     pub min_seq: u64,
     pub max_seq: u64,
     pub is_price_change: bool,
+}
+
+/// Sequence span and snapshot-book flags extracted from a standby WS text frame.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct StandbyFrameMeta {
+    pub span: Option<FrameSeqSpan>,
+    pub has_up_book: bool,
+    pub has_dn_book: bool,
+    pub up_book_ts_ms: Option<u64>,
+    pub dn_book_ts_ms: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -141,6 +201,10 @@ enum StandbySeqProbe<'a> {
     #[serde(rename = "book")]
     Book {
         #[serde(default, borrow, deserialize_with = "de_opt_lenient_epoch")]
+        asset_id: Option<Cow<'a, str>>,
+        #[serde(default, deserialize_with = "de_opt_lenient_u64")]
+        timestamp: Option<u64>,
+        #[serde(default, borrow, deserialize_with = "de_opt_lenient_epoch")]
         epoch: Option<Cow<'a, str>>,
         #[serde(default, deserialize_with = "de_opt_lenient_u64")]
         seq: Option<u64>,
@@ -152,9 +216,32 @@ enum StandbySeqProbe<'a> {
 #[derive(Deserialize)]
 struct StandbySeqItem<'a> {
     #[serde(default, borrow, deserialize_with = "de_opt_lenient_epoch")]
+    asset_id: Option<Cow<'a, str>>,
+    #[serde(default, borrow, deserialize_with = "de_opt_lenient_epoch")]
     epoch: Option<Cow<'a, str>>,
     #[serde(default, deserialize_with = "de_opt_lenient_u64")]
     seq: Option<u64>,
+}
+
+fn probe_asset_matches(asset_id: Option<&str>, up_id: &str, dn_id: &str) -> bool {
+    if up_id.is_empty() && dn_id.is_empty() {
+        return true;
+    }
+    let Some(id) = asset_id.map(str::trim) else {
+        return false;
+    };
+    !id.is_empty() && (id == up_id || id == dn_id)
+}
+
+fn probe_snapshot_outcome(asset_id: Option<&str>, up_id: &str, dn_id: &str) -> Option<Outcome> {
+    let id = asset_id?.trim();
+    if !up_id.is_empty() && id == up_id {
+        Some(Outcome::Up)
+    } else if !dn_id.is_empty() && id == dn_id {
+        Some(Outcome::Down)
+    } else {
+        None
+    }
 }
 
 fn merge_seq_span(
@@ -187,39 +274,77 @@ fn merge_seq_span(
     }
 }
 
-fn inspect_probe_span(probe: &StandbySeqProbe<'_>, acc: &mut Option<FrameSeqSpan>) {
+fn inspect_probe_meta(
+    probe: &StandbySeqProbe<'_>,
+    up_id: &str,
+    dn_id: &str,
+    meta: &mut StandbyFrameMeta,
+) {
     match probe {
         StandbySeqProbe::PriceChange { price_changes } => {
             for item in price_changes {
-                merge_seq_span(acc, item.epoch.as_deref(), item.seq, true);
+                if !probe_asset_matches(item.asset_id.as_deref(), up_id, dn_id) {
+                    continue;
+                }
+                merge_seq_span(&mut meta.span, item.epoch.as_deref(), item.seq, true);
             }
         }
-        StandbySeqProbe::Book { epoch, seq } => {
-            merge_seq_span(acc, epoch.as_deref(), *seq, false);
+        StandbySeqProbe::Book {
+            asset_id,
+            timestamp,
+            epoch,
+            seq,
+        } => {
+            if !probe_asset_matches(asset_id.as_deref(), up_id, dn_id) {
+                return;
+            }
+            merge_seq_span(&mut meta.span, epoch.as_deref(), *seq, false);
+            match probe_snapshot_outcome(asset_id.as_deref(), up_id, dn_id) {
+                Some(Outcome::Up) => {
+                    meta.has_up_book = true;
+                    if timestamp.is_some() {
+                        meta.up_book_ts_ms = *timestamp;
+                    }
+                }
+                Some(Outcome::Down) => {
+                    meta.has_dn_book = true;
+                    if timestamp.is_some() {
+                        meta.dn_book_ts_ms = *timestamp;
+                    }
+                }
+                None => {}
+            }
         }
         StandbySeqProbe::Other => {}
     }
 }
 
+/// Extracts `(span, has_up_book, has_dn_book)` from a standby WS text frame in one pass.
+pub(crate) fn extract_frame_meta(text: &str, up_id: &str, dn_id: &str) -> StandbyFrameMeta {
+    let trimmed = text.trim();
+    let mut meta = StandbyFrameMeta::default();
+    if trimmed.starts_with('{') {
+        if let Ok(probe) = serde_json::from_str::<StandbySeqProbe<'_>>(trimmed) {
+            inspect_probe_meta(&probe, up_id, dn_id, &mut meta);
+        }
+        return meta;
+    }
+    if trimmed.starts_with('[')
+        && let Ok(probes) = serde_json::from_str::<Vec<StandbySeqProbe<'_>>>(trimmed)
+    {
+        for probe in &probes {
+            inspect_probe_meta(probe, up_id, dn_id, &mut meta);
+        }
+    }
+    meta
+}
+
 /// Extracts the sequenced `(epoch, min_seq, max_seq)` span from a standby WS text frame.
 ///
 /// Handles both `{...}` objects and `[...]` arrays, inspecting `price_change` and sequenced `book` frames.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn extract_frame_seq_span(text: &str) -> Option<FrameSeqSpan> {
-    let trimmed = text.trim();
-    let mut acc: Option<FrameSeqSpan> = None;
-    if trimmed.starts_with('{') {
-        let probe: StandbySeqProbe<'_> = serde_json::from_str(trimmed).ok()?;
-        inspect_probe_span(&probe, &mut acc);
-        return acc;
-    }
-    if trimmed.starts_with('[') {
-        let probes: Vec<StandbySeqProbe<'_>> = serde_json::from_str(trimmed).ok()?;
-        for probe in &probes {
-            inspect_probe_span(probe, &mut acc);
-        }
-        return acc;
-    }
-    None
+    extract_frame_meta(text, "", "").span
 }
 
 const MAX_BOUNDARY_UNSEQ: usize = 64;
@@ -449,6 +574,26 @@ mod tests {
     }
 
     #[test]
+    fn extract_frame_meta_filters_assets_and_captures_snapshot_timestamps() {
+        let pc = r#"{"event_type":"price_change","price_changes":[{"asset_id":" UP1 ","epoch":"ep1","seq":5},{"asset_id":"OTHER","epoch":"ep1","seq":2000}]}"#;
+        let meta = extract_frame_meta(pc, "UP1", "DN1");
+        assert_eq!(meta.span.as_ref().map(|s| s.max_seq), Some(5));
+
+        let book_dn = r#"{"event_type":"book","asset_id":" DN1 ","timestamp":"1782753350020","epoch":"ep1","seq":7}"#;
+        let meta = extract_frame_meta(book_dn, "UP1", "DN1");
+        assert!(meta.has_dn_book);
+        assert!(!meta.has_up_book);
+        assert_eq!(meta.dn_book_ts_ms, Some(1_782_753_350_020));
+        assert_eq!(meta.span.as_ref().map(|s| s.max_seq), Some(7));
+
+        let unrelated = r#"{"event_type":"book","asset_id":"OTHER","timestamp":"1782753350020","epoch":"ep1","seq":2000}"#;
+        let meta = extract_frame_meta(unrelated, "UP1", "DN1");
+        assert!(meta.span.is_none());
+        assert!(!meta.has_up_book);
+        assert!(!meta.has_dn_book);
+    }
+
+    #[test]
     fn buffered_standby_frame_eviction_preserves_boundary_unsequenced_events() {
         let active = SeqCursor {
             epoch: "ep1".to_string(),
@@ -460,6 +605,10 @@ mod tests {
             epoch: None,
             max_seq: None,
             unseq_floor: None,
+            has_up_book: false,
+            has_dn_book: false,
+            up_book_ts_ms: None,
+            dn_book_ts_ms: None,
         };
         assert!(!pre_seq_book.is_obsolete(&active, false));
         assert!(pre_seq_book.is_obsolete(&active, true));
@@ -469,6 +618,10 @@ mod tests {
             epoch: Some("ep1".to_string()),
             max_seq: None,
             unseq_floor: Some(99),
+            has_up_book: false,
+            has_dn_book: false,
+            up_book_ts_ms: None,
+            dn_book_ts_ms: None,
         };
         assert!(old_trade.is_obsolete(&active, true));
 
@@ -478,6 +631,10 @@ mod tests {
             epoch: Some("ep1".to_string()),
             max_seq: None,
             unseq_floor: Some(100),
+            has_up_book: false,
+            has_dn_book: false,
+            up_book_ts_ms: None,
+            dn_book_ts_ms: None,
         };
         assert!(!boundary_trade.is_obsolete(&active, true));
 
@@ -486,6 +643,10 @@ mod tests {
             epoch: Some("ep1".to_string()),
             max_seq: Some(100),
             unseq_floor: None,
+            has_up_book: false,
+            has_dn_book: false,
+            up_book_ts_ms: None,
+            dn_book_ts_ms: None,
         };
         assert!(old_pc.is_obsolete(&active, false));
 
@@ -494,6 +655,10 @@ mod tests {
             epoch: Some("ep1".to_string()),
             max_seq: Some(101),
             unseq_floor: None,
+            has_up_book: false,
+            has_dn_book: false,
+            up_book_ts_ms: None,
+            dn_book_ts_ms: None,
         };
         assert!(!spanning_pc.is_obsolete(&active, true));
     }

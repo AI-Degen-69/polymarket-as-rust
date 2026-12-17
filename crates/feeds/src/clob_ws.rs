@@ -13,10 +13,12 @@ use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async_with_conf
 
 use crate::book_maintainer::BookMaintainer;
 use crate::clob_handover::{
-    ACTIVE_ROTATE_FRAMES, BoundaryUnseqLog, BufferedStandbyFrame, FAST_ROTATE_COOLDOWN,
-    HANDOVER_COOLDOWN, MAX_OVERLAP_WAIT, MAX_STANDBY_BUFFER_FRAMES, QueueLagTracker,
-    STANDBY_AHEAD_SEQS, STANDBY_BEHIND_SEQS, STANDBY_MAX_AGE, STANDBY_SPAWN_FRAMES, SeqCursor,
-    extract_frame_seq_span,
+    ACTIVE_MAX_CONN_AGE, ACTIVE_PREWARM_AGE, ACTIVE_PREWARM_FRAMES, ACTIVE_ROTATE_BYTES,
+    ACTIVE_ROTATE_FRAMES, BoundaryUnseqLog, BufferedStandbyFrame, DEGRADED_SNAPSHOT_AHEAD_SEQS,
+    DEGRADED_SNAPSHOT_SUSTAIN, HANDOVER_COOLDOWN, MAX_OVERLAP_WAIT, MAX_STANDBY_BUFFER_FRAMES,
+    QueueLagTracker, STANDBY_AHEAD_SEQS, STANDBY_BEHIND_SEQS, STANDBY_BEHIND_SUSTAIN,
+    STANDBY_MAX_AGE, STANDBY_ROTATE_AGE, STANDBY_SPAWN_FRAMES, SeqCursor,
+    current_snapshot_pair_start, extract_frame_meta,
 };
 use crate::discovery::GammaDiscoveryClient;
 use crate::error::FeedError;
@@ -130,6 +132,7 @@ pub struct ClobMarketWsActor {
     lag_tracker: QueueLagTracker,
     last_active_rx_mono_ns: u64,
     last_active_exch_ts_ms: Option<u64>,
+    latest_active_exch_ts_ms: Option<u64>,
 }
 
 #[derive(Debug, Default)]
@@ -140,6 +143,32 @@ struct ClobParseScratch {
 }
 
 impl ClobMarketWsActor {
+    fn select_failover(
+        &self,
+        standby: &StandbySlot,
+        next_standby: &StandbySlot,
+    ) -> Option<FailoverChoice> {
+        let primary = standby.live.as_ref();
+        let next = next_standby.live.as_ref();
+        let primary_aligned = self
+            .seq_cursor
+            .as_ref()
+            .is_some_and(|act| primary.is_some_and(|sb| sb.is_overlapped_for(&act.epoch)));
+        let next_aligned = self
+            .seq_cursor
+            .as_ref()
+            .is_some_and(|act| next.is_some_and(|sb| sb.is_overlapped_for(&act.epoch)));
+        let active_ts = self.latest_active_exch_ts_ms;
+        let primary_snapshot = primary.and_then(|sb| sb.snapshot_replay_start(active_ts));
+        let next_snapshot = next.and_then(|sb| sb.snapshot_replay_start(active_ts));
+        choose_failover(
+            primary_aligned,
+            next_aligned,
+            primary_snapshot,
+            next_snapshot,
+        )
+    }
+
     /// Creates a new actor bound to `config` and `discovery` for REST resyncs.
     pub fn new(config: ClobWsConfig, discovery: GammaDiscoveryClient) -> Result<Self, FeedError> {
         let active_up = config.asset_id_up.clone();
@@ -168,6 +197,7 @@ impl ClobMarketWsActor {
             lag_tracker: QueueLagTracker::default(),
             last_active_rx_mono_ns: 0,
             last_active_exch_ts_ms: None,
+            latest_active_exch_ts_ms: None,
         })
     }
 
@@ -274,6 +304,7 @@ impl ClobMarketWsActor {
         self.lag_tracker.reset();
         self.last_active_rx_mono_ns = 0;
         self.last_active_exch_ts_ms = None;
+        self.latest_active_exch_ts_ms = None;
     }
 
     fn commit_rollover(&mut self, new_up: String, new_dn: String) -> u64 {
@@ -392,6 +423,10 @@ impl ClobMarketWsActor {
             }
         };
         let rx_ns = self.clock.now_ns()?;
+        let latest = self
+            .latest_active_exch_ts_ms
+            .map_or(exch_ts_ms, |cur| cur.max(exch_ts_ms));
+        self.latest_active_exch_ts_ms = Some(latest);
         let book_res = match outcome {
             Outcome::Up => self.book_up.apply_snapshot(&bids, &asks, rx_ns, exch_ts_ms),
             Outcome::Down => self.book_dn.apply_snapshot(&bids, &asks, rx_ns, exch_ts_ms),
@@ -467,41 +502,44 @@ impl ClobMarketWsActor {
             last_msg_at: Instant::now(),
             awaiting_pong: None,
             pending_disconnect_reason: None,
+            active_bytes_on_conn: 0,
         };
-        let mut standby_conn: Option<StandbyConnectTask> = None;
-        let mut standby_live: Option<LiveStandby> = None;
-        let mut standby_retry_after: Option<Instant> = None;
+        let mut standby = StandbySlot::default();
+        let mut next_standby = StandbySlot::default();
         let session_started_at = Instant::now();
+        let mut active_conn_started_at = session_started_at;
         let mut active_frames_on_conn: u64 = 0;
         loop {
             enum SelectStep {
                 Main(Option<SessionExit>),
                 StandbyConnected(Instant, Result<(WsWriter, WsReader), String>),
                 StandbyFrame(Option<Result<Message, tokio_tungstenite::tungstenite::Error>>),
+                NextStandbyConnected(Instant, Result<(WsWriter, WsReader), String>),
+                NextStandbyFrame(Option<Result<Message, tokio_tungstenite::tungstenite::Error>>),
             }
             let before_frames = self.stats.frames_received;
             let step = tokio::select! {
                 cmd = io.cmd_rx.recv() => {
-                    abort_standby(&mut standby_conn, &mut standby_live);
-                    SelectStep::Main(self.on_command(cmd, &mut io).await?)
+                    standby.abort();
+                    next_standby.abort();
+                                        SelectStep::Main(self.on_command(cmd, &mut io, &mut standby).await?)
                 }
                 _ = ping_tick.tick() => SelectStep::Main(self.send_app_ping(&mut io).await?),
                 _ = watchdog_tick.tick() => {
-                    let has_aligned_standby = self
-                        .seq_cursor
-                        .as_ref()
-                        .is_some_and(|act| {
-                            standby_live
-                                .as_ref()
-                                .is_some_and(|sb| sb.is_overlapped_for(&act.epoch))
-                        });
-                    SelectStep::Main(self.on_watchdog(&mut io, has_aligned_standby).await?)
+                    let has_failover_standby = self.select_failover(&standby, &next_standby).is_some();
+                    SelectStep::Main(self.on_watchdog(&mut io, has_failover_standby).await?)
                 }
-                (started_at, res) = poll_standby_connect(&mut standby_conn), if standby_conn.is_some() => {
+                (started_at, res) = poll_standby_connect(&mut standby.conn), if standby.conn.is_some() => {
                     SelectStep::StandbyConnected(started_at, res)
                 }
-                sb_frame = poll_standby_frame(&mut standby_live), if standby_live.is_some() => {
+                sb_frame = poll_standby_frame(&mut standby.live), if standby.live.is_some() => {
                     SelectStep::StandbyFrame(sb_frame)
+                }
+                (started_at, res) = poll_standby_connect(&mut next_standby.conn), if next_standby.conn.is_some() => {
+                    SelectStep::NextStandbyConnected(started_at, res)
+                }
+                sb_frame = poll_standby_frame(&mut next_standby.live), if next_standby.live.is_some() => {
+                    SelectStep::NextStandbyFrame(sb_frame)
                 }
                 frame = reader.next() => SelectStep::Main(self.on_ws_frame(frame, &mut io).await?),
             };
@@ -510,36 +548,59 @@ impl ClobMarketWsActor {
             match step {
                 SelectStep::Main(Some(SessionExit::Reconnect)) => {
                     if let Some(reason) = io.pending_disconnect_reason.take() {
-                        let can_failover = self.seq_cursor.as_ref().is_some_and(|act| {
-                            standby_live
-                                .as_ref()
-                                .is_some_and(|sb| sb.is_overlapped_for(&act.epoch))
-                        });
-                        if can_failover {
-                            if let Some(exit) = self
-                                .cutover_to_standby(
-                                    &mut standby_live,
-                                    &mut reader,
-                                    &mut io,
-                                    &mut ping_tick,
-                                    &mut standby_retry_after,
-                                    &mut active_frames_on_conn,
-                                )
-                                .await?
-                            {
+                        let choice = self.select_failover(&standby, &next_standby);
+                        if let Some(choice) = choice {
+                            if matches!(
+                                choice,
+                                FailoverChoice::SeqNext | FailoverChoice::SnapshotNext(_)
+                            ) {
+                                standby.replace_from(&mut next_standby);
+                            }
+                            let cutover = match choice {
+                                FailoverChoice::SeqPrimary | FailoverChoice::SeqNext => {
+                                    self.cutover_and_promote_next(
+                                        &mut standby,
+                                        &mut next_standby,
+                                        &mut reader,
+                                        &mut io,
+                                        &mut ping_tick,
+                                        &mut active_frames_on_conn,
+                                        &mut active_conn_started_at,
+                                    )
+                                    .await?
+                                }
+                                FailoverChoice::SnapshotPrimary(start_idx)
+                                | FailoverChoice::SnapshotNext(start_idx) => {
+                                    self.cutover_snapshot_resync(
+                                        start_idx,
+                                        &mut standby,
+                                        &mut next_standby,
+                                        &mut reader,
+                                        &mut io,
+                                        &mut ping_tick,
+                                        &mut active_frames_on_conn,
+                                        &mut active_conn_started_at,
+                                    )
+                                    .await?
+                                }
+                            };
+                            if let Some(exit) = cutover {
                                 return Ok(exit);
                             }
                             continue;
                         }
-                        abort_standby(&mut standby_conn, &mut standby_live);
+                        standby.abort();
+                        next_standby.abort();
                         self.emit_disconnect(io.health_tx, reason).await?;
                     } else {
-                        abort_standby(&mut standby_conn, &mut standby_live);
+                        standby.abort();
+                        next_standby.abort();
                     }
                     return Ok(SessionExit::Reconnect);
                 }
                 SelectStep::Main(Some(exit)) => {
-                    abort_standby(&mut standby_conn, &mut standby_live);
+                    standby.abort();
+                    next_standby.abort();
                     return Ok(exit);
                 }
                 SelectStep::Main(None) => {
@@ -556,111 +617,175 @@ impl ClobMarketWsActor {
                                     self.config.handover_lag_sustain,
                                 )
                             });
-                    if let (Some(act), Some(sb)) = (&self.seq_cursor, standby_live.as_mut()) {
-                        sb.update_overlap_and_evict(act);
-                        if sb.is_ready_to_takeover(
-                            act,
-                            active_frames_on_conn,
+                    if let Some(act) = &self.seq_cursor {
+                        if let Some(sb) = standby.live.as_mut() {
+                            sb.update_overlap_and_evict(act);
+                        }
+                        if let Some(nsb) = next_standby.live.as_mut() {
+                            nsb.update_overlap_and_evict(act);
+                        }
+                    }
+                    match self
+                        .maybe_execute_standby_takeover(
+                            &mut standby,
+                            &mut next_standby,
+                            &mut reader,
+                            &mut io,
+                            &mut ping_tick,
+                            &mut active_frames_on_conn,
+                            &mut active_conn_started_at,
                             active_lag_tripped,
-                            self.config.handover_lag_sustain,
                             now,
-                        ) {
-                            if let Some(exit) = self
-                                .cutover_to_standby(
-                                    &mut standby_live,
-                                    &mut reader,
-                                    &mut io,
-                                    &mut ping_tick,
-                                    &mut standby_retry_after,
-                                    &mut active_frames_on_conn,
-                                )
-                                .await?
-                            {
-                                return Ok(exit);
-                            }
-                            continue;
-                        }
+                        )
+                        .await?
+                    {
+                        TakeoverResult::Exit(exit) => return Ok(exit),
+                        TakeoverResult::Promoted => continue,
+                        TakeoverResult::None => {}
+                    }
+                    if let (Some(act), Some(sb)) = (&self.seq_cursor, standby.live.as_mut()) {
                         if sb.should_recycle(Some(act), now) {
-                            abort_standby(&mut standby_conn, &mut standby_live);
-                            standby_retry_after = Some(now + HANDOVER_COOLDOWN);
+                            standby.replace_from(&mut next_standby);
                         }
-                    } else if let Some((started_at, _)) = &standby_conn
+                    } else if let Some((started_at, _)) = &standby.conn
                         && started_at.elapsed() >= MAX_OVERLAP_WAIT
                     {
-                        abort_standby(&mut standby_conn, &mut standby_live);
-                        standby_retry_after = Some(now + HANDOVER_COOLDOWN);
+                        standby.replace_from(&mut next_standby);
                     }
-                    if standby_conn.is_none()
-                        && standby_live.is_none()
-                        && self.seq_cursor.is_some()
-                        && !self.config.handover_lag_threshold.is_zero()
-                        && standby_retry_after.is_none_or(|t| now >= t)
-                        && (active_frames_on_conn >= STANDBY_SPAWN_FRAMES
-                            || session_started_at.elapsed() >= HANDOVER_COOLDOWN)
+                    if let (Some(act), Some(nsb)) = (&self.seq_cursor, next_standby.live.as_mut()) {
+                        nsb.update_overlap_and_evict(act);
+                        if nsb.should_recycle(Some(act), now) {
+                            next_standby.abort();
+                            next_standby.retry_after = None;
+                        }
+                    } else if let Some((started_at, _)) = &next_standby.conn
+                        && started_at.elapsed() >= MAX_OVERLAP_WAIT
                     {
-                        let ws_url = self.config.ws_url.clone();
-                        let timeout = self.config.connect_timeout;
-                        let up = self.active_up.clone();
-                        let dn = self.active_dn.clone();
-                        let handle = tokio::spawn(async move {
-                            connect_standby(&ws_url, timeout, &up, &dn).await
-                        });
-                        standby_conn = Some((now, handle));
+                        next_standby.abort();
+                        next_standby.retry_after = None;
                     }
+                    self.maybe_spawn_standbys(
+                        &mut standby,
+                        &mut next_standby,
+                        active_frames_on_conn,
+                        active_conn_started_at,
+                        session_started_at,
+                        now,
+                    );
                 }
                 SelectStep::StandbyConnected(started_at, res) => {
-                    standby_conn = None;
-                    match res {
-                        Ok((sw, sr)) => {
-                            standby_live = Some(LiveStandby {
-                                started_at,
-                                writer: sw,
-                                reader: sr,
-                                frames_received: 0,
-                                first_seq: None,
-                                latest_seq: None,
-                                overlap_epoch: None,
-                                ahead_since: None,
-                                behind_since: None,
-                                buffered: VecDeque::new(),
-                            });
-                        }
-                        Err(_) => {
-                            standby_retry_after = Some(Instant::now() + HANDOVER_COOLDOWN);
-                        }
-                    }
+                    let _ = standby.on_connected(started_at, res, Instant::now());
+                }
+                SelectStep::NextStandbyConnected(started_at, res) => {
+                    let _ = next_standby.on_connected(started_at, res, Instant::now());
                 }
                 SelectStep::StandbyFrame(sb_frame) => {
-                    let drop_standby = self.handle_standby_frame(sb_frame, &mut standby_live).await;
+                    let drop_standby = self.handle_standby_frame(sb_frame, &mut standby.live).await;
                     if drop_standby {
-                        abort_standby(&mut standby_conn, &mut standby_live);
-                        standby_retry_after = Some(Instant::now() + HANDOVER_COOLDOWN);
-                    } else if let (Some(act), Some(sb)) = (&self.seq_cursor, standby_live.as_mut())
-                    {
-                        sb.update_overlap_and_evict(act);
-                        let now = Instant::now();
-                        if sb.is_ready_to_takeover(
-                            act,
-                            active_frames_on_conn,
-                            false,
-                            self.config.handover_lag_sustain,
-                            now,
-                        ) && let Some(exit) = self
-                            .cutover_to_standby(
-                                &mut standby_live,
+                        standby.replace_from(&mut next_standby);
+                    } else {
+                        if let (Some(act), Some(sb)) = (&self.seq_cursor, standby.live.as_mut()) {
+                            sb.update_overlap_and_evict(act);
+                        }
+                        match self
+                            .maybe_execute_standby_takeover(
+                                &mut standby,
+                                &mut next_standby,
                                 &mut reader,
                                 &mut io,
                                 &mut ping_tick,
-                                &mut standby_retry_after,
                                 &mut active_frames_on_conn,
+                                &mut active_conn_started_at,
+                                false,
+                                Instant::now(),
                             )
                             .await?
                         {
-                            return Ok(exit);
+                            TakeoverResult::Exit(exit) => return Ok(exit),
+                            TakeoverResult::Promoted | TakeoverResult::None => {}
+                        }
+                    }
+                }
+                SelectStep::NextStandbyFrame(sb_frame) => {
+                    let drop_next = self
+                        .handle_standby_frame(sb_frame, &mut next_standby.live)
+                        .await;
+                    if drop_next {
+                        next_standby.abort();
+                        next_standby.retry_after = None;
+                    } else {
+                        if let (Some(act), Some(nsb)) =
+                            (&self.seq_cursor, next_standby.live.as_mut())
+                        {
+                            nsb.update_overlap_and_evict(act);
+                        }
+                        match self
+                            .maybe_execute_standby_takeover(
+                                &mut standby,
+                                &mut next_standby,
+                                &mut reader,
+                                &mut io,
+                                &mut ping_tick,
+                                &mut active_frames_on_conn,
+                                &mut active_conn_started_at,
+                                false,
+                                Instant::now(),
+                            )
+                            .await?
+                        {
+                            TakeoverResult::Exit(exit) => return Ok(exit),
+                            TakeoverResult::Promoted | TakeoverResult::None => {}
                         }
                     }
                 }
             }
+        }
+    }
+
+    fn spawn_standby_task(&self, now: Instant) -> StandbyConnectTask {
+        let ws_url = self.config.ws_url.clone();
+        let timeout = self.config.connect_timeout;
+        let up = self.active_up.clone();
+        let dn = self.active_dn.clone();
+        let handle = tokio::spawn(async move { connect_standby(&ws_url, timeout, &up, &dn).await });
+        (now, handle)
+    }
+
+    fn maybe_spawn_standbys(
+        &self,
+        standby: &mut StandbySlot,
+        next_standby: &mut StandbySlot,
+        active_frames_on_conn: u64,
+        active_conn_started_at: Instant,
+        session_started_at: Instant,
+        now: Instant,
+    ) {
+        if self.seq_cursor.is_none() || self.config.handover_lag_threshold.is_zero() {
+            return;
+        }
+        if standby.conn.is_none()
+            && standby.live.is_none()
+            && standby.retry_after.is_none_or(|t| now >= t)
+            && (active_frames_on_conn >= STANDBY_SPAWN_FRAMES
+                || session_started_at.elapsed() >= HANDOVER_COOLDOWN)
+        {
+            standby.conn = Some(self.spawn_standby_task(now));
+        }
+        let primary_overlapped = self.seq_cursor.as_ref().is_some_and(|act| {
+            standby
+                .live
+                .as_ref()
+                .is_some_and(|sb| sb.is_overlapped_for(&act.epoch))
+        });
+        let wants_prewarm = active_frames_on_conn >= ACTIVE_PREWARM_FRAMES
+            || active_conn_started_at.elapsed() >= ACTIVE_PREWARM_AGE;
+        if primary_overlapped
+            && wants_prewarm
+            && next_standby.conn.is_none()
+            && next_standby.live.is_none()
+            && next_standby.retry_after.is_none_or(|t| now >= t)
+        {
+            next_standby.conn = Some(self.spawn_standby_task(now));
         }
     }
 
@@ -679,8 +804,9 @@ impl ClobMarketWsActor {
         match msg {
             Message::Text(txt) => {
                 sb.frames_received = sb.frames_received.saturating_add(1);
-                let span = extract_frame_seq_span(&txt);
-                if let Some(s) = span.as_ref() {
+                sb.bytes_received = sb.bytes_received.saturating_add(txt.len() as u64);
+                let meta = extract_frame_meta(&txt, &self.active_up, &self.active_dn);
+                if let Some(s) = meta.span.as_ref() {
                     let epoch_changed = sb
                         .latest_seq
                         .as_ref()
@@ -706,12 +832,16 @@ impl ClobMarketWsActor {
                         });
                     }
                 }
-                let buffered_frame = if let Some(s) = span {
+                let buffered_frame = if let Some(s) = meta.span {
                     BufferedStandbyFrame {
                         text: txt.to_string(),
                         epoch: Some(s.epoch),
                         max_seq: Some(s.max_seq),
                         unseq_floor: None,
+                        has_up_book: meta.has_up_book,
+                        has_dn_book: meta.has_dn_book,
+                        up_book_ts_ms: meta.up_book_ts_ms,
+                        dn_book_ts_ms: meta.dn_book_ts_ms,
                     }
                 } else {
                     BufferedStandbyFrame {
@@ -719,6 +849,10 @@ impl ClobMarketWsActor {
                         epoch: sb.latest_seq.as_ref().map(|c| c.epoch.clone()),
                         max_seq: None,
                         unseq_floor: sb.latest_seq.as_ref().map(|c| c.seq),
+                        has_up_book: meta.has_up_book,
+                        has_dn_book: meta.has_dn_book,
+                        up_book_ts_ms: meta.up_book_ts_ms,
+                        dn_book_ts_ms: meta.dn_book_ts_ms,
                     }
                 };
                 if let Some(act) = &self.seq_cursor {
@@ -746,16 +880,89 @@ impl ClobMarketWsActor {
         }
     }
 
-    async fn cutover_to_standby(
+    #[allow(clippy::too_many_arguments)]
+    async fn maybe_execute_standby_takeover(
         &mut self,
-        standby_live: &mut Option<LiveStandby>,
+        standby: &mut StandbySlot,
+        next_standby: &mut StandbySlot,
         reader: &mut WsReader,
         io: &mut ClobSessionIo<'_>,
         ping_tick: &mut tokio::time::Interval,
-        standby_retry_after: &mut Option<Instant>,
         active_frames_on_conn: &mut u64,
+        active_conn_started_at: &mut Instant,
+        active_lag_tripped: bool,
+        now: Instant,
+    ) -> Result<TakeoverResult, FeedError> {
+        let Some(act) = self.seq_cursor.as_ref() else {
+            return Ok(TakeoverResult::None);
+        };
+        let Some(sb) = standby.live.as_mut() else {
+            return Ok(TakeoverResult::None);
+        };
+        if sb.is_ready_to_takeover(
+            act,
+            *active_frames_on_conn,
+            io.active_bytes_on_conn,
+            *active_conn_started_at,
+            active_lag_tripped,
+            self.config.handover_lag_sustain,
+            now,
+        ) {
+            return Ok(
+                match self
+                    .cutover_and_promote_next(
+                        standby,
+                        next_standby,
+                        reader,
+                        io,
+                        ping_tick,
+                        active_frames_on_conn,
+                        active_conn_started_at,
+                    )
+                    .await?
+                {
+                    Some(exit) => TakeoverResult::Exit(exit),
+                    None => TakeoverResult::Promoted,
+                },
+            );
+        }
+        if let Some(start_idx) =
+            sb.is_degraded_snapshot_takeover_ready(act, self.latest_active_exch_ts_ms, now)
+        {
+            return Ok(
+                match self
+                    .cutover_snapshot_resync(
+                        start_idx,
+                        standby,
+                        next_standby,
+                        reader,
+                        io,
+                        ping_tick,
+                        active_frames_on_conn,
+                        active_conn_started_at,
+                    )
+                    .await?
+                {
+                    Some(exit) => TakeoverResult::Exit(exit),
+                    None => TakeoverResult::Promoted,
+                },
+            );
+        }
+        Ok(TakeoverResult::None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn cutover_and_promote_next(
+        &mut self,
+        standby: &mut StandbySlot,
+        next_standby: &mut StandbySlot,
+        reader: &mut WsReader,
+        io: &mut ClobSessionIo<'_>,
+        ping_tick: &mut tokio::time::Interval,
+        active_frames_on_conn: &mut u64,
+        active_conn_started_at: &mut Instant,
     ) -> Result<Option<SessionExit>, FeedError> {
-        let Some(mut sb) = standby_live.take() else {
+        let Some(mut sb) = standby.live.take() else {
             return Ok(None);
         };
         let Some(active_cur) = self.seq_cursor.clone() else {
@@ -773,14 +980,153 @@ impl ClobMarketWsActor {
         self.last_active_exch_ts_ms = None;
         io.last_msg_at = Instant::now();
         *active_frames_on_conn = sb.frames_received;
-        *standby_retry_after = Some(Instant::now() + FAST_ROTATE_COOLDOWN);
+        io.active_bytes_on_conn = sb.bytes_received;
+        *active_conn_started_at = sb.started_at;
         let res = self
             .replay_standby_buffer(sb.buffered, &active_cur, io)
-            .await?;
-        if res.is_none() {
-            self.stats.seamless_handovers = self.stats.seamless_handovers.saturating_add(1);
+            .await;
+        match res {
+            Ok(None) => {
+                self.stats.seamless_handovers = self.stats.seamless_handovers.saturating_add(1);
+                standby.replace_from(next_standby);
+                if let (Some(act), Some(promoted_sb)) = (&self.seq_cursor, standby.live.as_mut()) {
+                    promoted_sb.update_overlap_and_evict(act);
+                }
+                Ok(None)
+            }
+            Ok(Some(exit)) => {
+                standby.abort();
+                next_standby.abort();
+                Ok(Some(exit))
+            }
+            Err(err) => {
+                standby.abort();
+                next_standby.abort();
+                Err(err)
+            }
         }
-        Ok(res)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn cutover_snapshot_resync(
+        &mut self,
+        start_idx: usize,
+        standby: &mut StandbySlot,
+        next_standby: &mut StandbySlot,
+        reader: &mut WsReader,
+        io: &mut ClobSessionIo<'_>,
+        ping_tick: &mut tokio::time::Interval,
+        active_frames_on_conn: &mut u64,
+        active_conn_started_at: &mut Instant,
+    ) -> Result<Option<SessionExit>, FeedError> {
+        let Some(sb) = standby.live.take() else {
+            return Ok(None);
+        };
+        let mut old_writer = std::mem::replace(io.writer, sb.writer);
+        *reader = sb.reader;
+        tokio::spawn(async move {
+            close_ws_bounded(&mut old_writer).await;
+        });
+        io.awaiting_pong = None;
+        ping_tick.reset();
+        io.last_msg_at = Instant::now();
+        *active_frames_on_conn = sb.frames_received;
+        io.active_bytes_on_conn = sb.bytes_received;
+        *active_conn_started_at = sb.started_at;
+        self.book_up = BookMaintainer::new(Outcome::Up);
+        self.book_dn = BookMaintainer::new(Outcome::Down);
+        let was_ready = self.ready_emitted;
+        self.reset_sync_state();
+        // Snapshot handover keeps the stream Ready and re-emits both book snapshots;
+        // it is not a REST resync, so no ResyncingRest or duplicate Ready transition.
+        self.ready_emitted = was_ready;
+        let res = self
+            .replay_standby_snapshot_buffer(sb.buffered, start_idx, io)
+            .await;
+        match res {
+            Ok(None) => {
+                standby.replace_from(next_standby);
+                if let (Some(act), Some(promoted_sb)) = (&self.seq_cursor, standby.live.as_mut()) {
+                    promoted_sb.update_overlap_and_evict(act);
+                }
+                Ok(None)
+            }
+            Ok(Some(exit)) => {
+                standby.abort();
+                next_standby.abort();
+                Ok(Some(exit))
+            }
+            Err(err) => {
+                standby.abort();
+                next_standby.abort();
+                Err(err)
+            }
+        }
+    }
+
+    async fn replay_standby_snapshot_buffer(
+        &mut self,
+        buffered: VecDeque<BufferedStandbyFrame>,
+        start_idx: usize,
+        io: &mut ClobSessionIo<'_>,
+    ) -> Result<Option<SessionExit>, FeedError> {
+        for frame in buffered.into_iter().skip(start_idx) {
+            let rx_ns = self.clock.now_ns()?;
+            let t0 = self.clock.now_ns()?;
+            let parsed = parse_clob_ws_text_with_scratch(
+                &frame.text,
+                &self.active_up,
+                &self.active_dn,
+                &mut self.book_up,
+                &mut self.book_dn,
+                rx_ns,
+                &mut self.scratch,
+                None,
+            );
+            let dt_ns = self.clock.now_ns()?.saturating_sub(t0);
+            self.tracker.record_ns(dt_ns)?;
+            if let Err(err) = parsed {
+                self.warn(err.to_string(), io.health_tx)?;
+                continue;
+            }
+            let mut up_ready = self.up_synced;
+            let mut dn_ready = self.dn_synced;
+            self.scratch.batch.events.retain(|ev| match ev {
+                PolyMarketEvent::BookSnapshot { outcome, .. } => {
+                    match outcome {
+                        Outcome::Up => up_ready = true,
+                        Outcome::Down => dn_ready = true,
+                    }
+                    true
+                }
+                PolyMarketEvent::PriceChange { outcome, .. }
+                | PolyMarketEvent::LastTrade { outcome, .. }
+                | PolyMarketEvent::TickSizeChange { outcome, .. }
+                | PolyMarketEvent::BestBidAsk { outcome, .. } => match outcome {
+                    Outcome::Up => up_ready,
+                    Outcome::Down => dn_ready,
+                },
+            });
+            let needed = self.scratch.batch.events.len();
+            // Wait for ring slots so replay never drops events (`RingOverflow`).
+            while io.producer.slots() < needed {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            match self
+                .flush_scratch_batch(io.producer, io.health_tx, io.cmd_rx, true, rx_ns)
+                .await?
+            {
+                FlushResult::Continue => {}
+                FlushResult::Resynced => return Ok(None),
+                FlushResult::Exit(exit) => return Ok(Some(exit)),
+            }
+        }
+        if !self.up_synced || !self.dn_synced {
+            return self
+                .resync_rest_books(io.producer, io.health_tx, io.cmd_rx)
+                .await;
+        }
+        Ok(None)
     }
 
     async fn replay_standby_buffer(
@@ -791,7 +1137,6 @@ impl ClobMarketWsActor {
     ) -> Result<Option<SessionExit>, FeedError> {
         let mut cutover_seq = active_cur.seq;
         let mut cutover_passed = true;
-        let replay_wait_deadline = Instant::now() + Duration::from_millis(50);
         for frame in buffered {
             let rx_ns = self.clock.now_ns()?;
             let mut filter = StandbyReplayFilter {
@@ -825,16 +1170,17 @@ impl ClobMarketWsActor {
                 self.boundary_unseq.clear();
             }
             let needed = self.scratch.batch.events.len();
-            if needed > 0 {
-                while io.producer.slots() < needed && Instant::now() < replay_wait_deadline {
-                    tokio::time::sleep(Duration::from_millis(2)).await;
-                }
+            // Wait for ring slots so replay never drops events (`RingOverflow`).
+            while io.producer.slots() < needed {
+                tokio::time::sleep(Duration::from_millis(1)).await;
             }
-            if let Some(exit) = self
+            match self
                 .flush_scratch_batch(io.producer, io.health_tx, io.cmd_rx, false, rx_ns)
                 .await?
             {
-                return Ok(Some(exit));
+                FlushResult::Continue => {}
+                FlushResult::Resynced => return Ok(None),
+                FlushResult::Exit(exit) => return Ok(Some(exit)),
             }
         }
         if cutover_seq > active_cur.seq {
@@ -860,6 +1206,7 @@ impl ClobMarketWsActor {
         &mut self,
         cmd: Option<ClobWsCommand>,
         io: &mut ClobSessionIo<'_>,
+        standby: &mut StandbySlot,
     ) -> Result<Option<SessionExit>, FeedError> {
         match cmd {
             None | Some(ClobWsCommand::Shutdown) => {
@@ -884,6 +1231,10 @@ impl ClobMarketWsActor {
                 if let Err(reason) = apply_res {
                     self.emit_disconnect(io.health_tx, reason).await?;
                     return Ok(Some(SessionExit::Reconnect));
+                }
+                if !self.config.handover_lag_threshold.is_zero() {
+                    standby.retry_after = None;
+                    standby.conn = Some(self.spawn_standby_task(Instant::now()));
                 }
                 let res = self
                     .resync_rest_books(io.producer, io.health_tx, io.cmd_rx)
@@ -967,6 +1318,9 @@ impl ClobMarketWsActor {
         };
         io.last_msg_at = Instant::now();
         self.stats.frames_received = self.stats.frames_received.saturating_add(1);
+        if let Message::Text(txt) = &msg {
+            io.active_bytes_on_conn = io.active_bytes_on_conn.saturating_add(txt.len() as u64);
+        }
         let res = self.dispatch_ws_message(msg, io).await?;
         io.last_msg_at = Instant::now();
         Ok(res)
@@ -1073,8 +1427,13 @@ impl ClobMarketWsActor {
                 self.boundary_unseq.clear();
             }
         }
-        self.flush_scratch_batch(producer, health_tx, cmd_rx, true, t0)
-            .await
+        match self
+            .flush_scratch_batch(producer, health_tx, cmd_rx, true, t0)
+            .await?
+        {
+            FlushResult::Exit(exit) => Ok(Some(exit)),
+            FlushResult::Continue | FlushResult::Resynced => Ok(None),
+        }
     }
 
     async fn flush_scratch_batch(
@@ -1084,7 +1443,7 @@ impl ClobMarketWsActor {
         cmd_rx: &mut mpsc::Receiver<ClobWsCommand>,
         track_active_lag: bool,
         rx_mono_ns: u64,
-    ) -> Result<Option<SessionExit>, FeedError> {
+    ) -> Result<FlushResult, FeedError> {
         let mut scratch = std::mem::take(&mut self.scratch);
         for ev in &mut scratch.batch.events {
             ev.set_epoch(self.epoch);
@@ -1114,6 +1473,12 @@ impl ClobMarketWsActor {
                 seq_advanced = true;
             }
         }
+        if let Some(exch_ts_ms) = scratch.batch.latest_exch_ts_ms {
+            let latest = self
+                .latest_active_exch_ts_ms
+                .map_or(exch_ts_ms, |cur| cur.max(exch_ts_ms));
+            self.latest_active_exch_ts_ms = Some(latest);
+        }
         if track_active_lag {
             if seq_advanced {
                 self.boundary_unseq.clear();
@@ -1131,9 +1496,12 @@ impl ClobMarketWsActor {
         self.scratch = scratch;
         self.maybe_emit_ready(health_tx).await?;
         if needs_resync {
-            return self.resync_rest_books(producer, health_tx, cmd_rx).await;
+            return match self.resync_rest_books(producer, health_tx, cmd_rx).await? {
+                Some(exit) => Ok(FlushResult::Exit(exit)),
+                None => Ok(FlushResult::Resynced),
+            };
         }
-        Ok(None)
+        Ok(FlushResult::Continue)
     }
 
     fn emit_scratch_events(
@@ -1511,6 +1879,13 @@ fn decode_book_frame(
     scratch: &mut ClobParseScratch,
     filter: Option<&mut StandbyReplayFilter<'_>>,
 ) {
+    let outcome = match map_outcome(&f.asset_id, up_id, dn_id) {
+        Ok(o) => o,
+        Err(w) => {
+            scratch.batch.warnings.push(w);
+            return;
+        }
+    };
     let book_ep = f.epoch.as_deref().map(str::trim);
     let book_seq = f.seq;
     if let Some(flt) = filter {
@@ -1526,13 +1901,6 @@ fn decode_book_frame(
         }
     }
     scratch.batch.record_seq(book_ep, book_seq);
-    let outcome = match map_outcome(&f.asset_id, up_id, dn_id) {
-        Ok(o) => o,
-        Err(w) => {
-            scratch.batch.warnings.push(w);
-            return;
-        }
-    };
     let Some(ts_ms) = f.timestamp else {
         scratch
             .batch
@@ -1578,11 +1946,18 @@ fn decode_price_change_frame(
     filter: Option<&mut StandbyReplayFilter<'_>>,
 ) {
     let ts_ms = extract_timestamp_warn(f.timestamp, "price_change", out);
-    out.record_exch_ts(ts_ms);
     let pre_frame_seq = filter.as_ref().map(|flt| *flt.cutover_seq);
     let cutover_epoch = filter.as_ref().map(|flt| flt.cutover_epoch);
     let mut frame_max_seq: Option<u64> = None;
+    let mut any_matching_asset = false;
     for item in f.price_changes {
+        let trimmed_asset = item.asset_id.trim();
+        if trimmed_asset != up_id && trimmed_asset != dn_id {
+            out.warnings
+                .push(format!("unknown asset_id `{trimmed_asset}`"));
+            continue;
+        }
+        any_matching_asset = true;
         let item_ep = item.epoch.as_deref().map(str::trim);
         let item_seq = item.seq;
         if let (Some(ep), Some(s)) = (item_ep, item_seq)
@@ -1606,6 +1981,9 @@ fn decode_price_change_frame(
             (rx_mono_ns, ts_ms),
             out,
         );
+    }
+    if any_matching_asset {
+        out.record_exch_ts(ts_ms);
     }
     if let (Some(flt), Some(max_s)) = (filter, frame_max_seq)
         && max_s > *flt.cutover_seq
@@ -1864,22 +2242,156 @@ type StandbyConnectTask = (
     tokio::task::JoinHandle<Result<(WsWriter, WsReader), String>>,
 );
 
+enum TakeoverResult {
+    None,
+    Promoted,
+    Exit(SessionExit),
+}
+
+enum FlushResult {
+    Continue,
+    Resynced,
+    Exit(SessionExit),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FailoverChoice {
+    SeqPrimary,
+    SeqNext,
+    SnapshotPrimary(usize),
+    SnapshotNext(usize),
+}
+
+fn choose_failover(
+    primary_aligned: bool,
+    next_aligned: bool,
+    primary_snapshot: Option<usize>,
+    next_snapshot: Option<usize>,
+) -> Option<FailoverChoice> {
+    if primary_aligned {
+        return Some(FailoverChoice::SeqPrimary);
+    }
+    if next_aligned {
+        return Some(FailoverChoice::SeqNext);
+    }
+    if let Some(start) = primary_snapshot {
+        return Some(FailoverChoice::SnapshotPrimary(start));
+    }
+    next_snapshot.map(FailoverChoice::SnapshotNext)
+}
+
+#[derive(Default)]
+struct StandbySlot {
+    conn: Option<StandbyConnectTask>,
+    live: Option<LiveStandby>,
+    retry_after: Option<Instant>,
+}
+
+impl StandbySlot {
+    fn abort(&mut self) {
+        if let Some((_, handle)) = self.conn.take() {
+            handle.abort();
+        }
+        if let Some(mut sb) = self.live.take() {
+            tokio::spawn(async move {
+                close_ws_bounded(&mut sb.writer).await;
+            });
+        }
+    }
+
+    fn replace_from(&mut self, next: &mut Self) {
+        self.abort();
+        self.conn = next.conn.take();
+        self.live = next.live.take();
+        self.retry_after = None;
+        next.retry_after = None;
+    }
+
+    fn on_connected(
+        &mut self,
+        started_at: Instant,
+        res: Result<(WsWriter, WsReader), String>,
+        now: Instant,
+    ) -> Result<(), String> {
+        self.conn = None;
+        match res {
+            Ok((sw, sr)) => {
+                self.live = Some(LiveStandby {
+                    started_at,
+                    writer: sw,
+                    reader: sr,
+                    frames_received: 0,
+                    bytes_received: 0,
+                    first_seq: None,
+                    latest_seq: None,
+                    overlap_epoch: None,
+                    ahead_since: None,
+                    behind_since: None,
+                    degraded_active_since: None,
+                    buffered: VecDeque::new(),
+                });
+                Ok(())
+            }
+            Err(err) => {
+                self.retry_after = Some(now + HANDOVER_COOLDOWN);
+                Err(err)
+            }
+        }
+    }
+}
+
 struct LiveStandby {
     started_at: Instant,
     writer: WsWriter,
     reader: WsReader,
     frames_received: u64,
+    bytes_received: u64,
     first_seq: Option<SeqCursor>,
     latest_seq: Option<SeqCursor>,
     overlap_epoch: Option<String>,
     ahead_since: Option<Instant>,
     behind_since: Option<Instant>,
+    degraded_active_since: Option<Instant>,
     buffered: VecDeque<BufferedStandbyFrame>,
 }
 
 impl LiveStandby {
     fn is_overlapped_for(&self, epoch: &str) -> bool {
         self.overlap_epoch.as_deref() == Some(epoch)
+    }
+
+    fn snapshot_replay_start(&self, active_last_exch_ts_ms: Option<u64>) -> Option<usize> {
+        current_snapshot_pair_start(&self.buffered, active_last_exch_ts_ms)
+    }
+
+    fn is_degraded_snapshot_takeover_ready(
+        &mut self,
+        active: &SeqCursor,
+        active_last_exch_ts_ms: Option<u64>,
+        now: Instant,
+    ) -> Option<usize> {
+        if self.is_overlapped_for(&active.epoch) {
+            self.degraded_active_since = None;
+            return None;
+        }
+        let start_idx = self.snapshot_replay_start(active_last_exch_ts_ms)?;
+        let sb_latest = self.latest_seq.as_ref()?;
+        let unreachable_overlap = self
+            .first_seq
+            .as_ref()
+            .is_some_and(|f| f.epoch == active.epoch && f.seq > active.seq.saturating_add(1));
+        if sb_latest.epoch == active.epoch
+            && unreachable_overlap
+            && sb_latest.seq >= active.seq.saturating_add(DEGRADED_SNAPSHOT_AHEAD_SEQS)
+        {
+            let since = *self.degraded_active_since.get_or_insert(now);
+            if now.saturating_duration_since(since) >= DEGRADED_SNAPSHOT_SUSTAIN {
+                return Some(start_idx);
+            }
+        } else {
+            self.degraded_active_since = None;
+        }
+        None
     }
 
     fn update_overlap_and_evict(&mut self, active: &SeqCursor) {
@@ -1901,10 +2413,13 @@ impl LiveStandby {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn is_ready_to_takeover(
         &mut self,
         active: &SeqCursor,
         active_frames_on_conn: u64,
+        active_bytes_on_conn: u64,
+        active_conn_started_at: Instant,
         active_lag_tripped: bool,
         sustain: Duration,
         now: Instant,
@@ -1912,25 +2427,28 @@ impl LiveStandby {
         if !self.is_overlapped_for(&active.epoch) {
             return false;
         }
-        let Some(sb_latest) = &self.latest_seq else {
+        let Some(sb_latest) = self.latest_seq.as_ref() else {
             return false;
         };
         if sb_latest.epoch != active.epoch {
             return false;
-        }
-        if active_frames_on_conn >= ACTIVE_ROTATE_FRAMES && sb_latest.seq >= active.seq {
-            return true;
         }
         if active_lag_tripped && sb_latest.seq >= active.seq {
             return true;
         }
         if sb_latest.seq >= active.seq.saturating_add(STANDBY_AHEAD_SEQS) {
             let since = *self.ahead_since.get_or_insert(now);
-            now.saturating_duration_since(since) >= sustain
+            if now.saturating_duration_since(since) >= sustain {
+                return true;
+            }
         } else {
             self.ahead_since = None;
-            false
         }
+        (active_frames_on_conn >= ACTIVE_ROTATE_FRAMES
+            || active_bytes_on_conn >= ACTIVE_ROTATE_BYTES
+            || now.saturating_duration_since(active_conn_started_at) >= ACTIVE_MAX_CONN_AGE
+            || now.saturating_duration_since(self.started_at) >= STANDBY_ROTATE_AGE)
+            && sb_latest.seq >= active.seq
     }
 
     fn should_recycle(&mut self, active: Option<&SeqCursor>, now: Instant) -> bool {
@@ -1946,10 +2464,36 @@ impl LiveStandby {
             && act.seq >= sb_lat.seq.saturating_add(STANDBY_BEHIND_SEQS)
         {
             let since = *self.behind_since.get_or_insert(now);
-            return now.saturating_duration_since(since) >= Duration::from_millis(300);
+            return now.saturating_duration_since(since) >= STANDBY_BEHIND_SUSTAIN;
         }
         self.behind_since = None;
         false
+    }
+}
+
+#[cfg(test)]
+mod failover_choice_tests {
+    use super::*;
+
+    #[test]
+    fn chooses_aligned_next_over_primary_snapshot() {
+        assert_eq!(
+            choose_failover(false, true, Some(3), Some(5)),
+            Some(FailoverChoice::SeqNext)
+        );
+        assert_eq!(
+            choose_failover(true, true, Some(3), Some(5)),
+            Some(FailoverChoice::SeqPrimary)
+        );
+        assert_eq!(
+            choose_failover(false, false, Some(3), Some(5)),
+            Some(FailoverChoice::SnapshotPrimary(3))
+        );
+        assert_eq!(
+            choose_failover(false, false, None, Some(5)),
+            Some(FailoverChoice::SnapshotNext(5))
+        );
+        assert_eq!(choose_failover(false, false, None, None), None);
     }
 }
 
@@ -1997,20 +2541,6 @@ async fn poll_standby_frame(
     sb.reader.next().await
 }
 
-fn abort_standby(
-    standby_conn: &mut Option<StandbyConnectTask>,
-    standby_live: &mut Option<LiveStandby>,
-) {
-    if let Some((_, handle)) = standby_conn.take() {
-        handle.abort();
-    }
-    if let Some(mut sb) = standby_live.take() {
-        tokio::spawn(async move {
-            close_ws_bounded(&mut sb.writer).await;
-        });
-    }
-}
-
 struct ClobSessionIo<'a> {
     writer: &'a mut WsWriter,
     producer: &'a mut rtrb::Producer<PolyMarketEvent>,
@@ -2019,6 +2549,7 @@ struct ClobSessionIo<'a> {
     last_msg_at: Instant,
     awaiting_pong: Option<Instant>,
     pending_disconnect_reason: Option<String>,
+    active_bytes_on_conn: u64,
 }
 
 #[derive(PartialEq, Eq)]
