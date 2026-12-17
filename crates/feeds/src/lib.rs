@@ -86,7 +86,9 @@ mod tests {
     fn clob_latest_snapshot_pair_start_picks_newest_complete_pair() {
         use std::collections::VecDeque;
 
-        use crate::clob_handover::{BufferedStandbyFrame, latest_snapshot_pair_start};
+        use crate::clob_handover::{
+            BufferedStandbyFrame, current_snapshot_pair_start, latest_snapshot_pair_start,
+        };
 
         let frame = |up: bool, dn: bool| BufferedStandbyFrame {
             text: "{}".to_string(),
@@ -95,6 +97,8 @@ mod tests {
             unseq_floor: None,
             has_up_book: up,
             has_dn_book: dn,
+            up_book_ts_ms: None,
+            dn_book_ts_ms: None,
         };
 
         let mut buf = VecDeque::new();
@@ -116,6 +120,23 @@ mod tests {
         missing_side.push_back(frame(true, false));
         missing_side.push_back(frame(false, false));
         assert_eq!(latest_snapshot_pair_start(&missing_side), None);
+
+        let timestamped = |up: bool, dn: bool, up_ts: Option<u64>, dn_ts: Option<u64>| {
+            let mut f = frame(up, dn);
+            f.up_book_ts_ms = up_ts;
+            f.dn_book_ts_ms = dn_ts;
+            f
+        };
+        let mut pair = VecDeque::new();
+        pair.push_back(timestamped(true, false, Some(900), None));
+        pair.push_back(timestamped(false, true, None, Some(950)));
+        assert_eq!(current_snapshot_pair_start(&pair, Some(1_000)), None);
+        assert_eq!(current_snapshot_pair_start(&pair, Some(950)), None);
+        assert_eq!(current_snapshot_pair_start(&pair, Some(900)), Some(0));
+        assert_eq!(current_snapshot_pair_start(&pair, None), Some(0));
+        let mut no_ts = VecDeque::new();
+        no_ts.push_back(frame(true, true));
+        assert_eq!(current_snapshot_pair_start(&no_ts, Some(1)), None);
     }
 
     #[test]
@@ -1837,6 +1858,10 @@ mod tests {
                 {"event_type":"book","asset_id":"UP1","timestamp":"1782753350000","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]},
                 {"event_type":"book","asset_id":"DN1","timestamp":"1782753350000","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]}
             ]"#;
+            let standby_book_pair = r#"[
+                {"event_type":"book","asset_id":"UP1","timestamp":"1782753350020","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]},
+                {"event_type":"book","asset_id":"DN1","timestamp":"1782753350020","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]}
+            ]"#;
             let seq_frame = |seq: u64| {
                 format!(
                     r#"{{"event_type":"price_change","timestamp":"1782753350010","price_changes":[{{"asset_id":"UP1","price":"0.49","size":"10","side":"BUY","epoch":"ep1","seq":{seq}}}]}}"#
@@ -1856,7 +1881,7 @@ mod tests {
             let mut ws2 = accept_async(sock2).await.unwrap();
             let _ = ws2.next().await;
             conn2_ready_srv.notify_one();
-            let _ = ws2.send(Message::Text(book_pair.into())).await;
+            let _ = ws2.send(Message::Text(standby_book_pair.into())).await;
             let _ = ws2.send(Message::Text(seq_frame(100).into())).await;
             let _ = ws2.send(Message::Text(seq_frame(101).into())).await;
 
@@ -1937,6 +1962,10 @@ mod tests {
                 {"event_type":"book","asset_id":"UP1","timestamp":"1782753350000","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]},
                 {"event_type":"book","asset_id":"DN1","timestamp":"1782753350000","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]}
             ]"#;
+            let standby_book_pair = r#"[
+                {"event_type":"book","asset_id":"UP1","timestamp":"1782753350020","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]},
+                {"event_type":"book","asset_id":"DN1","timestamp":"1782753350020","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]}
+            ]"#;
             let seq_frame = |seq: u64| {
                 format!(
                     r#"{{"event_type":"price_change","timestamp":"1782753350010","price_changes":[{{"asset_id":"UP1","price":"0.49","size":"10","side":"BUY","epoch":"ep1","seq":{seq}}}]}}"#
@@ -1956,19 +1985,20 @@ mod tests {
             let mut ws2 = accept_async(sock2).await.unwrap();
             let _ = ws2.next().await;
             conn2_ready_srv.notify_one();
-            let _ = ws2.send(Message::Text(book_pair.into())).await;
+            let _ = ws2.send(Message::Text(standby_book_pair.into())).await;
             let _ = ws2.send(Message::Text(seq_frame(2000).into())).await;
             let _ = ws2.send(Message::Text(seq_frame(2001).into())).await;
 
             // Keep active socket open and alive (no disconnect) while standby sustains lead past 1.2s.
             tokio::time::sleep(Duration::from_millis(1350)).await;
             let _ = ws2.send(Message::Text(seq_frame(2002).into())).await;
-            tokio::time::sleep(Duration::from_secs(2)).await;
+            tokio::time::sleep(Duration::from_secs(5)).await;
         });
 
         let disc = GammaDiscoveryClient::new().unwrap();
         let mut cfg = ClobWsConfig::new("UP1", "DN1");
         cfg.ws_url = format!("ws://{ws_addr}");
+        cfg.stale_timeout = Duration::from_secs(30);
         cfg.handover_lag_threshold = Duration::from_secs(60);
         cfg.handover_lag_sustain = Duration::from_secs(60);
         cfg.ping_interval = Duration::from_secs(30);
@@ -2021,6 +2051,7 @@ mod tests {
         assert_eq!(resyncs, 0);
         assert_eq!(stats.reconnects, 0);
         assert_eq!(stats.seamless_handovers, 0);
+        assert_eq!(stats.stale_timeouts, 0);
     }
 
     #[tokio::test]
@@ -2054,11 +2085,13 @@ mod tests {
             let _ = ws2.next().await;
             conn2_ready_srv.notify_one();
             // Old snapshot pair at the head, ahead-of-active deltas, then a fresh pair and 40 deltas.
-            let _ = ws2.send(Message::Text(book_pair.into())).await;
+            let old_book_pair = book_pair.replace("1782753350000", "1782753340000");
+            let fresh_book_pair = book_pair.replace("1782753350000", "1782753350020");
+            let _ = ws2.send(Message::Text(old_book_pair.into())).await;
             for s in 100..=109_u64 {
                 let _ = ws2.send(Message::Text(seq_frame(s).into())).await;
             }
-            let _ = ws2.send(Message::Text(book_pair.into())).await;
+            let _ = ws2.send(Message::Text(fresh_book_pair.into())).await;
             for s in 110..=149_u64 {
                 let _ = ws2.send(Message::Text(seq_frame(s).into())).await;
             }
@@ -2127,5 +2160,100 @@ mod tests {
         assert_eq!(resyncs, 0);
         assert_eq!(stats.ring_overflows, 0);
         assert_eq!(stats.seamless_handovers, 0);
+    }
+
+    #[tokio::test]
+    async fn clob_stale_standby_snapshot_not_replayed_after_active_disconnect() {
+        let ws_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let ws_addr = ws_listener.local_addr().unwrap();
+        let conn2_ready = Arc::new(tokio::sync::Notify::new());
+        let conn2_ready_srv = Arc::clone(&conn2_ready);
+
+        let srv = tokio::spawn(async move {
+            let active_book_pair = r#"[
+                {"event_type":"book","asset_id":"UP1","timestamp":"1782753351000","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]},
+                {"event_type":"book","asset_id":"DN1","timestamp":"1782753351000","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]}
+            ]"#;
+            let stale_standby_book_pair = r#"[
+                {"event_type":"book","asset_id":"UP1","timestamp":"1782753350000","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]},
+                {"event_type":"book","asset_id":"DN1","timestamp":"1782753350000","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]}
+            ]"#;
+            let seq_frame = |seq: u64| {
+                format!(
+                    r#"{{"event_type":"price_change","timestamp":"1782753351010","price_changes":[{{"asset_id":"UP1","price":"0.49","size":"10","side":"BUY","epoch":"ep1","seq":{seq}}}]}}"#
+                )
+            };
+            let (sock1, _) = ws_listener.accept().await.unwrap();
+            let mut ws1 = accept_async(sock1).await.unwrap();
+            let _ = ws1.next().await;
+            let _ = ws1.send(Message::Text(active_book_pair.into())).await;
+            for s in 1..=3_u64 {
+                let _ = ws1.send(Message::Text(seq_frame(s).into())).await;
+            }
+
+            let (sock2, _) = ws_listener.accept().await.unwrap();
+            let mut ws2 = accept_async(sock2).await.unwrap();
+            let _ = ws2.next().await;
+            conn2_ready_srv.notify_one();
+            let _ = ws2
+                .send(Message::Text(stale_standby_book_pair.into()))
+                .await;
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            let _ = ws1.close(None).await;
+            drop(ws1);
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        });
+
+        let disc = GammaDiscoveryClient::new().unwrap();
+        let mut cfg = ClobWsConfig::new("UP1", "DN1");
+        cfg.ws_url = format!("ws://{ws_addr}");
+        cfg.reconnect_backoff = Duration::from_secs(5);
+        cfg.handover_lag_threshold = Duration::from_secs(60);
+        cfg.handover_lag_sustain = Duration::from_secs(60);
+        cfg.ping_interval = Duration::from_secs(30);
+        cfg.stale_timeout = Duration::from_secs(30);
+
+        let (prod, mut cons) = RingBuffer::new(128);
+        let (htx, mut hrx) = mpsc::channel(64);
+        let (ctx, crx) = mpsc::channel(8);
+        let handle = tokio::spawn(
+            ClobMarketWsActor::new(cfg, disc)
+                .unwrap()
+                .run(prod, htx, crx),
+        );
+
+        tokio::time::timeout(Duration::from_secs(3), conn2_ready.notified())
+            .await
+            .expect("standby should connect");
+
+        let mut saw_disconnected = false;
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < deadline {
+            if let Ok(Some(FeedHealthEvent::Disconnected { .. })) =
+                tokio::time::timeout(Duration::from_millis(100), hrx.recv()).await
+            {
+                saw_disconnected = true;
+                break;
+            }
+        }
+        let _ = ctx.send(ClobWsCommand::Shutdown).await;
+        let stats = handle.await.unwrap().unwrap();
+        srv.abort();
+
+        let mut books = 0_usize;
+        while let Ok(ev) = cons.pop() {
+            if matches!(ev, PolyMarketEvent::BookSnapshot { .. }) {
+                books += 1;
+            }
+        }
+        assert!(
+            saw_disconnected,
+            "stale standby snapshot must fall back to reconnect"
+        );
+        assert_eq!(
+            books, 2,
+            "stale standby snapshots must not replace active books"
+        );
+        assert_eq!(stats.reconnects, 1);
     }
 }

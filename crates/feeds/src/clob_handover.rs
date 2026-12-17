@@ -111,6 +111,10 @@ pub(crate) struct BufferedStandbyFrame {
     pub has_up_book: bool,
     /// Whether this frame contains an initial/periodic `book` snapshot for `Down`.
     pub has_dn_book: bool,
+    /// Exchange timestamp of the `Up` book snapshot in this frame, if present.
+    pub up_book_ts_ms: Option<u64>,
+    /// Exchange timestamp of the `Down` book snapshot in this frame, if present.
+    pub dn_book_ts_ms: Option<u64>,
 }
 
 impl BufferedStandbyFrame {
@@ -145,6 +149,28 @@ pub(crate) fn latest_snapshot_pair_start(
     Some(up_idx.min(dn_idx))
 }
 
+/// Returns the newest complete `(Up, Down)` snapshot pair start only when both snapshots
+/// carry exchange timestamps at least as new as `active_last_exch_ts_ms`.
+///
+/// Without that freshness evidence, replay could replace newer active books with older
+/// standby snapshots while the feed remains `Ready`.
+pub(crate) fn current_snapshot_pair_start(
+    buffered: &VecDeque<BufferedStandbyFrame>,
+    active_last_exch_ts_ms: Option<u64>,
+) -> Option<usize> {
+    let start_idx = latest_snapshot_pair_start(buffered)?;
+    if let Some(active_ts) = active_last_exch_ts_ms {
+        let up_idx = buffered.iter().rposition(|f| f.has_up_book)?;
+        let dn_idx = buffered.iter().rposition(|f| f.has_dn_book)?;
+        let up_ts = buffered.get(up_idx)?.up_book_ts_ms?;
+        let dn_ts = buffered.get(dn_idx)?.dn_book_ts_ms?;
+        if up_ts < active_ts || dn_ts < active_ts {
+            return None;
+        }
+    }
+    Some(start_idx)
+}
+
 /// Sequenced `(epoch, min_seq..=max_seq)` span extracted from a standby WS text frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FrameSeqSpan {
@@ -160,6 +186,8 @@ pub(crate) struct StandbyFrameMeta {
     pub span: Option<FrameSeqSpan>,
     pub has_up_book: bool,
     pub has_dn_book: bool,
+    pub up_book_ts_ms: Option<u64>,
+    pub dn_book_ts_ms: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -174,6 +202,8 @@ enum StandbySeqProbe<'a> {
     Book {
         #[serde(default, borrow, deserialize_with = "de_opt_lenient_epoch")]
         asset_id: Option<Cow<'a, str>>,
+        #[serde(default, deserialize_with = "de_opt_lenient_u64")]
+        timestamp: Option<u64>,
         #[serde(default, borrow, deserialize_with = "de_opt_lenient_epoch")]
         epoch: Option<Cow<'a, str>>,
         #[serde(default, deserialize_with = "de_opt_lenient_u64")]
@@ -186,9 +216,32 @@ enum StandbySeqProbe<'a> {
 #[derive(Deserialize)]
 struct StandbySeqItem<'a> {
     #[serde(default, borrow, deserialize_with = "de_opt_lenient_epoch")]
+    asset_id: Option<Cow<'a, str>>,
+    #[serde(default, borrow, deserialize_with = "de_opt_lenient_epoch")]
     epoch: Option<Cow<'a, str>>,
     #[serde(default, deserialize_with = "de_opt_lenient_u64")]
     seq: Option<u64>,
+}
+
+fn probe_asset_matches(asset_id: Option<&str>, up_id: &str, dn_id: &str) -> bool {
+    if up_id.is_empty() && dn_id.is_empty() {
+        return true;
+    }
+    let Some(id) = asset_id.map(str::trim) else {
+        return false;
+    };
+    !id.is_empty() && (id == up_id || id == dn_id)
+}
+
+fn probe_snapshot_outcome(asset_id: Option<&str>, up_id: &str, dn_id: &str) -> Option<Outcome> {
+    let id = asset_id?.trim();
+    if !up_id.is_empty() && id == up_id {
+        Some(Outcome::Up)
+    } else if !dn_id.is_empty() && id == dn_id {
+        Some(Outcome::Down)
+    } else {
+        None
+    }
 }
 
 fn merge_seq_span(
@@ -230,21 +283,36 @@ fn inspect_probe_meta(
     match probe {
         StandbySeqProbe::PriceChange { price_changes } => {
             for item in price_changes {
+                if !probe_asset_matches(item.asset_id.as_deref(), up_id, dn_id) {
+                    continue;
+                }
                 merge_seq_span(&mut meta.span, item.epoch.as_deref(), item.seq, true);
             }
         }
         StandbySeqProbe::Book {
             asset_id,
+            timestamp,
             epoch,
             seq,
         } => {
+            if !probe_asset_matches(asset_id.as_deref(), up_id, dn_id) {
+                return;
+            }
             merge_seq_span(&mut meta.span, epoch.as_deref(), *seq, false);
-            if let Some(id) = asset_id.as_deref() {
-                if !up_id.is_empty() && id == up_id {
+            match probe_snapshot_outcome(asset_id.as_deref(), up_id, dn_id) {
+                Some(Outcome::Up) => {
                     meta.has_up_book = true;
-                } else if !dn_id.is_empty() && id == dn_id {
-                    meta.has_dn_book = true;
+                    if timestamp.is_some() {
+                        meta.up_book_ts_ms = *timestamp;
+                    }
                 }
+                Some(Outcome::Down) => {
+                    meta.has_dn_book = true;
+                    if timestamp.is_some() {
+                        meta.dn_book_ts_ms = *timestamp;
+                    }
+                }
+                None => {}
             }
         }
         StandbySeqProbe::Other => {}
@@ -506,6 +574,26 @@ mod tests {
     }
 
     #[test]
+    fn extract_frame_meta_filters_assets_and_captures_snapshot_timestamps() {
+        let pc = r#"{"event_type":"price_change","price_changes":[{"asset_id":" UP1 ","epoch":"ep1","seq":5},{"asset_id":"OTHER","epoch":"ep1","seq":2000}]}"#;
+        let meta = extract_frame_meta(pc, "UP1", "DN1");
+        assert_eq!(meta.span.as_ref().map(|s| s.max_seq), Some(5));
+
+        let book_dn = r#"{"event_type":"book","asset_id":" DN1 ","timestamp":"1782753350020","epoch":"ep1","seq":7}"#;
+        let meta = extract_frame_meta(book_dn, "UP1", "DN1");
+        assert!(meta.has_dn_book);
+        assert!(!meta.has_up_book);
+        assert_eq!(meta.dn_book_ts_ms, Some(1_782_753_350_020));
+        assert_eq!(meta.span.as_ref().map(|s| s.max_seq), Some(7));
+
+        let unrelated = r#"{"event_type":"book","asset_id":"OTHER","timestamp":"1782753350020","epoch":"ep1","seq":2000}"#;
+        let meta = extract_frame_meta(unrelated, "UP1", "DN1");
+        assert!(meta.span.is_none());
+        assert!(!meta.has_up_book);
+        assert!(!meta.has_dn_book);
+    }
+
+    #[test]
     fn buffered_standby_frame_eviction_preserves_boundary_unsequenced_events() {
         let active = SeqCursor {
             epoch: "ep1".to_string(),
@@ -519,6 +607,8 @@ mod tests {
             unseq_floor: None,
             has_up_book: false,
             has_dn_book: false,
+            up_book_ts_ms: None,
+            dn_book_ts_ms: None,
         };
         assert!(!pre_seq_book.is_obsolete(&active, false));
         assert!(pre_seq_book.is_obsolete(&active, true));
@@ -530,6 +620,8 @@ mod tests {
             unseq_floor: Some(99),
             has_up_book: false,
             has_dn_book: false,
+            up_book_ts_ms: None,
+            dn_book_ts_ms: None,
         };
         assert!(old_trade.is_obsolete(&active, true));
 
@@ -541,6 +633,8 @@ mod tests {
             unseq_floor: Some(100),
             has_up_book: false,
             has_dn_book: false,
+            up_book_ts_ms: None,
+            dn_book_ts_ms: None,
         };
         assert!(!boundary_trade.is_obsolete(&active, true));
 
@@ -551,6 +645,8 @@ mod tests {
             unseq_floor: None,
             has_up_book: false,
             has_dn_book: false,
+            up_book_ts_ms: None,
+            dn_book_ts_ms: None,
         };
         assert!(old_pc.is_obsolete(&active, false));
 
@@ -561,6 +657,8 @@ mod tests {
             unseq_floor: None,
             has_up_book: false,
             has_dn_book: false,
+            up_book_ts_ms: None,
+            dn_book_ts_ms: None,
         };
         assert!(!spanning_pc.is_obsolete(&active, true));
     }
