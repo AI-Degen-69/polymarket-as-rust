@@ -41,7 +41,7 @@ STAGE3_POOL = ROOT / "tournament/stage-3/inputs/pristine-903w.txt"
 STAGE5_RECORD = ROOT / "tournament/stage-5/dashboard/record.json"
 RECORD = BASE / "record.json"
 BIN_REL = "target/release/poly-as.exe"
-PINNED_BIN_SHA = "72135CC8D585C501A5116EA6E3D3E99CB6878831909842709F4B1E240B24590A"
+PINNED_BIN_SHA = "457D8935374F7CB284FC0679600E4FC4E6FF83D95B83D77540920439994AF8EC"
 
 # Single source for every Stage 6 threshold. PLAN.md owns the rule; this file
 # holds the number, and the launcher and the page read it too.
