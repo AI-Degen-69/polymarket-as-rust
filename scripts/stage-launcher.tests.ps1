@@ -119,11 +119,11 @@ try {
         Assert-True ($r5.Text -match "16 configs") "stage5 DryRun -Phase 5B totals 16 configs"
     }
 
-    # Stage 6 DryRun through the wrapper (pool not frozen in this repo).
+    # Stage 6 DryRun through the wrapper (pool frozen in this repo).
     $r6 = Invoke-Launcher @(
         (Join-Path $repoRoot "scripts/run-stage6.ps1"), "-DryRun")
     Assert-True ($r6.Code -eq 0) "stage6 wrapper DryRun exits 0 (exit $($r6.Code))"
-    Assert-True ($r6.Text -match "86-oos-ie20-cand") "stage6 DryRun lists the first locked block"
+    Assert-True ($r6.Text -match "86-a_65-b") "stage6 DryRun lists the first locked block"
 
     # Stage 6 selector by config id.
     $r6b = Invoke-Launcher @(
