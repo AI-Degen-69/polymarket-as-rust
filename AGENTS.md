@@ -125,6 +125,7 @@ Always name tournament blocks and configurations using their **canonical dashboa
 * Stage 1: `01`–`43` (e.g., `42-k-ep07-toxic`, `42-b`)
 * Stage 2 & Stage 3: `44`–`61` (e.g., `46-kelly-cap100`, `46-b`, `53-canary`, `53-a`)
 * Stage 4: `62`–`70` (e.g., `62-cap100-anchor`, `62-b`, `65-ep08-toxic`, `65-a`)
+* From Stage 6 onward, a frozen parameter vector keeps its permanent candidate ID (`65-b`, `46-b`, `44-c`) across stages and arms. Never mint a stage-local replacement ID (for example `90-a`) or present a run slot as the configuration name. Stage 7 live-paper runs keep the candidate ID and mint no new block numbers.
 
 Never address the operator using legacy source-sweep prefixes (`S1-*`, `S2-*`, `S4-*`) or ad-hoc ledger nicknames unless directly quoting a literal log directory path.
 
