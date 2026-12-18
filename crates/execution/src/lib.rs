@@ -28,9 +28,9 @@ pub use clob_rest::{
     TradeRecord, VenueMode, WireOrder,
 };
 pub use eip712::{
-    CTF_EXCHANGE, CTF_NEG_RISK_EXCHANGE, DEPOSIT_WALLET_DOMAIN_NAME, DEPOSIT_WALLET_DOMAIN_VERSION,
-    DepositWalletConstants, EXCHANGE_DOMAIN_NAME, MAX_SAFE_INTEGER, MarketDomain,
-    ORDER_TYPE_STRING, Order, OrderSigner, POLY_V2_EXCHANGE, POLYGON_CHAIN_ID,
+    Batch, CTF_EXCHANGE, CTF_NEG_RISK_EXCHANGE, Call, DEPOSIT_WALLET_DOMAIN_NAME,
+    DEPOSIT_WALLET_DOMAIN_VERSION, DepositWalletConstants, EXCHANGE_DOMAIN_NAME, MAX_SAFE_INTEGER,
+    MarketDomain, ORDER_TYPE_STRING, Order, OrderSigner, POLY_V2_EXCHANGE, POLYGON_CHAIN_ID,
     TYPED_DATA_SIGN_TYPE_STRING, generate_salt,
 };
 pub use error::ExecutionError;
@@ -39,10 +39,11 @@ pub use heartbeat::{
     execute_shutdown_cancel,
 };
 pub use settlement::{
-    ApprovalState, CTF_ADDRESS, DEFAULT_MIN_BATCH_MICRO, DEFAULT_RELAYER_URL, MergeTarget,
-    PUSD_ADDRESS, ROUTER_ADDRESS, RelayerClient, SettlementConfig, SettlementDecision,
-    SettlementReceipt, SettlementWorker, build_merge_calldata, check_preflight, decide_settlement,
-    merge_target_for_market, min_batch_for_gas, verify_wallet_type,
+    ApprovalState, CTF_ADDRESS, DEFAULT_MIN_BATCH_MICRO, DEFAULT_RELAYER_URL,
+    DEPOSIT_WALLET_RELAYER_ADDRESS, MergeTarget, PUSD_ADDRESS, ROUTER_ADDRESS, RelayerClient,
+    SettlementConfig, SettlementDecision, SettlementReceipt, SettlementWorker,
+    build_merge_calldata, check_preflight, decide_settlement, merge_target_for_market,
+    min_batch_for_gas, verify_wallet_type,
 };
 pub use user_ws::{
     ClobUserWsActor, DEFAULT_USER_WS_URL, FillReconciler, LegDelta, OrderRegistrySnapshot,
