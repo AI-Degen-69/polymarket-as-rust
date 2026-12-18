@@ -2,7 +2,7 @@
 
 Central, consistent workspace for every stage of the `polymarket-as-rust` parameter tournament and validation pipeline.
 
-> **Unified Hub:** Open [`tournament-hub.html`](tournament-hub.html) for the single entry point. It holds `לוח הטורניר` (the results table, live bracket board, stage cards, and pass criteria), one tab per stage with its embedded dashboard (`שלב 1`, `שלב 2`, `שלב 3`, `שלב 4`, `שלב 5`), an access card for every stage, and `שלבים 5–8` as the roadmap.
+> **Unified Hub:** Open [`tournament-hub.html`](tournament-hub.html) for the single entry point. It holds `לוח הטורניר` (the results table, live bracket board, stage cards, and pass criteria), one tab per stage with its embedded dashboard (`שלב 1`–`שלב 7`), an access card for every stage, and `שלבים 5–8` as the roadmap.
 
 ## Directory Layout
 
@@ -29,7 +29,7 @@ tournament/
 ├── stage-4/                           # Targeted Mechanism Ablation — DONE (9 blocks, 41 rows)
 ├── stage-5/                           # Delay Envelope & Benchmark — DONE (15 blocks, 48 rows, 65-b + 46-b frozen to Stage 6)
 ├── stage-6/                           # Pre-Registered Clean OOS — LOCKED (pool frozen 321w / 9 UTC dates, ready to run)
-├── stage-7/                           # Live-Readiness Tier 2, Fill-Rate Audit & Signed Relayer — PLANNED
+├── stage-7/                           # Live-Readiness Tier 2, Fill-Rate Audit & Signed Relayer — LOCKED, PRE-REGISTERED (not run)
 └── stage-8/                           # Live Rollout: 8a Canary (<= $25) -> 8b Kelly Scale (>= $500) — HARD-GATED
 ```
 
@@ -43,7 +43,7 @@ tournament/
 | **Stage 4** | Targeted Mechanism Ablation | **Done** | `9` blocks, `41` rows on `903w`: cap `$100`, toxic neighbour, `100 ms`. `22` rows pass the gates, `10` flags cleared, `1` held, and `14` of `15` rows advance to Stage 5. [Dashboard](stage-4/dashboard/stage-4-dashboard.html) |
 | **Stage 5** | Delay Envelope & Benchmark | **Done (Frozen)** | `15` blocks (`71`–`85`, `48` runs) on `903w`: `5 ms` London, `20 ms` Ireland, `40 ms` anchor, `60 ms` stress. `65-b` + `46-b` frozen into Stage 6. [Plan](stage-5/PLAN.md) · [Results](stage-5/ledger/results.md) · [Dashboard](stage-5/dashboard/stage-5-dashboard.html) |
 | **Stage 6** | Pre-Registered Clean OOS | **Locked (Pool Frozen, Ready to Run)** | `>= 300` virgin windows across `>= 7` UTC dates (`321/300` across `9` dates frozen; `SHA-256` `5488B1C7…0F44`). Frozen: `65-b` + `46-b` + `44-c` control at `20 ms` & `5 ms` (`86`–`89`); `~25w` equal-block gate. [Plan](stage-6/PLAN.md) · [Stage 6](stage-6/README.md) · [Dashboard](stage-6/dashboard/stage-6-dashboard.html) |
-| **Stage 7** | `Live-Readiness Tier 2` & Relayer | **Planned (Pre-Registered)** | Live paper, `fill_ratio` audit, signed ABI relayer. [Plan](stage-7/PLAN.md) · [Stage 7](stage-7/README.md) |
+| **Stage 7** | `Live-Readiness Tier 2`, Fill-Rate Audit & Signed Relayer | **Locked (Pre-Registered, Not Run)** | Lead `46-b` live paper (`20 ms`, `345600s`, zero real capital) plus three diagnostic-only runs. Six `AND` gates: `S7_EXEC_DRY_RUN`, `S7_WIRE_LATENCY`, `S7_LIVE_SESSION`, `S7_POOLED_CONFIRM` (`BLOCK_CI95_LO_USD_W > $0/w`, no waiver), `S7_RELAYER_SIGNED`, `S7_FILL_AUDIT`. [Plan](stage-7/PLAN.md) · [Stage 7](stage-7/README.md) · [Dashboard](stage-7/dashboard/stage-7-dashboard.html) |
 | **Stage 8** | Canary Live (`8a`) & Scale (`8b`) | **Hard-Gated** | Track A `<= $25` (`8a`) -> Track B Kelly `>= $500` (`8b`). [Stage 8](stage-8/README.md) |
 
 ## Dashboard section order
@@ -122,4 +122,5 @@ Stage 1 states that it has no gates: `G1`–`G4` were deferred, so it screens an
 - [Stage 4 Dashboard](stage-4/dashboard/stage-4-dashboard.html) · [Results](stage-4/ledger/results.md)
 - [Stage 5 Dashboard](stage-5/dashboard/stage-5-dashboard.html) · [Plan](stage-5/PLAN.md) · [Results](stage-5/ledger/results.md)
 - [Stage 6 Plan](stage-6/PLAN.md) · [Stage 6 README](stage-6/README.md) · [Stage 6 Dashboard](stage-6/dashboard/stage-6-dashboard.html)
+- [Stage 7 Plan](stage-7/PLAN.md) · [Stage 7 README](stage-7/README.md) · [Stage 7 Dashboard](stage-7/dashboard/stage-7-dashboard.html)
 - [Project State](../PROJECT_STATE.md) · [Documentation Index](../docs/README.md)

@@ -1,0 +1,137 @@
+<!--TITLE-->שלב 7 — מוכנות חיה, אבחון מילוי ורילאייר חתום<!--/TITLE-->
+<!--EYEBROW-->טורניר · שלב 7<!--/EYEBROW-->
+<!--H1-->שלב <bdi dir="ltr">7</bdi> — מוכנות חיה, אבחון מילוי ורילאייר חתום<!--/H1-->
+<!--SUB-->שלב <bdi dir="ltr">7</bdi> נעול מראש (<bdi dir="ltr">2026-12-18</bdi>) וטרם רץ. הליד היחיד המגודר הוא <bdi dir="ltr">46-b</bdi> (<bdi dir="ltr">Cap $100</bdi> · <bdi dir="ltr">20ms</bdi> · <bdi dir="ltr">345600s</bdi>) ואפס הון אמיתי. שלוש ריצות אבחון נשארות מבודדות. <bdi dir="ltr">canary-live</bdi> נשאר נעול.<!--/SUB-->
+<!--HEADER_TAIL--></div>
+  <div class="metaline" id="metaline"></div>
+</div></header>
+
+<div class="wrap" id="main">
+  <!--/HEADER_TAIL-->
+<!--BANNER--><div class="banner" id="statusBanner"></div><!--/BANNER-->
+<!--SEC01-->
+  <div class="kpis" id="kpis"></div>
+
+  <h2>מועמדים והגדרות שנבחנו <span class="tag">01</span></h2>
+  <div class="matrix-filters">
+    <input type="text" id="cmQ" placeholder="חיפוש: מועמד, מסלול או פרמטר…">
+    <select id="cmBlock"></select>
+    <label><input type="checkbox" id="cmChanged"> הצג רק פרמטרים שהשתנו</label>
+    <label><input type="checkbox" id="cmHideNA"> הסתר עמודות לא מוגדרות</label>
+    <span class="small" id="cmCount"></span>
+  </div>
+  <div class="matrix-wrap">
+    <table id="candMatrix"><thead></thead><tbody></tbody></table>
+  </div>
+
+  <!--/SEC01-->
+<!--CRITERIA-->
+    <div class="crit-row"><span class="crit-var">S7_EXEC_DRY_RUN</span><span class="crit-val">\(\text{exit} = 0\ \text{AND}\ \text{Signing }P50 \le 100\mu s\ \text{AND}\ P99 \le 500\mu s\ \text{AND}\ \text{violations} = 0\)</span><span class="crit-note">הרצת <code>exec --mode dry-run</code> מסתיימת בקוד יציאה <code>0</code>, חתימה סינתטית <code>P50</code> עד <code>100us</code> ו-<code>P99</code> עד <code>500us</code>, אפס הפרות תקציב, ואפס פנייה לנקודות קצה של פקודות חיות.</span></div>
+    <div class="crit-row"><span class="crit-var">S7_WIRE_LATENCY</span><span class="crit-val">\(\text{REST }p95 \le 100\text{ms}\ \text{AND}\ \text{WS }p95 \le 100\text{ms}\ \text{AND}\ |\text{clock offset}| < 1000\text{ms}\)</span><span class="crit-note">בדיקת השהיה של <code>24</code> שעות: <code>p95</code> של <code>REST</code> ושל <code>WS</code> עד <code>100ms</code>, וסטיית שעון מוחלטת מתחת ל-<code>1000ms</code> בתחילה ובסיום.</span></div>
+    <div class="crit-row"><span class="crit-var">S7_LIVE_SESSION</span><span class="crit-val">\(\text{duration} = 345600s\ \text{AND}\ \text{windows\_complete} \ge 1151\ \text{AND}\ \text{session\_valid} = \text{true}\ \text{AND}\ \text{reconciliation\_diff\_micro} = 0\ \text{AND}\ \text{flatten\_failures} = 0\ \text{AND}\ \text{breaker\_trips} = 0\)</span><span class="crit-note">ריצת <code>46-b</code> החיה משלימה <code>345600s</code> ולפחות <code>1151</code> חלונות שלמים וייחודיים. הסשן תקין, אפס פערי התאמה, אפס כשלי סגירה, אפס עצירות <code>breaker</code> ואפס שגיאות שעון או חתימה.</span></div>
+    <div class="crit-row"><span class="crit-var">S7_POOLED_CONFIRM</span><span class="crit-val">\(\text{Pool }321\text{w (Stage 6)} + N_{\text{live}}\text{w} \rightarrow K = \max(12,\text{round}(N/25)) \rightarrow \text{BLOCK\_CI95\_LO\_USD\_W} > \$0/\text{w}\)</span><span class="crit-note">מאגר כרונולוגי של <code>321</code> חלונות שלב 6 עם חלונות <code>46-b</code> החיים. Bootstrap בלוקים שווים, <code>10,000</code> דגימות, <code>seed 20261129+1</code>, וגבול תחתון <code>95%</code> חיובי בדולר לחלון. אפס ויתור.</span></div>
+    <div class="crit-row"><span class="crit-var">S7_RELAYER_SIGNED</span><span class="crit-val">\(\text{Signed Deposit Wallet EIP-712 Batch}\ \text{AND}\ \text{ABI calldata}\ \text{AND}\ \text{Rust CI green}\ \text{AND}\ \text{dry-run unchanged}\)</span><span class="crit-note">חתימת <code>Deposit Wallet EIP-712 Batch</code> ו-<code>calldata ABI</code> מחליפות את <code>calldataPreview</code>. כל בדיקות <code>Rust</code> עוברות, ומסלול <code>dry-run</code> נשאר ללא שינוי.</span></div>
+    <div class="crit-row"><span class="crit-var">S7_FILL_AUDIT</span><span class="crit-val">\(\text{Report: live vs replay fill\_ratio}\ \text{AND}\ \text{print classification}\ \text{AND}\ \text{markouts}\)</span><span class="crit-note">דוח <code>fill-ratio-audit.md</code> מפרסם <code>fill_ratio</code> חי מול סימולציה, סיווג הדפסות ומדדי <code>markout</code>. אין סף מספרי, והדוח נדרש לשלב 8.</span></div>
+  </div>
+
+  <!--/CRITERIA-->
+<!--RESULTS--><h2>תוצאות <span class="tag">03</span></h2>
+
+  <div class="card" style="margin-top:14px">
+    <h3 id="resCountTitle">שורות שעברו את השלב — <bdi dir="ltr" id="promCount7">0</bdi> מתוך <bdi dir="ltr" id="promTotal7">4</bdi></h3>
+    <div class="result-controls">
+    <div class="filters" id="resFilters" role="group" aria-label="סינון לפי מצב המדידה"></div>
+    <div class="toolbar" role="group" aria-label="סינון לפי מסלול ותפקיד">
+      <select id="fBlock" aria-label="סינון לפי מסלול"><option value="">כל המסלולים</option></select>
+      <select id="fArm" aria-label="סינון לפי רמת דיליי">
+        <option value="">כל רמות הדיליי</option>
+        <option value="lat20">Ireland delay (20ms)</option>
+      </select>
+      <select id="fRole" aria-label="סינון לפי תפקיד">
+        <option value="">כל התפקידים</option>
+        <option value="lead">ליד מגודר — 46-b</option>
+        <option value="diagnostic">אבחון</option>
+      </select>
+      <span class="muted" id="count"></span>
+    </div>
+    </div>
+    <div class="res-group-legend" aria-label="מקרא קבוצות עמודות">
+      <span class="muted">קבוצות עמודות:</span>
+      <span class="cg-pill cg-id">זהות ופרמטרים</span>
+      <span class="cg-pill cg-perf">ביצועים</span>
+      <span class="cg-pill cg-gate">מדידות מעבר</span>
+      <span class="cg-pill cg-verdict">פסק דין שלב 7</span>
+    </div>
+    <div class="res-wrap" style="margin-top:6px">
+      <table id="tbl">
+        <thead><tr>
+          <th class="cg-id">מסלול ריצה</th>
+          <th class="cg-id">מועמד</th>
+          <th class="cg-id">פרמטרים</th>
+          <th class="num cg-perf">Net 0%</th>
+          <th class="num cg-perf">MaxDD</th>
+          <th class="num cg-perf">Fills</th>
+          <th class="num cg-gate">חלונות</th>
+          <th class="num cg-gate">BLOCK_CI95 Lo</th>
+          <th class="cg-gate">Exec / Session</th>
+          <th class="cg-verdict">פסק דין (6 שערים)</th>
+          <th class="why cg-verdict">סיבה / הערה</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!--/RESULTS-->
+<!--VERDICT--><div class="verdict-strip" id="verdictStrip"></div>
+
+  <!--/VERDICT-->
+<!--ANALYSIS--><h2>ניתוח השלב מכיוונים שונים <span class="tag">04</span></h2>
+  <div class="grid3" id="armCards"></div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="gates-hdr"><h3>מאגר האישור המאוחד</h3><span class="small" id="poolTag">ממתין לריצה</span></div>
+    <div class="chartbox" id="poolChart" style="padding:18px 8px"></div>
+  </div>
+
+  <!--/ANALYSIS-->
+<!--INPUTS--><h2>קלטים ויומן ריצה <span class="tag">05</span></h2>
+  <p class="note" id="poolLeadNote"></p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="recTbl">
+      <thead><tr><th>פריט</th><th>ערך</th><th>מקור</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:22px">מאגר האישור המאוחד:</p>
+  <div class="tblwrap" style="max-height:none">
+    <table id="poolTbl">
+      <thead><tr><th>מקור</th><th class="num">חלונות</th><th class="num">סטטוס</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:22px">רשימת הבדיקה של שלב 7:</p>
+  <div class="tblwrap" style="max-height:none">
+    <table class="chk" id="chkTbl">
+      <thead><tr><th>#</th><th>פריט</th><th>תוצאה</th><th>פירוט</th><th>מקור</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!--/INPUTS-->
+<!--NOTES--><h2>מה כדאי לדעת <span class="tag">06</span></h2>
+  <div class="card" style="margin-top:10px">
+    <ul style="margin:0;padding-inline-start:20px;color:#c3cfdf">
+      <li id="statusKnowLi"></li>
+      <li><span class="pill fail">אפס ויתור</span> <b>כל ששת השערים נדרשים יחד.</b> כשל בשער מוכנות או בשער סשן מחייב תיקון והרצה חדשה. אין ויתור על <code>BLOCK_CI95_LO_USD_W &gt; $0/w</code>.</li>
+      <li><span class="pill warn">ירייה אחת</span> <b>הליד <code>46-b</code> ננעל לפני החלון החי הראשון.</b> אסור לשנות פרמטר, להחליף מועמד, להשמיט חלון, להאריך את הריצה או לרכך סף.</li>
+      <li><span class="pill n">אבחון</span> <b>שלוש ריצות האבחון אינן מועמדות.</b> <code>46-b-toxoff</code>, <code>46-b-ep08</code> ו-<code>46-b-optimistic</code> נשארות מבודדות. אסור לאחד אותן במאגר או לקדם אותן.</li>
+      <li><span class="pill fail">הון</span> <b>אפס הון אמיתי.</b> הריצה החיה היא paper בלבד. <code>canary-live</code> נשאר חסום בקוד עד אישור נפרד.</li>
+      <li><span class="pill n">בנייה</span> לבנות מחדש עם <code>py -3 tournament/stage-7/dashboard/build_dashboard.py</code>. הדף שנשמר במאגר הוא התיעוד.</li>
+    </ul>
+  </div>
+<!--/NOTES-->
+<!--FOOTER--><footer>נבנה ב־<span id="built"></span>. הסכומים בדולרים. <bdi dir="ltr">Net</bdi> לא כולל החזר. <span id="srcFooter"></span> חתימת המקור <span class="src" id="sha"></span>.</footer><!--/FOOTER-->
+<!--SCRIPT_OPEN-->
+
+<script><!--/SCRIPT_OPEN-->

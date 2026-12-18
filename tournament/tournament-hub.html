@@ -205,6 +205,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
       <button type="button" class="tabbtn" data-tab="stage-4">שלב 4 <span class="pill">הושלם · 41 שורות</span></button>
       <button type="button" class="tabbtn" data-tab="stage-5">שלב 5 <span class="pill">הושלם · 48 שורות</span></button>
       <button type="button" class="tabbtn" data-tab="stage-6">שלב 6 <span class="pill">נעול · 321/300</span></button>
+      <button type="button" class="tabbtn" data-tab="stage-7">שלב 7 <span class="pill">נעול מראש · ממתין</span></button>
       <button type="button" class="tabbtn" data-tab="stages-5-8">שלבים 5–8 <span class="pill">מפת דרכים</span></button>
     </div>
   </div>
@@ -257,7 +258,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
         <div class="stage-card"><div class="hdr"><h3>שלב 4</h3><span class="badge b-mat">הושלם</span></div><div class="meta"><code>903</code> חלונות · <code>41</code> שורות · <code>22</code> עברו שערי שלב · <bdi dir="ltr"><code>14</code></bdi> מתוך <bdi dir="ltr"><code>15</code></bdi> התקדמו</div><div class="links"><a href="#stage-4">דשבורד</a><a href="stage-4/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 5</h3><span class="badge b-mat">הושלם · הוקפא</span></div><div class="meta"><code>903</code> חלונות · <code>15/15</code> בלוקים · <code>48</code> שורות · הוקפאו <code>65-b</code> + <code>46-b</code></div><div class="links"><a href="#stage-5">דשבורד</a><a href="stage-5/ledger/results.md">תוצאות</a><a href="stage-5/PLAN.md">תוכנית</a></div></div>
         <div class="stage-card cur"><div class="hdr"><h3>שלב 6</h3><span class="badge b-risk">נעול · מאגר קפוא</span></div><div class="meta"><code>321/300</code> בתולים · <code>9/7+</code> ימי <code>UTC</code> · מוקפאים: <code>65-b</code> + <code>46-b</code> (+ <code>44-c</code>)</div><div class="links"><a href="#stage-6">דשבורד</a><a href="stage-6/PLAN.md">תוכנית נעולה</a><a href="stage-6/README.md">README</a></div></div>
-        <div class="stage-card"><div class="hdr"><h3>שלב 7</h3><span class="badge b-purp">מתוכנן</span></div><div class="meta"><code>Tier 2</code> · <code>fill_ratio</code> · <code>Relayer</code></div><div class="links"><a href="stage-7/README.md">README</a></div></div>
+        <div class="stage-card"><div class="hdr"><h3>שלב 7</h3><span class="badge b-purp">נעול מראש · ממתין</span></div><div class="meta"><code>46-b</code> · <code>20ms</code> · <code>345600s</code> · <code>6</code> שערים · אפס הון אמיתי</div><div class="links"><a href="#stage-7">דשבורד</a><a href="stage-7/PLAN.md">תוכנית נעולה</a><a href="stage-7/README.md">README</a></div></div>
         <div class="stage-card"><div class="hdr"><h3>שלב 8</h3><span class="badge b-below">נעול</span></div><div class="meta"><code>8a</code> Canary -> <code>8b</code> Kelly</div><div class="links"><a href="stage-8/README.md">README</a></div></div>
       </div>
     </section>
@@ -581,6 +582,53 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
             </div>
           </details>
 
+          <!-- שלב 7 -->
+          <details class="stage-acc">
+            <summary>
+              <div class="acc-title">
+                <span class="acc-chev">&#9664;</span>
+                <span class="warn">שלב 7</span>
+                <span class="badge b-risk">נעול מראש · ממתין · 6 תנאים</span>
+              </div>
+              <div class="acc-preview">S7_EXEC_DRY_RUN &middot; S7_WIRE_LATENCY &middot; S7_LIVE_SESSION &middot; S7_POOLED_CONFIRM &middot; S7_RELAYER_SIGNED &middot; S7_FILL_AUDIT</div>
+            </summary>
+            <div class="acc-body">
+              <div class="crit-head"><span>מזהה תנאי (ID)</span><span>נוסחת מעבר</span><span>תיאור התנאי</span></div>
+              <div class="crit-list">
+                <div class="crit-row">
+                  <div class="crit-var">S7_EXEC_DRY_RUN</div>
+                  <div class="crit-val">\(\text{exit} = 0\ \text{AND}\ \text{Signing }P50 \le 100\mu s\ \text{AND}\ P99 \le 500\mu s\ \text{AND}\ \text{violations} = 0\)</div>
+                  <div class="crit-note">הרצת <code>exec --mode dry-run</code> מסתיימת בקוד יציאה <code>0</code>, חתימה סינתטית <code>P50</code> עד <code>100us</code> ו-<code>P99</code> עד <code>500us</code>, אפס הפרות תקציב, ואפס פנייה לנקודות קצה של פקודות חיות.</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">S7_WIRE_LATENCY</div>
+                  <div class="crit-val">\(\text{REST }p95 \le 100\text{ms}\ \text{AND}\ \text{WS }p95 \le 100\text{ms}\ \text{AND}\ |\text{clock offset}| < 1000\text{ms}\)</div>
+                  <div class="crit-note">בדיקת השהיה של <code>24</code> שעות: <code>p95</code> של <code>REST</code> ושל <code>WS</code> עד <code>100ms</code>, וסטיית שעון מוחלטת מתחת ל-<code>1000ms</code> בתחילה ובסיום.</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">S7_LIVE_SESSION</div>
+                  <div class="crit-val">\(\text{duration} = 345600s\ \text{AND}\ \text{windows\_complete} \ge 1151\ \text{AND}\ \text{session\_valid} = \text{true}\ \text{AND}\ \text{reconciliation\_diff\_micro} = 0\ \text{AND}\ \text{flatten\_failures} = 0\ \text{AND}\ \text{breaker\_trips} = 0\)</div>
+                  <div class="crit-note">ריצת <code>46-b</code> החיה משלימה <code>345600s</code> ולפחות <code>1151</code> חלונות שלמים וייחודיים. הסשן תקין, אפס פערי התאמה, אפס כשלי סגירה, אפס עצירות <code>breaker</code> ואפס שגיאות שעון או חתימה.</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">S7_POOLED_CONFIRM</div>
+                  <div class="crit-val">\(\text{Pool }321\text{w (Stage 6)} + N_{\text{live}}\text{w} \rightarrow K = \max(12,\text{round}(N/25)) \rightarrow \text{BLOCK\_CI95\_LO\_USD\_W} > \$0/\text{w}\)</div>
+                  <div class="crit-note">מאגר כרונולוגי של <code>321</code> חלונות שלב 6 עם חלונות <code>46-b</code> החיים. Bootstrap בלוקים שווים, <code>10,000</code> דגימות, <code>seed 20261129+1</code>, וגבול תחתון <code>95%</code> חיובי בדולר לחלון. אפס ויתור.</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">S7_RELAYER_SIGNED</div>
+                  <div class="crit-val">\(\text{Signed Deposit Wallet EIP-712 Batch}\ \text{AND}\ \text{ABI calldata}\ \text{AND}\ \text{Rust CI green}\ \text{AND}\ \text{dry-run unchanged}\)</div>
+                  <div class="crit-note">חתימת <code>Deposit Wallet EIP-712 Batch</code> ו-<code>calldata ABI</code> מחליפות את <code>calldataPreview</code>. כל בדיקות <code>Rust</code> עוברות, ומסלול <code>dry-run</code> נשאר ללא שינוי.</div>
+                </div>
+                <div class="crit-row">
+                  <div class="crit-var">S7_FILL_AUDIT</div>
+                  <div class="crit-val">\(\text{Report: live vs replay fill\_ratio}\ \text{AND}\ \text{print classification}\ \text{AND}\ \text{markouts}\)</div>
+                  <div class="crit-note">דוח <code>fill-ratio-audit.md</code> מפרסם <code>fill_ratio</code> חי מול סימולציה, סיווג הדפסות ומדדי <code>markout</code>. אין סף מספרי, והדוח נדרש לשלב 8.</div>
+                </div>
+              </div>
+            </div>
+          </details>
+
         </div>
       </div>
     </section>
@@ -785,6 +833,35 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     </section>
   </div>
 
+  <!-- TAB 5D: STAGE 7 EMBEDDED DASHBOARD -->
+  <div class="tab-panel" id="tab-stage-7">
+    <div class="subbar">
+      <div><strong>Stage 7 Dashboard</strong> · נעול מראש (<code>2026-12-18</code>) · ליד <code>46-b</code> · <code>20ms</code> · <code>345600s</code> · <code>6</code> שערי <code>AND</code></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <a class="navlink" href="stage-7/PLAN.md">תוכנית נעולה</a>
+        <a class="navlink" href="stage-7/README.md">README</a>
+        <a class="navlink" href="stage-7/dashboard/stage-7-dashboard.html" target="_blank" rel="noopener">פתח במסך מלא ↗</a>
+      </div>
+    </div>
+
+    <div class="note warn">
+      <span>ⓘ</span>
+      <div><b>סטטוס <code>Stage 7</code>: נעול מראש וטרם רץ.</b> הליד היחיד המגודר הוא <code>46-b</code> (<code>Cap $100</code> · <code>20ms</code> · <code>345600s</code>) ואפס הון אמיתי. שלוש ריצות אבחון נשארות מבודדות. <code>canary-live</code> נשאר נעול.</div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="k">ליד מגודר</div><div class="v up">46-b</div><div class="s"><code>Cap $100</code> · <code>EP 0.7</code> · <code>QueueDecay conservative</code> · <code>20ms</code></div></div>
+      <div class="kpi"><div class="k">תנאי מעבר</div><div class="v warn">6 שערי AND</div><div class="s">אפס ויתור · <code>BLOCK_CI95_LO_USD_W &gt; $0/w</code></div></div>
+      <div class="kpi"><div class="k">ריצות אבחון</div><div class="v num">3</div><div class="s"><code>toxoff</code> · <code>ep08</code> · <code>optimistic</code> · לא במאגר</div></div>
+    </div>
+
+    <section>
+      <h2>דשבורד <code>Stage 7</code> <span class="n">01</span></h2>
+      <p class="lead">דשבורד שלב 7 טרום־ריצה. המדדים יתמלאו לאחר סיום הריצה החיה.</p>
+      <iframe id="stage7Frame" data-src="stage-7/dashboard/stage-7-dashboard.html" title="Stage 7 Dashboard" style="width:100%;height:calc(100vh - 190px);min-height:720px;border:1px solid var(--line);border-radius:14px;background:var(--bg)"></iframe>
+    </section>
+  </div>
+
   <!-- TAB 6: STAGES 5-8 ROADMAP -->
   <div class="tab-panel" id="tab-stages-5-8">
     <div class="subbar">
@@ -829,9 +906,9 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
           <div>מבחן ירייה אחת נעול (בלוקים <code>86</code>–<code>89</code>): <code>65-b</code> + <code>46-b</code> + בקרת <code>44-c</code> ב־<code>20ms</code> (אירלנד, ראשי) ו־<code>5ms</code> (לונדון). <code>7</code> שערי <code>AND</code> מחמירים עם <code>BLOCK_BOOT_POS_PCT &gt;= 60%</code> (בלוקים כרונולוגיים שווי-גודל של <code>~25w</code>, ללא ויתור).</div>
         </div>
         <div class="stage-card">
-          <div class="hdr"><h3>Stage 7 — <code>Tier 2</code> וביקורת <code>Relayer</code></h3><span class="badge b-purp">תוכנית על</span></div>
-          <div class="meta">Live paper + <code>exec --mode dry-run</code></div>
-          <div>בדיקת <code>wire &lt;= 100ms</code>, השוואת <code>fill_ratio</code> חי מול סימולציה (בחינת התצפית של <code>20.23%</code> מילויים ללא הדפסה במחיר המדויק ב-<code>paper-fill-print-test</code>), והטמעת חתימת ABI ל-<code>RelayerClient::submit_merge</code>.</div>
+          <div class="hdr"><h3>Stage 7 — <code>Tier 2</code>, <code>fill_ratio</code> ו-<code>Relayer</code> חתום</h3><span class="badge b-risk">נעול מראש · ממתין</span></div>
+          <div class="meta"><code>46-b</code> · <code>20ms</code> · <code>345600s</code> · <code>6</code> שערי <code>AND</code> · אפס הון אמיתי</div>
+          <div>ליד חי יחיד (<code>46-b</code>) ושלוש ריצות אבחון מבודדות. מאגר מאוחד עם <code>321</code> חלונות שלב 6 ושער <code>BLOCK_CI95_LO_USD_W &gt; $0/w</code>. <code>canary-live</code> נשאר נעול.</div>
         </div>
         <div class="stage-card">
           <div class="hdr"><h3>Stage 8a -> 8b — כסף אמיתי</h3><span class="badge b-below">נדרש אישור אנושי</span></div>
@@ -844,7 +921,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
 
   <footer>
     <span>מרכז הטורניר המאוחד · <code>tournament/tournament-hub.html</code></span>
-    <span><code>Stage 1</code>: <code>350</code> חלונות, <code>425</code> הגדרות · <code>Stage 2</code>: <code>553</code> חלונות חדשים, <bdi dir="ltr">5</bdi> מתוך <bdi dir="ltr">49</bdi> עברו שערי שלב · <code>Stage 3</code>: <code>903</code> חלונות, 15 מתקדמים, 0 ב-<code>Track A</code> · <code>Stage 4</code>: <code>41</code> שורות, 22 עברו שערים, 14 מתוך 15 מתקדמים · <code>Stage 5</code>: <code>903</code> חלונות, <code>15/15</code> בלוקים, <code>48</code> שורות, הוקפאו <code>65-b</code> + <code>46-b</code> · <code>Stage 6</code>: נעול, <code>321/300</code> בתולים, <code>9/7</code> ימים</span>
+    <span><code>Stage 1</code>: <code>350</code> חלונות, <code>425</code> הגדרות · <code>Stage 2</code>: <code>553</code> חלונות חדשים, <bdi dir="ltr">5</bdi> מתוך <bdi dir="ltr">49</bdi> עברו שערי שלב · <code>Stage 3</code>: <code>903</code> חלונות, 15 מתקדמים, 0 ב-<code>Track A</code> · <code>Stage 4</code>: <code>41</code> שורות, 22 עברו שערים, 14 מתוך 15 מתקדמים · <code>Stage 5</code>: <code>903</code> חלונות, <code>15/15</code> בלוקים, <code>48</code> שורות, הוקפאו <code>65-b</code> + <code>46-b</code> · <code>Stage 6</code>: נעול, <code>321/300</code> בתולים, <code>9/7</code> ימים · <code>Stage 7</code>: נעול מראש, <code>46-b</code>, <code>6</code> שערים, ממתין</span>
   </footer>
 
 </div>
@@ -857,7 +934,8 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     'stage-3': document.getElementById('stage3Frame'),
     'stage-4': document.getElementById('stage4Frame'),
     'stage-5': document.getElementById('stage5Frame'),
-    'stage-6': document.getElementById('stage6Frame')
+    'stage-6': document.getElementById('stage6Frame'),
+    'stage-7': document.getElementById('stage7Frame')
   };
   function activateTab(tabId, updateHash) {
     document.querySelectorAll('#hubTabs .tabbtn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
@@ -871,7 +949,7 @@ footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:v
     btn.addEventListener('click', () => activateTab(btn.dataset.tab, true));
   });
 
-  const validTabs = new Set(['board', 'stage-1', 'stage-2', 'stage-3', 'stage-4', 'stage-5', 'stage-6', 'stages-5-8']);
+  const validTabs = new Set(['board', 'stage-1', 'stage-2', 'stage-3', 'stage-4', 'stage-5', 'stage-6', 'stage-7', 'stages-5-8']);
   const tabFromHash = () => {
     let h = location.hash.replace('#', '');
     if (h === 'stages-3-8' || h === 'stages-4-8') h = 'stages-5-8';
