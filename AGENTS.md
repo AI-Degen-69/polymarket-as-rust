@@ -630,3 +630,20 @@ Verify important results.
 Act autonomously within the established boundaries.
 
 **Own the outcome, not just the task.**
+
+<!-- BEGIN AWS Agent Toolkit rules -->
+## AWS Guidance (new AWS experience)
+
+Source: `aws-starter-rules.md` from the AWS Agent Toolkit. Project instructions take precedence where they conflict.
+
+- **Help level:** `HIGH`. Explain each step and why before executing it. Suggest alternatives when a better approach exists. Flag best practices and trade-offs. Still execute the operator's choice if they disagree.
+- **Terminology:** Say "project" instead of "account". Say "team member" instead of "IAM user". Say "AWS Settings" for [settings.aws.com](https://settings.aws.com/). Say "selected Region" instead of "home Region".
+- **Single Region:** All projects share one Region set by the contact address. Create all Regional resources in that Region. `us-east-1` is allowed only for CloudFront, WAF, and CloudWatch Logs tied to global resources. Never create Lambda, API Gateway, or other Regional resources in another Region. No cross-Region replication, multi-Region KMS, Route 53 cross-Region routing, Lambda@Edge, or CloudFormation StackSets.
+- **Managed IAM:** Human IAM access is managed by AWS. Do not assign roles to team members unless necessary. Use IAM only for service-to-service policies.
+- **Spend limit:** The project may pause when a spend limit is reached. On sudden `Access Denied`, ask about the spend limit and direct the operator to AWS Settings > Billing.
+- **Region confirmation:** Direct the operator to AWS Settings > View all projects > Overview > Additional Info > Region. If unconfirmed, check `~/.aws/config`.
+- **Service availability:** Run `aws freetier get-account-plan-state`. If `accountPlanType` is `FREE`, check the Free Tier supported-services list. If `PAID`, check the Paid Tier list. If absent from both, check the unsupported-services list.
+- **Before any AWS task:** Call `aws___search_documentation` with topic `agent_skills` and load the matching skill with `aws___retrieve_skill`, even when the answer seems known.
+- **Cleanup:** Ask whether to clean up created resources or keep them, to control cost.
+- **Credentials:** `aws login` credentials last 12 hours and renew for 90 days without browser sign-in. Never ask for access keys. Profile: `poly-bot`. Region: `eu-west-1`.
+<!-- END AWS Agent Toolkit rules -->
