@@ -32,6 +32,7 @@ pub struct DepositWalletConstants {
     pub typed_data_sign_type_hash: B256,
     pub name_hash: B256,
     pub version_hash: B256,
+    pub chain_id: u64,
     pub chain_id_bytes: [u8; 32],
 }
 
@@ -56,6 +57,7 @@ impl DepositWalletConstants {
             ),
             name_hash: alloy::primitives::keccak256(DEPOSIT_WALLET_DOMAIN_NAME.as_bytes()),
             version_hash: alloy::primitives::keccak256(DEPOSIT_WALLET_DOMAIN_VERSION.as_bytes()),
+            chain_id,
             chain_id_bytes: U256::from(chain_id).to_be_bytes::<32>(),
         }
     }
@@ -179,6 +181,23 @@ sol! {
         uint256 timestamp;
         bytes32 metadata;
         bytes32 builder;
+    }
+
+    /// One contract call inside a Deposit Wallet `Batch`.
+    #[derive(Debug, PartialEq, Eq)]
+    struct Call {
+        address target;
+        uint256 value;
+        bytes data;
+    }
+
+    /// Deposit Wallet EIP-712 batch transaction.
+    #[derive(Debug, PartialEq, Eq)]
+    struct Batch {
+        address wallet;
+        uint256 nonce;
+        uint256 deadline;
+        Call[] calls;
     }
 }
 
@@ -391,6 +410,36 @@ impl OrderSigner {
                 Ok(format!("0x{}", hex::encode(wrapped)))
             }
         }
+    }
+
+    /// Signs a Deposit Wallet `Batch` under the `DepositWallet` domain.
+    ///
+    /// Domain verifying contract is the maker/deposit wallet; the signature is
+    /// produced by the EOA signer key and returned as `65`-byte `0x`-hex.
+    pub fn sign_deposit_wallet_batch(
+        &self,
+        nonce: U256,
+        deadline: U256,
+        calls: Vec<Call>,
+    ) -> Result<String, ExecutionError> {
+        let batch = Batch {
+            wallet: self.maker_address,
+            nonce,
+            deadline,
+            calls,
+        };
+        let domain = eip712_domain! {
+            name: DEPOSIT_WALLET_DOMAIN_NAME,
+            version: DEPOSIT_WALLET_DOMAIN_VERSION,
+            chain_id: self.deposit_constants.chain_id,
+            verifying_contract: self.maker_address,
+        };
+        let digest = batch.eip712_signing_hash(&domain);
+        let sig = self
+            .signer
+            .sign_hash_sync(&digest)
+            .map_err(|err| ExecutionError::Signing(err.to_string()))?;
+        Ok(format!("0x{}", hex::encode(sig.as_bytes())))
     }
 
     /// Verifies and recovers the EOA signer address from a generated signature.
