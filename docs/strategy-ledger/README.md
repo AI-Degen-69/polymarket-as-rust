@@ -18,7 +18,7 @@ Every number in `ledger.md` links to a pinned artifact in this repository.
 * Frozen experiment files live under `../experiments/`.
 * Dashboards are views. They are not the source of truth on their own.
 
-Stage 6 virgin OOS data is still collecting. No Stage 6 finding is recorded until its gate closes.
+Stage 6 virgin OOS read closed on 2026-12-18 (`GO_BOTH_20MS`). Its finding is recorded under Latency in `ledger.md`.
 
 ## Agent rule
 

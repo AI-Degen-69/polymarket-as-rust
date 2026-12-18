@@ -3,7 +3,7 @@ ledger_id: polymarket-as-rust-strategy-findings
 project: polymarket-as-rust
 schema_version: 1.0.0
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-18
 source_of_truth: tournament/
 ---
 
@@ -13,14 +13,14 @@ source_of_truth: tournament/
 > **Reading order:** read Current best practice first. Read a run entry only when you need its evidence.
 > **Evidence rule:** every number links to a pinned artifact. Raw artifacts under `tournament/` win on conflict.
 > **Backfill snapshot:** 2026-12-16 at commit `48f0e626b9f2ed7aea5df9f34b5ceea119bd9451`.
-> **Stage 6 note:** Virgin OOS collection is still open. No Stage 6 finding exists yet.
+> **Stage 6 note:** Virgin OOS read closed on 2026-12-18 (`GO_BOTH_20MS`). Finding is recorded under Latency.
 > **Decision rule:** authors draft `pending` entries only. A separate reviewer pass in fresh context reads the evidence first and records the verdict for each entry.
 
 ## Tracks
 
 | Track | Question | Last updated |
 |:---|:---|:---|
-| latency | Does delay change net profit and fill quality? | 2026-12-16 |
+| latency | Does delay change net profit and fill quality? | 2026-12-18 |
 | entry-filter | Does the filter improve fills or only cut them? | 2026-12-16 |
 | sizing | Do Leg-1 caps improve net without breaking the tail? | 2026-12-16 |
 
@@ -33,10 +33,18 @@ source_of_truth: tournament/
 ### Current best practice
 
 - Keep the $0.02 toxic guard on Cap $300 candidates under delay stress. (entry: 2026-12-15)
-- A freeze is not live clearance. Stage 6 virgin OOS is still required. (entry: 2026-12-15)
+- Stage 6 virgin OOS passes both candidates at 20 ms; only 46-b passes at 5 ms. (entry: 2026-12-18)
 - Treat the 40 ms Net peak as a selection-effect hypothesis until virgin OOS separates it. (entry: 2026-12-15)
 
 ### Run log
+
+#### 2026-12-18 - Stage 6 virgin OOS clears both candidates at 20 ms; 46-b also clears 5 ms
+
+- **Inputs:** Stage 6 frozen virgin pool held `321` windows across `9` UTC dates (`2026-12-09`..`2026-12-17`). It had `0` overlap with `pristine-903w.txt` and `0` Holdout files. Pool `SHA-256` is `5488B1C7…0F44`. Binary `target/release/poly-as.exe` was pinned at `SHA-256` `457D8935…8EC`. The run covered `4` blocks (`86`–`89`), `6` configuration rows, and `2` delay arms (`20 ms` Ireland primary, `5 ms` London). Each row replayed `321` windows at the `0%` rebate floor. `65-b` (Cap `$300`) and `46-b` (Cap `$100`) faced `7` blocking gates with zero waiver. `44-c` (`DEFAULTS.json`) was the diagnostic benchmark control. All `6` rows had `logN = 321`, `logBad = 0`, `flattenFailures = 0`, and `reconDiffAbsSum = 0`. Max log diff was `$0.0039`.
+- **Result:** At `20 ms`, `46-b` earned Net `+$79.36` (`+6.86%`, Win `67%`, MaxDD `2%`, block-bootstrap positive `92.97%`). It beat benchmark `44-c` (`+$18.52`) by `+$60.84` with paired day CI `[+$0.0012, +$0.4638]/w`. `65-b` earned Net `+$48.61` (`+3.26%`, Win `59%`, MaxDD `3%`, block-bootstrap positive `76.29%`). It beat `44-c` by `+$30.09` with paired day CI `[-$0.1865, +$0.4708]/w`. Both candidates passed all `7` gates at `20 ms` (`GO_BOTH_20MS`). At `5 ms`, `46-b` earned Net `+$66.87` (`+5.92%`, Win `69%`, MaxDD `3%`, block-bootstrap positive `88.48%`, `BEATS_BENCH` `+$46.76`) and passed all `7` gates. `65-b` earned Net `+$14.14` (`+1.01%`, Win `61%`, MaxDD `5%`, block-bootstrap positive `57.42%`, `BEATS_BENCH` `-$5.97` against `44-c` `+$20.11`). It failed `BLOCK_BOOT_POS_PCT` and `BEATS_BENCH_NET`. Per-window retention against Stage 5 was `117.5%` for `46-b` and `49.1%` for `65-b` at `20 ms`. At `5 ms`, it was `119.1%` for `46-b` and `13.9%` for `65-b`.
+- **Evidence:** [Stage 6 dashboard](../../tournament/stage-6/dashboard/stage-6-dashboard.html) · [Stage 6 record](../../tournament/stage-6/dashboard/record.json) · [Stage 6 plan](../../tournament/stage-6/PLAN.md) · [Stage 6 pool](../../tournament/stage-6/inputs/pristine-virgin-oos.txt).
+- **Decision:** `adopted` - reviewer verdict 2026-12-18 (fresh-context, evidence-first pass). All load-bearing numbers matched the pinned record, raw per-window logs, summaries, and Stage 5 anchors. Both candidates pass all 7 blocking gates at 20 ms and 46-b also passes at 5 ms, so GO_BOTH_20MS holds.
+- **Lesson:** Recommend `46-b` as the Stage 7 lead on the `20 ms` Ireland arm. It passes both delay arms, while `65-b` clears only `20 ms`.
 
 #### 2026-12-15 - Delay envelope freezes 65-b and 46-b into Stage 6
 
