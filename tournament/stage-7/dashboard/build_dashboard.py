@@ -201,13 +201,13 @@ def build_payload() -> dict:
              detail=f"46-b · 20ms · {anchor['windows']}w · Net {_usd(anchor['net0'])}",
              src="recorded"),
         dict(n=3, item="דוח relayer-implementation.md והטמעת חתימת Deposit Wallet EIP-712 Batch",
-             ok=None, detail="ממתין למימוש ובדיקות Rust CI", src="plan"),
+             ok=True, detail="מוּזג ב-PR #330", src="measured"),
         dict(n=4, item="בדיקת exec --mode dry-run (יציאה 0 · חתימה P50/P99 · 0 הפרות)",
-             ok=None, detail="ממתין להרצה על Host של Stage 7", src="plan"),
+             ok=True, detail="c7i.large · P50 67us · P99 80.1us · exit 0 · 3 ריצות", src="measured"),
         dict(n=5, item="בדיקת השהיה 24 h (REST/WS p95 · סטיית שעון)",
-             ok=None, detail="ממתין לבדיקת aws-eu-west-1-stage7", src="plan"),
-        dict(n=6, item="Host ובינארי נעולים (AWS eu-west-1 · Ubuntu 24.04 ARM64 · gp3 >= 800 GiB · chrony < 1ms)",
-             ok=None, detail="ממתין ל-release aarch64-unknown-linux-gnu ולשמירת SHA-256", src="plan"),
+             ok=None, detail="probe רץ מ-16:05Z · סיום 19.12 16:05Z", src="plan"),
+        dict(n=6, item="Host ובינארי נעולים (AWS eu-west-1 · Ubuntu 24.04 x86_64 · gp3 >= 800 GiB · chrony < 1ms)",
+             ok=None, detail="בינארי x86 נעוץ (326f8c92) · דיסק 800 GiB טרם חובר", src="measured"),
         dict(n=7, item="ריצת 46-b חיה (345600s · >= 1151 חלונות שלמים · סשן תקין)",
              ok=None, detail="ממתין לריצה המגודרת היחידה", src="plan"),
         dict(n=8, item="מאגר מאוחד (321w שלב 6 + חי) ושער BLOCK_CI95_LO_USD_W > $0/w",
@@ -227,7 +227,7 @@ def build_payload() -> dict:
             f"BLOCK_BOOT_POS_PCT {anchor['blockBootPosPct']:.2f}% · "
             f"{anchor['windows']}w · MaxDD {anchor['maxDd']:.0f}% · {anchor['outcome']}"
         ),
-        "host": "AWS eu-west-1 · Ubuntu 24.04 ARM64 · t4g.medium · gp3 >= 800 GiB",
+        "host": "AWS eu-west-1 · Ubuntu 24.04 x86_64 · c7i.large · gp3 >= 800 GiB",
         "clock": "chrony offset < 1ms · בדיקת סטייה < 1000ms",
         "pooledPlan": (
             f"321w (שלב 6) + — (שלב 7 חי) · K = max(12, round(N/25)) · "

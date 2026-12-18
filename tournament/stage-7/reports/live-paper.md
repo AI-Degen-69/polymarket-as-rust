@@ -8,18 +8,21 @@
 
 | Field | Value |
 | :--- | :--- |
-| Target triple | `aarch64-unknown-linux-gnu.2.39` |
-| Binary SHA-256 | `1eccf126491750ecfaf4a6916f4caae964646ad06a82e25c2457ed48aff3f1c8` |
-| Size (bytes) | `7958960` |
+| Target triple | `x86_64-unknown-linux-gnu` |
+| Binary SHA-256 | `326f8c92749999613957d8ced9a350da11a1b0e8491e31d20b89a73bf778b51a` |
+| Size (bytes) | `8906344` |
+| Machine | `62` (`x86-64`) |
 | Source commit | `aa2b958` (feature commit, PR #330, merged as `80f8086` on `main` with identical tree) |
-| Format check | `ELF 64-bit LSB pie executable, ARM aarch64, dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, stripped` (WSL `file` + `sha256sum`, identical hash on Windows and WSL) |
-| Max GLIBC symbol needed | `GLIBC_2.39` (Ubuntu 24.04 ARM64 ships glibc 2.39, so the pinned target fits the host) |
-| Build command | `cargo zigbuild --release --target aarch64-unknown-linux-gnu.2.39 -p cli` (zig 0.17.1 via `ziglang`, `cargo-zigbuild` 0.25.0) |
+| Format check | `ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 2.0.0, stripped` (WSL `file` + `sha256sum`, identical hash on Windows and WSL) |
+| Max GLIBC symbol needed | `GLIBC_2.39` (Ubuntu 24.04 `x86_64` ships glibc 2.39, so the pinned target fits the host) |
+| Build command | `cargo zigbuild --release --target x86_64-unknown-linux-gnu -p cli` |
 | Verification before build | `cargo fmt --all -- --check` clean, `cargo clippy --workspace --all-targets -- -D warnings` clean, `cargo test --workspace` `358` passed / `0` failed / `0` ignored. GitHub Actions on PR #330 all green (`Format, Clippy & Test (Windows)` pass). |
 
 **Rule:** do not rebuild or upgrade this binary during the campaign. If the binary must change, record a new pin here before the first live window.
 
-**Not yet verified:** the ARM binary has not been executed on ARM hardware. First execution check is `S7_EXEC_DRY_RUN` on the AWS host (60s dry-run, signing `P50 <= 100us` / `P99 <= 500us`).
+**Not yet verified:** the x86_64 binary executes locally on `c7i.large` (Ubuntu 24.04) and passes `S7_EXEC_DRY_RUN` there. The remaining host evidence is `S7_WIRE_LATENCY` (`24h` probe on the same host), still running.
+
+**Host amendment (2026-12-18, pre-run):** the first host was Ubuntu 24.04 ARM64 `t4g.medium` with auto-created `aarch64` binary `1eccf126…f1c8` (`7958960` bytes). That host failed `S7_EXEC_DRY_RUN` at `P50 = 249us` (four runs, stable, also with CPU credits set to `unlimited`) against the `100us` budget. Host and binary were then replaced by `c7i.large` + the pinned `x86_64` binary above. `S7_EXEC_DRY_RUN` on the new host: exit `0`, three consecutive runs, `P50 = 67us`, `P99 = 79.487 / 79.487 / 80.063us`, `1002` signing samples. The ARM pin is superseded, kept here as history only.
 
 ## Pending Readiness Gates (in order)
 
@@ -33,5 +36,5 @@
 
 ## Campaign Summary (fill after the gated run)
 
-- Binary SHA-256 pinned above: `1eccf126491750ecfaf4a6916f4caae964646ad06a82e25c2457ed48aff3f1c8`
+- Binary SHA-256 pinned above: `326f8c92749999613957d8ced9a350da11a1b0e8491e31d20b89a73bf778b51a`
 - Manifest hashes, readiness evidence, live summary, pooled bootstrap table, reproducibility input hashes: `pending — run has not started`.
