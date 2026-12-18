@@ -1,9 +1,9 @@
 # Stage 7 - Pre-Registered Live-Readiness Tier 2, Fill-Rate Audit & Signed Relayer: Pre-Registration
 
 - **Status:** `LOCKED - PRE-REGISTERED (2026-12-18)`. Not run. No Stage 7 live window captured yet.
-- **Single gated lead (`1` candidate, zero real capital):** `46-b` (`90-a`) - Kelly `$1000`, `c = 0.25`, `Cap = $100`, `EP = 0.7`, `Tox = $0.02`, `AdmitCxl = false`, `QueueDecay = conservative`, simulated wire latency `20 ms`.
+- **Single gated lead (`1` candidate, zero real capital):** `46-b` - Kelly `$1000`, `c = 0.25`, `Cap = $100`, `EP = 0.7`, `Tox = $0.02`, `AdmitCxl = false`, `QueueDecay = conservative`, simulated wire latency `20 ms`.
 - **Stage 6 prerequisite (met):** Stage 6 Clean Virgin OOS ended `GO_BOTH_20MS` (`2026-12-17`). `46-b` passed all `7` gates at `20 ms` and `5 ms`; `65-b` passed at `20 ms` only. Stage 7 advances `46-b` alone on the deployable AWS Ireland (`eu-west-1`) arm.
-- **Diagnostic-only live variations (`3`, never promote, never pooled):** `46-b-toxoff`, `46-b-ep08`, `46-b-optimistic` (`91-a` to `91-c`).
+- **Diagnostic-only live variations (`3`, never promote, never pooled):** `46-b-toxoff`, `46-b-ep08`, `46-b-optimistic`.
 - **Hard safety rule:** Zero real capital. `poly-as exec --mode canary-live` stays hard-gated off in `crates/cli/src/exec_cmd.rs`. Live paper never submits an order.
 - **Binding rule:** Single-shot for the gated lead. No parameter change, candidate substitution, window dropping, duration extension, or threshold relaxation after the first Stage 7 live window. **Zero waiver on every Stage 7 blocking gate.** Do not read the pooled gate until the fixed `345600s` run ends.
 - **Subfolders:** `reports/` and `checklists/` exist with `.gitkeep` in each.
@@ -42,7 +42,7 @@ All parameters not listed take `DEFAULTS.json` (`VarProb=true`, `MaxPair=$0.98`,
 
 | Parameter | Value |
 | :--- | :--- |
-| Canonical / candidate ID | `46-b` (`90-a`) |
+| Candidate ID | `46-b` (permanent; unchanged from Stage 6, no run-slot alias) |
 | Bankroll tier / Kelly | `large` (`$1000`), `c = 0.25` |
 | Kelly hard cap | `$100` |
 | Max entry probability | `0.7` (`--max-entry-prob 0.7`) |
@@ -66,8 +66,8 @@ poly-as lifecycle --source live \
   --exp-entry-toxic-mode admit \
   --queue-decay conservative \
   --candidate-id 46-b \
-  --kelly-state logs/stage-7/live/90-a_46-b/kelly-state.json \
-  --jsonl logs/stage-7/live/90-a_46-b/46-b-live.jsonl
+  --kelly-state logs/stage-7/live/46-b/kelly-state.json \
+  --jsonl logs/stage-7/live/46-b/46-b-live.jsonl
 ```
 
 - `parse_duration_arg` accepts `ms`, `s`, or `m` only. `345600s` is valid; hour suffixes are rejected.
@@ -89,28 +89,28 @@ poly-as lifecycle --source live \
 
 These runs measure the sensitivity of live fill behavior to one setting change. They are **not** promotion candidates, **not** part of the `46-b` gate, and never enter the pooled bootstrap series. Each runs after the gated lead campaign finishes (or on a separate instance), so it cannot perturb the lead's latency, fills, or telemetry.
 
-| Config ID | Candidate ID | Exact change from `46-b` command | Purpose |
-| :--- | :--- | :--- | :--- |
-| `91-a` | `46-b-toxoff` | Omit `--exp-entry-toxic-spread-micro 20000` (gate `None`) | Measure toxicity gate's live effect on fills and net. |
-| `91-b` | `46-b-ep08` | `--max-entry-prob 0.8` | Compare the `EP = 0.7` entry cap against `EP = 0.8` live. |
-| `91-c` | `46-b-optimistic` | `--queue-decay optimistic` | Fill-model upper bound only. Never a promotion path (promotion requires `conservative`). |
+| Candidate ID | Exact change from `46-b` command | Purpose |
+| :--- | :--- | :--- |
+| `46-b-toxoff` | Omit `--exp-entry-toxic-spread-micro 20000` (gate `None`) | Measure toxicity gate's live effect on fills and net. |
+| `46-b-ep08` | `--max-entry-prob 0.8` | Compare the `EP = 0.7` entry cap against `EP = 0.8` live. |
+| `46-b-optimistic` | `--queue-decay optimistic` | Fill-model upper bound only. Never a promotion path (promotion requires `conservative`). |
 
 - All other flags and the `20 ms` delay arm stay identical to `46-b`.
-- Each diagnostic run uses `--duration 86400s` (`24 h`, `~288` windows) and its own isolated `--kelly-state` / `--jsonl` paths under `logs/stage-7/diag/<config>/`.
+- Each diagnostic run uses `--duration 86400s` (`24 h`, `~288` windows) and its own isolated `--kelly-state` / `--jsonl` paths under `logs/stage-7/diag/<candidate-id>/`.
 - Diagnostic results are labeled `diagnostic-only` in every report. They cannot override or rescue a failed `46-b` gate.
 
 ---
 
-## 4. Canonical Stage 7 Blocks (`90`-`91`)
+## 4. Stage 7 Runs (No New IDs)
 
-Stage 7 continues the global numbering after Stage 6 (`86`-`89`). A block code is `NN-mnemonic`; a configuration code is `NN-letter`.
+Stage 7 mints no new configuration or block numbers. Per [`../README.md`](../README.md) §Block and configuration IDs, a configuration keeps its permanent candidate ID across stages and arms. `46-b` stays `46-b`. A run slot is physical-directory metadata, not a configuration name.
 
-| Canonical Block | Run Role | Configs (`NN-letter`) | Role |
+| Run | Role | Candidate IDs | Gated? |
 | :--- | :--- | :--- | :--- |
-| **`90-live-lead`** | `4`-day AWS `eu-west-1` live paper (`345600s`) | `90-a` (`46-b`) | **Sole gated arm.** Only source of Stage 7 gate windows. |
-| **`91-live-diag`** | `24 h` live-paper variations (`86400s`) | `91-a` (`46-b-toxoff`), `91-b` (`46-b-ep08`), `91-c` (`46-b-optimistic`) | Diagnostic only. Never pooled, never promotes. |
+| **Lead live paper** | `4`-day AWS `eu-west-1` live paper (`345600s`) | `46-b` | **Yes. Sole gated arm and only source of Stage 7 gate windows.** |
+| **Diagnostic live paper** | `24 h` live-paper variations (`86400s`) | `46-b-toxoff`, `46-b-ep08`, `46-b-optimistic` | No. Diagnostic only. Never pooled, never promotes. |
 
-`exec --mode dry-run` and the `24 h` latency probe are readiness checks, not tournament blocks.
+`exec --mode dry-run` and the `24 h` latency probe are readiness checks, not tournament runs.
 
 ---
 
@@ -136,7 +136,7 @@ Stage 7 continues the global numbering after Stage 6 (`86`-`89`). A block code i
    - **Measurement limit (`[Verified Fact]`):** `lifecycle --source live` sends no orders and `exec --mode dry-run` makes no CLOB order calls. The probe measures network round-trip latency to Polymarket REST/WS endpoints. It does not measure real order placement. The gate claims only what is measured: probe `p95 <= 100 ms` plus simulated `20 ms` wire latency inside the paper lifecycle. Report live lifecycle `pricing/risk/total` latency summaries as diagnostics.
 4. **Fresh capture hygiene:** verify `git status` clean, binary pinned, `chrony` offset `< 1 ms`, empty raw output directory, fresh `--kelly-state` and `--jsonl` paths.
 
-### 5.2 Gated Lead Live Campaign (`90-live-lead`)
+### 5.2 Gated Lead Live Campaign (`46-b`)
 
 **`[Plan]`**
 1. Start raw capture alongside the lead run in four `24 h` sessions (`~288` windows each), keeping raw files on the dedicated volume:
@@ -166,7 +166,7 @@ Stage 7 continues the global numbering after Stage 6 (`86`-`89`). A block code i
 
 ## 6. Pooled Confirmation Gate (`NO WAIVER`)
 
-**`[Decision]`** Pool the frozen Stage 6 `46-b` `20 ms` series (`321` complete virgin windows from `logs/sweeps/stage-6/S6-01-cand-lat20/86-b_46-b/`) with the Stage 7 `90-a` live complete-window series (`window_end.net_pnl_micro` where `complete: true`, sorted chronologically).
+**`[Decision]`** Pool the frozen Stage 6 `46-b` `20 ms` series (`321` complete virgin windows from `logs/sweeps/stage-6/S6-01-cand-lat20/86-b_46-b/`) with the Stage 7 `46-b` live complete-window series (`window_end.net_pnl_micro` where `complete: true`, sorted chronologically).
 
 - **Series order:** chronological by window start timestamp. Stage 6 windows (`2026-12-09` to `2026-12-17`) precede Stage 7 live windows. Every window is a `5m` `BTC up/down` window. Deduplicate exact window slugs; overlap must be `0`.
 - **Exact bootstrap (inherited Stage 6 Amendment 1 formula):**
@@ -185,7 +185,7 @@ Stage 7 continues the global numbering after Stage 6 (`86`-`89`). A block code i
 | :--- | :--- | :--- |
 | `S7_EXEC_DRY_RUN` | `exec --mode dry-run` exits `0`; synthetic signing `P50 <= 100us`, `P99 <= 500us`; `0` violations; no live order endpoints | Readiness |
 | `S7_WIRE_LATENCY` | `24 h` probe REST `p95 <= 100 ms` and WS `p95 <= 100 ms`; clock `|offset| < 1000 ms` | Readiness |
-| `S7_LIVE_SESSION` | Full `345600s` duration; `windows_complete >= 1151`; `session_valid == true`; `invalidation_reasons == []`; `reconciliation_ok == true`; `reconciliation_diff_micro == 0`; `flatten_failures == 0`; `breaker_trips == 0`; `0` clock-drift/signing errors; unique non-overlapping complete windows | Gated lead `90-a` |
+| `S7_LIVE_SESSION` | Full `345600s` duration; `windows_complete >= 1151`; `session_valid == true`; `invalidation_reasons == []`; `reconciliation_ok == true`; `reconciliation_diff_micro == 0`; `flatten_failures == 0`; `breaker_trips == 0`; `0` clock-drift/signing errors; unique non-overlapping complete windows | Gated lead `46-b` |
 | `S7_POOLED_CONFIRM` | Pool Stage 6 `46-b` `20 ms` (`321w`) + Stage 7 live complete windows; exact equal-block bootstrap; **`BLOCK_CI95_LO_USD_W > $0/w`** | Pooled series (**NO WAIVER**) |
 | `S7_RELAYER_SIGNED` | Signed ABI-encoded Deposit Wallet relayer replaces `calldataPreview`; full Rust CI green; dry-run unchanged | Engineering |
 | `S7_FILL_AUDIT` | Published live-vs-replay `fill_ratio` and print-classification audit with all required metrics (no numeric threshold) | Report deliverable |
@@ -281,7 +281,7 @@ Stage 7 continues the global numbering after Stage 6 (`86`-`89`). A block code i
 ## 10. Deliverables & Deferred Items
 
 **Reports (`reports/`):**
-- `live-paper.md`: binary SHA-256, manifest hashes, readiness gate evidence, `90-a` summary, pooled bootstrap table, reproducibility input hashes.
+- `live-paper.md`: binary SHA-256, manifest hashes, readiness gate evidence, `46-b` live summary, pooled bootstrap table, reproducibility input hashes.
 - `fill-ratio-audit.md`: metrics from section 7.
 - `relayer-implementation.md`: change summary and Rust verification output.
 
