@@ -254,7 +254,9 @@ impl ClobMarketWsActor {
         }
         self.emit_transition(health_tx, true).await?;
         if self.stats.reconnects > 0
-            && let Some(exit) = self.resync_rest_books(producer, health_tx, cmd_rx).await?
+            && let Some(exit) = self
+                .resync_rest_books(producer, health_tx, cmd_rx, false)
+                .await?
         {
             return Ok(exit);
         }
@@ -352,22 +354,29 @@ impl ClobMarketWsActor {
         Ok(())
     }
 
+    /// Refreshes both books from REST. A failure path announces `ResyncingRest`;
+    /// a planned rollover keeps the live socket Ready and only refreshes snapshots.
     async fn resync_rest_books(
         &mut self,
         producer: &mut rtrb::Producer<PolyMarketEvent>,
         health_tx: &mpsc::Sender<FeedHealthEvent>,
         cmd_rx: &mut mpsc::Receiver<ClobWsCommand>,
+        planned_rollover: bool,
     ) -> Result<Option<SessionExit>, FeedError> {
-        let (ts_unix_ms, mono_ns) = now_pair(&self.clock)?;
-        let resync_ev = FeedHealthEvent::ResyncingRest {
-            feed: FeedId::PolymarketClob,
-            ts_unix_ms,
-            mono_ns,
-        };
-        emit_health_transition(health_tx, &mut self.stats, resync_ev).await;
+        if !planned_rollover {
+            let (ts_unix_ms, mono_ns) = now_pair(&self.clock)?;
+            let resync_ev = FeedHealthEvent::ResyncingRest {
+                feed: FeedId::PolymarketClob,
+                ts_unix_ms,
+                mono_ns,
+            };
+            emit_health_transition(health_tx, &mut self.stats, resync_ev).await;
+        }
         self.up_synced = false;
         self.dn_synced = false;
-        self.ready_emitted = false;
+        if !planned_rollover {
+            self.ready_emitted = false;
+        }
         let fetched = tokio::select! {
             biased;
             cmd = cmd_rx.recv() => return Ok(Some(self.handle_pending_cmd(cmd))),
@@ -1123,7 +1132,7 @@ impl ClobMarketWsActor {
         }
         if !self.up_synced || !self.dn_synced {
             return self
-                .resync_rest_books(io.producer, io.health_tx, io.cmd_rx)
+                .resync_rest_books(io.producer, io.health_tx, io.cmd_rx, false)
                 .await;
         }
         Ok(None)
@@ -1222,6 +1231,7 @@ impl ClobMarketWsActor {
                 new_asset_id_dn,
                 ack,
             }) => {
+                let was_ready = self.ready_emitted;
                 let apply_res = self
                     .apply_rollover(io.writer, new_asset_id_up, new_asset_id_dn)
                     .await;
@@ -1232,12 +1242,13 @@ impl ClobMarketWsActor {
                     self.emit_disconnect(io.health_tx, reason).await?;
                     return Ok(Some(SessionExit::Reconnect));
                 }
+                self.ready_emitted = was_ready;
                 if !self.config.handover_lag_threshold.is_zero() {
                     standby.retry_after = None;
                     standby.conn = Some(self.spawn_standby_task(Instant::now()));
                 }
                 let res = self
-                    .resync_rest_books(io.producer, io.health_tx, io.cmd_rx)
+                    .resync_rest_books(io.producer, io.health_tx, io.cmd_rx, true)
                     .await?;
                 io.last_msg_at = Instant::now();
                 Ok(res)
@@ -1274,7 +1285,7 @@ impl ClobMarketWsActor {
         }
         if self.check_sustained_cross(io.health_tx)? {
             let res = self
-                .resync_rest_books(io.producer, io.health_tx, io.cmd_rx)
+                .resync_rest_books(io.producer, io.health_tx, io.cmd_rx, false)
                 .await?;
             io.last_msg_at = Instant::now();
             return Ok(res);
@@ -1496,7 +1507,10 @@ impl ClobMarketWsActor {
         self.scratch = scratch;
         self.maybe_emit_ready(health_tx).await?;
         if needs_resync {
-            return match self.resync_rest_books(producer, health_tx, cmd_rx).await? {
+            return match self
+                .resync_rest_books(producer, health_tx, cmd_rx, false)
+                .await?
+            {
                 Some(exit) => Ok(FlushResult::Exit(exit)),
                 None => Ok(FlushResult::Resynced),
             };
