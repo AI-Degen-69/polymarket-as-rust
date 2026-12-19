@@ -205,7 +205,7 @@ def build_payload() -> dict:
         dict(n=4, item="בדיקת exec --mode dry-run (יציאה 0 · חתימה P50/P99 · 0 הפרות)",
              ok=True, detail="c7i.large · P50 67us · P99 80.1us · exit 0 · 3 ריצות", src="measured"),
         dict(n=5, item="בדיקת השהיה 24 h (REST/WS p95 · סטיית שעון)",
-             ok=None, detail="probe רץ מ-16:05Z · סיום 19.12 16:05Z", src="plan"),
+             ok=True, detail="REST p95 26.9ms · WS p95 81.9ms · offset 0.003ms · בקרה 70.0ms", src="measured"),
         dict(n=6, item="Host ובינארי נעולים (AWS eu-west-1 · Ubuntu 24.04 x86_64 · gp3 >= 800 GiB · chrony < 1ms)",
              ok=None, detail="בינארי x86 נעוץ (326f8c92) · דיסק 800 GiB טרם חובר", src="measured"),
         dict(n=7, item="ריצת 46-b חיה (345600s · >= 1151 חלונות שלמים · סשן תקין)",
