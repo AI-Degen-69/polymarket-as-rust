@@ -22,7 +22,7 @@
 
 **Pre-run re-pin (2026-12-19):** the first x86 pin `326f8c92749999613957d8ced9a350da11a1b0e8491e31d20b89a73bf778b51a` (`8906344` bytes) is **superseded**. It carried the planned-rollover breaker fault below. No strategy parameter, candidate ID, window, duration, threshold, or gate rule changed.
 
-**Not yet verified:** the dedicated `800 GiB` capture volume is not attached yet, and the `~5 min` WS reconnect seen by the probes has not been exercised in a live `poly-as` run (both live smokes logged `Disconnects = 0`).
+**Not yet verified:** the dedicated `800 GiB` capture volume exists (`vol-0d00ccd093c616c25`, `eu-west-1b`, state `available`) but is not attached. The real `poly-as` reconnect path has not been exercised live. The `~5 min` probe disconnects are a probe artefact, not a feed property (see the correction under `S7_WIRE_LATENCY` reading).
 
 **Host amendment (2026-12-18, pre-run):** the first host was Ubuntu 24.04 ARM64 `t4g.medium` with auto-created `aarch64` binary `1eccf126…f1c8` (`7958960` bytes). That host failed `S7_EXEC_DRY_RUN` at `P50 = 249us` (four runs, stable, also with CPU credits set to `unlimited`) against the `100us` budget. Host and binary were then replaced by `c7i.large` + the `x86_64` binary. `S7_EXEC_DRY_RUN` on the new host: exit `0`, three consecutive runs, `P50 = 67us`, `P99 = 79.487 / 79.487 / 80.063us`, `1002` signing samples. The ARM pin is superseded, kept here as history only.
 
@@ -60,7 +60,12 @@ Two `24h` probes ran in parallel on the same host. `A` is the standard probe. `B
 Reading:
 - The parse loop costs about `12ms` at `p95` (`81.9` vs `70.0`), so the ruler did bias the tail slightly. It did not decide the gate, because both pass.
 - The chart tail is real but small in proportion: `p50` is `12.5ms` and `p99` is `396-424ms`. Heavy tails exist, but they sit outside the gate percentile.
-- `292` WS disconnects in `24h` on both probes (one per `4.9min`), all clean, with no error detail. This is exchange or edge behaviour, not probe behaviour. **The live run must survive a WS reconnect every ~5 minutes.** This is a resilience requirement, not a gate failure.
+- `292` WS disconnects in `24h` on both probes. ~~This is exchange or edge behaviour, not probe behaviour.~~ **Correction (2026-12-19):** the disconnects are caused by the probe.
+  - `290 / 292` per probe are a server `CLOSE` frame. They come `20.1s` to `51.6s` after a `300s` epoch boundary (median `27.7s`, `284` and `283` inside `20-40s`).
+  - The probe never sends `unsubscribe`. At each boundary it adds the new pair and keeps the old pair, which then resolves. The server closes the socket about `28s` later.
+  - `poly-as` sends `unsubscribe` for the old pair at rollover (`apply_rollover`, `crates/feeds/src/clob_ws.rs`). The live smokes covered `6 / 6` rollovers (`1800s`) plus the `600s` smoke with `Disconnects = 0`. At the probe rate of `~1` close per epoch, zero closes in `6` rollovers is not chance.
+  - The other `2 / 292` per probe are `The read operation timed out`. The two probes ran at the same time but their timeouts never match (`03:48:33Z`, `04:32:50Z` vs `21:12:25Z`, `03:11:00Z`). `recv_frame` applies its `0.5s` poll timeout to the payload read too, so a slow frame tail raises. This is a probe defect, not a wire event.
+  - Residual risk: a real network drop during the run still trips the breaker and invalidates the session by the locked rule. The probes give no evidence that such drops happen at a fixed rate.
 - An earlier `120s` peek reported WS `p95 = 148.2ms`. With `24` samples that number was noise. The `24h` sample is the evidence.
 - Raw evidence archived outside git in `logs/aws-eu-west-1-latency/stage7-24h/{full,noparse}/`: `summary.json` SHA-256 `0F03C832EE169C064544044CE4339CEE62A1098BBCE2DDD56BDEABBEF656A183` (`full`) and `7D33C6B55D1A9B5FB1C9AF7EC24ED0286EBB6D5567ED67D0BF8054252C14BF38` (`noparse`).
 
