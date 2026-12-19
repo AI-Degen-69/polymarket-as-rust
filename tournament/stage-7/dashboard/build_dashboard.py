@@ -207,7 +207,7 @@ def build_payload() -> dict:
         dict(n=5, item="בדיקת השהיה 24 h (REST/WS p95 · סטיית שעון)",
              ok=True, detail="REST p95 26.9ms · WS p95 81.9ms · offset 0.003ms · בקרה 70.0ms", src="measured"),
         dict(n=6, item="Host ובינארי נעולים (AWS eu-west-1 · Ubuntu 24.04 x86_64 · gp3 >= 800 GiB · chrony < 1ms)",
-             ok=None, detail="בינארי x86 נעוץ (326f8c92) · דיסק 800 GiB טרם חובר", src="measured"),
+             ok=None, detail="בינארי x86 נעוץ מחדש (ea3bb4d8 · תיקון rollover) · דיסק 800 GiB טרם חובר", src="measured"),
         dict(n=7, item="ריצת 46-b חיה (345600s · >= 1151 חלונות שלמים · סשן תקין)",
              ok=None, detail="ממתין לריצה המגודרת היחידה", src="plan"),
         dict(n=8, item="מאגר מאוחד (321w שלב 6 + חי) ושער BLOCK_CI95_LO_USD_W > $0/w",

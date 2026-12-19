@@ -1,7 +1,7 @@
 # Stage 7 Live Paper — Binary Pin & Readiness Record
 
 - **Date:** `2026-12-18`
-- **Status:** `LOCKED - PRE-REGISTERED (2026-12-18)`. Binary pinned, host gates `S7_EXEC_DRY_RUN` and `S7_WIRE_LATENCY` passed. No live window run yet.
+- **Status:** `LOCKED - PRE-REGISTERED (2026-12-18)`. Binary re-pinned pre-run (2026-12-19, rollover fix). Host gates `S7_EXEC_DRY_RUN` and `S7_WIRE_LATENCY` passed. No gated live window run yet.
 - **Lead:** `46-b` (permanent candidate ID, no new block/config IDs)
 
 ## Binary Pin (Step 2)
@@ -9,20 +9,32 @@
 | Field | Value |
 | :--- | :--- |
 | Target triple | `x86_64-unknown-linux-gnu` |
-| Binary SHA-256 | `326f8c92749999613957d8ced9a350da11a1b0e8491e31d20b89a73bf778b51a` |
-| Size (bytes) | `8906344` |
+| Binary SHA-256 | `ea3bb4d861f3a054d16de913cca9146f53b376da2863e7b70cb62ae5601c4b26` |
+| Size (bytes) | `8912040` |
 | Machine | `62` (`x86-64`) |
-| Source commit | `aa2b958` (feature commit, PR #330, merged as `80f8086` on `main` with identical tree) |
-| Format check | `ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 2.0.0, stripped` (WSL `file` + `sha256sum`, identical hash on Windows and WSL) |
-| Max GLIBC symbol needed | `GLIBC_2.39` (Ubuntu 24.04 `x86_64` ships glibc 2.39, so the pinned target fits the host) |
-| Build command | `cargo zigbuild --release --target x86_64-unknown-linux-gnu -p cli` |
-| Verification before build | `cargo fmt --all -- --check` clean, `cargo clippy --workspace --all-targets -- -D warnings` clean, `cargo test --workspace` `358` passed / `0` failed / `0` ignored. GitHub Actions on PR #330 all green (`Format, Clippy & Test (Windows)` pass). |
+| Source commit | `8414ca4` (rollover fix, PR #334, merged as `ac90551` on `main` with identical tree) |
+| Format check | `ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 2.0.0, stripped` (WSL `file`; `sha256sum` identical on Windows and on the host: `ea3bb4d8…4b26`) |
+| Max GLIBC symbol needed | `GLIBC_2.30` (`objdump -T`; Ubuntu 24.04 `x86_64` ships glibc 2.39, so the target fits the host) |
+| Build command | `cargo zigbuild --release --target x86_64-unknown-linux-gnu -p cli` (zig 0.17.1 via `ziglang`) |
+| Verification before build | `cargo fmt --all -- --check` clean, `cargo clippy --workspace --all-targets -- -D warnings` clean, `cargo test --workspace` `358` passed / `0` failed / `0` ignored. GitHub Actions on PR #334 green (`Format, Clippy & Test (Windows)` pass). |
 
 **Rule:** do not rebuild or upgrade this binary during the campaign. If the binary must change, record a new pin here before the first live window.
 
-**Not yet verified:** the x86_64 binary executes locally on `c7i.large` (Ubuntu 24.04) and passes `S7_EXEC_DRY_RUN` there. The remaining host evidence is `S7_WIRE_LATENCY` (`24h` probe on the same host), still running.
+**Pre-run re-pin (2026-12-19):** the first x86 pin `326f8c92749999613957d8ced9a350da11a1b0e8491e31d20b89a73bf778b51a` (`8906344` bytes) is **superseded**. It carried the planned-rollover breaker fault below. No strategy parameter, candidate ID, window, duration, threshold, or gate rule changed.
 
-**Host amendment (2026-12-18, pre-run):** the first host was Ubuntu 24.04 ARM64 `t4g.medium` with auto-created `aarch64` binary `1eccf126…f1c8` (`7958960` bytes). That host failed `S7_EXEC_DRY_RUN` at `P50 = 249us` (four runs, stable, also with CPU credits set to `unlimited`) against the `100us` budget. Host and binary were then replaced by `c7i.large` + the pinned `x86_64` binary above. `S7_EXEC_DRY_RUN` on the new host: exit `0`, three consecutive runs, `P50 = 67us`, `P99 = 79.487 / 79.487 / 80.063us`, `1002` signing samples. The ARM pin is superseded, kept here as history only.
+**Not yet verified:** the dedicated `800 GiB` capture volume is not attached yet, and the `~5 min` WS reconnect seen by the probes has not been exercised in a live `poly-as` run (both live smokes logged `Disconnects = 0`).
+
+**Host amendment (2026-12-18, pre-run):** the first host was Ubuntu 24.04 ARM64 `t4g.medium` with auto-created `aarch64` binary `1eccf126…f1c8` (`7958960` bytes). That host failed `S7_EXEC_DRY_RUN` at `P50 = 249us` (four runs, stable, also with CPU credits set to `unlimited`) against the `100us` budget. Host and binary were then replaced by `c7i.large` + the `x86_64` binary. `S7_EXEC_DRY_RUN` on the new host: exit `0`, three consecutive runs, `P50 = 67us`, `P99 = 79.487 / 79.487 / 80.063us`, `1002` signing samples. The ARM pin is superseded, kept here as history only.
+
+## Planned Rollover Breaker Fix (2026-12-19, pre-run)
+
+- **Symptom:** a `600s` live smoke on the old x86 pin produced `Breaker ticks = 1`, `Disconnects = 0`. The trip fired at `19:40:00.396Z`, exactly at the `300s` window boundary, and cleared by `.496Z`.
+- **Root cause:** the rollover command does not disconnect. `apply_rollover` sends `unsubscribe` and `subscribe` on the same socket, then `on_command` always called `resync_rest_books`, which emitted `FeedHealthEvent::ResyncingRest` and reset `ready_emitted`. The risk lifecycle maps `ResyncingRest` to `on_feed_resyncing` and arms the breaker as `PolymarketFeedDisconnected` until the REST resync returns.
+- **Impact if unfixed:** one breaker trip per window, about `1,152` in four days, which fails the `breaker_trips == 0` requirement of `S7_LIVE_SESSION`.
+- **Fix (PR #334, `8414ca4`):** `resync_rest_books(..., planned_rollover: bool)`. The planned rollover path refreshes both books from REST without emitting `ResyncingRest` and without clearing `ready_emitted`, so a healthy stream stays `Ready` and emits no duplicate `Ready`. Reconnect, sustained-cross, watchdog-cross, and invalid-snapshot paths still pass `false` and emit the fault. New assertion in `clob_rollover_acknowledges_and_stamps_new_epoch_events` fails on the old call path with `["connected", "ready", "resyncing_rest", "ready"]` and passes on the fix.
+- **Verification on the new binary:**
+  - `S7_EXEC_DRY_RUN` re-check: three `exec --mode dry-run` runs exit `0`, `P50 = 66us`, `P99 = 79.167 / 78.271 / 77.631us`.
+  - Live smoke `1800s` on `c7i.large` (`20:20:00Z → 20:50:00Z`, `~/stage7/rollfix-smoke/`): `7` windows started, `6` complete, `6 / 6` epoch rollovers. `Breaker ticks = 0`, `Disconnects = 0`, `Feed stale = 0`, `Flatten failures = 0`, `Out-of-order = 18,413`, `session_valid = true`, reconciliation diff `0us`, Net P&L `+$1.94`. No `[BREAKER]` line in the log.
 
 ## Readiness Gates (in order)
 
@@ -54,5 +66,5 @@ Reading:
 
 ## Campaign Summary (fill after the gated run)
 
-- Binary SHA-256 pinned above: `326f8c92749999613957d8ced9a350da11a1b0e8491e31d20b89a73bf778b51a`
+- Binary SHA-256 pinned above: `ea3bb4d861f3a054d16de913cca9146f53b376da2863e7b70cb62ae5601c4b26`
 - Manifest hashes, readiness evidence, live summary, pooled bootstrap table, reproducibility input hashes: `pending — run has not started`.
