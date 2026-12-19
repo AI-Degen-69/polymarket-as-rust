@@ -486,6 +486,10 @@ class StdlibWebSocket:
         opcode = b1 & 0x0F
         masked = (b2 & 0x80) != 0
         length = b2 & 0x7F
+        # The short poll timeout applies only to waiting for a new frame. Once a
+        # header arrived, give the rest of the frame a longer budget so a slow
+        # tail is not reported as a disconnect.
+        self.sock.settimeout(max(timeout, 10.0))
         if length == 126:
             (length,) = struct.unpack("!H", self._read_exact(2))
         elif length == 127:
@@ -778,6 +782,7 @@ def run_ws_worker(
         )
 
         if is_polymarket:
+            active_tokens: list[str] = []
             slug, tokens = discover_active_5m_btc_tokens()
             last_epoch_bucket = int(time.time()) // 300
             if tokens:
@@ -790,6 +795,7 @@ def run_ws_worker(
                     continue
                 stats_out["last_subscribed_slug"] = slug
                 stats_out["last_subscribed_tokens"] = len(tokens)
+                active_tokens = list(tokens)
 
         next_ping = time.perf_counter() + 1.0
         pending_ping_id: bytes | None = None
@@ -806,10 +812,25 @@ def run_ws_worker(
                     cur_bucket = int(time.time()) // 300
                     if cur_bucket != last_epoch_bucket:
                         slug, tokens = discover_active_5m_btc_tokens()
-                        if tokens:
+                        if tokens and tokens != active_tokens:
+                            # Mirror poly-as apply_rollover: drop the resolved
+                            # pair first. Without this the server closes the
+                            # socket ~28s after each epoch boundary.
+                            if active_tokens:
+                                ws.send_text(
+                                    json.dumps(
+                                        {
+                                            "assets_ids": active_tokens,
+                                            "operation": "unsubscribe",
+                                        }
+                                    )
+                                )
                             ws.send_text(
-                                json.dumps({"assets_ids": tokens, "type": "market"})
+                                json.dumps(
+                                    {"assets_ids": tokens, "operation": "subscribe"}
+                                )
                             )
+                            active_tokens = list(tokens)
                             last_epoch_bucket = cur_bucket
                             stats_out["last_subscribed_slug"] = slug
 
