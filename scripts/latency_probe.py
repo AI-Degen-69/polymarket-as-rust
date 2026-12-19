@@ -60,6 +60,33 @@ def utc_now_ms() -> float:
     return time.time() * 1000.0
 
 
+class BoundedSeries:
+    """Float series with a hard memory cap, for multi-hour WS streams.
+
+    Uniform deterministic thinning keeps p50/p95/p99 representative; a 24h run
+    otherwise holds tens of millions of samples and dies of OOM on a 4 GiB host.
+    shortcut: thinned min/max are approximate, upgrade to a t-digest if exact extremes matter.
+    """
+
+    def __init__(self, cap: int = 1_000_000) -> None:
+        self.cap = cap
+        self.stride = 1
+        self.seen = 0
+        self.values: list[float] = []
+
+    def append(self, value: float) -> None:
+        self.seen += 1
+        if self.seen % self.stride:
+            return
+        self.values.append(value)
+        if len(self.values) >= self.cap:
+            self.values = self.values[::2]
+            self.stride *= 2
+
+    def __len__(self) -> int:
+        return len(self.values)
+
+
 def percentile(values: list[float], pct: float) -> float | None:
     """Linear-interpolated percentile (0..100) matching numpy/exp_window_verdict."""
     if not values:
@@ -700,12 +727,13 @@ def run_ws_worker(
     stats_out: dict[str, Any],
     is_polymarket: bool,
     max_msg_rows: int = 50000,
+    parse_stream: bool = True,
 ) -> None:
     reconnects = 0
     connect_attempts = 0
     total_msgs = 0
-    inter_arrivals_ms: list[float] = []
-    one_way_ms: list[float] = []
+    inter_arrivals_ms = BoundedSeries()
+    one_way_ms = BoundedSeries()
     connect_totals_ms: list[float] = []
     last_msg_mono: float | None = None
     last_epoch_bucket: int | None = None
@@ -851,18 +879,19 @@ def run_ws_worker(
                 last_msg_mono = recv_mono
 
                 ow_ms: float | None = None
-                try:
-                    parsed_json = json.loads(text)
-                    ev_ts = (
-                        extract_polymarket_event_ts_ms(parsed_json)
-                        if is_polymarket
-                        else extract_binance_event_ts_ms(parsed_json)
-                    )
-                    if ev_ts is not None:
-                        ow_ms = round(recv_unix_ms - ev_ts, 3)
-                        one_way_ms.append(ow_ms)
-                except json.JSONDecodeError:
-                    pass
+                if parse_stream:
+                    try:
+                        parsed_json = json.loads(text)
+                        ev_ts = (
+                            extract_polymarket_event_ts_ms(parsed_json)
+                            if is_polymarket
+                            else extract_binance_event_ts_ms(parsed_json)
+                        )
+                        if ev_ts is not None:
+                            ow_ms = round(recv_unix_ms - ev_ts, 3)
+                            one_way_ms.append(ow_ms)
+                    except json.JSONDecodeError:
+                        pass
 
                 if len(msg_rows) < max_msg_rows:
                     msg_rows.append(
@@ -906,8 +935,8 @@ def run_ws_worker(
             "total_messages": total_msgs,
             "connect_rtt_ms": summarize_series(connect_totals_ms),
             "ping_pong_rtt_ms": summarize_series(ping_rtts),
-            "inter_arrival_ms": summarize_series(inter_arrivals_ms),
-            "one_way_uncorrected_ms": summarize_series(one_way_ms),
+            "inter_arrival_ms": summarize_series(inter_arrivals_ms.values),
+            "one_way_uncorrected_ms": summarize_series(one_way_ms.values),
         }
     )
 
@@ -1017,6 +1046,7 @@ def run_probe(args: argparse.Namespace) -> dict[str, Any]:
                 poly_stats,
                 True,
                 args.max_msg_rows,
+                args.parse_stream,
             ),
             daemon=True,
             name="poly-ws",
@@ -1033,6 +1063,7 @@ def run_probe(args: argparse.Namespace) -> dict[str, Any]:
                 bin_stats,
                 False,
                 args.max_msg_rows,
+                args.parse_stream,
             ),
             daemon=True,
             name="binance-ws",
@@ -1201,6 +1232,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--out-dir",
         default="logs/aws-eu-west-1-latency/run",
         help="Output directory for CSV samples and summary.json",
+    )
+    p.add_argument(
+        "--no-stream-parse",
+        dest="parse_stream",
+        action="store_false",
+        help=(
+            "Skip per-message JSON parsing. PING/PONG and REST stay accurate; "
+            "inter-arrival and one-way are still recorded but one-way is empty. "
+            "Use as a low-load control when the parse loop may bias the tail."
+        ),
     )
     p.add_argument(
         "--compat-check",

@@ -22,6 +22,18 @@ def test_percentile_and_summary() -> None:
     assert empty["p50"] is None
 
 
+def test_bounded_series_caps_memory_and_keeps_distribution() -> None:
+    series = lp.BoundedSeries(cap=1000)
+    for i in range(100_000):
+        series.append(float(i % 500))
+    assert len(series) <= 1000
+    assert series.seen == 100_000
+    summary = lp.summarize_series(series.values)
+    assert summary["count"] == len(series)
+    assert 200.0 < summary["p50"] < 300.0
+    assert summary["p95"] > summary["p50"]
+
+
 def test_parse_chronyc_tracking() -> None:
     sample = """
 Reference ID    : A29FC87B (time.cloudflare.com)
