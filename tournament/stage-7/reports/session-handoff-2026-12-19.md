@@ -60,7 +60,7 @@ The old pin `326f8c92…b51a` (`/home/ubuntu/poly-as`) is **superseded**. It has
 | Public IP / SSH | `108.129.166.66`, port `29417`, user `ubuntu`, port `22` closed |
 | Key | `C:\Users\Tiger\.ssh\poly-as-stage7-eu-west-1.pem` |
 | OS | Ubuntu 24.04 `x86_64`, `chrony` offset `11ns`, Python `3.12.3` |
-| Disk | root `16G`, `13G` free. Dedicated `gp3 800 GiB` volume **not attached**. |
+| Disk | root `16G`, `13G` free. Dedicated `gp3 800 GiB` volume `vol-0d00ccd093c616c25` **exists** (created `2026-12-18T15:26Z`, `eu-west-1b`, `3000` IOPS, `125 MB/s`, state `available`) but is **not attached**. |
 | Server paths | `~/poly-as` (old pin), `~/poly-as-rollfix` (current pin), `~/stage7/{readiness,smoke,rollfix-dry,rollfix-smoke,soak,probe-24h,probe-24h-noparse}` |
 | Repo on server | **None.** `scripts/data_record_raw.py` and the other capture scripts are not deployed there yet. |
 
@@ -68,7 +68,8 @@ The old pin `326f8c92…b51a` (`/home/ubuntu/poly-as`) is **superseded**. It has
 
 - `c7i.large`: about `$0.18` per hour, about `$17` for `96 h`.
 - `gp3 800 GiB`: about `$64` per month, about `$9` for `4` days.
-- Total about `$26` for the campaign. No new spend has been made since the host was created.
+- Total about `$26` for the campaign.
+- **Correction (2026-12-19T22:00Z, read-only `describe-*`):** the instance is `running` since `2026-12-18T16:03Z` and the `800 GiB` volume already exists. Both bill while idle: about `$4.3/day` (instance) plus about `$2.1/day` (volume), about `$6.4/day` total. Stopping the instance or deleting the volume needs operator approval.
 
 ---
 
@@ -167,7 +168,7 @@ If the gated run is invalidated (`crash`, `drift`, `corruption`, `reconciliation
 
 ## 6. Open Risks and Not-Yet-Verified Items
 
-1. **WS reconnect every `~5 min` is untested in `poly-as`.** Both `24h` probes logged `292` clean WS disconnects (`~1` per `4.9 min`). All three live smokes (`600s`, `1800s`) logged `Disconnects = 0`, so the bot has not exercised a real reconnect. The probes send `subscribe` without `unsubscribe` on rollover, so it is unproven whether the bot sees these disconnects at all. This is the top risk for the `4`-day run.
+1. **~~WS reconnect every `~5 min`~~ — resolved as a probe artefact (2026-12-19).** `290 / 292` probe disconnects are server `CLOSE` frames `20-52s` after an epoch boundary (median `27.7s`). The probe never unsubscribes the resolved pair. `poly-as` unsubscribes at rollover and saw `0` disconnects across `6 / 6` rollovers. The other `2` per probe are a probe `recv_frame` timeout defect. Remaining risk: a real network drop still trips the breaker and invalidates the run by the locked rule. Details in [live-paper.md](live-paper.md).
 2. **Root disk is only `16G` with `13G` free.** Raw capture needs the dedicated `800 GiB` volume.
 3. **`~$26` spend** needs explicit operator approval.
 4. **`docs/plans/` and `tasks/` are untracked.** Leave them untouched.
