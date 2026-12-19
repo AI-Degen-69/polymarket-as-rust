@@ -908,6 +908,11 @@ mod tests {
                     r#"{"event_type":"book","asset_id":"UP1","timestamp":"1782753357000","bids":[{"price":"0.40","size":"10"}],"asks":[{"price":"0.42","size":"10"}]}"#.into(),
                 ))
                 .await;
+            let _ = ws
+                .send(Message::Text(
+                    r#"{"event_type":"book","asset_id":"DN1","timestamp":"1782753357000","bids":[{"price":"0.58","size":"10"}],"asks":[{"price":"0.60","size":"10"}]}"#.into(),
+                ))
+                .await;
             let _ = ws.next().await; // rollover unsubscribe UP1/DN1
             let _ = ws.next().await; // rollover subscribe UP2/DN2
             let _ = ws
@@ -927,10 +932,32 @@ mod tests {
         cfg.stale_timeout = Duration::from_secs(10);
 
         let (prod, mut cons) = RingBuffer::new(64);
-        let (htx, _hrx) = mpsc::channel(32);
+        let (htx, mut hrx) = mpsc::channel(32);
         let (ctx, crx) = mpsc::channel(8);
         let actor = ClobMarketWsActor::new(cfg, disc).unwrap();
         let handle = tokio::spawn(actor.run(prod, htx, crx));
+
+        let mut health: Vec<&'static str> = Vec::new();
+        let mut saw_initial_ready = false;
+        let th = Instant::now();
+        while th.elapsed() < Duration::from_secs(2) {
+            if let Ok(Some(ev)) = tokio::time::timeout(Duration::from_millis(100), hrx.recv()).await
+            {
+                let tag = match ev {
+                    FeedHealthEvent::Connected { .. } => "connected",
+                    FeedHealthEvent::Ready { .. } => "ready",
+                    FeedHealthEvent::Disconnected { .. } => "disconnected",
+                    FeedHealthEvent::ResyncingRest { .. } => "resyncing_rest",
+                    _ => continue,
+                };
+                health.push(tag);
+                if tag == "ready" {
+                    saw_initial_ready = true;
+                    break;
+                }
+            }
+        }
+        assert!(saw_initial_ready, "expected initial Ready before rollover");
 
         // Wait for epoch-0 event from UP1.
         let mut saw_epoch0 = false;
@@ -975,6 +1002,32 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
         assert!(saw_epoch1, "expected epoch 1 event after rollover");
+
+        // Planned rollover keeps the live stream Ready: no fault transition and no duplicate Ready.
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        while let Ok(ev) = hrx.try_recv() {
+            let tag = match ev {
+                FeedHealthEvent::Connected { .. } => "connected",
+                FeedHealthEvent::Ready { .. } => "ready",
+                FeedHealthEvent::Disconnected { .. } => "disconnected",
+                FeedHealthEvent::ResyncingRest { .. } => "resyncing_rest",
+                _ => continue,
+            };
+            health.push(tag);
+        }
+        assert!(
+            !health.contains(&"resyncing_rest"),
+            "planned rollover must not announce a REST fault: {health:?}"
+        );
+        assert!(
+            !health.contains(&"disconnected"),
+            "planned rollover must not disconnect: {health:?}"
+        );
+        assert_eq!(
+            health.iter().filter(|tag| **tag == "ready").count(),
+            1,
+            "planned rollover must not emit a duplicate Ready: {health:?}"
+        );
 
         let _ = ctx.send(ClobWsCommand::Shutdown).await;
         let _ = handle.await;
