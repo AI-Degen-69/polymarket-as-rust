@@ -2,7 +2,7 @@
 
 - **Written:** `2026-12-19T21:40Z`
 - **Repo:** `C:\Users\Tiger\projects\ai-trading\polymarket-as-rust`
-- **Branch / HEAD:** `main` at `68711c6` (state verified at `de8d149`; this handoff merged as `68711c6`)
+- **Branch / HEAD:** `main` at `de8d149` or later docs-only commits (state verified at `de8d149`)
 - **Status:** `LOCKED - PRE-REGISTERED (2026-12-18)`. Pre-flight gates `S7_EXEC_DRY_RUN` and `S7_WIRE_LATENCY` passed. Binary re-pinned pre-run. `S7_LIVE_SESSION` not started.
 - **Operator directive at handoff:** **STOP.** The operator declined spend approval for now ("עצור כאן"). Do not attach a volume, do not start the run, until the operator gives explicit approval in a new message.
 
