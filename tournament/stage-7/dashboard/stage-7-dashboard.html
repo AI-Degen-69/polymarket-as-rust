@@ -445,7 +445,7 @@ tr[data-row]:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
   <a class="backbtn" href="../../tournament-hub.html">חזרה ללוח הטורניר</a>
   <div class="eyebrow">טורניר · שלב 7</div>
   <h1>שלב <bdi dir="ltr">7</bdi> — מוכנות חיה, אבחון מילוי ורילאייר חתום</h1>
-  <div class="sub">שלב <bdi dir="ltr">7</bdi> נעול מראש (<bdi dir="ltr">2026-12-18</bdi>) וטרם רץ. הליד היחיד המגודר הוא <bdi dir="ltr">46-b</bdi> (<bdi dir="ltr">Cap $100</bdi> · <bdi dir="ltr">20ms</bdi> · <bdi dir="ltr">345600s</bdi>) ואפס הון אמיתי. שלוש ריצות אבחון נשארות מבודדות. <bdi dir="ltr">canary-live</bdi> נשאר נעול.</div>
+  <div class="sub">בשלב <bdi dir="ltr">6</bdi> נבדקו <bdi dir="ltr">65-b</bdi> ו-<bdi dir="ltr">46-b</bdi> מול הבקרה, <bdi dir="ltr">44-c</bdi>, על <bdi dir="ltr">321</bdi> חלונות בתולים ב-<bdi dir="ltr">9</bdi> ימי <bdi dir="ltr">UTC</bdi>. שני המועמדים עברו את שבעת השערים ב-<bdi dir="ltr">20ms</bdi>, ו-<bdi dir="ltr">46-b</bdi> עבר גם ב-<bdi dir="ltr">5ms</bdi>. הוחלט לקבוע את <bdi dir="ltr">46-b</bdi> כליד היחיד. שלב <bdi dir="ltr">7</bdi> יקיים הרצת דמו חי של <bdi dir="ltr">46-b</bdi> (<bdi dir="ltr">Cap $100</bdi>, <bdi dir="ltr">20ms</bdi>) במשך 4 ימים (<bdi dir="ltr">345600s</bdi>) ב-<bdi dir="ltr">AWS eu-west-1</bdi>, בלי הון אמיתי. השלב יכלול שלוש וריאציות אבחון מבודדות שלא נכנסות לשער. לפני ההרצה ייבדקו תקציב חתימה ב-<bdi dir="ltr">dry-run</bdi>, בדיקת דיליי של 24 שעות והפעלה תקינה. שער החסימה יאחד את <bdi dir="ltr">321</bdi> החלונות משלב <bdi dir="ltr">6</bdi> עם חלונות הדמו בבלוקים כרונולוגיים, וידרוש <bdi dir="ltr">BLOCK_CI95_LO > $0/w</bdi> ללא ויתור. ההרצה חד-פעמית, ו-<bdi dir="ltr">canary-live</bdi> נשאר נעול.</div>
   <div class="metaline" id="metaline"></div>
 </div></header>
 
@@ -1426,8 +1426,8 @@ if(statusKnowEl){
 }
 
 document.getElementById("kpis").innerHTML = [
-  ["שורות מתוכננות", frac(M.planned, M.planned), "ליד אחד ושלוש ריצות אבחון · אפס הון אמיתי"],
-  ["שערים חוסמים", frac(0, G.blocking.length), "כל ששת השערים נדרשים יחד · אפס ויתור"],
+  ["שורות מתוכננות", frac(M.planned, M.planned), "מתוכנן · טרם נמדד"],
+  ["שערים חוסמים", frac(0, G.blocking.length), "כל ששת השערים נדרשים יחד"],
   ["חלונות חיים", "—", `נדרשים ${G.leadMinCompleteWindows} חלונות שלמים לפחות`]
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
 

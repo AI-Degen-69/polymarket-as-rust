@@ -77,7 +77,7 @@ const ADV_PARENTS = new Set((M.flagsCleared || []).concat(ROWS.filter(r => r.arm
 const TO_STAGE5 = UNFLAGGED + ADV_PARENTS.size;
 const TO_STAGE5_OF = UNFLAGGED + FLAGS;
 document.getElementById("kpis").innerHTML = [
-  ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocks} בלוקים · ${M.windows} חלונות`],
+  ["שורות שנמדדו", frac(M.scored, M.planned), "כל 41 ההגדרות נמדדו"],
   ["עברו שערי שלב", frac(APPROVED_ROWS, M.scored), "9 תנאי מעבר · Drag/Tail מדווח בלבד"],
   ["התקדמו", frac(TO_STAGE5, TO_STAGE5_OF), `${UNFLAGGED} ללא דגל (רשום בתכנית) · ${M.cleared} דגלים נסגרו · ${M.held} נשאר`],
 

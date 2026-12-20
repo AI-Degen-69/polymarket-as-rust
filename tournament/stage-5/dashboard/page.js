@@ -112,12 +112,12 @@ sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)}</di
 const statusKnowEl = document.getElementById("statusKnowLi");
 if(statusKnowEl){
   statusKnowEl.innerHTML = M.status === "READ COMPLETE"
-    ? '<span class="pill pass">הושלם</span> <b>שלב <bdi dir="ltr">5</bdi> הושלם ונסגר (<bdi dir="ltr">15/15</bdi> בלוקים · <bdi dir="ltr">48/48</bdi> שורות).</b> המפעיל הקפיא את <bdi dir="ltr"><code>65-b</code></bdi> (<bdi dir="ltr">Cap $300</bdi>) ו־<bdi dir="ltr"><code>46-b</code></bdi> (<bdi dir="ltr">Cap $100</bdi>) לשלב <bdi dir="ltr">6</bdi> לצד בקרת <bdi dir="ltr"><code>44-c</code></bdi> (<bdi dir="ltr">DEFAULTS.json</bdi>).'
+    ? '<span class="pill pass">הושלם</span> <b>שלב <bdi dir="ltr">5</bdi> הושלם ונסגר (<bdi dir="ltr">15/15</bdi> בלוקים · <bdi dir="ltr">48/48</bdi> שורות).</b> הוחלט להקפיא את <bdi dir="ltr"><code>65-b</code></bdi> (<bdi dir="ltr">Cap $300</bdi>) ו־<bdi dir="ltr"><code>46-b</code></bdi> (<bdi dir="ltr">Cap $100</bdi>) לשלב <bdi dir="ltr">6</bdi> לצד בקרת <bdi dir="ltr"><code>44-c</code></bdi> (<bdi dir="ltr">DEFAULTS.json</bdi>).'
     : '<span class="pill warn">מצב</span> <b>שלב <bdi dir="ltr">5</bdi> פעיל.</b> להמשך ריצת הבלוקים הנותרים עם פלט התקדמות חי: <code>.\\scripts\\run-stage5.ps1 -Resume</code>.';
 }
 
 document.getElementById("kpis").innerHTML = [
-  ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocksRun || 0} מתוך ${M.blocks} בלוקים הסתיימו · ${M.windows} חלונות`],
+  ["שורות שנמדדו", frac(M.scored, M.planned), "43,344 חלונות נסקרו"],
   ["APPROVED בסריקה", frac(APPROVED_ROWS, M.scored || M.planned), "עברו את שערי הבסיס של summary.txt"],
   ["כשירות להקפאה (Kelly)", frac(M.uniqueFreezeEligible || 0, M.uniqueCandidates || 13),
     (M.uniqueOnTrack && M.blocksRun < M.blocks)
@@ -219,7 +219,7 @@ initResults({eligOf:eligOf, rowHTML:rowHTML, defaultsRowHTML:defaultsRowHTML, co
   buttons:[["eligible","הגדרות שאושרו"],["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]});
 
 document.getElementById("verdictStrip").innerHTML = [
-  {c:"ok", k:"עוברות 9 שערים", v:ELIG_COUNT, s:M.status === "READ COMPLETE" ? "ויתור מפעיל (2026-12-15): 65-b + 46-b הוקפאו לשלב 6 (+ 44-c)" : "החלטת הקפאה לשלב 6 תתקבל אחרי קריאת התוצאות"},
+  {c:"ok", k:"עוברות 9 שערים", v:ELIG_COUNT, s:M.status === "READ COMPLETE" ? "הוחלט (2026-12-15): 65-b + 46-b הוקפאו לשלב 6 (+ 44-c)" : "החלטת הקפאה לשלב 6 תתקבל אחרי קריאת התוצאות"},
   {c:"warn", k:"ממתינות למדידה", v:M.planned - M.scored, s:"15 בלוקים (כולל 3 בלוקי בקרה Benchmark)"},
   {c:"info", k:"חלונות בתולים לשלב 6", v:frac(M.virginReady ?? 0, 300), s:`${M.virginDates ?? 0}/12 ימי UTC מוכנים · חסרים ${Math.max(0, 300 - (M.virginReady ?? 0))} חלונות`},
   {c:"info", k:"מוביל Ireland 20ms", v:M.best20==null?"—":money(M.best20), s:M.best20Id ? `<bdi dir="ltr">${esc(M.best20Id)}</bdi>` : "יחושב לאחר ריצת 20ms"}

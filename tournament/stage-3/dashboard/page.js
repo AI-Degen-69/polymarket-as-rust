@@ -29,9 +29,9 @@ sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)} <b>
 
 const approvedRows = ROWS.filter(r => (r.gate || {}).verdict === "APPROVED").length;
 document.getElementById("kpis").innerHTML = [
-  ["שורות שנמדדו", `<bdi dir="ltr">${M.rows}</bdi>`, `${M.blocks} בלוקים · ${M.windows} חלונות`],
+  ["שורות שנמדדו", `<bdi dir="ltr">${M.rows}</bdi>`, `${M.blocks} בלוקים`],
   ["עברו שערי שלב", `<bdi dir="ltr">${M.approved0}</bdi> מתוך <bdi dir="ltr">${M.rows}</bdi>`, "MIN_SAMPLE_N · IS · OOS · CHRON · MaxDD · NBR · LOG"],
-  ["התקדמו", `<bdi dir="ltr">${approvedRows}</bdi> מתוך <bdi dir="ltr">${M.rows}</bdi>`, "כל שורה שאושרה · אין תקרה · אין פיינליסט"],
+  ["התקדמו", `<bdi dir="ltr">${approvedRows}</bdi> מתוך <bdi dir="ltr">${M.rows}</bdi>`, "11 מהן עם TAIL-REVIEW"],
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
 
 const TRACK = {

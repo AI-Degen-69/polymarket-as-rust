@@ -1,7 +1,7 @@
 <!--TITLE-->שלב 5 — הקפאת מועמדים וטווח דיליי (לונדון עד לחץ רשת)<!--/TITLE-->
 <!--EYEBROW-->טורניר · שלב 5<!--/EYEBROW-->
 <!--H1-->הקפאת מועמדים וטווח דיליי (<bdi dir="ltr">5ms–60ms</bdi>)<!--/H1-->
-<!--SUB-->בדיקת מועמדי שלב <bdi dir="ltr">4</bdi> על אותו מאגר של <bdi dir="ltr">903</bdi> חלונות לאורך ארבע רמות דיליי: <bdi dir="ltr">London delay (5ms)</bdi>, <bdi dir="ltr">Ireland delay (20ms)</bdi> לפי בדיקת ה־<bdi dir="ltr">smoke test</bdi>, עוגן ברירת המחדל (<bdi dir="ltr">40ms</bdi> משלב 4), ולחץ רשת עליון (<bdi dir="ltr">60ms</bdi>) לפני הקפאה לשלב <bdi dir="ltr">6</bdi>.<!--/SUB-->
+<!--SUB-->בשלב <bdi dir="ltr">4</bdi> נבדקו <bdi dir="ltr">41</bdi> הגדרות ב-<bdi dir="ltr">9</bdi> בלוקים על <bdi dir="ltr">903</bdi> חלונות, ו-<bdi dir="ltr">14</bdi> הגדרות נמצאו זכאיות. הוחלט לבחור <bdi dir="ltr">13</bdi> תצורות <bdi dir="ltr">Kelly</bdi> ייחודיות (<bdi dir="ltr">12</bdi> מהזכאות בתוספת <bdi dir="ltr">46-b</bdi>) ושתי בקרות: <bdi dir="ltr">44-c</bdi> (<code>DEFAULTS.json</code>) ו-<bdi dir="ltr">44-a</bdi> (<bdi dir="ltr">Flat EP=0.7</bdi>). שלב <bdi dir="ltr">5</bdi> יבדוק <bdi dir="ltr">48</bdi> ריצות ב-<bdi dir="ltr">15</bdi> בלוקים על אותו מאגר של <bdi dir="ltr">903</bdi> חלונות, בארבעה דילייז: <bdi dir="ltr">5ms</bdi>, <bdi dir="ltr">20ms</bdi>, <bdi dir="ltr">40ms</bdi> ו-<bdi dir="ltr">60ms</bdi>. השלב ימדוד רווחיות ויציבות יומית ב-<bdi dir="ltr">20ms</bdi>, את התועלת של <bdi dir="ltr">5ms</bdi> בלונדון ואת היתרון מול הבקרות. שלב <bdi dir="ltr">5</bdi> לא ייגע בחלונות הבתולים, וההקפאה לשלב <bdi dir="ltr">6</bdi> תוחלט רק אחרי הקריאה.<!--/SUB-->
 <!--HEADER_TAIL--></div>
   <div class="metaline" id="metaline"></div>
 </div></header>
@@ -172,7 +172,7 @@
       <li><span class="pill fail">מגבלה</span> <b>אפס חלונות בתולים.</b> כל <bdi dir="ltr">903</bdi> החלונות כבר נראו בשלבים 1–4. רק שלב <bdi dir="ltr">6</bdi> יספק הוכחת <bdi dir="ltr">OOS</bdi> נקייה.</li>
       <li><span class="pill pass">מדידה</span> <b><bdi dir="ltr">Ireland delay (20ms)</bdi> מבוסס על ה־<bdi dir="ltr">smoke test</bdi> של <bdi dir="ltr">2026-12-14</bdi>:</b> <bdi dir="ltr">11.7ms</bdi> חציון ב־<bdi dir="ltr">WS</bdi> (<bdi dir="ltr">~6ms</bdi> לכיוון) ו־<bdi dir="ltr">22.2ms</bdi> ב־<bdi dir="ltr">REST</bdi> (<bdi dir="ltr">~11–14ms</bdi> לכיוון) מול <bdi dir="ltr">64.2ms / 87.9ms</bdi> מהבית בישראל.</li>
       <li><span class="pill pass">לונדון</span> <b><bdi dir="ltr">London delay (5ms)</bdi> מייצג שרת <bdi dir="ltr">AWS eu-west-2</bdi> (<bdi dir="ltr">euw2-az1</bdi>) לאחר אישור <bdi dir="ltr">KYC/KYB</bdi>.</b> הפער בין <bdi dir="ltr">5ms</bdi> ל־<bdi dir="ltr">20ms</bdi> יראה בדיוק כמה דולרים שווה בקשת הגישה ללונדון.</li>
-      <li><span class="pill n">הכללה</span> <b>שורה <bdi dir="ltr">46-b</bdi> (<bdi dir="ltr">63-b</bdi>) נכללה במפורש באישור מפעיל.</b> היא נשרה בשלב <bdi dir="ltr">4</bdi> רק בגלל יחס שימור הורה שבוטל, אף שהייתה נקייה מדגלים בשלב <bdi dir="ltr">3</bdi>.</li>
+      <li><span class="pill n">הכללה</span> <b>שורה <bdi dir="ltr">46-b</bdi> (<bdi dir="ltr">63-b</bdi>) נכללה במפורש בהחלטה.</b> היא נשרה בשלב <bdi dir="ltr">4</bdi> רק בגלל יחס שימור הורה שבוטל, אף שהייתה נקייה מדגלים בשלב <bdi dir="ltr">3</bdi>.</li>
       <li><span class="pill n">נדחה</span> <b>בניית <bdi dir="ltr">Linux ARM64</bdi> ומדידת <bdi dir="ltr">24</bdi> שעות ב־<bdi dir="ltr">AWS</bdi> נדחו לאחר מעבר שלב <bdi dir="ltr">6</bdi>.</b></li>
       <li><span class="pill n">בנייה</span> לבנות מחדש עם <code>py -3 tournament/stage-5/dashboard/build_dashboard.py</code>.</li>
     </ul>
