@@ -41,6 +41,26 @@ Live server operations park outside the repo so results files and server state n
 
 Latest completed run recorded there: a 12-hour Ireland live-paper run of the frozen `65-b` arm (144 complete windows, net -$55.13 paper, 0.51 fills/w vs 3.11/w in replay — a fill-model gap, not a Stage 6 verdict). Full report: `65b-live-paper-15-12\65b-livepaper-update-report.html` inside that instance folder. Results JSONL sits in `inbox\20261215-141509\`, hash-verified against the server finalization record.
 
+## Connect from Windows (PowerShell)
+
+Copy-paste shortcut for the Stage 7 host (`c7i.large`, `eu-west-1`). The key stays under `$HOME\.ssh\` and is never committed.
+
+```powershell
+$env:AWS_PROFILE='poly-bot'; $env:AWS_DEFAULT_REGION='eu-west-1'
+$ssh = @('-i',"$env:USERPROFILE\.ssh\poly-as-stage7-eu-west-1.pem",'-p','29417','ubuntu@108.129.166.66')
+ssh @ssh
+ssh @ssh -t "tmux attach -t s7-live"
+ssh @ssh -t "tmux attach -t s7-capture"
+```
+
+- Instance: `i-0e9222708730d87fc`, private IP `172.31.35.82`, public IP `108.129.166.66`.
+- The public IP changes when the instance is stopped and started without an Elastic IP. Look it up first:
+  ```powershell
+  aws ec2 describe-instances --instance-ids i-0e9222708730d87fc --query "Reservations[0].Instances[0].PublicIpAddress" --output text
+  ```
+- `172.31.35.82` is private and is the `tmux` hostname label. Do not use it from home.
+- Inside `tmux`, leave with `Ctrl+B` then `D`. Closing PowerShell does not stop the run.
+
 ## Rules that bind every server run
 
 - No private keys, `.pem` files, or credentials in this repo. Ever. Keys live under `$HOME\.ssh\` with single-user read ACL.
