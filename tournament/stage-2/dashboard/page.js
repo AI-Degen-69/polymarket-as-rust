@@ -20,9 +20,9 @@ document.getElementById("statusBanner").innerHTML =
   `<div><b>הקריאה הושלמה.</b> חמש הגדרות עומדות בכל 6 תנאי המעבר ב־<bdi dir="ltr">0%</bdi> וב־<bdi dir="ltr">3%</bdi> החזר. כל <bdi dir="ltr">18</bdi> הבלוקים מגיעים מהרצת התיקון ב־<code>logs/sweeps/stage2-gatefix/</code>, ואף סף לא זז אחרי הקריאה. <b>קוראים את הפיצולים לפי קבוצה:</b> פיצולי <b>אקראי 70/30</b> מערבבים חלונות ומזינים את <bdi dir="ltr">IS_NET_0_USD / OOS_NET_0_USD</bdi>. פיצול <b>סדר זמן</b> משתמש ב־<bdi dir="ltr">387</bdi> החלונות הראשונים ואז ב־<bdi dir="ltr">166</bdi> האחרונים ומזין את <bdi dir="ltr">CHRON_RET_PCT</bdi>. השימור לא שווה לחלוקת מחוץ למדגם במדגם.</div>`;
 
 document.getElementById("kpis").innerHTML = [
-  ["שורות שנמדדו", M.configs, `${M.blocks} בלוקים · <bdi dir="ltr">47</bdi> הגדרות ייחודיות (רשום בלדג'ר)`],
-  ["עברו שערי שלב", `<bdi dir="ltr">${M.approved0}</bdi> מתוך <bdi dir="ltr">${M.configs}</bdi>`, "שערי Tier A ב־0% וב־3% החזר · כולן Kelly"],
-  ["התקדמו", M.groups ? `<bdi dir="ltr">${M.groups.G1 + M.groups.G2}</bdi> מתוך <bdi dir="ltr">${M.configs}</bdi>` : "—", M.groups ? `${M.groups.G1} עברו שערים · ${M.groups.G2} נבחרו ידנית למעבר` : "לא נרשם בריצה"],
+  ["שורות שנמדדו", M.configs, `<bdi dir="ltr">47</bdi> הגדרות ייחודיות · רשום בלדג'ר`],
+  ["עברו שערי שלב", `<bdi dir="ltr">${M.approved0}</bdi> מתוך <bdi dir="ltr">${M.configs}</bdi>`, "כולן Kelly"],
+  ["התקדמו", M.groups ? `<bdi dir="ltr">${M.groups.G1 + M.groups.G2}</bdi> מתוך <bdi dir="ltr">${M.configs}</bdi>` : "—", M.groups ? `${M.groups.G1} עברו שערים · ${M.groups.G2} נבחרו לפי מדד` : "לא נרשם בריצה"],
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
 
 // Run record

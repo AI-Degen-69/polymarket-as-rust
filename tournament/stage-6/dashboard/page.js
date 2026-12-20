@@ -17,7 +17,7 @@ const money4 = v => v==null ? "—" : `<bdi dir="ltr">${v<0?"−$":"+$"}${Math.a
 const bps = v => v==null ? "—" : `<bdi dir="ltr">${v>=0?"+":""}${v.toFixed(1)}</bdi>`;
 
 const ARM = {lat20:"Ireland delay (20ms)", lat5:"London delay (5ms)"};
-const ROLE = {primary:"ראשי — 65-b (Cap $300)", conservative:"שמרני — 46-b (Cap $100)", bench:"בקרה — 44-c (DEFAULTS)"};
+const ROLE = {primary:"ראשי — 65-b (Cap $300)", conservative:"קונסרבטיבי — 46-b (Cap $100)", bench:"בקרה — 44-c (DEFAULTS)"};
 const STATUS_HE = {
   "LOCKED — COLLECTING VIRGIN DATA": "נעול — אוסף חלונות בתולים",
   "READY TO RUN": "מאגר נעול — מוכן להרצה",
@@ -133,9 +133,9 @@ if(statusKnowEl){
 }
 
 document.getElementById("kpis").innerHTML = [
-  ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocksRun || 0} מתוך ${M.blocks} בלוקים הסתיימו (20ms + 5ms)`],
-  ["עוברות 7 שערים (20ms ראשי)", frac(ELIG_20, 2), "65-b (Cap $300) + 46-b (Cap $100) · ללא ויתור"],
-  ["מאגר בתולים מוכן", frac(M.virginReady ?? 0, G.virginPoolMinWindows), `${M.virginDates ?? 0}/${G.virginPoolMinUtcDates} ימי UTC · 0 חפיפה לשלבים 1–5`]
+  ["שורות שנמדדו", frac(M.scored, M.planned), `${M.blocksRun || 0} מתוך ${M.blocks} בלוקים הסתיימו`],
+  ["עוברות 7 שערים (20ms ראשי)", frac(ELIG_20, 2), "44-c נשאר בקרה"],
+  ["מאגר בתולים מוכן", frac(M.virginReady ?? 0, G.virginPoolMinWindows), "מעל רצפת התוכנית"]
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
 
 /* ---- 01 parameter matrix ---- */

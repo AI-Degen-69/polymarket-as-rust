@@ -58,7 +58,7 @@ GRIDS = [
         dict(sourceId="46-b (63-b)", anchor=("S4-01b-cap100", "#2/5"),
              params=dict(Bankroll="large", EP="0.7", c="0.25", Tox="$0.02", Cap="$100"),
              base40Net=257.83, base40DD=6.0, base40Worst=-19.83,
-             note="פיינליסטית שלב 3 ללא דגלים (הוחזרה באישור מפעיל)"),
+             note="פיינליסטית שלב 3 ללא דגלים (הוחזרה בהחלטה)"),
         dict(sourceId="63-c", anchor=("S4-01b-cap100", "#3/5"),
              params=dict(Bankroll="large", EP="0.7", c="0.25", Tox="$0.03", Cap="$100"),
              base40Net=220.11, base40DD=8.0, base40Worst=-19.83,
@@ -557,7 +557,7 @@ def main():
 
     checklist = [
         dict(n=1, item="אישור תכנית שלב 5 ונעילת PLAN.md", ok=bool(plan_sha),
-             detail=str(plan_sha)[:16] if plan_sha else "ממתין לאישור מפעיל לפני נעילה", src="measured"),
+             detail=str(plan_sha)[:16] if plan_sha else "ממתין להחלטה לפני נעילה", src="measured"),
         dict(n=2, item="במאגר 903 שורות והחתימה תואמת לשלבים 3–4",
              ok=(pool_rows == 903 and (pool_sha or "").upper() == POOL_SHA),
              detail=f"{pool_rows} שורות, חתימה {str(pool_sha)[:12]}", src="measured"),
@@ -591,7 +591,7 @@ def main():
                 f"Ireland 20ms: {done_5a}/5 · London 5ms: {done_5b}/5 · Stress 60ms: {done_5c}/5.")
     else:
         status = "READ COMPLETE"
-        note = "כל 15 הבלוקים הסתיימו (48 שורות · 43,344 חלונות). שלב 5 הושלם ונסגר: 65-b (Cap $300) ו־46-b (Cap $100) הוקפאו לשלב 6 באישור מפעיל לצד בקרת 44-c (DEFAULTS.json)."
+        note = "כל 15 הבלוקים הסתיימו (48 שורות · 43,344 חלונות). שלב 5 הושלם ונסגר: 65-b (Cap $300) ו־46-b (Cap $100) הוקפאו לשלב 6 לפי החלטה לצד בקרת 44-c (DEFAULTS.json)."
 
     arm_stat = {
         a_k: {

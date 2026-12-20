@@ -73,8 +73,8 @@ if(statusKnowEl){
 }
 
 document.getElementById("kpis").innerHTML = [
-  ["שורות מתוכננות", frac(M.planned, M.planned), "ליד אחד ושלוש ריצות אבחון · אפס הון אמיתי"],
-  ["שערים חוסמים", frac(0, G.blocking.length), "כל ששת השערים נדרשים יחד · אפס ויתור"],
+  ["שורות מתוכננות", frac(M.planned, M.planned), "מתוכנן · טרם נמדד"],
+  ["שערים חוסמים", frac(0, G.blocking.length), "כל ששת השערים נדרשים יחד"],
   ["חלונות חיים", "—", `נדרשים ${G.leadMinCompleteWindows} חלונות שלמים לפחות`]
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
 

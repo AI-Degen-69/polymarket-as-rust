@@ -94,14 +94,14 @@ SPECS = [
         runDir="S6-01-cand-lat20/86-a_65-b", arm="lat20", latMs="20",
         role="primary", cand="65-b", sourceId="65-b",
         params=dict(Bankroll="large", EP="0.8", c="0.25", Tox="$0.02", AdmitCxl="false", Cap="$300", Lat="20"),
-        note="מועמד ראשי Cap $300 · הוקפא משלב 5 באישור מפעיל",
+        note="מועמד ראשי Cap $300 · הוקפא משלב 5 לפי החלטה",
     ),
     dict(
         block="S6-01-cand-lat20", canonBlock="86-oos-ie20-cand", id="#2/2", idx=2, cfgCanon="86-b",
         runDir="S6-01-cand-lat20/86-b_46-b", arm="lat20", latMs="20",
         role="conservative", cand="46-b", sourceId="46-b",
         params=dict(Bankroll="large", EP="0.7", c="0.25", Tox="$0.02", AdmitCxl="false", Cap="$100", Lat="20"),
-        note="מועמד שמרני Cap $100 · MaxDD נמוך בטורניר (5%–6%)",
+        note="מועמד קונסרבטיבי Cap $100 · MaxDD נמוך בטורניר (5%–6%)",
     ),
     dict(
         block="S6-00-bench-lat20", canonBlock="87-oos-ie20-bench", id="#1/1", idx=1, cfgCanon="87-a",
@@ -122,7 +122,7 @@ SPECS = [
         runDir="S6-01-cand-lat5/88-b_46-b", arm="lat5", latMs="5",
         role="conservative", cand="46-b", sourceId="46-b",
         params=dict(Bankroll="large", EP="0.7", c="0.25", Tox="$0.02", AdmitCxl="false", Cap="$100", Lat="5"),
-        note="מועמד שמרני Cap $100 · זרוע קו־לוקיישן לונדון 5ms",
+        note="מועמד קונסרבטיבי Cap $100 · זרוע קו־לוקיישן לונדון 5ms",
     ),
     dict(
         block="S6-00-bench-lat5", canonBlock="89-oos-lon5-bench", id="#1/1", idx=1, cfgCanon="89-a",

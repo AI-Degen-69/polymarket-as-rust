@@ -1,7 +1,5 @@
 
 const D = __DATA__;
-document.getElementById('metaSw').textContent = D.meta.sweeps;
-document.getElementById('metaCfg').textContent = D.meta.configs;
 const SW = D.sweeps, P = D.meta.pkeys, VV = D.meta.pvals, IDS = D.meta.sweep_ids, BAR = D.meta.bar;
 const BUCKET = D.meta.bucket;
 const CFG = D.configs.map(a => ({
@@ -86,7 +84,7 @@ const PROM_ROWS = CFG.filter(c => c.tail <= SW[c.si].base.tail + 5 && c.d >= BAR
   if(el) el.innerHTML = cards.map(o => `<div class="vcard ${o.c}"><div class="vk"><span>${o.k}</span></div><div class="vv">${o.v}</div><div class="vs">${o.s}</div></div>`).join('');
   const hk = document.getElementById('kpis');
   if(hk) hk.innerHTML = [
-    ['שורות שנמדדו', `<bdi dir="ltr">${total}</bdi>`, `${D.meta.sweeps} בלוקים · ${D.meta.windows} חלונות באיחוד`],
+    ['שורות שנמדדו', `<bdi dir="ltr">${total}</bdi>`, `${D.meta.windows} חלונות באיחוד`],
     ['עברו את השלב', `<bdi dir="ltr">${passed}</bdi> מתוך <bdi dir="ltr">${total}</bdi>`, `${new Set(PROM_ROWS.map(c=>c.si)).size} בלוקים סיפקו עוברות · ממבחן המסננת בלבד`],
     ['נשלחו לשלב 2', `<bdi dir="ltr">${D.meta.promoted ?? '—'}</bdi>`, D.meta.promoted == null ? 'לא נרשם ב־build_data.py' : `${D.meta.promotedA} Tier A · ${D.meta.promotedB} Tier B`]
   ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');

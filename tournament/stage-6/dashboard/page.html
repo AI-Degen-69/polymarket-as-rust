@@ -1,7 +1,7 @@
 <!--TITLE-->שלב 6 — מבחן OOS בתולי נעול (65-b ו־46-b)<!--/TITLE-->
 <!--EYEBROW-->טורניר · שלב 6<!--/EYEBROW-->
 <!--H1-->מבחן <bdi dir="ltr">OOS</bdi> בתולי נעול (<bdi dir="ltr">65-b</bdi> ו־<bdi dir="ltr">46-b</bdi> · <bdi dir="ltr">20ms</bdi> ו־<bdi dir="ltr">5ms</bdi>)<!--/H1-->
-<!--SUB-->מבחן חיצוני נקי בירייה אחת על <bdi dir="ltr">&ge; __GATE_MIN_WINDOWS__</bdi> חלונות בתולים על פני <bdi dir="ltr">&ge; __GATE_MIN_UTC_DATES__</bdi> ימי <bdi dir="ltr">UTC</bdi> (אפס חפיפה לשלבים <bdi dir="ltr">1–5</bdi>): המועמד הראשי <bdi dir="ltr">65-b</bdi> (<bdi dir="ltr">Cap $300</bdi>), המועמד השמרני <bdi dir="ltr">46-b</bdi> (<bdi dir="ltr">Cap $100</bdi>) ובקרת <bdi dir="ltr">44-c</bdi> (<bdi dir="ltr">DEFAULTS.json</bdi>) בזרוע הראשית <bdi dir="ltr">Ireland 20ms</bdi> ובזרוע <bdi dir="ltr">London 5ms</bdi>.<!--/SUB-->
+<!--SUB-->בשלב <bdi dir="ltr">5</bdi> נבחנו <bdi dir="ltr">13</bdi> מועמדים ושתי בקרות על <bdi dir="ltr">903</bdi> חלונות בארבעה דילייז. אף מועמד לא עבר את שער <bdi dir="ltr">DAY_CI95_LO</bdi> בדיליי <bdi dir="ltr">20ms</bdi>, ו-<bdi dir="ltr">65-b</bdi> היה היחיד ששמר ממוצע חיובי בכל ארבעת הדילייז. לכן הוחלט לקבוע את <bdi dir="ltr">65-b</bdi> (<bdi dir="ltr">Cap $300</bdi>) כמועמד ראשי ואת <bdi dir="ltr">46-b</bdi> (<bdi dir="ltr">Cap $100</bdi>) כמועמד קונסרבטיבי. שלב <bdi dir="ltr">6</bdi> יבדוק את שני המועמדים מול הבקרה, <bdi dir="ltr">44-c</bdi>, על מאגר בתולי נעול של <bdi dir="ltr">321</bdi> חלונות ב-<bdi dir="ltr">9</bdi> ימי <bdi dir="ltr">UTC</bdi>. המאגר נפרד משלבים <bdi dir="ltr">1–5</bdi> ומקבצי ה-<bdi dir="ltr">Holdout</bdi> באפס חפיפה. השלב ירוץ בירייה אחת בשתי זרועות: <bdi dir="ltr">Ireland 20ms</bdi> (זרוע ראשית) ו-<bdi dir="ltr">London 5ms</bdi>. כל מועמד יעמוד בשבעה שערי <bdi dir="ltr">AND</bdi> ללא ויתור. השערים בודקים את שלמות המאגר והביצוע, סנכרון לוגים, רווח נקי חיובי, יציבות <bdi dir="ltr">bootstrap</bdi>, <bdi dir="ltr">drawdown</bdi> של עד <bdi dir="ltr">25%</bdi> ועקיפת הבקרה. אחרי ההרצה הראשונה אסור לשנות פרמטרים, להחליף מועמדים או לרכך ספים. שלב <bdi dir="ltr">7</bdi>, הרצת דמו חי ב-<bdi dir="ltr">AWS</bdi>, ייפתח רק אם שלב <bdi dir="ltr">6</bdi> יעבור.<!--/SUB-->
 <!--HEADER_TAIL--></div>
   <div class="metaline" id="metaline"></div>
 </div></header>
@@ -52,7 +52,7 @@
       <select id="fRole" aria-label="סינון לפי תפקיד">
         <option value="">כל המועמדים</option>
         <option value="primary">ראשי — 65-b (Cap $300)</option>
-        <option value="conservative">שמרני — 46-b (Cap $100)</option>
+        <option value="conservative">קונסרבטיבי — 46-b (Cap $100)</option>
         <option value="bench">בקרה — 44-c (DEFAULTS.json)</option>
       </select>
       <span class="muted" id="count"></span>
