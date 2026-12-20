@@ -49,17 +49,18 @@ Copy-paste shortcut for the Stage 7 host (`c7i.large`, `eu-west-1`). The key sta
 $env:AWS_PROFILE='poly-bot'; $env:AWS_DEFAULT_REGION='eu-west-1'
 $ssh = @('-i',"$env:USERPROFILE\.ssh\poly-as-stage7-eu-west-1.pem",'-p','29417','ubuntu@108.129.166.66')
 ssh @ssh
-ssh @ssh -t "tmux attach -t s7-live"
-ssh @ssh -t "tmux attach -t s7-capture"
+ssh @ssh "systemctl --user is-active stage7-live stage7-capture"
+ssh @ssh -t "tail -n 30 -f ~/stage7/live-46-b/live.log"
 ```
 
+- The Stage 7 live run and its raw capture run as `systemd --user` units (`stage7-live`, `stage7-capture`) with `Linger=yes` and `Restart=no`. They do not depend on SSH, `tmux`, or closing PowerShell.
 - Instance: `i-0e9222708730d87fc`, private IP `172.31.35.82`, public IP `108.129.166.66`.
 - The public IP changes when the instance is stopped and started without an Elastic IP. Look it up first:
   ```powershell
   aws ec2 describe-instances --instance-ids i-0e9222708730d87fc --query "Reservations[0].Instances[0].PublicIpAddress" --output text
   ```
-- `172.31.35.82` is private and is the `tmux` hostname label. Do not use it from home.
-- Inside `tmux`, leave with `Ctrl+B` then `D`. Closing PowerShell does not stop the run.
+- `172.31.35.82` is private. Do not use it from home.
+- Closing PowerShell does not stop the run. A process death still invalidates the run by the Stage 7 locked rule.
 
 ## Rules that bind every server run
 
@@ -67,7 +68,7 @@ ssh @ssh -t "tmux attach -t s7-capture"
 - Never open ports `22`, `80`, or `443`. Custom SSH port `29417`, home IP /32 only.
 - Teardown is part of every disposable run: terminate instance, delete security group, delete key pair, delete local key, then verify zero instances, volumes, and Elastic IPs remain.
 - Paper before paper-tiger, paper-tiger before live. A live-paper result never tunes a frozen tournament arm.
-- The 24-hour synchronized probe and a tracked `systemd` unit remain open items before any 24/7 Linux deployment. See feasibility doc §3 and §5.
+- The 24-hour synchronized probe passed on `2026-12-19` ([live-paper.md](../../tournament/stage-7/reports/live-paper.md)). A systemd-managed production unit remains an open item for any 24/7 Live deployment. Stage 7 uses `systemd --user` units with `Restart=no`. See feasibility doc §3 and §5.
 
 ## Maintenance
 

@@ -1,7 +1,7 @@
 # Stage 7 Live Paper — Binary Pin & Readiness Record
 
 - **Date:** `2026-12-18`
-- **Status:** `LOCKED - PRE-REGISTERED (2026-12-18)`. Binary re-pinned pre-run (2026-12-19, rollover fix). Host gates `S7_EXEC_DRY_RUN` and `S7_WIRE_LATENCY` passed. No gated live window run yet.
+- **Status:** `RUNNING (launched 2026-12-20T02:30Z)`. Binary re-pinned pre-run (2026-12-19, rollover fix). Host gates `S7_EXEC_DRY_RUN` and `S7_WIRE_LATENCY` passed. Full `345600s` `46-b` run in flight, ends `2026-12-24T02:30Z`.
 - **Lead:** `46-b` (permanent candidate ID, no new block/config IDs)
 
 ## Binary Pin (Step 2)
@@ -22,7 +22,7 @@
 
 **Pre-run re-pin (2026-12-19):** the first x86 pin `326f8c92749999613957d8ced9a350da11a1b0e8491e31d20b89a73bf778b51a` (`8906344` bytes) is **superseded**. It carried the planned-rollover breaker fault below. No strategy parameter, candidate ID, window, duration, threshold, or gate rule changed.
 
-**Not yet verified:** the dedicated `800 GiB` capture volume exists (`vol-0d00ccd093c616c25`, `eu-west-1b`, state `available`) but is not attached. The real `poly-as` reconnect path has not been exercised live. The `~5 min` probe disconnects are a probe artefact, not a feed property (see the correction under `S7_WIRE_LATENCY` reading).
+**Not yet verified:** the dedicated `800 GiB` capture volume (`vol-0d00ccd093c616c25`, `eu-west-1b`) is attached at `/data/raw-stage7`.
 
 **Host amendment (2026-12-18, pre-run):** the first host was Ubuntu 24.04 ARM64 `t4g.medium` with auto-created `aarch64` binary `1eccf126…f1c8` (`7958960` bytes). That host failed `S7_EXEC_DRY_RUN` at `P50 = 249us` (four runs, stable, also with CPU credits set to `unlimited`) against the `100us` budget. Host and binary were then replaced by `c7i.large` + the `x86_64` binary. `S7_EXEC_DRY_RUN` on the new host: exit `0`, three consecutive runs, `P50 = 67us`, `P99 = 79.487 / 79.487 / 80.063us`, `1002` signing samples. The ARM pin is superseded, kept here as history only.
 
@@ -40,7 +40,7 @@
 
 1. `S7_EXEC_DRY_RUN` — **PASSED** (2026-12-19). `poly-as exec --mode dry-run` on the x86 host, exit `0`, three runs, `P50 = 67us`, `P99 = 79.487 / 79.487 / 80.063us`.
 2. `S7_WIRE_LATENCY` — **PASSED** (2026-12-19). `24h` probe on the same host: REST `p95 = 26.9ms`, WS `PING/PONG p95 = 81.9ms`, clock offset `+0.0032ms`. See the table below.
-3. `S7_LIVE_SESSION` — full `345600s` `46-b` run, `windows_complete >= 1151`, zero flatten/reconciliation/breaker errors. **Not started.**
+3. `S7_LIVE_SESSION` - full `345600s` `46-b` run, `windows_complete >= 1151`, zero flatten/reconciliation/breaker errors. **Running since `2026-12-20T02:30Z`.**
 4. `S7_POOLED_CONFIRM` — Stage 6 `321w` + live windows, `BLOCK_CI95_LO_USD_W > $0/w`, zero waiver. **Waiting on gate 3.**
 5. `S7_FILL_AUDIT` — live-vs-replay `fill_ratio` and print-classification audit. **Waiting on gate 3.**
 
@@ -69,7 +69,13 @@ Reading:
 - An earlier `120s` peek reported WS `p95 = 148.2ms`. With `24` samples that number was noise. The `24h` sample is the evidence.
 - Raw evidence archived outside git in `logs/aws-eu-west-1-latency/stage7-24h/{full,noparse}/`: `summary.json` SHA-256 `0F03C832EE169C064544044CE4339CEE62A1098BBCE2DDD56BDEABBEF656A183` (`full`) and `7D33C6B55D1A9B5FB1C9AF7EC24ED0286EBB6D5567ED67D0BF8054252C14BF38` (`noparse`).
 
+## Live Campaign Launch (2026-12-20)
+
+- **Attempt 1 (`00:50Z`):** invalidated and deleted. The output directory was not a git clone, so the manifest read `git_dirty: true` and `git_commit_sha: unknown`. Never pooled.
+- **Attempt 2 (`01:00Z`):** invalidated and deleted. Both processes ran inside interactive SSH sessions and died at SSH disconnect (`live` at `01:00:11Z`, `capture` at `01:01:52Z`) after about `3` windows. No kernel, OOM, or reboot event. Never pooled.
+- **Attempt 3 (`02:30Z`, in flight):** fresh clone at `8414ca4` (`git_dirty: false`), binary `ea3bb4d8.4b26`, capture `--out-dir /data/raw-stage7` at `02:28:24Z`. Both processes run as `systemd --user` units (`stage7-live`, `stage7-capture`) with `Linger=yes` and `Restart=no`, so SSH disconnect or closing PowerShell does not stop them. A process death still invalidates the run by the locked rule. End `2026-12-24T02:30Z`; `345600s` fixed; zero waiver. Manifest `46-b-live.manifest.json` at `logs/stage-7/live/46-b/` on the host.
+
 ## Campaign Summary (fill after the gated run)
 
 - Binary SHA-256 pinned above: `ea3bb4d861f3a054d16de913cca9146f53b376da2863e7b70cb62ae5601c4b26`
-- Manifest hashes, readiness evidence, live summary, pooled bootstrap table, reproducibility input hashes: `pending — run has not started`.
+- Manifest hashes, live summary, pooled bootstrap table, reproducibility input hashes: `pending - run in flight (ends 2026-12-24T02:30Z)`.

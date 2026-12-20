@@ -3,7 +3,7 @@ ledger_id: polymarket-as-rust-strategy-findings
 project: polymarket-as-rust
 schema_version: 1.0.0
 created: 2026-12-16
-updated: 2026-12-18
+updated: 2026-12-20
 source_of_truth: tournament/
 ---
 
@@ -20,7 +20,7 @@ source_of_truth: tournament/
 
 | Track | Question | Last updated |
 |:---|:---|:---|
-| latency | Does delay change net profit and fill quality? | 2026-12-18 |
+| latency | Does delay change net profit and fill quality? | 2026-12-19 |
 | entry-filter | Does the filter improve fills or only cut them? | 2026-12-16 |
 | sizing | Do Leg-1 caps improve net without breaking the tail? | 2026-12-16 |
 
@@ -35,8 +35,17 @@ source_of_truth: tournament/
 - Keep the $0.02 toxic guard on Cap $300 candidates under delay stress. (entry: 2026-12-15)
 - Stage 6 virgin OOS passes both candidates at 20 ms; only 46-b passes at 5 ms. (entry: 2026-12-18)
 - Treat the 40 ms Net peak as a selection-effect hypothesis until virgin OOS separates it. (entry: 2026-12-15)
+- Treat probe WS closes soon after a `300s` epoch boundary as a missing-unsubscribe artefact until the probe unsubscribes. (entry: 2026-12-19)
 
 ### Run log
+
+#### 2026-12-19 - Probe WS closes are a missing-unsubscribe artefact, not feed behaviour
+
+- **Inputs:** Two parallel `24h` latency probes on the `c7i.large` host (`2026-12-18T17:36Z` to `2026-12-19T18:08Z`), standard probe and `--no-stream-parse` control, each with `8697` / `8699` WS `PING/PONG` samples.
+- **Result:** Each probe logged `292` clean WS disconnects in `24h`. `290 / 292` are server `CLOSE` frames `20.1-51.6s` after a `300s` epoch boundary (median `27.7s`, `284` and `283` inside `20-40s`). The probe adds the new pair at each boundary and never sends `unsubscribe`, so the old pair resolves and the server closes the socket. The other `2 / 292` are `recv_frame` payload timeouts, and the two parallel probes never time out together. `poly-as` sends `unsubscribe` for the old pair at rollover and logged `Disconnects = 0` over `6 / 6` rollovers in the `1800s` live smoke. Fix in PR #340 (`c061846`): unsubscribe the old token pair before subscribing the new one, and extend the socket timeout after the frame header arrives. `pytest scripts/test_latency_probe.py` `5` passed. The `S7_WIRE_LATENCY` gate verdict `pass` is unchanged.
+- **Evidence:** [live-paper.md](../../tournament/stage-7/reports/live-paper.md) `S7_WIRE_LATENCY` measurement. Raw summaries archived outside git: `logs/aws-eu-west-1-latency/stage7-24h/full/summary.json` SHA-256 `0F03C832EE169C064544044CE4339CEE62A1098BBCE2DDD56BDEABBEF656A183`, `noparse/summary.json` SHA-256 `7D33C6B55D1A9B5FB1C9AF7EC24ED0286EBB6D5567ED67D0BF8054252C14BF38`.
+- **Decision:** `pending` - awaits a fresh-context reviewer verdict.
+- **Lesson:** Do not count probe WS closes as a resilience requirement without unsubscribing at rollover. A real network drop during the live run still trips the breaker and invalidates it by the locked rule.
 
 #### 2026-12-18 - Stage 6 virgin OOS clears both candidates at 20 ms; 46-b also clears 5 ms
 
