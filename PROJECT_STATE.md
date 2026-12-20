@@ -3,7 +3,7 @@
 - **Last verified repository state:** `2026-12-20T00:42Z`. The repository facts below were checked against `origin/main` at `a7cd630`, the merge commit of PR #341.
 - **Operational audit snapshot:** `2026-12-02T14:55Z` (from `windows_paired.json` modification time) for campaign counters. No active `poly-as.exe` or replay process was running.
 - **Status volatility:** Repository facts are checked at the stated commit. Process and campaign counts are point-in-time observations and can change.
-- **Scope of these facts:** Repository facts below were checked on `main`, and each entry gives its date. Later merges advance `main` without changing older entries.
+- **Scope of these facts:** Repository facts below were checked on `main` at the pin shown above, or at an earlier pin. Only some entries carry a date. Later merges advance `main` without rewriting older entries.
 
 > **Epistemic labels:** **[Verified Fact]** checked against repository state; **[Audit Snapshot]** point-in-time operational observation; **[Hypothesis]** candidate claim under test; **[Recommendation]** prioritized next action.
 
