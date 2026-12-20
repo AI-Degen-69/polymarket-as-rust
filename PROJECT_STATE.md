@@ -1,6 +1,6 @@
 # Project State
 
-- **Last verified repository state:** `2026-12-20T00:42Z`. The repository facts below were checked against `origin/main` at `a7cd630`, the merge commit of PR #341.
+- **Last verified repository state:** `2026-12-20T11:25Z`. The repository facts below were checked against `origin/main` at `7c33347`, the merge commit of PR #344.
 - **Operational audit snapshot:** `2026-12-02T14:55Z` (from `windows_paired.json` modification time) for campaign counters. No active `poly-as.exe` or replay process was running.
 - **Status volatility:** Repository facts are checked at the stated commit. Process and campaign counts are point-in-time observations and can change.
 - **Scope of these facts:** Repository facts below were checked on `main` at the pin shown above, or at an earlier pin. Only some entries carry a date. Later merges advance `main` without rewriting older entries.
@@ -97,8 +97,7 @@ See [AGENTS.md](AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md), and [strategy-veri
 
 | Checkout | Branch | Verified commit | Snapshot |
 | :--- | :--- | :--- | :--- |
-| Primary checkout | `main` | `5b75912` | Snapshot `2026-12-06T22:03Z`: clean, no untracked files, `2` documentation commits behind `origin/main` |
-| Forward-testing checkout | `forward-campaign/fwd-20261128-cand-b-v1` | `d8fb14b` | Campaign files audited read-only |
+| Primary checkout | `main` | `7c33347` | Snapshot `2026-12-20T11:25Z`: clean, no untracked files, synced with `origin/main`, `0` extra worktrees (closed `forward-campaign/fwd-20261128-cand-b-v1` worktree removed) |
 
 ## 3. Strategy and Evaluation
 
