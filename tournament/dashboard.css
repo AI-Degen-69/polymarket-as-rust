@@ -47,6 +47,8 @@ p.note{color:var(--dim);margin:4px 0 14px;max-width:980px;font-size:13.5px}
 .banner b{color:var(--teal)}
 .banner.warn{background:var(--amber-bg);border-color:var(--amber-border);border-inline-start-color:var(--amber)}
 .banner.warn b{color:var(--amber)}
+.banner.fail{background:var(--red-bg);border-color:var(--red-border);border-inline-start-color:var(--red)}
+.banner.fail b{color:var(--red)}
 .grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:20px;margin-top:14px}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:14px}
 @media(max-width:980px){.grid2{grid-template-columns:1fr}}
