@@ -1,0 +1,140 @@
+{
+  "wallets": {
+    "bosona": {
+      "rows_5m_in_resolved_windows": 571,
+      "active_windows": 43,
+      "fills_per_window": 13.279,
+      "buys": 571,
+      "sells": 0,
+      "buy_shares": 40978.695057,
+      "buy_cost_usd": 22388.701126,
+      "avg_buy_price": 0.54635,
+      "inside_our_30_65_band_fills": 129,
+      "outside_our_30_65_band_fills": 442,
+      "outside_band_share": 0.7741,
+      "price_decile_buy": {
+        "0.0": 151,
+        "0.1": 71,
+        "0.2": 1,
+        "0.3": 4,
+        "0.4": 24,
+        "0.5": 34,
+        "0.6": 67,
+        "0.7": 52,
+        "0.8": 73,
+        "0.9": 54,
+        "1.0": 40
+      },
+      "top_levels_by_count": [
+        {
+          "side": "BUY",
+          "price": "0.01",
+          "fills": 55
+        },
+        {
+          "side": "BUY",
+          "price": "0.05",
+          "fills": 46
+        },
+        {
+          "side": "BUY",
+          "price": "0.03",
+          "fills": 46
+        },
+        {
+          "side": "BUY",
+          "price": "0.02",
+          "fills": 28
+        },
+        {
+          "side": "BUY",
+          "price": "0.81",
+          "fills": 22
+        },
+        {
+          "side": "BUY",
+          "price": "0.04",
+          "fills": 15
+        },
+        {
+          "side": "BUY",
+          "price": "0.43",
+          "fills": 15
+        },
+        {
+          "side": "BUY",
+          "price": "0.97",
+          "fills": 14
+        },
+        {
+          "side": "BUY",
+          "price": "0.67",
+          "fills": 13
+        },
+        {
+          "side": "BUY",
+          "price": "0.91",
+          "fills": 13
+        },
+        {
+          "side": "BUY",
+          "price": "0.84",
+          "fills": 13
+        },
+        {
+          "side": "BUY",
+          "price": "0.75",
+          "fills": 12
+        },
+        {
+          "side": "BUY",
+          "price": "0.63",
+          "fills": 12
+        },
+        {
+          "side": "BUY",
+          "price": "0.94",
+          "fills": 12
+        },
+        {
+          "side": "BUY",
+          "price": "0.99",
+          "fills": 11
+        }
+      ],
+      "size_p10": 1.754386,
+      "size_p50": 12.24485,
+      "size_p90": 192.307693,
+      "size_max": 750.0,
+      "rel_time_p10": 23,
+      "rel_time_p50": 167,
+      "rel_time_p90": 270,
+      "taker_only_rows_7d": 1460,
+      "taker_only_pages_7d": 2
+    },
+    "dangerously-skip-permissions": {
+      "rows_5m_in_resolved_windows": 0,
+      "active_windows": 0,
+      "fills_per_window": 0.0,
+      "buys": 0,
+      "sells": 0,
+      "buy_shares": 0.0,
+      "buy_cost_usd": 0.0,
+      "avg_buy_price": null,
+      "inside_our_30_65_band_fills": 0,
+      "outside_our_30_65_band_fills": 0,
+      "outside_band_share": null,
+      "price_decile_buy": {},
+      "top_levels_by_count": [],
+      "size_p10": 0.0,
+      "size_p50": 0.0,
+      "size_p90": 0.0,
+      "size_max": 0.0,
+      "rel_time_p10": 0.0,
+      "rel_time_p50": 0.0,
+      "rel_time_p90": 0.0,
+      "taker_only_rows_7d": 73981,
+      "taker_only_pages_7d": 74
+    }
+  }
+}

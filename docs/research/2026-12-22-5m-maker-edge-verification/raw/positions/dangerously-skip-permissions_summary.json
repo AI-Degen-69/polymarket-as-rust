@@ -1,0 +1,162 @@
+{
+  "rows": 6558,
+  "pages": 14,
+  "status_counts": {
+    "REDEEMABLE": 6558
+  },
+  "sum_realized_pnl": -14084.47,
+  "sum_unrealized_pnl": -1070080.21,
+  "rows_current_price_zero": 6533,
+  "families": {
+    "btc-updown-5m": {
+      "rows": 6012,
+      "sum_unrealized_pnl": -1063691.35
+    },
+    "eth-updown-5m": {
+      "rows": 546,
+      "sum_unrealized_pnl": -6388.86
+    }
+  },
+  "top_10_negative_unrealized": [
+    {
+      "slug": "btc-updown-5m-1796224500",
+      "condition_id": "0x01f0d4b0cc39d2a820287a433419a27a76000000000000000000000000000000",
+      "outcome": "Up",
+      "status": "REDEEMABLE",
+      "current_size": 2062.4826,
+      "avg_price": 0.7797,
+      "current_price": 0.0,
+      "total_size": 2062.4826,
+      "realized_pnl": -5.9415,
+      "unrealized_pnl": -1608.2481,
+      "total_pnl": -1614.1896,
+      "end_date": "2026-12-02"
+    },
+    {
+      "slug": "btc-updown-5m-1796814900",
+      "condition_id": "0x013128dadb5f5b13c2012e847157651efd000000000000000000000000000000",
+      "outcome": "Up",
+      "status": "REDEEMABLE",
+      "current_size": 2146.3572,
+      "avg_price": 0.7481,
+      "current_price": 0.0,
+      "total_size": 2146.3572,
+      "realized_pnl": -5.154,
+      "unrealized_pnl": -1605.8073,
+      "total_pnl": -1610.9613,
+      "end_date": "2026-12-09"
+    },
+    {
+      "slug": "btc-updown-5m-1796278200",
+      "condition_id": "0x01f91c2bb5836d0614eb3ccada92ed5679000000000000000000000000000000",
+      "outcome": "Up",
+      "status": "REDEEMABLE",
+      "current_size": 2152.7699,
+      "avg_price": 0.6428,
+      "current_price": 0.0,
+      "total_size": 2152.7699,
+      "realized_pnl": -8.9691,
+      "unrealized_pnl": -1383.901,
+      "total_pnl": -1392.8701,
+      "end_date": "2026-12-03"
+    },
+    {
+      "slug": "btc-updown-5m-1796304300",
+      "condition_id": "0x011e5cd557c2ecadc3da83a8fa6fb747b7000000000000000000000000000000",
+      "outcome": "Up",
+      "status": "REDEEMABLE",
+      "current_size": 1934.3047,
+      "avg_price": 0.6855,
+      "current_price": 0.0,
+      "total_size": 1934.3047,
+      "realized_pnl": -7.1256,
+      "unrealized_pnl": -1326.1481,
+      "total_pnl": -1333.2737,
+      "end_date": "2026-12-03"
+    },
+    {
+      "slug": "btc-updown-5m-1796403300",
+      "condition_id": "0x017f12ad25ecde6746a872c0ba51b32cff000000000000000000000000000000",
+      "outcome": "Up",
+      "status": "REDEEMABLE",
+      "current_size": 1884.5518,
+      "avg_price": 0.7008,
+      "current_price": 0.0,
+      "total_size": 1884.5518,
+      "realized_pnl": -6.6078,
+      "unrealized_pnl": -1320.8723,
+      "total_pnl": -1327.4801,
+      "end_date": "2026-12-04"
+    },
+    {
+      "slug": "btc-updown-5m-1796199900",
+      "condition_id": "0x016c1310bd8f7dd07b37f7d904d21d7661000000000000000000000000000000",
+      "outcome": "Down",
+      "status": "REDEEMABLE",
+      "current_size": 2092.8864,
+      "avg_price": 0.6165,
+      "current_price": 0.0,
+      "total_size": 2092.8864,
+      "realized_pnl": -11.1907,
+      "unrealized_pnl": -1290.3356,
+      "total_pnl": -1301.5263,
+      "end_date": "2026-12-02"
+    },
+    {
+      "slug": "btc-updown-5m-1796835000",
+      "condition_id": "0x014f1fa8f66ccf183f832b6f1d0ba58ac8000000000000000000000000000000",
+      "outcome": "Up",
+      "status": "REDEEMABLE",
+      "current_size": 1723.785,
+      "avg_price": 0.7008,
+      "current_price": 0.0,
+      "total_size": 1723.785,
+      "realized_pnl": -6.4617,
+      "unrealized_pnl": -1208.1154,
+      "total_pnl": -1214.5771,
+      "end_date": "2026-12-09"
+    },
+    {
+      "slug": "btc-updown-5m-1796831400",
+      "condition_id": "0x019e8b59f223b5617397867f1b37b22141000000000000000000000000000000",
+      "outcome": "Up",
+      "status": "REDEEMABLE",
+      "current_size": 1950.7235,
+      "avg_price": 0.6188,
+      "current_price": 0.0,
+      "total_size": 1950.7235,
+      "realized_pnl": -12.6677,
+      "unrealized_pnl": -1207.1977,
+      "total_pnl": -1219.8654,
+      "end_date": "2026-12-09"
+    },
+    {
+      "slug": "btc-updown-5m-1796457900",
+      "condition_id": "0x0102ef9cfc7b113dedf9e9fbccb88f6b38000000000000000000000000000000",
+      "outcome": "Down",
+      "status": "REDEEMABLE",
+      "current_size": 1683.2572,
+      "avg_price": 0.715,
+      "current_price": 0.0,
+      "total_size": 1683.2572,
+      "realized_pnl": -5.125,
+      "unrealized_pnl": -1203.5715,
+      "total_pnl": -1208.6965,
+      "end_date": "2026-12-05"
+    },
+    {
+      "slug": "btc-updown-5m-1796219700",
+      "condition_id": "0x017ee49f206e6b7f66c7e118afa239a6b5000000000000000000000000000000",
+      "outcome": "Up",
+      "status": "REDEEMABLE",
+      "current_size": 1735.2533,
+      "avg_price": 0.691,
+      "current_price": 0.0,
+      "total_size": 1735.2533,
+      "realized_pnl": -6.8851,
+      "unrealized_pnl": -1199.1368,
+      "total_pnl": -1206.0219,
+      "end_date": "2026-12-02"
+    }
+  ]
+}

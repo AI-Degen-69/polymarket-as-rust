@@ -1,0 +1,79 @@
+{
+  "window_start_unix": 1797292800,
+  "window_end_unix": 1797894000,
+  "note": "Signed activity cash flow = SELL proceeds - BUY cost - SPLIT cost + REDEEM/MERGE/rebate income. Activity types are sums; TRADE uses side.",
+  "wallets": {
+    "oZbjLKy": {
+      "7d": {
+        "buys": 33153,
+        "buy_usd": 296997.75,
+        "sells": 66985,
+        "sell_usd": 888809.98,
+        "net_trade_cash_usd": 591812.23,
+        "split_usd": 4987500.0,
+        "redeem_usd": 4394940.64,
+        "merge_usd": 0.0,
+        "rebates_usd": 1220.81,
+        "net_cash_usd": 473.68,
+        "activity_trade_rows": 100138,
+        "activity_trade_usd_abs": 1185807.73
+      },
+      "1d": {
+        "buys": 4855,
+        "buy_usd": 46647.3,
+        "sells": 10544,
+        "sell_usd": 143879.0,
+        "net_trade_cash_usd": 97231.7,
+        "split_usd": 720000.0,
+        "redeem_usd": 622326.32,
+        "merge_usd": 0.0,
+        "rebates_usd": 160.24,
+        "net_cash_usd": -281.74,
+        "activity_trade_rows": 15399,
+        "activity_trade_usd_abs": 190526.31
+      },
+      "comparison_at_snapshot": {
+        "user_pnl_1w_position_change": -204.22,
+        "user_pnl_1w_realized_change": -175.38,
+        "leaderboard_week_pnl": -534882.9732011501,
+        "leaderboard_day_pnl": -344436.1030263899
+      }
+    },
+    "ed2KAFE": {
+      "7d": {
+        "buys": 37908,
+        "buy_usd": 309947.96,
+        "sells": 75197,
+        "sell_usd": 1032592.76,
+        "net_trade_cash_usd": 722644.8,
+        "split_usd": 3990000.0,
+        "redeem_usd": 3263653.48,
+        "merge_usd": 0.0,
+        "rebates_usd": 1174.91,
+        "net_cash_usd": -2526.81,
+        "activity_trade_rows": 113105,
+        "activity_trade_usd_abs": 1342540.72
+      },
+      "1d": {
+        "buys": 6343,
+        "buy_usd": 54827.83,
+        "sells": 12211,
+        "sell_usd": 164200.63,
+        "net_trade_cash_usd": 109372.8,
+        "split_usd": 576000.0,
+        "redeem_usd": 465461.17,
+        "merge_usd": 0.0,
+        "rebates_usd": 150.76,
+        "net_cash_usd": -1015.27,
+        "activity_trade_rows": 18554,
+        "activity_trade_usd_abs": 219028.47
+      },
+      "comparison_at_snapshot": {
+        "user_pnl_1w_position_change": -2415.98,
+        "user_pnl_1w_realized_change": -2396.07,
+        "leaderboard_week_pnl": -431730.4593023599,
+        "leaderboard_day_pnl": -277989.75226042495
+      }
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "sharpe-shooter": {
+    "taker_only_rows_7d": 0,
+    "pages": 1,
+    "secs": 0.2
+  },
+  "bayes-jumper": {
+    "taker_only_rows_7d": 0,
+    "pages": 1,
+    "secs": 0.1
+  },
+  "smushyferret": {
+    "taker_only_rows_7d": 0,
+    "pages": 1,
+    "secs": 0.2
+  },
+  "hairyrhino": {
+    "taker_only_rows_7d": 0,
+    "pages": 1,
+    "secs": 0.2
+  },
+  "lousy-llama": {
+    "taker_only_rows_7d": 0,
+    "pages": 1,
+    "secs": 0.2
+  },
+  "oZbjLKy": {
+    "taker_only_rows_7d": 0,
+    "pages": 1,
+    "secs": 0.2
+  },
+  "ed2KAFE": {
+    "taker_only_rows_7d": 0,
+    "pages": 1,
+    "secs": 0.1
+  },
+  "crunchysquid": {
+    "taker_only_rows_7d": 0,
+    "pages": 1,
+    "secs": 0.1
+  },
+  "mopeytern": {
+    "taker_only_rows_7d": 11661,
+    "pages": 12,
+    "secs": 4.8
+  }
+}

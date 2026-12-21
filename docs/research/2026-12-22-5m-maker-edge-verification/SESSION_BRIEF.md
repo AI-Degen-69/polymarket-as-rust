@@ -4,7 +4,7 @@
 - **Audience:** Fresh reviewer/continuation agent.
 - **Companion report:** `docs/research/2026-12-22-5m-maker-edge-verification/REPORT.md` (read this first).
 - **Current worktree:** `C:\Users\Tiger\.local\share\opencode\worktree\e67ba2\witty-circuit`
-- **Current branch:** `chore/remove-queue-decay` at commit `3dba059`; `origin/main` contains merge commit `c33d6a9` from PR #352. No source-code edits were made after PR #352.
+- **Current branch:** `docs/5m-review-followup`, branched from `origin/main` at `e6cd39d` (merge of PR #353). Follow-up research changes are committed on this branch. Earlier PR #352 merge commit is `c33d6a9`; feature commit `3dba059`. No source-code edits were made after PR #352.
 - **Important:** This brief is for continuity and verification. It does not authorize live trading, production parameter changes, or a 1h/4h pivot.
 
 ---
@@ -50,6 +50,7 @@ All PRs below are merged on `origin/main` (checked via `gh pr list --state all` 
 | #350 | `docs(stage-7): show invalid Attempt 3 results in dashboard` | Stage 7 dashboard + test | Added read-only Attempt 3 summary card: `425w`, Net `-$11.66`, MaxDD `6.52%`, Win `44.2%`, merges/settle/stranded/markouts, breaker trips. Status remains `INVALID`, 0 windows pooled. |
 | #351 | `docs(stage-7): move Attempt 3 results into results table` | Stage 7 dashboard + test | Moved Attempt 3 results into existing results table on `46-b` lead row; removed separate card; status still `INVALID`. |
 | #352 | `refactor(sim): remove queue decay switch and fix conservative FIFO` | 19 files across `DEFAULTS.json`, `crates/*`, `scripts/*` | Removed configurable `QueueDecayPolicy` / `--queue-decay` / defaults / sweep args; hardcoded conservative FIFO; kept historical `queue_decay="conservative"` manifest field for ledger compatibility; added tests. Verification: fmt/clippy/tests 358 passed, PowerShell style tests, 47 pytest passed, AST clean. Merge commit `c33d6a9`. |
+| #353 | `docs(research): add 5m maker-edge verification report and raw data` | `docs/research/2026-12-22-5m-maker-edge-verification/*` | Added initial `REPORT.md`, `SESSION_BRIEF.md`, collectors, and raw snapshot files. Merge commit `e6cd39d`; feature commit `5569a91`. |
 
 ### 2.2 PR #352 detailed change list
 
@@ -250,6 +251,22 @@ After the user rejected the 1h/4h pivot, the assistant queried the live data API
    - the interpretation of negative net positions/splits for `oZbjLKy`/`ed2KAFE`.
 4. Report a verdict on the proposed Phase A experiment to the user before implementing production changes.
 5. Preserve the user's rules: work in Hebrew with the user; concise; no long capture wait without approval; no live capital without explicit authorization.
+
+---
+
+## 9. Follow-Up Review Response (Branch `docs/5m-review-followup`)
+
+After PR #353, the reviewer requested stronger evidence on isolated 5m PnL, the `oZbjLKy`/`ed2KAFE` anomaly, latency, queue depth, and rebate thresholds. New data and report addendum §10 respond:
+
+- **Isolated 5m PnL:** 7-day trades are 100% `btc-updown-5m` for all 9 original wallets and for `dangerously-skip-permissions`. All-time CLOSED positions are BTC 5m except 1 BTC 15m row (`hairyrhino`, `+$53.95` row mark) and 69 BTC 15m rows (`lousy-llama`, `-$705.63` row mark). `bosona` is mixed (70.95% BTC 5m) and is excluded from pure-5m claims. Files: `raw/followup_7d_family_summary.json`, `raw/closed_positions/summary.json`, `raw/trades_7d/`.
+- **Position endpoint caveat:** `/v2/positions` row `realized_pnl` sums are not account PnL (`sharpe-shooter` row sum `$8.64M` vs `/v2/user-stats` realized ~`$67.7k`). Use only for market-family classification.
+- **Anomaly resolution:** `oZbjLKy` and `ed2KAFE` have ~1,995 SPLITs and ~2,004 REDEEMs each over 7 days, no MERGE. Reconstructed signed activity cash flow: `oZbjLKy` 7d `+$473.68`, 1d `-$281.74`; `ed2KAFE` 7d `-$2,526.81`, 1d `-$1,015.27`. `/v2/user-pnl` 1w position changes are `-$204.22` / `-$2,415.98`, far from leaderboard `-$534,882.97` / `-$431,730.46`. Open `/v2/positions` rows show 5,629/5,633 and 5,391/5,395 zero-price unredeemed losing legs, summing `-$5.72M` / `-$4.52M` unrealized, while `/v2/user-stats` unrealized is only `-$82.31` / `-$146.42`. This is an API mark inconsistency tied to split legs, not a trading collapse. Files: `raw/anomaly_activity_summary.json`, `raw/anomaly_cashflow_summary.json`, `raw/positions/`.
+- **Order books / queue:** live BTC 5m snapshot (`2026-12-21T23:15Z`, 5 snapshots 15s apart, 2 outcomes): `1¢` spread, best bid range `0.15–0.83`, top bid median `1,352` shares (min 10, max 2,388), 1¢ bid depth median `2,481`, 5¢ bid depth median `9,324`, level size p50 ~`731` shares, `orderMinSize=5` shares, tick `0.01`, `clobRewards=null`. Files: `raw/orderbooks/orderbooks_snapshot.json`, `raw/orderbook_queue_analysis.json`.
+- **Latency:** home HTTPS probe p50: CLOB time `118.19 ms`, CLOB book `104.48 ms`, Gamma event `45.12 ms`, user-stats `119.79 ms`; p90 ~`117–134 ms`. Exact crypto taker delay is not `50 ms`: changelog shows `50 ms` Aug 17, raised to `150 ms` Sep 4, Dec 18 plan to lower to `100 ms`; live endpoint returns `itode=true`, exact value unexposed. File: `raw/latency_probe.json`, `raw/docs/changelog-predictions.md`.
+- **Rebates:** maker fee `0%`; maker rebate `0%` under `$200k` 30-day weighted volume, then `3%/7%/10%/15%`; small operator gets `0%`. Maker tier snapshot: among 11 checked wallets, 4 at Tier 0 (`0%`), 2 at Tier 1 (`3%`), 5 at Tier 2 (`7%`). Material rebate dependence only for `oZbjLKy` (~38% of all-time PnL) and `ed2KAFE` (~31%); rest ≤~7%. Files: `raw/maker_tiers.json`, `raw/docs/maker-rebates.md`.
+- **Corrections:** minimum order size is 5 shares, not 5 USDC notional; do not use 50 ms as current taker delay; extreme leaderboard week losses for `oZbjLKy`/`ed2KAFE` are not real trading losses.
+- **Scripts added:** `collect_followup_wallets.py`, `collect_closed_positions.py`, `collect_anomaly_cashflow.py`, `collect_market_sources.py`, `analyze_orderbooks.py`, `collect_maker_tiers.py`.
+- **Remaining open:** exact vendor cause of the leaderboard mark bug; exact active taker delay; whether a 5-share multi-level ladder gets filled behind ~`700–1,300` shares per level; whether it is positive at `0%` rebate after markout. Phase A offline replay remains the next step after independent verification.
 
 ---
 

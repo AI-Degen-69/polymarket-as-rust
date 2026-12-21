@@ -1,0 +1,293 @@
+{
+  "window_start_unix": 1797284935,
+  "window_end_unix": 1797889735,
+  "window_days": 7,
+  "wallets": {
+    "sharpe-shooter": {
+      "user": "0xa7349eac1895b021443ce742e1bd4586d3b081fd",
+      "pages": 35,
+      "total_trades": 34456,
+      "families": {
+        "btc-updown-5m": {
+          "trades": 34456,
+          "trade_share": 1.0,
+          "volume_usd": 1083730.4,
+          "unique_slugs": 1932
+        }
+      },
+      "non_btc_5m_trade_share": 0.0,
+      "top_non_btc_5m_slugs": []
+    },
+    "bayes-jumper": {
+      "user": "0x28703e7ea95319ef9457b34efb9fa640f5057647",
+      "pages": 184,
+      "total_trades": 183707,
+      "families": {
+        "btc-updown-5m": {
+          "trades": 183707,
+          "trade_share": 1.0,
+          "volume_usd": 1141080.67,
+          "unique_slugs": 1939
+        }
+      },
+      "non_btc_5m_trade_share": 0.0,
+      "top_non_btc_5m_slugs": []
+    },
+    "smushyferret": {
+      "user": "0x0632b4b43c8b8525c3c1717723be04865a5c92a5",
+      "pages": 27,
+      "total_trades": 26155,
+      "families": {
+        "btc-updown-5m": {
+          "trades": 26155,
+          "trade_share": 1.0,
+          "volume_usd": 586697.68,
+          "unique_slugs": 1204
+        }
+      },
+      "non_btc_5m_trade_share": 0.0,
+      "top_non_btc_5m_slugs": []
+    },
+    "hairyrhino": {
+      "user": "0x117c1375cac5a49993fd8743cc07763f88f0d30f",
+      "pages": 26,
+      "total_trades": 25947,
+      "families": {
+        "btc-updown-5m": {
+          "trades": 25947,
+          "trade_share": 1.0,
+          "volume_usd": 584458.57,
+          "unique_slugs": 1213
+        }
+      },
+      "non_btc_5m_trade_share": 0.0,
+      "top_non_btc_5m_slugs": []
+    },
+    "lousy-llama": {
+      "user": "0x6bc7940eee8b245d6b7b370804b6a070162e4e3d",
+      "pages": 29,
+      "total_trades": 28039,
+      "families": {
+        "btc-updown-5m": {
+          "trades": 28039,
+          "trade_share": 1.0,
+          "volume_usd": 585706.81,
+          "unique_slugs": 1213
+        }
+      },
+      "non_btc_5m_trade_share": 0.0,
+      "top_non_btc_5m_slugs": []
+    },
+    "oZbjLKy": {
+      "user": "0x0d5eae22d70a7ef12e5ba24a9c2c14dfa9f3f558",
+      "pages": 101,
+      "total_trades": 100562,
+      "families": {
+        "btc-updown-5m": {
+          "trades": 100562,
+          "trade_share": 1.0,
+          "volume_usd": 1187211.37,
+          "unique_slugs": 1994
+        }
+      },
+      "non_btc_5m_trade_share": 0.0,
+      "top_non_btc_5m_slugs": []
+    },
+    "ed2KAFE": {
+      "user": "0x1afaaa7415f30d8f83b91a54534e0e04f2ac4370",
+      "pages": 114,
+      "total_trades": 113414,
+      "families": {
+        "btc-updown-5m": {
+          "trades": 113414,
+          "trade_share": 1.0,
+          "volume_usd": 1344579.25,
+          "unique_slugs": 2001
+        }
+      },
+      "non_btc_5m_trade_share": 0.0,
+      "top_non_btc_5m_slugs": []
+    },
+    "crunchysquid": {
+      "user": "0x47899f86042a979130789c111a068b97b5c779b2",
+      "pages": 28,
+      "total_trades": 27096,
+      "families": {
+        "btc-updown-5m": {
+          "trades": 27096,
+          "trade_share": 1.0,
+          "volume_usd": 611981.38,
+          "unique_slugs": 1208
+        }
+      },
+      "non_btc_5m_trade_share": 0.0,
+      "top_non_btc_5m_slugs": []
+    },
+    "mopeytern": {
+      "user": "0xbfb70b9e1d804e8135847f062d7dd0ab8f924205",
+      "pages": 12,
+      "total_trades": 11661,
+      "families": {
+        "btc-updown-5m": {
+          "trades": 11661,
+          "trade_share": 1.0,
+          "volume_usd": 368981.37,
+          "unique_slugs": 1217
+        }
+      },
+      "non_btc_5m_trade_share": 0.0,
+      "top_non_btc_5m_slugs": []
+    },
+    "bosona": {
+      "user": "0xc2ad03f79ca3f3c17d8c7de2612ce0c89b7d40ed",
+      "pages": 29,
+      "total_trades": 28574,
+      "families": {
+        "btc-updown-5m": {
+          "trades": 20272,
+          "trade_share": 0.7095,
+          "volume_usd": 684233.54,
+          "unique_slugs": 1727
+        },
+        "btc-updown-15m": {
+          "trades": 3638,
+          "trade_share": 0.1273,
+          "volume_usd": 147128.59,
+          "unique_slugs": 551
+        },
+        "crypto-updown-longer": {
+          "trades": 2625,
+          "trade_share": 0.0919,
+          "volume_usd": 62289.89,
+          "unique_slugs": 508
+        },
+        "eth-updown-15m": {
+          "trades": 685,
+          "trade_share": 0.024,
+          "volume_usd": 4382.64,
+          "unique_slugs": 333
+        },
+        "eth-updown-5m": {
+          "trades": 448,
+          "trade_share": 0.0157,
+          "volume_usd": 7711.45,
+          "unique_slugs": 184
+        },
+        "sol-updown-5m": {
+          "trades": 329,
+          "trade_share": 0.0115,
+          "volume_usd": 7851.56,
+          "unique_slugs": 145
+        },
+        "xrp-updown-5m": {
+          "trades": 167,
+          "trade_share": 0.0058,
+          "volume_usd": 1914.26,
+          "unique_slugs": 104
+        },
+        "bnb-updown-5m": {
+          "trades": 131,
+          "trade_share": 0.0046,
+          "volume_usd": 333.04,
+          "unique_slugs": 77
+        },
+        "doge-updown-5m": {
+          "trades": 84,
+          "trade_share": 0.0029,
+          "volume_usd": 1204.39,
+          "unique_slugs": 63
+        },
+        "sol-updown-15m": {
+          "trades": 65,
+          "trade_share": 0.0023,
+          "volume_usd": 722.98,
+          "unique_slugs": 35
+        },
+        "doge-updown-15m": {
+          "trades": 63,
+          "trade_share": 0.0022,
+          "volume_usd": 761.32,
+          "unique_slugs": 42
+        },
+        "xrp-updown-15m": {
+          "trades": 36,
+          "trade_share": 0.0013,
+          "volume_usd": 483.91,
+          "unique_slugs": 18
+        },
+        "bnb-updown-15m": {
+          "trades": 31,
+          "trade_share": 0.0011,
+          "volume_usd": 599.95,
+          "unique_slugs": 11
+        }
+      },
+      "non_btc_5m_trade_share": 0.2905,
+      "top_non_btc_5m_slugs": [
+        [
+          "eth-updown-1d-1797699600",
+          38
+        ],
+        [
+          "btc-updown-15m-1797498000",
+          38
+        ],
+        [
+          "sol-updown-1d-1797699600",
+          37
+        ],
+        [
+          "btc-updown-15m-1797293700",
+          35
+        ],
+        [
+          "btc-updown-1d-1797699600",
+          34
+        ],
+        [
+          "sol-updown-1d-1797267600",
+          32
+        ],
+        [
+          "btc-updown-15m-1797704100",
+          31
+        ],
+        [
+          "btc-updown-15m-1797466500",
+          31
+        ],
+        [
+          "btc-updown-15m-1797517800",
+          30
+        ],
+        [
+          "xrp-updown-1d-1797699600",
+          29
+        ],
+        [
+          "bnb-updown-1h-1797516000",
+          28
+        ],
+        [
+          "btc-updown-4h-1797771600",
+          27
+        ]
+      ]
+    },
+    "dangerously-skip-permissions": {
+      "user": "0xc53375ff94e96100f2b30a4b5775db35218d69a9",
+      "pages": 101,
+      "total_trades": 100853,
+      "families": {
+        "btc-updown-5m": {
+          "trades": 100853,
+          "trade_share": 1.0,
+          "volume_usd": 528604.54,
+          "unique_slugs": 1424
+        }
+      },
+      "non_btc_5m_trade_share": 0.0,
+      "top_non_btc_5m_slugs": []
+    }
+  }
+}

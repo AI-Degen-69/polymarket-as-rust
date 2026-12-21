@@ -64,7 +64,7 @@ The 9 accounts are an **exploratory, non-random sample** identified during live 
 - If an account creates outcome tokens via split and then sells them, trade-only net positions become negative. `oZbjLKy` and `ed2KAFE` show negative per-window net positions in `raw/wallet_4h_summary.json` (`trade_only_pnl_valid: false`).
 - For those accounts, **do not interpret `trade_only_pnl_to_resolution_usd` as true PnL**. Use leaderboard PnL for profitability and trades only for observed fill behavior.
 - For pure buy-only accounts (`sharpe-shooter`, `bayes-jumper`), settlement PnL from trade rows is exact before rebates because no sells/splits are observed and all net positions are non-negative. `raw/wallet_4h_summary.json` records this as `trade_only_pnl_valid: true`.
-- Leaderboard day/week/month PnL is marked equity change net of flows, so it can include unrealized marks and combos. The extreme negative day/week values for `oZbjLKy` and `ed2KAFE` (`-$344,436` day, `-$534,883` week for `oZbjLKy`; `-$277,990` day, `-$431,730` week for `ed2KAFE`) are inconsistent with their 5m trade flow and likely reflect a non-5m/position mark. This is unresolved and flagged for review.
+- Leaderboard day/week/month PnL is marked equity change net of flows, so it can include unrealized marks and combos. The extreme negative day/week values for `oZbjLKy` and `ed2KAFE` (`-$344,436` day, `-$534,883` week for `oZbjLKy`; `-$277,990` day, `-$431,730` week for `ed2KAFE`) conflict with their activity cash flow and `user-pnl`. Addendum §10.2 documents the evidence: an unredeemed split-leg mark artifact, not a 5m trading collapse. The exact vendor code path remains unconfirmed.
 
 ---
 
@@ -112,7 +112,7 @@ Source: `raw/wallet_api_snapshots.json`.
 Caveats:
 
 - 8 of 9 accounts have negative day PnL. The current day is not a profitable day for this sample.
-- 7 of 9 have positive week PnL. `oZbjLKy` and `ed2KAFE` have extreme negative week PnL despite positive month/all-time PnL; their weekly mark is unexplained by 5m trades.
+- 7 of 9 have positive week PnL. `oZbjLKy` and `ed2KAFE` show extreme negative week PnL despite positive month/all-time PnL. Addendum §10.2 shows this is an evidenced leaderboard/position-mark inconsistency tied to unredeemed split legs, not a realized 5m trading loss.
 - Maker rebates are material for `oZbjLKy`/`ed2KAFE` (`~$4.2k–$4.3k` all-time), but their trading PnL (all-time minus rebate) remains positive. For `sharpe-shooter`, `lousy-llama`, `hairyrhino`, rebates are `≤$1.9k` against `$10k–$68k` all-time PnL.
 - A small operator below the rebate volume threshold receives `0%` maker rebate; this reduces expected edge and must be included in any replication test.
 
@@ -161,9 +161,9 @@ The following comes from existing repository reports and was reported by the int
 - **Microstructure shift:** `99.86%` of integer-cent two-sided 10s snapshots (`9,609/9,622`) at `1¢`; mean queue ahead `339.1 → 1,318.1` replay (`1,497.8` live); empty-queue fills `44.9% → 2.5%` replay (`1.4%` live); `46-b` toxic gate activations `203.0/w → 1.84/w` (`110×` collapse). Source: same study.
 - **Lifecycle/discovery limitation (verified by code inspection):** lifecycle is hardcoded for 300-second epochs (`crates/risk-lifecycle/src/lifecycle.rs`, `epoch_duration_secs: 300`); discovery supports only `btc-updown-5m-` and `btc-updown-15m-` (`crates/feeds/src/discovery.rs`). No ETH/SOL/XRP discovery, no 1h/4h/daily market lifecycle support. This is why the 1h/4h pivot would not be quick.
 
-### 3.5 External market-structure context (reported by subagent, not saved to raw API files)
+### 3.5 External market-structure context (re-reported and partially corrected in addendum §10.4)
 
-The external research subagent queried Polymarket docs and live CLOB/Gamma data on `2026-12-21`. Treat as secondary evidence until re-fetched:
+The external research subagent queried Polymarket docs and live CLOB/Gamma data on `2026-12-21`. Treat section 3.5 as secondary where addendum §10.4 does not supersede it. Saved primary docs are under `raw/docs/`.
 
 - Taker fee formula `fee = C × feeRate × p × (1 − p)`; maker fee `0`. Reported taker rates: BTC 5m/15m `0.05`; other crypto `0.01`; sports/finance/politics-elections `0.05`; some categories `0.01` or `0`. Docs: `https://docs.polymarket.com/trading/fees`.
 - Maker rebates are volume-tiered: `0%` below `$200k` 30-day weighted maker volume, then `3%/7%/10%/15%`. Docs: `https://docs.polymarket.com/programs/maker-rebates`.
@@ -185,9 +185,8 @@ The external research subagent queried Polymarket docs and live CLOB/Gamma data 
 ### What is not established
 
 - That the top accounts' PnL comes primarily from a simple price ladder. They likely combine ladder quoting with inventory skew, fair-value modeling, splits/merges, risk limits, and possibly maker rebates.
-- That a small remote operator with `~104 ms` home TCP latency (from earlier `docs/path1-measurement-results.md`) can replicate their fills and PnL.
-- That any of these accounts is profitable specifically from BTC 5m alone; leaderboard PnL may include other markets/positions.
-- That the sampled accounts are representative of all profitable 5m traders.
+- That a small remote operator with `~104 ms` home RTT latency (addendum §10.4) can replicate their fills and PnL.
+- That the sampled accounts are a random or representative sample of all profitable 5m traders. Addendum §10.1 reduces, but does not remove, the “other markets” caveat: all-time closed positions are almost entirely BTC 5m.
 
 ---
 
@@ -250,7 +249,7 @@ The external research subagent queried Polymarket docs and live CLOB/Gamma data 
 
 ## 8. Open Questions for the Reviewer
 
-1. What is the true PnL composition of `oZbjLKy` and `ed2KAFE` given negative trade-only net positions and extreme day/week leaderboard moves? Do they use splits/mints/merges?
+1. ~~What is the true PnL composition of `oZbjLKy` and `ed2KAFE`...~~ **Resolved in §10.2:** both use split/redeem operations; the leaderboard loss is an API mark inconsistency, not a realized trading loss.
 2. Can a passive ladder at `~100 ms` latency achieve comparable fills once orders are behind existing queue depth at each level? We only measured top-of-book queue ahead for `46-b`.
 3. How much of top-wallet month/all-time PnL requires maker rebates above `$200k` 30-day weighted volume? The sample suggests trading PnL is positive without rebates for large accounts, but not proven for all.
 4. Does a full-range ladder remain profitable in the current `1¢` regime without causing large unpaired inventory tail risk?
@@ -269,5 +268,150 @@ The external research subagent queried Polymarket docs and live CLOB/Gamma data 
 | `raw/README.md` | Raw-file manifest and caveats. |
 
 ---
+
+## 10. Follow-Up Addendum — Reviewer Point-by-Point Evidence
+
+Added `2026-12-22` UTC after the first PR. This addendum answers the review questions and supersedes earlier uncertain statements where noted. All values below are pinned to the JSON files named in each subsection.
+
+### 10.1 Isolated BTC 5m PnL and market-family composition
+
+**7-day trade composition** (`raw/followup_7d_family_summary.json`, `raw/trades_7d/`):
+
+- All 9 original sampled wallets have **100% of 7-day fills in `btc-updown-5m`**.
+- `dangerously-skip-permissions` also has 100% `btc-updown-5m` 7-day fills (`100,853` rows; `raw/trades_7d/`).
+- `bosona` is **not** a pure BTC 5m account: `70.95%` `btc-updown-5m`, `12.73%` `btc-updown-15m`, `9.19%` longer crypto, remainder other assets (`28,574` rows). Exclude `bosona` from BTC 5m-only conclusions.
+
+**All-time CLOSED positions** (`raw/closed_positions/summary.json`, `collect_closed_positions.py`):
+
+- Pagination completed without caps (`capped: false`) for every wallet.
+- `sharpe-shooter` 14,757 rows: 100% BTC 5m.
+- `bayes-jumper` 11,415 rows: 100% BTC 5m.
+- `smushyferret` 1,143 rows: 100% BTC 5m.
+- `hairyrhino` 1,158 rows: 1,157 BTC 5m, **1 BTC 15m** (`+$53.95` row mark).
+- `lousy-llama` 7,505 rows: 7,436 BTC 5m, **69 BTC 15m** (`-$705.63` row mark).
+- `oZbjLKy` 9,140 rows, `ed2KAFE` 9,851 rows, `crunchysquid` 1,163 rows, `mopeytern` 938 rows: 100% BTC 5m.
+- **Do not sum row `realized_pnl` as account PnL.** For `sharpe-shooter` the row sum is `$8,642,817.01`, while `/v2/user-stats` all-time `realized_market_pnl` is about `$67,673`. Split legs and unredeemed losing tokens inflate row marks. Use these rows only for market-family classification.
+- Supported conclusion: these accounts are **almost entirely BTC 5m traders**, not multi-market accounts. `lousy-llama` has a small BTC 15m component that is immaterial to family classification.
+
+**Candidate checks** (`raw/followup_48w_candidate_summary.json`, `raw/taker_only_7d_summary.json`):
+
+- `bosona`: in the saved 48-window 5m slice, 571 fills, 43 active windows (`13.28`/window), 77.4% outside `[0.30, 0.65]`, buy-only in that slice, median clip `12.24` shares. 7-day `taker_only=true` returned `1,460` rows, so it is not a pure maker.
+- `dangerously-skip-permissions`: 7-day `taker_only=true` returned `73,981` rows; it is primarily a taker. All-time `/v2/user-stats` shows `realized_market_pnl` `$144,604.92`, maker rebate `$25,845.48`, taker rebate `$187,462.66`, fees `-$401,431.85`, volume `$20.33M`, `2,138,684` trades. Its PnL is not evidence for a passive maker ladder.
+- 7-day `taker_only=true` was `0` rows for each of the 9 original sampled wallets except `mopeytern` (`11,661` rows). The 8 pure-maker classification stands.
+
+### 10.2 `oZbjLKy` / `ed2KAFE` anomaly: activity cash flow versus leaderboard
+
+Sources: `raw/anomaly_activity_summary.json`, `raw/anomaly_cashflow_summary.json` (`collect_anomaly_cashflow.py`, 1-week window `1797292800..1797894000`), `raw/positions/`, `raw/wallet_pnl_snapshots_v2.json`.
+
+| Wallet | Period | SPLIT rows / USD | REDEEM rows / USD | MERGE USD | Reconstructed net cash flow | `/v2/user-pnl` position change | Leaderboard PnL |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| oZbjLKy | 7d | 1,995 / `$4,987,500.00` | 2,004 / `$4,394,940.64` | `$0` | **`+$473.68`** | `-$204.22` | `-$534,882.97` |
+| oZbjLKy | 1d | 288 / `$720,000.00` | 288 / `$622,326.32` | `$0` | **`-$281.74`** | `-$196.44` | `-$344,436.10` |
+| ed2KAFE | 7d | 1,995 / `$3,990,000.00` | 2,004 / `$3,263,653.48` | `$0` | **`-$2,526.81`** | `-$2,415.98` | `-$431,730.46` |
+| ed2KAFE | 1d | 288 / `$576,000.00` | 288 / `$465,461.17` | `$0` | **`-$1,015.27`** | `-$373.94` | `-$277,989.75` |
+
+Definitions:
+
+- `raw/anomaly_cashflow_summary.json` computes signed activity cash flow as `SELL proceeds − BUY cost − SPLIT cost + REDEEM + MERGE + rebates`. It excludes open inventory marks, so it is a cash-flow cross-check, not full economic PnL.
+- 7-day activity for both wallets contains no `MERGE`, `CONVERSION`, or withdrawal rows.
+- The cash-flow total is small and close in sign and magnitude to `/v2/user-pnl` 1d/1w changes. It contradicts a real `$432k–$535k` weekly trading loss.
+
+**Open-position mark artifact** (`raw/positions/*_summary.json`, fetched with `status=OPEN&filter_amount=0&include_archived=true`):
+
+- `oZbjLKy`: 5,633 open rows; **5,629 have `current_price = 0`**; summed open `unrealized_pnl` = **`-$5,716,192.92`**.
+- `ed2KAFE`: 5,395 open rows; **5,391 have `current_price = 0`**; summed open `unrealized_pnl` = **`-$4,516,627.08`**.
+- For comparison, `/v2/user-stats` all-time `unrealized_pnl` for the same wallets is only **`-$82.31`** and **`-$146.42`**.
+- `/v2/positions` also reports large open `realized_pnl` sums (`-$146k` / `-$173k`) that do not reconcile with `/v2/user-pnl` or `/v2/user-stats`.
+
+**Assessment:** `/v2/positions` marks thousands of unredeemed losing split legs at zero against their cost. That single-sided leg accounting is the likely source of both the huge open-position `unrealized_pnl` and the finite-window leaderboard loss. The reported day loss is not reconciled by `/v2/user-pnl` or activity cash flow, and its hundreds-of-thousands scale matches the position-mark distortion. The exact vendor implementation and daily attribution are not proven. **Use `/v2/user-stats`, `/v2/user-pnl`, and `/v2/activity` for PnL and cash flow.** Do not use `/v2/positions` row sums as account PnL. The inconsistency itself is verified.
+
+Consequence for the main report: these two wallets are **not** evidence that a profitable 5m maker can abruptly lose `$500k` in a week. They remain evidence of active, high-volume BTC 5m split/redeem market making.
+
+### 10.3 Rebate-tier dependence
+
+Sources: `raw/maker_tiers.json` (`collect_maker_tiers.py`, Gamma `POST /v1/maker-tier/tiers`, snapshot date `2026-12-21` unless noted), `raw/docs/maker-rebates.md`, `raw/wallet_pnl_snapshots_v2.json`.
+
+Tier distribution for the 11 checked wallets:
+
+| Tier | Rebate rate | Wallets |
+| --- | ---: | --- |
+| 0 / none | 0% | `mopeytern` (`$0` wV), `smushyferret` (`$110,662`), `hairyrhino` (`$109,985`), `crunchysquid` (`$110,397`) |
+| 1 | 3% | `sharpe-shooter` (`$803,303`), `lousy-llama` (`$955,910`) |
+| 2 | 7% | `bayes-jumper` (`$1.107M`), `oZbjLKy` (`$1.173M` own), `ed2KAFE` (`$1.216M` own), `bosona` (`$1.030M` own), `dangerously-skip-permissions` (`$959,847` own, snapshot `2026-12-20`) |
+
+- Docs confirm: maker fee `0%`; maker rebate `0%` under `$200,000` 30-day maker weighted volume, then `3% / 7% / 10% / 15%`. Fees are funded by taker fees; BTC 5m/15m taker fee rate is `0.05`, all other crypto `0.01`.
+- All-time maker rebate as share of all-time PnL is small for most sampled accounts: `sharpe-shooter` ~2.8%, `bayes-jumper` ~6.9%, `smushyferret` ~0.3%, `hairyrhino` ~0.2%, `lousy-llama` ~2.9%, `crunchysquid` ~0.1%, `mopeytern` 0%. It is material for `oZbjLKy` (`$4,170.58` vs ~`$11.1k` all-time, ~37.6%) and `ed2KAFE` (`$4,331.88` vs ~`$13.9k`, ~31.2%).
+- A small operator below `$200k` 30-day weighted volume receives `0%` rebate. At `p=0.50`, one share generates `$0.0125` taker fee; a 5-share clip generates `$0.0625`. A Tier 1 3% rebate on that clip is `$0.001875`; Tier 2 7% is `$0.004375`. Rebate is not the primary mechanism for most sampled PnL; it is a meaningful cushion for two high-volume accounts. Phase A must be evaluated at `0%` rebate.
+
+### 10.4 Live order-book depth, latency, and queue position
+
+Sources: `raw/orderbooks/orderbooks_snapshot.json`, `raw/orderbook_queue_analysis.json` (`analyze_orderbooks.py`), `raw/orderbook_depth_summary.json`, `raw/latency_probe.json`.
+
+**BTC 5m book** (5 snapshots 15s apart at `2026-12-21T23:15:00Z..23:16:04Z`, 2 outcomes each; 10 outcome-snapshots):
+
+| Metric | Value |
+| --- | ---: |
+| Spread | `1¢` on all 10 outcome-snapshots |
+| Best-bid range across snapshots | `0.15` to `0.83` |
+| Top bid size: median / min / max | `1,352.39` / `10` / `2,388` shares |
+| Top ask size: median / min / max | `828.88` / `10` / `2,323` shares |
+| Bid depth within 1¢: median | `2,480.88` shares |
+| Bid depth within 5¢: median | `9,324.38` shares |
+| Median single bid level size | `730.77` shares |
+| Median single ask level size | `733.30` shares |
+| `orderMinSize` / tick | `5` shares / `0.01` at snapshot |
+| `feesEnabled` / `makerRebatesFeeShareBps` | `true` / `10000` |
+| `clobRewards` | `null` on all sampled markets |
+
+- The 5-snapshot BTC 5m path moved from about `0.50/0.51` at `23:15:00Z` to `0.68/0.69` (outcome 0) at `23:15:16Z`, then `0.76/0.77` at `23:15:31Z`. Fair value can move many cents per 15 seconds.
+- A 5-share clip posted at the best bid joins behind a median of ~`1,352` shares at that level. The existing control replay's mean volume ahead (`1,318.129` shares) is consistent with this live snapshot. The queue is **not** a small retail queue.
+- `orderMinSize` is **5 shares**, per saved `place-orders.md`, not 5 USDC notional. Correct the earlier external-research statement.
+- `makerRebatesFeeShareBps=10000` means 100% of taker fees are shared through the maker program; it does not mean a given maker receives a rebate. `clobRewards=null` is consistent with no separate liquidity-reward allocation on these sampled markets.
+
+**Latency probe** (`raw/latency_probe.json`, Windows home workstation, sequential Python urllib full-response GET, `2026-12-21T23:16:04Z`):
+
+| Endpoint | Samples | p50 ms | p90 ms | min / max ms |
+| --- | ---: | ---: | ---: | ---: |
+| `clob.polymarket.com/time` | 15 | 118.19 | 133.99 | 101.61 / 197.80 |
+| `gamma-api.../events` | 10 | 45.12 | 89.64 | 29.63 / 101.86 |
+| `data-api.../user-stats` | 10 | 119.79 | 126.65 | 105.32 / 132.11 |
+| `clob.../book` | 10 | 104.48 | 117.27 | 81.79 / 118.50 |
+
+- These are HTTPS round-trip times from the home operator machine, not exchange colocation latency. One-way delay is not directly measured.
+- Relative to a 300-second window, `~104 ms` is small. Relative to a `15 s` fair-value repricing observed in the snapshots, it is material for cancel/replace and stale-quote risk. Maker orders can rest, but repricing and protective cancels are latency-bound.
+- Crypto taker delay docs correction: saved `raw/docs/changelog-predictions.md` shows `50 ms` on Aug 17, raised to `150 ms` on Sep 4, and a Dec 18 maintenance note saying crypto markets launch on NEX with `150 ms` and plan to lower to `100 ms`. The live market endpoint on `2026-12-21` returned `itode: true` (delay flag) and legacy `seconds_delay: 0`. The exact active value is not exposed by these endpoints. **Do not state `50 ms` as the Dec 21 delay.** Verify order-status timing before live execution.
+- This probe measures API latency only. It does not measure WebSocket feed lag, order-ack latency, or queue-position changes. Phase A replay must still apply conservative FIFO and a latency assumption.
+
+**Queue/rebate implication:** at `0%` rebate and a median top-level queue of ~`1,352` shares, a new 5-share ladder quote needs enough real flow or cancellations ahead to fill. Full-range quoting creates more price levels, but each level has its own queue. The data supports testing a multi-level ladder; it does not prove fills will improve by `10×`.
+
+### 10.5 Corrections to earlier statements
+
+1. **Taker delay:** earlier report said `50 ms` current; saved changelog shows that was Aug 17. Sep 4 raised it to `150 ms`; Dec 18 note planned `100 ms`. Live `itode=true`. Treat exact current delay as unverified.
+2. **Minimum order size:** earlier external note said `5 USDC notional`; saved docs and Gamma say **5 shares**.
+3. **“PnL may include other markets”:** mostly resolved. 7-day fills are 100% BTC 5m for all 9 original wallets; all-time CLOSED positions are BTC 5m except 1 row (`hairyrhino`) and 69 rows (`lousy-llama`) of BTC 15m. `bosona` is the mixed candidate and is excluded from pure-BTC-5m claims.
+4. **`oZbjLKy`/`ed2KAFE` weekly collapse:** not a real trading loss. Activity cash flow is roughly flat and `/v2/user-pnl` shows small changes. The leaderboard/positions marks are inconsistent with `/v2/user-stats` and are tied to unredeemed zero-price split legs.
+5. **`/v2/positions` PnL:** never use row sums as account PnL; use `/v2/user-stats`, `/v2/user-pnl`, and `/v2/activity`.
+
+### 10.6 Open questions after this addendum
+
+1. What exact vendor calculation produces the finite-window leaderboard loss and the zero-price open-leg mark? We have evidence of the inconsistency, not vendor confirmation.
+2. What is the true active crypto taker delay after Dec 18, and what does it imply for fill timing? Measure from live order acknowledgements before risking capital.
+3. Can a 5-share ladder at multiple levels get filled behind `~700–1,300` shares per level in the `1¢` regime? Only the Phase A replay can test this against conservative FIFO.
+4. Does the ladder stay positive at `0%` maker rebate and after adverse selection/markout? This remains unproven.
+
+### 10.7 Additional reproducibility commands
+
+```
+python docs/research/2026-12-22-5m-maker-edge-verification/collect_market_sources.py
+python docs/research/2026-12-22-5m-maker-edge-verification/analyze_orderbooks.py
+python docs/research/2026-12-22-5m-maker-edge-verification/collect_maker_tiers.py
+python docs/research/2026-12-22-5m-maker-edge-verification/collect_followup_wallets.py
+python docs/research/2026-12-22-5m-maker-edge-verification/collect_closed_positions.py
+python docs/research/2026-12-22-5m-maker-edge-verification/collect_anomaly_cashflow.py
+```
+
+---
+
+
 
 **Task complete for this report? No — reviewer verification is requested.** The author does not claim the proposed ladder strategy is validated or profitable.

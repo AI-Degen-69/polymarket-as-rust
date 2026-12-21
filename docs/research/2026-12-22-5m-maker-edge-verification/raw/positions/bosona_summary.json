@@ -1,0 +1,203 @@
+{
+  "rows": 511,
+  "pages": 2,
+  "status_counts": {
+    "OPEN": 13,
+    "REDEEMABLE": 498
+  },
+  "sum_realized_pnl": -419.65,
+  "sum_unrealized_pnl": -140.65,
+  "rows_current_price_zero": 190,
+  "families": {
+    "btc-updown-5m": {
+      "rows": 50,
+      "sum_unrealized_pnl": -54.04
+    },
+    "xrp-updown-5m": {
+      "rows": 67,
+      "sum_unrealized_pnl": 14.06
+    },
+    "crypto-updown-longer": {
+      "rows": 161,
+      "sum_unrealized_pnl": -79.68
+    },
+    "btc-updown-15m": {
+      "rows": 22,
+      "sum_unrealized_pnl": -27.88
+    },
+    "eth-updown-5m": {
+      "rows": 58,
+      "sum_unrealized_pnl": 2.87
+    },
+    "doge-updown-5m": {
+      "rows": 30,
+      "sum_unrealized_pnl": 3.25
+    },
+    "sol-updown-5m": {
+      "rows": 42,
+      "sum_unrealized_pnl": 0.19
+    },
+    "eth-updown-15m": {
+      "rows": 25,
+      "sum_unrealized_pnl": 1.29
+    },
+    "xrp-updown-15m": {
+      "rows": 7,
+      "sum_unrealized_pnl": 0.01
+    },
+    "bnb-updown-5m": {
+      "rows": 28,
+      "sum_unrealized_pnl": 0.8
+    },
+    "doge-updown-15m": {
+      "rows": 9,
+      "sum_unrealized_pnl": 0.35
+    },
+    "sol-updown-15m": {
+      "rows": 12,
+      "sum_unrealized_pnl": -1.85
+    }
+  },
+  "top_10_negative_unrealized": [
+    {
+      "slug": "btc-updown-5m-1797894300",
+      "condition_id": "0x01c3088c8104bc0e5dd992473064969f02000000000000000000000000000000",
+      "outcome": "Down",
+      "status": "OPEN",
+      "current_size": 376.0,
+      "avg_price": 0.595,
+      "current_price": 0.445,
+      "total_size": 376.0,
+      "realized_pnl": 0.0,
+      "unrealized_pnl": -56.4,
+      "total_pnl": -56.4,
+      "end_date": "2026-12-21"
+    },
+    {
+      "slug": "btc-updown-4h-1797886800",
+      "condition_id": "0x01b2b7393905c9ae551a321a65a486c4e6000000000000000000000000000000",
+      "outcome": "Down",
+      "status": "OPEN",
+      "current_size": 236.7638,
+      "avg_price": 0.28,
+      "current_price": 0.14,
+      "total_size": 236.7638,
+      "realized_pnl": 0.0,
+      "unrealized_pnl": -33.1469,
+      "total_pnl": -33.1469,
+      "end_date": "2026-12-22"
+    },
+    {
+      "slug": "bnb-updown-4h-1797886800",
+      "condition_id": "0x0114a04b5ac32058b13d4061ae6e0baf7e000000000000000000000000000000",
+      "outcome": "Down",
+      "status": "OPEN",
+      "current_size": 138.75,
+      "avg_price": 0.3036,
+      "current_price": 0.065,
+      "total_size": 138.75,
+      "realized_pnl": 0.0,
+      "unrealized_pnl": -33.1188,
+      "total_pnl": -33.1188,
+      "end_date": "2026-12-22"
+    },
+    {
+      "slug": "btc-updown-15m-1797894000",
+      "condition_id": "0x0135097152af7444dbf8aff56fbd737659000000000000000000000000000000",
+      "outcome": "Up",
+      "status": "OPEN",
+      "current_size": 74.923,
+      "avg_price": 0.48,
+      "current_price": 0.085,
+      "total_size": 74.923,
+      "realized_pnl": 0.0,
+      "unrealized_pnl": -29.5946,
+      "total_pnl": -29.5946,
+      "end_date": "2026-12-21"
+    },
+    {
+      "slug": "doge-updown-4h-1797886800",
+      "condition_id": "0x0118a7a69ebe1c8024efa3e9ee87186a96000000000000000000000000000000",
+      "outcome": "Down",
+      "status": "OPEN",
+      "current_size": 45.5,
+      "avg_price": 0.3794,
+      "current_price": 0.0615,
+      "total_size": 45.5,
+      "realized_pnl": 0.0,
+      "unrealized_pnl": -14.4668,
+      "total_pnl": -14.4668,
+      "end_date": "2026-12-22"
+    },
+    {
+      "slug": "xrp-updown-4h-1797886800",
+      "condition_id": "0x01628c97152de62629c85743c5dcb8eec4000000000000000000000000000000",
+      "outcome": "Down",
+      "status": "OPEN",
+      "current_size": 31.0,
+      "avg_price": 0.47,
+      "current_price": 0.145,
+      "total_size": 31.0,
+      "realized_pnl": 0.0,
+      "unrealized_pnl": -10.075,
+      "total_pnl": -10.075,
+      "end_date": "2026-12-22"
+    },
+    {
+      "slug": "sol-updown-5m-1790377500",
+      "condition_id": "0x7b00b1a96a4253863b659780ac96ce6da204fa257d08d6161d90a39ad851c8cc",
+      "outcome": "Up",
+      "status": "REDEEMABLE",
+      "current_size": 0.8125,
+      "avg_price": 0.84,
+      "current_price": 0.0,
+      "total_size": 0.8125,
+      "realized_pnl": 0.0,
+      "unrealized_pnl": -0.6825,
+      "total_pnl": -0.6825,
+      "end_date": "2026-09-25"
+    },
+    {
+      "slug": "doge-updown-1h-1795089600",
+      "condition_id": "0x0a416d2c530f09a4ad0a288ed0701eb9ef09b4c01d96e1409f31202e52e3a18e",
+      "outcome": "Down",
+      "status": "REDEEMABLE",
+      "current_size": 0.8571,
+      "avg_price": 0.79,
+      "current_price": 0.0,
+      "total_size": 0.8571,
+      "realized_pnl": 0.0,
+      "unrealized_pnl": -0.6771,
+      "total_pnl": -0.6771,
+      "end_date": "2026-11-19"
+    },
+    {
+      "slug": "ethereum-up-or-down-august-27-2026-3am-et",
+      "condition_id": "0xf7255e05d22acf6eb9f05c632ffca4c48f0371803e408c635392c527cf80cb4b",
+      "outcome": "Down",
+      "status": "REDEEMABLE",
+      "current_size": 0.9384,
+      "avg_price": 0.71,
+      "current_price": 0.0,
+      "total_size": 50.0,
+      "realized_pnl": -10.3029,
+      "unrealized_pnl": -0.6663,
+      "total_pnl": -10.9692,
+      "end_date": "2026-08-27"
+    },
+    {
+      "slug": "sol-updown-15m-1788345900",
+      "condition_id": "0xa99f7190d9d9a8eac8e180862734a67aa776e430c5f0b75662c8e97c912b7dd3",
+      "outcome": "Down",
+      "status": "REDEEMABLE",
+      "current_size": 0.8512,
+      "avg_price": 0.75,
+      "current_price": 0.0,
+      "total_size": 30.0,
+      "realized_pnl": -7.2872,
+      "unrealized_pnl": -0.6384,
+      "total_pnl": -7.9256,
+      "end_date": "2026-09-02"
+    }
+  ]
+}
