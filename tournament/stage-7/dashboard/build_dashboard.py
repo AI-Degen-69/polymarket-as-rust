@@ -1,8 +1,10 @@
-"""Build the Stage 7 pre-run dashboard (data.json + stage-7-dashboard.html).
+"""Build the Stage 7 dashboard (data.json + stage-7-dashboard.html).
 
-Stage 7 is LOCKED - PRE-REGISTERED (2026-12-18) and has not run yet. This
-builder writes the pre-run snapshot from the locked PLAN and the Stage 6
-anchor. It never invents run metrics: unmeasured rows carry null values.
+Stage 7 is INVALID: Attempt 3 of 46-b was stopped after 425 complete windows
+and invalidated by 2 Binance breaker trips (2026-12-21). Readiness gates
+S7_EXEC_DRY_RUN, S7_WIRE_LATENCY and S7_RELAYER_SIGNED passed; no live window
+entered the pooled confirmation series. This builder never invents run metrics:
+unmeasured rows carry null values.
 
 Run:
     py -3 tournament/stage-7/dashboard/build_dashboard.py
@@ -83,7 +85,7 @@ RUNS = [
         roleHe="ליד",
         block="S7-LEAD",
         params=dict(LEAD_PARAMS),
-        note="ליד יחיד מגודר · 345600s · 20ms · אפס הון אמיתי · ממתין לריצה",
+        note="ליד יחיד מגודר · 345600s · 20ms · ניסיון 3 הופסק ונפסל ב-425w (Net -$11.66) · לא במאגר",
     ),
     dict(
         cand="46-b-toxoff",
@@ -191,7 +193,7 @@ def build_payload() -> dict:
     plan_sha = sweep_row.sha256_of(PLAN)
     head = sweep_row.git(ROOT, "rev-parse", "--short", "HEAD")
     last_rust = sweep_row.git(ROOT, "log", "-1", "--format=%h %cI", "--", "crates", "Cargo.toml", "Cargo.lock")
-    status = "LOCKED - PRE-REGISTERED"
+    status = "INVALID"
 
     checklist = [
         dict(n=1, item="תוכנית שלב 7 נעולה (PLAN.md)", ok=bool(plan_sha),
@@ -209,11 +211,11 @@ def build_payload() -> dict:
         dict(n=6, item="Host ובינארי נעולים (AWS eu-west-1 · Ubuntu 24.04 x86_64 · gp3 >= 800 GiB · chrony < 1ms)",
              ok=None, detail="בינארי x86 נעוץ מחדש (ea3bb4d8 · תיקון rollover) · דיסק 800 GiB טרם חובר", src="measured"),
         dict(n=7, item="ריצת 46-b חיה (345600s · >= 1151 חלונות שלמים · סשן תקין)",
-             ok=None, detail="ממתין לריצה המגודרת היחידה", src="plan"),
+             ok=False, detail="ניסיון 3 נפסל: 425/1152 חלונות · Net -$11.66 · 2 עצירות breaker (W28, W277) · שוק 1¢ עמוק", src="measured"),
         dict(n=8, item="מאגר מאוחד (321w שלב 6 + חי) ושער BLOCK_CI95_LO_USD_W > $0/w",
-             ok=None, detail="ממתין לסיום הריצה החיה", src="plan"),
+             ok=None, detail="321w שלב 6 קפואים · 0 חלונות חיים נכנסו (ניסיון 3 נפסל)", src="recorded"),
         dict(n=9, item="דוח fill-ratio-audit.md (fill_ratio חי מול סימולציה · סיווג הדפסות · markouts)",
-             ok=None, detail="ממתין לריצה ולשחזור", src="plan"),
+             ok=None, detail="ממתין למועמד 1¢ נקי", src="plan"),
     ]
 
     record = {
@@ -230,22 +232,34 @@ def build_payload() -> dict:
         "host": "AWS eu-west-1 · Ubuntu 24.04 x86_64 · c7i.large · gp3 >= 800 GiB",
         "clock": "chrony offset < 1ms · בדיקת סטייה < 1000ms",
         "pooledPlan": (
-            f"321w (שלב 6) + — (שלב 7 חי) · K = max(12, round(N/25)) · "
+            f"321w (שלב 6) + 0w חיים (ניסיון 3 נפסל · לא במאגר) · K = max(12, round(N/25)) · "
             f"{GATES['blockBootDraws']:,} דגימות · seed {GATES['blockBootSeedBase']} + 1"
         ),
+        "attempt": "ניסיון 3 נפסל (2026-12-21) · 425w · Net -$11.66 · 2 עצירות breaker (W28, W277) · 0w נכנסו למאגר",
         "diagnostics": "46-b-toxoff · 46-b-ep08 · 46-b-optimistic · 86400s כל אחת · לא במאגר",
         "reports": "live-paper.md · fill-ratio-audit.md · relayer-implementation.md · checklists/live-readiness.md",
+    }
+
+    gate_status = {
+        "S7_EXEC_DRY_RUN": True,
+        "S7_WIRE_LATENCY": True,
+        "S7_LIVE_SESSION": False,
+        "S7_POOLED_CONFIRM": None,
+        "S7_RELAYER_SIGNED": True,
+        "S7_FILL_AUDIT": None,
     }
 
     meta = {
         "status": status,
         "statusNote": (
-            "תוכנית שלב 7 נעולה מראש (2026-12-18) וטרם רצה. הליד היחיד המגודר הוא 46-b "
-            "(Cap $100 · 20ms · 345600s) ואפס הון אמיתי. canary-live נשאר נעול."
+            "ניסיון 3 של 46-b הופסק ונפסל (2026-12-21) לאחר 425 חלונות שלמים (Net -$11.66) "
+            "ו-2 עצירות breaker ב-Binance (W28, W277) ומעבר השוק ל-1¢ עמוק. "
+            "3 שערי מוכנות והנדסה עברו. אפס חלונות חיים נכנסו למאגר; canary-live נשאר נעול."
         ),
-        "decisionOutcome": "PRE_REGISTERED",
-        "source": "pre-run",
+        "decisionOutcome": "INVALID",
+        "source": "invalidated",
         "windows": None,
+        "liveWindows": 0,
         "dates": None,
         "blocks": 0,
         "rows": len(rows),
@@ -253,13 +267,14 @@ def build_payload() -> dict:
         "scored": 0,
         "anchor": anchor,
         "gates": GATES,
+        "gateStatus": gate_status,
         "record": record,
         "binary": {"hash": None, "time": None, "pinnedHash": None},
         "checklist": checklist,
         "poolRows": [
             {"source": "Stage 6 · 46-b · 20ms", "windows": GATES["stage6PrefixWindows"], "status": "קפוא"},
-            {"source": "Stage 7 · 46-b · live", "windows": None, "status": "ממתין"},
-            {"source": "מאגר מאוחד", "windows": None, "status": "ממתין"},
+            {"source": "Stage 7 · 46-b · ניסיון 3", "windows": 0, "status": "נפסל · לא במאגר"},
+            {"source": "מאגר מאוחד", "windows": None, "status": "ריק מחלונות חיים"},
         ],
         "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
         "sha": hashlib.sha256((str(plan_sha) + head + status).encode()).hexdigest()[:12],

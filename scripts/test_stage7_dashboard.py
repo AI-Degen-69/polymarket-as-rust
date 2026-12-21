@@ -23,15 +23,28 @@ def _load_builder():
 build_dashboard = _load_builder()
 
 
-def test_pre_registered_payload_has_no_invented_results() -> None:
+def test_invalid_payload_has_no_invented_results() -> None:
     payload = build_dashboard.build_payload()
     meta, rows = payload["meta"], payload["rows"]
 
-    assert meta["status"] == "LOCKED - PRE-REGISTERED"
-    assert meta["decisionOutcome"] == "PRE_REGISTERED"
+    assert meta["status"] == "INVALID"
+    assert meta["decisionOutcome"] == "INVALID"
     assert meta["scored"] == 0
     assert meta["windows"] is None
+    assert meta["liveWindows"] == 0
     assert len(rows) == 4
+
+    gs = meta["gateStatus"]
+    assert [k for k, v in gs.items() if v is True] == [
+        "S7_EXEC_DRY_RUN", "S7_WIRE_LATENCY", "S7_RELAYER_SIGNED",
+    ]
+    assert gs["S7_LIVE_SESSION"] is False
+    assert gs["S7_POOLED_CONFIRM"] is None
+    assert gs["S7_FILL_AUDIT"] is None
+
+    pool = {p["source"]: p for p in meta["poolRows"]}
+    assert any(p["windows"] == 0 and "נפסל" in p["status"] for s, p in pool.items() if "ניסיון 3" in s)
+    assert "ריק" in pool["מאגר מאוחד"]["status"]
 
     lead = next(r for r in rows if r["role"] == "lead")
     assert lead["cand"] == "46-b"
@@ -88,7 +101,7 @@ def test_rendered_page_has_no_leftover_tokens() -> None:
     for html in (fresh, built):
         assert not [t for t in dashboard_page._TOKENS if t in html]
         assert re.search(r"__S7_[A-Z0-9_]+__", html) is None
-        assert "LOCKED - PRE-REGISTERED" in html
+        assert '"status":"INVALID"' in html
         assert "S7_EXEC_DRY_RUN" in html
         assert "canary-live" in html
         assert "46-b" in html

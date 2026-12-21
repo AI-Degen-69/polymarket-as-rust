@@ -53,6 +53,8 @@ p.note{color:var(--dim);margin:4px 0 14px;max-width:980px;font-size:13.5px}
 .banner b{color:var(--teal)}
 .banner.warn{background:var(--amber-bg);border-color:var(--amber-border);border-inline-start-color:var(--amber)}
 .banner.warn b{color:var(--amber)}
+.banner.fail{background:var(--red-bg);border-color:var(--red-border);border-inline-start-color:var(--red)}
+.banner.fail b{color:var(--red)}
 .grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:20px;margin-top:14px}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:14px}
 @media(max-width:980px){.grid2{grid-template-columns:1fr}}
@@ -1352,7 +1354,7 @@ function initRowModal(openRow){
 </script>
 
 <script>
-const DATA = {"meta":{"status":"LOCKED - PRE-REGISTERED","statusNote":"תוכנית שלב 7 נעולה מראש (2026-12-18) וטרם רצה. הליד היחיד המגודר הוא 46-b (Cap $100 · 20ms · 345600s) ואפס הון אמיתי. canary-live נשאר נעול.","decisionOutcome":"PRE_REGISTERED","source":"pre-run","windows":null,"dates":null,"blocks":0,"rows":4,"planned":4,"scored":0,"anchor":{"outcome":"GO_BOTH_20MS","poolSha":"5488b1c75b1b94e9c228f2f1a47aad95224f4747e91d16f5629b667a5ffa0f44","net0":79.36,"blockBootPosPct":92.97,"blockCiLo":-0.0768,"blockCiHi":0.5956,"windows":321,"fills":243,"winPct":67.0,"maxDd":2.0},"gates":{"blocking":["S7_EXEC_DRY_RUN","S7_WIRE_LATENCY","S7_LIVE_SESSION","S7_POOLED_CONFIRM","S7_RELAYER_SIGNED","S7_FILL_AUDIT"],"execSignP50MaxUs":100,"execSignP99MaxUs":500,"wireP95MaxMs":100,"clockOffsetMaxMs":1000,"leadDurationSecs":345600,"leadMinCompleteWindows":1151,"diagDurationSecs":86400,"stage6PrefixWindows":321,"blockBootTargetWindows":25,"blockBootMinBlocks":12,"blockBootDraws":10000,"blockBootSeedBase":20261129,"pooledCiLoMinUsdW":0.0},"record":{"head":"4c25536","lastRust":"8414ca4 2026-12-19T22:01:15+02:00","planSha":"52802ce474622225ef14a5a50a95eb6355de7dce9f7d9a8fcf8df5ce909f3486","stage6Outcome":"GO_BOTH_20MS","stage6PoolSha":"5488b1c75b1b94e9c228f2f1a47aad95224f4747e91d16f5629b667a5ffa0f44","stage6Anchor":"46-b · 20ms · Net +$79.36 · BLOCK_BOOT_POS_PCT 92.97% · 321w · MaxDD 2% · GO_BOTH_20MS","host":"AWS eu-west-1 · Ubuntu 24.04 x86_64 · c7i.large · gp3 >= 800 GiB","clock":"chrony offset \u003c 1ms · בדיקת סטייה \u003c 1000ms","pooledPlan":"321w (שלב 6) + — (שלב 7 חי) · K = max(12, round(N/25)) · 10,000 דגימות · seed 20261129 + 1","diagnostics":"46-b-toxoff · 46-b-ep08 · 46-b-optimistic · 86400s כל אחת · לא במאגר","reports":"live-paper.md · fill-ratio-audit.md · relayer-implementation.md · checklists/live-readiness.md"},"binary":{"hash":null,"time":null,"pinnedHash":null},"checklist":[{"n":1,"item":"תוכנית שלב 7 נעולה (PLAN.md)","ok":true,"detail":"52802ce474622225","src":"measured"},{"n":2,"item":"שלב 6 הושלם (GO_BOTH_20MS · 46-b ב-20ms)","ok":true,"detail":"46-b · 20ms · 321w · Net +$79.36","src":"recorded"},{"n":3,"item":"דוח relayer-implementation.md והטמעת חתימת Deposit Wallet EIP-712 Batch","ok":true,"detail":"מוּזג ב-PR #330","src":"measured"},{"n":4,"item":"בדיקת exec --mode dry-run (יציאה 0 · חתימה P50/P99 · 0 הפרות)","ok":true,"detail":"c7i.large · P50 67us · P99 80.1us · exit 0 · 3 ריצות","src":"measured"},{"n":5,"item":"בדיקת השהיה 24 h (REST/WS p95 · סטיית שעון)","ok":true,"detail":"REST p95 26.9ms · WS p95 81.9ms · offset 0.003ms · בקרה 70.0ms","src":"measured"},{"n":6,"item":"Host ובינארי נעולים (AWS eu-west-1 · Ubuntu 24.04 x86_64 · gp3 >= 800 GiB · chrony \u003c 1ms)","ok":null,"detail":"בינארי x86 נעוץ מחדש (ea3bb4d8 · תיקון rollover) · דיסק 800 GiB טרם חובר","src":"measured"},{"n":7,"item":"ריצת 46-b חיה (345600s · >= 1151 חלונות שלמים · סשן תקין)","ok":null,"detail":"ממתין לריצה המגודרת היחידה","src":"plan"},{"n":8,"item":"מאגר מאוחד (321w שלב 6 + חי) ושער BLOCK_CI95_LO_USD_W > $0/w","ok":null,"detail":"ממתין לסיום הריצה החיה","src":"plan"},{"n":9,"item":"דוח fill-ratio-audit.md (fill_ratio חי מול סימולציה · סיווג הדפסות · markouts)","ok":null,"detail":"ממתין לריצה ולשחזור","src":"plan"}],"poolRows":[{"source":"Stage 6 · 46-b · 20ms","windows":321,"status":"קפוא"},{"source":"Stage 7 · 46-b · live","windows":null,"status":"ממתין"},{"source":"מאגר מאוחד","windows":null,"status":"ממתין"}],"built":"2026-12-19T20:52Z","sha":"2a39158fe566"},"rows":[{"id":"46-b","cand":"46-b","sourceId":"46-b","block":"S7-LEAD","canonBlock":"S7-LEAD","arm":"lat20","cfgCanon":"46-b","parent":null,"runType":"lead","runLabel":"ליד מגודר","role":"lead","roleHe":"ליד","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.02","AdmitCxl":"false","Cap":"$100","QueueDecay":"conservative","Duration":"345600s","Lat":"20"},"measured":false,"net0":null,"maxdd":null,"fills":null,"logN":null,"blockCiLo":null,"blockCiHi":null,"blockBootPosPct":null,"winPct":null,"eq":[],"b0":0,"gate":null,"gates":null,"gateVals":null,"note":"ליד יחיד מגודר · 345600s · 20ms · אפס הון אמיתי · ממתין לריצה"},{"id":"46-b-toxoff","cand":"46-b-toxoff","sourceId":"46-b-toxoff","block":"S7-DIAG","canonBlock":"S7-DIAG","arm":"lat20","cfgCanon":"46-b-toxoff","parent":null,"runType":"diagnostic","runLabel":"אבחון","role":"diagnostic","roleHe":"אבחון","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"off","AdmitCxl":"false","Cap":"$100","QueueDecay":"conservative","Duration":"86400s","Lat":"20"},"measured":false,"net0":null,"maxdd":null,"fills":null,"logN":null,"blockCiLo":null,"blockCiHi":null,"blockBootPosPct":null,"winPct":null,"eq":[],"b0":0,"gate":null,"gates":null,"gateVals":null,"note":"אבחוני בלבד: ללא שער רעילות · לא במאגר · לא מקודם"},{"id":"46-b-ep08","cand":"46-b-ep08","sourceId":"46-b-ep08","block":"S7-DIAG","canonBlock":"S7-DIAG","arm":"lat20","cfgCanon":"46-b-ep08","parent":null,"runType":"diagnostic","runLabel":"אבחון","role":"diagnostic","roleHe":"אבחון","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.02","AdmitCxl":"false","Cap":"$100","QueueDecay":"conservative","Duration":"86400s","Lat":"20"},"measured":false,"net0":null,"maxdd":null,"fills":null,"logN":null,"blockCiLo":null,"blockCiHi":null,"blockBootPosPct":null,"winPct":null,"eq":[],"b0":0,"gate":null,"gates":null,"gateVals":null,"note":"אבחוני בלבד: EP 0.8 · לא במאגר · לא מקודם"},{"id":"46-b-optimistic","cand":"46-b-optimistic","sourceId":"46-b-optimistic","block":"S7-DIAG","canonBlock":"S7-DIAG","arm":"lat20","cfgCanon":"46-b-optimistic","parent":null,"runType":"diagnostic","runLabel":"אבחון","role":"diagnostic","roleHe":"אבחון","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.02","AdmitCxl":"false","Cap":"$100","QueueDecay":"optimistic","Duration":"86400s","Lat":"20"},"measured":false,"net0":null,"maxdd":null,"fills":null,"logN":null,"blockCiLo":null,"blockCiHi":null,"blockBootPosPct":null,"winPct":null,"eq":[],"b0":0,"gate":null,"gates":null,"gateVals":null,"note":"אבחוני בלבד: QueueDecay optimistic · לא במאגר · לא מקודם"}]};
+const DATA = {"meta":{"status":"INVALID","statusNote":"ניסיון 3 של 46-b הופסק ונפסל (2026-12-21) לאחר 425 חלונות שלמים (Net -$11.66) ו-2 עצירות breaker ב-Binance (W28, W277) ומעבר השוק ל-1¢ עמוק. 3 שערי מוכנות והנדסה עברו. אפס חלונות חיים נכנסו למאגר; canary-live נשאר נעול.","decisionOutcome":"INVALID","source":"invalidated","windows":null,"liveWindows":0,"dates":null,"blocks":0,"rows":4,"planned":4,"scored":0,"anchor":{"outcome":"GO_BOTH_20MS","poolSha":"5488b1c75b1b94e9c228f2f1a47aad95224f4747e91d16f5629b667a5ffa0f44","net0":79.36,"blockBootPosPct":92.97,"blockCiLo":-0.0768,"blockCiHi":0.5956,"windows":321,"fills":243,"winPct":67.0,"maxDd":2.0},"gates":{"blocking":["S7_EXEC_DRY_RUN","S7_WIRE_LATENCY","S7_LIVE_SESSION","S7_POOLED_CONFIRM","S7_RELAYER_SIGNED","S7_FILL_AUDIT"],"execSignP50MaxUs":100,"execSignP99MaxUs":500,"wireP95MaxMs":100,"clockOffsetMaxMs":1000,"leadDurationSecs":345600,"leadMinCompleteWindows":1151,"diagDurationSecs":86400,"stage6PrefixWindows":321,"blockBootTargetWindows":25,"blockBootMinBlocks":12,"blockBootDraws":10000,"blockBootSeedBase":20261129,"pooledCiLoMinUsdW":0.0},"gateStatus":{"S7_EXEC_DRY_RUN":true,"S7_WIRE_LATENCY":true,"S7_LIVE_SESSION":false,"S7_POOLED_CONFIRM":null,"S7_RELAYER_SIGNED":true,"S7_FILL_AUDIT":null},"record":{"head":"3017f22","lastRust":"8414ca4 2026-12-19T22:01:15+02:00","planSha":"52802ce474622225ef14a5a50a95eb6355de7dce9f7d9a8fcf8df5ce909f3486","stage6Outcome":"GO_BOTH_20MS","stage6PoolSha":"5488b1c75b1b94e9c228f2f1a47aad95224f4747e91d16f5629b667a5ffa0f44","stage6Anchor":"46-b · 20ms · Net +$79.36 · BLOCK_BOOT_POS_PCT 92.97% · 321w · MaxDD 2% · GO_BOTH_20MS","host":"AWS eu-west-1 · Ubuntu 24.04 x86_64 · c7i.large · gp3 >= 800 GiB","clock":"chrony offset \u003c 1ms · בדיקת סטייה \u003c 1000ms","pooledPlan":"321w (שלב 6) + 0w חיים (ניסיון 3 נפסל · לא במאגר) · K = max(12, round(N/25)) · 10,000 דגימות · seed 20261129 + 1","attempt":"ניסיון 3 נפסל (2026-12-21) · 425w · Net -$11.66 · 2 עצירות breaker (W28, W277) · 0w נכנסו למאגר","diagnostics":"46-b-toxoff · 46-b-ep08 · 46-b-optimistic · 86400s כל אחת · לא במאגר","reports":"live-paper.md · fill-ratio-audit.md · relayer-implementation.md · checklists/live-readiness.md"},"binary":{"hash":null,"time":null,"pinnedHash":null},"checklist":[{"n":1,"item":"תוכנית שלב 7 נעולה (PLAN.md)","ok":true,"detail":"52802ce474622225","src":"measured"},{"n":2,"item":"שלב 6 הושלם (GO_BOTH_20MS · 46-b ב-20ms)","ok":true,"detail":"46-b · 20ms · 321w · Net +$79.36","src":"recorded"},{"n":3,"item":"דוח relayer-implementation.md והטמעת חתימת Deposit Wallet EIP-712 Batch","ok":true,"detail":"מוּזג ב-PR #330","src":"measured"},{"n":4,"item":"בדיקת exec --mode dry-run (יציאה 0 · חתימה P50/P99 · 0 הפרות)","ok":true,"detail":"c7i.large · P50 67us · P99 80.1us · exit 0 · 3 ריצות","src":"measured"},{"n":5,"item":"בדיקת השהיה 24 h (REST/WS p95 · סטיית שעון)","ok":true,"detail":"REST p95 26.9ms · WS p95 81.9ms · offset 0.003ms · בקרה 70.0ms","src":"measured"},{"n":6,"item":"Host ובינארי נעולים (AWS eu-west-1 · Ubuntu 24.04 x86_64 · gp3 >= 800 GiB · chrony \u003c 1ms)","ok":null,"detail":"בינארי x86 נעוץ מחדש (ea3bb4d8 · תיקון rollover) · דיסק 800 GiB טרם חובר","src":"measured"},{"n":7,"item":"ריצת 46-b חיה (345600s · >= 1151 חלונות שלמים · סשן תקין)","ok":false,"detail":"ניסיון 3 נפסל: 425/1152 חלונות · Net -$11.66 · 2 עצירות breaker (W28, W277) · שוק 1¢ עמוק","src":"measured"},{"n":8,"item":"מאגר מאוחד (321w שלב 6 + חי) ושער BLOCK_CI95_LO_USD_W > $0/w","ok":null,"detail":"321w שלב 6 קפואים · 0 חלונות חיים נכנסו (ניסיון 3 נפסל)","src":"recorded"},{"n":9,"item":"דוח fill-ratio-audit.md (fill_ratio חי מול סימולציה · סיווג הדפסות · markouts)","ok":null,"detail":"ממתין למועמד 1¢ נקי","src":"plan"}],"poolRows":[{"source":"Stage 6 · 46-b · 20ms","windows":321,"status":"קפוא"},{"source":"Stage 7 · 46-b · ניסיון 3","windows":0,"status":"נפסל · לא במאגר"},{"source":"מאגר מאוחד","windows":null,"status":"ריק מחלונות חיים"}],"built":"2026-12-21T19:03Z","sha":"c95cecb18804"},"rows":[{"id":"46-b","cand":"46-b","sourceId":"46-b","block":"S7-LEAD","canonBlock":"S7-LEAD","arm":"lat20","cfgCanon":"46-b","parent":null,"runType":"lead","runLabel":"ליד מגודר","role":"lead","roleHe":"ליד","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.02","AdmitCxl":"false","Cap":"$100","QueueDecay":"conservative","Duration":"345600s","Lat":"20"},"measured":false,"net0":null,"maxdd":null,"fills":null,"logN":null,"blockCiLo":null,"blockCiHi":null,"blockBootPosPct":null,"winPct":null,"eq":[],"b0":0,"gate":null,"gates":null,"gateVals":null,"note":"ליד יחיד מגודר · 345600s · 20ms · ניסיון 3 הופסק ונפסל ב-425w (Net -$11.66) · לא במאגר"},{"id":"46-b-toxoff","cand":"46-b-toxoff","sourceId":"46-b-toxoff","block":"S7-DIAG","canonBlock":"S7-DIAG","arm":"lat20","cfgCanon":"46-b-toxoff","parent":null,"runType":"diagnostic","runLabel":"אבחון","role":"diagnostic","roleHe":"אבחון","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"off","AdmitCxl":"false","Cap":"$100","QueueDecay":"conservative","Duration":"86400s","Lat":"20"},"measured":false,"net0":null,"maxdd":null,"fills":null,"logN":null,"blockCiLo":null,"blockCiHi":null,"blockBootPosPct":null,"winPct":null,"eq":[],"b0":0,"gate":null,"gates":null,"gateVals":null,"note":"אבחוני בלבד: ללא שער רעילות · לא במאגר · לא מקודם"},{"id":"46-b-ep08","cand":"46-b-ep08","sourceId":"46-b-ep08","block":"S7-DIAG","canonBlock":"S7-DIAG","arm":"lat20","cfgCanon":"46-b-ep08","parent":null,"runType":"diagnostic","runLabel":"אבחון","role":"diagnostic","roleHe":"אבחון","params":{"Bankroll":"large","EP":"0.8","c":"0.25","Tox":"$0.02","AdmitCxl":"false","Cap":"$100","QueueDecay":"conservative","Duration":"86400s","Lat":"20"},"measured":false,"net0":null,"maxdd":null,"fills":null,"logN":null,"blockCiLo":null,"blockCiHi":null,"blockBootPosPct":null,"winPct":null,"eq":[],"b0":0,"gate":null,"gates":null,"gateVals":null,"note":"אבחוני בלבד: EP 0.8 · לא במאגר · לא מקודם"},{"id":"46-b-optimistic","cand":"46-b-optimistic","sourceId":"46-b-optimistic","block":"S7-DIAG","canonBlock":"S7-DIAG","arm":"lat20","cfgCanon":"46-b-optimistic","parent":null,"runType":"diagnostic","runLabel":"אבחון","role":"diagnostic","roleHe":"אבחון","params":{"Bankroll":"large","EP":"0.7","c":"0.25","Tox":"$0.02","AdmitCxl":"false","Cap":"$100","QueueDecay":"optimistic","Duration":"86400s","Lat":"20"},"measured":false,"net0":null,"maxdd":null,"fills":null,"logN":null,"blockCiLo":null,"blockCiHi":null,"blockBootPosPct":null,"winPct":null,"eq":[],"b0":0,"gate":null,"gates":null,"gateVals":null,"note":"אבחוני בלבד: QueueDecay optimistic · לא במאגר · לא מקודם"}]};
 const M = DATA.meta, ROWS = DATA.rows;
 const G = M.gates;
 
@@ -1387,6 +1389,11 @@ function winCount(r){
   return null;
 }
 function gateMap(r){
+  if(M.gateStatus && r.role === "lead"){
+    const out = {};
+    G.blocking.forEach(k => { out[k] = M.gateStatus[k] == null ? null : M.gateStatus[k] === true; });
+    return out;
+  }
   const src = r.gates || {};
   const out = {};
   G.blocking.forEach(k => { out[k] = src[k] == null ? null : src[k] === true; });
@@ -1409,15 +1416,17 @@ function rowFailReason(r){
 document.getElementById("metaline").innerHTML = [
   ["מצב", statusHe(M.status)],
   ["ליד", "46-b"],
-  ["חלונות חיים", "—"],
+  ["חלונות חיים", M.liveWindows == null ? "—" : String(M.liveWindows)],
   ["שערים", String(G.blocking.length)]
 ].map(([k,v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join("");
 document.getElementById("built").textContent = fmtTime(M.built);
 document.getElementById("sha").textContent = M.sha;
-document.getElementById("srcFooter").textContent = "הדף במצב טרום־ריצה. כל המדדים המתוכננים יוצגו לאחר סיום הריצה.";
+document.getElementById("srcFooter").textContent = M.decisionOutcome === "INVALID"
+  ? "הדף מציג את מצב הניסיון האחרון: ניסיון 3 נפסל. אף חלון לא נכנס למאגר."
+  : "הדף במצב טרום־ריצה. כל המדדים המתוכננים יוצגו לאחר סיום הריצה.";
 
 const sb = document.getElementById("statusBanner");
-sb.className = "banner warn";
+sb.className = M.decisionOutcome === "INVALID" ? "banner fail" : "banner warn";
 sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)}</div>`;
 
 const statusKnowEl = document.getElementById("statusKnowLi");
@@ -1425,10 +1434,11 @@ if(statusKnowEl){
   statusKnowEl.innerHTML = `<span class="pill ${oc[1]}">מצב</span> <b>${esc(oc[0])}.</b> ${esc(oc[2])}`;
 }
 
+const passedGates = G.blocking.filter(k => (M.gateStatus || {})[k] === true).length;
 document.getElementById("kpis").innerHTML = [
-  ["שורות מתוכננות", frac(M.planned, M.planned), "מתוכנן · טרם נמדד"],
-  ["שערים חוסמים", frac(0, G.blocking.length), "כל ששת השערים נדרשים יחד"],
-  ["חלונות חיים", "—", `נדרשים ${G.leadMinCompleteWindows} חלונות שלמים לפחות`]
+  ["שורות מתוכננות", frac(M.planned, M.planned), M.decisionOutcome === "INVALID" ? "לא הורצו · ניסיון 3 נפסל" : "מתוכנן · טרם נמדד"],
+  ["שערים חוסמים", frac(passedGates, G.blocking.length), "3 עברו · S7_LIVE_SESSION נפסל · 2 ממתינים"],
+  ["חלונות חיים", M.liveWindows == null ? "—" : String(M.liveWindows), "425w בניסיון 3 נפסלו · לא במאגר"]
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
 
 /* ---- 01 parameter matrix ---- */
@@ -1469,11 +1479,12 @@ function rowHTML(r){
   const why = rowFailReason(r);
   const gm = gateMap(r);
   const verdict = !r.measured
-    ? (r.role === "diagnostic" ? '<span class="pill n">אבחוני</span>' : '<span class="pill n">ממתין</span>')
+    ? (r.role === "diagnostic" ? '<span class="pill n">אבחוני</span>'
+      : (M.decisionOutcome === "INVALID" && r.role === "lead" ? '<span class="pill fail">נפסל</span>' : '<span class="pill n">ממתין</span>'))
     : eligOf(r) ? '<span class="pill pass">PASS (6/6)</span>' : '<span class="pill fail">FAIL</span>';
-  const execCell = !r.measured ? '<span class="pill n">ממתין</span>'
+  const execCell = gm.S7_EXEC_DRY_RUN === false || gm.S7_LIVE_SESSION === false ? '<span class="pill fail">פער</span>'
     : gm.S7_EXEC_DRY_RUN === true && gm.S7_LIVE_SESSION === true ? '<span class="pill pass">תקין</span>'
-    : gm.S7_EXEC_DRY_RUN === false || gm.S7_LIVE_SESSION === false ? '<span class="pill fail">פער</span>'
+    : !r.measured ? '<span class="pill n">ממתין</span>'
     : '<span class="pill n">—</span>';
   return `<tr tabindex="0" data-row="${ROWS.indexOf(r)}">
     <td class="cg-id"><span class="src">${esc(bcode(r))}</span></td>
@@ -1495,11 +1506,13 @@ initResults({eligOf:eligOf, rowHTML:rowHTML, defaultsRowHTML:defaultsRowHTML, co
            {id:"fRole", test:function(r, v){ return !v || r.role === v; }}],
   buttons:[["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]});
 
+const invalid = M.decisionOutcome === "INVALID";
 document.getElementById("verdictStrip").innerHTML = [
-  {c:"warn", k:"מצב השלב", v:esc(oc[0]), s:esc(oc[2])},
+  {c:oc[1], k:"מצב השלב", v:esc(oc[0]), s:esc(oc[2])},
   {c:"info", k:"מועמד מגודר", v:"46-b", s:"Cap $100 · 20ms · 345600s · אפס הון אמיתי"},
-  {c:"info", k:"שערים שנמדדו", v:frac(0, G.blocking.length), s:"כל השערים ממתינים לריצה"},
-  {c:"info", k:"מאגר מאוחד", v:"321 + —", s:"שלב 6 קפוא · שלב 7 ממתין"}
+  {c:invalid ? "fail" : "info", k:"שערים שנמדדו", v:invalid ? `${passedGates}/6 עברו` : frac(0, G.blocking.length),
+   s:invalid ? "S7_LIVE_SESSION נפסל · 2 שערים ממתינים" : "כל השערים ממתינים לריצה"},
+  {c:"info", k:"מאגר מאוחד", v:"321 + 0", s:invalid ? "שלב 6 קפוא · 425w של ניסיון 3 לא נכנסו" : "שלב 6 קפוא · שלב 7 ממתין"}
 ].map(o=>`<div class="vcard ${o.c}"><div class="vk"><span>${o.k}</span></div><div class="vv" style="font-size:${String(o.v).length>14?'16px':'24px'}">${o.v}</div><div class="vs">${o.s}</div></div>`).join("");
 
 /* ---- 04 analysis ---- */
@@ -1524,9 +1537,10 @@ document.getElementById("armCards").innerHTML = [
   </div>`
 ].join("");
 
-document.getElementById("poolTag").textContent = "ממתין לריצה";
-document.getElementById("poolChart").innerHTML =
-  '<p class="small">המאגר המאוחד ייבנה אחרי סיום הריצה החיה. הוא יכלול <bdi dir="ltr">321</bdi> חלונות שלב 6 ואת כל חלונות <bdi dir="ltr">46-b</bdi> השלמים, בסדר כרונולוגי. Bootstrap בלוקים שווים ירוץ על <bdi dir="ltr">N</bdi> שיתקבל בפועל.</p>';
+document.getElementById("poolTag").textContent = invalid ? "ריק מחלונות חיים · ממתין למועמד 1¢" : "ממתין לריצה";
+document.getElementById("poolChart").innerHTML = invalid
+  ? '<p class="small">ניסיון 3 נפסל ולכן אף חלון חי לא נכנס למאגר. <bdi dir="ltr">321</bdi> חלונות שלב 6 נשארים קפואים, ומאגר האישור ממתין למועמד <bdi dir="ltr">1¢</bdi> נקי.</p>'
+  : '<p class="small">המאגר המאוחד ייבנה אחרי סיום הריצה החיה. הוא יכלול <bdi dir="ltr">321</bdi> חלונות שלב 6 ואת כל חלונות <bdi dir="ltr">46-b</bdi> השלמים, בסדר כרונולוגי. Bootstrap בלוקים שווים ירוץ על <bdi dir="ltr">N</bdi> שיתקבל בפועל.</p>';
 
 /* ---- 05 record ---- */
 const rec = M.record || {};
@@ -1548,8 +1562,9 @@ const srcBadge = s => s==="recorded" ? `<span class="pill warn">נרשם מהמ�
 document.querySelector("#recTbl tbody").innerHTML = rowsRec.map(([k,v,src]) =>
   `<tr><td>${esc(k)}</td><td class="src" style="word-break:break-all">${esc(v==null?"—":v)}</td><td>${srcBadge(src)}</td></tr>`).join("");
 
-document.getElementById("poolLeadNote").innerHTML =
-  `שלב <bdi dir="ltr">7</bdi> טרם אסף חלונות חיים. המאגר המאוחד יחבר <bdi dir="ltr">321</bdi> חלונות שלב 6 עם חלונות <bdi dir="ltr">46-b</bdi> השלמים, לפי סדר כרונולוגי וללא חפיפה.`;
+document.getElementById("poolLeadNote").innerHTML = invalid
+  ? `שלב <bdi dir="ltr">7</bdi> אינו מוסיף חלונות חיים. ניסיון <bdi dir="ltr">3</bdi> של <bdi dir="ltr">46-b</bdi> נפסל ב-<bdi dir="ltr">425</bdi> חלונות (<bdi dir="ltr">2</bdi> עצירות <code>breaker</code>), ולכן <bdi dir="ltr">321</bdi> חלונות שלב 6 נשארים קפואים בלבד.`
+  : `שלב <bdi dir="ltr">7</bdi> טרם אסף חלונות חיים. המאגר המאוחד יחבר <bdi dir="ltr">321</bdi> חלונות שלב 6 עם חלונות <bdi dir="ltr">46-b</bdi> השלמים, לפי סדר כרונולוגי וללא חפיפה.`;
 
 const poolRows = M.poolRows || [];
 document.querySelector("#poolTbl tbody").innerHTML = poolRows.length
@@ -1614,7 +1629,8 @@ initGatesMatrix({gates:gates, gatePass:function(r, id){ return gateMap(r)[id]; }
   verdictLabel:"כל 6 התנאים יחד (AND)", nullTxt:"ממתין",
   headCell:function(r){ return esc(ccode(r)) + ' <span class="g-sub">' + esc(ROLE[r.role] || r.role) + '</span>'; },
   verdictCell:function(r, states){
-    if(r.role === "diagnostic") return '<td class="g-na">אבחוני<span class="g-note">לא במאגר</span></td>';
+    if(r.role === "diagnostic") return '<td class="g-na">אבחוני<span class="g-note">לא הורצה</span></td>';
+    if(M.decisionOutcome === "INVALID") return '<td class="g-fail">נפסל<span class="g-note">ניסיון 3 · 425w</span></td>';
     return '<td class="g-na">ממתין<span class="g-note">טרם רץ</span></td>';
   },
   initialRows:function(){ return window.__filteredRows || ROWS; },

@@ -34,6 +34,11 @@ function winCount(r){
   return null;
 }
 function gateMap(r){
+  if(M.gateStatus && r.role === "lead"){
+    const out = {};
+    G.blocking.forEach(k => { out[k] = M.gateStatus[k] == null ? null : M.gateStatus[k] === true; });
+    return out;
+  }
   const src = r.gates || {};
   const out = {};
   G.blocking.forEach(k => { out[k] = src[k] == null ? null : src[k] === true; });
@@ -56,15 +61,17 @@ function rowFailReason(r){
 document.getElementById("metaline").innerHTML = [
   ["מצב", statusHe(M.status)],
   ["ליד", "46-b"],
-  ["חלונות חיים", "—"],
+  ["חלונות חיים", M.liveWindows == null ? "—" : String(M.liveWindows)],
   ["שערים", String(G.blocking.length)]
 ].map(([k,v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join("");
 document.getElementById("built").textContent = fmtTime(M.built);
 document.getElementById("sha").textContent = M.sha;
-document.getElementById("srcFooter").textContent = "הדף במצב טרום־ריצה. כל המדדים המתוכננים יוצגו לאחר סיום הריצה.";
+document.getElementById("srcFooter").textContent = M.decisionOutcome === "INVALID"
+  ? "הדף מציג את מצב הניסיון האחרון: ניסיון 3 נפסל. אף חלון לא נכנס למאגר."
+  : "הדף במצב טרום־ריצה. כל המדדים המתוכננים יוצגו לאחר סיום הריצה.";
 
 const sb = document.getElementById("statusBanner");
-sb.className = "banner warn";
+sb.className = M.decisionOutcome === "INVALID" ? "banner fail" : "banner warn";
 sb.innerHTML = `<div><b>${esc(statusHe(M.status))}.</b> ${esc(M.statusNote)}</div>`;
 
 const statusKnowEl = document.getElementById("statusKnowLi");
@@ -72,10 +79,11 @@ if(statusKnowEl){
   statusKnowEl.innerHTML = `<span class="pill ${oc[1]}">מצב</span> <b>${esc(oc[0])}.</b> ${esc(oc[2])}`;
 }
 
+const passedGates = G.blocking.filter(k => (M.gateStatus || {})[k] === true).length;
 document.getElementById("kpis").innerHTML = [
-  ["שורות מתוכננות", frac(M.planned, M.planned), "מתוכנן · טרם נמדד"],
-  ["שערים חוסמים", frac(0, G.blocking.length), "כל ששת השערים נדרשים יחד"],
-  ["חלונות חיים", "—", `נדרשים ${G.leadMinCompleteWindows} חלונות שלמים לפחות`]
+  ["שורות מתוכננות", frac(M.planned, M.planned), M.decisionOutcome === "INVALID" ? "לא הורצו · ניסיון 3 נפסל" : "מתוכנן · טרם נמדד"],
+  ["שערים חוסמים", frac(passedGates, G.blocking.length), "3 עברו · S7_LIVE_SESSION נפסל · 2 ממתינים"],
+  ["חלונות חיים", M.liveWindows == null ? "—" : String(M.liveWindows), "425w בניסיון 3 נפסלו · לא במאגר"]
 ].map(([k,v,s]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
 
 /* ---- 01 parameter matrix ---- */
@@ -116,11 +124,12 @@ function rowHTML(r){
   const why = rowFailReason(r);
   const gm = gateMap(r);
   const verdict = !r.measured
-    ? (r.role === "diagnostic" ? '<span class="pill n">אבחוני</span>' : '<span class="pill n">ממתין</span>')
+    ? (r.role === "diagnostic" ? '<span class="pill n">אבחוני</span>'
+      : (M.decisionOutcome === "INVALID" && r.role === "lead" ? '<span class="pill fail">נפסל</span>' : '<span class="pill n">ממתין</span>'))
     : eligOf(r) ? '<span class="pill pass">PASS (6/6)</span>' : '<span class="pill fail">FAIL</span>';
-  const execCell = !r.measured ? '<span class="pill n">ממתין</span>'
+  const execCell = gm.S7_EXEC_DRY_RUN === false || gm.S7_LIVE_SESSION === false ? '<span class="pill fail">פער</span>'
     : gm.S7_EXEC_DRY_RUN === true && gm.S7_LIVE_SESSION === true ? '<span class="pill pass">תקין</span>'
-    : gm.S7_EXEC_DRY_RUN === false || gm.S7_LIVE_SESSION === false ? '<span class="pill fail">פער</span>'
+    : !r.measured ? '<span class="pill n">ממתין</span>'
     : '<span class="pill n">—</span>';
   return `<tr tabindex="0" data-row="${ROWS.indexOf(r)}">
     <td class="cg-id"><span class="src">${esc(bcode(r))}</span></td>
@@ -142,11 +151,13 @@ initResults({eligOf:eligOf, rowHTML:rowHTML, defaultsRowHTML:defaultsRowHTML, co
            {id:"fRole", test:function(r, v){ return !v || r.role === v; }}],
   buttons:[["","הכול"],["measured","נמדדו"],["pending","ממתינות"]]});
 
+const invalid = M.decisionOutcome === "INVALID";
 document.getElementById("verdictStrip").innerHTML = [
-  {c:"warn", k:"מצב השלב", v:esc(oc[0]), s:esc(oc[2])},
+  {c:oc[1], k:"מצב השלב", v:esc(oc[0]), s:esc(oc[2])},
   {c:"info", k:"מועמד מגודר", v:"46-b", s:"Cap $100 · 20ms · 345600s · אפס הון אמיתי"},
-  {c:"info", k:"שערים שנמדדו", v:frac(0, G.blocking.length), s:"כל השערים ממתינים לריצה"},
-  {c:"info", k:"מאגר מאוחד", v:"321 + —", s:"שלב 6 קפוא · שלב 7 ממתין"}
+  {c:invalid ? "fail" : "info", k:"שערים שנמדדו", v:invalid ? `${passedGates}/6 עברו` : frac(0, G.blocking.length),
+   s:invalid ? "S7_LIVE_SESSION נפסל · 2 שערים ממתינים" : "כל השערים ממתינים לריצה"},
+  {c:"info", k:"מאגר מאוחד", v:"321 + 0", s:invalid ? "שלב 6 קפוא · 425w של ניסיון 3 לא נכנסו" : "שלב 6 קפוא · שלב 7 ממתין"}
 ].map(o=>`<div class="vcard ${o.c}"><div class="vk"><span>${o.k}</span></div><div class="vv" style="font-size:${String(o.v).length>14?'16px':'24px'}">${o.v}</div><div class="vs">${o.s}</div></div>`).join("");
 
 /* ---- 04 analysis ---- */
@@ -171,9 +182,10 @@ document.getElementById("armCards").innerHTML = [
   </div>`
 ].join("");
 
-document.getElementById("poolTag").textContent = "ממתין לריצה";
-document.getElementById("poolChart").innerHTML =
-  '<p class="small">המאגר המאוחד ייבנה אחרי סיום הריצה החיה. הוא יכלול <bdi dir="ltr">321</bdi> חלונות שלב 6 ואת כל חלונות <bdi dir="ltr">46-b</bdi> השלמים, בסדר כרונולוגי. Bootstrap בלוקים שווים ירוץ על <bdi dir="ltr">N</bdi> שיתקבל בפועל.</p>';
+document.getElementById("poolTag").textContent = invalid ? "ריק מחלונות חיים · ממתין למועמד 1¢" : "ממתין לריצה";
+document.getElementById("poolChart").innerHTML = invalid
+  ? '<p class="small">ניסיון 3 נפסל ולכן אף חלון חי לא נכנס למאגר. <bdi dir="ltr">321</bdi> חלונות שלב 6 נשארים קפואים, ומאגר האישור ממתין למועמד <bdi dir="ltr">1¢</bdi> נקי.</p>'
+  : '<p class="small">המאגר המאוחד ייבנה אחרי סיום הריצה החיה. הוא יכלול <bdi dir="ltr">321</bdi> חלונות שלב 6 ואת כל חלונות <bdi dir="ltr">46-b</bdi> השלמים, בסדר כרונולוגי. Bootstrap בלוקים שווים ירוץ על <bdi dir="ltr">N</bdi> שיתקבל בפועל.</p>';
 
 /* ---- 05 record ---- */
 const rec = M.record || {};
@@ -195,8 +207,9 @@ const srcBadge = s => s==="recorded" ? `<span class="pill warn">נרשם מהמ�
 document.querySelector("#recTbl tbody").innerHTML = rowsRec.map(([k,v,src]) =>
   `<tr><td>${esc(k)}</td><td class="src" style="word-break:break-all">${esc(v==null?"—":v)}</td><td>${srcBadge(src)}</td></tr>`).join("");
 
-document.getElementById("poolLeadNote").innerHTML =
-  `שלב <bdi dir="ltr">7</bdi> טרם אסף חלונות חיים. המאגר המאוחד יחבר <bdi dir="ltr">321</bdi> חלונות שלב 6 עם חלונות <bdi dir="ltr">46-b</bdi> השלמים, לפי סדר כרונולוגי וללא חפיפה.`;
+document.getElementById("poolLeadNote").innerHTML = invalid
+  ? `שלב <bdi dir="ltr">7</bdi> אינו מוסיף חלונות חיים. ניסיון <bdi dir="ltr">3</bdi> של <bdi dir="ltr">46-b</bdi> נפסל ב-<bdi dir="ltr">425</bdi> חלונות (<bdi dir="ltr">2</bdi> עצירות <code>breaker</code>), ולכן <bdi dir="ltr">321</bdi> חלונות שלב 6 נשארים קפואים בלבד.`
+  : `שלב <bdi dir="ltr">7</bdi> טרם אסף חלונות חיים. המאגר המאוחד יחבר <bdi dir="ltr">321</bdi> חלונות שלב 6 עם חלונות <bdi dir="ltr">46-b</bdi> השלמים, לפי סדר כרונולוגי וללא חפיפה.`;
 
 const poolRows = M.poolRows || [];
 document.querySelector("#poolTbl tbody").innerHTML = poolRows.length
@@ -261,7 +274,8 @@ initGatesMatrix({gates:gates, gatePass:function(r, id){ return gateMap(r)[id]; }
   verdictLabel:"כל 6 התנאים יחד (AND)", nullTxt:"ממתין",
   headCell:function(r){ return esc(ccode(r)) + ' <span class="g-sub">' + esc(ROLE[r.role] || r.role) + '</span>'; },
   verdictCell:function(r, states){
-    if(r.role === "diagnostic") return '<td class="g-na">אבחוני<span class="g-note">לא במאגר</span></td>';
+    if(r.role === "diagnostic") return '<td class="g-na">אבחוני<span class="g-note">לא הורצה</span></td>';
+    if(M.decisionOutcome === "INVALID") return '<td class="g-fail">נפסל<span class="g-note">ניסיון 3 · 425w</span></td>';
     return '<td class="g-na">ממתין<span class="g-note">טרם רץ</span></td>';
   },
   initialRows:function(){ return window.__filteredRows || ROWS; },
