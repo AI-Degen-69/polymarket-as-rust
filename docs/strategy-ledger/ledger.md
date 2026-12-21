@@ -3,7 +3,7 @@ ledger_id: polymarket-as-rust-strategy-findings
 project: polymarket-as-rust
 schema_version: 1.0.0
 created: 2026-12-16
-updated: 2026-12-20
+updated: 2026-12-21
 source_of_truth: tournament/
 ---
 
@@ -21,7 +21,7 @@ source_of_truth: tournament/
 | Track | Question | Last updated |
 |:---|:---|:---|
 | latency | Does delay change net profit and fill quality? | 2026-12-19 |
-| entry-filter | Does the filter improve fills or only cut them? | 2026-12-16 |
+| entry-filter | Does the filter improve fills or only cut them? | 2026-12-21 |
 | sizing | Do Leg-1 caps improve net without breaking the tail? | 2026-12-16 |
 
 ---
@@ -73,8 +73,18 @@ source_of_truth: tournament/
 
 - Judge a cap by worst-window bound and retention together, not Net alone. (entry: 2026-12-12)
 - Check fill and merge retention with every entry-cap change. (entry: 2026-12-06)
+- Do not lower the toxic spread gate to `$0.01` (`spr_1c`) or enable `admit-cancel` in deep `1¢` queues. (entry: 2026-12-21)
+- Do not rely on `$100` USD-flow gating alone to restore wide-book edge in deep `1¢` books; reopen USD-flow or `1¢`-regime filters only through a fresh pre-registration and virgin OOS data (`2026-12-18` `39w` remains untouched). (entry: 2026-12-21)
 
 ### Run log
+
+#### 2026-12-21 - 1c deep-book shift disables the $0.02 toxic gate; $100 USD flow stops bleed to breakeven only
+
+- **Inputs:** Stage 7 Attempt 3 (`46-b` live `425w`, `2026-12-20..21`, AWS binary `ea3bb4d8…4b26`), matched Session 1 replay (`288w`), and a 9-arm controlled gate study on `s6-321w` (`2026-12-09..17`), `dec15-17` (`136w` fresh Kelly), and `s7-s1-288w` (`288w`) using `target/release/poly-as.exe` (`DCD56C6E…A33`). `2026-12-18` (`39w`) stayed untouched. Every run had `Rec=0`, `FlF=0`, `Cmp==N`, and exact control parity (`+$79.36` S6, `-$64.94` S7 S1).
+- **Result:** Polymarket `BTC 5m` books shifted to `99.86%` `1¢` spread (`n=9,622`) with `3.9×–4.4×` deeper queues (`339.1 → 1,318.1 / 1,497.8 sh`), cutting `46-b`'s `$0.02` gate activations `110×` (`203.0 → 1.84/w`) so `ctrl_46b_spr2c` matched `tox_off` on both `dec15-17` (`+$17.64`) and `s7-s1-288w` (`-$64.94`). `spr_1c` (`$0.01`) failed (`-$76.12` on `dec15-17`, `-$36.23` on `s6-321w`, `-$23.69` on `s7-s1-288w`). `admit-cancel` degraded `usd_100` (`-$21.03` on `dec15-17`, `-$43.31` on `s7-s1-288w`) and `usd_50` (`-$22.52`, `-$33.91`). Spread-independent `usd_100` (`admit`) was the only arm positive across all cohorts (`+$82.87` `s6-321w`, `+$10.00` `dec15-17`, `+$1.74` `s7-s1-288w` = `+$66.68` vs. control, `MaxDD 6.76%` vs. `10.89%`), with `hybrid_spr2c_usd100` at `+$67.72` / `+$10.00` / `+$1.73`. However, `usd_100`'s `s7-s1-288w` gain is concentrated in `4` windows (`ExTop1 +$46.90`, `ExTop3 +$8.36`, `ExTop5 -$7.85`), leaves `14` stranded windows (`-$108.31`), nets only `+$0.0060/w` (breakeven), worsens `Dec 17` (`-$16.28` vs. `-$14.50`), and `--exp-entry-toxic-usd-flow-micro` is currently replay-only (`crates/cli/src/lifecycle_cmd.rs:748`).
+- **Evidence:** [2026-12-21-stage7-1c-regime-and-gate-study.md](../experiments/2026-12-21-stage7-1c-regime-and-gate-study.md) · [live-paper.md](../../tournament/stage-7/reports/live-paper.md).
+- **Decision:** `adopted` - reviewer verdict 2026-12-21 (fresh-context, evidence-first pass). All load-bearing replay metrics across `s6-321w`, `dec15-17`, and `s7-s1-288w`, attribution counts, archive and binary SHA-256 hashes, code citations (`lifecycle_cmd.rs:748, 2563-2565`), and links reproduced from raw files on disk. Supporting-report corrections applied: second Binance breaker trip corrected from `W276` (`1797816300`) to `W277` (`1797816600`), live `Win%` standardized to the `fills > 0` denominator (`44.2%` on `425w`, `39.8%` on matched `288w`), and `n = 9,622` scoped to integer-cent two-sided `capture.log` snapshots.
+- **Lesson:** Do not lower the spread threshold to `$0.01` or enable `admit-cancel` in deep `1¢` queues. Replacing the spread gate with `$100` USD flow alone stops tail bleed to breakeven but does not restore the wide-book edge; any reopening of USD-flow or new `1¢`-regime strategy requires a fresh pre-registration and untouched virgin OOS data.
 
 #### 2026-12-12 - Cap $100 pulls the toxic-grid worst window inside the bound
 

@@ -1,7 +1,7 @@
 # Stage 7 Live Paper — Binary Pin & Readiness Record
 
 - **Date:** `2026-12-18`
-- **Status:** `RUNNING (launched 2026-12-20T02:30Z)`. Binary re-pinned pre-run (2026-12-19, rollover fix). Host gates `S7_EXEC_DRY_RUN` and `S7_WIRE_LATENCY` passed. Full `345600s` `46-b` run in flight, ends `2026-12-24T02:30Z`.
+- **Status:** `ABORTED / INVALIDATED (Attempt 3, 2026-12-21)`. Host gates `S7_EXEC_DRY_RUN` and `S7_WIRE_LATENCY` passed. Attempt 3 (`46-b` live-paper, launched `2026-12-20T02:30Z`) was invalidated by `2` Binance breaker trips (`W28`, `W277`) and stopped after `425` complete windows (`Net -$11.66`, `MaxDD $68.37` / `6.52%`). Never pooled into `S7_POOLED_CONFIRM`. See [2026-12-21-stage7-1c-regime-and-gate-study.md](../../../docs/experiments/2026-12-21-stage7-1c-regime-and-gate-study.md).
 - **Lead:** `46-b` (permanent candidate ID, no new block/config IDs)
 
 ## Binary Pin (Step 2)
@@ -22,7 +22,7 @@
 
 **Pre-run re-pin (2026-12-19):** the first x86 pin `326f8c92749999613957d8ced9a350da11a1b0e8491e31d20b89a73bf778b51a` (`8906344` bytes) is **superseded**. It carried the planned-rollover breaker fault below. No strategy parameter, candidate ID, window, duration, threshold, or gate rule changed.
 
-**Not yet verified:** the dedicated `800 GiB` capture volume (`vol-0d00ccd093c616c25`, `eu-west-1b`) is attached at `/data/raw-stage7`.
+**Capture volume archived & deleted (2026-12-21):** the dedicated `800 GiB` gp3 volume (`vol-0d00ccd093c616c25`, `eu-west-1b`) was attached at `/data/raw-stage7` during Attempt 3. All Attempt 3 raw captures were hashed, compressed (`gzip -1`), downloaded locally to gitignored `data/raw/stage7-attempt3/` (`~6.1 GB` compressed), and verified bit-for-bit (`SHA-256` + `gzip -t` + uncompressed Session 1 `SHA-256`). On `2026-12-21`, `/etc/fstab` was backed up (`/etc/fstab.bak-pre-detach`) with the `LABEL=raw-stage7` line commented out, `/data/raw-stage7` was unmounted, EC2 `i-0e9222708730d87fc` was `stopped`, `vol-0d00ccd093c616c25` was detached and deleted (only the `16 GiB` root volume `vol-0b8234d8fc23b7068` remains), and temporary operator `/32` SSH rules were revoked from `sg-09896bf1ab0394e31`.
 
 **Host amendment (2026-12-18, pre-run):** the first host was Ubuntu 24.04 ARM64 `t4g.medium` with auto-created `aarch64` binary `1eccf126…f1c8` (`7958960` bytes). That host failed `S7_EXEC_DRY_RUN` at `P50 = 249us` (four runs, stable, also with CPU credits set to `unlimited`) against the `100us` budget. Host and binary were then replaced by `c7i.large` + the `x86_64` binary. `S7_EXEC_DRY_RUN` on the new host: exit `0`, three consecutive runs, `P50 = 67us`, `P99 = 79.487 / 79.487 / 80.063us`, `1002` signing samples. The ARM pin is superseded, kept here as history only.
 
@@ -40,7 +40,7 @@
 
 1. `S7_EXEC_DRY_RUN` — **PASSED** (2026-12-19). `poly-as exec --mode dry-run` on the x86 host, exit `0`, three runs, `P50 = 67us`, `P99 = 79.487 / 79.487 / 80.063us`.
 2. `S7_WIRE_LATENCY` — **PASSED** (2026-12-19). `24h` probe on the same host: REST `p95 = 26.9ms`, WS `PING/PONG p95 = 81.9ms`, clock offset `+0.0032ms`. See the table below.
-3. `S7_LIVE_SESSION` - full `345600s` `46-b` run, `windows_complete >= 1151`, zero flatten/reconciliation/breaker errors. **Running since `2026-12-20T02:30Z`.**
+3. `S7_LIVE_SESSION` - full `345600s` `46-b` run, `windows_complete >= 1151`, zero flatten/reconciliation/breaker errors. **FAILED / INVALIDATED (Attempt 3, 2026-12-21):** `2` Binance breaker trips while `Idle` (`W28` `BinanceFeedStale`, `W277` `BinanceFeedDisconnected`) failed `breaker_trips == 0` with zero waiver; stopped after `425 / 1152` complete windows with operator approval.
 4. `S7_POOLED_CONFIRM` — Stage 6 `321w` + live windows, `BLOCK_CI95_LO_USD_W > $0/w`, zero waiver. **Waiting on gate 3.**
 5. `S7_FILL_AUDIT` — live-vs-replay `fill_ratio` and print-classification audit. **Waiting on gate 3.**
 
@@ -73,9 +73,11 @@ Reading:
 
 - **Attempt 1 (`00:50Z`):** invalidated and deleted. The output directory was not a git clone, so the manifest read `git_dirty: true` and `git_commit_sha: unknown`. Never pooled.
 - **Attempt 2 (`01:00Z`):** invalidated and deleted. Both processes ran inside interactive SSH sessions and died at SSH disconnect (`live` at `01:00:11Z`, `capture` at `01:01:52Z`) after about `3` windows. No kernel, OOM, or reboot event. Never pooled.
-- **Attempt 3 (`02:30Z`, in flight):** fresh clone at `8414ca4` (`git_dirty: false`), binary `ea3bb4d8.4b26`, capture `--out-dir /data/raw-stage7` at `02:28:24Z`. Both processes run as `systemd --user` units (`stage7-live`, `stage7-capture`) with `Linger=yes` and `Restart=no`, so SSH disconnect or closing PowerShell does not stop them. A process death still invalidates the run by the locked rule. End `2026-12-24T02:30Z`; `345600s` fixed; zero waiver. Manifest `46-b-live.manifest.json` at `logs/stage-7/live/46-b/` on the host.
+- **Attempt 3 (`02:30Z` launch, aborted & invalidated `2026-12-21`):** fresh clone at `8414ca4` (`git_dirty: false`), binary `ea3bb4d8…4b26`, capture `--out-dir /data/raw-stage7` at `02:28:24Z`. Both processes ran as `systemd --user` units (`stage7-live`, `stage7-capture`) with `Linger=yes` and `Restart=no`. Gracefully stopped on `2026-12-21` after `425` complete windows with operator authorization. Invalidated by `2` Binance breaker trips while `Idle` (`W28` `2026-12-20T04:47:16Z` `BinanceFeedStale >2s`, `W277` `2026-12-21T01:30:00Z` `BinanceFeedDisconnected` 24h WS drop), failing `S7_LIVE_SESSION` (`breaker_trips == 0`, zero waiver). Never pooled into `S7_POOLED_CONFIRM`. Raw captures archived locally to `data/raw/stage7-attempt3/`; EC2 `i-0e9222708730d87fc` stopped; `vol-0d00ccd093c616c25` (`800 GiB`) deleted.
 
-## Campaign Summary (fill after the gated run)
+## Campaign Summary (Attempt 3 Aborted / Invalidated)
 
 - Binary SHA-256 pinned above: `ea3bb4d861f3a054d16de913cca9146f53b376da2863e7b70cb62ae5601c4b26`
-- Manifest hashes, live summary, pooled bootstrap table, reproducibility input hashes: `pending - run in flight (ends 2026-12-24T02:30Z)`.
+- **Attempt 3 live-paper (`425` complete windows):** Net `-$11.66` (`-$0.0274/w`), MaxDD `$68.37` (`6.52%`; peak `$1,048.16` `W148` → trough `$979.79` `W372`), Win `44.2%` (`61/138` on `fills > 0`), PosMerge `+$168.01`, NegMerge `$38.59`, Settle `-$140.84`, Stranded `18w` (`-$148.16`), Flattens `10/10`, `MO1s -123.4 bps` / `MO5s -42.2 bps`, Kelly exited warmup at `W315` (`f_eff 0.50 → 0.2538`, `V_max $100 → ~$63`).
+- **Matched Session 1 (`288` windows):** Live `+$25.92` (`+$0.0900/w`) vs. Offline Replay `-$64.94` (`-$0.2255/w`, `reconciliation_diff_micro = 0`, `2` disconnects / `17` breaker ticks in raw capture). Simulator is not optimistic (`-$90.86` harsher than live, corr `0.631`, live fills `91%` of replay).
+- **Root cause & follow-up study:** `BTC 5m` books tightened to `99.86%` `1¢` spread (`n = 9,622` integer-cent two-sided 10s snapshots), collapsing `46-b`'s `$0.02` gate `110×` (`203.0 → 1.84/w`). Full analysis, archive hashes, and 9-arm gate study: [2026-12-21-stage7-1c-regime-and-gate-study.md](../../../docs/experiments/2026-12-21-stage7-1c-regime-and-gate-study.md).
