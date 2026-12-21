@@ -1,0 +1,296 @@
+{
+  "snapshot_epoch_utc": "2026-12-21T21:48:55Z",
+  "snapshot_epoch_unix": 1797889735,
+  "requested_windows": 48,
+  "resolved_windows": 48,
+  "wins": {
+    "btc-updown-5m-1797889200": {
+      "epoch": 1797889200,
+      "winner": "Up",
+      "condition_id": "0x014ea0256e142c6d2557cf300cdd7a79ab000000000000000000000000000000",
+      "volume": 57486.935474
+    },
+    "btc-updown-5m-1797888900": {
+      "epoch": 1797888900,
+      "winner": "Down",
+      "condition_id": "0x01233c9b7159a27244ac7a95483c71471b000000000000000000000000000000",
+      "volume": 28669.6171
+    },
+    "btc-updown-5m-1797888600": {
+      "epoch": 1797888600,
+      "winner": "Up",
+      "condition_id": "0x012517a99bbd9ee8d7d90fce82d19a8693000000000000000000000000000000",
+      "volume": 51211.479795
+    },
+    "btc-updown-5m-1797888300": {
+      "epoch": 1797888300,
+      "winner": "Down",
+      "condition_id": "0x013b6db2e132384b683e475378e4fc5f97000000000000000000000000000000",
+      "volume": 29825.577498
+    },
+    "btc-updown-5m-1797888000": {
+      "epoch": 1797888000,
+      "winner": "Down",
+      "condition_id": "0x01386a34867eb6561595772016f22e0b9c000000000000000000000000000000",
+      "volume": 38942.307003
+    },
+    "btc-updown-5m-1797887700": {
+      "epoch": 1797887700,
+      "winner": "Up",
+      "condition_id": "0x015c4274519119ba2710c5964e18a9f50d000000000000000000000000000000",
+      "volume": 49611.470697
+    },
+    "btc-updown-5m-1797887400": {
+      "epoch": 1797887400,
+      "winner": "Down",
+      "condition_id": "0x017e058b5832e931ce90c971334b1a5668000000000000000000000000000000",
+      "volume": 63623.091254
+    },
+    "btc-updown-5m-1797887100": {
+      "epoch": 1797887100,
+      "winner": "Up",
+      "condition_id": "0x01f4df0da0f3118e7cca66adf7216db979000000000000000000000000000000",
+      "volume": 48408.87814
+    },
+    "btc-updown-5m-1797886800": {
+      "epoch": 1797886800,
+      "winner": "Up",
+      "condition_id": "0x019ca2f7218719d87a78cbed71f3e16369000000000000000000000000000000",
+      "volume": 42726.173057
+    },
+    "btc-updown-5m-1797886500": {
+      "epoch": 1797886500,
+      "winner": "Up",
+      "condition_id": "0x01023696efc859658ce5829bf6828599b4000000000000000000000000000000",
+      "volume": 57149.340437
+    },
+    "btc-updown-5m-1797886200": {
+      "epoch": 1797886200,
+      "winner": "Up",
+      "condition_id": "0x012dfd756f3f33f192f6d11706a0f8a9a6000000000000000000000000000000",
+      "volume": 33005.001319
+    },
+    "btc-updown-5m-1797885900": {
+      "epoch": 1797885900,
+      "winner": "Up",
+      "condition_id": "0x0173af562919684d33262fea12b6d64a58000000000000000000000000000000",
+      "volume": 43342.649284
+    },
+    "btc-updown-5m-1797885600": {
+      "epoch": 1797885600,
+      "winner": "Down",
+      "condition_id": "0x01df3975383170b91a02f3d46d217bcf71000000000000000000000000000000",
+      "volume": 43835.101644
+    },
+    "btc-updown-5m-1797885300": {
+      "epoch": 1797885300,
+      "winner": "Up",
+      "condition_id": "0x010e34bbfabb539b7ed290386bd4f7b3bb000000000000000000000000000000",
+      "volume": 40351.960817
+    },
+    "btc-updown-5m-1797885000": {
+      "epoch": 1797885000,
+      "winner": "Up",
+      "condition_id": "0x010271b9581f27b4476c5aed882f6a25c2000000000000000000000000000000",
+      "volume": 65927.697988
+    },
+    "btc-updown-5m-1797884700": {
+      "epoch": 1797884700,
+      "winner": "Down",
+      "condition_id": "0x0153be8d135c2943ff5755bd4de9b8826d000000000000000000000000000000",
+      "volume": 49378.573097
+    },
+    "btc-updown-5m-1797884400": {
+      "epoch": 1797884400,
+      "winner": "Up",
+      "condition_id": "0x0167af02a5d9bcb1de63b0bb486d21a316000000000000000000000000000000",
+      "volume": 66538.116983
+    },
+    "btc-updown-5m-1797884100": {
+      "epoch": 1797884100,
+      "winner": "Down",
+      "condition_id": "0x0133bc54244a6274161c320b3236d3386b000000000000000000000000000000",
+      "volume": 55347.777378
+    },
+    "btc-updown-5m-1797883800": {
+      "epoch": 1797883800,
+      "winner": "Down",
+      "condition_id": "0x01f86b20ff5ed83564853b480e8f8ca248000000000000000000000000000000",
+      "volume": 61475.311914
+    },
+    "btc-updown-5m-1797883500": {
+      "epoch": 1797883500,
+      "winner": "Up",
+      "condition_id": "0x01a8d7a7fc96c529ed59f33e8aa3eba3e4000000000000000000000000000000",
+      "volume": 57091.69678
+    },
+    "btc-updown-5m-1797883200": {
+      "epoch": 1797883200,
+      "winner": "Down",
+      "condition_id": "0x017ca4957b2b30d51394799c1251f47939000000000000000000000000000000",
+      "volume": 47361.762637
+    },
+    "btc-updown-5m-1797882900": {
+      "epoch": 1797882900,
+      "winner": "Down",
+      "condition_id": "0x01e035ec5f3689f48b7cc86e50a8414a1d000000000000000000000000000000",
+      "volume": 69697.628011
+    },
+    "btc-updown-5m-1797882600": {
+      "epoch": 1797882600,
+      "winner": "Down",
+      "condition_id": "0x010b94fe621069916470b2d49cceb73ff6000000000000000000000000000000",
+      "volume": 50632.941071
+    },
+    "btc-updown-5m-1797882300": {
+      "epoch": 1797882300,
+      "winner": "Up",
+      "condition_id": "0x0183020fd299caf38c438d08230b3d95a7000000000000000000000000000000",
+      "volume": 54060.54847
+    },
+    "btc-updown-5m-1797882000": {
+      "epoch": 1797882000,
+      "winner": "Up",
+      "condition_id": "0x017c8af90615099b09a846d8337939e4c6000000000000000000000000000000",
+      "volume": 45407.093021
+    },
+    "btc-updown-5m-1797881700": {
+      "epoch": 1797881700,
+      "winner": "Up",
+      "condition_id": "0x01d615aeb330a4ea69a0d08bf63a1b3484000000000000000000000000000000",
+      "volume": 60989.450456
+    },
+    "btc-updown-5m-1797881400": {
+      "epoch": 1797881400,
+      "winner": "Up",
+      "condition_id": "0x011474a104736987b5fd4ebd21967b1591000000000000000000000000000000",
+      "volume": 40158.862401
+    },
+    "btc-updown-5m-1797881100": {
+      "epoch": 1797881100,
+      "winner": "Down",
+      "condition_id": "0x018dbdb3067026f6d6c2875b1a74ea2039000000000000000000000000000000",
+      "volume": 72342.4745
+    },
+    "btc-updown-5m-1797880800": {
+      "epoch": 1797880800,
+      "winner": "Down",
+      "condition_id": "0x0145d2243684e8ee57dbbae76ed5f026b8000000000000000000000000000000",
+      "volume": 51704.45425
+    },
+    "btc-updown-5m-1797880500": {
+      "epoch": 1797880500,
+      "winner": "Up",
+      "condition_id": "0x01ed7d38ee4c713ae2c0c07084929384c1000000000000000000000000000000",
+      "volume": 50815.683214
+    },
+    "btc-updown-5m-1797880200": {
+      "epoch": 1797880200,
+      "winner": "Up",
+      "condition_id": "0x01512070a4a4943ac93374dc9c6fc8ded2000000000000000000000000000000",
+      "volume": 36387.345046
+    },
+    "btc-updown-5m-1797879900": {
+      "epoch": 1797879900,
+      "winner": "Up",
+      "condition_id": "0x0163fdc0b1e70490d9b7c498a3bbc59ec7000000000000000000000000000000",
+      "volume": 42469.230492
+    },
+    "btc-updown-5m-1797879600": {
+      "epoch": 1797879600,
+      "winner": "Down",
+      "condition_id": "0x01bff2deb855d75f68d99ec1d61aceb4f7000000000000000000000000000000",
+      "volume": 69665.233113
+    },
+    "btc-updown-5m-1797879300": {
+      "epoch": 1797879300,
+      "winner": "Down",
+      "condition_id": "0x0174abcc54a3f13e0801353eb123cc9522000000000000000000000000000000",
+      "volume": 42041.784721
+    },
+    "btc-updown-5m-1797879000": {
+      "epoch": 1797879000,
+      "winner": "Up",
+      "condition_id": "0x01cccbd4c648cb2f3a08a2e64f0f54ef88000000000000000000000000000000",
+      "volume": 37937.29006
+    },
+    "btc-updown-5m-1797878700": {
+      "epoch": 1797878700,
+      "winner": "Up",
+      "condition_id": "0x01cb99f5a889db2c9d94134424cc803484000000000000000000000000000000",
+      "volume": 75338.726912
+    },
+    "btc-updown-5m-1797878400": {
+      "epoch": 1797878400,
+      "winner": "Down",
+      "condition_id": "0x014609f3caf875e3d58ef635eca4a7c9b0000000000000000000000000000000",
+      "volume": 80156.958581
+    },
+    "btc-updown-5m-1797878100": {
+      "epoch": 1797878100,
+      "winner": "Down",
+      "condition_id": "0x01a9f98116244f2b472a554068028d7faf000000000000000000000000000000",
+      "volume": 67828.220308
+    },
+    "btc-updown-5m-1797877800": {
+      "epoch": 1797877800,
+      "winner": "Up",
+      "condition_id": "0x01825a3ca8a7b1218d25f624ac2999c5f5000000000000000000000000000000",
+      "volume": 61681.018776
+    },
+    "btc-updown-5m-1797877500": {
+      "epoch": 1797877500,
+      "winner": "Down",
+      "condition_id": "0x0187877cbb41f54118720e68eb92e3fd0f000000000000000000000000000000",
+      "volume": 53766.274405
+    },
+    "btc-updown-5m-1797877200": {
+      "epoch": 1797877200,
+      "winner": "Up",
+      "condition_id": "0x017d980027ab4efe840dbcddfc60c40c95000000000000000000000000000000",
+      "volume": 50376.812518
+    },
+    "btc-updown-5m-1797876900": {
+      "epoch": 1797876900,
+      "winner": "Down",
+      "condition_id": "0x01113a57900ba6e63bac09010c4a2f3390000000000000000000000000000000",
+      "volume": 77351.163898
+    },
+    "btc-updown-5m-1797876600": {
+      "epoch": 1797876600,
+      "winner": "Down",
+      "condition_id": "0x01ea82ce0f697c17c2f7be0a1967c648ae000000000000000000000000000000",
+      "volume": 83076.269259
+    },
+    "btc-updown-5m-1797876300": {
+      "epoch": 1797876300,
+      "winner": "Up",
+      "condition_id": "0x01d020066e2709c597b29f3933bbd90666000000000000000000000000000000",
+      "volume": 72096.764999
+    },
+    "btc-updown-5m-1797876000": {
+      "epoch": 1797876000,
+      "winner": "Up",
+      "condition_id": "0x017cfc6381bac5528cd0d9af82d87b7e52000000000000000000000000000000",
+      "volume": 68397.600553
+    },
+    "btc-updown-5m-1797875700": {
+      "epoch": 1797875700,
+      "winner": "Down",
+      "condition_id": "0x01465ac6cc2417f0e1df60444f471f28ea000000000000000000000000000000",
+      "volume": 75183.195224
+    },
+    "btc-updown-5m-1797875400": {
+      "epoch": 1797875400,
+      "winner": "Down",
+      "condition_id": "0x0118c702a17818c87776fcf1bdaa262c03000000000000000000000000000000",
+      "volume": 70484.691352
+    },
+    "btc-updown-5m-1797875100": {
+      "epoch": 1797875100,
+      "winner": "Down",
+      "condition_id": "0x010b5986318b2a6b9576c313772645f570000000000000000000000000000000",
+      "volume": 59039.898897
+    }
+  }
+}
