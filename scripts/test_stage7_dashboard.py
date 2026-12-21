@@ -32,6 +32,8 @@ def test_invalid_payload_has_no_invented_results() -> None:
     assert meta["scored"] == 0
     assert meta["windows"] is None
     assert meta["liveWindows"] == 0
+    assert meta["attempt3"]["windows"] == 425
+    assert meta["attempt3"]["net0"] == -11.66
     assert len(rows) == 4
 
     gs = meta["gateStatus"]
