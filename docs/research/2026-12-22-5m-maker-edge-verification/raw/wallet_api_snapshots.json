@@ -1,0 +1,860 @@
+{
+  "snapshot_epoch_utc": "2026-12-21T21:48:55Z",
+  "wallets": {
+    "sharpe-shooter": {
+      "user": "0xa7349eac1895b021443ce742e1bd4586d3b081fd",
+      "user_stats": {
+        "data": {
+          "proxy_wallet": "0xa7349eac1895b021443ce742e1bd4586d3b081fd",
+          "trades": 9758,
+          "biggest_win": 1450.177196,
+          "views": 2269,
+          "join_date": 1778667461,
+          "all_time_pnl": {
+            "timestamp": 1797887550,
+            "source_block": 99454684,
+            "realized_market_pnl": 68301.965464,
+            "realized_lp_pnl": 0.0,
+            "realized_combo_pnl": 0.0,
+            "unrealized_pnl": -182.267164,
+            "fees_refunded": 0.0,
+            "maker_rebate": 1929.0959,
+            "taker_rebate": 0.0,
+            "reward_income": 0.0,
+            "yield_income": 0.0,
+            "referral_income": 0.0,
+            "deposits": null,
+            "withdrawals": null,
+            "realized_pnl": 68301.965464,
+            "wallet_income": 1929.0959,
+            "position_pnl": 68119.6983,
+            "settled_pnl": 70231.061364,
+            "economic_pnl": 70048.7942,
+            "trade_pnl": 68119.6983,
+            "sponsored_income": 0.0,
+            "fees": 0.0,
+            "fees_paid": 0.0,
+            "cashflow_net": null,
+            "volume": 6468027.485628,
+            "volume_usdc": 2968398.988862,
+            "trade_count": 146659
+          }
+        }
+      },
+      "leaderboard": {
+        "day": {
+          "data": {
+            "user_id": "0xa7349eac1895b021443ce742e1bd4586d3b081fd",
+            "pnl": -1998.54851986,
+            "volume": 274656.07395200006,
+            "rank_pnl": 331402,
+            "rank_volume": 98,
+            "user_name": "sharpe-shooter",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "week": {
+          "data": {
+            "user_id": "0xa7349eac1895b021443ce742e1bd4586d3b081fd",
+            "pnl": 11636.29760880501,
+            "volume": 1983256.3655399997,
+            "rank_pnl": 461,
+            "rank_volume": 140,
+            "user_name": "sharpe-shooter",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "month": {
+          "data": {
+            "user_id": "0xa7349eac1895b021443ce742e1bd4586d3b081fd",
+            "pnl": 61213.8902806351,
+            "volume": 5994555.684802017,
+            "rank_pnl": 358,
+            "rank_volume": 219,
+            "user_name": "sharpe-shooter",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "all": {
+          "data": {
+            "user_id": "0xa7349eac1895b021443ce742e1bd4586d3b081fd",
+            "pnl": 67481.571008,
+            "volume": 6478198.1202630075,
+            "rank_pnl": 2991,
+            "rank_volume": 4466,
+            "user_name": "sharpe-shooter",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        }
+      }
+    },
+    "bayes-jumper": {
+      "user": "0x28703e7ea95319ef9457b34efb9fa640f5057647",
+      "user_stats": {
+        "data": {
+          "proxy_wallet": "0x28703e7ea95319ef9457b34efb9fa640f5057647",
+          "trades": 7839,
+          "biggest_win": 833.41696,
+          "views": 907,
+          "join_date": 1778667536,
+          "all_time_pnl": {
+            "timestamp": 1797887550,
+            "source_block": 99454684,
+            "realized_market_pnl": 24688.752422,
+            "realized_lp_pnl": 0.0,
+            "realized_combo_pnl": 0.0,
+            "unrealized_pnl": -40.33069,
+            "fees_refunded": 0.0,
+            "maker_rebate": 1711.0048,
+            "taker_rebate": 0.0,
+            "reward_income": 0.0,
+            "yield_income": 0.0,
+            "referral_income": 0.0,
+            "deposits": null,
+            "withdrawals": null,
+            "realized_pnl": 24688.752422,
+            "wallet_income": 1711.0048,
+            "position_pnl": 24648.421732,
+            "settled_pnl": 26399.757222,
+            "economic_pnl": 26359.426532,
+            "trade_pnl": 24648.421732,
+            "sponsored_income": 0.0,
+            "fees": 0.0,
+            "fees_paid": 0.0,
+            "cashflow_net": null,
+            "volume": 8209195.716676,
+            "volume_usdc": 4233337.646855,
+            "trade_count": 543689
+          }
+        }
+      },
+      "leaderboard": {
+        "day": {
+          "data": {
+            "user_id": "0x28703e7ea95319ef9457b34efb9fa640f5057647",
+            "pnl": -4344.47994595,
+            "volume": 439143.55882300006,
+            "rank_pnl": 331652,
+            "rank_volume": 49,
+            "user_name": "bayes-jumper",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "week": {
+          "data": {
+            "user_id": "0x28703e7ea95319ef9457b34efb9fa640f5057647",
+            "pnl": 2954.5671405199437,
+            "volume": 3013164.9739810037,
+            "rank_pnl": 1408,
+            "rank_volume": 79,
+            "user_name": "bayes-jumper",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "month": {
+          "data": {
+            "user_id": "0x28703e7ea95319ef9457b34efb9fa640f5057647",
+            "pnl": 21651.201292460093,
+            "volume": 8143289.603911003,
+            "rank_pnl": 823,
+            "rank_volume": 150,
+            "user_name": "bayes-jumper",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "all": {
+          "data": {
+            "user_id": "0x28703e7ea95319ef9457b34efb9fa640f5057647",
+            "pnl": 24116.346656,
+            "volume": 8224130.007297004,
+            "rank_pnl": 7401,
+            "rank_volume": 3639,
+            "user_name": "bayes-jumper",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        }
+      }
+    },
+    "smushyferret": {
+      "user": "0x0632b4b43c8b8525c3c1717723be04865a5c92a5",
+      "user_stats": {
+        "data": {
+          "proxy_wallet": "0x0632b4b43c8b8525c3c1717723be04865a5c92a5",
+          "trades": 1201,
+          "biggest_win": 1677.032045,
+          "views": 50,
+          "join_date": 1797300475,
+          "all_time_pnl": {
+            "timestamp": 1797887550,
+            "source_block": 99454684,
+            "realized_market_pnl": 5539.731248,
+            "realized_lp_pnl": 0.0,
+            "realized_combo_pnl": 0.0,
+            "unrealized_pnl": 2.780674,
+            "fees_refunded": 0.0,
+            "maker_rebate": 14.8357,
+            "taker_rebate": 0.0,
+            "reward_income": 0.0,
+            "yield_income": 0.0,
+            "referral_income": 0.0,
+            "deposits": null,
+            "withdrawals": null,
+            "realized_pnl": 5539.731248,
+            "wallet_income": 14.8357,
+            "position_pnl": 5542.511922,
+            "settled_pnl": 5554.566948,
+            "economic_pnl": 5557.347622,
+            "trade_pnl": 5562.204882,
+            "sponsored_income": 0.0,
+            "fees": -19.69296,
+            "fees_paid": -19.69296,
+            "cashflow_net": null,
+            "volume": 982607.261825,
+            "volume_usdc": 584951.212188,
+            "trade_count": 26209
+          }
+        }
+      },
+      "leaderboard": {
+        "day": {
+          "data": {
+            "user_id": "0x0632b4b43c8b8525c3c1717723be04865a5c92a5",
+            "pnl": -1253.9652796549954,
+            "volume": 222338.05727900003,
+            "rank_pnl": 331211,
+            "rank_volume": 123,
+            "user_name": "smushyferret6684",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "week": {
+          "data": {
+            "user_id": "0x0632b4b43c8b8525c3c1717723be04865a5c92a5",
+            "pnl": 6728.275422345023,
+            "volume": 984082.417477,
+            "rank_pnl": 732,
+            "rank_volume": 273,
+            "user_name": "smushyferret6684",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "month": {
+          "data": {
+            "user_id": "0x0632b4b43c8b8525c3c1717723be04865a5c92a5",
+            "pnl": 6728.275422345023,
+            "volume": 984082.417477,
+            "rank_pnl": 2110,
+            "rank_volume": 1319,
+            "user_name": "smushyferret6684",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "all": {
+          "data": {
+            "user_id": "0x0632b4b43c8b8525c3c1717723be04865a5c92a5",
+            "pnl": 6066.131123,
+            "volume": 990579.0290120002,
+            "rank_pnl": 23749,
+            "rank_volume": 24770,
+            "user_name": "smushyferret6684",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        }
+      }
+    },
+    "hairyrhino": {
+      "user": "0x117c1375cac5a49993fd8743cc07763f88f0d30f",
+      "user_stats": {
+        "data": {
+          "proxy_wallet": "0x117c1375cac5a49993fd8743cc07763f88f0d30f",
+          "trades": 1212,
+          "biggest_win": 904.241231,
+          "views": 76,
+          "join_date": 1797300439,
+          "all_time_pnl": {
+            "timestamp": 1797887550,
+            "source_block": 99454684,
+            "realized_market_pnl": 10091.996933,
+            "realized_lp_pnl": 0.0,
+            "realized_combo_pnl": 0.0,
+            "unrealized_pnl": -15.626118,
+            "fees_refunded": 0.0,
+            "maker_rebate": 20.018,
+            "taker_rebate": 0.0,
+            "reward_income": 0.0,
+            "yield_income": 0.0,
+            "referral_income": 0.0,
+            "deposits": null,
+            "withdrawals": null,
+            "realized_pnl": 10091.996933,
+            "wallet_income": 20.018,
+            "position_pnl": 10076.370815,
+            "settled_pnl": 10112.014933,
+            "economic_pnl": 10096.388815,
+            "trade_pnl": 10090.549775,
+            "sponsored_income": 0.0,
+            "fees": -14.17896,
+            "fees_paid": -14.17896,
+            "cashflow_net": null,
+            "volume": 970922.961918,
+            "volume_usdc": 582606.888331,
+            "trade_count": 26061
+          }
+        }
+      },
+      "leaderboard": {
+        "day": {
+          "data": {
+            "user_id": "0x117c1375cac5a49993fd8743cc07763f88f0d30f",
+            "pnl": -2710.004913519999,
+            "volume": 209186.20975500013,
+            "rank_pnl": 331523,
+            "rank_volume": 135,
+            "user_name": "hairyrhino5851",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "week": {
+          "data": {
+            "user_id": "0x117c1375cac5a49993fd8743cc07763f88f0d30f",
+            "pnl": 11551.961652480015,
+            "volume": 972297.278535,
+            "rank_pnl": 463,
+            "rank_volume": 276,
+            "user_name": "hairyrhino5851",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "month": {
+          "data": {
+            "user_id": "0x117c1375cac5a49993fd8743cc07763f88f0d30f",
+            "pnl": 11551.961652480015,
+            "volume": 972297.278535,
+            "rank_pnl": 1364,
+            "rank_volume": 1333,
+            "user_name": "hairyrhino5851",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "all": {
+          "data": {
+            "user_id": "0x117c1375cac5a49993fd8743cc07763f88f0d30f",
+            "pnl": 9829.064561,
+            "volume": 980232.32559,
+            "rank_pnl": 16484,
+            "rank_volume": 24937,
+            "user_name": "hairyrhino5851",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        }
+      }
+    },
+    "lousy-llama": {
+      "user": "0x6bc7940eee8b245d6b7b370804b6a070162e4e3d",
+      "user_stats": {
+        "data": {
+          "proxy_wallet": "0x6bc7940eee8b245d6b7b370804b6a070162e4e3d",
+          "trades": 5954,
+          "biggest_win": 2201.898472,
+          "views": 699,
+          "join_date": 1794654862,
+          "all_time_pnl": {
+            "timestamp": 1797887550,
+            "source_block": 99454684,
+            "realized_market_pnl": 48546.685228,
+            "realized_lp_pnl": 0.0,
+            "realized_combo_pnl": 0.0,
+            "unrealized_pnl": 44.203561,
+            "fees_refunded": 0.0,
+            "maker_rebate": 1406.738,
+            "taker_rebate": 12.3202,
+            "reward_income": 0.0,
+            "yield_income": 0.0,
+            "referral_income": 0.0,
+            "deposits": null,
+            "withdrawals": null,
+            "realized_pnl": 48546.685228,
+            "wallet_income": 1419.0582,
+            "position_pnl": 48590.888789,
+            "settled_pnl": 49965.743428,
+            "economic_pnl": 50009.946989,
+            "trade_pnl": 49182.960539,
+            "sponsored_income": 0.0,
+            "fees": -592.07175,
+            "fees_paid": -592.07175,
+            "cashflow_net": null,
+            "volume": 6824711.0813,
+            "volume_usdc": 3879578.178766,
+            "trade_count": 255263
+          }
+        }
+      },
+      "leaderboard": {
+        "day": {
+          "data": {
+            "user_id": "0x6bc7940eee8b245d6b7b370804b6a070162e4e3d",
+            "pnl": -1834.6372009999973,
+            "volume": 212597.07447300002,
+            "rank_pnl": 331373,
+            "rank_volume": 131,
+            "user_name": "lousy-llama",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "week": {
+          "data": {
+            "user_id": "0x6bc7940eee8b245d6b7b370804b6a070162e4e3d",
+            "pnl": 9619.385803000008,
+            "volume": 1191783.346397,
+            "rank_pnl": 530,
+            "rank_volume": 226,
+            "user_name": "lousy-llama",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "month": {
+          "data": {
+            "user_id": "0x6bc7940eee8b245d6b7b370804b6a070162e4e3d",
+            "pnl": 48086.68713999999,
+            "volume": 6641918.598940997,
+            "rank_pnl": 435,
+            "rank_volume": 186,
+            "user_name": "lousy-llama",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "all": {
+          "data": {
+            "user_id": "0x6bc7940eee8b245d6b7b370804b6a070162e4e3d",
+            "pnl": 48436.219767,
+            "volume": 6832620.965634988,
+            "rank_pnl": 4073,
+            "rank_volume": 4242,
+            "user_name": "lousy-llama",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        }
+      }
+    },
+    "oZbjLKy": {
+      "user": "0x0d5eae22d70a7ef12e5ba24a9c2c14dfa9f3f558",
+      "user_stats": {
+        "data": {
+          "proxy_wallet": "0x0d5eae22d70a7ef12e5ba24a9c2c14dfa9f3f558",
+          "trades": 7287,
+          "biggest_win": 730.425948,
+          "views": 339,
+          "join_date": 1794841118,
+          "all_time_pnl": {
+            "timestamp": 1797887550,
+            "source_block": 99454684,
+            "realized_market_pnl": 11107.732841,
+            "realized_lp_pnl": 0.0,
+            "realized_combo_pnl": 0.0,
+            "unrealized_pnl": 57.347378,
+            "fees_refunded": 0.0,
+            "maker_rebate": 4170.5835,
+            "taker_rebate": 0.0,
+            "reward_income": 0.0,
+            "yield_income": 0.0,
+            "referral_income": 0.0,
+            "deposits": null,
+            "withdrawals": null,
+            "realized_pnl": 11107.732841,
+            "wallet_income": 4170.5835,
+            "position_pnl": 11165.080219,
+            "settled_pnl": 15278.316341,
+            "economic_pnl": 15335.663719,
+            "trade_pnl": 11165.080219,
+            "sponsored_income": 0.0,
+            "fees": 0.0,
+            "fees_paid": 0.0,
+            "cashflow_net": null,
+            "volume": 8001686.747319,
+            "volume_usdc": 3930851.330496,
+            "trade_count": 336986
+          }
+        }
+      },
+      "leaderboard": {
+        "day": {
+          "data": {
+            "user_id": "0x0d5eae22d70a7ef12e5ba24a9c2c14dfa9f3f558",
+            "pnl": -344436.1030263899,
+            "volume": 313603.295311,
+            "rank_pnl": 331899,
+            "rank_volume": 90,
+            "user_name": "oZbjLKy89Zv8Bp",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "week": {
+          "data": {
+            "user_id": "0x0d5eae22d70a7ef12e5ba24a9c2c14dfa9f3f558",
+            "pnl": -534882.9732011501,
+            "volume": 2494290.965926002,
+            "rank_pnl": 486986,
+            "rank_volume": 98,
+            "user_name": "oZbjLKy89Zv8Bp",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "month": {
+          "data": {
+            "user_id": "0x0d5eae22d70a7ef12e5ba24a9c2c14dfa9f3f558",
+            "pnl": 9175.712225825013,
+            "volume": 8012590.640218016,
+            "rank_pnl": 1662,
+            "rank_volume": 155,
+            "user_name": "oZbjLKy89Zv8Bp",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "all": {
+          "data": {
+            "user_id": "0x0d5eae22d70a7ef12e5ba24a9c2c14dfa9f3f558",
+            "pnl": 11343.807103,
+            "volume": 8012590.640218016,
+            "rank_pnl": 14368,
+            "rank_volume": 3711,
+            "user_name": "oZbjLKy89Zv8Bp",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        }
+      }
+    },
+    "ed2KAFE": {
+      "user": "0x1afaaa7415f30d8f83b91a54534e0e04f2ac4370",
+      "user_stats": {
+        "data": {
+          "proxy_wallet": "0x1afaaa7415f30d8f83b91a54534e0e04f2ac4370",
+          "trades": 7165,
+          "biggest_win": 744.256154,
+          "views": 400,
+          "join_date": 1794841922,
+          "all_time_pnl": {
+            "timestamp": 1797887550,
+            "source_block": 99454684,
+            "realized_market_pnl": 13868.260203,
+            "realized_lp_pnl": 0.0,
+            "realized_combo_pnl": 0.0,
+            "unrealized_pnl": 32.140297,
+            "fees_refunded": 0.0,
+            "maker_rebate": 4331.875,
+            "taker_rebate": 0.0,
+            "reward_income": 0.0,
+            "yield_income": 0.0,
+            "referral_income": 0.0,
+            "deposits": null,
+            "withdrawals": null,
+            "realized_pnl": 13868.260203,
+            "wallet_income": 4331.875,
+            "position_pnl": 13900.4005,
+            "settled_pnl": 18200.135203,
+            "economic_pnl": 18232.2755,
+            "trade_pnl": 13900.4005,
+            "sponsored_income": 0.0,
+            "fees": 0.0,
+            "fees_paid": 0.0,
+            "cashflow_net": null,
+            "volume": 8926555.442376,
+            "volume_usdc": 4626216.248782,
+            "trade_count": 382389
+          }
+        }
+      },
+      "leaderboard": {
+        "day": {
+          "data": {
+            "user_id": "0x1afaaa7415f30d8f83b91a54534e0e04f2ac4370",
+            "pnl": -277989.75226042495,
+            "volume": 364179.09252600017,
+            "rank_pnl": 331895,
+            "rank_volume": 68,
+            "user_name": "ed2KAFEgikjg5L",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "week": {
+          "data": {
+            "user_id": "0x1afaaa7415f30d8f83b91a54534e0e04f2ac4370",
+            "pnl": -431730.4593023599,
+            "volume": 2789453.1996169994,
+            "rank_pnl": 486982,
+            "rank_volume": 89,
+            "user_name": "ed2KAFEgikjg5L",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "month": {
+          "data": {
+            "user_id": "0x1afaaa7415f30d8f83b91a54534e0e04f2ac4370",
+            "pnl": 12493.57241213002,
+            "volume": 8937999.073801005,
+            "rank_pnl": 1278,
+            "rank_volume": 126,
+            "user_name": "ed2KAFEgikjg5L",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "all": {
+          "data": {
+            "user_id": "0x1afaaa7415f30d8f83b91a54534e0e04f2ac4370",
+            "pnl": 14134.416189,
+            "volume": 8937999.073801005,
+            "rank_pnl": 11886,
+            "rank_volume": 3374,
+            "user_name": "ed2KAFEgikjg5L",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        }
+      }
+    },
+    "crunchysquid": {
+      "user": "0x47899f86042a979130789c111a068b97b5c779b2",
+      "user_stats": {
+        "data": {
+          "proxy_wallet": "0x47899f86042a979130789c111a068b97b5c779b2",
+          "trades": 1205,
+          "biggest_win": 813.876067,
+          "views": 65,
+          "join_date": 1797300510,
+          "all_time_pnl": {
+            "timestamp": 1797887550,
+            "source_block": 99454684,
+            "realized_market_pnl": 6893.451851,
+            "realized_lp_pnl": 0.0,
+            "realized_combo_pnl": 0.0,
+            "unrealized_pnl": 92.862639,
+            "fees_refunded": 0.0,
+            "maker_rebate": 6.1623,
+            "taker_rebate": 0.0,
+            "reward_income": 0.0,
+            "yield_income": 0.0,
+            "referral_income": 0.0,
+            "deposits": null,
+            "withdrawals": null,
+            "realized_pnl": 6893.451851,
+            "wallet_income": 6.1623,
+            "position_pnl": 6986.31449,
+            "settled_pnl": 6899.614151,
+            "economic_pnl": 6992.47679,
+            "trade_pnl": 7041.0978,
+            "sponsored_income": 0.0,
+            "fees": -54.78331,
+            "fees_paid": -54.78331,
+            "cashflow_net": null,
+            "volume": 1019642.421935,
+            "volume_usdc": 611126.581798,
+            "trade_count": 27047
+          }
+        }
+      },
+      "leaderboard": {
+        "day": {
+          "data": {
+            "user_id": "0x47899f86042a979130789c111a068b97b5c779b2",
+            "pnl": -3768.791507830003,
+            "volume": 227856.80342500022,
+            "rank_pnl": 331620,
+            "rank_volume": 120,
+            "user_name": "crunchysquid4890",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "week": {
+          "data": {
+            "user_id": "0x47899f86042a979130789c111a068b97b5c779b2",
+            "pnl": 7492.969567169999,
+            "volume": 1021191.7347590001,
+            "rank_pnl": 669,
+            "rank_volume": 262,
+            "user_name": "crunchysquid4890",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "month": {
+          "data": {
+            "user_id": "0x47899f86042a979130789c111a068b97b5c779b2",
+            "pnl": 7492.969567169999,
+            "volume": 1021191.7347590001,
+            "rank_pnl": 1925,
+            "rank_volume": 1265,
+            "user_name": "crunchysquid4890",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "all": {
+          "data": {
+            "user_id": "0x47899f86042a979130789c111a068b97b5c779b2",
+            "pnl": 6771.872961,
+            "volume": 1026435.328187,
+            "rank_pnl": 21872,
+            "rank_volume": 23981,
+            "user_name": "crunchysquid4890",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        }
+      }
+    },
+    "mopeytern": {
+      "user": "0xbfb70b9e1d804e8135847f062d7dd0ab8f924205",
+      "user_stats": {
+        "data": {
+          "proxy_wallet": "0xbfb70b9e1d804e8135847f062d7dd0ab8f924205",
+          "trades": 1208,
+          "biggest_win": 1137.023798,
+          "views": 111,
+          "join_date": 1797300782,
+          "all_time_pnl": {
+            "timestamp": 1797887550,
+            "source_block": 99454684,
+            "realized_market_pnl": 4119.001241,
+            "realized_lp_pnl": 0.0,
+            "realized_combo_pnl": 0.0,
+            "unrealized_pnl": 14.532125,
+            "fees_refunded": 0.0,
+            "maker_rebate": 0.0,
+            "taker_rebate": 0.0,
+            "reward_income": 0.0,
+            "yield_income": 0.0,
+            "referral_income": 0.0,
+            "deposits": null,
+            "withdrawals": null,
+            "realized_pnl": 4119.001241,
+            "wallet_income": 0.0,
+            "position_pnl": 4133.533366,
+            "settled_pnl": 4119.001241,
+            "economic_pnl": 4133.533366,
+            "trade_pnl": 10839.552993,
+            "sponsored_income": 0.0,
+            "fees": -6706.019627,
+            "fees_paid": -6706.019627,
+            "cashflow_net": null,
+            "volume": 827678.562826,
+            "volume_usdc": 366452.329488,
+            "trade_count": 11599
+          }
+        }
+      },
+      "leaderboard": {
+        "day": {
+          "data": {
+            "user_id": "0xbfb70b9e1d804e8135847f062d7dd0ab8f924205",
+            "pnl": 285.81520399999897,
+            "volume": 186454.38737999994,
+            "rank_pnl": 2386,
+            "rank_volume": 159,
+            "user_name": "mopeytern4674",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "week": {
+          "data": {
+            "user_id": "0xbfb70b9e1d804e8135847f062d7dd0ab8f924205",
+            "pnl": 10924.93537799999,
+            "volume": 835647.2684019997,
+            "rank_pnl": 480,
+            "rank_volume": 323,
+            "user_name": "mopeytern4674",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "month": {
+          "data": {
+            "user_id": "0xbfb70b9e1d804e8135847f062d7dd0ab8f924205",
+            "pnl": 10924.93537799999,
+            "volume": 835647.2684019997,
+            "rank_pnl": 1432,
+            "rank_volume": 1543,
+            "user_name": "mopeytern4674",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        },
+        "all": {
+          "data": {
+            "user_id": "0xbfb70b9e1d804e8135847f062d7dd0ab8f924205",
+            "pnl": 4160.499559,
+            "volume": 835647.2684019997,
+            "rank_pnl": 31787,
+            "rank_volume": 27947,
+            "user_name": "mopeytern4674",
+            "profile_image": "",
+            "x_username": "",
+            "verified": false
+          }
+        }
+      }
+    }
+  }
+}

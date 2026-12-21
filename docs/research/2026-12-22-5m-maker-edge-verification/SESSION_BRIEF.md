@@ -1,0 +1,256 @@
+# Session Brief and PR/Change History — 5m Maker-Edge Research Handoff
+
+- **Prepared:** `2026-12-22` (UTC).
+- **Audience:** Fresh reviewer/continuation agent.
+- **Companion report:** `docs/research/2026-12-22-5m-maker-edge-verification/REPORT.md` (read this first).
+- **Current worktree:** `C:\Users\Tiger\.local\share\opencode\worktree\e67ba2\witty-circuit`
+- **Current branch:** `chore/remove-queue-decay` at commit `3dba059`; `origin/main` contains merge commit `c33d6a9` from PR #352. No source-code edits were made after PR #352.
+- **Important:** This brief is for continuity and verification. It does not authorize live trading, production parameter changes, or a 1h/4h pivot.
+
+---
+
+## 1. What This Session Was Trying To Answer
+
+The user challenged the project to move from a losing Stage 7 paper run to a durable positive-expectancy Polymarket bot. The session covered:
+
+1. Diagnosing Stage 7 Attempt 3 abort and the `1¢` deep-book regime shift.
+2. Reviewing Stage 6/Stage 7 evidence and closed experiment families.
+3. Launching three research subagents:
+   - external research on profitable Polymarket traders/bots and market structure;
+   - Polymarket microstructure and alternative-market research;
+   - internal repo evidence synthesis.
+4. Testing whether BTC 5m still has profitable participants by querying the live Polymarket data API/leaderboard.
+5. Retracting the earlier 1h/4h pivot recommendation after the user rejected its time cost and pointed to profitable 5m traders.
+6. Producing this English research report and raw verification files.
+
+**No implementation of a new strategy was started.** The next proposed experiment is still a hypothesis awaiting approval.
+
+---
+
+## 2. PR and Change History
+
+### 2.1 Recent session/relevant PRs
+
+All PRs below are merged on `origin/main` (checked via `gh pr list --state all` on `2026-12-22`). Full PR list snapshot: `raw/pr_history.md` / `raw/pr_history.json` (`343` PRs returned by the API at snapshot time; this is the complete list available from GitHub for this repo).
+
+| PR | Title | Files / scope | What changed / why |
+| ---: | --- | --- | --- |
+| #334 | `fix(feeds): keep planned rollover Ready without REST fault` | `crates/feeds` rollover handling | Prevented rollover from faulting when planned; part of Stage 7 live stability fixes. |
+| #338 | `docs(stage7): trace probe WS closes to stale subscription` | latency probe report/docs | Traced probe disconnects to stale subscription state. |
+| #340 | `fix(latency): reset WS frame timeout and unsubscribe before rollover` | `scripts/latency_probe.py` | Unsubscribe resolved token pair before subscribing new tokens; extend socket timeout after frame header so slow tails are not logged as disconnects. |
+| #341 | `docs(aws): add PowerShell SSH shortcut for Stage 7 host` | docs | Operator shortcut; no strategy behavior. |
+| #342 | `docs(state): refresh stale PROJECT_STATE claims` | `PROJECT_STATE.md` | Removed stale state/worktree claims. |
+| #343 | `docs(stage7): record live run launch and invalidated attempts` | Stage 7 docs/dashboard | Recorded live launch and invalid attempts. |
+| #344 | `docs(ledger): adopt probe WS close finding after reviewer pass` | ledger/docs | Adopted probe WS-close finding after reviewer verification. |
+| #345 | `test(latency): cover PR #340 WS rollover fix and sync PROJECT_STATE` | `scripts/test_latency_probe.py`, `PROJECT_STATE.md` | Added 4 unit tests for frame timeout extension, header timeout, rollover unsubscribe, empty-token case; refreshed verification pin/worktree table. Verification: pytest 9 passed, full scripts pytest 176 passed/2 deselected, ruff clean, fmt clean, PowerShell style tests passed. |
+| #346 | `docs(agents): define agent as co-decider with real weight` | `AGENTS.md` | Defined agent as co-decider over research direction/candidate/engineering choices; user retains final authority over live capital and Section 7 actions. |
+| #347 | `docs(dashboard): add pre-run intro paragraphs to stages 1-7` | stage 1–7 dashboard HTML/JS/Python/record files | Replaced stage header sub-lines with approved pre-run opening paragraphs; trimmed KPI duplication; normalized terminology; re-synced dashboards. Data payloads unchanged except Stage 5/6 status-copy corrections. |
+| #348 | `docs(stage-7): record Attempt 3 abort and 1c entry-gate study` | `PROJECT_STATE.md`, `docs/experiments/2026-12-21-stage7-1c-regime-and-gate-study.md`, `docs/strategy-ledger/ledger.md`, `tournament/stage-7/reports/live-paper.md` | Recorded Attempt 3 invalidation and full gate study. Added `adopted` ledger finding. Reviewer corrections applied (see §3). |
+| #349 | `docs(stage-7): mark dashboard INVALID and sync hub statuses` | Stage 7 dashboard + `tournament/dashboard.css`, `tournament/tournament-hub.html`, test | Stage 7 status `INVALID` after Attempt 3 stop; 3/6 readiness gates green; `S7_LIVE_SESSION` failed after 2 breaker trips; 0 live windows pooled; hub Stage 6 `GO_BOTH_20MS`. |
+| #350 | `docs(stage-7): show invalid Attempt 3 results in dashboard` | Stage 7 dashboard + test | Added read-only Attempt 3 summary card: `425w`, Net `-$11.66`, MaxDD `6.52%`, Win `44.2%`, merges/settle/stranded/markouts, breaker trips. Status remains `INVALID`, 0 windows pooled. |
+| #351 | `docs(stage-7): move Attempt 3 results into results table` | Stage 7 dashboard + test | Moved Attempt 3 results into existing results table on `46-b` lead row; removed separate card; status still `INVALID`. |
+| #352 | `refactor(sim): remove queue decay switch and fix conservative FIFO` | 19 files across `DEFAULTS.json`, `crates/*`, `scripts/*` | Removed configurable `QueueDecayPolicy` / `--queue-decay` / defaults / sweep args; hardcoded conservative FIFO; kept historical `queue_decay="conservative"` manifest field for ledger compatibility; added tests. Verification: fmt/clippy/tests 358 passed, PowerShell style tests, 47 pytest passed, AST clean. Merge commit `c33d6a9`. |
+
+### 2.2 PR #352 detailed change list
+
+Files changed (`git diff --stat 0987779..3dba059`):
+
+- `DEFAULTS.json`
+- `crates/cli/src/experiment_manifest.rs`
+- `crates/cli/src/lifecycle_cmd.rs`
+- `crates/cli/src/lifecycle_report.rs`
+- `crates/cli/src/main.rs`
+- `crates/cli/tests/mandatory_flatten_investigation.rs`
+- `crates/core-types/src/config.rs`
+- `crates/core-types/src/lib.rs`
+- `crates/paper-sim/src/fifo_book.rs`
+- `crates/paper-sim/src/lib.rs`
+- `crates/paper-sim/tests/adversarial.rs`
+- `crates/paper-sim/tests/vectors.rs`
+- `scripts/audit_settlement_fallback.py`
+- `scripts/exp_paired_replay.py`
+- `scripts/run-stage.ps1`
+- `scripts/run_entry_selection_replay.py`
+- `scripts/sweep-params.ps1`
+- `scripts/sweep-style.tests.ps1`
+- `scripts/test_exp_paired_replay.py`
+
+Behavioral rules established:
+
+- Conservative FIFO queue behavior is the permanent platform-like model, hardcoded in `on_book_update` (`crates/paper-sim/src/fifo_book.rs`).
+- `QueueDecay` must not remain selectable via CLI, config, or sweep parameters.
+- Historical `queue_decay = "conservative"` stays in sweep output/manifests only for ledger compatibility.
+- Queue/FIFO semantics were preserved; no optimistic queue mode.
+
+### 2.3 Earlier relevant project history (context only)
+
+- PR #330: `feat(execution): sign Deposit Wallet relayer merge batches` (settlement implementation).
+- PR #323–#327: Stage 6 pool locking and virgin OOS read.
+- PR #328–#329: Stage 7 pre-registered plan and dashboard scaffolding.
+- PR #331–#336: Stage 7 binary pinning, host move, probe memory cap, rollover/live handoff docs.
+- Full list is in `raw/pr_history.md`; do not infer every historical change from this brief.
+
+---
+
+## 3. Corrections, Retractions, and User/Reviewer Feedback
+
+### User feedback in this session
+
+1. **User rejected the 1h/4h pivot.** The user said it would take too long and that profitable 5m traders exist on the Polymarket leaderboard. The assistant retracted the recommendation and verified live 5m leaderboard/activity data.
+2. **User required conservative queue behavior.** No optimistic/selectable queue-decay mode; PR #352 implemented this.
+3. **User asked for careful English research documentation and raw data for independent verification.** This folder is the response.
+
+### Assistant retractions/corrections
+
+1. **Retracted:** “The `1¢` regime has no positive expectancy.” Evidence only supports that `46-b` and tested gate variants lose; it does not prove all 5m strategies fail.
+2. **Retracted:** recommendation to move to 1h/4h crypto markets; live data shows profitable 5m makers, and the 1h/4h path requires major discovery/lifecycle work plus data capture.
+3. **Retracted:** unsupported claim that cheap entries earn only a few cents in pair-merge profit. Existing Dev-21 evidence: entries `<$0.35` gave `+$25.69` Maker Merge Gain vs `-$12.69` Settlement Loss (`+$12.99` net); blocking `<$0.25/$0.30/$0.35` reduced Net PnL by `$1.94–$12.99`. Source: `docs/mandatory-flatten-root-cause-investigation.md`.
+4. **Corrected:** entry-price floor/ceiling. There is no `min_entry_price` parameter. Effective band is `[0.30, 0.65]`: floor `$0.30` from `max_entry_prob = 0.70`, ceiling `$0.65` from `max_entry_price`. Earlier mention of `0.80` default was wrong; live logs show `Max Entry Prob: 70%`.
+5. **Corrected:** snapshot counts. Earlier exploratory 47-window numbers in chat differ slightly from the saved 48-window snapshot at `2026-12-21T21:48:55Z`. Use saved `raw/` numbers in `REPORT.md`.
+6. **Corrected:** top-wallet “today negative” statement depends on snapshot time; saved snapshot has 8/9 negative day PnL, `mopeytern` slightly positive. Always state snapshot timestamp.
+
+### PR #348 reviewer corrections (already merged)
+
+- Second Binance breaker trip corrected from `W276` (`1797816300`) to `W277` (`1797816600`, cleared `~1.1s`).
+- Live `Win%` standardized to `fills > 0` denominator: `44.2%` on `425w`, `39.8%` on matched `288w`.
+- `capture.log` `n = 9,622` scoped to integer-cent two-sided 10s snapshots (`10,403` total including `781` sub-cent `0.1¢` tick snapshots).
+
+### External research caveats
+
+- External subagent reported `websearch` returned HTTP 402; it relied on live Polymarket docs/API and paper URLs.
+- Third-party study numbers from the subagent were not independently re-fetched into `raw/`. Re-verify before citing them as facts in code/decisions.
+
+---
+
+## 4. Stage 7 Attempt 3 and Internal Evidence Summary
+
+### Attempt 3 live-paper abort
+
+- Ran `425` complete windows (`1d 11h+`) on AWS `eu-west-1`, then gracefully stopped/invalidated on `2026-12-21`.
+- Net `-$11.66`, MaxDD `$68.37` (`6.52%`), Win `44.2%` (`fills > 0` denominator), 2 Binance breaker trips while Idle (`W28` `BinanceFeedStale`, `W277` `BinanceFeedDisconnected`), never pooled into `S7_POOLED_CONFIRM`.
+- Live session gate `breaker_trips == 0` failed with zero waiver.
+- Raw Attempt 3 captures archived locally under `data/raw/stage7-attempt3/` (`~6.1 GB` compressed, hashes in `docs/experiments/2026-12-21-stage7-1c-regime-and-gate-study.md`); AWS EC2 stopped, `800 GiB` EBS volume deleted.
+
+### `1¢` regime shift (`2026-12-20..21`)
+
+From `docs/experiments/2026-12-21-stage7-1c-regime-and-gate-study.md`:
+
+- `99.86%` (`9,609/9,622`) of integer-cent two-sided 10s snapshots at `1¢` spread, `0.14%` at `>=2¢`.
+- Queue depth ahead rose `3.9×–4.4×`: mean `339.1` shares (Stage 6) → `1,318.1` (S7 replay) / `1,497.8` (live).
+- Empty-queue fills fell `44.9%` → `2.5%` / `1.4%`.
+- `46-b` toxic gate activations collapsed `110×`: `203.0/w` → `1.84/w` replay (`1.82/w` live); `46-b` behaves like `tox_off`.
+- 5s markout flipped from `+160.1 bps` (Stage 6) to `-95.5 bps` replay / `-42.2 bps` live.
+- Live matched `288w`: `+$25.92`; replay matched `288w`: `-$64.94`; live never replicates the historical Stage 6 edge and is concentration-driven.
+- Entry-gate arm results on `S7 S1 288w`: control `-$64.94`; `tox_off` identical; `spr_1c` `-$23.69`; `usd_50` `-$25.00`; `usd_150` `-$53.11`; `usd_100_ac` `-$43.31`; `usd_50_ac` `-$33.91`; `usd_100` `+$1.74` (`ExTop5 -$7.85`, 14 stranded windows `-$108.31`).
+- `admit-cancel` is `NO_GO` in deep `1¢` queues: cancelling resting bids forfeits FIFO priority and destroys merge completion.
+
+### Stage 6 context (`46-b`, `321w`, Dec 09–17)
+
+- Total `+$79.36`, `+$0.2472/w`, Win `67.2%`, MaxDD `1.69%`.
+- Replay-only, sparse pool over 9 days, single regime; ex-top-5 `+$3.14`, ex-top-10 `-$20.12`.
+- Positive merge gain `+$104.13` (155 maker events + 1 taker_flatten), settlements `-$44.98`.
+- Top 5 windows contribute `+$76.22` (~96% of total). Edge depended on `>=2¢` spreads and empty-queue fills (`44.9%`), both gone in the `1¢` regime.
+
+### Closed `NO_GO` families (do not silently re-open)
+
+- `mep_045` (`$0.45` cap): NO_GO; cap family closed.
+- Dust tolerance + leg-1 cap: NO_GO 0/3; dust lowers merge rate; small caps overfit Nov and fail Dev.
+- Leg-1 constant notional `$10/$12`: NO_GO 0/2.
+- Passive reducing hedge override: NO-GO; saves stranded but destroys merge margin.
+- Settlement fallback audit: 900/903 CLOB match; 3 spot-vs-strike mismatches zero residual; no settlement bias found.
+- Mandatory flatten root cause: 241w/40 settlement windows/0 flattens in audit; 36/40 dust `<5 sh` blocked by min order size; 4/4 eligible books collapsed `24.8–60.8s` before `tau=30s`.
+- Merge edge retention: merge gain `+$65.24` / `1,090.43` pairs (`+$0.05983/pair`, `t=3.89`, 87.25% OOS retention); settlement `-$33.56`; net `+$33.29` (`t=1.57`), underpowered (`1,300–1,541` IID windows needed for 80% power).
+- Entry selection `cand_b_admit_cancel`: Dev-21 `+$33.29 → +$53.33`, but 46% episode loss rate; later failed in Stage 7 `1¢` queues (`-$43.31`).
+- Path 1 latency: home TCP p50 `103.98 ms` / HTTPS p50 `124.89 ms`; latency first-order constraint.
+- Stage 3/4/5 gate fairness research: earlier gates had fairness defects; Stage 5 only V2 passed DayCI95.
+- Paper fill print test: 69.52% trade-through; 41.26% no earlier print at our price; 20.23% never printed at our price in window; fill model may overstate queue-position realism.
+- Forward 512w test: delta `+$23.16` (`+$0.0452/w`), 86.7% exact ties, top-5 carry 45% of abs delta; verdict `UNDETERMINED`.
+- Forward 404w/512w artifacts in `docs/forward-verdict-*`; do not treat as validated profitability.
+
+### Lifecycle/discovery limitation
+
+- `crates/risk-lifecycle/src/lifecycle.rs`: lifecycle hardcoded for `300` seconds (`epoch_duration_secs: 300`).
+- `crates/feeds/src/discovery.rs`: `MarketInterval` supports only `FiveMin` (`btc-updown-5m-`) and `FifteenMin` (`btc-updown-15m-`); no ETH/SOL/XRP, no 1h/4h/daily intervals.
+- `crates/cli/src/feeds_cmd.rs` and `data/pristine` have 15m capture plumbing only; no 15m strategy evidence, no non-BTC data.
+- Therefore 15m is the cheapest structural expansion, and 1h/4h needs real code/data work. The user rejected waiting for that.
+
+---
+
+## 5. External Research Subagent Summary (Treat as Secondary Until Re-verified)
+
+### Profitable-trader / market-structure report (2026-12-21)
+
+- Fees: `fee = C × feeRate × p × (1 − p)`; maker fee `0%`; BTC 5m/15m taker rate reported `0.05`, other crypto `0.01`.
+- Maker rebates volume-tiered: `0%` below `$200k` 30-day weighted maker volume; then `3%/7%/10%/15%`.
+- Reported that the August 2026 `$1M` crypto liquidity-rewards program ended; sampled 5m/15m markets had no active `clobRewards`.
+- Live BTC 5m sample: `1¢` spread, tick `0.01`, top ask depth hundreds to thousands of shares; 2¢ depth thousands.
+- Wider/thinner candidates: BTC 4h/1d `2¢`, ETH 1h `3¢`, ETH 4h `2¢`, SOL 1h/4h wider, XRP 1h/4h `3¢`, etc. This supported the now-retracted 1h/4h pivot; not needed for the 5m plan.
+- Order types/mechanics: GTC/GTD/FOK/FAK/post-only/batch; no in-place edit; min order size `5` USDC notional; tick sizes `0.01/0.001/0.0001`; crypto taker delay `150 ms` reported (planned `100 ms` Dec 18, 2026, unconfirmed); Dublin PrivateLink beta exists; remote retail latency disadvantage.
+- Research papers reported (SSRN/arXiv IDs) on concentration of PnL, maker vs taker returns, favorite-longshot bias, latency, and cross-venue lead-lag. Do not rely on specific study numbers without re-fetch.
+
+### Internal evidence synthesis report
+
+- Confirmed Stage 6/Stage 7 decompositions above.
+- Recommended:
+  1. Run a decisive kill-test/markout analysis on BTC 5m passive MM in `1¢` books (no new data).
+  2. Or test BTC 15m as cheapest structural escape hatch (one week capture; rejected by user as too slow).
+  3. Cross-asset/lead-lag taker only if a mechanism exists; `OpenMarket` paper reported simple Binance lead-lag did not beat the book historically.
+- Important caveat from synthesis: Stage 6 `record.json` labels `source: "live"` but rows are offline replays over captured windows; no live-paper validation for Stage 6.
+
+---
+
+## 6. Live 5m Maker Investigation (This Session)
+
+### How it started
+
+After the user rejected the 1h/4h pivot, the assistant queried the live data API at `2026-12-21T21:48:55Z`:
+
+- Leaderboard endpoint `v2/leaderboard` (day/week/month/all; overall/crypto).
+- `v2/trades` for sampled active 5m wallets, both `taker_only=false` and `taker_only=true`.
+- `v2/user-stats` for all-time PnL/rebates/volume.
+- Gamma `/events` for 48 consecutive BTC 5m windows and winners.
+
+### Main result
+
+- Profitable 5m makers exist: all 9 sampled accounts have positive all-time PnL; 9/9 positive month; 7/9 positive week; 8/9 negative day in saved snapshot.
+- 8 of 9 are pure maker in this sample (zero taker-only rows). `mopeytern` is pure taker.
+- Price ladders: sampled makers fill across the full 0.01–0.99 range; outside `[0.30,0.65]` shares are `46.4%–73.2%`.
+- High fill frequency: `11.2–126.4` fills/window; controls `0.84` fills/window.
+- Both buys and sells occur for `oZbjLKy`, `ed2KAFE`, `lousy-llama`, `hairyrhino`, `smushyferret`, `crunchysquid`; `sharpe-shooter` and `bayes-jumper` are buy-only in this sample.
+- Trade-only settlement PnL for the two buy-only accounts over 48 windows was negative (`sharpe-shooter -$68.91`, `bayes-jumper -$1,016.07`), while their week/month/all-time PnL is positive. This is consistent with the current `1¢` day being hostile, not with a simple always-on buy ladder being sufficient.
+- `raw/wallet_4h_summary.json` includes per-window net positions; `trade_only_pnl_valid` is `false` for `oZbjLKy` and `ed2KAFE` due to negative net positions (likely split/mint activity not exposed by trades API).
+
+### Proposed direction (unverified)
+
+- Keep BTC 5m.
+- Replace single mid dual-bid with full-range passive ladder + small clips + inventory caps + two-sided inventory recycling/merge.
+- Test offline first on existing `288w` capture and Stage 6 data, no new capture.
+- Pre-registered gate before production: ≥10× fills/window, positive net, positive ex-top-5, controlled inventory tail, markout not strongly negative.
+- If offline replay fails, stop; do not drift into live capital or long 1h/4h capture without explicit user approval.
+
+---
+
+## 7. Git, Worktree, and Operational Safety Notes
+
+- Worktree is clean except these new research files (uncommitted at time of writing). Check `git status` before touching anything.
+- Active `poly-as.exe` release process may exist at `C:\Users\Tiger\projects\ai-trading\polymarket-as-rust\target\release\poly-as.exe`; avoid release builds in that profile while it runs.
+- Do not commit `data/`, `logs/`, `.env`, secrets, or raw multi-GB captures. These research raw files are small JSON/gzip under `docs/research/.../raw/`; still review before commit.
+- Follow repo `AGENTS.md`: branch + PR; no direct commits to `main`; run Rust fmt/clippy/tests, PowerShell checks, and relevant pytest before delivery.
+- No live trading authorization is implied by this research.
+
+---
+
+## 8. What the Next Agent Should Do
+
+1. Read `REPORT.md` first.
+2. Audit the raw files and API claims with fresh queries. Do not trust the summary blindly.
+3. Specifically try to falsify:
+   - the claim that a ladder strategy can beat `46-b` in the existing `1¢` replay;
+   - the claim that fills outside `[0.30,0.65]` carry positive expectancy after markout/adverse selection;
+   - the interpretation of negative net positions/splits for `oZbjLKy`/`ed2KAFE`.
+4. Report a verdict on the proposed Phase A experiment to the user before implementing production changes.
+5. Preserve the user's rules: work in Hebrew with the user; concise; no long capture wait without approval; no live capital without explicit authorization.
+
+---
+
+**Status:** Handoff ready for independent verification. No new strategy code implemented.
