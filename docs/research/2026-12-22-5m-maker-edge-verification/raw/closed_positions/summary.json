@@ -1,0 +1,139 @@
+{
+  "wallets": {
+    "sharpe-shooter": {
+      "user": "0xa7349eac1895b021443ce742e1bd4586d3b081fd",
+      "pages": 15,
+      "rows": 14757,
+      "capped": false,
+      "families": {
+        "btc-updown-5m": {
+          "rows": 14757,
+          "realized_pnl": 8642817.01
+        }
+      },
+      "secs": 39.9,
+      "row_realized_pnl_sum_not_account_pnl": 8642817.01
+    },
+    "bayes-jumper": {
+      "user": "0x28703e7ea95319ef9457b34efb9fa640f5057647",
+      "pages": 12,
+      "rows": 11415,
+      "capped": false,
+      "families": {
+        "btc-updown-5m": {
+          "rows": 11415,
+          "realized_pnl": 6213005.38
+        }
+      },
+      "secs": 29.4,
+      "row_realized_pnl_sum_not_account_pnl": 6213005.38
+    },
+    "smushyferret": {
+      "user": "0x0632b4b43c8b8525c3c1717723be04865a5c92a5",
+      "pages": 2,
+      "rows": 1143,
+      "capped": false,
+      "families": {
+        "btc-updown-5m": {
+          "rows": 1143,
+          "realized_pnl": 122863.25
+        }
+      },
+      "secs": 2.1,
+      "row_realized_pnl_sum_not_account_pnl": 122863.25
+    },
+    "hairyrhino": {
+      "user": "0x117c1375cac5a49993fd8743cc07763f88f0d30f",
+      "pages": 2,
+      "rows": 1158,
+      "capped": false,
+      "families": {
+        "btc-updown-5m": {
+          "rows": 1157,
+          "realized_pnl": 120296.14
+        },
+        "btc-updown-15m": {
+          "rows": 1,
+          "realized_pnl": 53.95
+        }
+      },
+      "secs": 2.7,
+      "row_realized_pnl_sum_not_account_pnl": 120350.09
+    },
+    "lousy-llama": {
+      "user": "0x6bc7940eee8b245d6b7b370804b6a070162e4e3d",
+      "pages": 8,
+      "rows": 7505,
+      "capped": false,
+      "families": {
+        "btc-updown-5m": {
+          "rows": 7436,
+          "realized_pnl": 560932.56
+        },
+        "btc-updown-15m": {
+          "rows": 69,
+          "realized_pnl": -705.63
+        }
+      },
+      "secs": 21.3,
+      "row_realized_pnl_sum_not_account_pnl": 560226.93
+    },
+    "oZbjLKy": {
+      "user": "0x0d5eae22d70a7ef12e5ba24a9c2c14dfa9f3f558",
+      "pages": 10,
+      "rows": 9140,
+      "capped": false,
+      "families": {
+        "btc-updown-5m": {
+          "rows": 9140,
+          "realized_pnl": 5873983.67
+        }
+      },
+      "secs": 25.9,
+      "row_realized_pnl_sum_not_account_pnl": 5873983.67
+    },
+    "ed2KAFE": {
+      "user": "0x1afaaa7415f30d8f83b91a54534e0e04f2ac4370",
+      "pages": 10,
+      "rows": 9851,
+      "capped": false,
+      "families": {
+        "btc-updown-5m": {
+          "rows": 9851,
+          "realized_pnl": 4703634.8
+        }
+      },
+      "secs": 29.3,
+      "row_realized_pnl_sum_not_account_pnl": 4703634.8
+    },
+    "crunchysquid": {
+      "user": "0x47899f86042a979130789c111a068b97b5c779b2",
+      "pages": 2,
+      "rows": 1163,
+      "capped": false,
+      "families": {
+        "btc-updown-5m": {
+          "rows": 1163,
+          "realized_pnl": 123190.37
+        }
+      },
+      "secs": 0.9,
+      "row_realized_pnl_sum_not_account_pnl": 123190.37
+    },
+    "mopeytern": {
+      "user": "0xbfb70b9e1d804e8135847f062d7dd0ab8f924205",
+      "pages": 1,
+      "rows": 938,
+      "capped": false,
+      "families": {
+        "btc-updown-5m": {
+          "rows": 938,
+          "realized_pnl": 59374.63
+        }
+      },
+      "secs": 1.8,
+      "row_realized_pnl_sum_not_account_pnl": 59374.63
+    }
+  },
+  "warning": "Family classification only. Do not sum row realized_pnl as account PnL; split legs and unredeemed losing tokens distort position-level marks."
+}

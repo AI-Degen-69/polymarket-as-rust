@@ -1,0 +1,104 @@
+{
+  "oZbjLKy": {
+    "pages": 105,
+    "7d": {
+      "types": {
+        "TRADE": {
+          "n": 100138,
+          "usdc": 1185807.73
+        },
+        "REDEEM": {
+          "n": 2004,
+          "usdc": 4394940.64
+        },
+        "SPLIT": {
+          "n": 1995,
+          "usdc": 4987500.0
+        },
+        "MAKER_REBATE": {
+          "n": 7,
+          "usdc": 1220.81
+        }
+      },
+      "buy_count": 33153,
+      "sell_count": 66985,
+      "buy_usd": 296997.75,
+      "sell_usd": 888809.98
+    },
+    "1d": {
+      "types": {
+        "TRADE": {
+          "n": 15399,
+          "usdc": 190526.31
+        },
+        "REDEEM": {
+          "n": 288,
+          "usdc": 622326.32
+        },
+        "SPLIT": {
+          "n": 288,
+          "usdc": 720000.0
+        },
+        "MAKER_REBATE": {
+          "n": 1,
+          "usdc": 160.24
+        }
+      },
+      "buy_count": 4855,
+      "sell_count": 10544,
+      "buy_usd": 46647.3,
+      "sell_usd": 143879.0
+    }
+  },
+  "ed2KAFE": {
+    "pages": 118,
+    "7d": {
+      "types": {
+        "TRADE": {
+          "n": 113105,
+          "usdc": 1342540.72
+        },
+        "REDEEM": {
+          "n": 2004,
+          "usdc": 3263653.48
+        },
+        "SPLIT": {
+          "n": 1995,
+          "usdc": 3990000.0
+        },
+        "MAKER_REBATE": {
+          "n": 7,
+          "usdc": 1174.91
+        }
+      },
+      "buy_count": 37908,
+      "sell_count": 75197,
+      "buy_usd": 309947.96,
+      "sell_usd": 1032592.76
+    },
+    "1d": {
+      "types": {
+        "TRADE": {
+          "n": 18554,
+          "usdc": 219028.47
+        },
+        "REDEEM": {
+          "n": 288,
+          "usdc": 465461.17
+        },
+        "SPLIT": {
+          "n": 288,
+          "usdc": 576000.0
+        },
+        "MAKER_REBATE": {
+          "n": 1,
+          "usdc": 150.76
+        }
+      },
+      "buy_count": 6343,
+      "sell_count": 12211,
+      "buy_usd": 54827.83,
+      "sell_usd": 164200.63
+    }
+  }
+}

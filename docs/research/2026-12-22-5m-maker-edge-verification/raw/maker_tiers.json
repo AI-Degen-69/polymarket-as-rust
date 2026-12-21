@@ -1,0 +1,183 @@
+{
+  "fetched_at_unix": 1797895760,
+  "raw": {
+    "tiers": [
+      {
+        "address": "0xa7349eac1895b021443ce742e1bd4586d3b081fd",
+        "snapshot_date": "2026-12-21",
+        "tier": 1,
+        "rebate_bps": 300,
+        "wv_30d": 803302.700572,
+        "own_wv_30d": 803302.700572
+      },
+      {
+        "address": "0x28703e7ea95319ef9457b34efb9fa640f5057647",
+        "snapshot_date": "2026-12-21",
+        "tier": 2,
+        "rebate_bps": 700,
+        "wv_30d": 1106617.30719,
+        "own_wv_30d": 1106617.30719
+      },
+      {
+        "address": "0x0632b4b43c8b8525c3c1717723be04865a5c92a5",
+        "snapshot_date": "2026-12-21",
+        "tier": 0,
+        "rebate_bps": 0,
+        "wv_30d": 110662.34634,
+        "own_wv_30d": 110662.34634
+      },
+      {
+        "address": "0x117c1375cac5a49993fd8743cc07763f88f0d30f",
+        "snapshot_date": "2026-12-21",
+        "tier": 0,
+        "rebate_bps": 0,
+        "wv_30d": 109985.15918,
+        "own_wv_30d": 109985.15918
+      },
+      {
+        "address": "0x6bc7940eee8b245d6b7b370804b6a070162e4e3d",
+        "snapshot_date": "2026-12-21",
+        "tier": 1,
+        "rebate_bps": 300,
+        "wv_30d": 955909.691682,
+        "own_wv_30d": 955909.691682
+      },
+      {
+        "address": "0x0d5eae22d70a7ef12e5ba24a9c2c14dfa9f3f558",
+        "snapshot_date": "2026-12-21",
+        "tier": 2,
+        "rebate_bps": 700,
+        "wv_30d": 3776626.659437,
+        "own_wv_30d": 1172888.150769
+      },
+      {
+        "address": "0x1afaaa7415f30d8f83b91a54534e0e04f2ac4370",
+        "snapshot_date": "2026-12-21",
+        "tier": 2,
+        "rebate_bps": 700,
+        "wv_30d": 3776626.659437,
+        "own_wv_30d": 1215554.222426
+      },
+      {
+        "address": "0x47899f86042a979130789c111a068b97b5c779b2",
+        "snapshot_date": "2026-12-21",
+        "tier": 0,
+        "rebate_bps": 0,
+        "wv_30d": 110397.063272,
+        "own_wv_30d": 110397.063272
+      },
+      {
+        "address": "0xbfb70b9e1d804e8135847f062d7dd0ab8f924205",
+        "tier": 0,
+        "rebate_bps": 0,
+        "wv_30d": 0,
+        "own_wv_30d": 0
+      },
+      {
+        "address": "0xc2ad03f79ca3f3c17d8c7de2612ce0c89b7d40ed",
+        "snapshot_date": "2026-12-21",
+        "tier": 2,
+        "rebate_bps": 700,
+        "wv_30d": 3434876.538121,
+        "own_wv_30d": 1029686.013074
+      },
+      {
+        "address": "0xc53375ff94e96100f2b30a4b5775db35218d69a9",
+        "snapshot_date": "2026-12-20",
+        "tier": 2,
+        "rebate_bps": 700,
+        "wv_30d": 3594457.613418,
+        "own_wv_30d": 959847.484176
+      }
+    ]
+  },
+  "by_label": {
+    "sharpe-shooter": {
+      "address": "0xa7349eac1895b021443ce742e1bd4586d3b081fd",
+      "snapshot_date": "2026-12-21",
+      "tier": 1,
+      "rebate_bps": 300,
+      "wv_30d": 803302.700572,
+      "own_wv_30d": 803302.700572
+    },
+    "bayes-jumper": {
+      "address": "0x28703e7ea95319ef9457b34efb9fa640f5057647",
+      "snapshot_date": "2026-12-21",
+      "tier": 2,
+      "rebate_bps": 700,
+      "wv_30d": 1106617.30719,
+      "own_wv_30d": 1106617.30719
+    },
+    "smushyferret": {
+      "address": "0x0632b4b43c8b8525c3c1717723be04865a5c92a5",
+      "snapshot_date": "2026-12-21",
+      "tier": 0,
+      "rebate_bps": 0,
+      "wv_30d": 110662.34634,
+      "own_wv_30d": 110662.34634
+    },
+    "hairyrhino": {
+      "address": "0x117c1375cac5a49993fd8743cc07763f88f0d30f",
+      "snapshot_date": "2026-12-21",
+      "tier": 0,
+      "rebate_bps": 0,
+      "wv_30d": 109985.15918,
+      "own_wv_30d": 109985.15918
+    },
+    "lousy-llama": {
+      "address": "0x6bc7940eee8b245d6b7b370804b6a070162e4e3d",
+      "snapshot_date": "2026-12-21",
+      "tier": 1,
+      "rebate_bps": 300,
+      "wv_30d": 955909.691682,
+      "own_wv_30d": 955909.691682
+    },
+    "oZbjLKy": {
+      "address": "0x0d5eae22d70a7ef12e5ba24a9c2c14dfa9f3f558",
+      "snapshot_date": "2026-12-21",
+      "tier": 2,
+      "rebate_bps": 700,
+      "wv_30d": 3776626.659437,
+      "own_wv_30d": 1172888.150769
+    },
+    "ed2KAFE": {
+      "address": "0x1afaaa7415f30d8f83b91a54534e0e04f2ac4370",
+      "snapshot_date": "2026-12-21",
+      "tier": 2,
+      "rebate_bps": 700,
+      "wv_30d": 3776626.659437,
+      "own_wv_30d": 1215554.222426
+    },
+    "crunchysquid": {
+      "address": "0x47899f86042a979130789c111a068b97b5c779b2",
+      "snapshot_date": "2026-12-21",
+      "tier": 0,
+      "rebate_bps": 0,
+      "wv_30d": 110397.063272,
+      "own_wv_30d": 110397.063272
+    },
+    "mopeytern": {
+      "address": "0xbfb70b9e1d804e8135847f062d7dd0ab8f924205",
+      "tier": 0,
+      "rebate_bps": 0,
+      "wv_30d": 0,
+      "own_wv_30d": 0
+    },
+    "bosona": {
+      "address": "0xc2ad03f79ca3f3c17d8c7de2612ce0c89b7d40ed",
+      "snapshot_date": "2026-12-21",
+      "tier": 2,
+      "rebate_bps": 700,
+      "wv_30d": 3434876.538121,
+      "own_wv_30d": 1029686.013074
+    },
+    "dangerously-skip-permissions": {
+      "address": "0xc53375ff94e96100f2b30a4b5775db35218d69a9",
+      "snapshot_date": "2026-12-20",
+      "tier": 2,
+      "rebate_bps": 700,
+      "wv_30d": 3594457.613418,
+      "own_wv_30d": 959847.484176
+    }
+  }
+}

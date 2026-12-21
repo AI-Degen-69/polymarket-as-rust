@@ -1,0 +1,1397 @@
+{
+  "source": "raw/orderbooks/orderbooks_snapshot.json",
+  "markets": {
+    "btc-updown-5m": {
+      "slug": "btc-updown-5m-1797894900",
+      "metadata": {
+        "orderMinSize": 5,
+        "orderPriceMinTickSize": 0.01,
+        "feesEnabled": true,
+        "makerRebatesFeeShareBps": 10000,
+        "clobRewards": null,
+        "spread": 0.01,
+        "bestBid": 0.5,
+        "bestAsk": 0.51,
+        "volume": "186.686275",
+        "liquidity": "33273.55452525"
+      },
+      "snapshots": [
+        {
+          "fetched_at_unix": 1797894900,
+          "outcomes": [
+            {
+              "asset_id": "759588217563820672367648015647938122835081865500782241736233670981353209856",
+              "best_bid": 0.5,
+              "best_ask": 0.51,
+              "spread_cents": 1.0,
+              "top_bid_size": 184.0,
+              "top_ask_size": 303.117645,
+              "bid_levels": 50,
+              "ask_levels": 49,
+              "bid_level_size_p50": 688.0,
+              "bid_level_size_p90": 3306.55,
+              "ask_level_size_p50": 638.0,
+              "ask_level_size_p90": 2685.29,
+              "bid_level_size_max": 95797.87,
+              "ask_level_size_max": 96021.12,
+              "bid_depth_within_1c": 1205.31,
+              "ask_depth_within_1c": 941.12,
+              "bid_depth_within_2c": 2359.31,
+              "ask_depth_within_2c": 1922.12,
+              "bid_depth_within_5c": 4708.31,
+              "ask_depth_within_5c": 5207.12,
+              "bid_depth_within_10c": 8705.77,
+              "ask_depth_within_10c": 9161.52
+            },
+            {
+              "asset_id": "759588217563820672367648015647938122835081865500782241736233670981353209857",
+              "best_bid": 0.49,
+              "best_ask": 0.5,
+              "spread_cents": 1.0,
+              "top_bid_size": 393.117645,
+              "top_ask_size": 184.0,
+              "bid_levels": 49,
+              "ask_levels": 50,
+              "bid_level_size_p50": 688.0,
+              "bid_level_size_p90": 2685.29,
+              "ask_level_size_p50": 688.0,
+              "ask_level_size_p90": 3296.55,
+              "bid_level_size_max": 96226.15,
+              "ask_level_size_max": 96003.68,
+              "bid_depth_within_1c": 1081.12,
+              "ask_depth_within_1c": 1325.31,
+              "bid_depth_within_2c": 2107.12,
+              "ask_depth_within_2c": 2489.31,
+              "bid_depth_within_5c": 6382.12,
+              "ask_depth_within_5c": 5868.31,
+              "bid_depth_within_10c": 10336.52,
+              "ask_depth_within_10c": 9845.77
+            }
+          ]
+        },
+        {
+          "fetched_at_unix": 1797894916,
+          "outcomes": [
+            {
+              "asset_id": "759588217563820672367648015647938122835081865500782241736233670981353209856",
+              "best_bid": 0.68,
+              "best_ask": 0.69,
+              "spread_cents": 1.0,
+              "top_bid_size": 2072.25,
+              "top_ask_size": 1356.140726,
+              "bid_levels": 68,
+              "ask_levels": 31,
+              "bid_level_size_p50": 848.0,
+              "bid_level_size_p90": 1599.91,
+              "ask_level_size_p50": 1008.0,
+              "ask_level_size_p90": 1703.97,
+              "bid_level_size_max": 5522.05,
+              "ask_level_size_max": 5489.74,
+              "bid_depth_within_1c": 3672.16,
+              "ask_depth_within_1c": 2364.14,
+              "bid_depth_within_2c": 6224.16,
+              "ask_depth_within_2c": 3847.14,
+              "bid_depth_within_5c": 12136.83,
+              "ask_depth_within_5c": 7840.14,
+              "bid_depth_within_10c": 18613.89,
+              "ask_depth_within_10c": 12671.51
+            },
+            {
+              "asset_id": "759588217563820672367648015647938122835081865500782241736233670981353209857",
+              "best_bid": 0.31,
+              "best_ask": 0.32,
+              "spread_cents": 1.0,
+              "top_bid_size": 1352.390726,
+              "top_ask_size": 2126.25,
+              "bid_levels": 31,
+              "ask_levels": 68,
+              "bid_level_size_p50": 1008.0,
+              "bid_level_size_p90": 1703.97,
+              "ask_level_size_p50": 848.0,
+              "ask_level_size_p90": 1599.91,
+              "bid_level_size_max": 5489.74,
+              "ask_level_size_max": 5533.6,
+              "bid_depth_within_1c": 2360.39,
+              "ask_depth_within_1c": 3726.16,
+              "bid_depth_within_2c": 3843.39,
+              "ask_depth_within_2c": 6278.16,
+              "bid_depth_within_5c": 7836.39,
+              "ask_depth_within_5c": 12190.83,
+              "bid_depth_within_10c": 12667.76,
+              "ask_depth_within_10c": 18667.89
+            }
+          ]
+        },
+        {
+          "fetched_at_unix": 1797894931,
+          "outcomes": [
+            {
+              "asset_id": "759588217563820672367648015647938122835081865500782241736233670981353209856",
+              "best_bid": 0.76,
+              "best_ask": 0.77,
+              "spread_cents": 1.0,
+              "top_bid_size": 1643.411664,
+              "top_ask_size": 411.0,
+              "bid_levels": 76,
+              "ask_levels": 23,
+              "bid_level_size_p50": 723.2,
+              "bid_level_size_p90": 1444.0,
+              "ask_level_size_p50": 1202.01,
+              "ask_level_size_p90": 1935.29,
+              "bid_level_size_max": 5532.8,
+              "ask_level_size_max": 5499.74,
+              "bid_depth_within_1c": 3730.97,
+              "ask_depth_within_1c": 2120.88,
+              "bid_depth_within_2c": 6250.97,
+              "ask_depth_within_2c": 3838.25,
+              "bid_depth_within_5c": 12360.64,
+              "ask_depth_within_5c": 9459.45,
+              "bid_depth_within_10c": 17981.5,
+              "ask_depth_within_10c": 14522.22
+            },
+            {
+              "asset_id": "759588217563820672367648015647938122835081865500782241736233670981353209857",
+              "best_bid": 0.23,
+              "best_ask": 0.24,
+              "spread_cents": 1.0,
+              "top_bid_size": 771.0,
+              "top_ask_size": 1583.411664,
+              "bid_levels": 23,
+              "ask_levels": 76,
+              "bid_level_size_p50": 1202.01,
+              "bid_level_size_p90": 1935.29,
+              "ask_level_size_p50": 723.2,
+              "ask_level_size_p90": 1444.0,
+              "bid_level_size_max": 5499.74,
+              "ask_level_size_max": 5510.18,
+              "bid_depth_within_1c": 2480.88,
+              "ask_depth_within_1c": 3665.97,
+              "bid_depth_within_2c": 4198.25,
+              "ask_depth_within_2c": 6185.97,
+              "bid_depth_within_5c": 9819.45,
+              "ask_depth_within_5c": 12315.64,
+              "bid_depth_within_10c": 14882.22,
+              "ask_depth_within_10c": 17921.5
+            }
+          ]
+        },
+        {
+          "fetched_at_unix": 1797894946,
+          "outcomes": [
+            {
+              "asset_id": "759588217563820672367648015647938122835081865500782241736233670981353209856",
+              "best_bid": 0.76,
+              "best_ask": 0.77,
+              "spread_cents": 1.0,
+              "top_bid_size": 2388.0,
+              "top_ask_size": 1153.78,
+              "bid_levels": 76,
+              "ask_levels": 23,
+              "bid_level_size_p50": 730.77,
+              "bid_level_size_p90": 1492.56,
+              "ask_level_size_p50": 1187.37,
+              "ask_level_size_p90": 1602.15,
+              "bid_level_size_max": 5616.87,
+              "ask_level_size_max": 5449.74,
+              "bid_depth_within_1c": 4135.88,
+              "ask_depth_within_1c": 2292.14,
+              "bid_depth_within_2c": 6763.35,
+              "ask_depth_within_2c": 3479.51,
+              "bid_depth_within_5c": 11726.22,
+              "ask_depth_within_5c": 8045.66,
+              "bid_depth_within_10c": 17981.3,
+              "ask_depth_within_10c": 13625.75
+            },
+            {
+              "asset_id": "759588217563820672367648015647938122835081865500782241736233670981353209857",
+              "best_bid": 0.23,
+              "best_ask": 0.24,
+              "spread_cents": 1.0,
+              "top_bid_size": 1553.500261,
+              "top_ask_size": 2323.0,
+              "bid_levels": 23,
+              "ask_levels": 76,
+              "bid_level_size_p50": 1244.41,
+              "bid_level_size_p90": 1886.4,
+              "ask_level_size_p50": 733.3,
+              "ask_level_size_p90": 1492.56,
+              "bid_level_size_max": 5449.74,
+              "ask_level_size_max": 5521.84,
+              "bid_depth_within_1c": 3184.86,
+              "ask_depth_within_1c": 4090.88,
+              "bid_depth_within_2c": 4372.23,
+              "ask_depth_within_2c": 6718.35,
+              "bid_depth_within_5c": 9324.38,
+              "ask_depth_within_5c": 11780.78,
+              "bid_depth_within_10c": 14904.47,
+              "ask_depth_within_10c": 18194.14
+            }
+          ]
+        },
+        {
+          "fetched_at_unix": 1797894961,
+          "outcomes": [
+            {
+              "asset_id": "759588217563820672367648015647938122835081865500782241736233670981353209856",
+              "best_bid": 0.83,
+              "best_ask": 0.84,
+              "spread_cents": 1.0,
+              "top_bid_size": 2165.04,
+              "top_ask_size": 10.0,
+              "bid_levels": 83,
+              "ask_levels": 16,
+              "bid_level_size_p50": 663.3,
+              "bid_level_size_p90": 1380.71,
+              "ask_level_size_p50": 1400.58,
+              "ask_level_size_p90": 2015.94,
+              "bid_level_size_max": 5490.52,
+              "ask_level_size_max": 5552.74,
+              "bid_depth_within_1c": 4106.04,
+              "ask_depth_within_1c": 1410.58,
+              "bid_depth_within_2c": 6718.57,
+              "ask_depth_within_2c": 3426.52,
+              "bid_depth_within_5c": 12373.14,
+              "ask_depth_within_5c": 8264.62,
+              "bid_depth_within_10c": 17818.75,
+              "ask_depth_within_10c": 14249.63
+            },
+            {
+              "asset_id": "759588217563820672367648015647938122835081865500782241736233670981353209857",
+              "best_bid": 0.15,
+              "best_ask": 0.16,
+              "spread_cents": 1.0,
+              "top_bid_size": 10.0,
+              "top_ask_size": 828.88,
+              "bid_levels": 15,
+              "ask_levels": 84,
+              "bid_level_size_p50": 1156.0,
+              "bid_level_size_p90": 1996.01,
+              "ask_level_size_p50": 663.2,
+              "ask_level_size_p90": 1380.71,
+              "bid_level_size_max": 5652.74,
+              "ask_level_size_max": 5504.35,
+              "bid_depth_within_1c": 23.0,
+              "ask_depth_within_1c": 4506.99,
+              "bid_depth_within_2c": 59.0,
+              "ask_depth_within_2c": 6903.43,
+              "bid_depth_within_5c": 1521.04,
+              "ask_depth_within_5c": 12563.04,
+              "bid_depth_within_10c": 8239.06,
+              "ask_depth_within_10c": 18084.32
+            }
+          ]
+        }
+      ],
+      "aggregate": {
+        "snapshots": 5,
+        "outcomes": 10,
+        "spread_cents_values": [
+          1.0
+        ],
+        "best_bid_range": [
+          0.15,
+          0.83
+        ],
+        "top_bid_size_median": 1352.391,
+        "top_bid_size_min": 10.0,
+        "top_bid_size_max": 2388.0,
+        "top_ask_size_median": 828.88,
+        "top_ask_size_min": 10.0,
+        "top_ask_size_max": 2323.0,
+        "bid_depth_within_1c_median": 2480.88,
+        "bid_depth_within_5c_median": 9324.38,
+        "bid_level_size_p50_median": 730.77,
+        "ask_level_size_p50_median": 733.3
+      }
+    },
+    "btc-updown-15m": {
+      "slug": "btc-updown-15m-1797894900",
+      "metadata": {
+        "orderMinSize": 5,
+        "orderPriceMinTickSize": 0.01,
+        "feesEnabled": true,
+        "makerRebatesFeeShareBps": 10000,
+        "clobRewards": null,
+        "spread": 0.01,
+        "bestBid": 0.49,
+        "bestAsk": 0.5,
+        "volume": "136.853045",
+        "liquidity": "15901.8324"
+      },
+      "snapshots": [
+        {
+          "fetched_at_unix": 1797894961,
+          "outcomes": [
+            {
+              "asset_id": "883588116546162345399936694444877471594396427317274460633554337103974760448",
+              "best_bid": 0.7,
+              "best_ask": 0.71,
+              "spread_cents": 1.0,
+              "top_bid_size": 2221.75,
+              "top_ask_size": 682.873663,
+              "bid_levels": 70,
+              "ask_levels": 29,
+              "bid_level_size_p50": 188.6,
+              "bid_level_size_p90": 1089.4,
+              "ask_level_size_p50": 302.1,
+              "ask_level_size_p90": 1329.61,
+              "bid_level_size_max": 3855.0,
+              "ask_level_size_max": 2737.0,
+              "bid_depth_within_1c": 3424.75,
+              "ask_depth_within_1c": 2336.87,
+              "bid_depth_within_2c": 5734.07,
+              "ask_depth_within_2c": 5073.87,
+              "bid_depth_within_5c": 12185.07,
+              "ask_depth_within_5c": 7956.87,
+              "bid_depth_within_10c": 15916.1,
+              "ask_depth_within_10c": 10352.77
+            },
+            {
+              "asset_id": "883588116546162345399936694444877471594396427317274460633554337103974760449",
+              "best_bid": 0.29,
+              "best_ask": 0.3,
+              "spread_cents": 1.0,
+              "top_bid_size": 682.873663,
+              "top_ask_size": 2382.43,
+              "bid_levels": 29,
+              "ask_levels": 70,
+              "bid_level_size_p50": 302.1,
+              "bid_level_size_p90": 1593.0,
+              "ask_level_size_p50": 188.6,
+              "ask_level_size_p90": 1081.54,
+              "bid_level_size_max": 2737.0,
+              "ask_level_size_max": 3855.0,
+              "bid_depth_within_1c": 2528.87,
+              "ask_depth_within_1c": 3355.43,
+              "bid_depth_within_2c": 5265.87,
+              "ask_depth_within_2c": 5326.43,
+              "bid_depth_within_5c": 8748.87,
+              "ask_depth_within_5c": 11779.43,
+              "bid_depth_within_10c": 12149.77,
+              "ask_depth_within_10c": 15937.06
+            }
+          ]
+        }
+      ],
+      "aggregate": {
+        "snapshots": 1,
+        "outcomes": 2,
+        "spread_cents_values": [
+          1.0
+        ],
+        "best_bid_range": [
+          0.29,
+          0.7
+        ],
+        "top_bid_size_median": 682.874,
+        "top_bid_size_min": 682.873663,
+        "top_bid_size_max": 2221.75,
+        "top_ask_size_median": 682.874,
+        "top_ask_size_min": 682.873663,
+        "top_ask_size_max": 2382.43,
+        "bid_depth_within_1c_median": 2528.87,
+        "bid_depth_within_5c_median": 8748.87,
+        "bid_level_size_p50_median": 188.6,
+        "ask_level_size_p50_median": 188.6
+      }
+    },
+    "btc-updown-1h": {
+      "slug": "btc-updown-1h-1797894000",
+      "metadata": {
+        "orderMinSize": 5,
+        "orderPriceMinTickSize": 0.01,
+        "feesEnabled": true,
+        "makerRebatesFeeShareBps": 10000,
+        "clobRewards": null,
+        "spread": 0.01,
+        "bestBid": 0.27,
+        "bestAsk": 0.28,
+        "volume": "5017.3015",
+        "liquidity": "10926.4994"
+      },
+      "snapshots": [
+        {
+          "fetched_at_unix": 1797894962,
+          "outcomes": [
+            {
+              "asset_id": "871169726768244674661229669335345808601096347931817126877049960110556708864",
+              "best_bid": 0.34,
+              "best_ask": 0.35,
+              "spread_cents": 1.0,
+              "top_bid_size": 1102.03,
+              "top_ask_size": 980.81,
+              "bid_levels": 29,
+              "ask_levels": 44,
+              "bid_level_size_p50": 202.0,
+              "bid_level_size_p90": 1096.43,
+              "ask_level_size_p50": 155.0,
+              "ask_level_size_p90": 1000.0,
+              "bid_level_size_max": 2539.0,
+              "ask_level_size_max": 1970.0,
+              "bid_depth_within_1c": 2696.03,
+              "ask_depth_within_1c": 1192.59,
+              "bid_depth_within_2c": 3542.03,
+              "ask_depth_within_2c": 2728.87,
+              "bid_depth_within_5c": 7736.62,
+              "ask_depth_within_5c": 4327.43,
+              "bid_depth_within_10c": 9451.62,
+              "ask_depth_within_10c": 6882.43
+            },
+            {
+              "asset_id": "871169726768244674661229669335345808601096347931817126877049960110556708865",
+              "best_bid": 0.65,
+              "best_ask": 0.66,
+              "spread_cents": 1.0,
+              "top_bid_size": 980.81,
+              "top_ask_size": 1083.67,
+              "bid_levels": 44,
+              "ask_levels": 29,
+              "bid_level_size_p50": 155.0,
+              "bid_level_size_p90": 1000.0,
+              "ask_level_size_p50": 151.0,
+              "ask_level_size_p90": 1096.43,
+              "bid_level_size_max": 1970.0,
+              "ask_level_size_max": 1939.0,
+              "bid_depth_within_1c": 1416.59,
+              "ask_depth_within_1c": 2687.67,
+              "bid_depth_within_2c": 2952.87,
+              "ask_depth_within_2c": 4143.67,
+              "bid_depth_within_5c": 4626.43,
+              "ask_depth_within_5c": 7738.26,
+              "bid_depth_within_10c": 7181.43,
+              "ask_depth_within_10c": 9420.26
+            }
+          ]
+        }
+      ],
+      "aggregate": {
+        "snapshots": 1,
+        "outcomes": 2,
+        "spread_cents_values": [
+          1.0
+        ],
+        "best_bid_range": [
+          0.34,
+          0.65
+        ],
+        "top_bid_size_median": 980.81,
+        "top_bid_size_min": 980.81,
+        "top_bid_size_max": 1102.03,
+        "top_ask_size_median": 980.81,
+        "top_ask_size_min": 980.81,
+        "top_ask_size_max": 1083.67,
+        "bid_depth_within_1c_median": 1416.59,
+        "bid_depth_within_5c_median": 4626.43,
+        "bid_level_size_p50_median": 155.0,
+        "ask_level_size_p50_median": 151.0
+      }
+    },
+    "eth-updown-5m": {
+      "slug": "eth-updown-5m-1797894900",
+      "metadata": {
+        "orderMinSize": 5,
+        "orderPriceMinTickSize": 0.01,
+        "feesEnabled": true,
+        "makerRebatesFeeShareBps": 10000,
+        "clobRewards": null,
+        "spread": 0.01,
+        "bestBid": 0.52,
+        "bestAsk": 0.53,
+        "volume": "8.926793",
+        "liquidity": "7292.0941"
+      },
+      "snapshots": [
+        {
+          "fetched_at_unix": 1797894962,
+          "outcomes": [
+            {
+              "asset_id": "860300723641692450041672868663208202856921438098212421398795745070743027712",
+              "best_bid": 0.8,
+              "best_ask": 0.81,
+              "spread_cents": 1.0,
+              "top_bid_size": 50.0,
+              "top_ask_size": 436.16,
+              "bid_levels": 80,
+              "ask_levels": 19,
+              "bid_level_size_p50": 46.9,
+              "bid_level_size_p90": 658.01,
+              "ask_level_size_p50": 156.3,
+              "ask_level_size_p90": 772.31,
+              "bid_level_size_max": 3133.31,
+              "ask_level_size_max": 3088.31,
+              "bid_depth_within_1c": 381.79,
+              "ask_depth_within_1c": 1142.96,
+              "bid_depth_within_2c": 744.77,
+              "ask_depth_within_2c": 1375.16,
+              "bid_depth_within_5c": 1408.71,
+              "ask_depth_within_5c": 1824.86,
+              "bid_depth_within_10c": 2028.71,
+              "ask_depth_within_10c": 2349.26
+            },
+            {
+              "asset_id": "860300723641692450041672868663208202856921438098212421398795745070743027713",
+              "best_bid": 0.19,
+              "best_ask": 0.2,
+              "spread_cents": 1.0,
+              "top_bid_size": 465.22,
+              "top_ask_size": 20.0,
+              "bid_levels": 19,
+              "ask_levels": 80,
+              "bid_level_size_p50": 156.3,
+              "bid_level_size_p90": 796.8,
+              "ask_level_size_p50": 46.9,
+              "ask_level_size_p90": 658.01,
+              "bid_level_size_max": 3088.31,
+              "ask_level_size_max": 3133.31,
+              "bid_depth_within_1c": 1262.02,
+              "ask_depth_within_1c": 126.79,
+              "bid_depth_within_2c": 1494.22,
+              "ask_depth_within_2c": 489.77,
+              "bid_depth_within_5c": 1893.92,
+              "ask_depth_within_5c": 1088.71,
+              "bid_depth_within_10c": 2418.32,
+              "ask_depth_within_10c": 1613.71
+            }
+          ]
+        }
+      ],
+      "aggregate": {
+        "snapshots": 1,
+        "outcomes": 2,
+        "spread_cents_values": [
+          1.0
+        ],
+        "best_bid_range": [
+          0.19,
+          0.8
+        ],
+        "top_bid_size_median": 50.0,
+        "top_bid_size_min": 50.0,
+        "top_bid_size_max": 465.22,
+        "top_ask_size_median": 20.0,
+        "top_ask_size_min": 20.0,
+        "top_ask_size_max": 436.16,
+        "bid_depth_within_1c_median": 381.79,
+        "bid_depth_within_5c_median": 1408.71,
+        "bid_level_size_p50_median": 46.9,
+        "ask_level_size_p50_median": 46.9
+      }
+    },
+    "eth-updown-15m": {
+      "slug": "eth-updown-15m-1797894900",
+      "metadata": {
+        "orderMinSize": 5,
+        "orderPriceMinTickSize": 0.01,
+        "feesEnabled": true,
+        "makerRebatesFeeShareBps": 10000,
+        "clobRewards": null,
+        "spread": 0.05,
+        "bestBid": 0.49,
+        "bestAsk": 0.54,
+        "volume": "263.802223",
+        "liquidity": "7379.8971"
+      },
+      "snapshots": [
+        {
+          "fetched_at_unix": 1797894962,
+          "outcomes": [
+            {
+              "asset_id": "871034969063958805340927226097315123494325220210642148790289892767585796096",
+              "best_bid": 0.67,
+              "best_ask": 0.68,
+              "spread_cents": 1.0,
+              "top_bid_size": 51.0,
+              "top_ask_size": 241.0,
+              "bid_levels": 67,
+              "ask_levels": 32,
+              "bid_level_size_p50": 55.9,
+              "bid_level_size_p90": 451.0,
+              "ask_level_size_p50": 71.4,
+              "ask_level_size_p90": 417.6,
+              "bid_level_size_max": 1832.55,
+              "ask_level_size_max": 1771.05,
+              "bid_depth_within_1c": 165.0,
+              "ask_depth_within_1c": 961.0,
+              "bid_depth_within_2c": 271.0,
+              "ask_depth_within_2c": 1947.0,
+              "bid_depth_within_5c": 1803.0,
+              "ask_depth_within_5c": 3952.6,
+              "bid_depth_within_10c": 3938.6,
+              "ask_depth_within_10c": 4291.3
+            },
+            {
+              "asset_id": "871034969063958805340927226097315123494325220210642148790289892767585796097",
+              "best_bid": 0.32,
+              "best_ask": 0.33,
+              "spread_cents": 1.0,
+              "top_bid_size": 551.0,
+              "top_ask_size": 20.0,
+              "bid_levels": 32,
+              "ask_levels": 67,
+              "bid_level_size_p50": 71.4,
+              "bid_level_size_p90": 551.0,
+              "ask_level_size_p50": 55.9,
+              "ask_level_size_p90": 436.3,
+              "bid_level_size_max": 1771.05,
+              "ask_level_size_max": 1832.55,
+              "bid_depth_within_1c": 1221.0,
+              "ask_depth_within_1c": 134.0,
+              "bid_depth_within_2c": 2222.0,
+              "ask_depth_within_2c": 240.0,
+              "bid_depth_within_5c": 4227.6,
+              "ask_depth_within_5c": 1472.0,
+              "bid_depth_within_10c": 4546.3,
+              "ask_depth_within_10c": 3607.6
+            }
+          ]
+        }
+      ],
+      "aggregate": {
+        "snapshots": 1,
+        "outcomes": 2,
+        "spread_cents_values": [
+          1.0
+        ],
+        "best_bid_range": [
+          0.32,
+          0.67
+        ],
+        "top_bid_size_median": 51.0,
+        "top_bid_size_min": 51.0,
+        "top_bid_size_max": 551.0,
+        "top_ask_size_median": 20.0,
+        "top_ask_size_min": 20.0,
+        "top_ask_size_max": 241.0,
+        "bid_depth_within_1c_median": 165.0,
+        "bid_depth_within_5c_median": 1803.0,
+        "bid_level_size_p50_median": 55.9,
+        "ask_level_size_p50_median": 55.9
+      }
+    },
+    "eth-updown-1h": {
+      "slug": "eth-updown-1h-1797894000",
+      "metadata": {
+        "orderMinSize": 5,
+        "orderPriceMinTickSize": 0.01,
+        "feesEnabled": true,
+        "makerRebatesFeeShareBps": 10000,
+        "clobRewards": null,
+        "spread": 0.02,
+        "bestBid": 0.22,
+        "bestAsk": 0.24,
+        "volume": "1101.810532",
+        "liquidity": "2900.3596"
+      },
+      "snapshots": [
+        {
+          "fetched_at_unix": 1797894962,
+          "outcomes": [
+            {
+              "asset_id": "605091299987757253354063510538106621167159033488980241078011916359229767680",
+              "best_bid": 0.25,
+              "best_ask": 0.27,
+              "spread_cents": 2.0,
+              "top_bid_size": 404.86,
+              "top_ask_size": 310.0,
+              "bid_levels": 17,
+              "ask_levels": 36,
+              "bid_level_size_p50": 196.0,
+              "bid_level_size_p90": 404.86,
+              "ask_level_size_p50": 20.0,
+              "ask_level_size_p90": 500.0,
+              "bid_level_size_max": 1095.43,
+              "ask_level_size_max": 1800.0,
+              "bid_depth_within_1c": 600.86,
+              "ask_depth_within_1c": 502.0,
+              "bid_depth_within_2c": 1061.86,
+              "ask_depth_within_2c": 622.0,
+              "bid_depth_within_5c": 1844.86,
+              "ask_depth_within_5c": 832.0,
+              "bid_depth_within_10c": 2165.86,
+              "ask_depth_within_10c": 1365.0
+            },
+            {
+              "asset_id": "605091299987757253354063510538106621167159033488980241078011916359229767681",
+              "best_bid": 0.73,
+              "best_ask": 0.75,
+              "spread_cents": 2.0,
+              "top_bid_size": 310.0,
+              "top_ask_size": 460.86,
+              "bid_levels": 36,
+              "ask_levels": 17,
+              "bid_level_size_p50": 20.0,
+              "bid_level_size_p90": 500.0,
+              "ask_level_size_p50": 196.0,
+              "ask_level_size_p90": 460.86,
+              "bid_level_size_max": 1800.0,
+              "ask_level_size_max": 1095.43,
+              "bid_depth_within_1c": 502.0,
+              "ask_depth_within_1c": 656.86,
+              "bid_depth_within_2c": 622.0,
+              "ask_depth_within_2c": 1117.86,
+              "bid_depth_within_5c": 812.0,
+              "ask_depth_within_5c": 1900.86,
+              "bid_depth_within_10c": 1195.0,
+              "ask_depth_within_10c": 2226.86
+            }
+          ]
+        }
+      ],
+      "aggregate": {
+        "snapshots": 1,
+        "outcomes": 2,
+        "spread_cents_values": [
+          2.0
+        ],
+        "best_bid_range": [
+          0.25,
+          0.73
+        ],
+        "top_bid_size_median": 310.0,
+        "top_bid_size_min": 310.0,
+        "top_bid_size_max": 404.86,
+        "top_ask_size_median": 310.0,
+        "top_ask_size_min": 310.0,
+        "top_ask_size_max": 460.86,
+        "bid_depth_within_1c_median": 502.0,
+        "bid_depth_within_5c_median": 812.0,
+        "bid_level_size_p50_median": 20.0,
+        "ask_level_size_p50_median": 20.0
+      }
+    },
+    "sol-updown-1h": {
+      "slug": "sol-updown-1h-1797894000",
+      "metadata": {
+        "orderMinSize": 5,
+        "orderPriceMinTickSize": 0.01,
+        "feesEnabled": true,
+        "makerRebatesFeeShareBps": 10000,
+        "clobRewards": null,
+        "spread": 0.02,
+        "bestBid": 0.35,
+        "bestAsk": 0.37,
+        "volume": "60.707143",
+        "liquidity": "588.9252"
+      },
+      "snapshots": [
+        {
+          "fetched_at_unix": 1797894963,
+          "outcomes": [
+            {
+              "asset_id": "508342059405991084522124710123518312477311125882603994313261935715065790464",
+              "best_bid": 0.47,
+              "best_ask": 0.51,
+              "spread_cents": 4.0,
+              "top_bid_size": 20.0,
+              "top_ask_size": 150.0,
+              "bid_levels": 13,
+              "ask_levels": 11,
+              "bid_level_size_p50": 47.71,
+              "bid_level_size_p90": 295.13,
+              "ask_level_size_p50": 50.0,
+              "ask_level_size_p90": 600.0,
+              "bid_level_size_max": 1090.43,
+              "ask_level_size_max": 1090.43,
+              "bid_depth_within_1c": 180.0,
+              "ask_depth_within_1c": 150.0,
+              "bid_depth_within_2c": 220.0,
+              "ask_depth_within_2c": 160.0,
+              "bid_depth_within_5c": 290.0,
+              "ask_depth_within_5c": 240.0,
+              "bid_depth_within_10c": 295.0,
+              "ask_depth_within_10c": 395.0
+            },
+            {
+              "asset_id": "508342059405991084522124710123518312477311125882603994313261935715065790465",
+              "best_bid": 0.49,
+              "best_ask": 0.52,
+              "spread_cents": 3.0,
+              "top_bid_size": 150.0,
+              "top_ask_size": 10.0,
+              "bid_levels": 10,
+              "ask_levels": 13,
+              "bid_level_size_p50": 50.0,
+              "bid_level_size_p90": 600.0,
+              "ask_level_size_p50": 47.71,
+              "ask_level_size_p90": 295.13,
+              "bid_level_size_max": 1090.43,
+              "ask_level_size_max": 1090.43,
+              "bid_depth_within_1c": 150.0,
+              "ask_depth_within_1c": 170.0,
+              "bid_depth_within_2c": 150.0,
+              "ask_depth_within_2c": 180.0,
+              "bid_depth_within_5c": 240.0,
+              "ask_depth_within_5c": 280.0,
+              "bid_depth_within_10c": 395.0,
+              "ask_depth_within_10c": 285.0
+            }
+          ]
+        }
+      ],
+      "aggregate": {
+        "snapshots": 1,
+        "outcomes": 2,
+        "spread_cents_values": [
+          3.0,
+          4.0
+        ],
+        "best_bid_range": [
+          0.47,
+          0.49
+        ],
+        "top_bid_size_median": 20.0,
+        "top_bid_size_min": 20.0,
+        "top_bid_size_max": 150.0,
+        "top_ask_size_median": 10.0,
+        "top_ask_size_min": 10.0,
+        "top_ask_size_max": 150.0,
+        "bid_depth_within_1c_median": 150.0,
+        "bid_depth_within_5c_median": 240.0,
+        "bid_level_size_p50_median": 47.71,
+        "ask_level_size_p50_median": 47.71
+      }
+    },
+    "xrp-updown-1h": {
+      "slug": "xrp-updown-1h-1797894000",
+      "metadata": {
+        "orderMinSize": 5,
+        "orderPriceMinTickSize": 0.01,
+        "feesEnabled": true,
+        "makerRebatesFeeShareBps": 10000,
+        "clobRewards": null,
+        "spread": 0.02,
+        "bestBid": 0.25,
+        "bestAsk": 0.27,
+        "volume": "415.416667",
+        "liquidity": "458.9294"
+      },
+      "snapshots": [
+        {
+          "fetched_at_unix": 1797894963,
+          "outcomes": [
+            {
+              "asset_id": "897149255921370647585283368698005123987013833388684646183542314445955923968",
+              "best_bid": 0.38,
+              "best_ask": 0.42,
+              "spread_cents": 4.0,
+              "top_bid_size": 20.0,
+              "top_ask_size": 10.0,
+              "bid_levels": 11,
+              "ask_levels": 14,
+              "bid_level_size_p50": 60.0,
+              "bid_level_size_p90": 295.13,
+              "ask_level_size_p50": 30.0,
+              "ask_level_size_p90": 166.66,
+              "bid_level_size_max": 1090.43,
+              "ask_level_size_max": 1090.43,
+              "bid_depth_within_1c": 50.0,
+              "ask_depth_within_1c": 60.0,
+              "bid_depth_within_2c": 190.0,
+              "ask_depth_within_2c": 60.0,
+              "bid_depth_within_5c": 265.0,
+              "ask_depth_within_5c": 190.0,
+              "bid_depth_within_10c": 415.0,
+              "ask_depth_within_10c": 345.0
+            },
+            {
+              "asset_id": "897149255921370647585283368698005123987013833388684646183542314445955923969",
+              "best_bid": 0.58,
+              "best_ask": 0.63,
+              "spread_cents": 5.0,
+              "top_bid_size": 10.0,
+              "top_ask_size": 30.0,
+              "bid_levels": 15,
+              "ask_levels": 10,
+              "bid_level_size_p50": 30.0,
+              "bid_level_size_p90": 166.66,
+              "ask_level_size_p50": 60.0,
+              "ask_level_size_p90": 295.13,
+              "bid_level_size_max": 1090.43,
+              "ask_level_size_max": 1090.43,
+              "bid_depth_within_1c": 60.0,
+              "ask_depth_within_1c": 170.0,
+              "bid_depth_within_2c": 60.0,
+              "ask_depth_within_2c": 185.0,
+              "bid_depth_within_5c": 190.0,
+              "ask_depth_within_5c": 245.0,
+              "bid_depth_within_10c": 370.41,
+              "ask_depth_within_10c": 395.0
+            }
+          ]
+        }
+      ],
+      "aggregate": {
+        "snapshots": 1,
+        "outcomes": 2,
+        "spread_cents_values": [
+          4.0,
+          5.0
+        ],
+        "best_bid_range": [
+          0.38,
+          0.58
+        ],
+        "top_bid_size_median": 10.0,
+        "top_bid_size_min": 10.0,
+        "top_bid_size_max": 20.0,
+        "top_ask_size_median": 10.0,
+        "top_ask_size_min": 10.0,
+        "top_ask_size_max": 30.0,
+        "bid_depth_within_1c_median": 50.0,
+        "bid_depth_within_5c_median": 190.0,
+        "bid_level_size_p50_median": 30.0,
+        "ask_level_size_p50_median": 30.0
+      }
+    },
+    "btc-updown-4h": {
+      "slug": "btc-updown-4h-1797886800",
+      "metadata": {
+        "orderMinSize": 5,
+        "orderPriceMinTickSize": 0.01,
+        "feesEnabled": true,
+        "makerRebatesFeeShareBps": 10000,
+        "clobRewards": null,
+        "spread": 0.02,
+        "bestBid": 0.86,
+        "bestAsk": 0.88,
+        "volume": "9588.948123",
+        "liquidity": "9202.4059"
+      },
+      "snapshots": [
+        {
+          "fetched_at_unix": 1797894963,
+          "outcomes": [
+            {
+              "asset_id": "768076188417423094452432121958734875937367680483953803488960401113977192448",
+              "best_bid": 0.9,
+              "best_ask": 0.91,
+              "spread_cents": 1.0,
+              "top_bid_size": 15.0,
+              "top_ask_size": 90.07,
+              "bid_levels": 30,
+              "ask_levels": 9,
+              "bid_level_size_p50": 200.0,
+              "bid_level_size_p90": 1054.29,
+              "ask_level_size_p50": 345.3,
+              "ask_level_size_p90": 2031.25,
+              "bid_level_size_max": 3130.0,
+              "ask_level_size_max": 3603.92,
+              "bid_depth_within_1c": 256.17,
+              "ask_depth_within_1c": 2121.32,
+              "bid_depth_within_2c": 2517.42,
+              "ask_depth_within_2c": 3571.86,
+              "bid_depth_within_5c": 3276.17,
+              "ask_depth_within_5c": 8073.59,
+              "bid_depth_within_10c": 7030.15,
+              "ask_depth_within_10c": 8448.89
+            },
+            {
+              "asset_id": "768076188417423094452432121958734875937367680483953803488960401113977192449",
+              "best_bid": 0.09,
+              "best_ask": 0.1,
+              "spread_cents": 1.0,
+              "top_bid_size": 90.07,
+              "top_ask_size": 15.0,
+              "bid_levels": 9,
+              "ask_levels": 30,
+              "bid_level_size_p50": 345.3,
+              "bid_level_size_p90": 2041.25,
+              "ask_level_size_p50": 200.0,
+              "ask_level_size_p90": 1054.29,
+              "bid_level_size_max": 3353.92,
+              "ask_level_size_max": 3130.0,
+              "bid_depth_within_1c": 2131.32,
+              "ask_depth_within_1c": 256.17,
+              "bid_depth_within_2c": 3581.86,
+              "ask_depth_within_2c": 2517.42,
+              "bid_depth_within_5c": 7833.59,
+              "ask_depth_within_5c": 3305.22,
+              "bid_depth_within_10c": 8208.89,
+              "ask_depth_within_10c": 7032.25
+            }
+          ]
+        }
+      ],
+      "aggregate": {
+        "snapshots": 1,
+        "outcomes": 2,
+        "spread_cents_values": [
+          1.0
+        ],
+        "best_bid_range": [
+          0.09,
+          0.9
+        ],
+        "top_bid_size_median": 15.0,
+        "top_bid_size_min": 15.0,
+        "top_bid_size_max": 90.07,
+        "top_ask_size_median": 15.0,
+        "top_ask_size_min": 15.0,
+        "top_ask_size_max": 90.07,
+        "bid_depth_within_1c_median": 256.17,
+        "bid_depth_within_5c_median": 3276.17,
+        "bid_level_size_p50_median": 200.0,
+        "ask_level_size_p50_median": 200.0
+      }
+    },
+    "btc-updown-1d": {
+      "slug": "btc-updown-1d-1797872400",
+      "metadata": {
+        "orderMinSize": 5,
+        "orderPriceMinTickSize": 0.01,
+        "feesEnabled": true,
+        "makerRebatesFeeShareBps": 10000,
+        "clobRewards": null,
+        "spread": 0.01,
+        "bestBid": 0.44,
+        "bestAsk": 0.45,
+        "volume": "5505.270733",
+        "liquidity": "31676.9252"
+      },
+      "snapshots": [
+        {
+          "fetched_at_unix": 1797894964,
+          "outcomes": [
+            {
+              "asset_id": "583351070344513956502438960865810962335222908514240508334960440372352778240",
+              "best_bid": 0.45,
+              "best_ask": 0.46,
+              "spread_cents": 1.0,
+              "top_bid_size": 55.0,
+              "top_ask_size": 20.0,
+              "bid_levels": 23,
+              "ask_levels": 24,
+              "bid_level_size_p50": 792.5,
+              "bid_level_size_p90": 7235.0,
+              "ask_level_size_p50": 1428.57,
+              "ask_level_size_p90": 7620.0,
+              "bid_level_size_max": 22690.0,
+              "ask_level_size_max": 20222.21,
+              "bid_depth_within_1c": 847.5,
+              "ask_depth_within_1c": 4620.0,
+              "bid_depth_within_2c": 5457.5,
+              "ask_depth_within_2c": 5525.0,
+              "bid_depth_within_5c": 5614.0,
+              "ask_depth_within_5c": 6437.0,
+              "bid_depth_within_10c": 6936.0,
+              "ask_depth_within_10c": 6611.7
+            },
+            {
+              "asset_id": "583351070344513956502438960865810962335222908514240508334960440372352778241",
+              "best_bid": 0.54,
+              "best_ask": 0.55,
+              "spread_cents": 1.0,
+              "top_bid_size": 20.0,
+              "top_ask_size": 55.0,
+              "bid_levels": 25,
+              "ask_levels": 23,
+              "bid_level_size_p50": 1428.57,
+              "bid_level_size_p90": 7620.0,
+              "ask_level_size_p50": 792.5,
+              "ask_level_size_p90": 7235.0,
+              "bid_level_size_max": 20222.21,
+              "ask_level_size_max": 22690.0,
+              "bid_depth_within_1c": 4620.0,
+              "ask_depth_within_1c": 847.5,
+              "bid_depth_within_2c": 5525.0,
+              "ask_depth_within_2c": 5457.5,
+              "bid_depth_within_5c": 6412.0,
+              "ask_depth_within_5c": 5614.0,
+              "bid_depth_within_10c": 6846.7,
+              "ask_depth_within_10c": 6936.0
+            }
+          ]
+        }
+      ],
+      "aggregate": {
+        "snapshots": 1,
+        "outcomes": 2,
+        "spread_cents_values": [
+          1.0
+        ],
+        "best_bid_range": [
+          0.45,
+          0.54
+        ],
+        "top_bid_size_median": 20.0,
+        "top_bid_size_min": 20.0,
+        "top_bid_size_max": 55.0,
+        "top_ask_size_median": 20.0,
+        "top_ask_size_min": 20.0,
+        "top_ask_size_max": 55.0,
+        "bid_depth_within_1c_median": 847.5,
+        "bid_depth_within_5c_median": 5614.0,
+        "bid_level_size_p50_median": 792.5,
+        "ask_level_size_p50_median": 792.5
+      }
+    }
+  },
+  "btc5m_level_samples": [
+    {
+      "outcome_index": 0,
+      "best_bid": 0.5,
+      "best_ask": 0.51,
+      "bid_levels": [
+        {
+          "price": 0.5,
+          "size": 184.0
+        },
+        {
+          "price": 0.49,
+          "size": 1021.31
+        },
+        {
+          "price": 0.48,
+          "size": 1154.0
+        },
+        {
+          "price": 0.47,
+          "size": 788.0
+        },
+        {
+          "price": 0.46,
+          "size": 783.0
+        },
+        {
+          "price": 0.45,
+          "size": 778.0
+        },
+        {
+          "price": 0.44,
+          "size": 943.0
+        },
+        {
+          "price": 0.43,
+          "size": 840.45614
+        },
+        {
+          "price": 0.42,
+          "size": 843.0
+        },
+        {
+          "price": 0.41,
+          "size": 688.0
+        },
+        {
+          "price": 0.4,
+          "size": 683.0
+        },
+        {
+          "price": 0.39,
+          "size": 836.0
+        },
+        {
+          "price": 0.38,
+          "size": 707.0
+        },
+        {
+          "price": 0.37,
+          "size": 646.0
+        },
+        {
+          "price": 0.36,
+          "size": 670.0
+        },
+        {
+          "price": 0.35,
+          "size": 609.0
+        }
+      ],
+      "ask_levels": [
+        {
+          "price": 0.51,
+          "size": 303.117645
+        },
+        {
+          "price": 0.52,
+          "size": 638.0
+        },
+        {
+          "price": 0.53,
+          "size": 981.0
+        },
+        {
+          "price": 0.54,
+          "size": 1042.0
+        },
+        {
+          "price": 0.55,
+          "size": 1446.0
+        },
+        {
+          "price": 0.56,
+          "size": 797.0
+        },
+        {
+          "price": 0.57,
+          "size": 833.4
+        },
+        {
+          "price": 0.58,
+          "size": 808.0
+        },
+        {
+          "price": 0.59,
+          "size": 804.0
+        },
+        {
+          "price": 0.6,
+          "size": 804.0
+        },
+        {
+          "price": 0.61,
+          "size": 705.0
+        },
+        {
+          "price": 0.62,
+          "size": 577.0
+        },
+        {
+          "price": 0.63,
+          "size": 578.0
+        },
+        {
+          "price": 0.64,
+          "size": 475.0
+        },
+        {
+          "price": 0.65,
+          "size": 480.0
+        }
+      ]
+    },
+    {
+      "outcome_index": 1,
+      "best_bid": 0.49,
+      "best_ask": 0.5,
+      "bid_levels": [
+        {
+          "price": 0.49,
+          "size": 393.117645
+        },
+        {
+          "price": 0.48,
+          "size": 688.0
+        },
+        {
+          "price": 0.47,
+          "size": 1026.0
+        },
+        {
+          "price": 0.46,
+          "size": 1992.0
+        },
+        {
+          "price": 0.45,
+          "size": 1486.0
+        },
+        {
+          "price": 0.44,
+          "size": 797.0
+        },
+        {
+          "price": 0.43,
+          "size": 833.4
+        },
+        {
+          "price": 0.42,
+          "size": 808.0
+        },
+        {
+          "price": 0.41,
+          "size": 804.0
+        },
+        {
+          "price": 0.4,
+          "size": 804.0
+        },
+        {
+          "price": 0.39,
+          "size": 705.0
+        },
+        {
+          "price": 0.38,
+          "size": 577.0
+        },
+        {
+          "price": 0.37,
+          "size": 578.0
+        },
+        {
+          "price": 0.36,
+          "size": 475.0
+        },
+        {
+          "price": 0.35,
+          "size": 480.0
+        }
+      ],
+      "ask_levels": [
+        {
+          "price": 0.5,
+          "size": 184.0
+        },
+        {
+          "price": 0.51,
+          "size": 1141.31
+        },
+        {
+          "price": 0.52,
+          "size": 1164.0
+        },
+        {
+          "price": 0.53,
+          "size": 1138.0
+        },
+        {
+          "price": 0.54,
+          "size": 1423.0
+        },
+        {
+          "price": 0.55,
+          "size": 818.0
+        },
+        {
+          "price": 0.56,
+          "size": 883.0
+        },
+        {
+          "price": 0.57,
+          "size": 880.45614
+        },
+        {
+          "price": 0.58,
+          "size": 843.0
+        },
+        {
+          "price": 0.59,
+          "size": 688.0
+        },
+        {
+          "price": 0.6,
+          "size": 683.0
+        },
+        {
+          "price": 0.61,
+          "size": 836.0
+        },
+        {
+          "price": 0.62,
+          "size": 707.0
+        },
+        {
+          "price": 0.63,
+          "size": 646.0
+        },
+        {
+          "price": 0.64,
+          "size": 670.0
+        },
+        {
+          "price": 0.65,
+          "size": 614.0
+        }
+      ]
+    }
+  ]
+}
