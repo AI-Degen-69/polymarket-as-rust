@@ -169,8 +169,6 @@ def build_base_cli_args(input_path: Path, jsonl_path: Path) -> list[str]:
         "20",
         "--latency-ms",
         "40",
-        "--queue-decay",
-        "conservative",
         "--gamma",
         "0.12",
         "--include-variance-spread",

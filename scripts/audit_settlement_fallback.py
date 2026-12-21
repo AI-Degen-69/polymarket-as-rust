@@ -254,8 +254,6 @@ def run_single_replay(bin_path: Path, entry: PoolEntry, temp_dir: Path) -> Repla
         "raw",
         "--input",
         str(entry.tape_path),
-        "--queue-decay",
-        "conservative",
         "--jsonl",
         str(out_jsonl),
     ]
@@ -426,7 +424,7 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
         "## Scope & Governance",
         f"- **Input pool:** `{summary['input_list']}` (`{total}` windows across `{summary['utc_dates_count']}` UTC dates: `{summary['utc_date_start']}`..`{summary['utc_date_end']}`)",
         f"- **Virgin & Holdout isolation:** `{virgin_touched}` virgin Stage 6 windows touched; `{holdout_touched}` sealed Holdout files accessed.",
-        f"- **Replay binary & mode:** `{summary['bin_path']}` (`lifecycle --source replay --queue-decay conservative`, {config_note})",
+        f"- **Replay binary & mode:** `{summary['bin_path']}` (`lifecycle --source replay`, {config_note})",
         f"- **Official ground truth:** Polymarket CLOB API (`GET /markets/{{condition_id}}`, `tokens[].winner`, `api_verified={summary['api_verified']}/{total}`)",
         "",
         "## Resolution Source Breakdown",

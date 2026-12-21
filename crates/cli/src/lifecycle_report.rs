@@ -711,7 +711,6 @@ pub(crate) struct LifecycleHeaderInfo<'a> {
     pub(crate) v_max_usd: u64,
     pub(crate) base_size: u64,
     pub(crate) latency_ms: Option<u64>,
-    pub(crate) queue_decay: Option<&'a str>,
     pub(crate) fast_forward: Option<bool>,
     pub(crate) fault: &'a str,
     pub(crate) kelly_summary: Option<String>,
@@ -812,9 +811,6 @@ pub(crate) fn format_lifecycle_header(t: Theme, info: &LifecycleHeaderInfo<'_>) 
     let mut sizing = format!("V_max ${}.00 | Base {} sh", info.v_max_usd, info.base_size);
     if let Some(lat) = info.latency_ms {
         sizing.push_str(&format!(" | Wire {lat}ms"));
-    }
-    if let Some(qd) = info.queue_decay {
-        sizing.push_str(&format!(" | Queue {qd}"));
     }
 
     let bar = t.bar();
@@ -4936,7 +4932,6 @@ mod tests {
                 v_max_usd: 50,
                 base_size: 20,
                 latency_ms: Some(40),
-                queue_decay: Some("Conservative"),
                 fast_forward: None,
                 fault: "None",
                 kelly_summary: None,
@@ -4982,7 +4977,6 @@ mod tests {
                 v_max_usd: 50,
                 base_size: 20,
                 latency_ms: Some(40),
-                queue_decay: Some("Conservative"),
                 fast_forward: None,
                 fault: "None",
                 kelly_summary: None,
@@ -5022,7 +5016,6 @@ mod tests {
                 v_max_usd: 50,
                 base_size: 20,
                 latency_ms: Some(40),
-                queue_decay: Some("Conservative"),
                 fast_forward: None,
                 fault: "None",
                 kelly_summary: None,

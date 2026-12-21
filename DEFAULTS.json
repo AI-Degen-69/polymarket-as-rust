@@ -43,7 +43,6 @@
     "clock_drift_max_ms": 1000
   },
   "simulation": {
-    "queue_decay": "conservative",
     "maker_rebate_floor_e6": 0,
     "maker_rebate_tier1_e6": 30000
   },

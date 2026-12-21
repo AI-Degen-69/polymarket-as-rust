@@ -58,16 +58,6 @@ pub enum BrokerAckEvent {
     },
 }
 
-/// Queue decay policy for book updates ahead of resting orders.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum QueueDecayPolicy {
-    /// Only public trade prints deplete volume ahead in the queue (default conservative).
-    #[default]
-    Conservative,
-    /// Book depth drops immediately reduce `volume_ahead = min(volume_ahead, new_depth)`.
-    Optimistic,
-}
-
 /// Configuration parameters for simulated wire latency and queue behavior.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FifoBrokerConfig {
@@ -75,8 +65,6 @@ pub struct FifoBrokerConfig {
     pub order_latency_ms: u64,
     /// Cancel in-flight wire latency in milliseconds (default `40ms`).
     pub cancel_latency_ms: u64,
-    /// Policy governing queue depletion on book depth drops.
-    pub queue_decay_policy: QueueDecayPolicy,
 }
 
 impl Default for FifoBrokerConfig {
@@ -84,7 +72,6 @@ impl Default for FifoBrokerConfig {
         Self {
             order_latency_ms: 40,
             cancel_latency_ms: 40,
-            queue_decay_policy: QueueDecayPolicy::Conservative,
         }
     }
 }
@@ -645,32 +632,17 @@ impl FifoPaperBroker {
         (fills, acks)
     }
 
-    /// Handles book depth drop at `price` on `side`, optionally reducing `volume_ahead` under `Optimistic` decay
-    /// for orders with known/verified depth across both `Live` and `PendingCancel` states.
+    /// Conservative queue model: book depth drops never reduce `volume_ahead`.
+    /// Only public trade prints deplete the queue ahead of resting orders.
     pub fn on_book_update(
         &mut self,
-        outcome: Outcome,
-        side: OrderSide,
-        price: MicroUsdc,
-        new_depth: SharesMicro,
+        _outcome: Outcome,
+        _side: OrderSide,
+        _price: MicroUsdc,
+        _new_depth: SharesMicro,
         now_ms: u64,
     ) {
         self.update_time(now_ms);
-        if self.config.queue_decay_policy == QueueDecayPolicy::Optimistic {
-            for order in self.orders.values_mut() {
-                if order.outcome == outcome
-                    && order.side == side
-                    && order.price == price
-                    && order.status.is_fillable()
-                    && matches!(
-                        order.queue_depth_state,
-                        QueueDepthState::Known | QueueDepthState::Zero
-                    )
-                {
-                    order.volume_ahead.0 = order.volume_ahead.0.min(new_depth.0);
-                }
-            }
-        }
     }
 
     /// Returns distinct prices for all fillable (`Live` or `PendingCancel`) orders matching `(outcome, side)`.
@@ -750,11 +722,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn optimistic_book_update_ignores_opposite_side_depth_drop() {
+    fn book_update_never_reduces_volume_ahead() {
         let mut broker = FifoPaperBroker::new(FifoBrokerConfig {
             order_latency_ms: 0,
             cancel_latency_ms: 0,
-            queue_decay_policy: QueueDecayPolicy::Optimistic,
         });
         let price = MicroUsdc(450_000);
         let id = broker
@@ -783,7 +754,7 @@ mod tests {
             SharesMicro(100 * ONE_SHARE_MICRO)
         );
 
-        // Matching Buy-side book depth drop reduces volume_ahead.
+        // Matching Buy-side book depth drop must not shrink volume_ahead either.
         broker.on_book_update(
             Outcome::Up,
             OrderSide::Buy,
@@ -793,7 +764,7 @@ mod tests {
         );
         assert_eq!(
             broker.get_order(id).unwrap().volume_ahead,
-            SharesMicro(10 * ONE_SHARE_MICRO)
+            SharesMicro(100 * ONE_SHARE_MICRO)
         );
     }
 
@@ -802,7 +773,6 @@ mod tests {
         let mut broker = FifoPaperBroker::new(FifoBrokerConfig {
             order_latency_ms: 40,
             cancel_latency_ms: 50,
-            queue_decay_policy: QueueDecayPolicy::Conservative,
         });
         let price = MicroUsdc(450_000);
         let size = SharesMicro(20 * ONE_SHARE_MICRO);
@@ -886,7 +856,6 @@ mod tests {
         let mut broker = FifoPaperBroker::new(FifoBrokerConfig {
             order_latency_ms: 0,
             cancel_latency_ms: 0,
-            queue_decay_policy: QueueDecayPolicy::Optimistic,
         });
 
         let p_inc = broker
@@ -963,7 +932,6 @@ mod tests {
         let mut broker = FifoPaperBroker::new(FifoBrokerConfig {
             order_latency_ms: 40,
             cancel_latency_ms: 40,
-            queue_decay_policy: QueueDecayPolicy::Optimistic,
         });
         let id = broker
             .submit_new_with_depth_state(
@@ -975,7 +943,7 @@ mod tests {
                     now_ms: 100,
                     current_best_bid: Some(MicroUsdc(480_000)),
                     current_best_ask: Some(MicroUsdc(500_000)),
-                    book_depth_at_price: SharesMicro(50 * ONE_SHARE_MICRO),
+                    book_depth_at_price: SharesMicro(5 * ONE_SHARE_MICRO),
                 },
                 QueueDepthState::Known,
             )
@@ -988,7 +956,7 @@ mod tests {
             matches!(acks_140[0], BrokerAckEvent::PlaceAck { sim_id, ack_at_ms: 140, .. } if sim_id == id)
         );
 
-        // Partial fill before cancel request (after dropping queue via book update to 5sh)
+        // A book update does not reduce queue depth; the public trade clears the 5sh ahead.
         broker.on_book_update(
             Outcome::Up,
             OrderSide::Buy,
@@ -1012,7 +980,7 @@ mod tests {
             broker.fillable_prices(Outcome::Up, OrderSide::Buy),
             vec![MicroUsdc(480_000)]
         );
-        // Simulate remaining depth=20 ahead, snapshot drop during PendingCancel to 3sh
+        // Book update and trade during PendingCancel still apply while fillable.
         broker.on_book_update(
             Outcome::Up,
             OrderSide::Buy,
@@ -1067,7 +1035,6 @@ mod tests {
         let mut broker = FifoPaperBroker::new(FifoBrokerConfig {
             order_latency_ms: 40,
             cancel_latency_ms: 40,
-            queue_decay_policy: QueueDecayPolicy::Conservative,
         });
         let old_id = broker
             .submit_new(NewOrderParams {

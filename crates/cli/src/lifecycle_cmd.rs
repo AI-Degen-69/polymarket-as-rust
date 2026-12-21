@@ -260,7 +260,6 @@ pub(crate) struct LifecycleArgs {
     pub(crate) v_max: u64,
     pub(crate) base_size: u64,
     pub(crate) latency_ms: u64,
-    pub(crate) queue_decay: paper_sim::QueueDecayPolicy,
     pub(crate) math: crate::MathOverrides,
     pub(crate) kelly: crate::KellyCliArgs,
     pub(crate) pinning: CorePinning,
@@ -898,10 +897,6 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
                 .collect::<String>(),
         )
     };
-    let queue_decay_label = match args.queue_decay {
-        paper_sim::QueueDecayPolicy::Conservative => "Conservative",
-        paper_sim::QueueDecayPolicy::Optimistic => "Optimistic",
-    };
     let kelly_summary = match args.kelly.resolve()? {
         Some((spec, k_cfg, k_state)) => {
             let sizer = match &k_state {
@@ -936,7 +931,6 @@ pub(crate) fn run(args: LifecycleArgs) -> Result<(), Box<dyn Error>> {
         v_max_usd: args.v_max,
         base_size: args.base_size,
         latency_ms: (args.source != LifecycleSourceMode::SimEpoch).then_some(args.latency_ms),
-        queue_decay: (args.source != LifecycleSourceMode::SimEpoch).then_some(queue_decay_label),
         fast_forward: (args.source == LifecycleSourceMode::SimEpoch).then_some(args.fast_forward),
         fault: fault_label,
         kelly_summary,
@@ -2928,7 +2922,6 @@ fn spawn_managed_session(
     let broker_cfg = FifoBrokerConfig {
         order_latency_ms: args.latency_ms,
         cancel_latency_ms: args.latency_ms,
-        queue_decay_policy: args.queue_decay,
     };
     let entry_toxicity_cfg = (args.exp_entry_toxic_spread_micro.is_some()
         || args.exp_entry_toxic_usd_flow_micro.is_some())
@@ -4234,7 +4227,6 @@ mod tests {
         let broker_cfg = FifoBrokerConfig {
             order_latency_ms,
             cancel_latency_ms: order_latency_ms,
-            ..Default::default()
         };
         let sim = LivePaperSimulator::new(
             desc,
@@ -5129,7 +5121,6 @@ mod tests {
             v_max: 50,
             base_size: 20,
             latency_ms: 40,
-            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides {
                 gamma: Some(0.02),
                 ..Default::default()
@@ -5170,7 +5161,6 @@ mod tests {
             v_max: 50,
             base_size: 20,
             latency_ms: 250,
-            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
             kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
@@ -5396,7 +5386,6 @@ mod tests {
             v_max: 50,
             base_size: 20,
             latency_ms: 40,
-            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
             kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
@@ -5429,7 +5418,6 @@ mod tests {
             v_max: 50,
             base_size: 20,
             latency_ms: 40,
-            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
             kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
@@ -5451,7 +5439,7 @@ mod tests {
             "err={err_overwrite}"
         );
 
-        // Math overrides + queue-decay accepted with `--source replay`.
+        // Math overrides accepted with `--source replay`.
         let ok_res = run(LifecycleArgs {
             source: LifecycleSourceMode::Replay,
             display: LifecycleDisplayMode::Stream,
@@ -5465,7 +5453,6 @@ mod tests {
             v_max: 50,
             base_size: 20,
             latency_ms: 40,
-            queue_decay: paper_sim::QueueDecayPolicy::Optimistic,
             math: crate::MathOverrides {
                 gamma: Some(0.02),
                 include_variance_spread: Some(false),
@@ -5517,7 +5504,6 @@ mod tests {
             v_max: 50,
             base_size: 20,
             latency_ms: 40,
-            queue_decay: paper_sim::QueueDecayPolicy::Optimistic,
             math: crate::MathOverrides {
                 gamma: Some(0.02),
                 include_variance_spread: Some(false),
@@ -5597,7 +5583,6 @@ mod tests {
             v_max: 50,
             base_size: 20,
             latency_ms: 40,
-            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
             kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
@@ -6205,7 +6190,6 @@ mod tests {
             v_max: 50,
             base_size: 20,
             latency_ms: 40,
-            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
             kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
@@ -6558,7 +6542,6 @@ mod tests {
             v_max: 50,
             base_size: 20,
             latency_ms: 40,
-            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
             kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
@@ -6734,7 +6717,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn book_snapshot_updates_pending_cancel_and_preserves_cancel_latency_window() {
+    async fn book_snapshot_does_not_shrink_queue_during_pending_cancel() {
         let start_ms = 1_700_000_000_000_u64;
         let expiry_ms = start_ms + 300_000;
         let mut ctx = setup_test_actors(
@@ -6747,10 +6730,9 @@ mod tests {
         ctx.sim.broker = FifoPaperBroker::new(FifoBrokerConfig {
             order_latency_ms: 40,
             cancel_latency_ms: 40,
-            queue_decay_policy: paper_sim::QueueDecayPolicy::Optimistic,
         });
 
-        let up_snap = test_book(Outcome::Up, 480_000, 510_000, 50, start_ms);
+        let up_snap = test_book(Outcome::Up, 480_000, 510_000, 4, start_ms);
         ctx.sim
             .on_poly_event(
                 PolyMarketEvent::BookSnapshot {
@@ -6787,8 +6769,8 @@ mod tests {
             ctx.sim
                 .cancel_leg_order(Outcome::Up, &ord_id.to_string(), start_ms + 100)
         );
-        // BookSnapshot arrives at +110ms with reduced depth (4sh) -> must update PendingCancel queue!
-        let snap_110 = test_book(Outcome::Up, 480_000, 510_000, 4, start_ms + 110);
+        // BookSnapshot arrives at +110ms with reduced depth (2sh) -> conservative queue ignores it.
+        let snap_110 = test_book(Outcome::Up, 480_000, 510_000, 2, start_ms + 110);
         ctx.sim
             .on_poly_event(
                 PolyMarketEvent::BookSnapshot {
@@ -7780,7 +7762,6 @@ mod tests {
                 v_max_usd: 50,
                 base_size: 20,
                 latency_ms: Some(40),
-                queue_decay: Some("Conservative"),
                 fast_forward: None,
                 fault: "None",
                 kelly_summary: None,
@@ -7909,7 +7890,6 @@ mod tests {
             v_max: 50,
             base_size: 20,
             latency_ms: 40,
-            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
             kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
@@ -8508,7 +8488,6 @@ mod tests {
             v_max: 50,
             base_size: 20,
             latency_ms: 40,
-            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
             kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),
@@ -8571,7 +8550,6 @@ mod tests {
             v_max: 50,
             base_size: 20,
             latency_ms: 40,
-            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
             kelly: crate::KellyCliArgs::default(),
             pinning: CorePinning::default(),

@@ -21,7 +21,6 @@ fn test_vector_1_fifo_partial_fill() {
     let mut broker = FifoPaperBroker::new(FifoBrokerConfig {
         order_latency_ms: 0,
         cancel_latency_ms: 0,
-        ..Default::default()
     });
 
     let order_id = broker
@@ -92,7 +91,6 @@ fn test_vector_2_trade_through_volume_cap() {
     let mut broker = FifoPaperBroker::new(FifoBrokerConfig {
         order_latency_ms: 0,
         cancel_latency_ms: 0,
-        ..Default::default()
     });
 
     let order_id = broker
@@ -337,7 +335,6 @@ fn test_vector_7_pending_cancel_reservation_and_directional_trades() {
     let mut broker = FifoPaperBroker::new(FifoBrokerConfig {
         order_latency_ms: 0,
         cancel_latency_ms: 40,
-        ..Default::default()
     });
 
     let sim_id = broker

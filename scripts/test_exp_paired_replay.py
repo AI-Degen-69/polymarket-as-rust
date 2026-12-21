@@ -42,7 +42,7 @@ def _base_manifest(
         "start_utc": "2026-11-27T09:00:00Z",
         "feed_health_policy": "organic(poly_stale=3000ms,binance_stale=2000ms,binance_required=true,replay_clock=true)",
         "queue_model_version": "fifo-v2-full-depth-conservative-unknown",
-        "latency_model": "wire=40ms,cancel=40ms,fak_flatten=90ms(taker_delay=50ms),queue_decay=Conservative",
+        "latency_model": "wire=40ms,cancel=40ms,fak_flatten=90ms(taker_delay=50ms)",
         "fee_config": {
             "fee_rate_e6": 200000,
             "maker_fee_zero": True,

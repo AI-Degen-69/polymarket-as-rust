@@ -858,7 +858,6 @@ foreach ($u in $queuedUnits) {
     $argv = @(
         "-NoProfile", "-File", "scripts/sweep-params.ps1",
         "-InputList", $PoolList,
-        "-QueueDecay", "conservative",
         "-G5ReportOnly",
         "-Workers", [string]$Workers,
         "-SkipBuild",

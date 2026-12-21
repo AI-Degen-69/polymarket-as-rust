@@ -32,8 +32,8 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use core_types::{
-    DefaultProfitCrossMode, DefaultQueueDecay, EngineConfig, KappaMode, MICRO_SCALE,
-    ONE_DOLLAR_MICRO, SgMode, VarianceMode, default_behavior_settings, default_simulation_settings,
+    DefaultProfitCrossMode, EngineConfig, KappaMode, MICRO_SCALE, ONE_DOLLAR_MICRO, SgMode,
+    VarianceMode, default_behavior_settings,
 };
 use risk_lifecycle::{BankrollSpec, KellyConfig};
 
@@ -67,13 +67,6 @@ fn default_base_size_shares() -> u64 {
 /// Simulated wire place/cancel delay used by `lifecycle` replay and live runs. Not a
 /// `DEFAULTS.json` calibration knob: it models venue latency, not the strategy.
 const DEFAULT_LATENCY_MS: u64 = 40;
-
-fn default_cli_queue_decay() -> CliQueueDecay {
-    match default_simulation_settings().queue_decay {
-        DefaultQueueDecay::Conservative => CliQueueDecay::Conservative,
-        DefaultQueueDecay::Optimistic => CliQueueDecay::Optimistic,
-    }
-}
 
 fn default_behavior_flow_window_ms() -> u64 {
     default_behavior_settings().toxic_entry_flow_window_ms
@@ -176,12 +169,6 @@ enum CliExecMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-enum CliQueueDecay {
-    Conservative,
-    Optimistic,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum CliExpEntryToxicMode {
     #[value(name = "admit")]
     Admit,
@@ -211,15 +198,6 @@ impl From<CliExpLeg2ProfitCrossMode> for risk_lifecycle::ProfitableCrossMode {
         match mode {
             CliExpLeg2ProfitCrossMode::OnCrossesBook => Self::OnCrossesBook,
             CliExpLeg2ProfitCrossMode::Always => Self::Always,
-        }
-    }
-}
-
-impl From<CliQueueDecay> for paper_sim::QueueDecayPolicy {
-    fn from(policy: CliQueueDecay) -> Self {
-        match policy {
-            CliQueueDecay::Conservative => Self::Conservative,
-            CliQueueDecay::Optimistic => Self::Optimistic,
         }
     }
 }
@@ -760,9 +738,6 @@ enum Commands {
         /// `--source live` / `--source replay` only).
         #[arg(long, default_value_t = DEFAULT_LATENCY_MS)]
         latency_ms: u64,
-        /// FIFO queue decay policy (`DEFAULTS.json`: `conservative`).
-        #[arg(long, value_enum, default_value_t = default_cli_queue_decay())]
-        queue_decay: CliQueueDecay,
         #[command(flatten)]
         math: MathOverrides,
         #[command(flatten)]
@@ -918,7 +893,6 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             v_max,
             base_size,
             latency_ms,
-            queue_decay,
             math,
             kelly,
             pin_pricing_core,
@@ -960,7 +934,6 @@ fn dispatch_cli(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             v_max,
             base_size,
             latency_ms,
-            queue_decay: queue_decay.into(),
             math,
             kelly,
             pinning: risk_lifecycle::CorePinning {
@@ -1244,7 +1217,13 @@ mod tests {
     }
 
     #[test]
-    fn cli_parses_math_competitiveness_and_queue_decay_overrides() {
+    fn cli_parses_math_competitiveness_overrides_and_rejects_queue_decay() {
+        assert!(
+            Cli::try_parse_from(["poly-as", "lifecycle", "--queue-decay", "optimistic"]).is_err()
+        );
+        assert!(
+            Cli::try_parse_from(["poly-as", "lifecycle", "--queue-decay", "conservative"]).is_err()
+        );
         let lc = Cli::try_parse_from([
             "poly-as",
             "lifecycle",
@@ -1260,8 +1239,6 @@ mod tests {
             "1",
             "--max-combined-bid-micro",
             "990000",
-            "--queue-decay",
-            "optimistic",
             "--jsonl",
             "logs/bbo-verify.jsonl",
         ])
@@ -1269,12 +1246,10 @@ mod tests {
         match lc.command {
             Commands::Lifecycle {
                 allow_mid_window,
-                queue_decay,
                 math,
                 ..
             } => {
                 assert!(!allow_mid_window);
-                assert_eq!(queue_decay, CliQueueDecay::Optimistic);
                 assert_eq!(math.gamma, Some(0.02));
                 assert_eq!(math.include_variance_spread, Some(false));
                 assert_eq!(math.min_spread_ticks, Some(1));
@@ -1295,10 +1270,7 @@ mod tests {
 
         let lifecycle_default = Cli::try_parse_from(["poly-as", "lifecycle"]).unwrap();
         match lifecycle_default.command {
-            Commands::Lifecycle {
-                queue_decay, math, ..
-            } => {
-                assert_eq!(queue_decay, CliQueueDecay::Conservative);
+            Commands::Lifecycle { math, .. } => {
                 let mut cfg = core_types::EngineConfig::default();
                 math.apply_to(&mut cfg).unwrap();
                 assert_eq!(cfg.gamma, 0.12);
@@ -1862,12 +1834,8 @@ mod tests {
         let cli = Cli::try_parse_from(["poly-as", "lifecycle"]).unwrap();
         match cli.command {
             Commands::Lifecycle {
-                queue_decay,
-                latency_ms,
-                math,
-                ..
+                latency_ms, math, ..
             } => {
-                assert_eq!(queue_decay, CliQueueDecay::Conservative);
                 assert_eq!(latency_ms, 40);
                 assert!(!math.is_any_set());
                 let mut cfg = core_types::EngineConfig::default();

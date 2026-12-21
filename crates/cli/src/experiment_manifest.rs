@@ -123,7 +123,6 @@ struct SimulatorConfigFingerprint {
     base_size_shares: u64,
     latency_ms: u64,
     taker_delay_ms: u64,
-    queue_decay: String,
     feed_health_policy: String,
     queue_model_version: String,
     fault_mode: String,
@@ -346,7 +345,6 @@ pub(crate) fn hash_simulator_config(
         base_size_shares: ctx.args.base_size,
         latency_ms: ctx.args.latency_ms,
         taker_delay_ms: ctx.taker_delay_ms,
-        queue_decay: format!("{:?}", ctx.args.queue_decay),
         feed_health_policy: ctx.feed_health_policy.to_string(),
         queue_model_version: QUEUE_MODEL_VERSION.to_string(),
         fault_mode: fault_mode_str(ctx.args.fault).to_string(),
@@ -387,16 +385,15 @@ fn format_utc_now() -> String {
     Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true)
 }
 
-fn build_latency_model_label(args: &LifecycleArgs, taker_delay_ms: u64) -> String {
-    let wire = args.latency_ms;
+fn build_latency_model_label(latency_ms: u64, taker_delay_ms: u64) -> String {
+    let wire = latency_ms;
     let effective_taker = if wire == 0 {
         0
     } else {
         wire.saturating_add(taker_delay_ms)
     };
     format!(
-        "wire={wire}ms,cancel={wire}ms,fak_flatten={effective_taker}ms(taker_delay={taker_delay_ms}ms),queue_decay={:?}",
-        args.queue_decay
+        "wire={wire}ms,cancel={wire}ms,fak_flatten={effective_taker}ms(taker_delay={taker_delay_ms}ms)"
     )
 }
 
@@ -475,7 +472,7 @@ pub(crate) fn build_run_manifest(
         start_utc: format_utc_now(),
         feed_health_policy: ctx.feed_health_policy.to_string(),
         queue_model_version: QUEUE_MODEL_VERSION.to_string(),
-        latency_model: build_latency_model_label(ctx.args, ctx.taker_delay_ms),
+        latency_model: build_latency_model_label(ctx.args.latency_ms, ctx.taker_delay_ms),
         fee_config: FeeConfigManifest::from(ctx.fee_schedule),
         candidate_settings: candidate,
         kelly_settings,
@@ -703,7 +700,6 @@ mod tests {
             v_max: 50,
             base_size: 20,
             latency_ms: 40,
-            queue_decay: paper_sim::QueueDecayPolicy::Conservative,
             math: crate::MathOverrides::default(),
             kelly: crate::KellyCliArgs::default(),
             pinning: risk_lifecycle::CorePinning::default(),

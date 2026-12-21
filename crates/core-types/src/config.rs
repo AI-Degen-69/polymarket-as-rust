@@ -329,16 +329,6 @@ impl fmt::Debug for EngineConfig {
     }
 }
 
-/// Queue decay model default stored in `DEFAULTS.json`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum DefaultQueueDecay {
-    /// Conservative queue-fill model (`DEFAULTS.json` simulation floor).
-    Conservative,
-    /// Optimistic queue-fill model.
-    Optimistic,
-}
-
 /// Default profitable-cross Leg-2 hedge trigger mode stored in `DEFAULTS.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -393,8 +383,6 @@ impl Default for BehaviorDefaults {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SimulationDefaults {
-    /// Default queue decay policy (`conservative` or `optimistic`).
-    pub queue_decay: DefaultQueueDecay,
     /// Strict live maker rebate floor below Tier-1 weighted volume (`0` = `0%`).
     pub maker_rebate_floor_e6: u64,
     /// Post-Nov-21 Tier-1 (`$200K–$1M` 30d wV) maker rebate share (`30_000` = `3%`).
@@ -483,7 +471,6 @@ impl DefaultBundle {
     fn fallback() -> Self {
         let engine = EngineConfig::hardcoded_fallback();
         let simulation = SimulationDefaults {
-            queue_decay: DefaultQueueDecay::Conservative,
             maker_rebate_floor_e6: 0,
             maker_rebate_tier1_e6: 30_000,
         };
@@ -1504,10 +1491,6 @@ mod tests {
         );
         assert_eq!(fallback.entry_open_delay_secs, cfg.entry_open_delay_secs);
         assert_eq!(fallback.entry_cutoff_secs, cfg.entry_cutoff_secs);
-        assert_eq!(
-            default_simulation_settings().queue_decay,
-            DefaultQueueDecay::Conservative
-        );
         assert_eq!(default_simulation_settings().maker_rebate_floor_e6, 0);
         assert_eq!(default_simulation_settings().maker_rebate_tier1_e6, 30_000);
 
