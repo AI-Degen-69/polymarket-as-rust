@@ -22,7 +22,6 @@ fn test_adversarial_1_cancel_in_flight_adverse_fill_race() {
     let mut broker = FifoPaperBroker::new(FifoBrokerConfig {
         order_latency_ms: 10,
         cancel_latency_ms: 40,
-        ..Default::default()
     });
 
     // Place order at t=0ms, active at t=10ms
@@ -117,7 +116,6 @@ fn test_adversarial_3_replay_determinism() {
         let mut broker = FifoPaperBroker::new(FifoBrokerConfig {
             order_latency_ms: 20,
             cancel_latency_ms: 20,
-            ..Default::default()
         });
         let mut ledger = PaperLedger::new(FeeSchedule::btc_5m_default());
 
@@ -190,7 +188,6 @@ fn test_order_in_flight_placement_latency_blocks_fill() {
     let mut broker = FifoPaperBroker::new(FifoBrokerConfig {
         order_latency_ms: 40,
         cancel_latency_ms: 40,
-        ..Default::default()
     });
 
     // Submit at t=100ms -> active at t=140ms

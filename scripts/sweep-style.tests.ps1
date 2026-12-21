@@ -606,17 +606,17 @@ try {
         ToxicSpr = "off"; ToxicUsd = "off"; ToxicWin = "5000"; AdmitCxl = "false"; ToxicTol = "0"
         Leg1Cap = "off"; Leg2Edge = "off"; Leg2Mode = "on-crosses-book"; Leg2Tau = "off"
     }
-    $argsOff = @(Build-SweepCliArgs -Spec $baseSpec -CapturePath "in.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -QueueDecay "conservative" -MaxCombinedBidMicro 980000)
+    $argsOff = @(Build-SweepCliArgs -Spec $baseSpec -CapturePath "in.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -MaxCombinedBidMicro 980000)
     Assert-True (-not ($argsOff -contains "--exp-entry-toxic-spread-micro") -and -not ($argsOff -contains "--exp-leg2-profit-cross-min-edge-micro")) "off behaviors emit no --exp-* flags"
     Assert-True (-not ($argsOff -contains "--latency-ms")) "default latency adds no --latency-ms flag"
 
-    $latencyArgs = @(Build-SweepCliArgs -Spec $baseSpec -CapturePath "in.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -QueueDecay "conservative" -MaxCombinedBidMicro 980000 -LatencyMs 100)
+    $latencyArgs = @(Build-SweepCliArgs -Spec $baseSpec -CapturePath "in.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -MaxCombinedBidMicro 980000 -LatencyMs 100)
     Assert-True (($latencyArgs -contains "--latency-ms") -and ($latencyArgs -contains "100")) "-LatencyMs 100 emits --latency-ms 100"
 
     $activeSpec = $baseSpec.PSObject.Copy()
     $activeSpec.ToxicSpr = "30000"
     $activeSpec.AdmitCxl = "true"
-    $argsOn = @(Build-SweepCliArgs -Spec $activeSpec -CapturePath "in.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -QueueDecay "conservative" -MaxCombinedBidMicro 980000)
+    $argsOn = @(Build-SweepCliArgs -Spec $activeSpec -CapturePath "in.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -MaxCombinedBidMicro 980000)
     $argLine = $argsOn -join " "
     Assert-True ($argLine.Contains("--exp-entry-toxic-spread-micro 30000") -and $argLine.Contains("--exp-entry-toxic-mode admit-cancel")) "active admit-cancel emits toxic spread and mode flags"
 
@@ -661,7 +661,7 @@ try {
         CrossLoss = "80000"; EntryProb = "0.80"; EntryPrice = "0.65";
         Bankroll = "small"; KellyFracStr = "0.25"
     }
-    $kellyArgsOn = Build-SweepCliArgs -Spec $kellySpecOn -CapturePath "cap.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -QueueDecay "conservative" -MaxCombinedBidMicro 980000 -KellyHardCap 300 -KellySliceAlpha 0.20 -KellyStatePath "kstate.json"
+    $kellyArgsOn = Build-SweepCliArgs -Spec $kellySpecOn -CapturePath "cap.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -MaxCombinedBidMicro 980000 -KellyHardCap 300 -KellySliceAlpha 0.20 -KellyStatePath "kstate.json"
     Assert-True (($kellyArgsOn -contains "--bankroll") -and ($kellyArgsOn -contains "small") -and ($kellyArgsOn -contains "--kelly-state") -and ($kellyArgsOn -contains "kstate.json")) "Build-SweepCliArgs emits Kelly flags when Bankroll != off"
 
     $kellySpecOff = [PSCustomObject]@{
@@ -670,7 +670,7 @@ try {
         CrossLoss = "80000"; EntryProb = "0.80"; EntryPrice = "0.65";
         Bankroll = "off"; KellyFracStr = "off"
     }
-    $kellyArgsOff = Build-SweepCliArgs -Spec $kellySpecOff -CapturePath "cap.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -QueueDecay "conservative" -MaxCombinedBidMicro 980000
+    $kellyArgsOff = Build-SweepCliArgs -Spec $kellySpecOff -CapturePath "cap.jsonl" -OutJsonl "out.jsonl" -VMax 50 -BaseSize 20 -MaxCombinedBidMicro 980000
     Assert-True (-not ($kellyArgsOff -contains "--bankroll")) "Build-SweepCliArgs omits Kelly flags when Bankroll=off"
 
     $kellyRows = @(

@@ -269,8 +269,6 @@ fn run_cli_replay_config6(input_path: &Path, output_path: &Path) -> ParsedReplay
             "50",
             "--base-size",
             "20",
-            "--queue-decay",
-            "conservative",
             "--max-entry-price",
             "0.65",
             "--tier1-hedge-trigger-price",

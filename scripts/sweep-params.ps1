@@ -107,9 +107,6 @@ param(
 
     [Nullable[uint64]]$MaxCombinedBidMicro = $null,
 
-    [ValidateSet("", "conservative", "optimistic")]
-    [string]$QueueDecay = "",
-
     [Nullable[uint64]]$VMax = $null,
 
     [Nullable[uint64]]$BaseSize = $null,
@@ -715,7 +712,6 @@ function Build-SweepCliArgs {
         [string]$OutJsonl,
         [uint64]$VMax,
         [uint64]$BaseSize,
-        [string]$QueueDecay,
         [uint64]$MaxCombinedBidMicro,
         [uint64]$KellyHardCap = 300,
         [double]$KellySliceAlpha = 0.20,
@@ -730,7 +726,6 @@ function Build-SweepCliArgs {
         "--input", $CapturePath,
         "--v-max", $VMax.ToString($Culture),
         "--base-size", $BaseSize.ToString($Culture),
-        "--queue-decay", $QueueDecay,
         "--gamma", $Spec.GammaStr,
         "--include-variance-spread", $Spec.VarStr,
         "--min-spread-ticks", $Spec.MinTicks.ToString($Culture),
@@ -2219,7 +2214,6 @@ if (-not (Test-Path -LiteralPath $defaultsPath -PathType Leaf)) {
 }
 $rootDefaults = Get-Content -LiteralPath $defaultsPath -Raw | ConvertFrom-Json
 $engDef = $rootDefaults.engine
-$simDef = $rootDefaults.simulation
 
 $defaultGammaStr = ([double]$engDef.gamma).ToString("R", $inv)
 $defaultVarStr = ([bool]$engDef.include_variance_spread).ToString().ToLowerInvariant()
@@ -2292,8 +2286,6 @@ if ($Leg2ProfitCrossEdges.Count -eq 0) { $Leg2ProfitCrossEdges = @($defaultLeg2E
 if ($Leg2ProfitCrossModes.Count -eq 0) { $Leg2ProfitCrossModes = @($defaultLeg2ModeStr) }
 if ($Leg2ProfitCrossMaxTaus.Count -eq 0) { $Leg2ProfitCrossMaxTaus = @($defaultLeg2TauStr) }
 if ($null -eq $MaxCombinedBidMicro) { [uint64]$MaxCombinedBidMicro = [uint64]$engDef.max_combined_bid_micro } else { [uint64]$MaxCombinedBidMicro = [uint64]$MaxCombinedBidMicro }
-if ([string]::IsNullOrWhiteSpace($QueueDecay)) { $QueueDecay = ([string]$simDef.queue_decay).ToLowerInvariant() }
-if ($QueueDecay -notin @("conservative", "optimistic")) { throw "Invalid QueueDecay '$QueueDecay' (expected conservative or optimistic)" }
 if ($null -eq $VMax) { [uint64]$VMax = [uint64]([Math]::Floor([double]$engDef.max_notional_per_leg_micro / 1e6)) } else { [uint64]$VMax = [uint64]$VMax }
 if ($null -eq $BaseSize) { [uint64]$BaseSize = [uint64]([Math]::Floor([double]$engDef.base_order_size_shares / 1e6)) } else { [uint64]$BaseSize = [uint64]$BaseSize }
 if ($Bankrolls.Count -eq 0) { $Bankrolls = @("off") }
@@ -2864,7 +2856,7 @@ try {
                                                 $effLeg2Mode = if ($leg2Active) { $leg2Mode } else { $defaultLeg2ModeStr }
                                                 $effLeg2Tau  = if ($leg2Active) { $leg2Tau } else { "off" }
 
-                                                $stem = "g${gammaTag}_var-${varStr}_t${minTicks}_b${MaxCombinedBidMicro}_${QueueDecay}"
+                                                $stem = "g${gammaTag}_var-${varStr}_t${minTicks}_b${MaxCombinedBidMicro}_conservative"
                                                 if ($showCrossLoss)  { $stem += "_xt-${crossLoss}" }
                                                 if ($showEntryProb)  { $stem += "_ep-$($entryProb.Replace('.', 'p'))" }
                                                 if ($showEntryPrice) { $stem += "_epx-$($entryPrice.Replace('.', 'p'))" }
@@ -2918,7 +2910,7 @@ try {
                                                     "V Max"       = $(if ($bk.Label -ne "off") { "kelly" } else { "`$$VMax" })
                                                     "Base Size"   = $(if ($bk.Label -ne "off") { "kelly" } else { "${BaseSize}sh" })
                                                     "Max Pair"    = "`$$maxPairFormatted"
-                                                    "Queue Decay" = $QueueDecay
+                                                    "Queue Decay" = "conservative"
                                                     "Gamma"       = $gammaStr
                                                     "Variance"    = $varStr
                                                     "Min Ticks"   = $minTicks.ToString($inv)
@@ -3082,7 +3074,7 @@ try {
     $manifest = [ordered]@{
         base_size         = [int]$BaseSize
         v_max             = [double]$VMax
-        queue_decay       = [string]$QueueDecay
+        queue_decay       = "conservative"
         sample_windows    = [int]$SampleWindows
         sample_seed       = [int]$SampleSeed
         sample_mode       = [string]$SampleMode
@@ -3106,7 +3098,6 @@ try {
             $inputMismatch = [System.Collections.Generic.List[string]]::new()
             if ([int]$priorManifest.base_size -ne [int]$BaseSize) { $inputMismatch.Add(("- base_size: prior={0} now={1}" -f $priorManifest.base_size, $BaseSize)) }
             if ([Math]::Abs([double]$priorManifest.v_max - [double]$VMax) -gt 1e-9) { $inputMismatch.Add(("- v_max: prior={0} now={1}" -f $priorManifest.v_max, $VMax)) }
-            if ([string]$priorManifest.queue_decay -ne [string]$QueueDecay) { $inputMismatch.Add(("- queue_decay: prior={0} now={1}" -f $priorManifest.queue_decay, $QueueDecay)) }
             if ($null -ne $priorManifest.PSObject.Properties["sample_windows"] -and [int]$priorManifest.sample_windows -ne [int]$SampleWindows) { $inputMismatch.Add(("- sample_windows: prior={0} now={1}" -f $priorManifest.sample_windows, $SampleWindows)) }
             if ($null -ne $priorManifest.PSObject.Properties["sample_seed"] -and [int]$priorManifest.sample_seed -ne [int]$SampleSeed) { $inputMismatch.Add(("- sample_seed: prior={0} now={1}" -f $priorManifest.sample_seed, $SampleSeed)) }
             if ($null -ne $priorManifest.PSObject.Properties["sample_mode"] -and [string]$priorManifest.sample_mode -ne [string]$SampleMode) { $inputMismatch.Add(("- sample_mode: prior={0} now={1}" -f $priorManifest.sample_mode, $SampleMode)) }
@@ -3287,7 +3278,7 @@ try {
                         $outLog = Join-Path $sweepDir "$($spec.Stem).log"
                     }
 
-                    $cliArgs = Build-SweepCliArgs -Spec $spec -CapturePath $cap.Path -OutJsonl $outJsonl -VMax $VMax -BaseSize $BaseSize -QueueDecay $QueueDecay -MaxCombinedBidMicro $MaxCombinedBidMicro -KellyHardCap $kellyHardCapVal -KellySliceAlpha $kellySliceAlphaVal -KellyStatePath $kellyStatePath -LatencyMs $latencyMsVal -Culture $inv
+                    $cliArgs = Build-SweepCliArgs -Spec $spec -CapturePath $cap.Path -OutJsonl $outJsonl -VMax $VMax -BaseSize $BaseSize -MaxCombinedBidMicro $MaxCombinedBidMicro -KellyHardCap $kellyHardCapVal -KellySliceAlpha $kellySliceAlphaVal -KellyStatePath $kellyStatePath -LatencyMs $latencyMsVal -Culture $inv
 
                     Invoke-CaptureReplayProcess -BinPath $binPath -CliArgs $cliArgs -EnvOverrides $spec.EnvOverrides -OutLog $outLog -WorkingDirectory $repoRoot -Label ("{0}/{1}" -f $cap.Stem, $spec.Stem)
                     $parsedCap = Read-CaptureJsonlMetrics -OutJsonl $outJsonl -Cap $cap -CapIdx $capIdx -BaseSize $BaseSize -MaxCombinedBidMicro $MaxCombinedBidMicro -WinColW $winColW -TblSep $tblSep -Culture $inv
@@ -3349,7 +3340,6 @@ try {
                 $wWinColW = $using:winColW
                 $wVMax = [uint64]$using:VMax
                 $wBaseSize = [uint64]$using:BaseSize
-                $wQueueDecay = $using:QueueDecay
                 $wMaxBidMicro = [uint64]$using:MaxCombinedBidMicro
                 $wBinPath = $using:binPath
                 $wRepoRoot = $using:repoRoot
@@ -3390,7 +3380,7 @@ try {
                         $outLog = Join-Path $wSweepDir "$($spec.Stem).log"
                     }
 
-                    $cliArgs = Build-SweepCliArgs -Spec $spec -CapturePath $cap.Path -OutJsonl $outJsonl -VMax $wVMax -BaseSize $wBaseSize -QueueDecay $wQueueDecay -MaxCombinedBidMicro $wMaxBidMicro -KellyHardCap $wKellyHardCap -KellySliceAlpha $wKellySliceAlpha -KellyStatePath $kellyStatePath -LatencyMs $wLatencyMs -Culture $wInv
+                    $cliArgs = Build-SweepCliArgs -Spec $spec -CapturePath $cap.Path -OutJsonl $outJsonl -VMax $wVMax -BaseSize $wBaseSize -MaxCombinedBidMicro $wMaxBidMicro -KellyHardCap $wKellyHardCap -KellySliceAlpha $wKellySliceAlpha -KellyStatePath $kellyStatePath -LatencyMs $wLatencyMs -Culture $wInv
 
                     Invoke-CaptureReplayProcess -BinPath $wBinPath -CliArgs $cliArgs -EnvOverrides $spec.EnvOverrides -OutLog $outLog -WorkingDirectory $wRepoRoot -Label ("{0}/{1}" -f $cap.Stem, $spec.Stem)
                     $parsedCap = Read-CaptureJsonlMetrics -OutJsonl $outJsonl -Cap $cap -CapIdx $capIdx -BaseSize $wBaseSize -MaxCombinedBidMicro $wMaxBidMicro -WinColW $wWinColW -TblSep $tblSepLocal -Culture $wInv
@@ -3648,7 +3638,7 @@ try {
     $plainSummary = [System.Collections.Generic.List[string]]::new()
     $plainSummary.Add("=" * 100)
     $plainSummary.Add(("SWEEP COMPLETE | Started: {0} | Total Elapsed: {1:F2}s | Avg/Config: {2:F2}s | Throughput: {3}" -f $sweepStartedStamp, $totalElapsedSec, $avgConfigSec, $throughputText))
-    $plainSummary.Add(("Captures: {0} ({1}w total) | V_max=`${2} | Base={3}sh | MaxPair=`${4} | Decay={5}" -f $captures.Count, $totalWindows, $VMax, $BaseSize, $maxPairFormatted, $QueueDecay))
+    $plainSummary.Add(("Captures: {0} ({1}w total) | V_max=`${2} | Base={3}sh | MaxPair=`${4} | Decay=conservative" -f $captures.Count, $totalWindows, $VMax, $BaseSize, $maxPairFormatted))
     $plainSummary.Add(("Latency  : {0} ms wire delay on place and cancel (--latency-ms)" -f $latencyMsVal))
     if ($isMultiCapture) {
         $plainSummary.Add("Included Captures:")
@@ -3691,7 +3681,7 @@ try {
     $plainSummary.Add("  Chron Ret % = chronological tail retention, per window (CHRON_RET_PCT) / random-split median retention (diagnostic). OOS_NET_0_USD uses the random median. Two splits answer two questions: stability vs decay over time.")
     $plainSummary.Add("")
     $plainSummary.Add("  STRATEGY VERIFICATION - G1-G6 SURVIVAL GATES (semantic IDs; Dual 0% Floor vs. 3% Tier-1)")
-    $plainSummary.Add(("  MIN_WIN_N>={0} windows | IS_NET_0_USD>`$0 | OOS_NET_0_USD>`$0 | CHRON_RET_PCT>=50% (per window) | MAX_DD_PCT<=25% (needs IS_NET_0_USD) | NBR_PCT>=60% | Drag/Tail = statistic only, never blocks | QueueDecay={1} (promotion requires conservative)" -f $script:MinValidationWindows, $QueueDecay))
+    $plainSummary.Add(("  MIN_WIN_N>={0} windows | IS_NET_0_USD>`$0 | OOS_NET_0_USD>`$0 | CHRON_RET_PCT>=50% (per window) | MAX_DD_PCT<=25% (needs IS_NET_0_USD) | NBR_PCT>=60% | Drag/Tail = statistic only, never blocks | QueueDecay=conservative" -f $script:MinValidationWindows))
     $plainSummary.Add(("  Split: seeded random 70/30 over window order (seed {0}, {1} repeats) | In/Out Sample = median repeat unless Method reads chronological | CHRON_RET_PCT = chronological tail, per window | MAX_DD_PCT = peak-to-trough of chronological equity, percent of peak equity (see docs/survival-gate-audit.md)" -f $script:OosSplitSeed, $script:OosSplitRepeats))
     $plainSummary.Add(("  IDs replace the old G1-G6 labels (G1=IS_NET_0_USD, G2=OOS_NET_0_USD, G3=CHRON_RET_PCT, G4=MAX_DD_PCT, G5 removed, G6=NBR_PCT). MIN_WIN_N below {0} windows reads UNDERPOWERED(MIN_WIN_N), neither a pass nor a failure. Fill count is a diagnostic, not a gate." -f $script:MinValidationWindows))
     if (-not $isMultiCapture) {
@@ -3847,7 +3837,7 @@ try {
             v_max                   = [int]$VMax
             base_size               = [int]$BaseSize
             max_combined_bid_micro  = [uint64]$MaxCombinedBidMicro
-            queue_decay             = [string]$QueueDecay
+            queue_decay             = "conservative"
             latency_ms              = [int]$latencyMsVal
         }
         swept_axes     = $sweptAxesRecord
@@ -3903,9 +3893,6 @@ try {
     Write-Host (Format-ColorText -Text "🛡️  STRATEGY VERIFICATION - G1-G6 SURVIVAL GATES (semantic IDs; Dual 0% Floor vs. 3% Tier-1)" -Code $AnsiBoldCyan)
     Write-Host (Format-ColorText -Text ("  MIN_WIN_N>={0} windows | IS_NET_0_USD>`$0 | OOS_NET_0_USD>`$0 | CHRON_RET_PCT>=50% (per window) | MAX_DD_PCT<=25% (needs IS_NET_0_USD) | NBR_PCT>=60% | Drag/Tail = statistic only, never blocks" -f $script:MinValidationWindows) -Code $AnsiGray)
     Write-Host (Format-ColorText -Text ("  MIN_WIN_N below {0} completed windows reads UNDERPOWERED(MIN_WIN_N), not PASS or FAIL (gate cells stay measured)." -f $script:MinValidationWindows) -Code $AnsiGray)
-    if ($QueueDecay -ne "conservative") {
-        Write-Host (Format-ColorText -Text ("  NOTE: QueueDecay={0} (exploratory) - promotion requires -QueueDecay conservative." -f $QueueDecay) -Code $AnsiBoldYellow)
-    }
     if (-not $isMultiCapture) {
         Write-Host (Format-ColorText -Text "  NOTE: single-capture run - In Sample / Out Sample + Max Drawdown report N/A. Re-run with -AllCaptures for full walk-forward verdicts." -Code $AnsiYellow)
     }
