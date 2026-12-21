@@ -52,38 +52,15 @@ GATES = {
 }
 
 ATTEMPT3 = {
-    "label": "ניסיון 3 (46-b live-paper · 2026-12-20 → 2026-12-21)",
-    "status": "נפסל · לא במאגר",
     "windows": 425,
     "net0": -11.66,
     "netPerW": -0.0274,
     "maxDdUsd": 68.37,
     "maxDdPct": 6.52,
-    "peakUsd": 1048.16,
-    "peakWindow": 148,
-    "troughUsd": 979.79,
-    "troughWindow": 372,
     "winPct": 44.2,
     "winCount": "61/138",
-    "posMerge": 168.01,
-    "negMerge": 38.59,
-    "settle": -140.84,
-    "strandedW": 18,
-    "strandedPnl": -148.16,
-    "flattens": "10/10",
-    "mo1s": -123.4,
-    "mo5s": -42.2,
-    "kellyWarmupExitW": 315,
-    "fEffFrom": 0.50,
-    "fEffTo": 0.2538,
-    "vmaxFrom": 100,
-    "vmaxTo": 63,
-    "breakers": "2 (W28 BinanceFeedStale · W277 BinanceFeedDisconnected)",
-    "session1W": 288,
-    "session1LiveNet": 25.92,
-    "session1LiveNetPerW": 0.0900,
-    "session1ReplayNet": -64.94,
-    "session1ReplayNetPerW": -0.2255,
+    "fills": 352,
+    "breakers": "2 עצירות breaker (W28, W277)",
 }
 
 STAGE6_FALLBACK = {
@@ -120,7 +97,7 @@ RUNS = [
         roleHe="ליד",
         block="S7-LEAD",
         params=dict(LEAD_PARAMS),
-        note="ליד יחיד מגודר · 345600s · 20ms · ניסיון 3 הופסק ונפסל ב-425w (Net -$11.66) · לא במאגר",
+        note="ניסיון 3 · 425w · Net -$11.66 (-$0.0274/w) · MaxDD $68.37 (6.52%) · Win 44.2% (61/138) · 2 עצירות breaker (W28, W277) · נפסל · לא במאגר (321w שלב 6 בלבד)",
     ),
     dict(
         cand="46-b-toxoff",
@@ -189,7 +166,7 @@ def load_stage6_anchor() -> dict:
 def build_rows() -> list[dict]:
     rows = []
     for spec in RUNS:
-        rows.append({
+        row = {
             "id": spec["cand"],
             "cand": spec["cand"],
             "sourceId": spec["cand"],
@@ -218,7 +195,33 @@ def build_rows() -> list[dict]:
             "gates": None,
             "gateVals": None,
             "note": spec["note"],
-        })
+        }
+        if spec["role"] == "lead":
+            row.update(
+                measured=True,
+                net0=ATTEMPT3["net0"],
+                maxdd=ATTEMPT3["maxDdPct"],
+                fills=ATTEMPT3["fills"],
+                logN=ATTEMPT3["windows"],
+                winPct=ATTEMPT3["winPct"],
+                gates={
+                    "S7_EXEC_DRY_RUN": True,
+                    "S7_WIRE_LATENCY": True,
+                    "S7_LIVE_SESSION": False,
+                    "S7_POOLED_CONFIRM": None,
+                    "S7_RELAYER_SIGNED": True,
+                    "S7_FILL_AUDIT": None,
+                },
+                gateVals={
+                    "S7_EXEC_DRY_RUN": "67µs",
+                    "S7_WIRE_LATENCY": "24h",
+                    "S7_LIVE_SESSION": "425w",
+                    "S7_POOLED_CONFIRM": None,
+                    "S7_RELAYER_SIGNED": "PR #330",
+                    "S7_FILL_AUDIT": None,
+                },
+            )
+        rows.append(row)
     return rows
 
 
@@ -301,7 +304,6 @@ def build_payload() -> dict:
         "planned": len(rows),
         "scored": 0,
         "anchor": anchor,
-        "attempt3": ATTEMPT3,
         "gates": GATES,
         "gateStatus": gate_status,
         "record": record,

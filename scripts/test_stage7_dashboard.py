@@ -32,8 +32,6 @@ def test_invalid_payload_has_no_invented_results() -> None:
     assert meta["scored"] == 0
     assert meta["windows"] is None
     assert meta["liveWindows"] == 0
-    assert meta["attempt3"]["windows"] == 425
-    assert meta["attempt3"]["net0"] == -11.66
     assert len(rows) == 4
 
     gs = meta["gateStatus"]
@@ -54,12 +52,21 @@ def test_invalid_payload_has_no_invented_results() -> None:
     assert lead["params"]["Lat"] == "20"
     assert lead["params"]["QueueDecay"] == "conservative"
     assert lead["params"]["Duration"] == "345600s"
+    assert lead["measured"] is True
+    assert lead["net0"] == -11.66
+    assert lead["maxdd"] == 6.52
+    assert lead["fills"] == 352
+    assert lead["logN"] == 425
+    assert lead["winPct"] == 44.2
+    assert lead["gates"]["S7_LIVE_SESSION"] is False
+    assert lead["gates"]["S7_EXEC_DRY_RUN"] is True
+    assert lead["gates"]["S7_POOLED_CONFIRM"] is None
 
     diag = [r for r in rows if r["role"] == "diagnostic"]
     assert {r["cand"] for r in diag} == {"46-b-toxoff", "46-b-ep08", "46-b-optimistic"}
     assert all(r["runType"] == "diagnostic" for r in diag)
 
-    for row in rows:
+    for row in diag:
         assert row["measured"] is False
         assert row["net0"] is None
         assert row["fills"] is None
