@@ -54,7 +54,7 @@ function rowFailReason(r){
   if(r.role === "diagnostic") return "אבחוני בלבד · לא במאגר · לא מקודם";
   const gm = gateMap(r);
   const fails = G.blocking.filter(k => gm[k] === false);
-  if(fails.length) return "נכשל: " + fails.join(" · ");
+  if(fails.length) return "נכשל: " + fails.join(" · ") + (r.note ? " · " + r.note : "");
   return eligOf(r) ? "עובר את כל 6 השערים (ללא ויתור)" : "ממתין להשלמת תנאי מעבר";
 }
 
@@ -181,24 +181,6 @@ document.getElementById("armCards").innerHTML = [
     <div class="small" style="margin-top:8px"><bdi dir="ltr">10,000</bdi> דגימות · <bdi dir="ltr">seed 20261129+1</bdi> · אפס ויתור</div>
   </div>`
 ].join("");
-
-const a3 = M.attempt3 || {};
-document.getElementById("attempt3Tag").textContent = a3.status || "—";
-document.getElementById("attempt3Tbl").querySelector("tbody").innerHTML = a3.windows == null ? "" : [
-  ["חלונות שלמים", `<bdi dir="ltr">${a3.windows}</bdi>`],
-  ["Net 0%", `${money2(a3.net0)} · <bdi dir="ltr">${signedUsd(a3.netPerW)}/w</bdi>`],
-  ["MaxDD", `<bdi dir="ltr">$${Math.abs(a3.maxDdUsd).toFixed(2)} (${a3.maxDdPct}%)</bdi> · peak <bdi dir="ltr">$${a3.peakUsd.toLocaleString('en-US',{minimumFractionDigits:2})}</bdi> (W${a3.peakWindow}) → trough <bdi dir="ltr">$${a3.troughUsd.toFixed(2)}</bdi> (W${a3.troughWindow})`],
-  ["Win%", `<bdi dir="ltr">${a3.winPct}%</bdi> (<bdi dir="ltr">${a3.winCount}</bdi> on fills &gt; 0)`],
-  ["מיזוגים וסליקה", `PosMerge <bdi dir="ltr">${signedUsd(a3.posMerge)}</bdi> · NegMerge <bdi dir="ltr">$${a3.negMerge.toFixed(2)}</bdi> · Settle <bdi dir="ltr">${signedUsd(a3.settle)}</bdi>`],
-  ["Stranded", `<bdi dir="ltr">${a3.strandedW}w</bdi> · <bdi dir="ltr">${signedUsd(a3.strandedPnl)}</bdi>`],
-  ["Flattens", `<bdi dir="ltr">${a3.flattens}</bdi>`],
-  ["Markouts", `<bdi dir="ltr">MO1s ${a3.mo1s} bps · MO5s ${a3.mo5s} bps</bdi>`],
-  ["Kelly", `יציאה מ-warmup ב-<bdi dir="ltr">W${a3.kellyWarmupExitW}</bdi> · <bdi dir="ltr">f_eff ${a3.fEffFrom.toFixed(2)} → ${a3.fEffTo.toFixed(4)}</bdi> · <bdi dir="ltr">V_max $${a3.vmaxFrom} → ~$${a3.vmaxTo}</bdi>`],
-  ["עצירות breaker", `<bdi dir="ltr">${esc(a3.breakers)}</bdi>`],
-  ["סשן 1 תואם (288w)", `חי <bdi dir="ltr">${signedUsd(a3.session1LiveNet)} (${signedUsd(a3.session1LiveNetPerW)}/w)</bdi> · ריפליי אופליין <bdi dir="ltr">${signedUsd(a3.session1ReplayNet)} (${signedUsd(a3.session1ReplayNetPerW)}/w)</bdi>`]
-].map(([k,v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("");
-document.getElementById("attempt3Note").textContent = a3.windows == null ? "" :
-  "הנתונים מתוך tournament/stage-7/reports/live-paper.md. התוצאות מוצגות לשקיפות בלבד: הסשן נפסל בשער S7_LIVE_SESSION ואינו נכנס למאגר S7_POOLED_CONFIRM.";
 
 document.getElementById("poolTag").textContent = invalid ? "ריק מחלונות חיים · ממתין למועמד 1¢" : "ממתין לריצה";
 document.getElementById("poolChart").innerHTML = invalid
