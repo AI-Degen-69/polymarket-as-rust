@@ -19,7 +19,7 @@ Stage 7 Attempt 3 (`46-b` live-paper on AWS `eu-west-1` `c7i.large`, launched `2
 `stage7-live` recorded **two Binance feed breaker trips**, both while quoting was `Idle` (zero direct PnL impact, but each increments `breaker_trips` in `crates/cli/src/lifecycle_cmd.rs:2563-2565`):
 
 1. **Window `W28` (`2026-12-20T04:47:16Z`, `btc-updown-5m-1797741900`):** `BinanceFeedStale` (`>2s`), cleared in `<1s`.
-2. **Window `W276` (`2026-12-21T01:30:00Z`, `btc-updown-5m-1797816300`):** `BinanceFeedDisconnected` (Binance 24h WebSocket lifecycle drop), cleared in `2s`.
+2. **Window `W277` (`2026-12-21T01:30:00Z`, `btc-updown-5m-1797816600`):** `BinanceFeedDisconnected` (Binance 24h WebSocket lifecycle drop), cleared in `~1.1s` (`T-299s` → `T-297s`).
 
 The matched Session 1 offline replay (`288w`) also logged `2` disconnects (`PolymarketFeedDisconnected` + `BinanceFeedDisconnected`, `17` breaker ticks) present in the raw stream.
 
@@ -30,8 +30,8 @@ All `6` manifest configuration hashes (`strategy_config_sha256`, `simulator_conf
 | Cohort | Windows | Net PnL | Net/w | Win% | PosMerge | NegMerge | Settle | Stranded (w / PnL) | Flattens | MaxDD | Gate Act/w | Suppr/w | MO1s / MO5s (bps) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: | :---: | ---: | ---: | ---: | :---: |
 | Stage 6 Virgin OOS (`Dec 09–17`) | `321` | `+$79.36` | `+$0.2472` | `67.2%` | `+$133.45` | `$9.11` | `-$44.98` | `7` / `-$46.46` | `1/1` | `1.69%` | `203.0` | `68.1` | `-5.8` / `+160.1` |
-| S7 Live (full to shutdown, `Dec 20–21`) | `425` | `-$11.66` | `-$0.0274` | `45.2%` | `+$168.01` | `$38.59` | `-$140.84` | `18` / `-$148.16` | `10/10` | `6.52%` | `1.82` | `0.58` | `-123.4` / `-42.2` |
-| S7 Live (matched Session 1 slugs) | `288` | `+$25.92` | `+$0.0900` | `41.2%` | `+$138.44` | `$26.74` | `-$85.55` | `10` / `-$84.98` | — | — | — | — | `-100.0` / `-35.5` |
+| S7 Live (full to shutdown, `Dec 20–21`) | `425` | `-$11.66` | `-$0.0274` | `44.2%` | `+$168.01` | `$38.59` | `-$140.84` | `18` / `-$148.16` | `10/10` | `6.52%` | `1.82` | `0.58` | `-123.4` / `-42.2` |
+| S7 Live (matched Session 1 slugs) | `288` | `+$25.92` | `+$0.0900` | `39.8%` | `+$138.44` | `$26.74` | `-$85.55` | `10` / `-$84.98` | — | — | — | — | `-100.0` / `-35.5` |
 | S7 S1 Offline Replay (matched slugs) | `288` | `-$64.94` | `-$0.2255` | `38.1%` | `+$149.13` | `$71.94` | `-$141.89` | `14` / `-$140.40` | `10/10` | `10.89%` | `1.84` | `0.57` | `-148.8` / `-95.5` |
 
 Key verified facts:
@@ -42,7 +42,7 @@ Key verified facts:
 
 ## 2. Root Cause: Structural Market Microstructure Shift (`1¢` Deep Books)
 
-Orderbook snapshots across Stage 6 (`data/pristine/` `BookSnapshot` samples) and Stage 7 (`capture.log`, `n = 9,622` 10s snapshots) show Polymarket `BTC 5m` books tightened to `1¢` and deepened `~4×`:
+Orderbook snapshots across Stage 6 (`data/pristine/` `BookSnapshot` samples) and Stage 7 (`capture.log`, `n = 9,622` integer-cent two-sided 10s snapshots out of `10,403` total two-sided snapshots; `781` were sub-cent `0.1¢` tick snapshots) show Polymarket `BTC 5m` books tightened to `1¢` and deepened `~4×`:
 
 | Period | `1¢` Spread Share | `>=2¢` Spread Share | Median Best-Bid Size | `46-b` Day Net/w |
 | :--- | :---: | :---: | :---: | ---: |
@@ -50,7 +50,7 @@ Orderbook snapshots across Stage 6 (`data/pristine/` `BookSnapshot` samples) and
 | `2026-12-13` (3 sampled S6 windows) | `58.9%–69.2%` | `30.8%–41.1%` | `152–537 sh` | `+$0.490` |
 | `2026-12-15` (3 sampled S6 windows) | `88.2%–94.9%` | `5.1%–11.8%` | `265–1,454 sh` | `+$0.234` |
 | `2026-12-17` (3 sampled S6 windows) | `90.2%–94.0%` | `3.5%–9.8%` | `1,150–3,289 sh` | `-$0.259` (`-$14.50` / `56w`) |
-| `2026-12-20..21` (`capture.log`, `n=9,622`) | **`99.86%`** (`9,609`) | **`0.14%`** (`13`) | — | `-$0.226` (S1 Replay) |
+| `2026-12-20..21` (`capture.log`, `n=9,622` int-cent) | **`99.86%`** (`9,609`) | **`0.14%`** (`13`) | — | `-$0.226` (S1 Replay) |
 
 Direct consequences on `46-b`:
 - **Toxic entry gate collapsed `110×`:** `entry_gate_activations` (`spread >= $0.02 && trailing_5s_share_flow > 0`) dropped from `203.0/w` (`68.1/w` suppressions) in Stage 6 to `1.84/w` (`0.57/w` suppressions) in S7 S1 Replay and `1.82/w` in S7 Live. In `99.86%` `1¢` books, `46-b` behaves identically to `tox_off`.
