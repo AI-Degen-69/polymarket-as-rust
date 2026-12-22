@@ -514,6 +514,7 @@ Added `2026-12-22` after the operator asked how `dangerously-skip-permissions` s
 - This does not validate a passive maker ladder. It suggests a separate pre-registered hypothesis: taker dual-side dip accumulation in small paired clips bought below fee-adjusted par, held to redemption.
 - First gate is read-only offline replay on the existing Stage 7 `288w` capture (post-NEX full Up/Down books with timestamps): compute the fee-adjusted pair edge at each timestamp, apply latency `0/50/100/150/250 ms` and displayed-size limits, include settlement outcomes, and require positive net PnL with zero rebates at `150 ms` latency or worse before any code or live test.
 - Until that gate passes, no strategy, config, or production changes. The account's exact trigger logic is inferred from fills only.
+- **Update (2026-12-22) — gate executed, `NO_GO` (`0/4` arms passed):** See [2026-12-22-stage7-288w-taker-pair-gate.md](../../experiments/2026-12-22-stage7-288w-taker-pair-gate.md). Instantaneous ask sum `< $0.975` occurred in only `9 / 848,877` (`0.0011%`) snapshots; all 4 arms lost heavily at every latency `0–250 ms` even before fees and with a `25%` taker rebate (`-$514.42` to `-$2,249.54` at `150 ms`, `0%` rebate).
 
 ---
 
