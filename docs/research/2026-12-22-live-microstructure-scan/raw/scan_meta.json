@@ -1,0 +1,23 @@
+{
+  "scan_start": 1797913081,
+  "scan_end": 1797913801,
+  "cycles": 144,
+  "book_errors": 0,
+  "trade_rows": {
+    "btc-updown-15m-1797912900": 174,
+    "btc-updown-1h-1797912000": 35,
+    "btc-updown-4h-1797901200": 4,
+    "btc-updown-5m-1797912900": 15,
+    "btc-updown-5m-1797913200": 1732,
+    "btc-updown-5m-1797913500": 1293,
+    "eth-updown-15m-1797912900": 34,
+    "eth-updown-1h-1797912000": 11,
+    "eth-updown-4h-1797901200": 1,
+    "sol-updown-15m-1797912900": 7,
+    "sol-updown-1h-1797912000": 1,
+    "sol-updown-4h-1797901200": 1,
+    "xrp-updown-15m-1797912900": 23,
+    "xrp-updown-1h-1797912000": 3,
+    "xrp-updown-4h-1797901200": 4
+  }
+}
