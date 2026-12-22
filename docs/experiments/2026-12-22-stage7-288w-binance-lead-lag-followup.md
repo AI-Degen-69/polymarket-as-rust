@@ -111,7 +111,7 @@ Executed `2026-12-22` against the `288w` capture after pre-registration commit `
 | `R8_imp5_chase5_hold` | `+57.83` | `-59.53` | `-65.13` | `-65.32` |
 
 - At `150 ms` with a `25%` rebate, `R5`/`R6`/`R7` stay small-positive (`+$1.75`/`+$0.65`/`+$8.44`) and the rest stay negative (`-$8.81` to `-$63.00`); coverage and `exTop5` still fail.
-- At `0 ms`, chase+exit arms are strongly positive (`+$39` to `+$91`), but the edge decays monotonically with latency and is gone by `100–150 ms`. Average entry price rises from `~0.50` at `0 ms` to `0.53–0.59` at `150 ms` as the ask runs away.
+- At `0 ms`, chase+exit arms are strongly positive (`+$39` to `+$91`), but the edge decays monotonically with latency and is gone by `100–150 ms`. Average entry price rises from `~0.50` at `0 ms` to `0.54-0.59` at `150 ms` as the ask runs away.
 
 ### 2.4 Interpretation and Limitations
 

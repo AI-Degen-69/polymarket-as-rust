@@ -3,7 +3,7 @@ ledger_id: polymarket-as-rust-strategy-findings
 project: polymarket-as-rust
 schema_version: 1.0.0
 created: 2026-12-16
-updated: 2026-12-21
+updated: 2026-12-22
 source_of_truth: tournament/
 ---
 
@@ -21,7 +21,7 @@ source_of_truth: tournament/
 | Track | Question | Last updated |
 |:---|:---|:---|
 | latency | Does delay change net profit and fill quality? | 2026-12-19 |
-| entry-filter | Does the filter improve fills or only cut them? | 2026-12-21 |
+| entry-filter | Does the filter improve fills or only cut them? | 2026-12-22 |
 | sizing | Do Leg-1 caps improve net without breaking the tail? | 2026-12-16 |
 
 ---
@@ -75,8 +75,20 @@ source_of_truth: tournament/
 - Check fill and merge retention with every entry-cap change. (entry: 2026-12-06)
 - Do not lower the toxic spread gate to `$0.01` (`spr_1c`) or enable `admit-cancel` in deep `1¢` queues. (entry: 2026-12-21)
 - Do not rely on `$100` USD-flow gating alone to restore wide-book edge in deep `1¢` books; reopen USD-flow or `1¢`-regime filters only through a fresh pre-registration and virgin OOS data (`2026-12-18` `39w` remains untouched). (entry: 2026-12-21)
+- Do not build or tune a passive full-range maker ladder for BTC `5m` in the `1¢` regime; sampled post-NEX makers lost without rebates. (entry: 2026-12-22)
+- Close simple price-rule taker/hybrid pair accumulation (`dip`, `<= 0.48`) for BTC `5m`; every arm lost gross before fees. (entry: 2026-12-22)
+- Close the Binance spot lead-lag chase/exit path for BTC `5m` in the `1¢` regime unless a new independent rationale appears. (entry: 2026-12-22)
+- Treat `288w` and Stage 6 pools as seen development data; any new BTC `5m` hypothesis needs fresh pre-registration and unseen data. (entry: 2026-12-22)
 
 ### Run log
+
+#### 2026-12-22 - Four BTC 5m directions closed in the 1c regime: passive ladder, simple taker pair accumulation, and Binance lead-lag
+
+- **Inputs:** Seen post-NEX `288w` capture (`2026-12-20T02:30Z..2026-12-21T02:30Z`, `99.86%` `1¢` spread, compressed `SHA-256` `15a4083a38bf641f5e3f3b19af2e1e56ac9769488072ec4fa618244ad2477668`), same Stage 7 Attempt 3 Session 1 stream as the `2026-12-21` entry. Wallet `1w` PnL series for `8` sampled BTC `5m` makers and taker `dangerously-skip-permissions` under `raw/wallet_pnl_series/`. Three read-only gates run on `288w` (`0%` rebate primary, `L = 150 ms` blocking).
+- **Result:** Passive ladder rejected (PR #355): post-NEX `position_pnl` from `2026-12-19T00:00Z` to series end summed `-$23,314.38` across `8` makers, `0 / 8` positive without rebates; only taker `dangerously-skip-permissions` was positive (`+$3,153.48`), and its last fill was `2026-12-20 11:00:42Z`. Simple pair accumulation (PR #357) read **`NO_GO` `0 / 4`** on `288/288` windows: at `150 ms`, `dip` arms `A1/B1` netted `-$2,196.25`/`-$2,249.54` and `<= 0.48` arms `A2/B2` `-$532.20`/`-$514.42`; `ExTop5` ran `-$591.90` to `-$2,316.53`; all `20/20` latency cells were negative gross before fees. `D0` instantaneous ask sum `< $0.975` in `9 / 848,877` snapshots (`0.0011%`), `< $0.981` `24` (`0.0028%`), `< $1.00` `54` (`0.0064%`), median `$1.01`. Binance lead-lag stale-ask gate `L1-L4` (PR #358) read **`NO_GO` `0 / 4`**: at `150 ms`, `1–2` entry fills on `10–20 bps` triggers (`7.1%–25%` fill rate for `L1–L3`, `2` on `L4`). Diagnostic `D1` showed positive post-arrival mid drift after entry fee at `150 ms` (`+2.69¢/sh` at `5 bps`, `n=133`; `+7.63¢/sh` at `10 bps`, `n=27`, to `+2s` mid), but `5 bps` to settlement was `-1.15¢/sh`; Dublin capture had Binance `AggTrade` p50 `105 ms` vs Polymarket `BestBidAsk` p50 `11 ms` (`~94 ms` disadvantage). Chase + exit follow-up `R1-R8` (PR #359) read **`NO_GO` `0 / 8`**: every arm had negative `ExTop5` at `150 ms` (`-$2.04` to `-$105.85`); `5 bps` chase+exit arms netted `-$10.36`/`-$9.44`/`-$13.06` and `R8` hold `-$65.13`; `10 bps` `R5/R6/R7` read `+$1.30`/`+$0.20`/`+$8.06` but failed `c1` (`9–17` of `28` entries filled) and `c3`. At `0 ms` nets were `+$39.47` to `+$90.77` and decayed sharply by `150 ms` as average entry rose from `~0.50` to `0.54–0.59`.
+- **Evidence:** [5m maker-edge verification report](../research/2026-12-22-5m-maker-edge-verification/REPORT.md) · [taker pair gate](../experiments/2026-12-22-stage7-288w-taker-pair-gate.md) · [Binance lead-lag gate](../experiments/2026-12-22-stage7-288w-binance-lead-lag-gate.md) · [lead-lag follow-up](../experiments/2026-12-22-stage7-288w-binance-lead-lag-followup.md) · raw: [taker gate](../research/2026-12-22-5m-maker-edge-verification/raw/stage7_288w_taker_gate_results.json), [lead-lag gate](../research/2026-12-22-5m-maker-edge-verification/raw/stage7_288w_binance_lead_lag_results.json), [follow-up](../research/2026-12-22-5m-maker-edge-verification/raw/stage7_288w_binance_lead_lag_followup_results.json).
+- **Decision:** `adopted` - reviewer verdict 2026-12-22 (fresh-context, evidence-first pass). All load-bearing figures reproduce from the pinned raw artifacts: post-NEX maker `position_pnl` sums to `-$23,314.38` with `0 / 8` positive, taker `dangerously-skip-permissions` is `+$3,153.48` with last fill `2026-12-20T11:00:42Z`, the `288w` pair gate is `NO_GO 0 / 4` with `150 ms` nets `-$2,249.54` to `-$514.42`, all `20 / 20` cells negative gross, and the `D0` counts (`9 / 24 / 54` of `848,877`) match; the lead-lag gate is `NO_GO 0 / 4` with `D1` residuals `+2.69¢/sh` (`5 bps`, `n=133`), `+7.63¢/sh` (`10 bps`, `n=27`), `-1.15¢/sh` settlement, and `105 ms` vs `11 ms` p50 feed lags; the chase+exit follow-up is `NO_GO 0 / 8` with all `ExTop5` negative (`-$2.04` to `-$105.85`) and `10 bps` `R5/R6/R7` failing `c1`/`c3`; all links resolve and all four Current best practice rules follow from the evidence. Reviewer text corrections applied: `PROJECT_STATE.md` net range and average-entry range `0.54–0.59`.
+- **Lesson:** On `5m` in the `1¢` regime, passive makers, simple dual-side taker pair accumulation, and Binance spot lead-lag chase/exit are all closed. Do not spend a fresh capture on these mechanisms without a new independent rationale.
 
 #### 2026-12-21 - 1c deep-book shift disables the $0.02 toxic gate; $100 USD flow stops bleed to breakeven only
 
