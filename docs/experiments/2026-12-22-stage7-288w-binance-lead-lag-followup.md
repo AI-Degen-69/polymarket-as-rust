@@ -71,4 +71,51 @@ Report-only diagnostics (not blocking): `250 ms` net PnL, net per entry share, p
 
 ## Part 2: Results
 
-_Pending execution; locked pre-registration above._
+Executed `2026-12-22` against the `288w` capture after pre-registration commit `8e41ab4`.
+
+### 2.1 Coverage and Accounting
+
+- Windows matched: `288 / 288` (`slug_exact_match = true`).
+- Runtime: `379.83 s`. Parsed event lines: `2,610,011`; dedup-skipped `BookTicker` lines: `11,757,010`.
+- Reconciliation: `max_window_recon_diff_usd = 0.0` across all `40` cells (`8` arms x `5` latencies); `max accounting_diff_usd = 8.53e-14`.
+- Triggers are identical across arms of the same threshold: `134` at `5 bps`, `28` at `10 bps`.
+
+### 2.2 Gate Results at `L = 150 ms`, `0%` Rebate (Blocking)
+
+| Arm | Triggers | Entry fills (%) | Avg entry | Fees (`$`) | Net (`$`) | ExTop5 (`$`) | MaxDD (`$`) | Worst window (`$`) | Failed criteria |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `R1_imp5_chase3_exit2s` | `134` | `72` (`53.7%`) | `0.5446` | `14.46` | **`-10.36`** | `-18.06` | `14.12` | `-2.34` | `c2`, `c3`, `c4` |
+| `R2_imp5_chase5_exit2s` | `134` | `85` (`63.4%`) | `0.5522` | `16.94` | **`-9.44`** | `-18.32` | `14.47` | `-2.34` | `c2`, `c3`, `c4` |
+| `R3_imp5_chase5_exit5s` | `134` | `85` (`63.4%`) | `0.5522` | `17.01` | **`-13.06`** | `-20.30` | `13.85` | `-2.72` | `c2`, `c3`, `c4` |
+| `R4_imp10_chase3_exit2s` | `28` | `9` (`32.1%`) | `0.5789` | `1.38` | **`-0.58`** | `-2.04` | `2.04` | `-1.10` | `c1`, `c2`, `c3`, `c4` |
+| `R5_imp10_chase5_exit2s` | `28` | `11` (`39.3%`) | `0.5873` | `1.80` | **`+1.30`** | `-2.14` | `2.14` | `-1.10` | `c1`, `c3` |
+| `R6_imp10_chase5_exit5s` | `28` | `11` (`39.3%`) | `0.5873` | `1.80` | **`+0.20`** | `-3.17` | `3.14` | `-1.68` | `c1`, `c3` |
+| `R7_imp10_chase8_hold` | `28` | `17` (`60.7%`) | `0.5906` | `1.54` | **`+8.06`** | `-10.05` | `11.08` | `-6.11` | `c1`, `c3` |
+| `R8_imp5_chase5_hold` | `134` | `85` (`63.4%`) | `0.5522` | `8.53` | **`-65.13`** | `-105.85` | `71.07` | `-28.86` | `c2`, `c3`, `c4` |
+
+- **Verdict: `NO_GO` (`0 / 8` arms passed).**
+- `c1_coverage` failed for all `10 bps` arms: `R4–R6` filled fewer than `20` entries (`9–11`) and at `< 50%` fill rate (`32.1%–39.3%`); `R7` filled `17` entries (`< 20`). All three `5 bps` chase+exit arms passed `c1` (`53.7%–63.4%`) and still failed `c2/c3/c4`.
+- Every arm has **negative `exTop5` at `150 ms`** (`-$2.04` to `-$105.85`); the positive `150 ms` nets for `R5`, `R6`, and `R7` rest on a few windows and fail `c3` (and `c1`).
+
+### 2.3 Latency Sensitivity (Net PnL, `$`, `0%` Rebate)
+
+| Arm | `0 ms` | `100 ms` | `150 ms` | `250 ms` |
+| --- | ---: | ---: | ---: | ---: |
+| `R1_imp5_chase3_exit2s` | `+90.77` | `-0.37` | `-10.36` | `-19.48` |
+| `R2_imp5_chase5_exit2s` | `+90.77` | `+8.88` | `-9.44` | `-17.19` |
+| `R3_imp5_chase5_exit5s` | `+86.76` | `-1.44` | `-13.06` | `-15.77` |
+| `R4_imp10_chase3_exit2s` | `+44.10` | `+2.69` | `-0.58` | `-1.69` |
+| `R5_imp10_chase5_exit2s` | `+44.10` | `+9.28` | `+1.30` | `+0.82` |
+| `R6_imp10_chase5_exit5s` | `+39.47` | `+3.43` | `+0.20` | `-0.60` |
+| `R7_imp10_chase8_hold` | `+68.22` | `+25.25` | `+8.06` | `+8.57` |
+| `R8_imp5_chase5_hold` | `+57.83` | `-59.53` | `-65.13` | `-65.32` |
+
+- At `150 ms` with a `25%` rebate, `R5`/`R6`/`R7` stay small-positive (`+$1.75`/`+$0.65`/`+$8.44`) and the rest stay negative (`-$8.81` to `-$63.00`); coverage and `exTop5` still fail.
+- At `0 ms`, chase+exit arms are strongly positive (`+$39` to `+$91`), but the edge decays monotonically with latency and is gone by `100–150 ms`. Average entry price rises from `~0.50` at `0 ms` to `0.53–0.59` at `150 ms` as the ask runs away.
+
+### 2.4 Interpretation and Limitations
+
+- The `D1` `+2s` mid drift does not convert into executable round-trip profit at Dublin `150 ms` latency: chasing pays the moved ask, exiting at the bid pays the spread, and both legs pay taker fees.
+- Holding to settlement is worse (`R8` `-$65.13`, max DD `$71.07` at `150 ms`), so the residual is not a settlement edge either.
+- Seen data on `288w`, small trigger count (`28` at `10 bps`), no per-fill queue or partial-book realism beyond displayed size, and one-way latency applied equally to entries and exits.
+- **Follow-up closed. `NO_GO` kills the Binance spot lead-lag chase/exit path on `5m` in the `1c` regime.** Do not spend a fresh capture on this mechanism unless a new independent rationale appears (for example, a materially faster feed path that changes the `94 ms` Binance lag or a different signal family).
