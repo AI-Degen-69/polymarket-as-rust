@@ -97,4 +97,70 @@ All 6 criteria must pass for a given arm:
 
 ## Part 2: Execution Results & Verdict
 
-*Pending replay execution.*
+- **Verdict:** **`NO_GO` (KILL) — `0 / 4` arms passed** at `L = 150 ms`, `0%` rebate.
+- **Run integrity:** `288 / 288` complete windows (`slug_exact_match: true`), `1,866,727` matched event lines (`poly_book`, `poly_trade`, `poly_bba`, `market_discovered`), runtime `383.84s`.
+- **Accounting reconciliation:** `max_window_recon_diff_usd = 0.0` across all `20 / 20` cells (`accounting_diff_usd <= 5.5e-12`).
+- **Raw output:** `docs/research/2026-12-22-5m-maker-edge-verification/raw/stage7_288w_taker_gate_results.json`.
+
+### 2.1 Diagnostic `D0` — Book Upper Bound (`s7-s1-288w`)
+
+| Metric | Value |
+| --- | ---: |
+| Populated two-sided `poly_book` snapshots | `848,877` |
+| Instantaneous `best_ask(Up) + best_ask(Down)` min / `p10` / median | `$0.95` / `$1.01` / `$1.01` |
+| Instantaneous ask sum `< $1.00` | `54` (`0.0064%`) |
+| Instantaneous ask sum `< $0.981` (Platinum `25%` break-even) | `24` (`0.0028%`) |
+| Instantaneous ask sum `< $0.975` (`0%` rebate break-even) | `9` (`0.0011%`) |
+| Per-window oracle `min_t(Up) + min_t(Down)` median / mean (`t in [5s, 270s]`) | `$0.361` / `$0.3713` |
+| Windows with oracle dip sum `< $0.975` / `< $1.00` | `288 / 288` (`100.0%`) |
+
+**Reading:** Instantaneous cross-book taker arbitrage does not exist in `1¢` post-NEX books (`0.0011%` of snapshots below `$0.975`). Intrawindow price swings are large enough that every single window has an oracle pair sum far below par, so profitability depends entirely on avoiding adverse selection on the unpaired opening leg.
+
+### 2.2 Full `4 Arms × 5 Latencies` Matrix (`0%` Rebate Primary)
+
+| Arm | `L` (ms) | Active | Fills | Maker % | Avg Pair Cost | Payout (`$`) | Buy Cost (`$`) | Fees (`$`) | Gross Pre-Fee (`$`) | Net `0%` (`$`) | ExTop5 (`$`) | MaxDD (`$`) | Worst Win (`$`) | `25%` Rebate Net (`$`) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `A1_dip_fak` | 0 | 287 | 10,338 | 0.0% | 0.9934 | 49,320.70 | 50,212.83 | 1,193.72 | -892.13 | **-2,085.85** | -2,161.03 | 2,086.99 | -28.77 | -1,787.42 |
+| `A1_dip_fak` | 50 | 287 | 10,024 | 0.0% | 0.9935 | 47,933.95 | 48,914.67 | 1,163.36 | -980.72 | **-2,144.08** | -2,227.62 | 2,144.08 | -27.88 | -1,853.24 |
+| `A1_dip_fak` | 100 | 287 | 9,962 | 0.0% | 0.9923 | 47,567.69 | 48,651.25 | 1,158.44 | -1,083.56 | **-2,241.99** | -2,314.00 | 2,241.99 | -27.38 | -1,952.39 |
+| `A1_dip_fak` | **150** | 287 | 9,899 | 0.0% | 0.9910 | 47,320.06 | 48,364.38 | 1,151.92 | -1,044.32 | **-2,196.25** | -2,265.46 | 2,196.25 | -26.48 | -1,908.27 |
+| `A1_dip_fak` | 250 | 287 | 9,786 | 0.0% | 0.9886 | 46,806.35 | 47,741.30 | 1,138.46 | -934.95 | **-2,073.42** | -2,145.17 | 2,073.42 | -25.17 | -1,788.80 |
+| `A2_bal48_fak` | 0 | 287 | 3,246 | 0.0% | 0.9481 | 14,741.24 | 14,972.64 | 386.98 | -231.40 | **-618.38** | -676.67 | 618.73 | -9.48 | -521.63 |
+| `A2_bal48_fak` | 50 | 287 | 3,128 | 0.0% | 0.9417 | 14,218.45 | 14,437.32 | 375.39 | -218.87 | **-594.25** | -661.58 | 594.25 | -8.41 | -500.41 |
+| `A2_bal48_fak` | 100 | 287 | 3,184 | 0.0% | 0.9388 | 14,478.06 | 14,663.58 | 382.51 | -185.53 | **-568.03** | -639.36 | 568.03 | -7.66 | -472.41 |
+| `A2_bal48_fak` | **150** | 287 | 3,147 | 0.0% | 0.9358 | 14,347.62 | 14,500.92 | 378.90 | -153.30 | **-532.20** | -604.65 | 532.20 | -7.61 | -437.48 |
+| `A2_bal48_fak` | 250 | 287 | 3,144 | 0.0% | 0.9310 | 14,323.49 | 14,436.30 | 378.54 | -112.81 | **-491.35** | -569.94 | 492.22 | -8.26 | -396.71 |
+| `B1_dip_gtc` | 0 | 287 | 10,766 | 4.9% | 0.9941 | 49,485.24 | 50,425.60 | 1,181.56 | -940.36 | **-2,121.92** | -2,189.18 | 2,121.92 | -28.77 | -1,826.53 |
+| `B1_dip_gtc` | 50 | 287 | 11,214 | 12.5% | 0.9957 | 48,617.52 | 49,740.78 | 1,134.10 | -1,123.27 | **-2,257.36** | -2,334.65 | 2,261.09 | -27.88 | -1,973.84 |
+| `B1_dip_gtc` | 100 | 287 | 11,260 | 13.6% | 0.9945 | 48,363.70 | 49,522.34 | 1,126.36 | -1,158.65 | **-2,285.01** | -2,362.35 | 2,285.01 | -27.38 | -2,003.42 |
+| `B1_dip_gtc` | **150** | 287 | 11,350 | 15.0% | 0.9937 | 48,123.73 | 49,255.91 | 1,117.36 | -1,132.19 | **-2,249.54** | -2,316.53 | 2,249.54 | -30.47 | -1,970.20 |
+| `B1_dip_gtc` | 250 | 287 | 11,450 | 16.8% | 0.9920 | 47,637.77 | 48,818.65 | 1,102.88 | -1,180.88 | **-2,283.76** | -2,350.39 | 2,283.76 | -26.73 | -2,008.04 |
+| `B2_bal48_gtc` | 0 | 287 | 3,266 | 4.3% | 0.9484 | 14,355.85 | 14,598.11 | 373.83 | -242.26 | **-616.09** | -679.06 | 621.53 | -9.48 | -522.63 |
+| `B2_bal48_gtc` | 50 | 287 | 3,193 | 9.0% | 0.9434 | 13,577.65 | 13,818.95 | 347.40 | -241.29 | **-588.69** | -652.69 | 590.09 | -9.34 | -501.84 |
+| `B2_bal48_gtc` | 100 | 287 | 3,299 | 11.0% | 0.9405 | 13,806.24 | 13,979.03 | 350.92 | -172.79 | **-523.71** | -593.83 | 527.25 | -8.87 | -435.98 |
+| `B2_bal48_gtc` | **150** | 287 | 3,301 | 12.1% | 0.9383 | 13,709.87 | 13,876.65 | 347.64 | -166.78 | **-514.42** | -591.90 | 514.42 | -8.87 | -427.51 |
+| `B2_bal48_gtc` | 250 | 287 | 3,297 | 15.5% | 0.9349 | 13,309.87 | 13,454.99 | 333.80 | -145.12 | **-478.91** | -561.17 | 479.49 | -8.87 | -395.47 |
+
+### 2.3 Blocking Gate Matrix (`L = 150 ms`, `0%` Rebate)
+
+| Criterion | `A1_dip_fak` | `A2_bal48_fak` | `B1_dip_gtc` | `B2_bal48_gtc` |
+| --- | :---: | :---: | :---: | :---: |
+| `c1` Coverage (`288w`, `>=100` active, `>=1,000` fills) | PASS | PASS | PASS | PASS |
+| `c2` Net PnL `> $0` at `150 ms` | FAIL (`-$2,196.25`) | FAIL (`-$532.20`) | FAIL (`-$2,249.54`) | FAIL (`-$514.42`) |
+| `c3` ExTop5 `> $0` at `150 ms` | FAIL (`-$2,265.46`) | FAIL (`-$604.65`) | FAIL (`-$2,316.53`) | FAIL (`-$591.90`) |
+| `c4` Net PnL `> $0` at `100 ms` AND `150 ms` | FAIL | FAIL | FAIL | FAIL |
+| `c5` `MaxDD <= $100` AND worst window `>= -$30` | FAIL | FAIL | FAIL | FAIL |
+| `c6` Accounting reconciled (`< $0.0001`) | PASS | PASS | PASS | PASS |
+| **Overall Arm Result** | **FAIL** | **FAIL** | **FAIL** | **FAIL** |
+
+### 2.4 Why Every Arm Lost (Mechanism Diagnosis)
+
+1. **Unpaired adverse selection dominates even before fees:** All `20 / 20` cells are deeply negative **gross before fees** (`-$112.81` to `-$1,180.88`). In `A2_bal48_fak @ 150 ms`, average pair cost across matched windows looked attractive (`$0.9358`), yet total payout (`$14,347.62`) still fell `$153.30` below buy cost (`$14,500.92`) before `$378.90` in fees. Unpaired opening legs that bought the losing side below `$0.48` failed to find a fee-profitable hedge and settled to `$0`.
+2. **Zero latency does not rescue the mechanism:** Even at `0 ms` latency, `A1..B2` lose `-$616.09` to `-$2,121.92`.
+3. **Conservative FIFO maker fills do not rescue it:** Resting unfilled remainders (`B1`/`B2`) achieved `12.1%–15.0%` maker fills at `150 ms`, saving only `$14.34–$52.40` in fees. In `B1_dip_gtc`, adverse selection on resting fills made Net PnL worse than `A1_dip_fak` (`-$2,249.54` vs `-$2,196.25`).
+4. **Rebates do not rescue it:** Even assuming a `25%` Platinum taker rebate (unavailable below `$1M` 30-day weighted volume), the best cell at `150 ms` (`B2_bal48_gtc`) still loses **`-$427.51`** (`-$1.48/w`).
+5. **Scope caveat:** This falsifies the four simple price-rule pair-accumulation hypotheses (`dip` and `<=0.48`, `FAK` and hybrid `GTC`) on the `288w` post-NEX `1¢` capture. It does not prove that no predictive/fair-value signal (e.g., Binance lead-lag or order-flow imbalance) could generate positive taker expectancy, and it does not test other market intervals (`BTC 15m`).
+
+### 2.5 Decision
+
+**`NO_GO` (KILL)** for simple dual-side taker/hybrid pair accumulation on BTC `5m` post-NEX `1¢` books. Do not implement production code for this mechanism and do not open a virgin OOS run for these four arms.
