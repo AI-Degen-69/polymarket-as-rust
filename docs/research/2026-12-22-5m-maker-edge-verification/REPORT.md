@@ -11,7 +11,7 @@
 ## 1. Executive Summary
 
 1. **Do not pivot to 1h/4h crypto markets.** That earlier recommendation was retracted. It requires new discovery/lifecycle work and 7–10 days of capture. The user rejected it as too slow.
-2. **BTC 5m has profitable participants.** A non-random sample of 9 active BTC 5m accounts shows positive month and all-time PnL on all 9 accounts. Seven of the 9 had positive week PnL in the saved snapshot. Their day PnL was negative for 8 of 9, consistent with the current `1¢` regime being hostile even to experienced makers.
+2. **BTC 5m had profitable makers before Dec 19, but not in the current `1¢` regime.** A non-random sample of 9 active BTC 5m accounts shows positive month and all-time PnL on all 9 accounts. Seven of the 9 had positive week PnL in the saved snapshot. Post-NEX (Dec 19-21), 0 of the 8 sampled makers have positive `position_pnl` without rebates. The only clearly profitable sampled account post-NEX is the taker `dangerously-skip-permissions` (see §12 for what it actually does).
 3. **The sampled 5m makers do not trade like `46-b`.** They are predominantly pure makers with broad price ladders:
    - 8 of 9 accounts had **zero taker-only fills** in the 5m sample. The 9th (`mopeytern`) is a pure taker exception.
    - They quote across the full price range, not only near `0.50`.
@@ -21,6 +21,7 @@
 4. **The current bot loses in the `1¢` regime because its mechanism does not match the profitable participants.** `46-b` posts only a tight dual bid near fair value. In `1¢` books with `~1,318` shares ahead at submit, it gets almost no fills and suffers negative markout (`-95.5 bps` at 5s in the `288w` control replay).
 5. **The proposed next step is a 5m full-range ladder prototype with inventory recycling.** **REJECTED by independent verification; see §11.** Do not run Phase A as written. Test it first on existing 5m capture (`288w` hostile regime and Stage 6 data). No new week-long capture is required. The earlier "1-2 days" estimate is engineering/test time; a read-only offline check can give a first signal in hours.
 6. **This proposal is a hypothesis, not a proven edge.** We have not shown that our small operator can replicate top-wallet PnL after latency, inventory risk, lack of maker rebates, and splits/merges.
+7. **The profitable account post-NEX is a taker, not a maker.** §12 documents `dangerously-skip-permissions`: it buys both Up and Down in small taker clips throughout the window, holds to redemption, and earns ~3¢ gross per matched pair before ~1.6¢ fees. Its edge survives without rebates, but it is thin, high-variance per window, and unproven at remote latency.
 
 ---
 
@@ -268,6 +269,9 @@ The external research subagent queried Polymarket docs and live CLOB/Gamma data 
 | `docs/research/2026-12-22-5m-maker-edge-verification/SESSION_BRIEF.md` | Full session and PR brief for another agent. |
 | `collect_live_snapshot.py` | Reproducible API snapshot collector (fixed snapshot epoch). |
 | `extract_control_288w.py` | Control replay summary extractor. |
+| `analyze_taker_dsp.py` | Derives the `dangerously-skip-permissions` taker profile and refreshes its 7-day activity summary. |
+| `raw/taker_dsp_analysis.json` | Derived taker metrics (§12). |
+| `raw/taker_dsp_activity_7d.json` | Saved 7-day activity-type totals for the taker account. |
 | `raw/README.md` | Raw-file manifest and caveats. |
 
 ---
@@ -466,9 +470,51 @@ Reviewer calculations from `raw/trades/` and `raw/trades_7d/`:
 - **Reject Phase A passive full-range ladder as originally specified.** Do not implement or backtest it on the old premise.
 - Do not treat "profitable 5m makers exist" as evidence that an on-exchange passive ladder works in the current `1` regime. Their current-regime PnL is negative.
 - The honest conclusion is narrower: the sampled makers had a profitable wider-spread regime before Dec 19, and the current `1` regime is hostile to both them and `46-b`.
-- Any next hypothesis must first explain how to get filled **before or at window open**, with queue priority, or why a taker/immediate-execution mechanism can beat the observed `100-150ms`-class delay and fees. A dynamic favorite-quoting model (`sharpe-shooter`-like) is a separate hypothesis; the existing data show it also lost post-NEX, so it is not yet a validated path.
+- Any next hypothesis must first explain how to get filled **before or at window open**, with queue priority, or why a taker/immediate-execution mechanism can beat the observed `100-150ms`-class delay and fees. A dynamic favorite-quoting model (`sharpe-shooter`-like) is a separate hypothesis; the existing data show it also lost post-NEX, so it is not yet a validated path. The dual-side taker profile of `dangerously-skip-permissions` is analyzed in §12.
 - Do not run new production changes or live capital without a new pre-registered hypothesis and fresh evidence.
 
 ---
 
-**Task complete for this report? No - reviewer verification is requested.** The author does not claim the proposed ladder strategy is validated or profitable.
+## 12. Taker Follow-Up - What the Profitable Account Actually Does (dangerously-skip-permissions)
+
+Added `2026-12-22` after the operator asked how `dangerously-skip-permissions` stays profitable after fees and before rebates. Metrics are derived by `analyze_taker_dsp.py` into `raw/taker_dsp_analysis.json` and `raw/taker_dsp_activity_7d.json`. The 7-day trade feed covers `2026-12-14T21:50:03Z` to `2026-12-20T11:00:42Z` (`1,424` windows).
+
+### 12.1 Profile: dual-side taker buyer, not a market maker
+
+- `100,853` fills, `100% BUY`, zero `SELL`.
+- `1,403 / 1,424` windows (`98.5%`) trade both `Up` and `Down`.
+- `73,981 / 100,853` fills (`73.4%`) are returned by `taker_only=true`. It is predominantly a taker with a maker component.
+- Small, dense clips: median `10` shares per fill (top sizes `10`, `5`, `20`, `30`); median per window `61` fills, `41` distinct prices, `647` shares, `$303` cost.
+- `0%` of fills occur at `t < 0`; median fill at `+125s` (`p10 +22s`, `p90 +238s`). It does not compete for pre-open queue.
+- Activity feed (rolling 7 days to `2026-12-22T01:46Z`): `1,378` REDEEMs totaling `$530,577.54`; `0` SPLIT; `0` MERGE; `6` TAKER_REBATE payouts (`$2,166.52`); `6` MAKER_REBATE payouts (`$172.50`). It holds both legs to resolution and redeems the winner.
+
+### 12.2 Where the gross PnL comes from (without rebates)
+
+- Total shares `1,091,553` at average price `48.43¢` (`$528,604.54` cost; simple mean fill `48.11¢`).
+- Shares are balanced across outcomes: `Up` `534,663` (`49.0%`), `Down` `556,890` (`51.0%`). Winner/loser share ratio `0.9906`; median per-window imbalance `12.9%`; imbalance toward the last-price favorite averaged about `-1.7%` (no directional prediction).
+- Winner side: `542,789` shares at average `57.60¢`. Loser side: `547,947` shares at average `39.34¢`. Sum = `96.94¢` per matched pair against a `$1` payout.
+- Gross before fees = payout `49.76¢/share` minus cost `48.43¢/share` = `1.34¢/share`, about `3.06¢` per `$0.97` pair.
+- Near-simultaneous pairs (opposite-side fills within `2s`, `n=26,121`) have mean pair sum `0.9918` and median `1.0000`. The discount is not an instantaneous cross-book arb; it comes from time-separated dip entries across the 5-minute oscillation.
+- Per-window gross (winner inferred from last fill): mean `+$10.38`, median `+$3.65`, stdev `$60.92`, positive in `749/1,403` windows (`53.4%`). Small edge, high count.
+- Decomposition of inferred gross `$14,565`: matched-pair edge `$9,355` (`64.2%`) plus imbalance residual `$5,210` (`35.8%`). The residual has median `-$0.33` and stdev `$55.67` per window (`t ≈ 2.5`). Do not treat the imbalance residual as proven skill.
+- Inferred gross `$14,565` vs actual `trade_pnl` `+$14,336.38` (`1.6%` gap from inferring the winner by last fill price).
+
+### 12.3 Fee break-even and net (threshold correction)
+
+- BTC 5m taker fee = `0.05 × shares × p × (1-p)`. At `49¢` per side the fee is `1.25¢/share` (`2.5¢/pair`). A `98¢` pair loses `0.5¢`. Break-even is `p_up + p_dn < 1 − 0.05 × (p_up(1-p_up) + p_dn(1-p_dn))`, about `< 97.5¢` at `50¢`, or `< 98.1¢` with a 25% taker rebate.
+- Of `1,403` both-side windows: `882` (`62.9%`) have average pair cost `< $1.00`, only `687` (`49.0%`) are below fee break-even, and `735` (`52.4%`) are below rebate-adjusted break-even.
+- Saved 1w series (`2026-12-15T00:00Z` to `2026-12-21T23:00Z`): gross `trade_pnl` `+$14,336.38`; fees `-$8,710.29` (`60.8%` of gross); position PnL after fees `+$5,626.09`; taker rebates `+$2,544.67` and maker rebates `+$217.31`; economic `+$8,388.07`.
+- Post-NEX (`2026-12-19T00:00Z` to `2026-12-21T23:00Z`): gross `+$5,462.92`; fees `-$2,309.45`; position `+$3,153.48`; rebates `+$1,096.73`; economic `+$4,250.21`. Positive after fees and before rebates.
+- All-time snapshot (`2026-12-21T23:00Z`): `2,138,684` fills, `41.90M` shares (`$20.33M`), gross `+$546,080.68`, fees `-$401,431.85`, position `+$144,648.83`, taker rebates `+$187,462.66`, maker rebates `+$25,845.48`, rewards `+$1,044.34`, economic `+$359,001.32`. Per share: `1.30¢` gross, `0.35¢` net after fees, `0.86¢` economic.
+- Formula fee estimate on all fills is `$11,224` vs actual `$8,710`. The gap is consistent with the ~27% maker-fill share and window-boundary differences. Treat per-fill fee attribution as approximate.
+
+### 12.4 Implications for the next hypothesis
+
+- The only clearly profitable sampled account in the `1¢` regime is this dual-side taker. Its gross edge is ~`3¢` per matched pair, fees take ~`1.6¢`, and rebates add ~`0.5¢`.
+- This does not validate a passive maker ladder. It suggests a separate pre-registered hypothesis: taker dual-side dip accumulation in small paired clips bought below fee-adjusted par, held to redemption.
+- First gate is read-only offline replay on the existing Stage 7 `288w` capture (post-NEX full Up/Down books with timestamps): compute the fee-adjusted pair edge at each timestamp, apply latency `0/50/100/150/250 ms` and displayed-size limits, include settlement outcomes, and require positive net PnL with zero rebates at `150 ms` latency or worse before any code or live test.
+- Until that gate passes, no strategy, config, or production changes. The account's exact trigger logic is inferred from fills only.
+
+---
+
+**Task complete for this report? Yes - §12 records the taker follow-up; the ladder hypothesis remains rejected.** The author does not claim the taker mechanism is validated, replicable, or profitable at remote latency.

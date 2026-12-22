@@ -284,4 +284,22 @@ The reviewer audited the full report, `raw/`, the `288w` control JSONL, and save
 
 ---
 
-**Status:** Independent verification complete. Ladder hypothesis rejected; no new strategy code implemented.
+## 11. Taker Follow-Up (2026-12-22) - `dangerously-skip-permissions`
+
+After PR #355 the operator asked what the only post-NEX profitable account actually does. New derived evidence is in `raw/taker_dsp_analysis.json` (script: `analyze_taker_dsp.py`) and `raw/taker_dsp_activity_7d.json`.
+
+- **Strategy:** dual-side taker buyer, not a market maker. `100,853` fills over `1,424` windows (`2026-12-14T21:50Z` to `2026-12-20T11:00Z`), `100% BUY`, both outcomes in `1,403` windows (`98.5%`), `taker_only` share `73.4%`. Median `10` shares/fill, `61` fills and `41` prices per window, `$303` cost/window. `0%` pre-open fills; median fill time `+125s`.
+- **Hold to redemption:** rolling 7-day activity (`2026-12-22T01:46Z`): `1,378` REDEEMs (`$530,577.54`), `0` SPLIT, `0` MERGE, `6` taker-rebate payouts (`$2,166.52`), `6` maker-rebate payouts (`$172.50`).
+- **Gross engine:** average entry `48.43¢/share`; winner side `542,789` shares at avg `57.60¢`, loser side `547,947` shares at avg `39.34¢`, sum `96.94¢` per pair vs `$1` payout. Winner/loser share ratio `0.9906` (no directional prediction). Near-simultaneous fills (`≤2s`) sum to `99.18¢` mean / `100.00¢` median, so the discount comes from time-separated dip entries, not instantaneous cross-book arb.
+- **Fee threshold correction:** at `49¢+49¢=98¢`, fee is `0.05×p(1-p)=1.25¢/side` (`2.5¢/pair`), so a `98¢` pair loses `0.5¢`. Break-even is about `<97.5¢` at `50¢` (`<98.1¢` with 25% taker rebate). Of `1,403` windows, `62.9%` have pair cost `< $1`, but only `49.0%` beat fees and `52.4%` beat fees with rebate.
+- **After fees, before rebates (`1w` series):** gross `+$14,336.38`; fees `-$8,710.29` (`60.8%` of gross); position `+$5,626.09`; rebates `+$2,544.67` taker + `+$217.31` maker (`+$2,761.98`); economic `+$8,388.07`. Post-NEX: gross `+$5,462.92`; fees `-$2,309.45`; position `+$3,153.48`; rebates `+$1,096.73`; economic `+$4,250.21`.
+- **Per-window profile:** gross mean `+$10.38`, median `+$3.65`, stdev `$60.92`, positive in `749/1,403` windows (`53.4%`). Inferred gross `$14,565` splits into pair edge `$9,355` (`64.2%`) and imbalance residual `$5,210` (`35.8%`, `t ≈ 2.5`; not proven skill).
+- **All-time snapshot (`2026-12-21T23:00Z`):** `2,138,684` fills, `41.90M` shares (`$20.33M`), gross `+$546,080.68`, fees `-$401,431.85`, position `+$144,648.83`, rebates `+$213,308.14` (+`$1,044.34` rewards), economic `+$359,001.32`.
+- **Next gate:** read-only offline replay on existing Stage 7 `288w` capture: fee-adjusted `ask_up + ask_dn` edge, latency `0/50/100/150/250 ms`, displayed-size limits, settlement outcomes, positive net PnL at `0%` rebates and `≥150 ms` latency before any code.
+- **Not verified:** per-fill maker/taker flag (only `taker_only` feed split and fees), exact trigger algorithm, and whether the edge survives remote latency.
+
+**Updated answer for the verifying agent:** the ladder rejection in §11 stands. Two additions change the recommendation: (1) the only clearly profitable sampled account post-NEX is the taker `dangerously-skip-permissions`, which buys both sides in small clips throughout the window, holds to redemption, and is positive after fees before rebates (`+$5,626` week; `+$3,153` post-NEX); (2) the fee break-even for a `98¢` pair is `-0.5¢`, so the pair threshold is `<97.5¢` pre-rebate (`<98.1¢` with 25% rebate), and only `49.0%` of its windows clear that. The next step is a pre-registered offline taker-replay gate on the existing Stage 7 capture, not a maker ladder prototype and not production changes.
+
+---
+
+**Status:** Independent verification complete for the ladder verdict. §12 of `REPORT.md` adds the taker follow-up; no new strategy code implemented.
