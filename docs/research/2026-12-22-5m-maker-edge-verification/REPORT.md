@@ -521,3 +521,119 @@ Added `2026-12-22` after the operator asked how `dangerously-skip-permissions` s
 ---
 
 **Task complete for this report? Yes - §12 records the taker follow-up; the ladder hypothesis remains rejected.** The author does not claim the taker mechanism is validated, replicable, or profitable at remote latency.
+
+---
+
+## 13. DSP Algorithm Reverse-Engineering (2026-12-22, read-only)
+
+Added `2026-12-22` after the operator asked to reverse-engineer the `dangerously-skip-permissions` (DSP) algorithm and test a matching rule under latency and rebate warmup. Read-only research: no production code, config, capital, or capture changed. All numbers below are recomputed from the DSP ledger and the 166 overlap slugs in the sibling recorded dataset; working scripts stay in the temporary `dsp_align/` cache, not in the repository.
+
+### 13.1 Data and method
+
+- **28-day ledger:** `590,307` TRADE rows, `7,215` unique slugs, `2026-10-20` to `2026-11-16`, plus REDEEM and REBATE rows. `100%` of TRADE rows are BUY.
+- **Overlap sample:** `166` slugs where DSP traded and sibling recorded books/prints exist (`14` runs, `11,130` TRADE rows). Books are compressed top-5 snapshots; aligned to a 50 ms grid (`6,000` offsets `0..300s`) per side.
+- **Alignment:** CSV ledger timestamps trail tape exchange prints by a median `-2.20s` (`-2.03` to `-2.45s` per run). Fill analysis uses the exact matched print timestamp where available, else the per-run shift. Book alignment is noisy on older runs; `37` slugs from `6` late runs with best lag fit (`L` about `-0.5s`) form the `clean37` validation subset.
+- **Resolution:** winner outcome from positive REDEEM rows (`$1` per winning share).
+- **BTC features:** Binance `1s` klines for every overlap window; fair probability fit by logistic on standardized Brownian-bridge `z` score, trained on the first `75%` of slugs by slot time and evaluated only on the last `25%` (`test42`).
+
+### 13.2 Verified 28-day economics (exact recompute)
+
+| Item | Value |
+| :--- | ---: |
+| Trade base notional (`sum px*shares`) | `$4,815,630.45` |
+| Trade USD incl. embedded fee | `$4,920,539.66` |
+| Fees (`USD - base`, all taker) | `$104,909.21` (`2.18%` of base) |
+| Redemption payout | `$4,927,528.52` |
+| Gross before fees | `+$111,898.07` (`2.32%` of base) |
+| Net trading after fees | `+$6,988.86` (`0.15%` of base) |
+| Rebates (taker `$54,361.66` + maker `$7,526.21`) | `+$61,887.88` (`1.29%` of base) |
+| Economic total | `+$68,876.74` (`1.43%` of base) |
+| Taker fill rows / cash share | `326,108` (`55.24%`) / `72.56%` |
+| Taker wV / maker wV | `1,502,738.78` / `536,486.18` |
+
+- Fee formula confirmed per row: `fee = 0.07 * p * (1-p) * shares` (median `fee/wV = 0.0700`).
+- **Rebate conflict remains open:** observed taker rebate is `51.8%` of taker fees but 30-day taker wV is about `1.6M`, which the published tier table maps to Platinum `25%`. Maker rebate is `0.01403 * maker_wV`, about `20.0%` of fee-equivalent, while published maker tiers map about `0.57M` wV to Tier 1 `3%`. Both observed rates are about `2x` or more above published tiers. Possible explanations: campaign rates, link-pooled wV, or a historical schedule. Verify our own wallet tier through the public tier API before relying on rebate economics.
+- Average run rate: base `$171,987/day`, taker wV `$53,669/day`, fee `$3,747/day`.
+
+### 13.3 Overlap sample economics (166 slugs, Nov 15-16)
+
+| Slice | Fills/w | Shares/w | Both sides | Cheap `<0.50` | Avg px | Pair vwap med | Gross | Fees | Net | Net + 50% taker rebate |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| DSP all | `67.0` | `1,060.7` | `99.4%` | `64.7%` | `0.463` | `0.974` | `-$121.02` | `$1,422.42` | `-$1,543.44` | `-$832.23` |
+| DSP taker | `28.8` | `624.6` | - | `63.4%` | `0.463` | - | - | `$1,422.42` | - | - |
+| DSP maker | `38.7` | `445.2` | - | `65.6%` | `0.431` | - | - | `$0` | - | - |
+| DSP clean37 | `74.3` | `1,190.0` | `100%` | `56.2%` | `0.486` | `0.997` | `+$88.26` | `$330.30` | `-$242.04` | `-$76.89` |
+| DSP test42 | `77.3` | `1,248.0` | `100%` | `58.4%` | `0.483` | `0.992` | `-$298.58` | `$436.10` | `-$734.69` | `-$516.63` |
+
+The overlap window itself is a losing sample for DSP even after an estimated 50% taker rebate. This fits the wider pattern: 28-day economic PnL depends on rebates (`60%` of it), and trading alone was about break-even.
+
+### 13.4 Behavioral fingerprint (verified observations)
+
+1. **Structure:** `100%` BUY, both sides in `99.4%` of windows, hold to redemption, zero pre-open fills. Median first fill `+6s`, last fill `+212s`; entries spread across the window (`p10 ~22s`, `p90 ~252s`).
+2. **Clip shape:** taker clips are dominated by `30` shares (`166,970` rows, `67.6%` of taker USD), with `5`, `10`, `20`, `15`, `25` smaller tiers. `50`-share clips are `3,850` rows (`2.9%` of USD) and behave differently: higher price (median `0.54`), cheap only `35%`, deficit fraction `0.36`, later in the window (`p90 252s`). Maker fills are mostly fractional/partial rows.
+3. **Entry timing is dip-buying, not BTC momentum:** on `clean37`, grid states at DSP taker fills differ from all grid states. Fill-state medians: ask `0.47` vs `0.51`; ask drawdown from 10s high `6c` vs `3c`; from 30s high `10c` vs `6c`; ask change over 10s `-2c` vs `0c`; ask vs 10s mean `+1.24c`; offset `114s` vs `150s`.
+4. **Book-state trigger is only weakly separable:** logistic classifier on clean37 fill states gets `AUC 0.696` (`AP 0.025`); shallow decision tree `0.646-0.692` (`AP 0.017-0.021`). Fill states are enriched for dips and cheap prices, but no single threshold uniquely identifies DSP fills.
+5. **Dip-bias confirmed on prints and BTC:** cheap-side fraction `63-66%` vs `36%` for all BUY prints; BTC signed move over prior `30s`/`60s` on DSP taker buys averages `-$5.96`/`-$9.37` with next `5s` `+$2.42`; only `42.3%` of taker buys are on the BTC-favored side versus `63.4%` cheap side. This is short-horizon reversion/dip buying.
+6. **Size/state split:** `30`-share taker fills are cheap/dip (`cheap 0.582`, deficit `0.496`, px `0.450`); clips `>=45` (including `50`) buy the leading side at higher price (`cheap 0.386`, deficit `0.330`, px `0.539`) and look like a separate conviction/momentum add-on. High-price buys are often hedges against an inventory deficit (`deficit` rises from `0.41-0.47` at low/mid price to `0.54-0.67` at `0.7-1.0`).
+7. **Pair discount is time-separated:** `sum_last` median is `1.01`; only `21-27%` of fills have `sum_last < 1`. Realized pair vwap median is `0.974` on the overlap, so the edge comes from accumulating dips over time, not from instantaneous `sum < 1` arbitrage.
+8. **Adverse selection / markout:** pre-fee fill price vs actual hit: maker `0.4285` vs `0.4141` (`-1.4c`, adverse); taker `0.4608` vs `0.4686` (`+0.8c`). Post-fill markout is about `+1c` median at `+1s/+5s` and decays by `+30s`.
+
+### 13.5 Reconstructed DSP rule (best fit, not unique)
+
+The evidence supports a **dual-side dip-accumulation grid with a separate leader add-on**, not an instantaneous pair arb and not a passive maker ladder:
+
+1. Active from roughly `4s` to `285s` after window open, on both `Up` and `Down`.
+2. Per-side trigger: buy when the side's ask is below its recent rolling mean (`10-30s`) by about `2c`, or below its `10s` high by about `5-6c`, preferring prices `<= ~0.55`; per-side cooldown roughly `3-5s`.
+3. Base clip `30` shares, with smaller `5/10/15/20/25` tiers and a separate `50`-share leader add-on later in the window when the side is leading.
+4. Hybrid execution: taker crosses at the ask on stronger dips (`42.7%` of overlap fills, `55-59%` of cash), while resting maker orders add partial fills (`~30-40%` of fills). All positions are held to redemption; no exits.
+5. Inventory imbalance is tolerated and partially hedged with higher-price buys on the other side.
+
+### 13.6 Simulation test (taker-only, full 0.07 fee, no maker leg)
+
+Rules simulate both sides independently, execute at the recorded ask after `latency`, start `4s`, end `285s`, clip `30`. Fee is `0.07*p*(1-p)*shares`; `net+50%` assumes half of taker fee is rebated. Totals are dollars over each sample (`all166` or `clean37`).
+
+| Rule | Sample | Gross | Net | Net + 50% rebate | Gross | Net | Net + 50% (at `150ms`) |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `mean_W30_d2_cd5` | all166 | `-$4,520` | `-$6,697` | `-$5,609` | `-$4,379` | `-$6,552` | `-$5,465` |
+| `mean_W30_d2_cd5` | clean37 | `+$244` | `-$242` | `+$1` | `+$279` | `-$206` | `+$36` |
+| `mean_W10_d2_cd5` | all166 | `-$3,409` | `-$5,297` | `-$4,353` | `-$3,161` | `-$5,047` | `-$4,104` |
+| `mean_W10_d2_cd5` | clean37 | `-$128` | `-$611` | `-$369` | `-$45` | `-$528` | `-$287` |
+| `dd_W3_d4_cd5` | all166 | `-$2,030` | `-$3,397` | `-$2,713` | `-$1,843` | `-$3,210` | `-$2,526` |
+| `dd_W3_d4_cd5` | clean37 | `-$398` | `-$857` | `-$628` | `-$330` | `-$789` | `-$559` |
+| `cheap_cap0.45_cd5` | all166 | `-$6,999` | `-$9,196` | `-$8,098` | `-$7,007` | `-$9,196` | `-$8,102` |
+| `cheap_cap0.45_cd5` | clean37 | `+$204` | `-$244` | `-$20` | `+$257` | `-$190` | `+$34` |
+| OOS fair e=`0.02` | test42 | `-$195` | `-$724` | `-$460` | - | - | - |
+| OOS fair e=`0.04` | test42 | `+$36` | `-$420` | `-$192` | - | - | - |
+| OOS fair e=`0.05` | test42 | `+$269` | `-$150` | `+$60` | - | - | - |
+| DSP actual | test42 | `-$299` | `-$735` | `-$517` | - | - | - |
+
+- **Latency is not the binding constraint on these rules:** moving from `0ms` to `150ms` shifts gross by only about `$20-40` over `37` windows and `$30-290` over `166` windows, because the top-of-book ask at a `1c` spread rarely moves inside `150ms`.
+- **Full-sample gross is negative** for every dip/mean/cheap rule on `all166`; only the `clean37` subset reaches about break-even. That subset difference is a warning, not a green light: the older-run book alignment is noisy, and selecting the clean runs after seeing results is post-hoc.
+- **OOS BTC-fair rule** matches DSP's loss in `test42` at `e=0.02`, and only turns positive after rebates at `e=0.05`. It also fails the behavioral fingerprint: both-sides fraction is `0.57-0.69` versus DSP `100%`, and it trades the Binance-implied side rather than dual-side dip accumulation. Binance `1s` closes also disagree with Polymarket resolution on some windows, so its fair value is not exact truth.
+- DSP's own loss on `test42` (`-$735` net, `-$517` after 50% rebate) is reproduced level-wise by the OOS fair rule at `e=0.02` (`-$724` net), consistent with the overlap period being a genuinely adverse window rather than a modeling artefact.
+
+### 13.7 Rebate warmup break-even (published tiers)
+
+At price `p=0.45`: `fee/base = 0.07 * (1-p) = 3.85%` of base (`3.71%` of trade USD); `wV/base = 0.55`, so `$200k` wV equals `$363,636` base (`~$378k` trade USD). Climbing published taker tiers with zero gross edge costs:
+
+| Tier | 30d wV | Rebate after | Cumulative net fee | Base at p=0.45 | Required cumulative gross edge |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Gold | `$200,000` | `10%` | `$14,000` | `$363,636` | `3.85%` |
+| Platinum | `$1,000,000` | `25%` | `$64,400` | `$1,818,182` | `3.54%` |
+| Diamond | `$4,000,000` | `40%` | `$221,900` | `$7,272,727` | `3.05%` |
+| Obsidian | `$10,000,000` | `50%` | `$473,900` | `$18,181,818` | `2.61%` |
+
+- **Throughput requirement:** holding Obsidian (`50%` standard taker) needs `$18.2M` base per 30 days, about `$606k` base/day at `p=0.45`. DSP's 28-day run rate is `$172k` base/day (all flow) and `$53.7k` taker wV/day, which reaches Gold in about `3.7` days and sits near Platinum (`~1.6M` 30d wV), not Obsidian. At the overlap per-window flow (`$491` base/window x `288` windows/day), warmup to Gold takes about `5.7` days and `$14k` in fees.
+- **Steady-state fee at `p=0.45`:** `3.85%` of base at `0%` rebate; `2.89%` at `25%`; `1.93%` at `50%`. With DSP's `72.5%` taker cash share, the blended fee falls to `2.79%` / `2.09%` / `1.40%`. DSP's 28-day `2.32%` gross edge cleared its `2.18%` blended fee by `+0.15%` of base, and rebates added `1.29%`.
+- **Warmup verdict:** a pure taker version of the reconstructed rule needs at least `3.85%` gross edge of base just to break even through Gold, and at least `2.61%` cumulative to reach standard `50%`. Our simulated rules show `-5.6%` to `+1.5%` gross edge of base (negative on `all166`, about flat on `clean37`). They do not clear the warmup bar. DSP's own `2.32%` 28-day gross edge only works because its maker share lowers blended fees and its observed rebate rates are roughly double the published tiers. Treat the warmup path as requiring either (a) a real `>=2.6-3.9%` gross edge, (b) enough maker flow (zero fee) to pull blended fee below about `2%`, or (c) confirmation that our wallet can earn the higher observed rebate rates.
+
+### 13.8 Verdict and next step
+
+- **Verified:** DSP's behavior is a dual-side, cheap/dip-biased, high-fill-count accumulation held to redemption, with taker crossings, a maker component, `30`-share base clips, and a separate `50`-share leader add-on. Its 28-day trading edge before rebates is small (`2.32%` of base vs `2.18%` fee), and its profit depends on rebates (`~60%` of economic PnL).
+- **Not established:** exact trigger thresholds, queue/maker fill logic, and the rebate-rate discrepancy. Public fills cannot uniquely identify the trigger predicate.
+- **Test verdict:** no reconstructed rule currently matches DSP and survives realistic latency plus rebate warmup. Latency `0-150ms` is not the blocker on the recorded books. The blockers are signal quality (gross edge near zero or negative on the full overlap sample) and fee/rebate requirements.
+- **Recommendation:** do not deploy code or capital from this reconstruction. First verify our wallet's actual taker and maker tiers via the public tier API, then run a read-only forward paper tracker of the dip-grid rule (with explicit thresholds and both sides) on fresh windows to test whether gross edge reaches `>=2.6-3.9%` of base or whether maker flow can lower the blended fee. Only a positive result there justifies pre-registering an implementation gate.
+
+---
+
+**Task complete for this report? Yes - §13 records the DSP reverse-engineering, simulation, and rebate-warmup analysis; the exact trigger stays unidentified and no strategy is validated.**
