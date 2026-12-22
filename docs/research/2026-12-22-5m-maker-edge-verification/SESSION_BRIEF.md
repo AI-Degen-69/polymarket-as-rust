@@ -270,4 +270,18 @@ After PR #353, the reviewer requested stronger evidence on isolated 5m PnL, the 
 
 ---
 
-**Status:** Handoff ready for independent verification. No new strategy code implemented.
+## 10. Independent Verification Verdict (2026-12-22)
+
+The reviewer audited the full report, `raw/`, the `288w` control JSONL, and saved Polymarket docs. Full details are in addendum §11 of `REPORT.md`. Conclusion:
+
+- **Phase A passive ladder is rejected as originally specified.** Do not implement or backtest it on the old premise.
+- **Post-NEX (Dec 19-21) 0 of 8 sampled makers have positive `position_pnl`.** Their pre-NEX Dec 15-18 total was about `+$72k`; post-NEX total was about `-$23.3k`. `oZbjLKy` is positive only after rebates; `ed2KAFE` remains negative after rebates. The taker `dangerously-skip-permissions` is positive post-NEX (`+$3,153` position PnL).
+- **Not 8 independent strategies:** `oZbjLKy`/`ed2KAFE` share identical `wv_30d` and split/redeem counts; `smushyferret`/`hairyrhino`/`lousy-llama`/`crunchysquid` have identical activity calendars (zero fills Dec 19-20) consistent with one cloned bot. Effective maker evidence is about 4 bots.
+- **Ladder mechanism not supported:** the only clear wide-ladder account (`bayes-jumper`) lost `-$6,478` post-NEX; `sharpe-shooter` and clones are dynamic/favorite quoters, not symmetric pair-merge ladders.
+- **Structural barriers:** `5.7%-24.6%` of maker fills occur before `t=0`; median out-of-band bid level depth is `1,132` shares vs `691` in-band.
+- **Labeling correction:** section 3.2 `All-time PnL` is `user_stats.realized_market_pnl`, not `leaderboard.all`.
+- **Next direction:** no production/live changes. Any new hypothesis must address pre-open queue priority or a viable taker/immediate-execution edge, and must be pre-registered with fresh evidence.
+
+---
+
+**Status:** Independent verification complete. Ladder hypothesis rejected; no new strategy code implemented.

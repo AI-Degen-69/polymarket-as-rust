@@ -19,7 +19,7 @@
    - They receive `11–126` fills per 5m window, versus `0.84` fills per window for our `46-b` control replay (`242` fills / `288` windows).
    - Many sampled accounts use both buys and sells (`oZbjLKy`, `ed2KAFE`, `lousy-llama`, `hairyrhino`, `smushyferret`, `crunchysquid`), so inventory recycling and split/merge operations likely matter.
 4. **The current bot loses in the `1¢` regime because its mechanism does not match the profitable participants.** `46-b` posts only a tight dual bid near fair value. In `1¢` books with `~1,318` shares ahead at submit, it gets almost no fills and suffers negative markout (`-95.5 bps` at 5s in the `288w` control replay).
-5. **The proposed next step is a 5m full-range ladder prototype with inventory recycling.** Test it first on existing 5m capture (`288w` hostile regime and Stage 6 data). No new week-long capture is required. The earlier “1–2 days” estimate is engineering/test time; a read-only offline check can give a first signal in hours.
+5. **The proposed next step is a 5m full-range ladder prototype with inventory recycling.** **REJECTED by independent verification; see §11.** Do not run Phase A as written. Test it first on existing 5m capture (`288w` hostile regime and Stage 6 data). No new week-long capture is required. The earlier "1-2 days" estimate is engineering/test time; a read-only offline check can give a first signal in hours.
 6. **This proposal is a hypothesis, not a proven edge.** We have not shown that our small operator can replicate top-wallet PnL after latency, inventory risk, lack of maker rebates, and splits/merges.
 
 ---
@@ -190,7 +190,10 @@ The external research subagent queried Polymarket docs and live CLOB/Gamma data 
 
 ---
 
-## 5. Proposed Next Experiment (Not Yet Run)
+## 5. Proposed Next Experiment (Not Yet Run) - SUPERSEDED BY §11
+
+> **Independent verification rejected this Phase A ladder hypothesis.**
+> Read §11 before using this section. Keep the section only as history of the original proposal.
 
 **Hypothesis H1:** A full-range passive ladder on BTC 5m, with small clips and strict inventory limits, increases fill count by `≥10×` and can produce positive net PnL in the existing `288w` `1¢` replay while keeping tail risk bounded.
 
@@ -414,4 +417,58 @@ python docs/research/2026-12-22-5m-maker-edge-verification/collect_anomaly_cashf
 
 
 
-**Task complete for this report? No — reviewer verification is requested.** The author does not claim the proposed ladder strategy is validated or profitable.
+## 11. Independent Verification Verdict (2026-12-22) - Ladder Hypothesis Rejected
+
+An independent reviewer audited the full report, `raw/`, the `288w` control JSONL, and the saved Polymarket docs. Technical checks passed for sections 3.1, 3.3, 10.1, 10.2, 10.3, and 10.4, and `git diff c33d6a9..06445b9` showed no code changes outside the research folder. One labeling inaccuracy: section 3.2's `All-time PnL` column comes from `user_stats.realized_market_pnl`, not the `leaderboard.all` endpoint (`$41-$820` per-account difference).
+
+### 11.1 Post-NEX maker performance refutes the main premise
+
+Split in `raw/wallet_pnl_series/*_1w.json` at `2026-12-19T00:00:00Z` (after the Dec 18 NEX launch and the move to `1` tick books). Exact boundary values depend on the first/last sampled point; the signs are unchanged.
+
+| Wallet | Role | Pre-NEX `position_pnl` (Dec 15-18) | Post-NEX `position_pnl` (Dec 19-21) | Post-NEX note |
+| --- | --- | ---: | ---: | --- |
+| sharpe-shooter | Maker, buy-only | `+$19,095` | **`-$6,821`** | negative all 3 days |
+| bayes-jumper | Maker, wide ladder | `+$8,984` | **`-$6,478`** | negative all 3 days |
+| smushyferret | Maker, clone group | `+$7,982` | **`-$1,032`** | zero trades Dec 19-20 |
+| hairyrhino | Maker, clone group | `+$14,265` | **`-$2,507`** | zero trades Dec 19-20 |
+| lousy-llama | Maker, clone group | `+$10,984` | **`-$1,867`** | zero trades Dec 19-20 |
+| crunchysquid | Maker, clone group | `+$11,267` | **`-$3,621`** | zero trades Dec 19-20 |
+| oZbjLKy | Maker, split+sell | `+$773` | **`-$397`** | post-NEX `economic_pnl` `+$107` from rebates |
+| ed2KAFE | Maker, split+sell | `-$1,309` | **`-$592`** | post-NEX `economic_pnl` `-$108` |
+| **8 makers total** | | **`+$72,043`** | **`-$23,314`** | **0 / 8 positive without rebates** |
+| dangerously-skip-permissions | Taker | `+$2,591` | **`+$3,153`** | taker-only profitable post-NEX |
+
+- The sampled makers earned their month/week PnL **before Dec 19**, in the wider-spread regime where our own `46-b` also earned `+$79.36` in Stage 6.
+- In the current `1` regime, **0 of 8 sampled makers are positive on position PnL**. `oZbjLKy` is positive only on `economic_pnl` after rebates; `ed2KAFE` is negative even with rebates.
+- The only clearly profitable active account post-NEX is the taker `dangerously-skip-permissions`. That does not support a passive maker ladder.
+
+### 11.2 The 8 makers are not 8 independent strategies
+
+- `oZbjLKy` and `ed2KAFE` share the same `wv_30d` in `raw/maker_tiers.json` (`3,776,626.659437`) and the same 7-day split/redeem counts (`1,995` splits, `2,004` redeems). They are consistent with one operator running two addresses.
+- `smushyferret`, `hairyrhino`, `lousy-llama`, and `crunchysquid` have identical 7-day activity calendars (`raw/trades_7d/`): active Dec 15-18, **zero fills Dec 19-20**, active again Dec 21. Their 7-day fill counts and price-grid structure are also nearly identical. They are consistent with one cloned bot, not four independent successes.
+- Effective independent maker evidence is therefore about **4 bots**, not 8 accounts. All 4 were unprofitable post-NEX.
+
+### 11.3 Price-ladder behavior is not supported as the winning mechanism
+
+Reviewer calculations from `raw/trades/` and `raw/trades_7d/`:
+
+- `bayes-jumper` is the only clear wide buy-ladder bot (`35` price levels/window, median clip `5.08`, `27.2%` multi-price fills in the same second). It won the correct side in only `13/47` windows (`28%`), lost `-$1,016` over `48w`, and lost `-$6,478` post-NEX.
+- `sharpe-shooter` and the 4 clones are not passive pair-merge ladders: median pair cost is `1.05-1.27` (above `$1.00`), median balance `0.31-0.37`, and `72%-78%` of out-of-band fills occur after `t=120s`.
+- `sharpe-shooter` picked the winning side in `41/48` windows (`85%`) and earned only in `>0.65` (`+$844`, `+2.26` cents/share) while losing in `<0.30` (`-$265`) and `0.30-0.65` (`-$648`). This is dynamic quoting toward the favorite, not a symmetric full-range ladder.
+
+### 11.4 Two structural barriers a simple ladder does not solve
+
+1. **Pre-open quoting (`t < 0`):** rechecked from `raw/trades_7d/` using `timestamp < slug_epoch`. Pre-open fills are `24.6%` for `sharpe-shooter`, `10.9%` for `oZbjLKy`, `8.9%` for `hairyrhino`, `8.4%` for `smushyferret`, `8.0%` for `lousy-llama`, `7.9%` for `ed2KAFE`, `7.9%` for `crunchysquid`, and `5.7%` for `bayes-jumper`. The current bot starts quoting at `t >= 0`, after the queue is already built.
+2. **Out-of-band queue is deeper, not thinner:** rechecked from `raw/orderbooks/orderbooks_snapshot.json` BTC 5m bids. Median bid-level size is `1,131.8` shares outside `[0.30, 0.65]` (`n=307`) versus `691.2` inside (`n=187`). Expanding the price band does not escape queue depth.
+
+### 11.5 Decision and revised direction
+
+- **Reject Phase A passive full-range ladder as originally specified.** Do not implement or backtest it on the old premise.
+- Do not treat "profitable 5m makers exist" as evidence that an on-exchange passive ladder works in the current `1` regime. Their current-regime PnL is negative.
+- The honest conclusion is narrower: the sampled makers had a profitable wider-spread regime before Dec 19, and the current `1` regime is hostile to both them and `46-b`.
+- Any next hypothesis must first explain how to get filled **before or at window open**, with queue priority, or why a taker/immediate-execution mechanism can beat the observed `100-150ms`-class delay and fees. A dynamic favorite-quoting model (`sharpe-shooter`-like) is a separate hypothesis; the existing data show it also lost post-NEX, so it is not yet a validated path.
+- Do not run new production changes or live capital without a new pre-registered hypothesis and fresh evidence.
+
+---
+
+**Task complete for this report? No - reviewer verification is requested.** The author does not claim the proposed ladder strategy is validated or profitable.
