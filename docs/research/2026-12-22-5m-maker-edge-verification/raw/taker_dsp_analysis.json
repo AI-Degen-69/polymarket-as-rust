@@ -1,0 +1,197 @@
+{
+  "label": "dangerously-skip-permissions",
+  "address": "0xc53375ff94e96100f2b30a4b5775db35218d69a9",
+  "generated_at_utc": "2026-12-22T01:46:34Z",
+  "trade_feed": {
+    "rows": 100853,
+    "taker_only_rows": 73981,
+    "taker_only_share": 0.7336,
+    "range_utc": [
+      "2026-12-14T21:50:03Z",
+      "2026-12-20T11:00:42Z"
+    ],
+    "sides": {
+      "BUY": 100853
+    },
+    "outcomes": {
+      "Down": 51253,
+      "Up": 49600
+    },
+    "windows": 1424,
+    "windows_both_outcomes": 1403,
+    "shares": 1091553.19,
+    "cost_usdc": 528604.54,
+    "vwap": 0.4843,
+    "formula_fee_all_fills_usdc": 11223.69,
+    "median_fill_time_secs": 125,
+    "pre_open_fills": 0,
+    "rel_secs_p10_p90": [
+      22,
+      238
+    ],
+    "fills_per_active_second_max": 15,
+    "median_fills_per_active_second": 1.0
+  },
+  "window_stats": {
+    "n_both_sides": 1403,
+    "median_fills": 61,
+    "median_distinct_prices": 41,
+    "median_shares": 646.9,
+    "median_cost_usdc": 303.08,
+    "pair_cost_mean": 0.9766,
+    "pair_cost_median": 0.9804,
+    "pair_cost_p10_p90": [
+      0.8964,
+      1.0507
+    ],
+    "windows_pair_cost_below_1": 882,
+    "windows_below_fee_breakeven": 687,
+    "windows_below_rebate_breakeven": 735,
+    "imbalance_median": 0.1286,
+    "winner_shares": 542789.2,
+    "loser_shares": 547946.8,
+    "winner_loser_share_ratio": 0.9906,
+    "winner_avg_price": 0.576,
+    "loser_avg_price": 0.3934,
+    "near_simultaneous_pair_sum": {
+      "n": 26121,
+      "mean": 0.9918,
+      "median": 1.0,
+      "p10_p90": [
+        0.94,
+        1.04
+      ]
+    },
+    "inferred_gross_usdc": 14565.11,
+    "pair_edge_usdc": 9355.39,
+    "imbalance_residual_usdc": 5209.73,
+    "gross_per_window": {
+      "mean": 10.38,
+      "median": 3.65,
+      "stdev": 60.92,
+      "positive_windows": 749,
+      "p10_p25_p75_p90": [
+        -51.0808,
+        -22.4965,
+        34.8793,
+        79.36
+      ]
+    }
+  },
+  "pnl_series_1w": {
+    "week": {
+      "position_pnl": 5626.0862,
+      "trade_pnl": 14336.38,
+      "realized_market_pnl": 5640.3893,
+      "economic_pnl": 8388.0686,
+      "unrealized_pnl": -14.3031,
+      "fees": -8710.2937,
+      "maker_rebate": 217.3116,
+      "taker_rebate": 2544.6708,
+      "reward_income": 0.0,
+      "volume": 1088018.3888,
+      "volume_usdc": 526815.084,
+      "trade_count_delta": 100466,
+      "window": [
+        "2026-12-15T00:00:00Z",
+        "2026-12-21T23:00:00Z"
+      ]
+    },
+    "pre_nex": {
+      "position_pnl": 2591.041,
+      "trade_pnl": 8913.7685,
+      "realized_market_pnl": 2602.8036,
+      "economic_pnl": 4256.2864,
+      "unrealized_pnl": -11.7625,
+      "fees": -6322.7275,
+      "maker_rebate": 119.9877,
+      "taker_rebate": 1545.2577,
+      "reward_income": 0.0,
+      "volume": 759644.0902,
+      "volume_usdc": 370407.3273,
+      "trade_count_delta": 71324,
+      "window": [
+        "2026-12-15T00:00:00Z",
+        "2026-12-18T23:00:00Z"
+      ]
+    },
+    "post_nex": {
+      "position_pnl": 3153.476,
+      "trade_pnl": 5462.9243,
+      "realized_market_pnl": 3140.6065,
+      "economic_pnl": 4250.213,
+      "unrealized_pnl": 12.8695,
+      "fees": -2309.4483,
+      "maker_rebate": 97.3239,
+      "taker_rebate": 999.4131,
+      "reward_income": 0.0,
+      "volume": 318483.1681,
+      "volume_usdc": 151742.6594,
+      "trade_count_delta": 28466,
+      "window": [
+        "2026-12-19T00:00:00Z",
+        "2026-12-21T23:00:00Z"
+      ]
+    }
+  },
+  "all_time_snapshot": {
+    "position_pnl": 144648.8288,
+    "economic_pnl": 359001.3155,
+    "trade_pnl": 546080.6767,
+    "realized_market_pnl": 144604.9171,
+    "maker_rebate": 25845.4842,
+    "taker_rebate": 187462.6597,
+    "reward_income": 1044.3428,
+    "fees": -401431.8479,
+    "fees_paid": -401431.8479,
+    "volume": 41895215.8069,
+    "volume_usdc": 20332798.037,
+    "trade_count": 2138684,
+    "as_of": "2026-12-21T23:00:00Z"
+  },
+  "maker_tier": {
+    "address": "0xc53375ff94e96100f2b30a4b5775db35218d69a9",
+    "snapshot_date": "2026-12-20",
+    "tier": 2,
+    "rebate_bps": 700,
+    "wv_30d": 3594457.613418,
+    "own_wv_30d": 959847.484176
+  },
+  "activity_7d": {
+    "fetched_at_unix": 1797903994,
+    "fetched_at_utc": "2026-12-22T01:46:34Z",
+    "start_unix": 1797299194,
+    "types": {
+      "TAKER_REBATE": {
+        "count": 6,
+        "usdc": 2166.52,
+        "pages": 1,
+        "complete": true
+      },
+      "MAKER_REBATE": {
+        "count": 6,
+        "usdc": 172.5,
+        "pages": 1,
+        "complete": true
+      },
+      "REDEEM": {
+        "count": 1378,
+        "usdc": 530577.54,
+        "pages": 2,
+        "complete": true
+      },
+      "SPLIT": {
+        "count": 0,
+        "usdc": 0.0,
+        "pages": 1,
+        "complete": true
+      },
+      "MERGE": {
+        "count": 0,
+        "usdc": 0.0,
+        "pages": 1,
+        "complete": true
+      }
+    }
+  }
+}
