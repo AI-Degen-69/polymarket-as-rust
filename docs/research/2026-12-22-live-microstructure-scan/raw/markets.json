@@ -1,0 +1,683 @@
+{
+  "scan_start": 1797913081,
+  "scan_end": 1797913801,
+  "slug_windows": {
+    "btc-updown-5m-1797912900": {
+      "key": "btc-5m",
+      "coin": "btc",
+      "period": 300,
+      "window_start": 1797912900
+    },
+    "btc-updown-15m-1797912900": {
+      "key": "btc-15m",
+      "coin": "btc",
+      "period": 900,
+      "window_start": 1797912900
+    },
+    "eth-updown-15m-1797912900": {
+      "key": "eth-15m",
+      "coin": "eth",
+      "period": 900,
+      "window_start": 1797912900
+    },
+    "sol-updown-15m-1797912900": {
+      "key": "sol-15m",
+      "coin": "sol",
+      "period": 900,
+      "window_start": 1797912900
+    },
+    "xrp-updown-15m-1797912900": {
+      "key": "xrp-15m",
+      "coin": "xrp",
+      "period": 900,
+      "window_start": 1797912900
+    },
+    "btc-updown-1h-1797912000": {
+      "key": "btc-1h",
+      "coin": "btc",
+      "period": 3600,
+      "window_start": 1797912000
+    },
+    "eth-updown-1h-1797912000": {
+      "key": "eth-1h",
+      "coin": "eth",
+      "period": 3600,
+      "window_start": 1797912000
+    },
+    "sol-updown-1h-1797912000": {
+      "key": "sol-1h",
+      "coin": "sol",
+      "period": 3600,
+      "window_start": 1797912000
+    },
+    "xrp-updown-1h-1797912000": {
+      "key": "xrp-1h",
+      "coin": "xrp",
+      "period": 3600,
+      "window_start": 1797912000
+    },
+    "btc-updown-4h-1797901200": {
+      "key": "btc-4h",
+      "coin": "btc",
+      "period": 14400,
+      "window_start": 1797901200
+    },
+    "eth-updown-4h-1797901200": {
+      "key": "eth-4h",
+      "coin": "eth",
+      "period": 14400,
+      "window_start": 1797901200
+    },
+    "sol-updown-4h-1797901200": {
+      "key": "sol-4h",
+      "coin": "sol",
+      "period": 14400,
+      "window_start": 1797901200
+    },
+    "xrp-updown-4h-1797901200": {
+      "key": "xrp-4h",
+      "coin": "xrp",
+      "period": 14400,
+      "window_start": 1797901200
+    },
+    "btc-updown-5m-1797913200": {
+      "key": "btc-5m",
+      "coin": "btc",
+      "period": 300,
+      "window_start": 1797913200
+    },
+    "btc-updown-5m-1797913500": {
+      "key": "btc-5m",
+      "coin": "btc",
+      "period": 300,
+      "window_start": 1797913500
+    }
+  },
+  "markets": {
+    "btc-updown-5m-1797912900": {
+      "slug": "btc-updown-5m-1797912900",
+      "event_title": "Bitcoin Up or Down - December 21, 11:15PM-11:20PM ET",
+      "question": "Bitcoin Up or Down - December 21, 11:15PM-11:20PM ET",
+      "conditionId": "0x01e0f8697998298ef82a4b12ac47c9a144000000000000000000000000000000",
+      "tokens": [
+        "849801067787411835803324718479599094207317227655548920818307651394024243200",
+        "849801067787411835803324718479599094207317227655548920818307651394024243201"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.01,
+      "orderMinSize": 5,
+      "feeType": "crypto_btc_5m_15m_fees",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.05,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "7807.904084",
+      "volume24hr": 7807.904084,
+      "liquidity": "33049.45360711",
+      "spread": 0.01,
+      "bestBid": 0.17,
+      "bestAsk": 0.18,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T04:15:39Z",
+      "endDate": "2026-12-22T04:20:00Z"
+    },
+    "btc-updown-15m-1797912900": {
+      "slug": "btc-updown-15m-1797912900",
+      "event_title": "Bitcoin Up or Down - December 21, 11:15PM-11:30PM ET",
+      "question": "Bitcoin Up or Down - December 21, 11:15PM-11:30PM ET",
+      "conditionId": "0x014a6c5f17daea52a5555d11131f5a7cdb000000000000000000000000000000",
+      "tokens": [
+        "583807483689492837991795981859058266401731243223424724520167746857817079808",
+        "583807483689492837991795981859058266401731243223424724520167746857817079809"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.01,
+      "orderMinSize": 5,
+      "feeType": "crypto_btc_5m_15m_fees",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.05,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "481.546498",
+      "volume24hr": 481.546498,
+      "liquidity": "8526.09060075",
+      "spread": 0.01,
+      "bestBid": 0.46,
+      "bestAsk": 0.47,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T04:15:40Z",
+      "endDate": "2026-12-22T04:30:00Z"
+    },
+    "eth-updown-15m-1797912900": {
+      "slug": "eth-updown-15m-1797912900",
+      "event_title": "Ethereum Up or Down - December 21, 11:15PM-11:30PM ET",
+      "question": "Ethereum Up or Down - December 21, 11:15PM-11:30PM ET",
+      "conditionId": "0x01e16a5ebe7b2f804d78bda1239cb016bf000000000000000000000000000000",
+      "tokens": [
+        "850587577566160388071368912820504557466228875531932543813181196346941505536",
+        "850587577566160388071368912820504557466228875531932543813181196346941505537"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.01,
+      "orderMinSize": 5,
+      "feeType": "crypto_fees_v2",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.01,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "207.326895",
+      "volume24hr": 207.326895,
+      "liquidity": "7869.41616128",
+      "spread": 0.02,
+      "bestBid": 0.48,
+      "bestAsk": 0.5,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T04:15:40Z",
+      "endDate": "2026-12-22T04:30:00Z"
+    },
+    "sol-updown-15m-1797912900": {
+      "slug": "sol-updown-15m-1797912900",
+      "event_title": "Solana Up or Down - December 21, 11:15PM-11:30PM ET",
+      "question": "Solana Up or Down - December 21, 11:15PM-11:30PM ET",
+      "conditionId": "0x01f8d33b448abf754fc3d2ad1616ab31be000000000000000000000000000000",
+      "tokens": [
+        "891948786982645275189535846865007752833602728685790473618289401029432705024",
+        "891948786982645275189535846865007752833602728685790473618289401029432705025"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.01,
+      "orderMinSize": 5,
+      "feeType": "crypto_fees_v2",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.01,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "263.700853",
+      "volume24hr": 263.700853,
+      "liquidity": "2065.8388",
+      "spread": 0.01,
+      "bestBid": 0.36,
+      "bestAsk": 0.37,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T04:15:28Z",
+      "endDate": "2026-12-22T04:30:00Z"
+    },
+    "xrp-updown-15m-1797912900": {
+      "slug": "xrp-updown-15m-1797912900",
+      "event_title": "XRP Up or Down - December 21, 11:15PM-11:30PM ET",
+      "question": "XRP Up or Down - December 21, 11:15PM-11:30PM ET",
+      "conditionId": "0x01cda74ac7f13e89df9bc1e0f8f3290347000000000000000000000000000000",
+      "tokens": [
+        "815671104595190756463773858760620905230137390773998217580268694104799444992",
+        "815671104595190756463773858760620905230137390773998217580268694104799444993"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.01,
+      "orderMinSize": 5,
+      "feeType": "crypto_fees_v2",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.01,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "336.253424",
+      "volume24hr": 336.253424,
+      "liquidity": "1228.2864",
+      "spread": 0.01,
+      "bestBid": 0.43,
+      "bestAsk": 0.44,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T04:15:28Z",
+      "endDate": "2026-12-22T04:30:00Z"
+    },
+    "btc-updown-1h-1797912000": {
+      "slug": "btc-updown-1h-1797912000",
+      "event_title": "Bitcoin Up or Down - December 21, 11:00PM-12:00AM ET",
+      "question": "Bitcoin Up or Down - December 21, 11:00PM-12:00AM ET",
+      "conditionId": "0x01e0fa4f29966ef561ddcb19fa90be0c1d000000000000000000000000000000",
+      "tokens": [
+        "849814161895797506832245471246084152620549606655704980606986020293858820096",
+        "849814161895797506832245471246084152620549606655704980606986020293858820097"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.01,
+      "orderMinSize": 5,
+      "feeType": "crypto_fees_v2",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.01,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "7042.177655",
+      "volume24hr": 7042.177655,
+      "liquidity": "8671.2665",
+      "spread": 0.01,
+      "bestBid": 0.57,
+      "bestAsk": 0.58,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T04:00:47Z",
+      "endDate": "2026-12-22T05:00:00Z"
+    },
+    "eth-updown-1h-1797912000": {
+      "slug": "eth-updown-1h-1797912000",
+      "event_title": "Ethereum Up or Down - December 21, 11:00PM-12:00AM ET",
+      "question": "Ethereum Up or Down - December 21, 11:00PM-12:00AM ET",
+      "conditionId": "0x01103fe286e260c20f3e202af667a8b4d7000000000000000000000000000000",
+      "tokens": [
+        "481023318792488694468904976991972467040983518086891580404324526657974042624",
+        "481023318792488694468904976991972467040983518086891580404324526657974042625"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.01,
+      "orderMinSize": 5,
+      "feeType": "crypto_fees_v2",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.01,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "1040.192693",
+      "volume24hr": 1040.192693,
+      "liquidity": "2171.1346",
+      "spread": 0.02,
+      "bestBid": 0.38,
+      "bestAsk": 0.4,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T04:00:49Z",
+      "endDate": "2026-12-22T05:00:00Z"
+    },
+    "sol-updown-1h-1797912000": {
+      "slug": "sol-updown-1h-1797912000",
+      "event_title": "Solana Up or Down - December 21, 11:00PM-12:00AM ET",
+      "question": "Solana Up or Down - December 21, 11:00PM-12:00AM ET",
+      "conditionId": "0x01156f3ce97e8c9e4b0498dc0b2801c7db000000000000000000000000000000",
+      "tokens": [
+        "490184372974729558190514250774371158724881937272438892041927983897998524416",
+        "490184372974729558190514250774371158724881937272438892041927983897998524417"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.01,
+      "orderMinSize": 5,
+      "feeType": "crypto_fees_v2",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.01,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "30",
+      "volume24hr": 30,
+      "liquidity": "562.7732",
+      "spread": 0.04,
+      "bestBid": 0.38,
+      "bestAsk": 0.42,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T04:00:49Z",
+      "endDate": "2026-12-22T05:00:00Z"
+    },
+    "xrp-updown-1h-1797912000": {
+      "slug": "xrp-updown-1h-1797912000",
+      "event_title": "XRP Up or Down - December 21, 11:00PM-12:00AM ET",
+      "question": "XRP Up or Down - December 21, 11:00PM-12:00AM ET",
+      "conditionId": "0x012675a160929f1268de98885093d4eb86000000000000000000000000000000",
+      "tokens": [
+        "520264892089129435345601657802889204078695169882660388436024117774052753408",
+        "520264892089129435345601657802889204078695169882660388436024117774052753409"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.01,
+      "orderMinSize": 5,
+      "feeType": "crypto_fees_v2",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.01,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "619.155949",
+      "volume24hr": 619.155949,
+      "liquidity": "332.4564",
+      "spread": 0.04,
+      "bestBid": 0.78,
+      "bestAsk": 0.82,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T04:00:59Z",
+      "endDate": "2026-12-22T05:00:00Z"
+    },
+    "btc-updown-4h-1797901200": {
+      "slug": "btc-updown-4h-1797901200",
+      "event_title": "Bitcoin Up or Down - December 21, 8:00PM-12:00AM ET",
+      "question": "Bitcoin Up or Down - December 21, 8:00PM-12:00AM ET",
+      "conditionId": "0x0168d36ab276462ddddc2c8dd26b69fb61000000000000000000000000000000",
+      "tokens": [
+        "637524088347980960593777816467039378529385107783163288376443907950493302784",
+        "637524088347980960593777816467039378529385107783163288376443907950493302785"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.001,
+      "orderMinSize": 5,
+      "feeType": "crypto_fees_v2",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.01,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "15641.702331",
+      "volume24hr": 15641.702331,
+      "liquidity": "7858.702011",
+      "spread": 0.004,
+      "bestBid": 0.994,
+      "bestAsk": 0.998,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T01:01:02Z",
+      "endDate": "2026-12-22T05:00:00Z"
+    },
+    "eth-updown-4h-1797901200": {
+      "slug": "eth-updown-4h-1797901200",
+      "event_title": "Ethereum Up or Down - December 21, 8:00PM-12:00AM ET",
+      "question": "Ethereum Up or Down - December 21, 8:00PM-12:00AM ET",
+      "conditionId": "0x012292666deca80db02e3d94672dcc3ca8000000000000000000000000000000",
+      "tokens": [
+        "513396065243317539525759790019417584529953308284934679516594045685659074560",
+        "513396065243317539525759790019417584529953308284934679516594045685659074561"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.001,
+      "orderMinSize": 5,
+      "feeType": "crypto_fees_v2",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.01,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "4811.41399",
+      "volume24hr": 4811.41399,
+      "liquidity": "1357.45383",
+      "spread": 0.002,
+      "bestBid": 0.994,
+      "bestAsk": 0.996,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T01:01:10Z",
+      "endDate": "2026-12-22T05:00:00Z"
+    },
+    "sol-updown-4h-1797901200": {
+      "slug": "sol-updown-4h-1797901200",
+      "event_title": "Solana Up or Down - December 21, 8:00PM-12:00AM ET",
+      "question": "Solana Up or Down - December 21, 8:00PM-12:00AM ET",
+      "conditionId": "0x014489b90c67a9fd91abe6ed1f4984bf06000000000000000000000000000000",
+      "tokens": [
+        "573408977134232659474009684011713942621559485782797037584918398168868061184",
+        "573408977134232659474009684011713942621559485782797037584918398168868061185"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.01,
+      "orderMinSize": 5,
+      "feeType": "crypto_fees_v2",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.01,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "1381.549502",
+      "volume24hr": 1381.549502,
+      "liquidity": "941.6524",
+      "spread": 0.04,
+      "bestBid": 0.86,
+      "bestAsk": 0.9,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T01:00:33Z",
+      "endDate": "2026-12-22T05:00:00Z"
+    },
+    "xrp-updown-4h-1797901200": {
+      "slug": "xrp-updown-4h-1797901200",
+      "event_title": "XRP Up or Down - December 21, 8:00PM-12:00AM ET",
+      "question": "XRP Up or Down - December 21, 8:00PM-12:00AM ET",
+      "conditionId": "0x018ae082a9741c204a0c8daf7b52a21b72000000000000000000000000000000",
+      "tokens": [
+        "697687257342973362824029321460759765574565020735455925673149255169970536448",
+        "697687257342973362824029321460759765574565020735455925673149255169970536449"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.001,
+      "orderMinSize": 5,
+      "feeType": "crypto_fees_v2",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.01,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "1310.366202",
+      "volume24hr": 1310.366202,
+      "liquidity": "842.3888",
+      "spread": 0.011,
+      "bestBid": 0.969,
+      "bestAsk": 0.98,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T01:00:33Z",
+      "endDate": "2026-12-22T05:00:00Z"
+    },
+    "btc-updown-5m-1797913200": {
+      "slug": "btc-updown-5m-1797913200",
+      "event_title": "Bitcoin Up or Down - December 21, 11:20PM-11:25PM ET",
+      "question": "Bitcoin Up or Down - December 21, 11:20PM-11:25PM ET",
+      "conditionId": "0x017287253299b43b7f682c13fbf093ebc3000000000000000000000000000000",
+      "tokens": [
+        "654666152571690367697169293684347234320257748923897671320256352328483864576",
+        "654666152571690367697169293684347234320257748923897671320256352328483864577"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.01,
+      "orderMinSize": 5,
+      "feeType": "crypto_btc_5m_15m_fees",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.05,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "449.944438",
+      "volume24hr": 449.944438,
+      "liquidity": "32153.45536441",
+      "spread": 0.01,
+      "bestBid": 0.46,
+      "bestAsk": 0.47,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T04:20:29Z",
+      "endDate": "2026-12-22T04:25:00Z"
+    },
+    "btc-updown-5m-1797913500": {
+      "slug": "btc-updown-5m-1797913500",
+      "event_title": "Bitcoin Up or Down - December 21, 11:25PM-11:30PM ET",
+      "question": "Bitcoin Up or Down - December 21, 11:25PM-11:30PM ET",
+      "conditionId": "0x01b60cf5adf3babb58b8720dd162ecde64000000000000000000000000000000",
+      "tokens": [
+        "773968458835318202017016564033548326523426842767373673478179980011894734848",
+        "773968458835318202017016564033548326523426842767373673478179980011894734849"
+      ],
+      "outcomes": [
+        "Up",
+        "Down"
+      ],
+      "feesEnabled": true,
+      "makerRebatesFeeShareBps": 10000,
+      "orderPriceMinTickSize": 0.01,
+      "orderMinSize": 5,
+      "feeType": "crypto_btc_5m_15m_fees",
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.05,
+        "takerOnly": true,
+        "rebateRate": 0.2
+      },
+      "clobRewards": null,
+      "rewardsMinSize": 50,
+      "rewardsMaxSpread": 4.5,
+      "volume": "33.804712",
+      "volume24hr": 33.804712,
+      "liquidity": "33189.37680647",
+      "spread": 0.01,
+      "bestBid": 0.49,
+      "bestAsk": 0.5,
+      "acceptingOrders": true,
+      "active": true,
+      "closed": false,
+      "startDate": "2026-12-21T04:25:28Z",
+      "endDate": "2026-12-22T04:30:00Z"
+    }
+  }
+}
