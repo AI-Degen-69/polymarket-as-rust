@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5m Near-Close מול Chainlink TWAP-60s — מה נבדק ומה יצא</title>
+<style>
+:root{
+  --bg:#0b0e14; --panel:#12161f; --panel2:#171c28; --line:#232a3a;
+  --txt:#e8ecf4; --mut:#9aa4b8; --up:#34d399; --down:#f87171;
+  --gold:#fbbf24; --blue:#60a5fa; --violet:#c084fc; --cyan:#22d3ee;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI",Arial,sans-serif;line-height:1.6;font-size:15px}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 18px 70px}
+code,.num,.ltr,.math{direction:ltr;unicode-bidi:isolate;font-family:Consolas,"Courier New",monospace}
+code{background:#0d1118;border:1px solid #1e2637;border-radius:5px;padding:1px 5px;font-size:.92em}
+.kicker{color:var(--cyan);font-size:13px;letter-spacing:.03em;font-weight:700}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.15;margin:8px 0 12px;letter-spacing:-.01em}
+.lead{font-size:18px;color:#dbe3f0;max-width:1020px;margin:0 0 16px}
+.bad{color:var(--down)} .good{color:var(--up)} .warn{color:var(--gold)} .mut{color:var(--mut)}
+.callout{background:linear-gradient(180deg,#151b28,#11151e);border:1px solid var(--line);border-right:4px solid var(--cyan);border-radius:14px;padding:15px 18px;margin:16px 0}
+.callout h2{font-size:16px;margin:0 0 7px;color:#dbeafe}
+.callout p{margin:6px 0;color:#cfd7e6}
+.callout.verdict{border-right-color:var(--down)}
+.callout.verdict h2{color:#fecaca}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px;margin:18px 0 22px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 12px}
+.stat small{display:block;color:var(--mut);font-size:12px;margin-bottom:3px}
+.stat b{font-size:23px;display:block;line-height:1.25}
+.stat span.sub2{display:block;color:#b6c2d6;font-size:11.5px;margin-top:2px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px 20px 18px;margin:18px 0}
+h2.sec{display:flex;align-items:center;gap:10px;font-size:23px;margin:0 0 6px;line-height:1.25}
+.n{display:inline-flex;width:30px;height:30px;border-radius:50%;background:rgba(96,165,250,.16);color:#93c5fd;align-items:center;justify-content:center;font-size:15px;font-weight:800;border:1px solid rgba(96,165,250,.35);flex:0 0 auto}
+.subtitle{color:var(--mut);font-size:14px;margin:0 0 14px}
+h3{font-size:16px;margin:16px 0 8px;color:#dbe3f0}
+h4{font-size:14px;margin:12px 0 6px;color:#c8d3e4}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h4{margin-top:0}
+.card p{margin:6px 0;color:#cfd7e6;font-size:14px}
+.fact-list{margin:8px 0 0;padding:0 18px 0 0;color:#cfd7e6;font-size:14px}
+.fact-list li{margin:5px 0}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line);background:#0f1522;color:#c8d3e4;margin:2px 0 2px 4px}
+.formula{background:#0d1118;border:1px solid #26324a;border-radius:12px;padding:12px 14px;margin:10px 0;direction:ltr;text-align:left;font-family:Consolas,monospace;font-size:13.5px;line-height:1.85;color:#dbeafe;overflow-x:auto}
+.formula .hl{color:var(--gold)}
+.formula .g{color:var(--up)}
+.timeline{background:#0d1118;border:1px solid var(--line);border-radius:14px;padding:16px 14px 10px;direction:ltr}
+.tl-track{position:relative;height:48px;background:#0f1522;border:1px solid #263247;border-radius:10px;overflow:hidden}
+.tl-twap{position:absolute;top:0;bottom:0;background:rgba(96,165,250,.16);border-left:1px solid rgba(96,165,250,.55)}
+.tl-window{position:absolute;top:0;bottom:0;background:rgba(251,191,36,.15)}
+.tl-marker{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--gold);box-shadow:0 0 10px rgba(251,191,36,.9);z-index:3}
+.tl-fill{position:absolute;top:0;bottom:0;width:2px;background:var(--up);z-index:2}
+.tl-note{position:absolute;top:9px;font-size:10.5px;color:#aebad0;white-space:nowrap;z-index:4;font-family:Consolas,monospace}
+.tl-scale{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--mut);font-family:Consolas,monospace}
+.tl-controls{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin-top:12px;direction:ltr}
+.tl-controls label{display:block;font-size:11.5px;color:var(--mut);margin-bottom:2px;text-align:left}
+.tl-controls input[type=range]{width:210px}
+.tl-readout{margin-top:10px;background:#0d1118;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:13px;color:#cfd7e6;line-height:1.9}
+.seg-btns{display:inline-flex;gap:4px}
+.seg-btns button{background:#0f1522;color:#c8d3e4;border:1px solid #2a3650;border-radius:8px;padding:4px 10px;font-family:Consolas,monospace;cursor:pointer}
+.seg-btns button.active{background:rgba(251,191,36,.18);border-color:rgba(251,191,36,.65);color:#fde68a}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0}
+.step{background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:12px}
+.step .sn{display:inline-flex;width:23px;height:23px;border-radius:50%;background:rgba(34,211,238,.14);color:#67e8f9;align-items:center;justify-content:center;font-size:12px;font-weight:800;border:1px solid rgba(34,211,238,.35);margin-bottom:5px}
+.step b{display:block;font-size:14px;margin-bottom:3px}
+.step p{margin:0;color:#b8c3d6;font-size:12.8px;line-height:1.55}
+.chartbox{background:#0d1118;border:1px solid var(--line);border-radius:14px;padding:10px;overflow-x:auto;direction:ltr}
+.chartbox svg{width:100%;height:auto;display:block;min-width:640px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin:8px 2px 0;font-size:12.5px;color:#b6c2d6}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:5px;vertical-align:middle}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 9px;border-bottom:1px solid #1d2333;text-align:right;white-space:nowrap}
+th{color:#b6c2d6;font-weight:700;background:#151b28;position:sticky;top:0;z-index:1}
+td.num,th.num{direction:ltr;text-align:right;font-variant-numeric:tabular-nums;font-family:Consolas,monospace}
+td code{font-size:11.5px}
+.scroll{max-height:500px;overflow:auto;border:1px solid var(--line);border-radius:12px;margin-top:10px;background:#0e121a}
+.pos-val{color:var(--up)} .neg-val{color:var(--down)}
+tr.tr-top td{background:rgba(251,191,36,.07)}
+tr.tr-top td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
+.heat-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px;margin-top:12px}
+.heat-panel{background:#0d1118;border:1px solid var(--line);border-radius:13px;padding:12px}
+.heat-title{font-size:13.5px;font-weight:700;color:#dbe3f0;margin-bottom:8px}
+.heat-grid{display:grid;grid-template-columns:78px repeat(4,1fr);gap:4px;direction:ltr}
+.hcell{padding:7px 5px;border-radius:7px;text-align:center;font-family:Consolas,monospace;font-size:11.5px;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.hcell.head{background:#151b28;color:#9aa4b8;font-weight:700;min-height:28px}
+.hcell.rowhead{background:#151b28;color:#9aa4b8;font-size:10.5px}
+.hcell.val b{font-size:12.5px;line-height:1.2}
+.hcell.val small{font-size:10px;color:#cbd5e1;margin-top:1px}
+.hcell.val.pos{color:#d1fae5} .hcell.val.neg{color:#fee2e2}
+.bar-list{margin-top:8px}
+.bar-row{display:grid;grid-template-columns:minmax(150px,1.5fr) minmax(120px,2fr) 88px;gap:10px;align-items:center;margin:7px 0}
+.bar-label{font-size:12.8px;color:#cfd7e6;line-height:1.3}
+.bar-label small{display:block;color:var(--mut);font-size:10.5px}
+.bar-track{height:14px;background:#0d1118;border:1px solid #202a3d;border-radius:999px;overflow:hidden}
+.bar-fill{height:100%;border-radius:999px}
+.fill-up{background:linear-gradient(90deg,#059669,#34d399)}
+.fill-blue{background:linear-gradient(90deg,#2563eb,#60a5fa)}
+.fill-down{background:linear-gradient(90deg,#b91c1c,#f87171)}
+.bar-val{direction:ltr;text-align:right;font-family:Consolas,monospace;font-size:12.5px;font-weight:700}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px}
+.ctrl{background:#0d1118;border:1px solid var(--line);border-radius:11px;padding:10px 12px;direction:ltr;text-align:left}
+.ctrl label{display:block;font-size:11.5px;color:var(--mut);margin-bottom:4px}
+.ctrl input[type=range]{width:100%}
+.ctrl select{background:#0f1522;color:var(--txt);border:1px solid #2a3650;border-radius:6px;padding:3px 6px}
+.ctrl output{font-family:Consolas,monospace;font-size:13px;color:#e8ecf4;float:right}
+.calc-out{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin-top:12px}
+.out{background:#0d1118;border:1px solid var(--line);border-radius:11px;padding:11px 12px}
+.out small{display:block;color:var(--mut);font-size:11.5px;margin-bottom:3px}
+.out b{font-size:19px;direction:ltr;display:block;font-family:Consolas,monospace}
+.reasons{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+.reason{background:var(--panel2);border:1px solid var(--line);border-top:3px solid var(--down);border-radius:12px;padding:13px}
+.reason h4{margin:0 0 6px;color:#fecaca;font-size:14px}
+.reason p{margin:0;color:#c8d3e4;font-size:13px;line-height:1.6}
+.reason .big{display:block;font-size:19px;font-weight:800;color:var(--txt);margin-bottom:4px;direction:ltr;text-align:right}
+details{background:#0d1118;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:12px}
+summary{cursor:pointer;color:#cbd5e1;font-size:13.5px;font-weight:700}
+footer{color:var(--mut);font-size:12px;margin-top:22px;line-height:1.8}
+@media (max-width:720px){
+  .bar-row{grid-template-columns:1fr 70px}
+  .bar-label{grid-column:1 / -1}
+  .bar-val{text-align:left}
+  .tl-controls{gap:10px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header>
+  <div class="kicker">מחקר 5m · 22 בדצמבר 2026 · קריאה בלבד · ללא שינוי קוד/קונפיג/הון</div>
+  <h1>5m Near-Close מול Chainlink <span class="ltr">TWAP-60s</span></h1>
+  <p class="lead"><b>הרעיון במשפט אחד:</b> בדקנו אם אפשר להרוויח ב-10 עד 45 השניות האחרונות של שוק BTC <span class="ltr">5m</span>, לפי כלל ההתחשבנות הרשמי, עומק ספר מלא, דיליי <span class="ltr">150ms</span>, עמלות מלאות וללא החזרים. <b class="bad">התשובה: לא נמצא יתרון שאפשר לסמוך עליו.</b></p>
+
+  <div class="callout">
+    <h2>קודם כל: "מה זה יום נוסף? מאיפה קיבלת יום אחר?"</h2>
+    <p><b>לא קיבלתי יום אחר.</b> כל הבדיקה שמוצגת כאן רצה על <b>יום אחד בלבד: <span class="ltr">2026-12-13</span></b>. הקבצים המקומיים הם של אותו יום: ספר מלא, BBO, עסקאות, <span class="ltr">Chainlink instant</span> ו-<span class="ltr">Chainlink TWAP-60s</span>. טווח הזמן בכיסוי הוא <span class="ltr">2026-12-12 23:55 UTC</span> עד <span class="ltr">2026-12-14 00:15 UTC</span> (כלומר 24 שעות של שווקי <span class="ltr">5m</span> שמוסמנים כ-<span class="ltr">2026-12-13</span>).</p>
+    <p>כשכתבתי "יום נוסף" בסעיף ההמשך, התכוונתי ל<b>המלצה להשיג יום נפרד</b> (למשל תאריך אחר) עם אותם סוגי נתונים, ולהריץ עליו את אותו קוד בלי לשנות פרמטרים. המטרה: לבדוק מחוץ למדגם אם זה לא מזל או כיוונון יתר. <b>יום כזה לא הורד ולא נבדק.</b></p>
+    <p><b>למה זה חשוב:</b> סרקנו 24 שילובים של פרמטרים על אותו יום. כשמנסים כל כך הרבה שילובים על יום אחד, כמעט תמיד יימצא מקטע חיובי במקרה. יום נפרד הוא המבחן האמיתי, והוא חסר.</p>
+  </div>
+</header>
+
+<div class="stats">
+  <div class="stat"><small>ימי נתונים שנבדקו</small><b>1</b><span class="sub2">2026-12-13 בלבד</span></div>
+  <div class="stat"><small>שווקי BTC 5m</small><b>292</b><span class="sub2">חלון UTC של 24 שעות</span></div>
+  <div class="stat"><small>אימות כלל ההתחשבנות</small><b class="good">287/287</b><span class="sub2">5 חלונות גבול חסרים</span></div>
+  <div class="stat"><small>שילובי סריקה</small><b>24</b><span class="sub2">2 מודלים × 4 S × 3 ספים</span></div>
+  <div class="stat"><small>המקטע הטוב ביותר</small><b class="good">+$86.67</b><span class="sub2">n=31 · clip 30 · עמלה 5%</span></div>
+  <div class="stat"><small>צפי מחירי השוק באותו מקטע</small><b class="bad">-$29.87</b><span class="sub2">השוק תמחר הפסד</span></div>
+</div>
+
+<section>
+  <h2 class="sec"><span class="n">1</span>מה בדיוק נבדק: נתונים, חלון וכלל ההתחשבנות</h2>
+  <p class="subtitle">כאן מפורטים הדאטה, החלון לכל שוק, ומה בדיוק מנסים לחזות.</p>
+
+  <div class="grid3">
+    <div class="card">
+      <h4>הדאטה</h4>
+      <ul class="fact-list">
+        <li><b>יום:</b> <span class="ltr">2026-12-13</span> (כיסוי <span class="ltr">UTC</span> של 24 שעות).</li>
+        <li><b>שווקים:</b> 292 שווקי <span class="ltr">BTC Up/Down 5m</span>, כל אחד 300 שניות.</li>
+        <li><b>Chainlink:</b> 86,400 שורות לכל פיד (<span class="ltr">instant</span> ו-<span class="ltr">TWAP-60s</span>), קצב של שורה לשנייה, בלי חורים.</li>
+        <li><b>Polymarket:</b> ספר פקודות מלא, <span class="ltr">BBO</span> ועסקאות ל-80 השניות האחרונות של כל שוק.</li>
+        <li><b>תוצאה:</b> <span class="ltr">Up</span> אם <span class="ltr">TWAP_60s(end) ≥ strike</span>. אומת ב-<span class="ltr">287/287</span> שווקים עם ערכי התחלה וסוף; 5 חלונות גבול חסרים.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>חלון ההחלטה לכל שוק</h4>
+      <p>כל שוק נמשך 300 שניות. הסריקה בוחנת כל שנייה בחלון של <span class="ltr">S</span> השניות האחרונות (<span class="ltr">S = 10 / 20 / 30 / 45</span>), מהשנייה <span class="ltr">E-S</span> עד שנייה <span class="ltr">E-1</span> לפני הסוף.</p>
+      <p>בכל שנייה <span class="ltr">T</span> נבדקים שני הצדדים (<span class="ltr">Up</span> ו-<span class="ltr">Down</span>). אם יש אות שעובר את הסף, נכנסים לעסקה אחת לכל היותר לאותו שוק, בשנייה הראשונה שבה הסף עבר.</p>
+      <p><b>מילוי:</b> ההחלטה נלקחת לפי הספר ב-<span class="ltr">T</span>, והמילוי המדומה מתבצע לפי הספר המלא ב-<span class="ltr">T + 150ms</span>.</p>
+    </div>
+    <div class="card">
+      <h4>מה נבדק ומה לא</h4>
+      <p><b>נבדק:</b> כניסה אחת לשוק, שני הצדדים, עומק ספר מלא, <span class="ltr">clip</span> של 30/10/5 מניות, עמלות 5% ו-7%, דיליי <span class="ltr">150ms</span>, ללא החזרי עמלות.</p>
+      <p><b>לא נבדק:</b> מסחר חי או <span class="ltr">paper</span>, החזרי עמלות, tier הארנק, יום נתונים נוסף, נכסים או טווחי זמן אחרים.</p>
+    </div>
+  </div>
+
+  <h3>ציר הזמן של שוק אחד (5 דקות)</h3>
+  <div class="timeline">
+    <div class="tl-track" id="tlTrack">
+      <div class="tl-twap" id="tlTwap"></div>
+      <div class="tl-window" id="tlWindow"></div>
+      <div class="tl-fill" id="tlFill"></div>
+      <div class="tl-marker" id="tlMarker"></div>
+      <div class="tl-note" id="tlNote" style="left:8px">E-300 (פתיחת השוק)</div>
+      <div class="tl-note" id="tlNoteEnd" style="right:8px">E (סוף + התחשבנות)</div>
+    </div>
+    <div class="tl-scale">
+      <span>E-300</span><span>E-240</span><span>E-180</span><span>E-120</span><span>E-60</span><span>E</span>
+    </div>
+    <div class="tl-controls">
+      <div>
+        <label>off — שניות לפני סוף השוק (מיקום T)</label>
+        <input type="range" id="offSlider" min="1" max="60" value="30" step="1">
+      </div>
+      <div>
+        <label>S — אורך חלון הסריקה</label>
+        <div class="seg-btns" id="sBtns">
+          <button data-s="10">10s</button><button data-s="20">20s</button><button data-s="30" class="active">30s</button><button data-s="45">45s</button>
+        </div>
+      </div>
+    </div>
+    <div class="tl-readout" id="tlReadout"></div>
+    <div class="legend">
+      <span><i style="background:#60a5fa"></i>חלון TWAP-60s (60 השניות האחרונות)</span>
+      <span><i style="background:#fbbf24"></i>אזור החלטה אפשרי (S השניות האחרונות)</span>
+      <span><i style="background:#34d399"></i>מילוי אחרי 150ms</span>
+    </div>
+  </div>
+
+  <h3>כלל ההתחשבנות ומה שצריך לחזות</h3>
+  <div class="formula">
+TWAP_60s(E) = (1 / 60) * sum(P_inst[t] for t = E-59 .. E)<br>
+Outcome = Up  if  <span class="hl">TWAP_60s(E) &gt;= strike</span>  else  Down
+  </div>
+  <p>בזמן ההחלטה <span class="ltr">T</span>, רק חלק מחלון ה-<span class="ltr">TWAP-60s</span> כבר ידוע. המודל מחשב:</p>
+  <div class="formula">
+known past + future part = 60 * strike  →  need = required future average change - P_now
+  </div>
+  <p><b>במילים פשוטות:</b> <span class="ltr">need</span> הוא השינוי הממוצע הנדרש במחיר ב-<span class="ltr">s</span> השניות שנותרו כדי שה-<span class="ltr">TWAP</span> ייגע ב-<span class="ltr">strike</span>. מכיוון שפיד ה-<span class="ltr">TWAP-60s</span> מגיע באיחור חציוני של כ-<span class="ltr">1003ms</span> (<span class="ltr">p90 1314ms</span>), השורה האחרונה שזמינה היא בדרך כלל בת <span class="ltr">1–2</span> שניות, ולכן <span class="ltr">s ≈ off + 1</span>. משתמשים רק בשורות שהתקבלו עד <span class="ltr">T</span> (<span class="ltr">recv_ms ≤ T</span>).</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>דוגמה אמיתית מהמקטע הטוב ביותר</h4>
+      <p><b>שוק:</b> <code>btc-updown-5m-1797151800</code> · שעת סיום <span class="ltr">08:55 UTC</span> · <span class="ltr">off=30s</span>.</p>
+      <p><b>מה המודל ראה:</b> <span class="ltr">P(Down) = 0.370</span>.</p>
+      <p><b>מה השוק הציע:</b> <span class="ltr">ask(Down) = 0.25</span>. עמלה למניה: <span class="ltr">0.05 × 0.25 × 0.75 = 0.0094</span>. <span class="ltr">edge = 0.370 - 0.25 - 0.0094 = 0.1106</span>, מעל הסף <span class="ltr">0.10</span>.</p>
+      <p><b>מה קרה בפועל:</b> אחרי <span class="ltr">150ms</span> קנינו 30 מניות ב-<span class="ltr">VWAP 0.24</span>. <span class="ltr">Down</span> ניצח, והתקבל <b class="good">+$22.53</b>.</p>
+      <p class="mut">הדוגמה הזו היא אחת משלוש העסקאות הגדולות — היא טובה, אבל לא מייצגת את כל 31 העסקאות.</p>
+    </div>
+    <div class="card">
+      <h4>למה <span class="ltr">Brier</span> הוא המדד המרכזי</h4>
+      <p><span class="ltr">Brier</span> = ממוצע ריבוע השגיאה בין ההסתברות שחזינו (<span class="ltr">0..1</span>) לתוצאה האמיתית (<span class="ltr">0</span> או <span class="ltr">1</span>). <b>ככל שהוא נמוך יותר, התחזית טובה יותר.</b></p>
+      <p>אם המודל באמת יודע משהו שהשוק לא יודע, ה-<span class="ltr">Brier</span> שלו צריך להיות נמוך מזה של מחיר השוק. אם השוק מנצח — אין עדות ליתרון מידע.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2 class="sec"><span class="n">2</span>איך נוצרה החלטת מסחר — צעד אחר צעד</h2>
+  <p class="subtitle">בכל שנייה בתוך חלון <span class="ltr">S</span> עוברים את 5 השלבים האלה. אפשר לשחק בסליידרים ולראות איך ה-<span class="ltr">edge</span> משתנה.</p>
+  <div class="steps">
+    <div class="step"><span class="sn">1</span><b>זמן החלטה T</b><p>לוקחים רק מידע שהתקבל עד <span class="ltr">T</span>: שורת <span class="ltr">TWAP</span> אחרונה, מחיר <span class="ltr">instant</span> אחרון וספר הפקודות.</p></div>
+    <div class="step"><span class="sn">2</span><b>הסתברות מודל</b><p>שני מודלים: <b>גאוסי</b> עם תנודתיות <span class="ltr">RMS</span> מ-900 השניות האחרונות, ו<b>אמפירי</b> שמשתמש בהתפלגות סטנדרטית של שעה אחרונה שהסתיימה עד <span class="ltr">t0</span> (בלי הצצה לעתיד).</p></div>
+    <div class="step"><span class="sn">3</span><b>יתרון גולמי</b><p>לכל צד מחשבים <span class="ltr">edge = p_model - ask - fee</span>, כאשר <span class="ltr">fee = rate × ask × (1-ask)</span>. נדרשים <span class="ltr">edge ≥ threshold</span>.</p></div>
+    <div class="step"><span class="sn">4</span><b>סימולציית מילוי</b><p>אחרי <span class="ltr">150ms</span> קוראים את הספר המלא ב-<span class="ltr">T+150ms</span> והולכים על רמות ה-<span class="ltr">ask</span> עד <span class="ltr">clip</span> מניות. נדרש מילוי מלא.</p></div>
+    <div class="step"><span class="sn">5</span><b>PnL נטו</b><p><span class="ltr">net = (won - VWAP) × shares - fee × shares</span>. ללא החזרי עמלות. כניסה אחת מקסימום לכל שוק.</p></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>פרמטרים שנסרקו</h4>
+      <div>
+        <span class="chip">S: 10 / 20 / 30 / 45 שניות</span>
+        <span class="chip">threshold: 0.02 / 0.05 / 0.10</span>
+        <span class="chip">latency: 150ms</span>
+        <span class="chip">clip: 30 ( robustness: 10, 5 )</span>
+        <span class="chip">fee: 5% / 7%</span>
+        <span class="chip">rebates: 0</span>
+        <span class="chip">models: gauss / wf_emp</span>
+      </div>
+      <p class="mut" style="margin-top:8px">עמלה 7% על המקטע הטוב ביותר (<span class="ltr">wf_emp, S=30, thr=0.10</span>) נתנה <span class="ltr">+$84.20</span> במקום <span class="ltr">+$86.67</span> — לא משנה את המסקנה.</p>
+    </div>
+    <div class="card">
+      <h4>מחשבון אינטראקטיבי: איך <span class="ltr">edge</span> נקבע?</h4>
+      <div class="calc">
+        <div class="ctrl"><label>p_model</label><input type="range" id="pIn" min="0.01" max="0.99" step="0.01" value="0.60"><output id="pOut">0.60</output></div>
+        <div class="ctrl"><label>ask price</label><input type="range" id="askIn" min="0.01" max="0.99" step="0.01" value="0.40"><output id="askOut">0.40</output></div>
+        <div class="ctrl"><label>fee rate</label><select id="feeSel"><option value="0.05">0.05 (5%)</option><option value="0.07">0.07 (7%)</option></select></div>
+        <div class="ctrl"><label>threshold</label><input type="range" id="thrIn" min="0.00" max="0.20" step="0.01" value="0.05"><output id="thrOut">0.05</output></div>
+        <div class="ctrl"><label>shares (clip)</label><input type="range" id="shIn" min="1" max="60" step="1" value="30"><output id="shOut">30</output></div>
+      </div>
+      <div class="calc-out">
+        <div class="out"><small>fee per share</small><b id="feeOut">0.0120</b></div>
+        <div class="out"><small>edge per share</small><b id="edgeOut">0.1880</b></div>
+        <div class="out"><small>סף</small><b id="passOut">עובר</b></div>
+        <div class="out"><small>צפי נטו (לפי המודל)</small><b id="expOut">+$5.64</b></div>
+        <div class="out"><small>אם ניצח</small><b id="winOut">+$17.64</b></div>
+        <div class="out"><small>אם הפסיד</small><b id="loseOut">-$12.36</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2 class="sec"><span class="n">3</span>תוצאה 1: מי חוזה טוב יותר — השוק או המודל?</h2>
+  <p class="subtitle">ככל שה-<span class="ltr">Brier</span> נמוך יותר, כך התחזית טובה יותר. בדקנו כל נקודת זמן בנפרד (<span class="ltr">off</span> = שניות לפני סוף השוק). <span class="ltr">n</span> = כמה שווקים נכללו בכל נקודה (נדרשת היסטוריה של שעה למודל האמפירי ושני צדי ספר).</p>
+  <div class="chartbox"><svg viewBox="0 0 860 340" role="img" aria-label="Brier score by offset"><line x1="62" y1="288.0" x2="842" y2="288.0" stroke="#232a3a" stroke-width="1"/><text x="54" y="292.0" text-anchor="end" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">0.000</text><line x1="62" y1="221.5" x2="842" y2="221.5" stroke="#232a3a" stroke-width="1"/><text x="54" y="225.5" text-anchor="end" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">0.015</text><line x1="62" y1="155.0" x2="842" y2="155.0" stroke="#232a3a" stroke-width="1"/><text x="54" y="159.0" text-anchor="end" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">0.030</text><line x1="62" y1="88.5" x2="842" y2="88.5" stroke="#232a3a" stroke-width="1"/><text x="54" y="92.5" text-anchor="end" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">0.045</text><line x1="62" y1="22.0" x2="842" y2="22.0" stroke="#232a3a" stroke-width="1"/><text x="54" y="26.0" text-anchor="end" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">0.060</text><rect x="78.0" y="270.2" width="38" height="17.8" rx="4" fill="#60a5fa" opacity="0.92"><title>שוק (mid) off=10s: 0.00401</title></rect><rect x="121.0" y="269.0" width="38" height="19.0" rx="4" fill="#fbbf24" opacity="0.92"><title>גאוסי (gauss) off=10s: 0.00429</title></rect><rect x="164.0" y="269.8" width="38" height="18.2" rx="4" fill="#c084fc" opacity="0.92"><title>אמפירי (wf_emp) off=10s: 0.00411</title></rect><text x="140.0" y="320" text-anchor="middle" fill="#c8d3e4" font-size="12" font-family="Consolas,monospace">off=10s</text><text x="140.0" y="335" text-anchor="middle" fill="#7f8aa3" font-size="10" font-family="Consolas,monospace">n=285</text><rect x="234.0" y="252.0" width="38" height="36.0" rx="4" fill="#60a5fa" opacity="0.92"><title>שוק (mid) off=20s: 0.00813</title></rect><rect x="277.0" y="247.6" width="38" height="40.4" rx="4" fill="#fbbf24" opacity="0.92"><title>גאוסי (gauss) off=20s: 0.00912</title></rect><rect x="320.0" y="249.0" width="38" height="39.0" rx="4" fill="#c084fc" opacity="0.92"><title>אמפירי (wf_emp) off=20s: 0.00879</title></rect><text x="296.0" y="320" text-anchor="middle" fill="#c8d3e4" font-size="12" font-family="Consolas,monospace">off=20s</text><text x="296.0" y="335" text-anchor="middle" fill="#7f8aa3" font-size="10" font-family="Consolas,monospace">n=284</text><rect x="390.0" y="206.4" width="38" height="81.6" rx="4" fill="#60a5fa" opacity="0.92"><title>שוק (mid) off=30s: 0.01841</title></rect><rect x="433.0" y="202.6" width="38" height="85.4" rx="4" fill="#fbbf24" opacity="0.92"><title>גאוסי (gauss) off=30s: 0.01926</title></rect><rect x="476.0" y="202.6" width="38" height="85.4" rx="4" fill="#c084fc" opacity="0.92"><title>אמפירי (wf_emp) off=30s: 0.01927</title></rect><text x="452.0" y="320" text-anchor="middle" fill="#c8d3e4" font-size="12" font-family="Consolas,monospace">off=30s</text><text x="452.0" y="335" text-anchor="middle" fill="#7f8aa3" font-size="10" font-family="Consolas,monospace">n=283</text><rect x="546.0" y="113.0" width="38" height="175.0" rx="4" fill="#60a5fa" opacity="0.92"><title>שוק (mid) off=45s: 0.03948</title></rect><rect x="589.0" y="101.8" width="38" height="186.2" rx="4" fill="#fbbf24" opacity="0.92"><title>גאוסי (gauss) off=45s: 0.04200</title></rect><rect x="632.0" y="101.4" width="38" height="186.6" rx="4" fill="#c084fc" opacity="0.92"><title>אמפירי (wf_emp) off=45s: 0.04208</title></rect><text x="608.0" y="320" text-anchor="middle" fill="#c8d3e4" font-size="12" font-family="Consolas,monospace">off=45s</text><text x="608.0" y="335" text-anchor="middle" fill="#7f8aa3" font-size="10" font-family="Consolas,monospace">n=283</text><rect x="702.0" y="47.0" width="38" height="241.0" rx="4" fill="#60a5fa" opacity="0.92"><title>שוק (mid) off=55s: 0.05436</title></rect><rect x="745.0" y="35.3" width="38" height="252.7" rx="4" fill="#fbbf24" opacity="0.92"><title>גאוסי (gauss) off=55s: 0.05700</title></rect><rect x="788.0" y="33.9" width="38" height="254.1" rx="4" fill="#c084fc" opacity="0.92"><title>אמפירי (wf_emp) off=55s: 0.05732</title></rect><text x="764.0" y="320" text-anchor="middle" fill="#c8d3e4" font-size="12" font-family="Consolas,monospace">off=55s</text><text x="764.0" y="335" text-anchor="middle" fill="#7f8aa3" font-size="10" font-family="Consolas,monospace">n=283</text></svg></div>
+  <div class="legend">
+    <span><i style="background:#60a5fa"></i>מחיר שוק (mid)</span>
+    <span><i style="background:#fbbf24"></i>מודל גאוסי (900s RMS)</span>
+    <span><i style="background:#c084fc"></i>מודל אמפירי (חלון נע שעה)</span>
+  </div>
+  <div class="scroll" style="max-height:none;margin-top:12px">
+    <table>
+      <thead><tr><th class="num">off</th><th class="num">n</th><th class="num">Brier שוק</th><th class="num">Brier גאוסי</th><th class="num">Brier אמפירי</th></tr></thead>
+      <tbody><tr><td class="num">10s</td><td class="num">285</td><td class="num">0.00401</td><td class="num">0.00429</td><td class="num">0.00411</td></tr><tr><td class="num">20s</td><td class="num">284</td><td class="num">0.00813</td><td class="num">0.00912</td><td class="num">0.00879</td></tr><tr><td class="num">30s</td><td class="num">283</td><td class="num">0.01841</td><td class="num">0.01926</td><td class="num">0.01927</td></tr><tr><td class="num">45s</td><td class="num">283</td><td class="num">0.03948</td><td class="num">0.04200</td><td class="num">0.04208</td></tr><tr><td class="num">55s</td><td class="num">283</td><td class="num">0.05436</td><td class="num">0.05700</td><td class="num">0.05732</td></tr></tbody>
+    </table>
+  </div>
+  <p style="margin:10px 0 0"><b>מה רואים:</b> בכל 5 נקודות הזמן, <b class="warn">מחיר השוק מנצח את שני המודלים</b>. לדוגמה ב-<span class="ltr">off=30s</span>: שוק <span class="ltr">0.01841</span>, גאוסי <span class="ltr">0.01926</span>, אמפירי <span class="ltr">0.01927</span>. אין עדות לכך שהמודל יודע משהו שהשוק לא יודע.</p>
+</section>
+
+<section>
+  <h2 class="sec"><span class="n">4</span>תוצאה 2: סריקת 24 השילובים — איפה היה רווח?</h2>
+  <p class="subtitle">כל תא הוא נטו בדולרים (<span class="ltr">PnL net</span>) עבור <span class="ltr">clip=30</span>, דיליי <span class="ltr">150ms</span>, עמלה <span class="ltr">5%</span>, ללא החזרים. <span class="ltr">n</span> = מספר העסקאות. ירוק = רווח, אדום = הפסד. <span class="ltr">S</span> הוא אורך חלון הסריקה בשניות לפני הסוף, <span class="ltr">thr</span> הוא הסף.</p>
+  <div class="heat-wrap">
+    <div class="heat-panel"><div class="heat-title">אמפירי — חלון נע שעה (wf_emp)</div><div class="heat-grid"><div class="hcell head"></div><div class="hcell head">S=10</div><div class="hcell head">S=20</div><div class="hcell head">S=30</div><div class="hcell head">S=45</div><div class="hcell rowhead">thr 0.02</div><div class="hcell val neg" style="background:rgba(248,113,113,0.09)" title="S=10 thr=0.02 n=14 net=-$5.07 expected=+$7.10 drop3=-$41.45 h1=-$21.94 h2=+$16.86"><b>-$5.07</b><small>n=14</small></div><div class="hcell val pos" style="background:rgba(52,211,153,0.09)" title="S=20 thr=0.02 n=31 net=+$2.74 expected=+$69.12 drop3=-$47.35 h1=-$4.64 h2=+$7.38"><b>+$2.74</b><small>n=31</small></div><div class="hcell val neg" style="background:rgba(248,113,113,0.08)" title="S=30 thr=0.02 n=56 net=-$0.51 expected=+$151.40 drop3=-$63.50 h1=+$10.48 h2=-$10.98"><b>-$0.51</b><small>n=56</small></div><div class="hcell val neg" style="background:rgba(248,113,113,0.16)" title="S=45 thr=0.02 n=116 net=-$30.75 expected=+$253.21 drop3=-$111.04 h1=+$32.29 h2=-$63.04"><b>-$30.75</b><small>n=116</small></div><div class="hcell rowhead">thr 0.05</div><div class="hcell val pos" style="background:rgba(52,211,153,0.17)" title="S=10 thr=0.05 n=9 net=+$33.61 expected=+$35.67 drop3=-$20.00 h1=+$10.99 h2=+$22.62"><b>+$33.61</b><small>n=9</small></div><div class="hcell val pos" style="background:rgba(52,211,153,0.12)" title="S=20 thr=0.05 n=25 net=+$15.56 expected=+$73.26 drop3=-$34.53 h1=+$8.46 h2=+$7.10"><b>+$15.56</b><small>n=25</small></div><div class="hcell val pos" style="background:rgba(52,211,153,0.11)" title="S=30 thr=0.05 n=48 net=+$11.73 expected=+$173.43 drop3=-$51.26 h1=+$32.35 h2=-$20.62"><b>+$11.73</b><small>n=48</small></div><div class="hcell val neg" style="background:rgba(248,113,113,0.28)" title="S=45 thr=0.05 n=80 net=-$73.80 expected=+$285.94 drop3=-$144.18 h1=+$62.90 h2=-$136.70"><b>-$73.80</b><small>n=80</small></div><div class="hcell rowhead">thr 0.10</div><div class="hcell val pos" style="background:rgba(52,211,153,0.23)" title="S=10 thr=0.10 n=6 net=+$55.57 expected=+$47.95 drop3=-$0.55 h1=+$25.96 h2=+$29.61"><b>+$55.57</b><small>n=6</small></div><div class="hcell val pos" style="background:rgba(52,211,153,0.08)" title="S=20 thr=0.10 n=14 net=+$0.33 expected=+$68.17 drop3=-$49.76 h1=+$13.26 h2=-$12.94"><b>+$0.33</b><small>n=14</small></div><div class="hcell val pos" style="background:rgba(52,211,153,0.31)" title="S=30 thr=0.10 n=31 net=+$86.67 expected=+$185.15 drop3=+$20.93 h1=+$65.47 h2=+$21.20"><b>+$86.67</b><small>n=31</small></div><div class="hcell val neg" style="background:rgba(248,113,113,0.39)" title="S=45 thr=0.10 n=54 net=-$116.89 expected=+$291.46 drop3=-$181.36 h1=-$12.18 h2=-$104.71"><b>-$116.89</b><small>n=54</small></div></div></div>
+    <div class="heat-panel"><div class="heat-title">גאוסי — 900s RMS</div><div class="heat-grid"><div class="hcell head"></div><div class="hcell head">S=10</div><div class="hcell head">S=20</div><div class="hcell head">S=30</div><div class="hcell head">S=45</div><div class="hcell rowhead">thr 0.02</div><div class="hcell val pos" style="background:rgba(52,211,153,0.16)" title="S=10 thr=0.02 n=12 net=+$30.32 expected=+$42.84 drop3=-$23.28 h1=+$12.52 h2=+$17.81"><b>+$30.32</b><small>n=12</small></div><div class="hcell val pos" style="background:rgba(52,211,153,0.12)" title="S=20 thr=0.02 n=22 net=+$13.33 expected=+$63.71 drop3=-$36.76 h1=+$9.37 h2=+$3.95"><b>+$13.33</b><small>n=22</small></div><div class="hcell val pos" style="background:rgba(52,211,153,0.21)" title="S=30 thr=0.02 n=49 net=+$47.95 expected=+$129.25 drop3=-$14.96 h1=+$33.90 h2=+$14.05"><b>+$47.95</b><small>n=49</small></div><div class="hcell val neg" style="background:rgba(248,113,113,0.29)" title="S=45 thr=0.02 n=84 net=-$80.94 expected=+$184.50 drop3=-$153.48 h1=+$31.33 h2=-$112.26"><b>-$80.94</b><small>n=84</small></div><div class="hcell rowhead">thr 0.05</div><div class="hcell val pos" style="background:rgba(52,211,153,0.16)" title="S=10 thr=0.05 n=9 net=+$31.61 expected=+$42.14 drop3=-$24.19 h1=+$9.42 h2=+$22.20"><b>+$31.61</b><small>n=9</small></div><div class="hcell val pos" style="background:rgba(52,211,153,0.13)" title="S=20 thr=0.05 n=20 net=+$20.36 expected=+$67.22 drop3=-$29.73 h1=+$10.43 h2=+$9.92"><b>+$20.36</b><small>n=20</small></div><div class="hcell val pos" style="background:rgba(52,211,153,0.25)" title="S=30 thr=0.05 n=37 net=+$65.49 expected=+$154.92 drop3=+$2.19 h1=+$51.59 h2=+$13.90"><b>+$65.49</b><small>n=37</small></div><div class="hcell val neg" style="background:rgba(248,113,113,0.52)" title="S=45 thr=0.05 n=69 net=-$165.51 expected=+$237.23 drop3=-$223.80 h1=-$27.02 h2=-$138.49"><b>-$165.51</b><small>n=69</small></div><div class="hcell rowhead">thr 0.10</div><div class="hcell val pos" style="background:rgba(52,211,153,0.22)" title="S=10 thr=0.10 n=8 net=+$51.29 expected=+$56.68 drop3=-$4.82 h1=+$24.23 h2=+$27.06"><b>+$51.29</b><small>n=8</small></div><div class="hcell val neg" style="background:rgba(248,113,113,0.09)" title="S=20 thr=0.10 n=15 net=-$3.09 expected=+$68.21 drop3=-$49.64 h1=+$0.24 h2=-$3.33"><b>-$3.09</b><small>n=15</small></div><div class="hcell val pos" style="background:rgba(52,211,153,0.12)" title="S=30 thr=0.10 n=28 net=+$15.46 expected=+$180.80 drop3=-$38.62 h1=+$21.71 h2=-$6.25"><b>+$15.46</b><small>n=28</small></div><div class="hcell val neg" style="background:rgba(248,113,113,0.32)" title="S=45 thr=0.10 n=45 net=-$91.65 expected=+$267.88 drop3=-$156.12 h1=+$1.54 h2=-$93.19"><b>-$91.65</b><small>n=45</small></div></div></div>
+  </div>
+  <p style="margin:12px 0 0"><b>מה רואים:</b> ב-<span class="ltr">S=45</span> כל השילובים שליליים. הרווחים החיוביים מרוכזים ב-<span class="ltr">S=20/30</span> ובמדגם קטן; המקטע הטוב ביותר הוא <span class="ltr">אמפירי, S=30, thr=0.10</span>: <b class="good">n=31, נטו +$86.67</b>. אבל הוא נבחר מתוך 24 ניסיונות על אותו יום — וזה בדיוק מה שדורש יום אימות נפרד.</p>
+
+  <h3>המקטע הטוב ביותר: עמודת הזמן של הרווח</h3>
+  <div class="chartbox"><svg viewBox="0 0 880 360" role="img" aria-label="Cumulative PnL over the day"><line x1="58" y1="312.0" x2="730" y2="312.0" stroke="#232a3a" stroke-width="1"/><text x="50" y="316.0" text-anchor="end" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">-$20.00</text><line x1="58" y1="269.0" x2="730" y2="269.0" stroke="#4b5a75" stroke-width="1" stroke-dasharray="4 4"/><text x="50" y="273.0" text-anchor="end" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">+$0.00</text><line x1="58" y1="215.3" x2="730" y2="215.3" stroke="#232a3a" stroke-width="1"/><text x="50" y="219.3" text-anchor="end" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">+$25.00</text><line x1="58" y1="161.6" x2="730" y2="161.6" stroke="#232a3a" stroke-width="1"/><text x="50" y="165.6" text-anchor="end" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">+$50.00</text><line x1="58" y1="107.9" x2="730" y2="107.9" stroke="#232a3a" stroke-width="1"/><text x="50" y="111.9" text-anchor="end" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">+$75.00</text><line x1="58" y1="54.2" x2="730" y2="54.2" stroke="#232a3a" stroke-width="1"/><text x="50" y="58.2" text-anchor="end" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">+$100.00</text><line x1="58.0" y1="22" x2="58.0" y2="312" stroke="#1a2130" stroke-width="1"/><text x="58.0" y="338" text-anchor="middle" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">00:00</text><line x1="170.0" y1="22" x2="170.0" y2="312" stroke="#1a2130" stroke-width="1"/><text x="170.0" y="338" text-anchor="middle" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">04:00</text><line x1="282.0" y1="22" x2="282.0" y2="312" stroke="#1a2130" stroke-width="1"/><text x="282.0" y="338" text-anchor="middle" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">08:00</text><line x1="394.0" y1="22" x2="394.0" y2="312" stroke="#1a2130" stroke-width="1"/><text x="394.0" y="338" text-anchor="middle" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">12:00</text><line x1="506.0" y1="22" x2="506.0" y2="312" stroke="#1a2130" stroke-width="1"/><text x="506.0" y="338" text-anchor="middle" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">16:00</text><line x1="618.0" y1="22" x2="618.0" y2="312" stroke="#1a2130" stroke-width="1"/><text x="618.0" y="338" text-anchor="middle" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">20:00</text><line x1="730.0" y1="22" x2="730.0" y2="312" stroke="#1a2130" stroke-width="1"/><text x="730.0" y="338" text-anchor="middle" fill="#9aa4b8" font-size="11" font-family="Consolas,monospace">24:00</text><text x="394.0" y="355" text-anchor="middle" fill="#7f8aa3" font-size="11">UTC time of market close (2026-12-13)</text><path d="M 58.0 269.0 L 81.3 270.4 L 83.7 274.9 L 86.0 283.6 L 88.3 258.0 L 90.7 259.3 L 100.0 269.9 L 111.7 239.8 L 132.7 200.7 L 191.0 185.3 L 202.7 185.9 L 221.3 171.7 L 268.0 174.4 L 286.7 155.8 L 307.7 107.4 L 314.7 110.8 L 347.3 117.0 L 389.3 128.4 L 403.3 129.8 L 429.0 133.1 L 471.0 88.7 L 522.3 129.0 L 529.3 80.6 L 569.0 53.1 L 571.3 71.8 L 580.7 78.6 L 601.7 45.9 L 625.0 45.2 L 674.0 50.6 L 695.0 60.0 L 697.3 69.5 L 720.7 82.9" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="81.3" cy="270.4" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 00:50 btc-updown-5m-1797122700 up net=-$0.63 cum=-$0.63</title></circle><circle cx="83.7" cy="274.9" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 00:55 btc-updown-5m-1797123000 down net=-$2.08 cum=-$2.71</title></circle><circle cx="86.0" cy="283.6" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 01:00 btc-updown-5m-1797123300 up net=-$4.07 cum=-$6.78</title></circle><circle cx="88.3" cy="258.0" r="3.4" fill="#34d399" stroke="#34d399" stroke-width="1"><title>wf_emp 01:05 btc-updown-5m-1797123600 down net=+$11.94 cum=+$5.16</title></circle><circle cx="90.7" cy="259.3" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 01:10 btc-updown-5m-1797123900 down net=-$0.63 cum=+$4.53</title></circle><circle cx="100.0" cy="269.9" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 01:30 btc-updown-5m-1797125100 down net=-$4.95 cum=-$0.42</title></circle><circle cx="111.7" cy="239.8" r="3.4" fill="#34d399" stroke="#34d399" stroke-width="1"><title>wf_emp 01:55 btc-updown-5m-1797126600 down net=+$14.05 cum=+$13.63</title></circle><circle cx="132.7" cy="200.7" r="3.4" fill="#34d399" stroke="#34d399" stroke-width="1"><title>wf_emp 02:40 btc-updown-5m-1797129300 up net=+$18.17 cum=+$31.80</title></circle><circle cx="191.0" cy="185.3" r="3.4" fill="#34d399" stroke="#34d399" stroke-width="1"><title>wf_emp 04:45 btc-updown-5m-1797136800 up net=+$7.19 cum=+$38.99</title></circle><circle cx="202.7" cy="185.9" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 05:10 btc-updown-5m-1797138300 up net=-$0.31 cum=+$38.68</title></circle><circle cx="221.3" cy="171.7" r="3.4" fill="#34d399" stroke="#34d399" stroke-width="1"><title>wf_emp 05:50 btc-updown-5m-1797140700 down net=+$6.63 cum=+$45.31</title></circle><circle cx="268.0" cy="174.4" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 07:30 btc-updown-5m-1797146700 up net=-$1.26 cum=+$44.05</title></circle><circle cx="286.7" cy="155.8" r="3.4" fill="#34d399" stroke="#34d399" stroke-width="1"><title>wf_emp 08:10 btc-updown-5m-1797149100 up net=+$8.66 cum=+$52.71</title></circle><circle cx="307.7" cy="107.4" r="3.4" fill="#34d399" stroke="#34d399" stroke-width="1"><title>wf_emp 08:55 btc-updown-5m-1797151800 down net=+$22.53 cum=+$75.24</title></circle><circle cx="314.7" cy="110.8" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 09:10 btc-updown-5m-1797152700 down net=-$1.57 cum=+$73.67</title></circle><circle cx="347.3" cy="117.0" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 10:20 btc-updown-5m-1797156900 down net=-$2.89 cum=+$70.78</title></circle><circle cx="389.3" cy="128.4" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 11:50 btc-updown-5m-1797162300 up net=-$5.31 cum=+$65.47</title></circle><circle cx="403.3" cy="129.8" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 12:20 btc-updown-5m-1797164100 down net=-$0.63 cum=+$64.84</title></circle><circle cx="429.0" cy="133.1" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 13:15 btc-updown-5m-1797167400 down net=-$1.57 cum=+$63.27</title></circle><circle cx="471.0" cy="88.7" r="3.4" fill="#34d399" stroke="#34d399" stroke-width="1"><title>wf_emp 14:45 btc-updown-5m-1797172800 down net=+$20.68 cum=+$83.95</title></circle><circle cx="522.3" cy="129.0" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 16:35 btc-updown-5m-1797179400 up net=-$18.78 cum=+$65.17</title></circle><circle cx="529.3" cy="80.6" r="3.4" fill="#34d399" stroke="#34d399" stroke-width="1"><title>wf_emp 16:50 btc-updown-5m-1797180300 up net=+$22.53 cum=+$87.70</title></circle><circle cx="569.0" cy="53.1" r="3.4" fill="#34d399" stroke="#34d399" stroke-width="1"><title>wf_emp 18:15 btc-updown-5m-1797185400 down net=+$12.83 cum=+$100.53</title></circle><circle cx="571.3" cy="71.8" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 18:20 btc-updown-5m-1797185700 up net=-$8.73 cum=+$91.80</title></circle><circle cx="580.7" cy="78.6" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 18:40 btc-updown-5m-1797186900 up net=-$3.14 cum=+$88.66</title></circle><circle cx="601.7" cy="45.9" r="3.4" fill="#34d399" stroke="#34d399" stroke-width="1"><title>wf_emp 19:25 btc-updown-5m-1797189600 up net=+$15.23 cum=+$103.89</title></circle><circle cx="625.0" cy="45.2" r="3.4" fill="#34d399" stroke="#34d399" stroke-width="1"><title>wf_emp 20:15 btc-updown-5m-1797192600 down net=+$0.29 cum=+$104.18</title></circle><circle cx="674.0" cy="50.6" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 22:00 btc-updown-5m-1797198900 down net=-$2.51 cum=+$101.67</title></circle><circle cx="695.0" cy="60.0" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 22:45 btc-updown-5m-1797201600 down net=-$4.38 cum=+$97.29</title></circle><circle cx="697.3" cy="69.5" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 22:50 btc-updown-5m-1797201900 down net=-$4.38 cum=+$92.91</title></circle><circle cx="720.7" cy="82.9" r="3.4" fill="#f87171" stroke="#34d399" stroke-width="1"><title>wf_emp 23:40 btc-updown-5m-1797204900 down net=-$6.24 cum=+$86.67</title></circle><text x="730.7" y="86.9" fill="#34d399" font-size="12" font-family="Consolas,monospace">wf_emp +$86.67</text><path d="M 58.0 269.0 L 60.3 264.1 L 83.7 268.6 L 86.0 277.3 L 88.3 251.7 L 90.7 253.0 L 100.0 290.6 L 111.7 260.4 L 132.7 221.3 L 191.0 205.9 L 221.3 201.0 L 223.7 205.0 L 268.0 207.7 L 286.7 189.1 L 307.7 140.1 L 312.3 134.5 L 314.7 137.9 L 347.3 144.1 L 380.0 146.8 L 389.3 158.2 L 403.3 159.6 L 429.0 163.0 L 438.3 156.8 L 471.0 117.6 L 522.3 175.3 L 529.3 127.5 L 569.0 109.5 L 571.3 128.3 L 580.7 131.0 L 601.7 98.3 L 611.0 113.0 L 625.0 112.4 L 655.3 114.4 L 664.7 109.5 L 674.0 114.9 L 695.0 129.6 L 697.3 114.9 L 720.7 128.3" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="60.3" cy="264.1" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 00:05 btc-updown-5m-1797120000 up net=+$2.29 cum=+$2.29</title></circle><circle cx="83.7" cy="268.6" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 00:55 btc-updown-5m-1797123000 down net=-$2.08 cum=+$0.21</title></circle><circle cx="86.0" cy="277.3" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 01:00 btc-updown-5m-1797123300 up net=-$4.07 cum=-$3.86</title></circle><circle cx="88.3" cy="251.7" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 01:05 btc-updown-5m-1797123600 down net=+$11.94 cum=+$8.08</title></circle><circle cx="90.7" cy="253.0" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 01:10 btc-updown-5m-1797123900 down net=-$0.63 cum=+$7.45</title></circle><circle cx="100.0" cy="290.6" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 01:30 btc-updown-5m-1797125100 down net=-$17.47 cum=-$10.02</title></circle><circle cx="111.7" cy="260.4" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 01:55 btc-updown-5m-1797126600 down net=+$14.05 cum=+$4.03</title></circle><circle cx="132.7" cy="221.3" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 02:40 btc-updown-5m-1797129300 up net=+$18.17 cum=+$22.20</title></circle><circle cx="191.0" cy="205.9" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 04:45 btc-updown-5m-1797136800 up net=+$7.19 cum=+$29.39</title></circle><circle cx="221.3" cy="201.0" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 05:50 btc-updown-5m-1797140700 down net=+$2.29 cum=+$31.68</title></circle><circle cx="223.7" cy="205.0" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 05:55 btc-updown-5m-1797141000 down net=-$1.88 cum=+$29.80</title></circle><circle cx="268.0" cy="207.7" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 07:30 btc-updown-5m-1797146700 up net=-$1.26 cum=+$28.54</title></circle><circle cx="286.7" cy="189.1" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 08:10 btc-updown-5m-1797149100 up net=+$8.66 cum=+$37.20</title></circle><circle cx="307.7" cy="140.1" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 08:55 btc-updown-5m-1797151800 down net=+$22.83 cum=+$60.03</title></circle><circle cx="312.3" cy="134.5" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 09:05 btc-updown-5m-1797152400 down net=+$2.58 cum=+$62.61</title></circle><circle cx="314.7" cy="137.9" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 09:10 btc-updown-5m-1797152700 down net=-$1.57 cum=+$61.04</title></circle><circle cx="347.3" cy="144.1" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 10:20 btc-updown-5m-1797156900 down net=-$2.89 cum=+$58.15</title></circle><circle cx="380.0" cy="146.8" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 11:30 btc-updown-5m-1797161100 down net=-$1.26 cum=+$56.89</title></circle><circle cx="389.3" cy="158.2" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 11:50 btc-updown-5m-1797162300 up net=-$5.31 cum=+$51.58</title></circle><circle cx="403.3" cy="159.6" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 12:20 btc-updown-5m-1797164100 down net=-$0.63 cum=+$50.95</title></circle><circle cx="429.0" cy="163.0" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 13:15 btc-updown-5m-1797167400 down net=-$1.57 cum=+$49.38</title></circle><circle cx="438.3" cy="156.8" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 13:35 btc-updown-5m-1797168600 up net=+$2.87 cum=+$52.25</title></circle><circle cx="471.0" cy="117.6" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 14:45 btc-updown-5m-1797172800 down net=+$18.25 cum=+$70.50</title></circle><circle cx="522.3" cy="175.3" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 16:35 btc-updown-5m-1797179400 up net=-$26.85 cum=+$43.65</title></circle><circle cx="529.3" cy="127.5" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 16:50 btc-updown-5m-1797180300 up net=+$22.22 cum=+$65.87</title></circle><circle cx="569.0" cy="109.5" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 18:15 btc-updown-5m-1797185400 down net=+$8.39 cum=+$74.26</title></circle><circle cx="571.3" cy="128.3" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 18:20 btc-updown-5m-1797185700 up net=-$8.73 cum=+$65.53</title></circle><circle cx="580.7" cy="131.0" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 18:40 btc-updown-5m-1797186900 up net=-$1.26 cum=+$64.27</title></circle><circle cx="601.7" cy="98.3" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 19:25 btc-updown-5m-1797189600 up net=+$15.23 cum=+$79.50</title></circle><circle cx="611.0" cy="113.0" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 19:45 btc-updown-5m-1797190800 up net=-$6.86 cum=+$72.64</title></circle><circle cx="625.0" cy="112.4" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 20:15 btc-updown-5m-1797192600 down net=+$0.29 cum=+$72.93</title></circle><circle cx="655.3" cy="114.4" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 21:20 btc-updown-5m-1797196500 down net=-$0.94 cum=+$71.99</title></circle><circle cx="664.7" cy="109.5" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 21:40 btc-updown-5m-1797197700 down net=+$2.29 cum=+$74.28</title></circle><circle cx="674.0" cy="114.9" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 22:00 btc-updown-5m-1797198900 down net=-$2.51 cum=+$71.77</title></circle><circle cx="695.0" cy="129.6" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 22:45 btc-updown-5m-1797201600 down net=-$6.86 cum=+$64.91</title></circle><circle cx="697.3" cy="114.9" r="3.4" fill="#34d399" stroke="#60a5fa" stroke-width="1"><title>gauss 22:50 btc-updown-5m-1797201900 up net=+$6.83 cum=+$71.74</title></circle><circle cx="720.7" cy="128.3" r="3.4" fill="#f87171" stroke="#60a5fa" stroke-width="1"><title>gauss 23:40 btc-updown-5m-1797204900 down net=-$6.24 cum=+$65.50</title></circle><text x="730.7" y="132.3" fill="#60a5fa" font-size="12" font-family="Consolas,monospace">gauss +$65.50</text></svg></div>
+  <div class="legend">
+    <span><i style="background:#34d399"></i>אמפירי S=30 thr=0.10 — סה״כ +$86.67</span>
+    <span><i style="background:#60a5fa"></i>גאוסי S=30 thr=0.05 — סה״כ +$65.50</span>
+    <span><i style="background:#f87171"></i>נקודה אדומה = עסקה מפסידה</span>
+  </div>
+  <p style="margin:10px 0 0">הקו מצטבר לפי זמן הסגירה של השוק. <span class="ltr">wf_emp</span> הגיע לשיא של <span class="ltr">+$104.18</span> וירד ל-<span class="ltr">+$86.67</span>; שלוש העסקאות הגדולות בלבד תרמו <span class="ltr">+$65.74</span> — כ-<span class="ltr">76%</span> מכלל הרווח.</p>
+</section>
+
+<section>
+  <h2 class="sec"><span class="n">5</span>תוצאה 3: האם הרווח בקטע הטוב אמיתי או מקרי?</h2>
+  <p class="subtitle">אותן 31 עסקאות. בודקים אם הרווח שורד שינוי גודל, מגבלות זמן ספר, ושליטה בעסקאות הגדולות.</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>ממומש מול צפיות</h4>
+      <div class="bar-list"><div class="bar-row"><div class="bar-label">רווח ממומש (PnL נטו)<small>n=31 · clip 30 · עמלה 5%</small></div><div class="bar-track"><div class="bar-fill fill-up" style="width:45.6%"></div></div><div class="bar-val">+$86.67</div></div><div class="bar-row"><div class="bar-label">צפי המודל המכויל<small>לפני לוטו · פער של $98.48 מהמציאות</small></div><div class="bar-track"><div class="bar-fill fill-blue" style="width:97.4%"></div></div><div class="bar-val">+$185.15</div></div><div class="bar-row"><div class="bar-label">צפי מחירי השוק<small>מה שהשוק תמחר באותו רגע</small></div><div class="bar-track"><div class="bar-fill fill-down" style="width:15.7%"></div></div><div class="bar-val">-$29.87</div></div></div>
+      <p class="mut" style="margin-top:8px">המודל ציפה ל-<span class="ltr">+$185.15</span>, השוק תמחר <span class="ltr">-$29.87</span>, ובפועל התקבל <span class="ltr">+$86.67</span>. הפער מהמודל (<span class="ltr">-$98.48</span>) גדול בהרבה ממה שתוחלת אמינה אמורה להראות על מדגם כזה.</p>
+    </div>
+    <div class="card">
+      <h4>רגישות לגודל פוזיציה (clip)</h4>
+      <div class="bar-list"><div class="bar-row"><div class="bar-label">clip 30 מניות<small>ברירת המחדל של הסריקה</small></div><div class="bar-track"><div class="bar-fill fill-up" style="width:86.7%"></div></div><div class="bar-val">+$86.67</div></div><div class="bar-row"><div class="bar-label">clip 10 מניות<small>אותן 31 עסקאות</small></div><div class="bar-track"><div class="bar-fill fill-up" style="width:30.6%"></div></div><div class="bar-val">+$30.57</div></div><div class="bar-row"><div class="bar-label">clip 5 מניות<small>אותן 31 עסקאות</small></div><div class="bar-track"><div class="bar-fill fill-up" style="width:15.5%"></div></div><div class="bar-val">+$15.51</div></div></div>
+      <p class="mut" style="margin-top:8px">אותן 31 עסקאות בדיוק. עם <span class="ltr">clip</span> של 5 מניות הרווח יורד ל-<span class="ltr">+$15.51</span>, כלומר ה-<span class="ltr">$86.67</span> תלוי בעיקר בסיכון של 30 מניות בעסקה.</p>
+    </div>
+  </div>
+
+  <h3>בדיקות עמידות (אותן 31 עסקאות, clip=30, עמלה 5%)</h3>
+  <div class="bar-list"><div class="bar-row"><div class="bar-label">בסיס — כל 31 העסקאות<small>n=31</small></div><div class="bar-track"><div class="bar-fill fill-up" style="width:82.5%"></div></div><div class="bar-val">+$86.67</div></div><div class="bar-row"><div class="bar-label">ללא 3 העסקאות הגדולות<small>נשארות 28 עסקאות</small></div><div class="bar-track"><div class="bar-fill fill-up" style="width:19.9%"></div></div><div class="bar-val">+$20.93</div></div><div class="bar-row"><div class="bar-label">ללא טריידים שטרפו את ה-ask בחלון 150ms<small>n=23</small></div><div class="bar-track"><div class="bar-fill fill-up" style="width:53.6%"></div></div><div class="bar-val">+$56.23</div></div><div class="bar-row"><div class="bar-label">ללא טריידים בשנייה האחרונה לפני המילוי<small>n=8</small></div><div class="bar-track"><div class="bar-fill fill-down" style="width:27.0%"></div></div><div class="bar-val">-$28.37</div></div><div class="bar-row"><div class="bar-label">גיל הספר עד 200ms לפני המילוי<small>n=26</small></div><div class="bar-track"><div class="bar-fill fill-up" style="width:92.0%"></div></div><div class="bar-val">+$96.60</div></div><div class="bar-row"><div class="bar-label">מחצית ראשונה של היום<small>n=17</small></div><div class="bar-track"><div class="bar-fill fill-up" style="width:62.4%"></div></div><div class="bar-val">+$65.47</div></div><div class="bar-row"><div class="bar-label">מחצית שנייה של היום<small>n=14</small></div><div class="bar-track"><div class="bar-fill fill-up" style="width:20.2%"></div></div><div class="bar-val">+$21.20</div></div><div class="bar-row"><div class="bar-label">צד Up בלבד<small>n=13</small></div><div class="bar-track"><div class="bar-fill fill-up" style="width:28.1%"></div></div><div class="bar-val">+$29.55</div></div><div class="bar-row"><div class="bar-label">צד Down בלבד<small>n=18</small></div><div class="bar-track"><div class="bar-fill fill-up" style="width:54.4%"></div></div><div class="bar-val">+$57.12</div></div></div>
+  <p style="margin:10px 0 0"><b>הנקודה הקריטית:</b> כשמסירים עסקאות שבשנייה האחרונה שלפני המילוי נסחרו במחיר <span class="ltr">≤ VWAP</span> (כלומר מישהו כבר יכול היה לקנות/למכור שם לפנינו), נשארות <span class="ltr">8</span> עסקאות והנטו הופך ל-<b class="bad">-$28.37</b>. זה סימן חזק שהרבה מה"יתרון" הוא הצעה מיושנת או תור שכבר נאכל, לא כסף שאפשר ללכוד.</p>
+
+  <h3>דוגמה לבעיית הצעה מיושנת (<span class="ltr">wf_emp, S=10, thr=0.05</span>)</h3>
+  <div class="card">
+    <p>במקטע הקטן הזה (<span class="ltr">n=9</span>, נטו <span class="ltr">+$33.61</span>) העסקה הגדולה ביותר היא בשוק <code>btc-updown-5m-1797172800</code> ב-<span class="ltr">14:45 UTC</span>: המודל ראה <span class="ltr">ask=0.03</span> ונתן <span class="ltr">P(Down)=0.084</span>. אחרי <span class="ltr">150ms</span> הספר כבר היה ב-<span class="ltr">VWAP 0.09</span> — כלומר מחיר <span class="ltr">0.03</span> היה הצעה ישנה/נאכלה. העסקה בכל זאת נרשמה כ-<span class="ltr">+$27.18</span> רק כי <span class="ltr">Down</span> ניצח, לא כי היה יתרון אמיתי במחיר.</p>
+  </div>
+</section>
+
+<section>
+  <h2 class="sec"><span class="n">6</span>טבלאות מלאות: כל 31 העסקאות וכל 24 הסריקות</h2>
+  <p class="subtitle">המקטע הטוב ביותר: <span class="ltr">אמפירי (חלון נע שעה), S=30, thr=0.10, fee=0.05, latency=150ms, clip=30</span>. שורות מוזהבות = 3 העסקאות הגדולות.</p>
+  <div class="scroll">
+    <table>
+      <thead><tr>
+        <th class="num">#</th><th class="num">UTC</th><th class="num">market</th><th class="num">side</th>
+        <th class="num">off s</th><th class="num">p_model</th><th class="num">ask@T</th>
+        <th class="num">fill VWAP</th><th class="num">won</th><th class="num">net $</th>
+        <th class="num">book age ms</th><th class="num">eaten ≤ VWAP</th>
+      </tr></thead>
+      <tbody><tr><td class="num">1</td><td class="num">00:50</td><td class="num">btc-updown-5m-1797122700</td><td class="num">Up</td><td class="num">29</td><td class="num">0.122</td><td class="num">0.020</td><td class="num">0.020</td><td class="num">✗</td><td class="num neg-val">-$0.63</td><td class="num">318</td><td class="num">95.0</td></tr><tr><td class="num">2</td><td class="num">00:55</td><td class="num">btc-updown-5m-1797123000</td><td class="num">Down</td><td class="num">30</td><td class="num">0.201</td><td class="num">0.060</td><td class="num">0.066</td><td class="num">✗</td><td class="num neg-val">-$2.08</td><td class="num">205</td><td class="num"></td></tr><tr><td class="num">3</td><td class="num">01:00</td><td class="num">btc-updown-5m-1797123300</td><td class="num">Up</td><td class="num">30</td><td class="num">0.669</td><td class="num">0.200</td><td class="num">0.130</td><td class="num">✗</td><td class="num neg-val">-$4.07</td><td class="num">45</td><td class="num"></td></tr><tr><td class="num">4</td><td class="num">01:05</td><td class="num">btc-updown-5m-1797123600</td><td class="num">Down</td><td class="num">30</td><td class="num">0.747</td><td class="num">0.590</td><td class="num">0.590</td><td class="num">✓</td><td class="num pos-val">+$11.94</td><td class="num">118</td><td class="num">7.9</td></tr><tr><td class="num">5</td><td class="num">01:10</td><td class="num">btc-updown-5m-1797123900</td><td class="num">Down</td><td class="num">27</td><td class="num">0.579</td><td class="num">0.020</td><td class="num">0.020</td><td class="num">✗</td><td class="num neg-val">-$0.63</td><td class="num">9</td><td class="num">25.0</td></tr><tr><td class="num">6</td><td class="num">01:30</td><td class="num">btc-updown-5m-1797125100</td><td class="num">Down</td><td class="num">24</td><td class="num">0.612</td><td class="num">0.190</td><td class="num">0.158</td><td class="num">✗</td><td class="num neg-val">-$4.95</td><td class="num">21</td><td class="num"></td></tr><tr><td class="num">7</td><td class="num">01:55</td><td class="num">btc-updown-5m-1797126600</td><td class="num">Down</td><td class="num">30</td><td class="num">0.745</td><td class="num">0.490</td><td class="num">0.519</td><td class="num">✓</td><td class="num pos-val">+$14.05</td><td class="num">67</td><td class="num"></td></tr><tr><td class="num">8</td><td class="num">02:40</td><td class="num">btc-updown-5m-1797129300</td><td class="num">Up</td><td class="num">30</td><td class="num">0.593</td><td class="num">0.360</td><td class="num">0.383</td><td class="num">✓</td><td class="num pos-val">+$18.17</td><td class="num">18</td><td class="num"></td></tr><tr><td class="num">9</td><td class="num">04:45</td><td class="num">btc-updown-5m-1797136800</td><td class="num">Up</td><td class="num">30</td><td class="num">0.716</td><td class="num">0.590</td><td class="num">0.751</td><td class="num">✓</td><td class="num pos-val">+$7.19</td><td class="num">30</td><td class="num"></td></tr><tr><td class="num">10</td><td class="num">05:10</td><td class="num">btc-updown-5m-1797138300</td><td class="num">Up</td><td class="num">30</td><td class="num">0.181</td><td class="num">0.010</td><td class="num">0.010</td><td class="num">✗</td><td class="num neg-val">-$0.31</td><td class="num">4</td><td class="num"></td></tr><tr><td class="num">11</td><td class="num">05:50</td><td class="num">btc-updown-5m-1797140700</td><td class="num">Down</td><td class="num">22</td><td class="num">0.947</td><td class="num">0.770</td><td class="num">0.770</td><td class="num">✓</td><td class="num pos-val">+$6.63</td><td class="num">41</td><td class="num">15.0</td></tr><tr><td class="num">12</td><td class="num">07:30</td><td class="num">btc-updown-5m-1797146700</td><td class="num">Up</td><td class="num">30</td><td class="num">0.221</td><td class="num">0.040</td><td class="num">0.040</td><td class="num">✗</td><td class="num neg-val">-$1.26</td><td class="num">47</td><td class="num"></td></tr><tr><td class="num">13</td><td class="num">08:10</td><td class="num">btc-updown-5m-1797149100</td><td class="num">Up</td><td class="num">30</td><td class="num">0.816</td><td class="num">0.700</td><td class="num">0.701</td><td class="num">✓</td><td class="num pos-val">+$8.66</td><td class="num">14</td><td class="num"></td></tr><tr class="tr-top"><td class="num">14</td><td class="num">08:55</td><td class="num">btc-updown-5m-1797151800</td><td class="num">Down</td><td class="num">30</td><td class="num">0.370</td><td class="num">0.250</td><td class="num">0.240</td><td class="num">✓</td><td class="num pos-val">+$22.53</td><td class="num">69</td><td class="num">0.4</td></tr><tr><td class="num">15</td><td class="num">09:10</td><td class="num">btc-updown-5m-1797152700</td><td class="num">Down</td><td class="num">30</td><td class="num">0.209</td><td class="num">0.050</td><td class="num">0.050</td><td class="num">✗</td><td class="num neg-val">-$1.57</td><td class="num">726</td><td class="num"></td></tr><tr><td class="num">16</td><td class="num">10:20</td><td class="num">btc-updown-5m-1797156900</td><td class="num">Down</td><td class="num">29</td><td class="num">0.305</td><td class="num">0.120</td><td class="num">0.092</td><td class="num">✗</td><td class="num neg-val">-$2.89</td><td class="num">22</td><td class="num"></td></tr><tr><td class="num">17</td><td class="num">11:50</td><td class="num">btc-updown-5m-1797162300</td><td class="num">Up</td><td class="num">30</td><td class="num">0.356</td><td class="num">0.170</td><td class="num">0.170</td><td class="num">✗</td><td class="num neg-val">-$5.31</td><td class="num">39</td><td class="num">42.0</td></tr><tr><td class="num">18</td><td class="num">12:20</td><td class="num">btc-updown-5m-1797164100</td><td class="num">Down</td><td class="num">30</td><td class="num">0.135</td><td class="num">0.020</td><td class="num">0.020</td><td class="num">✗</td><td class="num neg-val">-$0.63</td><td class="num">20</td><td class="num"></td></tr><tr><td class="num">19</td><td class="num">13:15</td><td class="num">btc-updown-5m-1797167400</td><td class="num">Down</td><td class="num">30</td><td class="num">0.616</td><td class="num">0.050</td><td class="num">0.050</td><td class="num">✗</td><td class="num neg-val">-$1.57</td><td class="num">4</td><td class="num"></td></tr><tr class="tr-top"><td class="num">20</td><td class="num">14:45</td><td class="num">btc-updown-5m-1797172800</td><td class="num">Down</td><td class="num">23</td><td class="num">0.435</td><td class="num">0.310</td><td class="num">0.300</td><td class="num">✓</td><td class="num pos-val">+$20.68</td><td class="num">12</td><td class="num"></td></tr><tr><td class="num">21</td><td class="num">16:35</td><td class="num">btc-updown-5m-1797179400</td><td class="num">Up</td><td class="num">20</td><td class="num">0.805</td><td class="num">0.650</td><td class="num">0.614</td><td class="num">✗</td><td class="num neg-val">-$18.78</td><td class="num">98</td><td class="num"></td></tr><tr class="tr-top"><td class="num">22</td><td class="num">16:50</td><td class="num">btc-updown-5m-1797180300</td><td class="num">Up</td><td class="num">29</td><td class="num">0.361</td><td class="num">0.240</td><td class="num">0.240</td><td class="num">✓</td><td class="num pos-val">+$22.53</td><td class="num">16</td><td class="num"></td></tr><tr><td class="num">23</td><td class="num">18:15</td><td class="num">btc-updown-5m-1797185400</td><td class="num">Down</td><td class="num">25</td><td class="num">0.754</td><td class="num">0.560</td><td class="num">0.560</td><td class="num">✓</td><td class="num pos-val">+$12.83</td><td class="num">32</td><td class="num"></td></tr><tr><td class="num">24</td><td class="num">18:20</td><td class="num">btc-updown-5m-1797185700</td><td class="num">Up</td><td class="num">28</td><td class="num">0.402</td><td class="num">0.200</td><td class="num">0.281</td><td class="num">✗</td><td class="num neg-val">-$8.73</td><td class="num">193</td><td class="num"></td></tr><tr><td class="num">25</td><td class="num">18:40</td><td class="num">btc-updown-5m-1797186900</td><td class="num">Up</td><td class="num">24</td><td class="num">0.256</td><td class="num">0.100</td><td class="num">0.100</td><td class="num">✗</td><td class="num neg-val">-$3.14</td><td class="num">435</td><td class="num"></td></tr><tr><td class="num">26</td><td class="num">19:25</td><td class="num">btc-updown-5m-1797189600</td><td class="num">Up</td><td class="num">30</td><td class="num">0.673</td><td class="num">0.490</td><td class="num">0.480</td><td class="num">✓</td><td class="num pos-val">+$15.23</td><td class="num">82</td><td class="num"></td></tr><tr><td class="num">27</td><td class="num">20:15</td><td class="num">btc-updown-5m-1797192600</td><td class="num">Down</td><td class="num">28</td><td class="num">0.998</td><td class="num">0.700</td><td class="num">0.990</td><td class="num">✓</td><td class="num pos-val">+$0.29</td><td class="num">67</td><td class="num">539.7</td></tr><tr><td class="num">28</td><td class="num">22:00</td><td class="num">btc-updown-5m-1797198900</td><td class="num">Down</td><td class="num">30</td><td class="num">0.214</td><td class="num">0.080</td><td class="num">0.080</td><td class="num">✗</td><td class="num neg-val">-$2.51</td><td class="num">1834</td><td class="num"></td></tr><tr><td class="num">29</td><td class="num">22:45</td><td class="num">btc-updown-5m-1797201600</td><td class="num">Down</td><td class="num">28</td><td class="num">0.257</td><td class="num">0.140</td><td class="num">0.140</td><td class="num">✗</td><td class="num neg-val">-$4.38</td><td class="num">149</td><td class="num">7.6</td></tr><tr><td class="num">30</td><td class="num">22:50</td><td class="num">btc-updown-5m-1797201900</td><td class="num">Down</td><td class="num">22</td><td class="num">0.335</td><td class="num">0.180</td><td class="num">0.140</td><td class="num">✗</td><td class="num neg-val">-$4.38</td><td class="num">1</td><td class="num"></td></tr><tr><td class="num">31</td><td class="num">23:40</td><td class="num">btc-updown-5m-1797204900</td><td class="num">Down</td><td class="num">27</td><td class="num">0.653</td><td class="num">0.200</td><td class="num">0.200</td><td class="num">✗</td><td class="num neg-val">-$6.24</td><td class="num">137</td><td class="num"></td></tr></tbody>
+    </table>
+  </div>
+  <p class="mut" style="font-size:12.5px;margin-top:7px">עמודת <span class="ltr">eaten</span> = נפח שנסחר במחיר <span class="ltr">≤ VWAP</span> בין חתימת הספר ששימשה למילוי לבין <span class="ltr">T+150ms</span>; ריק = לא נסחר. <span class="ltr">book age ms</span> = כמה זמן עבר מאז חתימת הספר שהייתה זמינה ב-<span class="ltr">T+150ms</span>.</p>
+
+  <details open>
+    <summary>כל 24 שילובי הסריקה (עמלה 5%, clip=30, latency=150ms)</summary>
+    <div class="scroll" style="max-height:420px">
+      <table>
+        <thead><tr>
+          <th>מודל</th><th class="num">S</th><th class="num">thr</th><th class="num">n</th>
+          <th class="num">net $</th><th class="num">expected $</th><th class="num">drop top 3</th>
+          <th class="num">חצי 1</th><th class="num">חצי 2</th>
+        </tr></thead>
+        <tbody><tr><td>אמפירי (חלון נע שעה)</td><td class="num">10</td><td class="num">0.02</td><td class="num">14</td><td class="num neg-val">-$5.07</td><td class="num">+$7.10</td><td class="num">-$41.45</td><td class="num">-$21.94</td><td class="num">+$16.86</td></tr><tr><td>אמפירי (חלון נע שעה)</td><td class="num">10</td><td class="num">0.05</td><td class="num">9</td><td class="num pos-val">+$33.61</td><td class="num">+$35.67</td><td class="num">-$20.00</td><td class="num">+$10.99</td><td class="num">+$22.62</td></tr><tr><td>אמפירי (חלון נע שעה)</td><td class="num">10</td><td class="num">0.10</td><td class="num">6</td><td class="num pos-val">+$55.57</td><td class="num">+$47.95</td><td class="num">-$0.55</td><td class="num">+$25.96</td><td class="num">+$29.61</td></tr><tr><td>אמפירי (חלון נע שעה)</td><td class="num">20</td><td class="num">0.02</td><td class="num">31</td><td class="num pos-val">+$2.74</td><td class="num">+$69.12</td><td class="num">-$47.35</td><td class="num">-$4.64</td><td class="num">+$7.38</td></tr><tr><td>אמפירי (חלון נע שעה)</td><td class="num">20</td><td class="num">0.05</td><td class="num">25</td><td class="num pos-val">+$15.56</td><td class="num">+$73.26</td><td class="num">-$34.53</td><td class="num">+$8.46</td><td class="num">+$7.10</td></tr><tr><td>אמפירי (חלון נע שעה)</td><td class="num">20</td><td class="num">0.10</td><td class="num">14</td><td class="num pos-val">+$0.33</td><td class="num">+$68.17</td><td class="num">-$49.76</td><td class="num">+$13.26</td><td class="num">-$12.94</td></tr><tr><td>אמפירי (חלון נע שעה)</td><td class="num">30</td><td class="num">0.02</td><td class="num">56</td><td class="num neg-val">-$0.51</td><td class="num">+$151.40</td><td class="num">-$63.50</td><td class="num">+$10.48</td><td class="num">-$10.98</td></tr><tr><td>אמפירי (חלון נע שעה)</td><td class="num">30</td><td class="num">0.05</td><td class="num">48</td><td class="num pos-val">+$11.73</td><td class="num">+$173.43</td><td class="num">-$51.26</td><td class="num">+$32.35</td><td class="num">-$20.62</td></tr><tr><td>אמפירי (חלון נע שעה)</td><td class="num">30</td><td class="num">0.10</td><td class="num">31</td><td class="num pos-val">+$86.67</td><td class="num">+$185.15</td><td class="num">+$20.93</td><td class="num">+$65.47</td><td class="num">+$21.20</td></tr><tr><td>אמפירי (חלון נע שעה)</td><td class="num">45</td><td class="num">0.02</td><td class="num">116</td><td class="num neg-val">-$30.75</td><td class="num">+$253.21</td><td class="num">-$111.04</td><td class="num">+$32.29</td><td class="num">-$63.04</td></tr><tr><td>אמפירי (חלון נע שעה)</td><td class="num">45</td><td class="num">0.05</td><td class="num">80</td><td class="num neg-val">-$73.80</td><td class="num">+$285.94</td><td class="num">-$144.18</td><td class="num">+$62.90</td><td class="num">-$136.70</td></tr><tr><td>אמפירי (חלון נע שעה)</td><td class="num">45</td><td class="num">0.10</td><td class="num">54</td><td class="num neg-val">-$116.89</td><td class="num">+$291.46</td><td class="num">-$181.36</td><td class="num">-$12.18</td><td class="num">-$104.71</td></tr><tr><td>גאוסי</td><td class="num">10</td><td class="num">0.02</td><td class="num">12</td><td class="num pos-val">+$30.32</td><td class="num">+$42.84</td><td class="num">-$23.28</td><td class="num">+$12.52</td><td class="num">+$17.81</td></tr><tr><td>גאוסי</td><td class="num">10</td><td class="num">0.05</td><td class="num">9</td><td class="num pos-val">+$31.61</td><td class="num">+$42.14</td><td class="num">-$24.19</td><td class="num">+$9.42</td><td class="num">+$22.20</td></tr><tr><td>גאוסי</td><td class="num">10</td><td class="num">0.10</td><td class="num">8</td><td class="num pos-val">+$51.29</td><td class="num">+$56.68</td><td class="num">-$4.82</td><td class="num">+$24.23</td><td class="num">+$27.06</td></tr><tr><td>גאוסי</td><td class="num">20</td><td class="num">0.02</td><td class="num">22</td><td class="num pos-val">+$13.33</td><td class="num">+$63.71</td><td class="num">-$36.76</td><td class="num">+$9.37</td><td class="num">+$3.95</td></tr><tr><td>גאוסי</td><td class="num">20</td><td class="num">0.05</td><td class="num">20</td><td class="num pos-val">+$20.36</td><td class="num">+$67.22</td><td class="num">-$29.73</td><td class="num">+$10.43</td><td class="num">+$9.92</td></tr><tr><td>גאוסי</td><td class="num">20</td><td class="num">0.10</td><td class="num">15</td><td class="num neg-val">-$3.09</td><td class="num">+$68.21</td><td class="num">-$49.64</td><td class="num">+$0.24</td><td class="num">-$3.33</td></tr><tr><td>גאוסי</td><td class="num">30</td><td class="num">0.02</td><td class="num">49</td><td class="num pos-val">+$47.95</td><td class="num">+$129.25</td><td class="num">-$14.96</td><td class="num">+$33.90</td><td class="num">+$14.05</td></tr><tr><td>גאוסי</td><td class="num">30</td><td class="num">0.05</td><td class="num">37</td><td class="num pos-val">+$65.49</td><td class="num">+$154.92</td><td class="num">+$2.19</td><td class="num">+$51.59</td><td class="num">+$13.90</td></tr><tr><td>גאוסי</td><td class="num">30</td><td class="num">0.10</td><td class="num">28</td><td class="num pos-val">+$15.46</td><td class="num">+$180.80</td><td class="num">-$38.62</td><td class="num">+$21.71</td><td class="num">-$6.25</td></tr><tr><td>גאוסי</td><td class="num">45</td><td class="num">0.02</td><td class="num">84</td><td class="num neg-val">-$80.94</td><td class="num">+$184.50</td><td class="num">-$153.48</td><td class="num">+$31.33</td><td class="num">-$112.26</td></tr><tr><td>גאוסי</td><td class="num">45</td><td class="num">0.05</td><td class="num">69</td><td class="num neg-val">-$165.51</td><td class="num">+$237.23</td><td class="num">-$223.80</td><td class="num">-$27.02</td><td class="num">-$138.49</td></tr><tr><td>גאוסי</td><td class="num">45</td><td class="num">0.10</td><td class="num">45</td><td class="num neg-val">-$91.65</td><td class="num">+$267.88</td><td class="num">-$156.12</td><td class="num">+$1.54</td><td class="num">-$93.19</td></tr></tbody>
+      </table>
+    </div>
+  </details>
+</section>
+
+<section>
+  <h2 class="sec"><span class="n">7</span>למה הוחלט: לא יתרון מוכח</h2>
+  <div class="reasons">
+    <div class="reason">
+      <span class="big">0 / 5</span>
+      <h4>השוק ניצח ב-Brier בכל נקודת זמן</h4>
+      <p>המודל המכויל לא נתן מידע עודף על מחיר השוק. ב-<span class="ltr">off=30s</span>: שוק <span class="ltr">0.01841</span> מול <span class="ltr">0.01926–0.01927</span> למודלים.</p>
+    </div>
+    <div class="reason">
+      <span class="big">$65.74</span>
+      <h4>שלוש עסקאות = 76% מהרווח</h4>
+      <p>מתוך <span class="ltr">+$86.67</span>, שלוש העסקאות הגדולות תרמו <span class="ltr">+$65.74</span>. בלי שלושתן נשאר <span class="ltr">+$20.93</span>; ב-<span class="ltr">S=45</span> כל התוצאות שליליות.</p>
+    </div>
+    <div class="reason">
+      <span class="big">-$28.37</span>
+      <h4>תור והצעות מיושנות הורגים את הרווח</h4>
+      <p>כשמסירים עסקאות שבשנייה האחרונה לפני המילוי נסחרו ב-<span class="ltr">≤ VWAP</span>, נשארות 8 עסקאות והנטו הופך ל-<span class="ltr">-$28.37</span>. ב-<span class="ltr">S=10</span> הצעת <span class="ltr">0.03</span> מולאה בפועל ב-<span class="ltr">0.09</span>.</p>
+    </div>
+    <div class="reason">
+      <span class="big">1</span>
+      <h4>יום אחד, 24 ניסיונות, בלי אימות מחוץ למדגם</h4>
+      <p>לא הורד יום נוסף. כל בחירת הפרמטרים נעשתה על אותו יום, ולכן המקטע החיובי עלול להיות מזל של חיפוש. חייבים יום נפרד עם אותם כללים בלי כיוונון.</p>
+    </div>
+  </div>
+  <div class="callout verdict" style="margin-top:16px">
+    <h2>החלטה</h2>
+    <p><b>אין אישור ל-deploy, שינוי config או הקצאת הון.</b> <span class="ltr">5m</span> נשאר בסקופ המחקר. כדי להמשיך צריך: (1) יום נתונים שני ועצמאי עם <span class="ltr">Chainlink TWAP-60s</span>, ספר מלא ועסקאות; (2) הרצה מוקדמת של אותו קוד בדיוק, בלי לשנות פרמטרים; (3) אימות tier ההחזרים של הארנק לפני שמדברים על חימום חשבון.</p>
+  </div>
+</section>
+
+<footer>
+  מסמך עזר ויזואלי. הנתונים והחישובים: סקריפטים מקומיים בתיקיית <code>outcome_data</code> (קריאה בלבד; לא נגעתי ב-<code>data/pristine</code>). מקורות עיקריים: <code>causal_scan.py</code> (סריקה סיבתית), <code>validate_calib.py</code> (בדיקות עמידות), <code>fastdata.py</code> (ספר/עסקאות/עמלות). דוח המחקר: <code>docs/research/2026-12-22-5m-maker-edge-verification/REPORT.md</code>. נכון ל-<span class="ltr">2026-12-22</span>; אין יום בדיקה נוסף.
+</footer>
+</main>
+
+<script>
+(function(){
+  // --- timeline widget ---
+  var off = 30, S = 30;
+  var track = document.getElementById('tlTrack');
+  var twap = document.getElementById('tlTwap');
+  var win = document.getElementById('tlWindow');
+  var marker = document.getElementById('tlMarker');
+  var fill = document.getElementById('tlFill');
+  var readout = document.getElementById('tlReadout');
+
+  function pct(m) { return (m / 300) * 100; }
+  function place(el, leftPct, widthPct) {
+    el.style.left = leftPct.toFixed(3) + '%';
+    if (widthPct !== undefined) el.style.width = widthPct.toFixed(3) + '%';
+  }
+  function updateTimeline() {
+    off = Math.max(1, Math.min(60, off));
+    twap.style.left = pct(240) + '%';
+    twap.style.width = pct(60) + '%';
+    place(win, pct(300 - S), pct(S));
+    place(marker, pct(300 - off));
+    place(fill, pct(300 - off + 0.15));
+    var sApprox = Math.min(60, off + 1);
+    readout.innerHTML =
+      'מיקום ההחלטה: <b class="ltr">T = E - ' + off + 's</b> · חלון סריקה: <b class="ltr">S = ' + S + 's</b> · ' +
+      'השורה האחרונה שזמינה בדרך כלל בת <span class="ltr">s ≈ ' + sApprox + 's</span> (בגלל איחור הפיד). ' +
+      'מילוי מדומה ב-<span class="ltr">T+150ms</span>. ' +
+      (off > S ? '<span class="warn">שים לב: T מחוץ לחלון S, לכן בשלב הזה הסריקה לא בודקת את השוק.</span>' : '<span class="good">T בתוך חלון הסריקה.</span>');
+  }
+  document.getElementById('offSlider').addEventListener('input', function(e){
+    off = parseInt(e.target.value, 10); updateTimeline();
+  });
+  var sBtns = document.getElementById('sBtns');
+  sBtns.addEventListener('click', function(e){
+    var b = e.target.closest('button');
+    if (!b) return;
+    S = parseInt(b.getAttribute('data-s'), 10);
+    Array.prototype.forEach.call(sBtns.querySelectorAll('button'), function(x){ x.classList.toggle('active', x === b); });
+    updateTimeline();
+  });
+  updateTimeline();
+
+  // --- edge calculator ---
+  var pIn = document.getElementById('pIn'), askIn = document.getElementById('askIn');
+  var feeSel = document.getElementById('feeSel'), thrIn = document.getElementById('thrIn'), shIn = document.getElementById('shIn');
+  function fmtMoney(v) {
+    var sign = v >= 0 ? '+' : '-';
+    return sign + '$' + Math.abs(v).toFixed(2);
+  }
+  function fmtSigned(v) {
+    return (v >= 0 ? '+' : '-') + Math.abs(v).toFixed(3);
+  }
+  function calc(){
+    var p = parseFloat(pIn.value), ask = parseFloat(askIn.value);
+    var rate = parseFloat(feeSel.value), thr = parseFloat(thrIn.value), sh = parseInt(shIn.value, 10);
+    var fee = rate * ask * (1 - ask);
+    var edge = p - ask - fee;
+    document.getElementById('pOut').textContent = p.toFixed(2);
+    document.getElementById('askOut').textContent = ask.toFixed(2);
+    document.getElementById('thrOut').textContent = thr.toFixed(2);
+    document.getElementById('shOut').textContent = sh;
+    document.getElementById('feeOut').textContent = fee.toFixed(4);
+    document.getElementById('edgeOut').textContent = fmtSigned(edge);
+    document.getElementById('edgeOut').className = edge > thr ? 'good' : 'bad';
+    document.getElementById('passOut').textContent = edge > thr ? 'עובר' : 'לא עובר';
+    document.getElementById('passOut').className = edge > thr ? 'good' : 'bad';
+    document.getElementById('expOut').textContent = fmtMoney(edge * sh);
+    document.getElementById('winOut').textContent = fmtMoney((1 - ask - fee) * sh);
+    document.getElementById('loseOut').textContent = fmtMoney(-(ask + fee) * sh);
+  }
+  [pIn, askIn, feeSel, thrIn, shIn].forEach(function(el){ el.addEventListener('input', calc); el.addEventListener('change', calc); });
+  calc();
+})();
+</script>
+</body>
+</html>
