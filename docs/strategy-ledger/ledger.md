@@ -3,7 +3,7 @@ ledger_id: polymarket-as-rust-strategy-findings
 project: polymarket-as-rust
 schema_version: 1.0.0
 created: 2026-12-16
-updated: 2026-12-22
+updated: 2026-12-23
 source_of_truth: tournament/
 ---
 
@@ -21,7 +21,7 @@ source_of_truth: tournament/
 | Track | Question | Last updated |
 |:---|:---|:---|
 | latency | Does delay change net profit and fill quality? | 2026-12-19 |
-| entry-filter | Does the filter improve fills or only cut them? | 2026-12-22 |
+| entry-filter | Does the filter improve fills or only cut them? | 2026-12-23 |
 | sizing | Do Leg-1 caps improve net without breaking the tail? | 2026-12-16 |
 
 ---
@@ -81,6 +81,14 @@ source_of_truth: tournament/
 - Treat `288w` and Stage 6 pools as seen development data; any new BTC `5m` hypothesis needs fresh pre-registration and unseen data. (entry: 2026-12-22)
 
 ### Run log
+
+#### 2026-12-23 - Post-NEX 1,008w staged evaluation: g0p25_l2e40 beats 46-b by +$285.47, misses Tier 4 gate by -$1.39
+
+- **Inputs:** Four independent `Fahri-5/updown-5m-polymarket-raw` UTC days converted to standalone `1w` `poly-as` JSONLs (`near_bbo=0.15`, `post_window_pad_ms=2500`, `taker_delay_ms=100`, `fee_rate_e6=50000`, `0%` rebate floor, `20 ms` wire delay, `conservative` FIFO queue decay). Split: `432w` seen screening (`Tier 2` `2026-12-19` `288w` + `Tier 1` `2026-12-20` `144w`) and `576w` cold one-shot unseen OOS (`Tier 3` `2026-12-21` `288w` + `Tier 4` `2026-12-22` `288w`). Binary `target/release/poly-as.exe` SHA-256 `dcd56c6e35eb244ae30386c78f8e898a57c54bbfd7b4d38eccce5f86fb604a33` (base commit `0d290049ad7bf79a1637715d14411494693b077c`). Candidate `g0p25_l2e40` (`Gamma=0.25`, `MaxEntryPrice=0.60`, `EntryCutoff=120s`, `Tox=$0.02`, `AdmitCancel=false`, `L2ProfitCrossEdge=$0.04`, `Kelly c=0.25`, `Cap=$100`, `SliceAlpha=0.2`) vs frozen `46-b` control (`Gamma=0.12`, `MaxEntryPrice=0.65`, `L2ProfitCrossEdge=off`).
+- **Result:** On sealed `Tier 3` (`288w`), only `g0p25_l2e40` passed (`+$15.43` raw, `+$13.60` `RabbitGo777` GT-corrected, `283/288` agreement, `0.5%` DD); `g0p18_l2e30` (`-$3.16`), `g0p12_l2e30` (`-$33.20`), and `46-b` (`-$70.65`) failed. On cold `Tier 4` (`288w`), `g0p25_l2e40` netted `-$1.39` (`74` fills, `1.9%` DD, `t=-0.07`, technical `FAIL` vs `> $0.00` gate) while beating `46-b` (`-$119.87`, `13.7%` DD) by `+$118.48`. Across all `1,008w` (`reconcile_diff = $0.0000` everywhere), `g0p25_l2e40` netted `+$25.33` raw (`+$23.50` T3 GT-corrected, `3/4` days positive, `Maker +$3.51`, `PCross +$54.80`, `Flat $0.00`, `Settle -$24.72`, `Fees -$8.27`, `174` fills, `MaxDD $19.78` / `1.9%`, `t=+1.04`, `exW3 +$55.18`) vs `46-b` `-$260.14` (`-$261.97` T3 GT-corrected, `0/4` days positive, `Settle -$546.83`, `MaxDD 27.4%`, `t=-1.90`). Active windows: `90/1,008` (`8.9%`), `61/90` wins (`67.8%`, med `+$0.44`, mean `+$0.99`), `29` losses (med `-$0.01`); one unhedged `46sh` `Down` fill (`btc-updown-5m-1797948000`) drove `-$19.78` (`56.1%` of all 4-day losses). At observed mean `+$0.281` and sd `$2.568`, `t >= 2.0` requires `334` active windows (`~13.0` days). Note: replay manifest display label at `crates/cli/src/lifecycle_cmd.rs:3651` prints `taker_delay_ms=50`, while runtime `flatten_latency_ms()` at `crates/cli/src/lifecycle_cmd/flatten_scheduler.rs:12` uses `desc.taker_delay_ms` (`100 ms`).
+- **Evidence:** [post-NEX 1,008w report](../experiments/2026-12-23-post-nex-1008w-g0p25-l2e40.md) · [pinned results JSON](../experiments/2026-12-23-post-nex-1008w-g0p25-l2e40-results.json) (includes SHA-256 hashes for all `8` `Fahri-5` parquets and binary).
+- **Decision:** `inconclusive` - reviewer verdict 2026-12-23 (fresh-context, evidence-first pass). All load-bearing replay metrics, `8/8` `Fahri-5` parquet SHA-256 hashes, binary SHA-256 (`dcd56c6e...a33`), `max_diff = $0.000000` reconciliation across `2,016` window replays, tail-audit stats, and code citations (`lifecycle_cmd.rs:3651`, `flatten_scheduler.rs:12`) reproduced cleanly. However, `g0p25_l2e40` missed the pre-registered cold `Tier 4` `> $0.00` gate (`-$1.39`), remains statistically underpowered (`t = +1.04 < 2.0`), and relies on externally converted `Fahri-5` parquets without committed converter scripts or native `poly-as` capture validation. Missing evidence to resolve: (1) native `poly-as` `2026-12-23` capture validation vs `46-b`, (2) in-repo raw `RabbitGo777` `283/288` ground-truth source/audit script behind the `-$1.83` `Tier 3` adjustment, and (3) sufficient independent post-NEX active windows (`~334` at observed mean/sd) to reach `t >= 2.0`. No `Current best practice` bullet added.
+- **Lesson:** Do not tune parameters to remove the single `-$19.78` `Tier 4` directional blowup. Treat `g0p25_l2e40` as the leading post-NEX research candidate, validate it on native `poly-as` `2026-12-23` captures next, and keep live capital gated off until statistical power improves (`t >= 2.0`).
 
 #### 2026-12-22 - Four BTC 5m directions closed in the 1c regime: passive ladder, simple taker pair accumulation, and Binance lead-lag
 

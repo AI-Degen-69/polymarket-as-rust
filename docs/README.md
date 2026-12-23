@@ -17,6 +17,7 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 - [experiments/mep045-track1-oos-prereg.md](experiments/mep045-track1-oos-prereg.md) — `mep_045` (`$0.45` entry cap) on untouched OOS windows. Closed `NO_GO`: the cap starved the `$0.46–$0.60` pair-merge engine.
 - [experiments/dust-tolerance-and-leg1-cap-ablation.md](experiments/dust-tolerance-and-leg1-cap-ablation.md) — four-arm ablation of `< 1sh` dust tolerance and an `$8` Leg-1 notional cap. Protocol stage 1 `NO_GO` (`0/3` arms).
 - [experiments/leg1-constant-notional-sizing-prereg.md](experiments/leg1-constant-notional-sizing-prereg.md) — `$10` vs `$12` Leg-1 notional caps. Protocol stage 1 `NO_GO` (`0/2` arms); family closed.
+- [experiments/2026-12-23-post-nex-1008w-g0p25-l2e40.md](experiments/2026-12-23-post-nex-1008w-g0p25-l2e40.md) — staged `1,008w` (`2026-12-19..22`) post-NEX evaluation of `g0p25_l2e40` vs `46-b` (`+$25.33` vs `-$260.14`, `T3 PASS`, `T4 -$1.39 FAIL`, `t=+1.04`, profitability unproven).
 
 ## Tournament
 
