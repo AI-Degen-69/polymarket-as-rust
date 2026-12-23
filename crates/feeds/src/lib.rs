@@ -43,7 +43,7 @@ pub use clob_ws::{
 };
 pub use discovery::{
     ClockSyncReport, DEFAULT_BINANCE_REST_URL, DEFAULT_CLOB_URL, DEFAULT_GAMMA_URL,
-    GammaDiscoveryClient, MarketInterval, parse_gamma_market_tokens,
+    DEFAULT_TAKER_DELAY_MS, GammaDiscoveryClient, MarketInterval, parse_gamma_market_tokens,
 };
 pub use error::FeedError;
 pub use events::{
@@ -514,6 +514,7 @@ mod tests {
         assert_eq!(desc.version, ProtocolVersion::PolyV2);
         assert_eq!(desc.asset_id_up, "v2_up");
         assert_eq!(desc.asset_id_dn, "v2_dn");
+        assert_eq!(desc.taker_delay_ms, DEFAULT_TAKER_DELAY_MS);
         assert_eq!(desc.fee_schedule.fee_rate_e6, 50_000);
         srv.abort();
     }
@@ -573,6 +574,71 @@ mod tests {
         assert_eq!(desc.asset_id_dn, "v2_15m_dn");
         assert_eq!(desc.expiry_ts_ms - desc.start_ts_ms, 900_000);
         srv.abort();
+    }
+
+    #[tokio::test]
+    async fn discovery_taker_delay_fallback_explicit_and_disabled() {
+        for (clob_market_body, expected_delay_ms) in [
+            (
+                r#"{"mos":5,"mts":0.01,"itode":true,"fd":{"r":0.05,"e":1,"to":true},"v":"v2"}"#,
+                DEFAULT_TAKER_DELAY_MS,
+            ),
+            (
+                r#"{"mos":5,"mts":0.01,"itode":true,"takerDelayMs":150,"fd":{"r":0.05,"e":1,"to":true},"v":"v2"}"#,
+                150_u64,
+            ),
+            (
+                r#"{"mos":5,"mts":0.01,"itode":false,"fd":{"r":0.05,"e":1,"to":true},"v":"v2"}"#,
+                0_u64,
+            ),
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            let now_ms = 1_795_053_500_100_u64;
+            let cm_body = clob_market_body.to_string();
+
+            let srv = tokio::spawn(async move {
+                loop {
+                    let Ok((mut sock, _)) = listener.accept().await else {
+                        break;
+                    };
+                    let cm_body = cm_body.clone();
+                    tokio::spawn(async move {
+                        let mut buf = [0_u8; 4096];
+                        let n = sock.read(&mut buf).await.unwrap_or(0);
+                        let req = String::from_utf8_lossy(&buf[..n]);
+                        let path = req
+                            .lines()
+                            .next()
+                            .unwrap_or("")
+                            .split_whitespace()
+                            .nth(1)
+                            .unwrap_or("/");
+                        let body = if path.contains("offset=0") && path.contains("tag_slug=5m") {
+                            r#"[{"markets":[{"slug":"btc-updown-5m-1795053300","question":"Bitcoin Up or Down","conditionId":"0xcondv2","version":"v2","negRisk":false,"positionIds":["v2_up","v2_dn"],"outcomes":["Up","Down"],"endDate":"2026-11-19T02:00:00Z","eventStartTime":"2026-11-19T01:55:00Z","active":true,"closed":false,"enableOrderBook":true}]}]"#.to_string()
+                        } else if path.starts_with("/book") {
+                            r#"{"timestamp":"1795053500100","tick_size":"0.01","min_order_size":"5","neg_risk":false,"version":"v2","bids":[{"price":"0.48","size":"10"}],"asks":[{"price":"0.52","size":"10"}]}"#.to_string()
+                        } else if path.starts_with("/clob-markets/") {
+                            cm_body
+                        } else {
+                            "[]".to_string()
+                        };
+                        let resp = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                            body.len(),
+                            body
+                        );
+                        let _ = sock.write_all(resp.as_bytes()).await;
+                    });
+                }
+            });
+
+            let base = format!("http://{addr}");
+            let client = GammaDiscoveryClient::with_base_urls(&base, &base, &base).unwrap();
+            let desc = client.discover_active_5m_btc(now_ms, 30_000).await.unwrap();
+            assert_eq!(desc.taker_delay_ms, expected_delay_ms);
+            srv.abort();
+        }
     }
 
     #[test]

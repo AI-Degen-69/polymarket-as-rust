@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::error::Error;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -3617,6 +3617,28 @@ async fn run_live_epoch(args: LifecycleArgs, clock: MonotonicClock) -> Result<()
     )
 }
 
+/// Reads `taker_delay_ms` from the first `market_discovered` envelope in a replay JSONL,
+/// falling back to `feeds::DEFAULT_TAKER_DELAY_MS` if absent or unreadable.
+fn peek_replay_taker_delay_ms(path: &Path) -> u64 {
+    let Ok(file) = File::open(path) else {
+        return feeds::DEFAULT_TAKER_DELAY_MS;
+    };
+    for line in BufReader::new(file).lines().map_while(Result::ok) {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let Ok(env) = serde_json::from_str::<RawJsonlEnvelope>(&line) else {
+            continue;
+        };
+        if env.event == "market_discovered" {
+            return serde_json::from_value::<MarketDescriptor>(env.payload)
+                .map(|d| d.taker_delay_ms)
+                .unwrap_or(feeds::DEFAULT_TAKER_DELAY_MS);
+        }
+    }
+    feeds::DEFAULT_TAKER_DELAY_MS
+}
+
 async fn run_replay_epoch(
     args: LifecycleArgs,
     input_path: PathBuf,
@@ -3648,7 +3670,7 @@ async fn run_replay_epoch(
         input_capture_path: Some(&input_path),
         feed_health_policy: "organic(poly_stale=3000ms,binance_stale=2000ms,binance_required=true,replay_clock=true)",
         fee_schedule: FeeSchedule::btc_5m_default(),
-        taker_delay_ms: 50,
+        taker_delay_ms: peek_replay_taker_delay_ms(&input_path),
         cfg: &cfg,
         args: &args,
     })?;
@@ -8716,5 +8738,56 @@ mod tests {
             )
             .is_ok()
         );
+    }
+
+    #[test]
+    fn peek_replay_taker_delay_ms_reads_descriptor_or_falls_back() {
+        let dir =
+            std::env::temp_dir().join(format!("poly_as_peek_taker_delay_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let make_desc = |taker_delay_ms: u64| MarketDescriptor {
+            condition_id: "0x01".to_string(),
+            slug: "btc-updown-5m-peek-test".to_string(),
+            question: "Peek test".to_string(),
+            version: core_types::ProtocolVersion::PolyV2,
+            neg_risk: false,
+            asset_id_up: "1".to_string(),
+            asset_id_dn: "2".to_string(),
+            tick_size_micro: MicroUsdc(10_000),
+            min_order_size_micro: SharesMicro::from_raw(5 * ONE_SHARE_MICRO),
+            taker_delay_ms,
+            fee_schedule: FeeSchedule::btc_5m_default(),
+            start_ts_ms: 1_795_053_300_000,
+            expiry_ts_ms: 1_795_053_600_000,
+        };
+
+        let p_100 = dir.join("d100.jsonl");
+        let line_100 = serde_json::json!({
+            "ts_unix_ms": 1_795_053_300_000_u64,
+            "mono_ns": 0_u64,
+            "event": "market_discovered",
+            "payload": make_desc(100),
+        });
+        std::fs::write(&p_100, format!("{line_100}\n")).unwrap();
+        assert_eq!(peek_replay_taker_delay_ms(&p_100), 100);
+
+        let p_50 = dir.join("d50.jsonl");
+        let line_50 = serde_json::json!({
+            "ts_unix_ms": 1_795_053_300_000_u64,
+            "mono_ns": 0_u64,
+            "event": "market_discovered",
+            "payload": make_desc(50),
+        });
+        std::fs::write(&p_50, format!("{line_50}\n")).unwrap();
+        assert_eq!(peek_replay_taker_delay_ms(&p_50), 50);
+
+        let p_missing = dir.join("does_not_exist.jsonl");
+        assert_eq!(
+            peek_replay_taker_delay_ms(&p_missing),
+            feeds::DEFAULT_TAKER_DELAY_MS
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
