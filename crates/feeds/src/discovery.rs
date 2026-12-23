@@ -19,7 +19,10 @@ pub const DEFAULT_CLOB_URL: &str = "https://clob.polymarket.com";
 /// Default Binance Spot REST API base URL for ms-precision clock sync.
 pub const DEFAULT_BINANCE_REST_URL: &str = "https://api.binance.com";
 
-const DEFAULT_TAKER_DELAY_MS: u64 = 50;
+/// Fallback taker delay (ms) when `/clob-markets/{condition_id}` reports `itode: true`
+/// without an explicit `takerDelayMs`. Polymarket NEX lowered crypto taker delay from
+/// 150 ms to 100 ms in the 2026-12-18 maintenance window.
+pub const DEFAULT_TAKER_DELAY_MS: u64 = 100;
 
 /// Supported Polymarket BTC Up/Down market epoch intervals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
