@@ -3,7 +3,7 @@ ledger_id: polymarket-as-rust-strategy-findings
 project: polymarket-as-rust
 schema_version: 1.0.0
 created: 2026-12-16
-updated: 2026-12-22
+updated: 2026-12-24
 source_of_truth: tournament/
 ---
 
@@ -21,7 +21,7 @@ source_of_truth: tournament/
 | Track | Question | Last updated |
 |:---|:---|:---|
 | latency | Does delay change net profit and fill quality? | 2026-12-19 |
-| entry-filter | Does the filter improve fills or only cut them? | 2026-12-22 |
+| entry-filter | Does the filter improve fills or only cut them? | 2026-12-24 |
 | sizing | Do Leg-1 caps improve net without breaking the tail? | 2026-12-16 |
 
 ---
@@ -81,6 +81,14 @@ source_of_truth: tournament/
 - Treat `288w` and Stage 6 pools as seen development data; any new BTC `5m` hypothesis needs fresh pre-registration and unseen data. (entry: 2026-12-22)
 
 ### Run log
+
+#### 2026-12-24 - Post-NEX 1,272w (1,248w Fahri-5 + 24w native) evaluation: g0p25_l2e40 beats 46-b by +$254.12, t=+0.36/+0.49 unproven
+
+- **Inputs:** Five independent `Fahri-5/updown-5m-polymarket-raw` post-NEX UTC dates (`2026-12-18 16:00Z..2026-12-22 24:00Z`, `1,248` converted `1w` JSONLs: `432w` seen screening + `816w` cold unseen OOS; `near_bbo=0.15`, `post_window_pad_ms=2500`, `taker_delay_ms=100`, `fee_rate_e6=50000`, `0%` rebate floor, `20 ms` wire delay, `conservative` FIFO queue decay) plus `24` native `PolyV2` `2026-12-23` pristine `1w` captures (`20:30–22:35Z`, header `taker_delay_ms=50`; verified zero distortion on sole `ProfitableCross` window `1798064100`). Wire `book.hash` confirmed NEX cutover between `2026-12-18T15:20:00.155Z` and `15:25:00.234Z`; `278` trailing `15:55` rows were excluded. Binary `target/release/poly-as.exe` SHA-256 `dcd56c6e35eb244ae30386c78f8e898a57c54bbfd7b4d38eccce5f86fb604a33` (built off `0d29004`; PR #365 `b962188` later updated `DEFAULT_TAKER_DELAY_MS` to `100` for future native captures). Candidate `g0p25_l2e40` vs frozen `46-b` control.
+- **Result:** On sealed `Tier 3` (`2026-12-21`, `288w`), only `g0p25_l2e40` passed (`+$15.43` raw, `+$13.60` `RabbitGo777` GT-corrected, `283/288` agreement, `0.5%` DD). On cold unseen `Dec 20 H2` (`144w`), `g0p25_l2e40` netted `-$14.42` (`DD 1.98%`, `t=-0.72`) vs `46-b` `+$19.89`. On cold unseen `Dec 22` (`T4`, `288w`), `g0p25_l2e40` netted `-$1.39` (`DD 1.95%`, `t=-0.07`) vs `46-b` `-$119.87`. On cold unseen `Dec 18` post-NEX (`96w`), `g0p25_l2e40` netted `+$0.53` (`DD 0.10%`, `t=+0.40`) vs `46-b` `+$20.93`. Across all `1,248w` `Fahri-5` (`reconcile_diff = $0.000000` everywhere), `g0p25_l2e40` netted `+$11.44` raw (`+$9.61` T3 GT-corrected, `3/5` days+, `Maker +$4.15`, `PCross +$65.23`, `Flat $0.00`, `Settle -$47.90`, `Fees -$10.04`, `199` fills, `MaxDD $19.78` / `1.95%`, `t=+0.36`, `exW3 +$56.37`) vs `46-b` `-$219.32` (`-$221.15` T3 GT-corrected, `1/5` days+, `Settle -$656.38`, `MaxDD 24.97%`, `t=-1.44`). On `24w` native `2026-12-23`, `g0p25_l2e40` netted `+$4.09` (`DD 0.01%`) vs `46-b` `-$19.26` (`DD 1.96%`). Combined `1,272w`: `g0p25_l2e40` `+$15.53` raw (`+$13.70` T3 GT-corrected, `t=+0.49`) vs `46-b` `-$238.59` (`t=-1.55`). Real-trade (`>=1sh`) breakdown across `1,272w`: `65` real trades (`+$15.55`, `46` fully hedged `+$60.24`) + `47` dust (`-$0.0239`). Full-slice (`>=$18`) bucket: `21` trades (`17` hedged / `2` partial / `2` naked), `+$3.22` net (`PCross +$56.52`, `Settle -$46.08`, `Fees -$8.51`). Twin `-$19.78` blowups (`1797768300` `Dec 20 H2` and `1797948000` `Dec 22`) were both `46/46sh` `Down @ $0.43` where `Up` never offered below `$0.55` (`$0.98` combined `< $0.04` `L2Edge` + fee), `MaxCrossTickLoss=$0.08` clamped passive `Up` bid at `$0.63`, and `Up` ran to `$0.999`. Observed `1,248w` active-window mean `+$0.1090` and sd `$3.0985` imply `3,235` active windows (`~133.5` days) for `t >= 2.0` (`1,904` / `~75.1` days including `24w` native).
+- **Evidence:** [post-NEX 1,272w report](../experiments/2026-12-24-post-nex-1272w-g0p25-l2e40.md) · [pinned results JSON](../experiments/2026-12-24-post-nex-1272w-g0p25-l2e40-results.json) (includes SHA-256 hashes for all `10` `Fahri-5` parquets, binary, and `data/pristine/manifest.json` summary).
+- **Decision:** `inconclusive` - reviewer verdict 2026-12-24 (fresh-context, evidence-first pass). All `312/312` numeric table cells (`§3.1` and `§3.2`), all `5` raw JSON cross-checks (`0` diffs), `reconcile_diff = $0.000000` across all `1,272` raw `g0p25_l2e40` replay `window_end` logs, `10/10` `Fahri-5` parquet byte sizes and SHA-256 hashes, pinned binary SHA-256 (`dcd56c6e...a33`, `9,376,256` bytes), `data/pristine/manifest.json` (`24` windows), `origin/main` PR #365 (`b962188`), active-window stats (`n_for_t2 = 3,235 / 1,904`), cost-bucket sums, twin-blowup `window_end` logs, code citations, zero leaked user paths, and zero `Current best practice` edits reproduced cleanly. However, `g0p25_l2e40` lost on two cold unseen segments (`Dec 20 H2`: `-$14.42`, `Dec 22 T4`: `-$1.39`), remains statistically underpowered (`t = +0.36` on `1,248w` `Fahri-5`, `+0.49` on `1,272w`), and has open provenance gaps. Missing evidence to resolve: (1) in-repo `Fahri-5` converter scripts, (2) in-repo raw `RabbitGo777` `283/288` ground-truth source/audit script behind the `-$1.83` `Tier 3` adjustment, and (3) full-day `2026-12-23`+ post-NEX unseen data (including native captures recorded with `DEFAULT_TAKER_DELAY_MS = 100`) to reach statistical power (`3,235` active windows / `~133.5` days on `1,248w`, `1,904` / `~75.1` days including `24w` native) and pin the true full-slice tail rate. No `Current best practice` bullet added.
+- **Lesson:** Do not add an ad-hoc `$0.43` price filter from two blowups. `g0p25_l2e40` strongly protects capital vs `46-b` (`DD 1.95%` vs `24.97%`), yet full-slice adverse selection (`2/21` naked `-$19.78` tails vs `~88%` breakeven hedge rate) keeps profitability unproven (`t = +0.36`). Keep live capital gated off and accumulate unseen post-NEX days (`2026-12-23+`).
 
 #### 2026-12-22 - Four BTC 5m directions closed in the 1c regime: passive ladder, simple taker pair accumulation, and Binance lead-lag
 
