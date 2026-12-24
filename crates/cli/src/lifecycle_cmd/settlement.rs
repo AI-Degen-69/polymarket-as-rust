@@ -8,6 +8,7 @@ use super::*;
 pub(super) enum ResolutionSource {
     Explicit,
     ClobConsensus,
+    TwapVsStrike,
     SpotVsStrike,
     BookTiebreak,
 }
@@ -17,6 +18,7 @@ impl ResolutionSource {
         match self {
             Self::Explicit => "explicit",
             Self::ClobConsensus => "clob_consensus",
+            Self::TwapVsStrike => "twap_vs_strike",
             Self::SpotVsStrike => "spot_vs_strike",
             Self::BookTiebreak => "book_tiebreak",
         }
@@ -37,6 +39,7 @@ impl LivePaperSimulator {
             self.explicit_winning_outcome,
             imp_up,
             imp_dn,
+            self.latest_twap_60s,
             self.latest_spot,
             self.strike_usd,
         )
@@ -351,8 +354,15 @@ impl LivePaperSimulator {
         self.market_book_dn = BookMaintainer::new(Outcome::Down);
         self.market_latest_up = None;
         self.market_latest_dn = None;
-        self.latest_twap_60s = None;
-        self.strike_usd = self.latest_spot;
+        let prev_twap_60s = self.latest_twap_60s.take();
+        // Polymarket 5m BTC markets lock inception strike K = TWAP60(start).
+        // On a contiguous rollover (next start == previous expiry), the expired
+        // window's terminal 60s TWAP is that exact opening TWAP.
+        self.strike_usd = if next_desc.start_ts_ms == self.desc.expiry_ts_ms {
+            prev_twap_60s.or(self.latest_spot)
+        } else {
+            self.latest_spot
+        };
         self.pending_spot_ticks.clear();
         self.pending_up_trades.clear();
         self.pending_reset_epoch = true;
@@ -676,12 +686,13 @@ impl LivePaperSimulator {
 }
 
 /// Terminal winner resolution from an explicit override, book-implied
-/// prices, and instantaneous spot vs strike. Pure: the inputs mirror the
-/// simulator fields the old method read directly.
+/// prices, 60-second TWAP vs strike, and instantaneous spot fallback.
+/// Pure: the inputs mirror the simulator fields the old method read directly.
 pub(super) fn resolve_winning_outcome_from(
     explicit: Option<Outcome>,
     imp_up: Option<MicroUsdc>,
     imp_dn: Option<MicroUsdc>,
+    latest_twap_60s: Option<f64>,
     latest_spot: Option<f64>,
     strike_usd: Option<f64>,
 ) -> (Outcome, ResolutionSource) {
@@ -718,7 +729,15 @@ pub(super) fn resolve_winning_outcome_from(
         return (Outcome::Up, ResolutionSource::ClobConsensus);
     }
 
-    // 2. Terminal instantaneous spot vs strike (never trailing 60s TWAP).
+    // 2. Terminal 60-second TWAP vs strike (Polymarket resolves on TWAP60(T) >= TWAP60(s0)).
+    if let (Some(twap), Some(strike)) = (latest_twap_60s, strike_usd) {
+        if twap >= strike {
+            return (Outcome::Up, ResolutionSource::TwapVsStrike);
+        }
+        return (Outcome::Down, ResolutionSource::TwapVsStrike);
+    }
+
+    // 3. Instantaneous spot vs strike fallback when 60s TWAP is unavailable.
     if let (Some(spot), Some(strike)) = (latest_spot, strike_usd) {
         if spot >= strike {
             return (Outcome::Up, ResolutionSource::SpotVsStrike);
@@ -726,7 +745,7 @@ pub(super) fn resolve_winning_outcome_from(
         return (Outcome::Down, ResolutionSource::SpotVsStrike);
     }
 
-    // 3. Fallback book-implied tiebreaker.
+    // 4. Fallback book-implied tiebreaker.
     if imp_up.unwrap_or(MicroUsdc(500_000)) >= imp_dn.unwrap_or(MicroUsdc(500_000)) {
         (Outcome::Up, ResolutionSource::BookTiebreak)
     } else {
@@ -750,6 +769,7 @@ mod tests {
                 px(990_000),
                 px(10_000),
                 Some(200.0),
+                Some(200.0),
                 Some(100.0),
             ),
             (Outcome::Down, ResolutionSource::Explicit)
@@ -759,40 +779,98 @@ mod tests {
     #[test]
     fn terminal_consensus_decides_without_spot() {
         assert_eq!(
-            resolve_winning_outcome_from(None, px(900_000), px(100_000), None, None),
+            resolve_winning_outcome_from(None, px(900_000), px(100_000), None, None, None),
             (Outcome::Up, ResolutionSource::ClobConsensus)
         );
         assert_eq!(
-            resolve_winning_outcome_from(None, px(100_000), px(900_000), None, None),
+            resolve_winning_outcome_from(None, px(100_000), px(900_000), None, None, None),
             (Outcome::Down, ResolutionSource::ClobConsensus)
         );
         // One-sided books at expiry.
         assert_eq!(
-            resolve_winning_outcome_from(None, px(990_000), None, None, None),
+            resolve_winning_outcome_from(None, px(990_000), None, None, None, None),
             (Outcome::Up, ResolutionSource::ClobConsensus)
         );
         assert_eq!(
-            resolve_winning_outcome_from(None, px(10_000), None, None, None),
+            resolve_winning_outcome_from(None, px(10_000), None, None, None, None),
             (Outcome::Down, ResolutionSource::ClobConsensus)
         );
         assert_eq!(
-            resolve_winning_outcome_from(None, None, px(10_000), None, None),
+            resolve_winning_outcome_from(None, None, px(10_000), None, None, None),
             (Outcome::Up, ResolutionSource::ClobConsensus)
         );
     }
 
     #[test]
-    fn ambiguous_books_fall_through_to_spot_vs_strike() {
+    fn ambiguous_books_prefer_twap_vs_strike_over_spot() {
         assert_eq!(
-            resolve_winning_outcome_from(None, px(500_000), px(500_000), Some(101.0), Some(100.0),),
+            resolve_winning_outcome_from(
+                None,
+                px(500_000),
+                px(500_000),
+                Some(101.0),
+                Some(99.0),
+                Some(100.0),
+            ),
+            (Outcome::Up, ResolutionSource::TwapVsStrike)
+        );
+        assert_eq!(
+            resolve_winning_outcome_from(
+                None,
+                px(500_000),
+                px(500_000),
+                Some(100.0),
+                Some(99.0),
+                Some(100.0),
+            ),
+            (Outcome::Up, ResolutionSource::TwapVsStrike)
+        );
+        assert_eq!(
+            resolve_winning_outcome_from(
+                None,
+                px(500_000),
+                px(500_000),
+                Some(99.0),
+                Some(101.0),
+                Some(100.0),
+            ),
+            (Outcome::Down, ResolutionSource::TwapVsStrike)
+        );
+    }
+
+    #[test]
+    fn ambiguous_books_fall_through_to_spot_vs_strike_when_twap_missing() {
+        assert_eq!(
+            resolve_winning_outcome_from(
+                None,
+                px(500_000),
+                px(500_000),
+                None,
+                Some(101.0),
+                Some(100.0),
+            ),
             (Outcome::Up, ResolutionSource::SpotVsStrike)
         );
         assert_eq!(
-            resolve_winning_outcome_from(None, px(500_000), px(500_000), Some(100.0), Some(100.0),),
+            resolve_winning_outcome_from(
+                None,
+                px(500_000),
+                px(500_000),
+                None,
+                Some(100.0),
+                Some(100.0),
+            ),
             (Outcome::Up, ResolutionSource::SpotVsStrike)
         );
         assert_eq!(
-            resolve_winning_outcome_from(None, px(500_000), px(500_000), Some(99.0), Some(100.0),),
+            resolve_winning_outcome_from(
+                None,
+                px(500_000),
+                px(500_000),
+                None,
+                Some(99.0),
+                Some(100.0),
+            ),
             (Outcome::Down, ResolutionSource::SpotVsStrike)
         );
     }
@@ -800,15 +878,15 @@ mod tests {
     #[test]
     fn fallback_compares_implied_prices() {
         assert_eq!(
-            resolve_winning_outcome_from(None, px(600_000), px(400_000), None, None),
+            resolve_winning_outcome_from(None, px(600_000), px(400_000), None, None, None),
             (Outcome::Up, ResolutionSource::BookTiebreak)
         );
         assert_eq!(
-            resolve_winning_outcome_from(None, px(400_000), px(600_000), None, None),
+            resolve_winning_outcome_from(None, px(400_000), px(600_000), None, None, None),
             (Outcome::Down, ResolutionSource::BookTiebreak)
         );
         assert_eq!(
-            resolve_winning_outcome_from(None, None, None, None, None),
+            resolve_winning_outcome_from(None, None, None, None, None, None),
             (Outcome::Up, ResolutionSource::BookTiebreak)
         );
     }

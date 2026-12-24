@@ -449,7 +449,10 @@ fn pricing_actor_loop(
                 let hedge_only_dn = bid_dn_auth.is_some_and(|p| {
                     math_engine::is_entry_guarded(p, max_entry_prob, max_entry_price)
                 });
-                let twap_60s = trace.station2.and_then(|s| s.twap_60s_usd);
+                let twap_60s = trace
+                    .station2
+                    .and_then(|s| s.terminal_twap_usd.or(s.twap_60s_usd))
+                    .or_else(|| pipeline.settlement_twap_usd(job.now_ms, job.expiry_ms));
                 harness.publish_quote(QuoteProposal {
                     seq: job.seq,
                     now_ms: job.now_ms,
@@ -3729,6 +3732,7 @@ async fn run_replay_epoch(
                     &mut next_eval_ms,
                     &mut latencies,
                     &mut jsonl,
+                    Some(expiry_ms),
                 )
                 .await?;
             }
@@ -3804,6 +3808,7 @@ async fn run_replay_epoch(
                 &mut next_eval_ms,
                 &mut latencies,
                 &mut jsonl,
+                None,
             )
             .await?;
         }
@@ -3880,6 +3885,12 @@ async fn run_replay_epoch(
     const REPLAY_EOF_SETTLE_TOLERANCE_MS: u64 = 2_250;
     let mut sess = session.ok_or("replay file contains no `market_discovered` event")?;
     let (anchor_ts_ms, _) = time_anchor.unwrap_or((last_sim_ms, 0));
+    let within_eof_tail_tol =
+        sess.sim.desc.expiry_ts_ms.saturating_sub(last_sim_ms) <= REPLAY_EOF_SETTLE_TOLERANCE_MS;
+    let ensure_expiry_ms = (!sess.sim.epoch_settled
+        && last_sim_ms <= sess.sim.desc.expiry_ts_ms
+        && within_eof_tail_tol)
+        .then_some(sess.sim.desc.expiry_ts_ms);
     {
         let mut latencies = LiveLatencies {
             pricing: &mut pricing_lat,
@@ -3893,13 +3904,12 @@ async fn run_replay_epoch(
             &mut next_eval_ms,
             &mut latencies,
             &mut jsonl,
+            ensure_expiry_ms,
         )
         .await?;
     }
     let mut final_ms = last_sim_ms;
     let mut final_ns = last_sim_ns;
-    let within_eof_tail_tol =
-        sess.sim.desc.expiry_ts_ms.saturating_sub(last_sim_ms) <= REPLAY_EOF_SETTLE_TOLERANCE_MS;
     if last_sim_ms >= sess.sim.desc.expiry_ts_ms || within_eof_tail_tol {
         let settle_ms = last_sim_ms.max(sess.sim.desc.expiry_ts_ms);
         let settle_ns = last_sim_ns.max(
@@ -3932,6 +3942,7 @@ async fn step_replay_eval_grid(
     next_eval_ms: &mut Option<u64>,
     latencies: &mut LiveLatencies<'_>,
     jsonl: &mut JsonlWriter,
+    ensure_expiry_ms: Option<u64>,
 ) -> Result<(), Box<dyn Error>> {
     const MAX_REPLAY_GAP_CATCHUP_MS: u64 = 600_000;
     if let Some(target) = *next_eval_ms
@@ -3968,25 +3979,52 @@ async fn step_replay_eval_grid(
         }
     }
 
+    let mut last_eval_ms: Option<u64> = None;
     while let Some(eval_ms) = *next_eval_ms {
         if cur_sim_ms < eval_ms {
             break;
         }
-        let eval_ns = eval_ms
-            .saturating_sub(anchor_ts_ms)
-            .saturating_mul(1_000_000);
-        let actors = LiveActorChannels {
-            pricing_tx: &sess.pricing_tx,
-            risk_tx: &sess.risk_tx,
-        };
-        sess.sim
-            .step_tick(eval_ms, eval_ns, 0, &actors, latencies, jsonl)
-            .await?;
         let next_ms = eval_ms
             .checked_add(100)
             .ok_or("replay timestamp too large to advance the evaluation grid")?;
+        step_replay_eval_once(sess, anchor_ts_ms, eval_ms, latencies, jsonl).await?;
+        last_eval_ms = Some(eval_ms);
         *next_eval_ms = Some(next_ms);
     }
+
+    // Settlement must observe TWAP60(expiry), even when the 100ms grid phase skips expiry.
+    if let Some(expiry_ms) = ensure_expiry_ms
+        && last_eval_ms != Some(expiry_ms)
+    {
+        let last_clock_ms = last_eval_ms.or_else(|| (*next_eval_ms).map(|n| n.saturating_sub(100)));
+        if last_clock_ms.is_some_and(|t| t <= expiry_ms) {
+            let next_ms = expiry_ms
+                .checked_add(100)
+                .ok_or("replay timestamp too large to advance the evaluation grid")?;
+            step_replay_eval_once(sess, anchor_ts_ms, expiry_ms, latencies, jsonl).await?;
+            *next_eval_ms = Some(next_ms);
+        }
+    }
+    Ok(())
+}
+
+async fn step_replay_eval_once(
+    sess: &mut ManagedLifecycleSession,
+    anchor_ts_ms: u64,
+    eval_ms: u64,
+    latencies: &mut LiveLatencies<'_>,
+    jsonl: &mut JsonlWriter,
+) -> Result<(), Box<dyn Error>> {
+    let eval_ns = eval_ms
+        .saturating_sub(anchor_ts_ms)
+        .saturating_mul(1_000_000);
+    let actors = LiveActorChannels {
+        pricing_tx: &sess.pricing_tx,
+        risk_tx: &sess.risk_tx,
+    };
+    sess.sim
+        .step_tick(eval_ms, eval_ns, 0, &actors, latencies, jsonl)
+        .await?;
     Ok(())
 }
 
@@ -5654,7 +5692,7 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn resolve_winning_outcome_ignores_twap_and_handles_one_sided_book() {
+    async fn resolve_winning_outcome_uses_twap_and_handles_one_sided_book() {
         let mut ctx = setup_test_actors(
             "resolve_outcome",
             test_market("btc-5m-resolve", 0, 300_000),
@@ -5663,15 +5701,20 @@ mod tests {
             0,
         );
 
-        // 1. Trailing 60s TWAP below strike must NOT override terminal spot >= strike.
+        // 1. Ambiguous terminal book uses 60s TWAP vs strike (Polymarket resolves on TWAP60(T) >= TWAP60(s0)).
         ctx.sim.strike_usd = Some(95_000.0);
         ctx.sim.latest_twap_60s = Some(94_800.0);
         ctx.sim.latest_spot = Some(95_050.0);
         ctx.sim.market_latest_up = Some(test_book(Outcome::Up, 500_000, 520_000, 5, 1_000));
         ctx.sim.market_latest_dn = Some(test_book(Outcome::Down, 480_000, 500_000, 5, 1_000));
+        assert_eq!(ctx.sim.resolve_winning_outcome(), Outcome::Down);
+
+        // 1b. When 60s TWAP is unavailable, falls back to instantaneous spot vs strike.
+        ctx.sim.latest_twap_60s = None;
         assert_eq!(ctx.sim.resolve_winning_outcome(), Outcome::Up);
 
-        // 2. Unambiguous one-sided terminal CLOB ($0.99 bid, no ask) overrides spot basis drift.
+        // 2. Unambiguous one-sided terminal CLOB ($0.99 bid, no ask) overrides spot/TWAP basis drift.
+        ctx.sim.latest_twap_60s = Some(94_800.0);
         ctx.sim.latest_spot = Some(94_995.0);
         ctx.sim.market_latest_up = Some(
             FixedBook::try_from_slices(
@@ -5694,6 +5737,50 @@ mod tests {
         assert_eq!(ctx.sim.resolve_winning_outcome(), Outcome::Down);
 
         let _ = ctx.shutdown_and_read_jsonl(1_000);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn rollover_locks_next_strike_from_contiguous_terminal_twap60() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "rollover_twap_strike",
+            test_market("btc-5m-roll-1", start_ms, expiry_ms),
+            50,
+            20,
+            0,
+        );
+
+        // Contiguous rollover: next_desc.start_ts_ms == prev.expiry_ts_ms locks strike to prev terminal TWAP60.
+        ctx.sim.latest_twap_60s = Some(91_234.50);
+        ctx.sim.latest_spot = Some(91_500.00);
+        ctx.sim
+            .rollover_to_market(
+                test_market("btc-5m-roll-2", expiry_ms, expiry_ms + 300_000),
+                expiry_ms,
+                expiry_ms * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert_eq!(ctx.sim.strike_usd, Some(91_234.50));
+        assert_eq!(ctx.sim.latest_twap_60s, None);
+
+        // Non-contiguous rollover (skipped window gap): do not reuse stale TWAP from earlier expiry.
+        let gap_start_ms = expiry_ms + 600_000;
+        ctx.sim.latest_twap_60s = Some(91_900.00);
+        ctx.sim.latest_spot = Some(92_400.00);
+        ctx.sim
+            .rollover_to_market(
+                test_market("btc-5m-roll-4", gap_start_ms, gap_start_ms + 300_000),
+                gap_start_ms,
+                gap_start_ms * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert_eq!(ctx.sim.strike_usd, Some(92_400.00));
+        assert_eq!(ctx.sim.latest_twap_60s, None);
+
+        let _ = ctx.shutdown_and_read_jsonl(gap_start_ms);
     }
 
     #[test]
@@ -6602,6 +6689,110 @@ mod tests {
         let _ = std::fs::remove_file(&out_path);
         let _ = std::fs::remove_file(&manifest_path);
         let _ = std::fs::remove_file(&fin_path);
+    }
+
+    #[tokio::test]
+    async fn replay_settles_on_exact_terminal_twap_when_grid_misses_expiry() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let desc = test_market("btc-5m-replay-twap-expiry", start_ms, expiry_ms);
+        let base_mono = 50_000_000_000_u64;
+        let anchor_ms = start_ms + 13;
+        let in_path = temp_jsonl_path("replay_twap_in");
+        let out_path = temp_jsonl_path("replay_twap_out");
+        let mut writer = JsonlWriter::create(&in_path).unwrap();
+        let mono_for = |ts_ms: u64| base_mono + (ts_ms - anchor_ms) * 1_000_000;
+        let write_tick = |writer: &mut JsonlWriter, ts_ms: u64, price_e8: u64, update_id: u64| {
+            let mono_ns = mono_for(ts_ms);
+            writer
+                .write_event(
+                    ts_ms,
+                    mono_ns,
+                    "binance_tick",
+                    &BinanceSpotEvent::BookTicker {
+                        bid_e8: price_e8,
+                        ask_e8: price_e8,
+                        bid_qty_e8: 100_000_000,
+                        ask_qty_e8: 100_000_000,
+                        update_id,
+                        rx_mono_ns: mono_ns,
+                    },
+                )
+                .unwrap();
+        };
+
+        // Anchor grid at +13ms: 100ms grid points skip expiry by 87ms (last eval at T-87ms).
+        writer
+            .write_event(anchor_ms, base_mono, "market_discovered", &desc)
+            .unwrap();
+        // First spot seeds strike = 100.00; terminal window averages 99.99 except a last-50ms
+        // tick at 120.00 that lifts exact TWAP60(T) to 100.006675 (> strike -> Up).
+        // The truncated T-87ms TWAP stays at 99.99 (< strike -> Down).
+        write_tick(&mut writer, start_ms + 20, 10_000_000_000, 1);
+        let mut update_id = 2_u64;
+        for t_ms in (1_000..=299_000_u64).step_by(1_000) {
+            write_tick(&mut writer, start_ms + t_ms, 9_999_000_000, update_id);
+            update_id = update_id.saturating_add(1);
+        }
+        write_tick(&mut writer, expiry_ms - 50, 12_000_000_000, update_id);
+        // Post-expiry event triggers settlement at expiry_ms and flushes the pending T-50ms tick.
+        write_tick(
+            &mut writer,
+            expiry_ms + 10,
+            12_000_000_000,
+            update_id.saturating_add(1),
+        );
+        writer.close().unwrap();
+
+        run_replay_epoch(
+            LifecycleArgs {
+                source: LifecycleSourceMode::Replay,
+                display: LifecycleDisplayMode::Stream,
+                heartbeat_secs: crate::lifecycle_report::DEFAULT_HEARTBEAT_SECS,
+                verbose_latency: false,
+                input: Some(in_path.clone()),
+                duration: "10s".to_string(),
+                allow_mid_window: true,
+                fast_forward: false,
+                fault: CliFaultMode::None,
+                v_max: 50,
+                base_size: 20,
+                latency_ms: 40,
+                math: crate::MathOverrides::default(),
+                kelly: crate::KellyCliArgs::default(),
+                pinning: CorePinning::default(),
+                exp_entry_toxic_spread_micro: None,
+                exp_entry_toxic_usd_flow_micro: None,
+                exp_entry_toxic_flow_window_ms: 5_000,
+                exp_entry_toxic_mode: ExpEntryToxicMode::Admit,
+                exp_entry_toxic_flat_tol_micro: 0,
+                exp_leg1_max_notional_micro: None,
+                exp_leg2_profit_cross_min_edge_micro: None,
+                exp_leg2_profit_cross_mode: risk_lifecycle::ProfitableCrossMode::OnCrossesBook,
+                exp_leg2_profit_cross_max_tau_secs: None,
+                candidate_id: None,
+                jsonl: out_path.clone(),
+            },
+            in_path.clone(),
+            MonotonicClock::start(),
+        )
+        .await
+        .unwrap();
+
+        let txt = std::fs::read_to_string(&out_path).unwrap();
+        let window_end = txt
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .find(|v| v["event"] == "window_end")
+            .expect("missing replay window_end event");
+        assert_eq!(window_end["payload"]["resolution_source"], "twap_vs_strike");
+        assert_eq!(window_end["payload"]["winning_outcome"], "Up");
+
+        let manifest_path = manifest_path_for_jsonl(&out_path);
+        let fin_path = finalization_path_for_jsonl(&out_path);
+        for path in [&in_path, &out_path, &manifest_path, &fin_path] {
+            let _ = std::fs::remove_file(path);
+        }
     }
 
     #[tokio::test]

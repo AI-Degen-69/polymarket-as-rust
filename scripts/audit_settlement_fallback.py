@@ -19,7 +19,13 @@ from pathlib import Path
 from typing import Any
 
 HOLDOUT_MARKERS = ("2026-11-26", "holdout")
-RESOLUTION_SOURCES = ("explicit", "clob_consensus", "spot_vs_strike", "book_tiebreak")
+RESOLUTION_SOURCES = (
+    "explicit",
+    "clob_consensus",
+    "twap_vs_strike",
+    "spot_vs_strike",
+    "book_tiebreak",
+)
 CLOB_MARKET_URL = "https://clob.polymarket.com/markets/{condition_id}"
 
 
