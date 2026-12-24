@@ -82,6 +82,14 @@ source_of_truth: tournament/
 
 ### Run log
 
+#### 2026-12-24 - Stuck-inventory stop-loss, max-hold flatten, and xtick_off close NO_GO
+
+- **Inputs:** Experimental `exp/unhedged-stop-loss` worktree (now deleted) on `g0p25_l2e40` over `432w` DEV (`Dec 19` + `Dec 20 H1`) and `840w` cold OOS (`Dec 18` + `Dec 20 H2` + `Dec 21` + `Dec 22` + `24w` native `Dec 23`), `20 ms` wire, `100 ms` NEX taker, `conservative` FIFO, `0%` rebate, `errs = 0`, `max_rec_diff = 0.0` everywhere.
+- **Result:** On `432w` DEV, `sl_18c` (`+$15.09`, `t=+2.17`, `MaxDD $2.22`) and `sl_15c` (`+$15.05`, `t=+2.21`, `MaxDD $2.56`) beat `base` (`+$11.28`, `t=+1.31`, `MaxDD $5.43`), while `slice_010` (`-$0.16`), `leg1_cap_10` (`+$0.15`), and `leg1_cap_08` (`-$0.92`) collapsed. On `840w` cold OOS, every tested arm lost money and increased `MaxDD` vs `base` (`+$4.28`, `t=+0.14`, `MaxDD $20.81`, `worst -$19.78`): `xtick_off` `-$5.35` (`MaxDD $24.96`, `Maker -$21.66`), `sl_18c` `-$4.67` (`MaxDD $26.27`, `worst -$12.06`, `Flat -$48.61`), `hold_60s` `-$4.10` (`MaxDD $24.76`, `Flat -$50.02`), and `sl18_h60` `-$5.87` (`MaxDD $27.18`, `Flat -$49.46`).
+- **Evidence:** [2026-12-24 stuck-inventory NO_GO](../experiments/2026-12-24-stuck-inventory-unhedged-stop-no-go.md) + pinned JSONs [Exp1 DEV](../experiments/2026-12-24-inv-exp1-dev-432w.json) (`SHA-256 1A093F5E...50BC531`), [Exp2 DEV](../experiments/2026-12-24-inv-exp2-dev-432w.json) (`SHA-256 B9B9578A...44B7EAD`), [OOS 840w](../experiments/2026-12-24-inv-oos-840w.json) (`SHA-256 D17B4EA0...2191BECD`).
+- **Decision:** `pending` - awaiting fresh-context reviewer pass. No `Current best practice` bullet added.
+- **Lesson:** Do not add unhedged stop-loss, max-hold flatten, or `xtick_off` to `g0p25_l2e40`; forced flattening turns `+$4.28` OOS into `-$4.10`..`-$5.87` via `-$48.61`..`-$50.02` in realized flatten losses.
+
 #### 2026-12-24 - OBI3 maker pull/skew on 1,272w post-NEX closes NO_GO
 
 - **Inputs:** Rust replay (`poly-as.exe` built from the uncommitted `exp/obi3-maker-filter` diff on `main` `4a004e9`) over `1,272` post-NEX BTC `5m` windows (`432w` DEV `Dec 19` + `Dec 20 H1`, `840w` cold OOS `Dec 18` + `Dec 20 H2` + `Dec 21` + `Dec 22` + `24w` native `Dec 23`), `20 ms` wire, `100 ms` NEX taker, `conservative` FIFO, `0%` rebate, `0` errors, `reconcile_diff = $0.000000` everywhere. Arms: `pull_60_ac` (`obi3 < -0.6`, `admit-cancel`), `skew_1t_70` (`-1¢` bid skew at `obi3 < -0.7`) on `g0p25_l2e40`; `pull_60_ac`, `skew_1t_60`, `skew_1t_70` on `46-b` (`gamma = 0.12`, DEV). `base` matched the [2026-12-24-post-nex-1272w-g0p25-l2e40.md](../experiments/2026-12-24-post-nex-1272w-g0p25-l2e40.md) report.
