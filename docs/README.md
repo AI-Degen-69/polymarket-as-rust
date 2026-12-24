@@ -17,7 +17,8 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 - [experiments/mep045-track1-oos-prereg.md](experiments/mep045-track1-oos-prereg.md) — `mep_045` (`$0.45` entry cap) on untouched OOS windows. Closed `NO_GO`: the cap starved the `$0.46–$0.60` pair-merge engine.
 - [experiments/dust-tolerance-and-leg1-cap-ablation.md](experiments/dust-tolerance-and-leg1-cap-ablation.md) — four-arm ablation of `< 1sh` dust tolerance and an `$8` Leg-1 notional cap. Protocol stage 1 `NO_GO` (`0/3` arms).
 - [experiments/leg1-constant-notional-sizing-prereg.md](experiments/leg1-constant-notional-sizing-prereg.md) — `$10` vs `$12` Leg-1 notional caps. Protocol stage 1 `NO_GO` (`0/2` arms); family closed.
-- [experiments/2026-12-24-post-nex-1272w-g0p25-l2e40.md](experiments/2026-12-24-post-nex-1272w-g0p25-l2e40.md) — post-NEX `1,272w` (`1,248w` `Fahri-5` `2026-12-18..22` + `24w` native `2026-12-23`) evaluation of `g0p25_l2e40` vs `46-b` (`+$11.44` / `+$15.53` vs `-$219.32` / `-$238.59`, `3/5` days+, `t=+0.36` / `+0.49`, `2/21` full-slice `-$19.78` tails, profitability unproven).
+- [experiments/2026-12-24-obi3-maker-filter-no-go.md](experiments/2026-12-24-obi3-maker-filter-no-go.md) - OBI3 maker pull/skew `NO_GO` on `1,272w` post-NEX (`pull_60_ac` `-$3.76`, `skew_1t_70` `+$11.18` vs `base` `+$15.55`; blowup `-$19.78` came from a blocked `flatten`, not entry selection).
+- [experiments/2026-12-24-post-nex-1272w-g0p25-l2e40.md](experiments/2026-12-24-post-nex-1272w-g0p25-l2e40.md) - post-NEX `1,272w` (`1,248w` `Fahri-5` `2026-12-18..22` + `24w` native `2026-12-23`) evaluation of `g0p25_l2e40` vs `46-b` (`+$11.44` / `+$15.53` vs `-$219.32` / `-$238.59`, `3/5` days+, `t=+0.36` / `+0.49`, `2/21` full-slice `-$19.78` tails, profitability unproven).
 
 ## Tournament
 
