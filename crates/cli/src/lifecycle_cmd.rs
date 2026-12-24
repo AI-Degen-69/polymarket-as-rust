@@ -449,7 +449,10 @@ fn pricing_actor_loop(
                 let hedge_only_dn = bid_dn_auth.is_some_and(|p| {
                     math_engine::is_entry_guarded(p, max_entry_prob, max_entry_price)
                 });
-                let twap_60s = trace.station2.and_then(|s| s.twap_60s_usd);
+                let twap_60s = trace
+                    .station2
+                    .and_then(|s| s.terminal_twap_usd.or(s.twap_60s_usd))
+                    .or_else(|| pipeline.settlement_twap_usd(job.now_ms, job.expiry_ms));
                 harness.publish_quote(QuoteProposal {
                     seq: job.seq,
                     now_ms: job.now_ms,
@@ -5654,7 +5657,7 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn resolve_winning_outcome_ignores_twap_and_handles_one_sided_book() {
+    async fn resolve_winning_outcome_uses_twap_and_handles_one_sided_book() {
         let mut ctx = setup_test_actors(
             "resolve_outcome",
             test_market("btc-5m-resolve", 0, 300_000),
@@ -5663,15 +5666,20 @@ mod tests {
             0,
         );
 
-        // 1. Trailing 60s TWAP below strike must NOT override terminal spot >= strike.
+        // 1. Ambiguous terminal book uses 60s TWAP vs strike (Polymarket resolves on TWAP60(T) >= TWAP60(s0)).
         ctx.sim.strike_usd = Some(95_000.0);
         ctx.sim.latest_twap_60s = Some(94_800.0);
         ctx.sim.latest_spot = Some(95_050.0);
         ctx.sim.market_latest_up = Some(test_book(Outcome::Up, 500_000, 520_000, 5, 1_000));
         ctx.sim.market_latest_dn = Some(test_book(Outcome::Down, 480_000, 500_000, 5, 1_000));
+        assert_eq!(ctx.sim.resolve_winning_outcome(), Outcome::Down);
+
+        // 1b. When 60s TWAP is unavailable, falls back to instantaneous spot vs strike.
+        ctx.sim.latest_twap_60s = None;
         assert_eq!(ctx.sim.resolve_winning_outcome(), Outcome::Up);
 
-        // 2. Unambiguous one-sided terminal CLOB ($0.99 bid, no ask) overrides spot basis drift.
+        // 2. Unambiguous one-sided terminal CLOB ($0.99 bid, no ask) overrides spot/TWAP basis drift.
+        ctx.sim.latest_twap_60s = Some(94_800.0);
         ctx.sim.latest_spot = Some(94_995.0);
         ctx.sim.market_latest_up = Some(
             FixedBook::try_from_slices(
@@ -5694,6 +5702,50 @@ mod tests {
         assert_eq!(ctx.sim.resolve_winning_outcome(), Outcome::Down);
 
         let _ = ctx.shutdown_and_read_jsonl(1_000);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn rollover_locks_next_strike_from_contiguous_terminal_twap60() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "rollover_twap_strike",
+            test_market("btc-5m-roll-1", start_ms, expiry_ms),
+            50,
+            20,
+            0,
+        );
+
+        // Contiguous rollover: next_desc.start_ts_ms == prev.expiry_ts_ms locks strike to prev terminal TWAP60.
+        ctx.sim.latest_twap_60s = Some(91_234.50);
+        ctx.sim.latest_spot = Some(91_500.00);
+        ctx.sim
+            .rollover_to_market(
+                test_market("btc-5m-roll-2", expiry_ms, expiry_ms + 300_000),
+                expiry_ms,
+                expiry_ms * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert_eq!(ctx.sim.strike_usd, Some(91_234.50));
+        assert_eq!(ctx.sim.latest_twap_60s, None);
+
+        // Non-contiguous rollover (skipped window gap): do not reuse stale TWAP from earlier expiry.
+        let gap_start_ms = expiry_ms + 600_000;
+        ctx.sim.latest_twap_60s = Some(91_900.00);
+        ctx.sim.latest_spot = Some(92_400.00);
+        ctx.sim
+            .rollover_to_market(
+                test_market("btc-5m-roll-4", gap_start_ms, gap_start_ms + 300_000),
+                gap_start_ms,
+                gap_start_ms * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert_eq!(ctx.sim.strike_usd, Some(92_400.00));
+        assert_eq!(ctx.sim.latest_twap_60s, None);
+
+        let _ = ctx.shutdown_and_read_jsonl(gap_start_ms);
     }
 
     #[test]

@@ -145,6 +145,31 @@ def test_parse_window_end_jsonl_and_flip_math(tmp_path: Path) -> None:
     assert compute_flip_pnl_delta_micro("Down", "Up", 0, 3_000_000) == -3_000_000
     assert compute_flip_pnl_delta_micro("Down", "Up", 0, 0) == 0
 
+    twap_jsonl = tmp_path / "twap_out.jsonl"
+    twap_jsonl.write_text(
+        json.dumps(
+            {
+                "event": "window_end",
+                "payload": {
+                    "market_slug": "btc-updown-5m-101",
+                    "complete": True,
+                    "winning_outcome": "Down",
+                    "resolution_source": "twap_vs_strike",
+                    "residual_q_up_micro": 0,
+                    "residual_q_dn_micro": 0,
+                    "settlement_pnl_delta_micro": 0,
+                    "net_pnl_micro": 0,
+                    "fills_count": 0,
+                },
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    twap_rep = parse_window_end_jsonl(twap_jsonl)
+    assert twap_rep.winning_outcome == "Down"
+    assert twap_rep.resolution_source == "twap_vs_strike"
+
 
 def test_build_summary_and_render_markdown_report(tmp_path: Path) -> None:
     records = [
