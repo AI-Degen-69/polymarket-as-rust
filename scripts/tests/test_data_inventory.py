@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import data_guard as guard
 import data_inventory as inventory
 from test_data_guard import _build_synthetic_pristine_pool

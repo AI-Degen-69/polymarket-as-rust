@@ -3,7 +3,7 @@
 **Date:** 2026-11-26  
 **Corpus:** 21 Development/In-Sample captures (`241` windows, `351` fills, `0` flattens) in `logs/sweeps/26-11_07-55-07Z_1runs_21caps-241w/sweep-manifest.json`  
 **Baseline Config:** `Config #6/9` in [DEFAULTS.json](../../DEFAULTS.json) (`gamma=0.12`, `max_entry_price=$0.65`, `entry_cutoff_secs=120s`, `tier1_hedge_trigger_price=null`, `QueueDecay=conservative`)  
-**Reproducibility Script:** [analyze_mandatory_flatten_root_cause.py](../../scripts/analyze_mandatory_flatten_root_cause.py) (`python scripts/analyze_mandatory_flatten_root_cause.py`)  
+**Reproducibility Script:** [analyze_mandatory_flatten_root_cause.py](../../scripts/analysis/analyze_mandatory_flatten_root_cause.py) (`python scripts/analysis/analyze_mandatory_flatten_root_cause.py`)  
 **Guardrail Note:** Capture `#22` (`26-11_07-40-00Z_1h15m_15w.jsonl`) and `.inprogress.jsonl` were not inspected, opened, or replayed.
 
 ---

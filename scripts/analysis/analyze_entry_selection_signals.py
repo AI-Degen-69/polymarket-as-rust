@@ -24,12 +24,15 @@ from collections import Counter, defaultdict, deque
 from pathlib import Path
 from typing import Any
 
+SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, SCRIPTS_DIR)
 import data_guard as dev_dataset_guard
 
 SWEEP_SUBDIR = Path("logs") / "sweeps" / "26-11_07-55-07Z_1runs_21caps-241w"
 CAPTURES_SUBDIR = Path("logs") / "captures"
-DEFAULT_SWEEP_DIR = dev_dataset_guard.resolve_logs_path(str(SWEEP_SUBDIR), anchor_file=__file__)
-DEFAULT_CAPTURES_DIR = dev_dataset_guard.resolve_logs_path(str(CAPTURES_SUBDIR), anchor_file=__file__)
+DEFAULT_SWEEP_DIR = dev_dataset_guard.resolve_logs_path(str(SWEEP_SUBDIR))
+DEFAULT_CAPTURES_DIR = dev_dataset_guard.resolve_logs_path(str(CAPTURES_SUBDIR))
 
 MICRO_SCALE = 1_000_000
 ONE_SHARE_MICRO = 1_000_000

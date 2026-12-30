@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tournament" / "stage-6" / "dashboard"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tournament" / "stage-6" / "dashboard"))
 import build_dashboard
 
 

@@ -7,12 +7,12 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import sweep_ledger as sl
 
 
 def test_catalog_matches_sweep_params_ps1() -> None:
-    ps1_text = (Path(__file__).resolve().parent / "sweep-params.ps1").read_text(encoding="utf-8")
+    ps1_text = (Path(__file__).resolve().parents[1] / "sweep-params.ps1").read_text(encoding="utf-8")
     m = re.search(r"\$axisNames\s*=\s*@\((.*?)\)", ps1_text, re.DOTALL)
     assert m is not None, "Could not find $axisNames in sweep-params.ps1"
     ps1_axes = re.findall(r'"([^"]+)"', m.group(1))

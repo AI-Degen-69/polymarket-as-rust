@@ -3,7 +3,7 @@
 - **Date:** `2026-12-14`
 - **Branch:** `aws_london_server_test`
 - **Scope:** Read-only paired market-data probe (`AWS eu-west-1 t4g.micro` vs. `Windows Israel` baseline in the same UTC window), Polymarket/Binance geolocation and cloud-IP verification, Linux/ARM64 compatibility audit, `poly-as` strategy latency impact, and disposable EC2 setup/teardown runbook. Zero live orders, zero capital touched, zero credentials committed.
-- **Probe script:** [`scripts/latency_probe.py`](../../scripts/latency_probe.py) (stdlib-only Python 3; tests in [`scripts/test_latency_probe.py`](../../scripts/test_latency_probe.py)).
+- **Probe script:** [`scripts/latency_probe.py`](../../scripts/latency_probe.py) (stdlib-only Python 3; tests in [`scripts/tests/test_latency_probe.py`](../../scripts/tests/test_latency_probe.py)).
 - **Raw paired data:** [`docs/research/aws-eu-west-1-latency/`](../research/aws-eu-west-1-latency/) (`aws-smoke5m-*` and `win-smoke5m-*`: `summary.json`, `rest_samples.csv`, `ws_rtt_samples.csv`, `clock_samples.csv`; IPs redacted).
 - **Canonical hub:** [`docs/operations/aws-server/README.md`](aws-server/README.md) — index of all server docs, the local station layout, and binding server rules. Start there.
 

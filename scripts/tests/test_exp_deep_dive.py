@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import exp_deep_dive as dive
 
 
@@ -254,7 +254,7 @@ def test_template_table_highlights_and_zero_aligned_axes(tmp_path: Path) -> None
     win_path.write_text(json.dumps(rows), encoding="utf-8")
     stats = dive.build_stats(rows, fills, "test-exp", win_path)
     html_path = tmp_path / "deep_dive.html"
-    tpl_path = Path(__file__).with_name("exp_deep_dive_template.html")
+    tpl_path = Path(__file__).resolve().parents[1] / "exp_deep_dive_template.html"
     dive.render_html(stats, tpl_path, html_path)
 
     node = shutil.which("node")

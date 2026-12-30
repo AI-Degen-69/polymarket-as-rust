@@ -35,7 +35,7 @@ This investigation tested the upstream hypothesis: **can pre-fill market signals
 
 ## 1. Mandatory Preflight & Fail-Closed Dev Dataset Boundary
 
-Before running any offline script, we audited `scripts/analyze_merge_edge_feasibility.py` and `scripts/analyze_mandatory_flatten_root_cause.py`. Both previously relied on sweep stems plus a substring guard (`07-40-00Z`) for Holdout Capture #22, leaving a gap if an unknown capture or `.inprogress` file entered `logs/captures/`.
+Before running any offline script, we audited `scripts/analysis/analyze_merge_edge_feasibility.py` and `scripts/analysis/analyze_mandatory_flatten_root_cause.py`. Both previously relied on sweep stems plus a substring guard (`07-40-00Z`) for Holdout Capture #22, leaving a gap if an unknown capture or `.inprogress` file entered `logs/captures/`.
 
 We implemented a fail-closed validation boundary:
 - [dev_captures_manifest.json](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/scripts/dev_captures_manifest.json): tracked manifest listing the exact `21` permitted Development capture stems, filenames, byte sizes, and SHA-256 hashes.
@@ -49,7 +49,7 @@ Holdout Capture #22 (`26-11_07-40-00Z_1h15m_15w.jsonl`), active `.inprogress` ca
 
 ## 2. Baseline Characterization & Exposure-Episode Reconstruction
 
-Using [analyze_entry_selection_signals.py](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/scripts/analyze_entry_selection_signals.py), we reconstructed all `351` baseline fills (`241` windows) into `174` non-flat **exposure episodes** with exact PnL conservation (`Sum(EpPnL) = +$33.2864`):
+Using [analyze_entry_selection_signals.py](file:///C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/entry_selection_adverse_trend/scripts/analysis/analyze_entry_selection_signals.py), we reconstructed all `351` baseline fills (`241` windows) into `174` non-flat **exposure episodes** with exact PnL conservation (`Sum(EpPnL) = +$33.2864`):
 
 - **Fill-to-trade timestamp alignment:** Matching Polymarket `poly_trade` events where `trade.price <= fill.price` and `trade.side == "Sell"` aligned **`351 / 351` fills** at `0ms` difference. Polymarket trade-through fills record the resting limit price in replay logs rather than the aggressor trade price.
 - **Two distinct entry regimes:**
@@ -232,11 +232,11 @@ All commands run in `rtk` PowerShell syntax against validated Development captur
 rtk pytest scripts/test_dev_dataset_guard.py -v
 
 # 2. Reproduce PR #80 read-only reports with fail-closed validation
-rtk python scripts/analyze_merge_edge_feasibility.py
-rtk python scripts/analyze_mandatory_flatten_root_cause.py
+rtk python scripts/analysis/analyze_merge_edge_feasibility.py
+rtk python scripts/analysis/analyze_mandatory_flatten_root_cause.py
 
 # 3. Run read-only entry-signal & 6-class episode reconstruction
-rtk python scripts/analyze_entry_selection_signals.py
+rtk python scripts/analysis/analyze_entry_selection_signals.py
 
 # 4. Run full 21-capture causal L2 replay (baseline, cand_a_admit, cand_b_admit_cancel)
 # Note: during an active live poly-as capture, build an opt-level=3 dev binary into a separate scratch --target-dir:
