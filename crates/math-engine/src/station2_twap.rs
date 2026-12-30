@@ -654,7 +654,11 @@ impl RollingTwapAndVariance {
         }
         if self.term_valid && self.term_expiry_ms == expiry_ms && self.term_last_ts_ms == expiry_ms
         {
-            let twap = (self.term_total_ms > 0).then(|| self.term_area / self.term_total_ms as f64);
+            let twap = if self.term_total_ms > 0 {
+                Some(self.term_area / self.term_total_ms as f64)
+            } else {
+                None
+            };
             return (true, 1.0, twap);
         }
         let span = expiry_ms.saturating_sub(term_start);
