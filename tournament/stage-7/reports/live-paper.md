@@ -1,7 +1,7 @@
 # Stage 7 Live Paper — Binary Pin & Readiness Record
 
 - **Date:** `2026-12-18`
-- **Status:** `ABORTED / INVALIDATED (Attempt 3, 2026-12-21)`. Host gates `S7_EXEC_DRY_RUN` and `S7_WIRE_LATENCY` passed. Attempt 3 (`46-b` live-paper, launched `2026-12-20T02:30Z`) was invalidated by `2` Binance breaker trips (`W28`, `W277`) and stopped after `425` complete windows (`Net -$11.66`, `MaxDD $68.37` / `6.52%`). Never pooled into `S7_POOLED_CONFIRM`. See [2026-12-21-stage7-1c-regime-and-gate-study.md](../../../docs/experiments/2026-12-21-stage7-1c-regime-and-gate-study.md).
+- **Status:** `ABORTED / INVALIDATED (Attempt 3, 2026-12-21)`. Host gates `S7_EXEC_DRY_RUN` and `S7_WIRE_LATENCY` passed. Attempt 3 (`46-b` live-paper, launched `2026-12-20T02:30Z`) was invalidated by `2` Binance breaker trips (`W28`, `W277`) and stopped after `425` complete windows (`Net -$11.66`, `MaxDD $68.37` / `6.52%`). Never pooled into `S7_POOLED_CONFIRM`. See [2026-12-21-stage7-1c-regime-and-gate-study.md](../../../docs/experiments/2026-12-21-1c-gate-study/2026-12-21-stage7-1c-regime-and-gate-study.md).
 - **Lead:** `46-b` (permanent candidate ID, no new block/config IDs)
 
 ## Binary Pin (Step 2)
@@ -80,4 +80,4 @@ Reading:
 - Binary SHA-256 pinned above: `ea3bb4d861f3a054d16de913cca9146f53b376da2863e7b70cb62ae5601c4b26`
 - **Attempt 3 live-paper (`425` complete windows):** Net `-$11.66` (`-$0.0274/w`), MaxDD `$68.37` (`6.52%`; peak `$1,048.16` `W148` → trough `$979.79` `W372`), Win `44.2%` (`61/138` on `fills > 0`), PosMerge `+$168.01`, NegMerge `$38.59`, Settle `-$140.84`, Stranded `18w` (`-$148.16`), Flattens `10/10`, `MO1s -123.4 bps` / `MO5s -42.2 bps`, Kelly exited warmup at `W315` (`f_eff 0.50 → 0.2538`, `V_max $100 → ~$63`).
 - **Matched Session 1 (`288` windows):** Live `+$25.92` (`+$0.0900/w`) vs. Offline Replay `-$64.94` (`-$0.2255/w`, `reconciliation_diff_micro = 0`, `2` disconnects / `17` breaker ticks in raw capture). Simulator is not optimistic (`-$90.86` harsher than live, corr `0.631`, live fills `91%` of replay).
-- **Root cause & follow-up study:** `BTC 5m` books tightened to `99.86%` `1¢` spread (`n = 9,622` integer-cent two-sided 10s snapshots), collapsing `46-b`'s `$0.02` gate `110×` (`203.0 → 1.84/w`). Full analysis, archive hashes, and 9-arm gate study: [2026-12-21-stage7-1c-regime-and-gate-study.md](../../../docs/experiments/2026-12-21-stage7-1c-regime-and-gate-study.md).
+- **Root cause & follow-up study:** `BTC 5m` books tightened to `99.86%` `1¢` spread (`n = 9,622` integer-cent two-sided 10s snapshots), collapsing `46-b`'s `$0.02` gate `110×` (`203.0 → 1.84/w`). Full analysis, archive hashes, and 9-arm gate study: [2026-12-21-stage7-1c-regime-and-gate-study.md](../../../docs/experiments/2026-12-21-1c-gate-study/2026-12-21-stage7-1c-regime-and-gate-study.md).

@@ -38,12 +38,12 @@ class PreregCopy:
 
 
 COPIES: tuple[PreregCopy, ...] = (
-    PreregCopy("dust-tolerance-and-leg1-cap-ablation.md", "**Baseline:**", "arm0_control"),
-    PreregCopy("dust-tolerance-and-leg1-cap-ablation.md", "Extra CLI Flags", "arm0_control"),
-    PreregCopy("leg1-constant-notional-sizing-prereg.md", "**Baseline:**", "arm0_control"),
-    PreregCopy("mep045-track1-oos-prereg.md", "**Control Benchmark", "arm0_control"),
+    PreregCopy("2026-12-pre-nex/dust-tolerance-and-leg1-cap-ablation.md", "**Baseline:**", "arm0_control"),
+    PreregCopy("2026-12-pre-nex/dust-tolerance-and-leg1-cap-ablation.md", "Extra CLI Flags", "arm0_control"),
+    PreregCopy("2026-12-pre-nex/leg1-constant-notional-sizing-prereg.md", "**Baseline:**", "arm0_control"),
+    PreregCopy("2026-12-pre-nex/mep045-track1-oos-prereg.md", "**Control Benchmark", "arm0_control"),
     PreregCopy(
-        "mep045-track1-oos-prereg.md",
+        "2026-12-pre-nex/mep045-track1-oos-prereg.md",
         "**Frozen Candidate",
         "mep_045",
         ("--max-entry-price", "0.45"),

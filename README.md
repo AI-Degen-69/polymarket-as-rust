@@ -44,7 +44,7 @@ cargo run -p cli -- lifecycle --source replay --input logs/captures/<file>.jsonl
 pwsh -File scripts/sweep-params.ps1
 ```
 
-See [docs/README.md](docs/README.md) for the full documentation index and [docs/poly-as-cheatsheet.md](docs/poly-as-cheatsheet.md) for every `poly-as` subcommand, flag, and default.
+See [docs/README.md](docs/README.md) for the full documentation index and [docs/operations/poly-as-cheatsheet.md](docs/operations/poly-as-cheatsheet.md) for every `poly-as` subcommand, flag, and default.
 
 ## Configuration & Defaults
 

@@ -936,7 +936,7 @@ function Update-SweepLedger {
 # arbitrary regime mix, so every config inherits the same stress days. A fixed-seed
 # shuffle gives each window an equal chance of being held out, and repeats report the
 # typical out-of-sample result plus its lower decile instead of one path.
-# See docs/survival-gate-audit.md and docs/strategy-verification-spec.md §2.2.
+# See docs/specs/survival-gate-audit.md and docs/specs/strategy-verification-spec.md §2.2.
 $script:OosSplitSeed = 20261210
 $script:OosSplitRepeats = 200
 
@@ -1132,7 +1132,7 @@ function Get-SurvivalInputs {
     return $out
 }
 
-# Spec Filter 4 - Minimum Sample Size ([strategy-verification-spec.md](../docs/strategy-verification-spec.md)):
+# Spec Filter 4 - Minimum Sample Size ([strategy-verification-spec.md](../docs/specs/strategy-verification-spec.md)):
 # the decision unit is completed windows, never fills. Fills per window move with every new capture,
 # so a fill count cannot carry a go/no-go: 400 fills meant 160 windows at the old 2.5 rate and 275
 # windows at the measured 1.456 rate. Under this many windows the gates cannot decide either way,
@@ -3682,7 +3682,7 @@ try {
     $plainSummary.Add("")
     $plainSummary.Add("  STRATEGY VERIFICATION - G1-G6 SURVIVAL GATES (semantic IDs; Dual 0% Floor vs. 3% Tier-1)")
     $plainSummary.Add(("  MIN_WIN_N>={0} windows | IS_NET_0_USD>`$0 | OOS_NET_0_USD>`$0 | CHRON_RET_PCT>=50% (per window) | MAX_DD_PCT<=25% (needs IS_NET_0_USD) | NBR_PCT>=60% | Drag/Tail = statistic only, never blocks | QueueDecay=conservative" -f $script:MinValidationWindows))
-    $plainSummary.Add(("  Split: seeded random 70/30 over window order (seed {0}, {1} repeats) | In/Out Sample = median repeat unless Method reads chronological | CHRON_RET_PCT = chronological tail, per window | MAX_DD_PCT = peak-to-trough of chronological equity, percent of peak equity (see docs/survival-gate-audit.md)" -f $script:OosSplitSeed, $script:OosSplitRepeats))
+    $plainSummary.Add(("  Split: seeded random 70/30 over window order (seed {0}, {1} repeats) | In/Out Sample = median repeat unless Method reads chronological | CHRON_RET_PCT = chronological tail, per window | MAX_DD_PCT = peak-to-trough of chronological equity, percent of peak equity (see docs/specs/survival-gate-audit.md)" -f $script:OosSplitSeed, $script:OosSplitRepeats))
     $plainSummary.Add(("  IDs replace the old G1-G6 labels (G1=IS_NET_0_USD, G2=OOS_NET_0_USD, G3=CHRON_RET_PCT, G4=MAX_DD_PCT, G5 removed, G6=NBR_PCT). MIN_WIN_N below {0} windows reads UNDERPOWERED(MIN_WIN_N), neither a pass nor a failure. Fill count is a diagnostic, not a gate." -f $script:MinValidationWindows))
     if (-not $isMultiCapture) {
         $plainSummary.Add("  NOTE: single-capture run - In Sample / Out Sample + Max Drawdown report N/A. Re-run with -AllCaptures (or multi -InputPath) for full walk-forward verdicts.")

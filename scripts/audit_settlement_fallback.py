@@ -505,7 +505,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--report-md",
         type=Path,
-        default=Path("docs/experiments/settlement-fallback-audit-903w.md"),
+        default=Path("docs/experiments/2026-12-pre-nex/settlement-fallback-audit-903w.md"),
     )
     parser.add_argument(
         "--summary-json", type=Path, default=Path("temp/i152-audit-summary.json")

@@ -1504,7 +1504,10 @@ mod tests {
             prov.selected_config,
             "Config #6/9 (max_entry_price=0.65, entry_cutoff_secs=120, tier1_hedge_trigger_price=off)"
         );
-        assert_eq!(prov.report, "docs/boundary-sweep-selection-report.md");
+        assert_eq!(
+            prov.report,
+            "docs/strategy-research/boundary-sweep-selection-report.md"
+        );
     }
 
     #[test]

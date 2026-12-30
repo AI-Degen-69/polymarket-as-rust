@@ -45,7 +45,7 @@ All PRs below are merged on `origin/main` (checked via `gh pr list --state all` 
 | #345 | `test(latency): cover PR #340 WS rollover fix and sync PROJECT_STATE` | `scripts/test_latency_probe.py`, `PROJECT_STATE.md` | Added 4 unit tests for frame timeout extension, header timeout, rollover unsubscribe, empty-token case; refreshed verification pin/worktree table. Verification: pytest 9 passed, full scripts pytest 176 passed/2 deselected, ruff clean, fmt clean, PowerShell style tests passed. |
 | #346 | `docs(agents): define agent as co-decider with real weight` | `AGENTS.md` | Defined agent as co-decider over research direction/candidate/engineering choices; user retains final authority over live capital and Section 7 actions. |
 | #347 | `docs(dashboard): add pre-run intro paragraphs to stages 1-7` | stage 1–7 dashboard HTML/JS/Python/record files | Replaced stage header sub-lines with approved pre-run opening paragraphs; trimmed KPI duplication; normalized terminology; re-synced dashboards. Data payloads unchanged except Stage 5/6 status-copy corrections. |
-| #348 | `docs(stage-7): record Attempt 3 abort and 1c entry-gate study` | `PROJECT_STATE.md`, `docs/experiments/2026-12-21-stage7-1c-regime-and-gate-study.md`, `docs/strategy-ledger/ledger.md`, `tournament/stage-7/reports/live-paper.md` | Recorded Attempt 3 invalidation and full gate study. Added `adopted` ledger finding. Reviewer corrections applied (see §3). |
+| #348 | `docs(stage-7): record Attempt 3 abort and 1c entry-gate study` | `PROJECT_STATE.md`, `docs/experiments/2026-12-21-1c-gate-study/2026-12-21-stage7-1c-regime-and-gate-study.md`, `docs/strategy-ledger/ledger.md`, `tournament/stage-7/reports/live-paper.md` | Recorded Attempt 3 invalidation and full gate study. Added `adopted` ledger finding. Reviewer corrections applied (see §3). |
 | #349 | `docs(stage-7): mark dashboard INVALID and sync hub statuses` | Stage 7 dashboard + `tournament/dashboard.css`, `tournament/tournament-hub.html`, test | Stage 7 status `INVALID` after Attempt 3 stop; 3/6 readiness gates green; `S7_LIVE_SESSION` failed after 2 breaker trips; 0 live windows pooled; hub Stage 6 `GO_BOTH_20MS`. |
 | #350 | `docs(stage-7): show invalid Attempt 3 results in dashboard` | Stage 7 dashboard + test | Added read-only Attempt 3 summary card: `425w`, Net `-$11.66`, MaxDD `6.52%`, Win `44.2%`, merges/settle/stranded/markouts, breaker trips. Status remains `INVALID`, 0 windows pooled. |
 | #351 | `docs(stage-7): move Attempt 3 results into results table` | Stage 7 dashboard + test | Moved Attempt 3 results into existing results table on `46-b` lead row; removed separate card; status still `INVALID`. |
@@ -105,7 +105,7 @@ Behavioral rules established:
 
 1. **Retracted:** “The `1¢` regime has no positive expectancy.” Evidence only supports that `46-b` and tested gate variants lose; it does not prove all 5m strategies fail.
 2. **Retracted:** recommendation to move to 1h/4h crypto markets; live data shows profitable 5m makers, and the 1h/4h path requires major discovery/lifecycle work plus data capture.
-3. **Retracted:** unsupported claim that cheap entries earn only a few cents in pair-merge profit. Existing Dev-21 evidence: entries `<$0.35` gave `+$25.69` Maker Merge Gain vs `-$12.69` Settlement Loss (`+$12.99` net); blocking `<$0.25/$0.30/$0.35` reduced Net PnL by `$1.94–$12.99`. Source: `docs/mandatory-flatten-root-cause-investigation.md`.
+3. **Retracted:** unsupported claim that cheap entries earn only a few cents in pair-merge profit. Existing Dev-21 evidence: entries `<$0.35` gave `+$25.69` Maker Merge Gain vs `-$12.69` Settlement Loss (`+$12.99` net); blocking `<$0.25/$0.30/$0.35` reduced Net PnL by `$1.94–$12.99`. Source: `docs/strategy-research/mandatory-flatten-root-cause-investigation.md`.
 4. **Corrected:** entry-price floor/ceiling. There is no `min_entry_price` parameter. Effective band is `[0.30, 0.65]`: floor `$0.30` from `max_entry_prob = 0.70`, ceiling `$0.65` from `max_entry_price`. Earlier mention of `0.80` default was wrong; live logs show `Max Entry Prob: 70%`.
 5. **Corrected:** snapshot counts. Earlier exploratory 47-window numbers in chat differ slightly from the saved 48-window snapshot at `2026-12-21T21:48:55Z`. Use saved `raw/` numbers in `REPORT.md`.
 6. **Corrected:** top-wallet “today negative” statement depends on snapshot time; saved snapshot has 8/9 negative day PnL, `mopeytern` slightly positive. Always state snapshot timestamp.
@@ -130,11 +130,11 @@ Behavioral rules established:
 - Ran `425` complete windows (`1d 11h+`) on AWS `eu-west-1`, then gracefully stopped/invalidated on `2026-12-21`.
 - Net `-$11.66`, MaxDD `$68.37` (`6.52%`), Win `44.2%` (`fills > 0` denominator), 2 Binance breaker trips while Idle (`W28` `BinanceFeedStale`, `W277` `BinanceFeedDisconnected`), never pooled into `S7_POOLED_CONFIRM`.
 - Live session gate `breaker_trips == 0` failed with zero waiver.
-- Raw Attempt 3 captures archived locally under `data/raw/stage7-attempt3/` (`~6.1 GB` compressed, hashes in `docs/experiments/2026-12-21-stage7-1c-regime-and-gate-study.md`); AWS EC2 stopped, `800 GiB` EBS volume deleted.
+- Raw Attempt 3 captures archived locally under `data/raw/stage7-attempt3/` (`~6.1 GB` compressed, hashes in `docs/experiments/2026-12-21-1c-gate-study/2026-12-21-stage7-1c-regime-and-gate-study.md`); AWS EC2 stopped, `800 GiB` EBS volume deleted.
 
 ### `1¢` regime shift (`2026-12-20..21`)
 
-From `docs/experiments/2026-12-21-stage7-1c-regime-and-gate-study.md`:
+From `docs/experiments/2026-12-21-1c-gate-study/2026-12-21-stage7-1c-regime-and-gate-study.md`:
 
 - `99.86%` (`9,609/9,622`) of integer-cent two-sided 10s snapshots at `1¢` spread, `0.14%` at `>=2¢`.
 - Queue depth ahead rose `3.9×–4.4×`: mean `339.1` shares (Stage 6) → `1,318.1` (S7 replay) / `1,497.8` (live).

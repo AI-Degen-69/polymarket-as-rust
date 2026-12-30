@@ -3,14 +3,14 @@
 
 Enforces a strict data firewall:
 - stage1-nov28-30: 276 verified pristine windows in Nov 28-30 (cross-checked with
-  docs/forward-verdict-512w/windows_paired.csv so no Dec 01 UTC boundary leaks).
+  docs/forward-testing/verdict-512w/windows_paired.csv so no Dec 01 UTC boundary leaks).
 - stage1-dev21: 21 validated Dev captures (241 windows via data_guard.py).
 - stage2-dec01-02: single-shot OOS verification requiring --arm and --confirm-single-shot.
 - Dec 03+ and data/holdout-sealed/ are unconditionally rejected.
 
 Arms are split into two stage lists so each experiment runs only its own arms.
 stage1-all keeps the original four arms. stage1-notional-cap runs the control and
-the $10 / $12 Leg-1 notional-cap arms from leg1-constant-notional-sizing-prereg.md.
+the $10 / $12 Leg-1 notional-cap arms from 2026-12-pre-nex/leg1-constant-notional-sizing-prereg.md.
 """
 
 from __future__ import annotations
@@ -122,7 +122,7 @@ ARMS: dict[str, tuple[str, ...]] = {
         "8000000",
     ),
     # Constant-notional leg-1 sizing family (docs/experiments/
-    # leg1-constant-notional-sizing-prereg.md, arms arm_a_cap_10usd / arm_b_cap_12usd).
+    # 2026-12-pre-nex/leg1-constant-notional-sizing-prereg.md, arms arm_a_cap_10usd / arm_b_cap_12usd).
     "arm_a_cap_10usd": CONTROL_FLAGS + ("--exp-leg1-max-notional-micro", "10000000"),
     "arm_b_cap_12usd": CONTROL_FLAGS + ("--exp-leg1-max-notional-micro", "12000000"),
 }

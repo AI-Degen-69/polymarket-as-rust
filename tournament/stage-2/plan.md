@@ -4,7 +4,7 @@
 >
 > **Terminology:** Qualified ordinal terms follow [GLOSSARY.md](../../GLOSSARY.md): `survival gate G1–G6`, `verification filter 4`, `protocol stage 2`, `risk tier 1`, and `live-readiness tier 2`.
 >
-> **References:** [PROJECT_STATE.md](../../PROJECT_STATE.md) · [stage1-unseen-553w.txt](inputs/stage1-unseen-553w.txt) · [Stage 1 Split A Dashboard](../stage-1/dashboard/stage-1-dashboard.html) · [sweep-param-reference.md](../../docs/sweep-param-reference.md) · [sweep-params.ps1](../../scripts/sweep-params.ps1) · [kelly.rs](../../crates/risk-lifecycle/src/kelly.rs) · [exec_cmd.rs](../../crates/cli/src/exec_cmd.rs)
+> **References:** [PROJECT_STATE.md](../../PROJECT_STATE.md) · [stage1-unseen-553w.txt](inputs/stage1-unseen-553w.txt) · [Stage 1 Split A Dashboard](../stage-1/dashboard/stage-1-dashboard.html) · [sweep-param-reference.md](../../docs/operations/sweep-param-reference.md) · [sweep-params.ps1](../../scripts/sweep-params.ps1) · [kelly.rs](../../crates/risk-lifecycle/src/kelly.rs) · [exec_cmd.rs](../../crates/cli/src/exec_cmd.rs)
 
 ---
 

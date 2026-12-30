@@ -10,7 +10,7 @@ the tape printed a worse one, so that branch is price-conservative.
 Read-only. Opens capture files for reading only. Writes nothing unless --json is
 given. Does not touch MIN_WINDOWS or any threshold.
 
-Results: docs/paper-fill-print-test.md
+Results: docs/forward-testing/paper-fill-print-test.md
 
 Requires run labels. Each `fills.json` row carries `run`, written by
 exp_build_dataset.py. The script stops when a label is missing, because only

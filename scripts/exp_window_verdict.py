@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pre-registered verdict for the forward-testing window campaign.
 
-Implements docs/forward-testing-400-window-decision-rule.md:
+Implements docs/forward-testing/forward-testing-400-window-decision-rule.md:
 
   0. Section 2 acceptance: capture integrity, paired verification, determinism,
      and per-window completeness.
