@@ -115,6 +115,7 @@ def test_record_raw_streams_all_stages_and_exclusion_reasons(
                 "--binary",
                 str(fake_bin),
                 "--export-pristine",
+                "--no-seal",
                 "--source-origin",
                 "mock-stream",
                 "--color",

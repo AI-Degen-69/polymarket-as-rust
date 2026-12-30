@@ -4,10 +4,13 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 from unittest import mock
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import data_export_pristine as exporter
@@ -23,11 +26,11 @@ def _make_multi_window_capture(
     *,
     num_windows: int = 2,
     interval: str = "5m",
+    base_ts: int = 1796087100000,
 ) -> tuple[int, list[str]]:
     span_ms = guard.interval_window_ms(interval)
     span_secs = span_ms // 1000
     step_secs = 2 if span_secs > 300 else 1
-    base_ts = 1796087100000
     mono = 1_000_000_000
     lines: list[bytes] = []
     slugs: list[str] = []
@@ -289,6 +292,7 @@ def test_export_and_dedup(tmp_path: Path) -> None:
                 str(quarantine_dir),
                 "--binary",
                 str(fake_bin),
+                "--no-seal",
             ]
         )
     assert rc == 0
@@ -309,6 +313,7 @@ def test_export_and_dedup(tmp_path: Path) -> None:
                 str(quarantine_dir),
                 "--binary",
                 str(fake_bin),
+                "--no-seal",
             ]
         )
     assert rc2 == 0
@@ -340,6 +345,7 @@ def test_lifecycle_replay_parity_when_binary_available(tmp_path: Path) -> None:
                 str(quarantine_dir),
                 "--binary",
                 str(binary),
+                "--no-seal",
             ]
         )
         == 0
@@ -453,6 +459,7 @@ def test_settlement_tick_captured_after_intervening_book_event(tmp_path: Path) -
         quarantine_dir=tmp_path / "quarantine",
         manifest=manifest,
         binary=None,
+        seal_files=False,
     )
     assert res["exported"] == 1, res
     out = pristine_dir / manifest["windows_by_slug"][slugs[0]]["filename"]
@@ -575,6 +582,7 @@ def test_export_rejects_source_missing_ready_or_clock_drift(tmp_path: Path) -> N
             quarantine_dir=tmp_path / "quarantine",
             manifest=manifest,
             binary=None,
+            seal_files=False,
         )
         assert res["exported"] == 0
         assert any(
@@ -604,6 +612,7 @@ def test_export_15m_real_poly_as_replay_parity_and_pool_isolation(tmp_path: Path
             str(quarantine_15m),
             "--source-origin",
             "unit-test-15m",
+            "--no-seal",
         ]
     )
     assert rc == 0
@@ -683,6 +692,7 @@ def test_export_delete_raw_removes_source_and_sidecar_after_verified_export(
                 "--binary",
                 str(fake_bin),
                 "--delete-raw",
+                "--no-seal",
             ]
         )
     assert rc == 0
@@ -808,3 +818,141 @@ def test_cleanup_exported_raw_refuses_missing_pristine_file_or_inside_pristine_d
     assert res_missing["deleted"] is False
     assert res_missing["reason"] == "unverified_pristine_window:btc-updown-5m-1796087100"
     assert raw_cap.is_file()
+
+
+def test_export_capture_seals_files_and_allows_subsequent_append(tmp_path: Path) -> None:
+    cap1 = tmp_path / "cap1.jsonl"
+    _, slugs1 = _make_multi_window_capture(cap1, num_windows=1, base_ts=1796087100000)
+    cap2 = tmp_path / "cap2.jsonl"
+    _, slugs2 = _make_multi_window_capture(cap2, num_windows=1, base_ts=1796087400000)
+    pristine_dir = tmp_path / "pristine"
+    quarantine_dir = tmp_path / "quarantine"
+    manifest_path = pristine_dir / "manifest.json"
+
+    try:
+        manifest1 = exporter.load_or_init_manifest(manifest_path)
+        _, win1 = exporter.gate.load_windows_from_jsonl(cap1)
+        res1 = exporter.export_capture(
+            cap1.stem,
+            cap1,
+            win1,
+            source_origin="unit-test-seal-1",
+            pristine_dir=pristine_dir,
+            quarantine_dir=quarantine_dir,
+            manifest=manifest1,
+            binary=None,
+            seal_files=True,
+        )
+        assert res1["exported"] == 1
+        exporter.write_manifest_atomic(manifest_path, manifest1)
+        file1 = pristine_dir / manifest1["windows_by_slug"][slugs1[0]]["filename"]
+        assert guard.is_pristine_file_sealed(file1) is True
+        if os.name == "nt":
+            with pytest.raises(PermissionError):
+                file1.unlink()
+        assert file1.read_bytes()
+
+        # Second export must append cleanly into the already-sealed pristine_dir.
+        manifest2 = exporter.load_or_init_manifest(manifest_path)
+        _, win2 = exporter.gate.load_windows_from_jsonl(cap2)
+        res2 = exporter.export_capture(
+            cap2.stem,
+            cap2,
+            win2,
+            source_origin="unit-test-seal-2",
+            pristine_dir=pristine_dir,
+            quarantine_dir=quarantine_dir,
+            manifest=manifest2,
+            binary=None,
+            seal_files=True,
+        )
+        assert res2["exported"] == 1
+        exporter.write_manifest_atomic(manifest_path, manifest2)
+        file2 = pristine_dir / manifest2["windows_by_slug"][slugs2[0]]["filename"]
+
+        final_manifest = guard.load_pristine_manifest(manifest_path)
+        assert final_manifest["window_count"] == 2
+        assert guard.is_pristine_file_sealed(file1) is True
+        assert guard.is_pristine_file_sealed(file2) is True
+    finally:
+        for fp in pristine_dir.glob("*_1w.jsonl"):
+            guard.unseal_pristine_path(fp)
+        if pristine_dir.exists():
+            guard.unseal_pristine_path(pristine_dir)
+
+
+def test_write_manifest_atomic_refuses_to_overwrite_existing_slug(tmp_path: Path) -> None:
+    pristine_dir = tmp_path / "pristine"
+    manifest_path = pristine_dir / "manifest.json"
+    entry = {
+        "slug": "btc-updown-5m-1796086800",
+        "filename": "2026-12-01_btc-updown-5m-1796086800_1w.jsonl",
+        "utc_date": "2026-12-01",
+        "start_ts_ms": 1796086800000,
+        "expiry_ts_ms": 1796087100000,
+        "byte_size": 100,
+        "sha256": "a" * 64,
+        "source_capture_id": "cap-ext",
+        "source_window_index": 1,
+        "source_origin": "external",
+        "gate": {
+            "span_ms": 300_000,
+            "head_ms": 100,
+            "tail_ms": 100,
+            "max_book_silence_ms": 100,
+            "max_line_gap_ms": 100,
+            "out_of_order": 0,
+            "partial_lines": 0,
+            "warn": [],
+        },
+        "exported_utc": "2026-12-03T00:00:00Z",
+    }
+    exporter.write_manifest_atomic(
+        manifest_path,
+        {
+            "schema_version": 1,
+            "updated_utc": "2026-12-03T00:00:00Z",
+            "window_count": 1,
+            "windows_by_slug": {entry["slug"]: entry},
+        },
+    )
+    tampered = dict(entry)
+    tampered["sha256"] = "b" * 64
+    with pytest.raises(guard.DatasetGuardError, match="Refusing to overwrite existing manifest"):
+        exporter.write_manifest_atomic(
+            manifest_path,
+            {
+                "schema_version": 1,
+                "updated_utc": "2026-12-03T00:00:00Z",
+                "window_count": 1,
+                "windows_by_slug": {tampered["slug"]: tampered},
+            },
+        )
+    assert guard.load_pristine_manifest(manifest_path)["windows_by_slug"][entry["slug"]]["sha256"] == "a" * 64
+
+
+def test_export_capture_refuses_to_overwrite_existing_pristine_file(tmp_path: Path) -> None:
+    cap = tmp_path / "cap.jsonl"
+    base_ts, slugs = _make_multi_window_capture(cap, num_windows=1)
+    pristine_dir = tmp_path / "pristine"
+    pristine_dir.mkdir()
+    utc_date = exporter._utc_date_from_ms(base_ts)
+    existing = pristine_dir / f"{utc_date}_{slugs[0]}_1w.jsonl"
+    sentinel = b'{"sentinel":"do-not-overwrite"}\n'
+    existing.write_bytes(sentinel)
+
+    manifest = exporter.load_or_init_manifest(pristine_dir / "manifest.json")
+    _, windows = exporter.gate.load_windows_from_jsonl(cap)
+    with pytest.raises(guard.DatasetGuardError, match="Refusing to overwrite"):
+        exporter.export_capture(
+            cap.stem,
+            cap,
+            windows,
+            source_origin="unit-test-overwrite",
+            pristine_dir=pristine_dir,
+            quarantine_dir=tmp_path / "quarantine",
+            manifest=manifest,
+            binary=None,
+            seal_files=False,
+        )
+    assert existing.read_bytes() == sentinel

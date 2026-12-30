@@ -227,6 +227,7 @@ def test_record_raw_chains_export_pristine_with_mock_subprocess(tmp_path: Path) 
                 "--binary",
                 str(fake_bin),
                 "--export-pristine",
+                "--no-seal",
                 "--source-origin",
                 "mock-record",
             ]
@@ -264,6 +265,7 @@ def test_record_raw_15m_defaults_and_forwards_interval(
                 "--binary",
                 str(fake_bin),
                 "--export-pristine",
+                "--no-seal",
                 "--color",
                 "never",
             ]
@@ -346,6 +348,7 @@ def test_record_raw_export_pristine_auto_cleans_raw_by_default(tmp_path: Path) -
                 "--binary",
                 str(fake_bin),
                 "--export-pristine",
+                "--no-seal",
                 "--color",
                 "never",
             ]
@@ -386,6 +389,7 @@ def test_record_raw_export_pristine_keep_raw_preserves_source(tmp_path: Path) ->
                 str(fake_bin),
                 "--export-pristine",
                 "--keep-raw",
+                "--no-seal",
                 "--color",
                 "never",
             ]
@@ -446,6 +450,7 @@ def test_record_raw_export_pristine_keeps_raw_when_zero_windows_exported(
                 "--binary",
                 str(fake_bin),
                 "--export-pristine",
+                "--no-seal",
                 "--color",
                 "never",
             ]

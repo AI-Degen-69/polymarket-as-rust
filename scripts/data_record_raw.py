@@ -73,6 +73,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--source-origin", default="live-record-raw")
     ap.add_argument(
+        "--no-seal",
+        action="store_true",
+        help="Skip NTFS/read-only immutability sealing on exported pristine files (for tests).",
+    )
+    ap.add_argument(
         "--color",
         choices=("auto", "always", "never"),
         default="auto",
@@ -300,6 +305,7 @@ def main(argv: list[str] | None = None) -> int:
                         manifest=manifest,
                         binary=binary,
                         window_ms=window_ms,
+                        seal_files=not args.no_seal,
                         progress_cb=exporter.make_export_progress_handler(
                             emitter,
                             stage_prefix_gate=f"STAGE 3/{total_stages} :: CLEAN GATE",

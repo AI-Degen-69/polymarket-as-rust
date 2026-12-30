@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -238,3 +240,44 @@ def test_pristine_pool_15m_validates_and_rejects_mixed_or_mismatched_interval(
     (p15 / "manifest.json").write_text(json.dumps(manifest_15), encoding="utf-8")
     with pytest.raises(guard.DatasetGuardError, match="Invalid window span"):
         guard.validate_pristine_pool(p15, verify_hashes=True, expected_span_ms=900_000)
+
+
+def test_seal_and_unseal_pristine_blocks_delete_and_write_allows_read(tmp_path: Path) -> None:
+    pool = tmp_path / "pristine"
+    pool.mkdir()
+    sealed_file = pool / "2026-12-29_btc-updown-5m-1798532100_1w.jsonl"
+    payload = b'{"event":"market_discovered"}\n'
+    sealed_file.write_bytes(payload)
+
+    try:
+        guard.seal_pristine_dir(pool)
+        guard.seal_pristine_file(sealed_file)
+        # Re-sealing must be idempotent without failing on FILE_WRITE_ATTRIBUTES.
+        guard.seal_pristine_dir(pool)
+        guard.seal_pristine_file(sealed_file)
+
+        assert guard.is_pristine_file_sealed(sealed_file) is True
+        assert sealed_file.read_bytes() == payload
+
+        with pytest.raises(PermissionError):
+            sealed_file.open("wb")
+
+        if os.name == "nt":
+            with pytest.raises(PermissionError):
+                sealed_file.unlink()
+            with pytest.raises(PermissionError):
+                shutil.rmtree(pool)
+            assert sealed_file.is_file()
+
+        # Sibling temp/lock/manifest files must remain writable and replaceable.
+        scratch = pool / "scratch.tmp"
+        scratch.write_text("ok\n", encoding="utf-8")
+        scratch_target = pool / "manifest.json"
+        os.replace(scratch, scratch_target)
+        assert scratch_target.read_text(encoding="utf-8") == "ok\n"
+    finally:
+        guard.unseal_pristine_path(sealed_file)
+        guard.unseal_pristine_path(pool)
+
+    assert guard.is_pristine_file_sealed(sealed_file) is False
+    sealed_file.unlink()
