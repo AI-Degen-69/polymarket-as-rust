@@ -45,5 +45,5 @@ Run the sample-verification step on development windows (`2026-12-09..17` or ano
 ```powershell
 uv run --with duckdb --with tzdata python docs/research/2026-12-24-sii-dataset-btc5m-coverage/check_coverage.py `
   --markets data/research/sii-polymarket-2026-12-23/markets.parquet `
-  --manifest C:\Users\Tiger\projects\ai-trading\polymarket-as-rust\data\pristine\manifest.json
+  --manifest data/pristine/manifest.json
 ```
