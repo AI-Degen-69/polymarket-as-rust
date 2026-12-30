@@ -10,10 +10,12 @@ offline analysis or replay scripts. Exact captures listed as `unlocked` in
 from __future__ import annotations
 
 import argparse
+import ctypes
 import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -199,6 +201,184 @@ def _sha256_file(path: Path) -> str:
         while chunk := f.read(1024 * 1024):
             h.update(chunk)
     return h.hexdigest()
+
+
+_RESERVED_SYSTEM_USERS = frozenset({"system", "local service", "network service"})
+
+
+def _windows_account_exists(account_name: str) -> bool:
+    """Return True if a local or domain Windows account/group resolves via `LookupAccountNameW`."""
+    if os.name != "nt":
+        return False
+    try:
+        from ctypes import wintypes
+
+        advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+        lookup = advapi32.LookupAccountNameW
+        lookup.argtypes = [
+            wintypes.LPCWSTR,
+            wintypes.LPCWSTR,
+            wintypes.LPVOID,
+            ctypes.POINTER(wintypes.DWORD),
+            wintypes.LPWSTR,
+            ctypes.POINTER(wintypes.DWORD),
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        lookup.restype = wintypes.BOOL
+        cb_sid = wintypes.DWORD(0)
+        cch_domain = wintypes.DWORD(0)
+        pe_use = wintypes.DWORD(0)
+        ctypes.set_last_error(0)
+        ok = lookup(
+            None,
+            account_name,
+            None,
+            ctypes.byref(cb_sid),
+            None,
+            ctypes.byref(cch_domain),
+            ctypes.byref(pe_use),
+        )
+        # ERROR_INSUFFICIENT_BUFFER (122) confirms the account exists.
+        return bool(ok) or ctypes.get_last_error() == 122
+    except (OSError, AttributeError):
+        return False
+
+
+@lru_cache(maxsize=1)
+def _windows_deny_principals() -> tuple[str, ...]:
+    """Return Windows principals denied delete/write on sealed pristine pools.
+
+    Never includes `Everyone`, `NT AUTHORITY\\SYSTEM`, service accounts, or
+    `BUILTIN\\Administrators`.
+    """
+    principals: list[str] = ["*S-1-5-32-545"]
+    username = os.environ.get("USERNAME", "").strip()
+    userdomain = os.environ.get("USERDOMAIN", "").strip()
+    if username and username.lower() not in _RESERVED_SYSTEM_USERS:
+        principals.append(f"{userdomain}\\{username}" if userdomain else username)
+    if _windows_account_exists("CodexSandboxUsers"):
+        principals.append("CodexSandboxUsers")
+    return tuple(dict.fromkeys(principals))
+
+
+def seal_pristine_dir(pristine_dir: Path) -> None:
+    """Seal a pristine directory against deleting child files while keeping temp files writable.
+
+    Uses `(CI)(DE,DC)` only (no `(OI)`), so `.tmp`, `.manifest.lock`, and `manifest.json`
+    can still be created and atomically replaced, while sealed `*_1w.jsonl` files cannot
+    be unlinked via parent `FILE_DELETE_CHILD` rights.
+
+    Note: Directory delete-protection is enforced on Windows NTFS only; POSIX
+    is a no-op here (`seal_pristine_file` still applies `chmod 0o444`).
+    """
+    pristine_dir.mkdir(parents=True, exist_ok=True)
+    if os.name != "nt":
+        return
+    cmd = ["icacls", str(pristine_dir)]
+    for principal in _windows_deny_principals():
+        cmd.extend(["/deny", f"{principal}:(CI)(DE,DC)"])
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip()
+        raise DatasetGuardError(f"Failed to seal pristine dir {pristine_dir}: {detail}")
+
+
+def seal_pristine_file(file_path: Path) -> None:
+    """Seal a single pristine capture file as read-only and non-deletable (idempotent).
+
+    On Windows NTFS, blocks delete and write rights (`DE,WD,AD,WEA,WA`) while
+    preserving Read and Synchronize. On POSIX, sets mode `0o444`.
+    """
+    if not file_path.is_file():
+        raise DatasetGuardError(f"Cannot seal missing pristine file: {file_path}")
+    if (file_path.stat().st_mode & stat.S_IWRITE) != 0:
+        os.chmod(file_path, stat.S_IREAD | stat.S_IRGRP | stat.S_IROTH)
+    if os.name != "nt":
+        return
+    cmd = ["icacls", str(file_path)]
+    for principal in _windows_deny_principals():
+        cmd.extend(["/deny", f"{principal}:(DE,WD,AD,WEA,WA)"])
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip()
+        raise DatasetGuardError(f"Failed to seal pristine file {file_path}: {detail}")
+
+
+def unseal_pristine_path(path: Path) -> None:
+    """Remove pristine immutability protections for explicit operator unlock or test cleanup."""
+    if os.name == "nt" and path.exists():
+        cmd = ["icacls", str(path)]
+        for principal in _windows_deny_principals():
+            cmd.extend(["/remove:d", principal])
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if proc.returncode != 0:
+            detail = (proc.stderr or proc.stdout or "").strip()
+            raise DatasetGuardError(f"Failed to unseal pristine path {path}: {detail}")
+    if path.is_file():
+        os.chmod(path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IROTH)
+
+
+_REQUIRED_FILE_DENY_RIGHTS = frozenset({"DE", "WD", "AD", "WEA", "WA"})
+
+
+def _icacls_ace_lines(target: Path, stdout: str) -> list[tuple[str, str]]:
+    """Parse `(principal, perms)` tuples from `icacls <target>` stdout."""
+    target_str = str(target)
+    aces: list[tuple[str, str]] = []
+    for idx, raw_line in enumerate(stdout.splitlines()):
+        line = raw_line.rstrip()
+        if not line or line.lower().startswith("successfully processed"):
+            continue
+        if idx == 0 and line.lower().startswith(target_str.lower() + " "):
+            line = line[len(target_str) + 1 :]
+        line = line.strip()
+        if ":" not in line:
+            continue
+        principal, perms = line.rsplit(":", 1)
+        aces.append((principal.strip(), perms.strip()))
+    return aces
+
+
+def _matches_any_deny_principal(principal: str) -> bool:
+    p_lc = principal.lower()
+    accepted = {"builtin\\users", "s-1-5-32-545", "*s-1-5-32-545"}
+    for configured in _windows_deny_principals():
+        c_lc = configured.lower()
+        accepted.add(c_lc)
+        if "\\" in c_lc:
+            accepted.add(c_lc.split("\\", 1)[1])
+    return p_lc in accepted or ("\\" in p_lc and p_lc.split("\\", 1)[1] in accepted)
+
+
+def is_pristine_file_sealed(file_path: Path) -> bool:
+    """Return True if `file_path` is read-only and (on Windows) carries Deny `DE,WD,AD,WEA,WA`."""
+    if not file_path.is_file():
+        return False
+    if (file_path.stat().st_mode & stat.S_IWRITE) != 0:
+        return False
+    if os.name != "nt":
+        return True
+    proc = subprocess.run(
+        ["icacls", str(file_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return False
+    for principal, perms in _icacls_ace_lines(file_path, proc.stdout):
+        if not _matches_any_deny_principal(principal):
+            continue
+        tokens = [t.upper() for t in re.findall(r"\(([^)]+)\)", perms)]
+        if "DENY" not in tokens:
+            continue
+        rights: set[str] = set()
+        for tok in tokens:
+            if tok != "DENY":
+                rights.update(part.strip() for part in tok.split(","))
+        if _REQUIRED_FILE_DENY_RIGHTS.issubset(rights):
+            return True
+    return False
 
 
 def load_pristine_manifest(

@@ -2328,7 +2328,7 @@ pub(crate) fn print_phase_transition(
     reason: &str,
 ) {
     let t = theme::current();
-    let from_label = from.map_or_else(|| "INIT", Theme::phase_tag);
+    let from_label = from.map_or("INIT", Theme::phase_tag);
     let meaning = match to {
         EpochPhase::ActiveQuoting => "quoting active; normal entry",
         EpochPhase::PreExpiryLockout => "no new entries; reduce risk",

@@ -494,6 +494,14 @@ Use debug-only verification when release artifacts may be in use (and vice versa
 
 Never sacrifice data integrity or an active experiment for engineering convenience.
 
+### Immutable Pristine Data Pools
+
+`data/pristine/` and `data/pristine-15m/` are strictly append-only, OS-protected capture pools. `data/holdout-sealed/` is a strictly sealed Holdout pool.
+
+* Never delete, move, truncate, overwrite, or run `git clean -fdx` over these directories or their `*_1w.jsonl` files.
+* Never strip NTFS Deny ACLs or Read-Only flags (`icacls`, `Set-Acl`, `takeown`, `attrib -r`) on protected capture paths without explicit operator approval.
+* Exported `*_1w.jsonl` files are auto-sealed during export. Inspect or manage OS protection with `pwsh -NoProfile -File scripts/protect-pristine.ps1 -Action Status|Lock|HardenOwner` (pass `-IncludeHoldout` to include `data/holdout-sealed/` metadata without reading file bytes).
+
 ### Long-Running Replay and Test Output
 
 Default to live terminal output for long-running paired replays and similar lengthy test commands whenever the command supports it.

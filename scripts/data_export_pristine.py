@@ -138,7 +138,13 @@ def write_manifest_atomic(manifest_path: Path, manifest: dict[str, Any]) -> None
                 expected_span_ms=expected_span_ms,
             )
             merged = dict(disk["windows_by_slug"])
-            merged.update(manifest["windows_by_slug"])
+            for slug, new_entry in manifest["windows_by_slug"].items():
+                existing = merged.get(slug)
+                if existing is not None and existing != new_entry:
+                    raise guard.DatasetGuardError(
+                        f"Refusing to overwrite existing manifest entry for {slug} in {manifest_path}"
+                    )
+                merged[slug] = new_entry
             manifest["windows_by_slug"] = merged
         manifest["window_count"] = len(manifest["windows_by_slug"])
         manifest["updated_utc"] = _utc_now_iso()
@@ -328,6 +334,7 @@ def export_capture(
     binary: Path | None,
     window_ms: int = guard.WINDOW_SPAN_MS,
     dry_run: bool = False,
+    seal_files: bool = True,
     progress_cb: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     guard.assert_not_holdout(capture_path)
@@ -423,6 +430,8 @@ def export_capture(
 
     # Single streaming pass over capture_path to slice all target windows.
     pristine_dir.mkdir(parents=True, exist_ok=True)
+    if seal_files:
+        guard.seal_pristine_dir(pristine_dir)
     by_slug_state: dict[str, dict[str, Any]] = {}
     ordered_windows = sorted(target_windows.values(), key=lambda w: w["start_ts_ms"])
     for w in ordered_windows:
@@ -736,7 +745,20 @@ def export_capture(
                 )
             continue
 
+        if final_path.exists():
+            for pending in by_slug_state.values():
+                pending["tmp_path"].unlink(missing_ok=True)
+            raise guard.DatasetGuardError(
+                f"Refusing to overwrite existing pristine file: {final_path}"
+            )
         os.replace(tmp_path, final_path)
+        if seal_files:
+            try:
+                guard.seal_pristine_file(final_path)
+            except BaseException as exc:
+                raise guard.DatasetGuardError(
+                    f"Promoted {final_path} but failed to seal it (file is unregistered and unsealed): {exc}"
+                ) from exc
         byte_size = final_path.stat().st_size
         sha256_hex = _sha256_file(final_path)
         manifest["windows_by_slug"][slug] = {
@@ -1014,6 +1036,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Delete each raw capture and sibling .metadata.json after verified pristine export.",
     )
     ap.add_argument(
+        "--no-seal",
+        action="store_true",
+        help="Skip NTFS/read-only immutability sealing on exported files (for tests).",
+    )
+    ap.add_argument(
         "--color",
         choices=("auto", "always", "never"),
         default="auto",
@@ -1079,6 +1106,7 @@ def main(argv: list[str] | None = None) -> int:
             binary=binary,
             window_ms=window_ms,
             dry_run=args.dry_run,
+            seal_files=not args.no_seal,
             progress_cb=progress_cb,
         )
         total_exported += res["exported"]
