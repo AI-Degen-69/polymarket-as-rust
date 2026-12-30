@@ -44,6 +44,8 @@ The written quality bar for this repo. These are non-negotiable gates; anything 
 | `python scripts/data_verify_gates.py` (exit `0`) | Not run | Not run | **Required** after any `data_clean_gate.py` change, verifier change, or `data/pristine/manifest.json` write (about `6` min at `4` workers) |
 | Prohibited files (`.env`, `logs/`) | **Enforced** (regex `^(.*/)?\.env$\|^logs/`) | Not checked | **Manual diff review required** |
 | Prohibited files (`.env.*`, `data/`, `*.jsonl`, `*.log`, secret content) | Not checked by hook regex | Not checked | **Manual diff review required** |
+| Personal absolute paths (`C:\Users\<user>\`, `/Users/<user>/`) | **Enforced** (added lines only) | Not checked | **Manual diff review required** |
+| Docs/scripts layout and index-link hygiene | Not run | **Enforced** (`python-guard` job) | Required when adding or moving docs/scripts |
 
 > Note: `.github/workflows/ci.yml` skips the `rust-windows` job (both Rust and PowerShell checks) when a PR modifies only `*.md`, `docs/**`, or `tournament/**` (via the `changes` job filter).
 
