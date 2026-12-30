@@ -13,6 +13,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
@@ -281,3 +282,18 @@ def test_seal_and_unseal_pristine_blocks_delete_and_write_allows_read(tmp_path: 
 
     assert guard.is_pristine_file_sealed(sealed_file) is False
     sealed_file.unlink()
+
+
+def test_windows_deny_principals_does_not_call_subprocess_or_invent_missing_group() -> None:
+    guard._windows_deny_principals.cache_clear()
+    try:
+        with mock.patch("subprocess.run", side_effect=AssertionError("unexpected subprocess.run")):
+            principals = guard._windows_deny_principals()
+        assert "*S-1-5-32-545" in principals
+        if os.name == "nt":
+            username = os.environ.get("USERNAME", "").strip()
+            if username:
+                assert guard._windows_account_exists(username) is True
+            assert guard._windows_account_exists("NonExistentGroup_9f8e7d6c") is False
+    finally:
+        guard._windows_deny_principals.cache_clear()

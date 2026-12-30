@@ -747,6 +747,7 @@ def test_export_delete_raw_noop_on_dry_run_and_keeps_raw_when_zero_exported(
                 "--binary",
                 str(fake_bin),
                 "--delete-raw",
+                "--no-seal",
             ]
         )
     assert rc_bad == 0

@@ -10,6 +10,7 @@ offline analysis or replay scripts. Exact captures listed as `unlocked` in
 from __future__ import annotations
 
 import argparse
+import ctypes
 import hashlib
 import json
 import os
@@ -205,6 +206,44 @@ def _sha256_file(path: Path) -> str:
 _RESERVED_SYSTEM_USERS = frozenset({"system", "local service", "network service"})
 
 
+def _windows_account_exists(account_name: str) -> bool:
+    """Return True if a local or domain Windows account/group resolves via `LookupAccountNameW`."""
+    if os.name != "nt":
+        return False
+    try:
+        from ctypes import wintypes
+
+        advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+        lookup = advapi32.LookupAccountNameW
+        lookup.argtypes = [
+            wintypes.LPCWSTR,
+            wintypes.LPCWSTR,
+            wintypes.LPVOID,
+            ctypes.POINTER(wintypes.DWORD),
+            wintypes.LPWSTR,
+            ctypes.POINTER(wintypes.DWORD),
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        lookup.restype = wintypes.BOOL
+        cb_sid = wintypes.DWORD(0)
+        cch_domain = wintypes.DWORD(0)
+        pe_use = wintypes.DWORD(0)
+        ctypes.set_last_error(0)
+        ok = lookup(
+            None,
+            account_name,
+            None,
+            ctypes.byref(cb_sid),
+            None,
+            ctypes.byref(cch_domain),
+            ctypes.byref(pe_use),
+        )
+        # ERROR_INSUFFICIENT_BUFFER (122) confirms the account exists.
+        return bool(ok) or ctypes.get_last_error() == 122
+    except (OSError, AttributeError):
+        return False
+
+
 @lru_cache(maxsize=1)
 def _windows_deny_principals() -> tuple[str, ...]:
     """Return Windows principals denied delete/write on sealed pristine pools.
@@ -217,15 +256,8 @@ def _windows_deny_principals() -> tuple[str, ...]:
     userdomain = os.environ.get("USERDOMAIN", "").strip()
     if username and username.lower() not in _RESERVED_SYSTEM_USERS:
         principals.append(f"{userdomain}\\{username}" if userdomain else username)
-    if os.name == "nt":
-        proc = subprocess.run(
-            ["net", "localgroup", "CodexSandboxUsers"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if proc.returncode == 0:
-            principals.append("CodexSandboxUsers")
+    if _windows_account_exists("CodexSandboxUsers"):
+        principals.append("CodexSandboxUsers")
     return tuple(dict.fromkeys(principals))
 
 
