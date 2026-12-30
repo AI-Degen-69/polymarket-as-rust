@@ -139,7 +139,7 @@ The `58.74%` with an earlier print shows the level was real and traded. That sup
 ## Reproduction
 
 ```text
-python scripts/measure_trade_through_gift.py --campaign-dir <campaign> --json <out.json>
+python scripts/analysis/measure_trade_through_gift.py --campaign-dir <campaign> --json <out.json>
 ```
 
 Example campaign directory, forward-testing worktree:
@@ -151,7 +151,7 @@ C:/Users/Tiger/.gemini/antigravity/worktrees/polymarket-as-rust/forward-campaign
 Subset for a quick check:
 
 ```text
-python scripts/measure_trade_through_gift.py --campaign-dir <campaign> --captures 30-11_01-31-42Z_1h18m19s_15w
+python scripts/analysis/measure_trade_through_gift.py --campaign-dir <campaign> --captures 30-11_01-31-42Z_1h18m19s_15w
 ```
 
 Expect `fills=162`, `through=133` for that capture.

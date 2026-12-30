@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tournament"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tournament"))
 import dashboard_page
 
 TOKENS = [
@@ -34,7 +34,7 @@ def test_parse_fragments_handles_digits_in_names() -> None:
 def test_render_page_fills_shell_assets_and_data(tmp_path: Path) -> None:
     stage = _stage_dir(tmp_path, _full_blocks())
     page = dashboard_page.render_page(stage, '{"x":"<b>"}', {"__GATE_TEST__": "7"})
-    tour = Path(__file__).resolve().parents[1] / "tournament"
+    tour = Path(__file__).resolve().parents[2] / "tournament"
     assert (tour / "dashboard.css").read_text(encoding="utf-8")[:200] in page
     assert "function initCandMatrix" in page  # shared PAGE_JS by default
     assert '{"x":"\\u003cb>"}' in page  # DATA escaped like the builders always did

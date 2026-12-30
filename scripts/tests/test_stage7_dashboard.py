@@ -6,7 +6,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / "tournament" / "stage-7" / "dashboard"
 sys.path.insert(0, str(ROOT / "tournament"))
 sys.path.insert(0, str(BASE))

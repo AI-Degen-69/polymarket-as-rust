@@ -114,5 +114,5 @@ jobs:
       - name: Run script unit tests
         run: >
           python -m pytest scripts/ -q
-          --deselect scripts/test_data_export_pristine.py::test_lifecycle_replay_parity_when_binary_available
-          --deselect scripts/test_data_export_pristine.py::test_export_15m_real_poly_as_replay_parity_and_pool_isolation
+          --deselect scripts/tests/test_data_export_pristine.py::test_lifecycle_replay_parity_when_binary_available
+          --deselect scripts/tests/test_data_export_pristine.py::test_export_15m_real_poly_as_replay_parity_and_pool_isolation

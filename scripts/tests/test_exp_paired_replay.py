@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import exp_paired_replay as ftp
 
 
@@ -785,7 +785,7 @@ def test_experiment_identity_allows_only_allowlisted_tooling_drift_with_same_bin
         ftp.subprocess,
         "run",
         _mock_git_run(
-            ["scripts/exp_paired_replay.py", "scripts/test_exp_paired_replay.py"]
+            ["scripts/exp_paired_replay.py", "scripts/tests/test_exp_paired_replay.py"]
         ),
     )
     reused = ftp.ensure_or_verify_experiment_identity(dirs, "exp-drift-v1", fake_bin, cwd=tmp_path)

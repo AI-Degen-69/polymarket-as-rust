@@ -84,13 +84,14 @@ Each experiment lives in its own dated subfolder alongside its pinned JSON outpu
 - [forward-testing/verdict-404w/README.md](forward-testing/verdict-404w/README.md) — auditable record of the `404`-window `UNDETERMINED` verdict.
 - [forward-testing/verdict-512w/README.md](forward-testing/verdict-512w/README.md) — auditable record of the `512`-window `UNDETERMINED` verdict on the gate-cleaned dataset.
 - [forward-testing/forward-delta-attribution.md](forward-testing/forward-delta-attribution.md) — where the campaign delta sits on the gate-cleaned `512` windows. Recomputed by [../scripts/exp_delta_attribution.py](../scripts/exp_delta_attribution.py).
-- [forward-testing/paper-fill-print-test.md](forward-testing/paper-fill-print-test.md) — trade-through print verification across `315` windows and `1,236` fills. Measured by [../scripts/measure_trade_through_gift.py](../scripts/measure_trade_through_gift.py).
+- [forward-testing/paper-fill-print-test.md](forward-testing/paper-fill-print-test.md) — trade-through print verification across `315` windows and `1,236` fills. Measured by [../scripts/analysis/measure_trade_through_gift.py](../scripts/analysis/measure_trade_through_gift.py).
 
 ## Operations (`operations/`)
 
 - [operations/boundary-sweep-rerun-runbook.md](operations/boundary-sweep-rerun-runbook.md) — exact scoring and comparison steps for a finished `9`-config sweep.
 - [operations/sweep-param-reference.md](operations/sweep-param-reference.md) — every sweep knob in one table (26 grid axes, behaviors, disjoint sampling, and JSON coverage ledger).
 - [../scripts/sweep_ledger.py](../scripts/sweep_ledger.py) — inspects `logs/sweeps/sweep-ledger.json` for tested vs untested parameters, exports Markdown reports, and backfills existing runs.
+- [../scripts/README.md](../scripts/README.md) — index of all data-pipeline, sweep, forward-testing, analysis, and test scripts.
 - [operations/poly-as-cheatsheet.md](operations/poly-as-cheatsheet.md) — every `poly-as` subcommand, flag, env override, and `data/raw` → `data/pristine` pipeline command in one page.
 - [operations/aws-server/README.md](operations/aws-server/README.md) — canonical hub for all AWS server work: current region state, pointer table, local station layout, and binding server rules.
 - [operations/aws-eu-west-1-latency-feasibility.md](operations/aws-eu-west-1-latency-feasibility.md) — **GO** feasibility study for AWS `eu-west-1` (Dublin, Ireland).

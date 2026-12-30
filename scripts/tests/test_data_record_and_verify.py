@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import data_record_raw as recorder
 import data_verify_raw as verifier
 from test_data_export_pristine import _make_multi_window_capture

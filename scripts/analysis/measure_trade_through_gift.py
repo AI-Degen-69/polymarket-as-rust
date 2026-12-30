@@ -17,7 +17,7 @@ exp_build_dataset.py. The script stops when a label is missing, because only
 that script knows which arm wrote which fill.
 
 Usage:
-    python scripts/measure_trade_through_gift.py --campaign-dir <dir> [--captures a,b] [--json <path>]
+    python scripts/analysis/measure_trade_through_gift.py --campaign-dir <dir> [--captures a,b] [--json <path>]
 """
 
 from __future__ import annotations

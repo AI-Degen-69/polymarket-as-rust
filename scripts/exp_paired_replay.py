@@ -170,7 +170,7 @@ PROFILING_LATENCY_FIELDS = frozenset({"pricing_latency", "risk_latency", "total_
 ALLOWED_TOOLING_MAINTENANCE_PATHS = frozenset(
     {
         "scripts/exp_paired_replay.py",
-        "scripts/test_exp_paired_replay.py",
+        "scripts/tests/test_exp_paired_replay.py",
         "docs/forward-testing/forward-testing-smoke-test-and-collection-protocol.md",
     }
 )

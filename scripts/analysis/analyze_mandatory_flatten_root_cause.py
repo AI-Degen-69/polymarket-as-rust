@@ -17,6 +17,9 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, SCRIPTS_DIR)
 import data_guard as dev_dataset_guard
 
 SWEEP_SUBDIR = os.path.join("logs", "sweeps", "26-11_07-55-07Z_1runs_21caps-241w")
@@ -24,8 +27,8 @@ CAPTURES_SUBDIR = os.path.join("logs", "captures")
 HOLDOUT_MARKER = "07-40-00Z"  # Capture #22; never replayed or opened
 
 
-DEFAULT_SWEEP_DIR = str(dev_dataset_guard.resolve_logs_path(SWEEP_SUBDIR, anchor_file=__file__))
-DEFAULT_CAPTURES_DIR = str(dev_dataset_guard.resolve_logs_path(CAPTURES_SUBDIR, anchor_file=__file__))
+DEFAULT_SWEEP_DIR = str(dev_dataset_guard.resolve_logs_path(SWEEP_SUBDIR))
+DEFAULT_CAPTURES_DIR = str(dev_dataset_guard.resolve_logs_path(CAPTURES_SUBDIR))
 
 MICRO_SCALE = 1_000_000
 MIN_ORDER_SHARES_MICRO = 5 * MICRO_SCALE
