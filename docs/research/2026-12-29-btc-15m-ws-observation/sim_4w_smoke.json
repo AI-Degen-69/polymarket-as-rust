@@ -1,0 +1,477 @@
+{
+  "input": "logs/research/2026-12-29-btc-15m-ws-observation/btc-15m-4w.jsonl",
+  "files_count": 1,
+  "epochs_count": 4,
+  "arms_summary": {
+    "fav_maker_75_92": {
+      "arm": "fav_maker_75_92",
+      "windows": 4,
+      "active_windows": 2,
+      "paired_full": 1,
+      "stranded_1leg": 1,
+      "merged_pairs": 20.0,
+      "merge_gain": 1.6,
+      "settle_pnl": -15.0,
+      "net_pnl": -13.4,
+      "ex_top3": -15.0,
+      "total_buy_cost": 33.4,
+      "roi_pct": -40.12,
+      "peak_win_cap": 18.4,
+      "max_dd": 15.0,
+      "t_stat": -0.807,
+      "reconcile_diff_max": 0.0,
+      "gates": {
+        "net_gt_0": false,
+        "ex_top3_gt_0": false,
+        "active_ge_20": false,
+        "t_ge_1_5": false,
+        "max_dd_le_25pct_peak": false
+      },
+      "verdict": "NO_GO"
+    },
+    "mid_swing_30_45": {
+      "arm": "mid_swing_30_45",
+      "windows": 4,
+      "active_windows": 4,
+      "paired_full": 2,
+      "stranded_1leg": 2,
+      "merged_pairs": 40.0,
+      "merge_gain": 10.45,
+      "settle_pnl": -17.6,
+      "net_pnl": -7.15,
+      "ex_top3": -9.0,
+      "total_buy_cost": 47.15,
+      "roi_pct": -15.16,
+      "peak_win_cap": 16.2,
+      "max_dd": 13.8,
+      "t_stat": -0.437,
+      "reconcile_diff_max": 0.0,
+      "gates": {
+        "net_gt_0": false,
+        "ex_top3_gt_0": false,
+        "active_ge_20": false,
+        "t_ge_1_5": false,
+        "max_dd_le_25pct_peak": false
+      },
+      "verdict": "NO_GO"
+    },
+    "cheap_buy_05_24": {
+      "arm": "cheap_buy_05_24",
+      "windows": 4,
+      "active_windows": 4,
+      "paired_full": 3,
+      "stranded_1leg": 1,
+      "merged_pairs": 60.0,
+      "merge_gain": 8.4,
+      "settle_pnl": -4.8,
+      "net_pnl": 3.6,
+      "ex_top3": -4.8,
+      "total_buy_cost": 56.4,
+      "roi_pct": 6.38,
+      "peak_win_cap": 18.0,
+      "max_dd": 4.8,
+      "t_stat": 0.458,
+      "reconcile_diff_max": 0.0,
+      "gates": {
+        "net_gt_0": true,
+        "ex_top3_gt_0": false,
+        "active_ge_20": false,
+        "t_ge_1_5": false,
+        "max_dd_le_25pct_peak": false
+      },
+      "verdict": "NO_GO"
+    }
+  },
+  "epochs": [
+    {
+      "slug": "btc-updown-15m-1798504200",
+      "winner": "Up",
+      "winner_src": "gamma_closed",
+      "arms": {
+        "fav_maker_75_92": {
+          "slug": "btc-updown-15m-1798504200",
+          "winner": "Up",
+          "winner_src": "gamma_closed",
+          "active": true,
+          "paired_full": true,
+          "stranded_1leg": false,
+          "merged_pairs": 20.0,
+          "merge_gain": 1.6,
+          "settle_pnl": 0.0,
+          "net_pnl": 1.6,
+          "total_buy_cost": 18.4,
+          "peak_capital": 18.4,
+          "reconcile_diff": 0.0,
+          "fills": [
+            {
+              "t_s": 173.42,
+              "leg": "L1",
+              "token": "Up",
+              "px": 0.75,
+              "sh": 9.28,
+              "cost": 6.96
+            },
+            {
+              "t_s": 173.42,
+              "leg": "L1",
+              "token": "Up",
+              "px": 0.75,
+              "sh": 10.72,
+              "cost": 8.04
+            },
+            {
+              "t_s": 243.14,
+              "leg": "L2",
+              "token": "Down",
+              "px": 0.17,
+              "sh": 20.0,
+              "cost": 3.4
+            }
+          ]
+        },
+        "mid_swing_30_45": {
+          "slug": "btc-updown-15m-1798504200",
+          "winner": "Up",
+          "winner_src": "gamma_closed",
+          "active": true,
+          "paired_full": false,
+          "stranded_1leg": true,
+          "merged_pairs": 0.0,
+          "merge_gain": 0.0,
+          "settle_pnl": -8.6,
+          "net_pnl": -8.6,
+          "total_buy_cost": 8.6,
+          "peak_capital": 8.6,
+          "reconcile_diff": 0.0,
+          "fills": [
+            {
+              "t_s": 79.87,
+              "leg": "L1",
+              "token": "Down",
+              "px": 0.43,
+              "sh": 20.0,
+              "cost": 8.6
+            }
+          ]
+        },
+        "cheap_buy_05_24": {
+          "slug": "btc-updown-15m-1798504200",
+          "winner": "Up",
+          "winner_src": "gamma_closed",
+          "active": true,
+          "paired_full": true,
+          "stranded_1leg": false,
+          "merged_pairs": 20.0,
+          "merge_gain": 2.2,
+          "settle_pnl": 0.0,
+          "net_pnl": 2.2,
+          "total_buy_cost": 17.8,
+          "peak_capital": 17.8,
+          "reconcile_diff": 0.0,
+          "fills": [
+            {
+              "t_s": 115.5,
+              "leg": "L1",
+              "token": "Down",
+              "px": 0.24,
+              "sh": 20.0,
+              "cost": 4.8
+            },
+            {
+              "t_s": 418.34,
+              "leg": "L2",
+              "token": "Up",
+              "px": 0.65,
+              "sh": 20.0,
+              "cost": 13.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "slug": "btc-updown-15m-1798505100",
+      "winner": "Down",
+      "winner_src": "gamma_closed",
+      "arms": {
+        "fav_maker_75_92": {
+          "slug": "btc-updown-15m-1798505100",
+          "winner": "Down",
+          "winner_src": "gamma_closed",
+          "active": false,
+          "paired_full": false,
+          "stranded_1leg": false,
+          "merged_pairs": 0.0,
+          "merge_gain": 0.0,
+          "settle_pnl": 0.0,
+          "net_pnl": 0.0,
+          "total_buy_cost": 0.0,
+          "peak_capital": 0.0,
+          "reconcile_diff": 0.0,
+          "fills": []
+        },
+        "mid_swing_30_45": {
+          "slug": "btc-updown-15m-1798505100",
+          "winner": "Down",
+          "winner_src": "gamma_closed",
+          "active": true,
+          "paired_full": true,
+          "stranded_1leg": false,
+          "merged_pairs": 20.0,
+          "merge_gain": 3.8,
+          "settle_pnl": 0.0,
+          "net_pnl": 3.8,
+          "total_buy_cost": 16.2,
+          "peak_capital": 16.2,
+          "reconcile_diff": 0.0,
+          "fills": [
+            {
+              "t_s": 53.68,
+              "leg": "L1",
+              "token": "Up",
+              "px": 0.45,
+              "sh": 20.0,
+              "cost": 9.0
+            },
+            {
+              "t_s": 263.12,
+              "leg": "L2",
+              "token": "Down",
+              "px": 0.36,
+              "sh": 20.0,
+              "cost": 7.2
+            }
+          ]
+        },
+        "cheap_buy_05_24": {
+          "slug": "btc-updown-15m-1798505100",
+          "winner": "Down",
+          "winner_src": "gamma_closed",
+          "active": true,
+          "paired_full": false,
+          "stranded_1leg": true,
+          "merged_pairs": 0.0,
+          "merge_gain": 0.0,
+          "settle_pnl": -4.8,
+          "net_pnl": -4.8,
+          "total_buy_cost": 4.8,
+          "peak_capital": 4.8,
+          "reconcile_diff": 0.0,
+          "fills": [
+            {
+              "t_s": 691.15,
+              "leg": "L1",
+              "token": "Up",
+              "px": 0.24,
+              "sh": 20.0,
+              "cost": 4.8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "slug": "btc-updown-15m-1798506000",
+      "winner": "Up",
+      "winner_src": "gamma_closed",
+      "arms": {
+        "fav_maker_75_92": {
+          "slug": "btc-updown-15m-1798506000",
+          "winner": "Up",
+          "winner_src": "gamma_closed",
+          "active": true,
+          "paired_full": false,
+          "stranded_1leg": true,
+          "merged_pairs": 0.0,
+          "merge_gain": 0.0,
+          "settle_pnl": -15.0,
+          "net_pnl": -15.0,
+          "total_buy_cost": 15.0,
+          "peak_capital": 15.0,
+          "reconcile_diff": 0.0,
+          "fills": [
+            {
+              "t_s": 207.85,
+              "leg": "L1",
+              "token": "Down",
+              "px": 0.75,
+              "sh": 20.0,
+              "cost": 15.0
+            }
+          ]
+        },
+        "mid_swing_30_45": {
+          "slug": "btc-updown-15m-1798506000",
+          "winner": "Up",
+          "winner_src": "gamma_closed",
+          "active": true,
+          "paired_full": false,
+          "stranded_1leg": true,
+          "merged_pairs": 0.0,
+          "merge_gain": 0.0,
+          "settle_pnl": -9.0,
+          "net_pnl": -9.0,
+          "total_buy_cost": 9.0,
+          "peak_capital": 9.0,
+          "reconcile_diff": 0.0,
+          "fills": [
+            {
+              "t_s": 79.81,
+              "leg": "L1",
+              "token": "Down",
+              "px": 0.45,
+              "sh": 20.0,
+              "cost": 9.0
+            }
+          ]
+        },
+        "cheap_buy_05_24": {
+          "slug": "btc-updown-15m-1798506000",
+          "winner": "Up",
+          "winner_src": "gamma_closed",
+          "active": true,
+          "paired_full": true,
+          "stranded_1leg": false,
+          "merged_pairs": 20.0,
+          "merge_gain": 4.2,
+          "settle_pnl": 0.0,
+          "net_pnl": 4.2,
+          "total_buy_cost": 15.8,
+          "peak_capital": 15.8,
+          "reconcile_diff": 0.0,
+          "fills": [
+            {
+              "t_s": 211.25,
+              "leg": "L1",
+              "token": "Up",
+              "px": 0.24,
+              "sh": 20.0,
+              "cost": 4.8
+            },
+            {
+              "t_s": 334.0,
+              "leg": "L2",
+              "token": "Down",
+              "px": 0.55,
+              "sh": 20.0,
+              "cost": 11.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "slug": "btc-updown-15m-1798506900",
+      "winner": "Down",
+      "winner_src": "gamma_closed",
+      "arms": {
+        "fav_maker_75_92": {
+          "slug": "btc-updown-15m-1798506900",
+          "winner": "Down",
+          "winner_src": "gamma_closed",
+          "active": false,
+          "paired_full": false,
+          "stranded_1leg": false,
+          "merged_pairs": 0.0,
+          "merge_gain": 0.0,
+          "settle_pnl": 0.0,
+          "net_pnl": 0.0,
+          "total_buy_cost": 0.0,
+          "peak_capital": 0.0,
+          "reconcile_diff": 0.0,
+          "fills": []
+        },
+        "mid_swing_30_45": {
+          "slug": "btc-updown-15m-1798506900",
+          "winner": "Down",
+          "winner_src": "gamma_closed",
+          "active": true,
+          "paired_full": true,
+          "stranded_1leg": false,
+          "merged_pairs": 20.0,
+          "merge_gain": 6.65,
+          "settle_pnl": 0.0,
+          "net_pnl": 6.65,
+          "total_buy_cost": 13.35,
+          "peak_capital": 12.45,
+          "reconcile_diff": 0.0,
+          "fills": [
+            {
+              "t_s": 49.0,
+              "leg": "L1",
+              "token": "Down",
+              "px": 0.45,
+              "sh": 20.0,
+              "cost": 9.0
+            },
+            {
+              "t_s": 393.72,
+              "leg": "L2",
+              "token": "Up",
+              "px": 0.23,
+              "sh": 15.0,
+              "cost": 3.45
+            },
+            {
+              "t_s": 591.91,
+              "leg": "L2",
+              "token": "Up",
+              "px": 0.18,
+              "sh": 5.0,
+              "cost": 0.9
+            }
+          ]
+        },
+        "cheap_buy_05_24": {
+          "slug": "btc-updown-15m-1798506900",
+          "winner": "Down",
+          "winner_src": "gamma_closed",
+          "active": true,
+          "paired_full": true,
+          "stranded_1leg": false,
+          "merged_pairs": 20.0,
+          "merge_gain": 2.0,
+          "settle_pnl": 0.0,
+          "net_pnl": 2.0,
+          "total_buy_cost": 18.0,
+          "peak_capital": 18.0,
+          "reconcile_diff": 0.0,
+          "fills": [
+            {
+              "t_s": 393.72,
+              "leg": "L1",
+              "token": "Up",
+              "px": 0.23,
+              "sh": 10.0,
+              "cost": 2.3
+            },
+            {
+              "t_s": 394.45,
+              "leg": "L1",
+              "token": "Up",
+              "px": 0.23,
+              "sh": 5.0,
+              "cost": 1.15
+            },
+            {
+              "t_s": 394.55,
+              "leg": "L1",
+              "token": "Up",
+              "px": 0.23,
+              "sh": 5.0,
+              "cost": 1.15
+            },
+            {
+              "t_s": 465.49,
+              "leg": "L2",
+              "token": "Down",
+              "px": 0.67,
+              "sh": 20.0,
+              "cost": 13.4
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
