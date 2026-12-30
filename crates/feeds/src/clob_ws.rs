@@ -2485,32 +2485,6 @@ impl LiveStandby {
     }
 }
 
-#[cfg(test)]
-mod failover_choice_tests {
-    use super::*;
-
-    #[test]
-    fn chooses_aligned_next_over_primary_snapshot() {
-        assert_eq!(
-            choose_failover(false, true, Some(3), Some(5)),
-            Some(FailoverChoice::SeqNext)
-        );
-        assert_eq!(
-            choose_failover(true, true, Some(3), Some(5)),
-            Some(FailoverChoice::SeqPrimary)
-        );
-        assert_eq!(
-            choose_failover(false, false, Some(3), Some(5)),
-            Some(FailoverChoice::SnapshotPrimary(3))
-        );
-        assert_eq!(
-            choose_failover(false, false, None, Some(5)),
-            Some(FailoverChoice::SnapshotNext(5))
-        );
-        assert_eq!(choose_failover(false, false, None, None), None);
-    }
-}
-
 async fn connect_standby(
     ws_url: &str,
     connect_timeout: Duration,
@@ -2680,4 +2654,30 @@ struct WsBestBidAskFrame<'a> {
     best_ask: Option<Cow<'a, str>>,
     #[serde(default, deserialize_with = "de_opt_string_or_u64")]
     timestamp: Option<u64>,
+}
+
+#[cfg(test)]
+mod failover_choice_tests {
+    use super::*;
+
+    #[test]
+    fn chooses_aligned_next_over_primary_snapshot() {
+        assert_eq!(
+            choose_failover(false, true, Some(3), Some(5)),
+            Some(FailoverChoice::SeqNext)
+        );
+        assert_eq!(
+            choose_failover(true, true, Some(3), Some(5)),
+            Some(FailoverChoice::SeqPrimary)
+        );
+        assert_eq!(
+            choose_failover(false, false, Some(3), Some(5)),
+            Some(FailoverChoice::SnapshotPrimary(3))
+        );
+        assert_eq!(
+            choose_failover(false, false, None, Some(5)),
+            Some(FailoverChoice::SnapshotNext(5))
+        );
+        assert_eq!(choose_failover(false, false, None, None), None);
+    }
 }
