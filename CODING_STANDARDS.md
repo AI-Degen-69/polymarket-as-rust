@@ -52,3 +52,14 @@ All generated deep-dive HTML reports (both `scripts/exp_deep_dive_template.html`
 1. **Best/worst table and forest-plot highlighting:** Every comparable table must highlight the best (`better` / `best`) and worst (`bad` / `worst`) values per column, row, or logical group (e.g., `All` vs `Act`, `plateau` vs `split` vs `delta`) with accessible `.sr-only` labels. Flat (all-equal) columns, single-value columns, and tied two-arm comparisons remain unmarked; in multi-row columns with spread, every row sharing the best or worst extreme is marked so no row is singled out at random. CI forest plots must highlight the best-performing row.
 2. **Marks legend:** Include a **"How to Read the Marks"** legend explaining the best, worst, and mixed/pending tones.
 3. **Zero-aligned signed axes:** Signed charts must snap Y-axis ticks to clean zero-aligned multiples (`niceAxis` / `niceBounds`) so `0` is always an exact tick (never an off-zero tick like `$1`), and draw an explicit bold zero baseline.
+
+## Repository layout and tidy hygiene
+
+Keep the repository clean as work lands rather than deferring periodic cleanup PRs:
+
+- **`docs/` taxonomy:** Keep only `README.md` at `docs/` root. Place content inside its category folder (`specs/`, `strategy-research/`, `experiments/`, `research/`, `forward-testing/`, `operations/`, `strategy-ledger/`, `explanations/`, `pr-presentations/`).
+- **One dated subfolder per experiment or study:** Bundle each report, helper script, and small pinned JSON output under `docs/experiments/<YYYY-MM-DD>-<slug>/` or `docs/research/<YYYY-MM-DD>-<slug>/`. Keep zero loose files in `docs/experiments/`.
+- **`scripts/` layout:** Place Python unit/parity tests under `scripts/tests/` and zero-caller historical analysis scripts under `scripts/analysis/`. Keep active CLI entry points and PowerShell runners at `scripts/` root.
+- **Data vs logs:** Store raw recordings and large datasets under `data/` (git-ignored), never inside `logs/`.
+- **Relative paths and indexes:** Use repo-relative paths in committed docs and scripts (never personal home-directory paths). Update `docs/README.md` or `scripts/README.md` in the same commit that adds, removes, or moves a file.
+- **Clean verification:** On clean disks, point one-off Cargo verification builds at an isolated temp `CARGO_TARGET_DIR` and delete temp build dirs, caches (`.pytest_cache/`, `__pycache__/`), merged local branches, and finished worktrees before closing out.

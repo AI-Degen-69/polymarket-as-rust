@@ -74,6 +74,8 @@ Each project document has a distinct responsibility.
 
 * `docs/README.md`: Index of research, technical, operational, and explanatory documentation.
 
+* `scripts/README.md`: Index of active CLI scripts, data pipeline, sweeps, standalone analysis (`scripts/analysis/`), and Python tests (`scripts/tests/`).
+
 * `GLOSSARY.md`: Controlled vocabulary for research, comparison, evidence, and money terms.
 
 * `PROJECT_STATE.md`: Current project status, active research, decisions, progress, and next priorities.

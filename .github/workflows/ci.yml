@@ -116,3 +116,34 @@ jobs:
           python -m pytest scripts/ -q
           --deselect scripts/tests/test_data_export_pristine.py::test_lifecycle_replay_parity_when_binary_available
           --deselect scripts/tests/test_data_export_pristine.py::test_export_15m_real_poly_as_replay_parity_and_pool_isolation
+
+      - name: Enforce docs and scripts layout hygiene
+        shell: bash
+        run: |
+          python - <<'PY'
+          import pathlib, re, urllib.parse
+
+          root = pathlib.Path(".")
+          docs_root_files = sorted(p.name for p in (root / "docs").iterdir() if p.is_file())
+          assert docs_root_files == ["README.md"], f"Loose files in docs/: {docs_root_files}"
+
+          exp_root_files = sorted(p.name for p in (root / "docs" / "experiments").iterdir() if p.is_file())
+          assert exp_root_files == [], f"Loose files in docs/experiments/: {exp_root_files}"
+
+          loose_tests = sorted(p.name for p in (root / "scripts").glob("test_*.py"))
+          assert loose_tests == [], f"Unit tests must live in scripts/tests/: {loose_tests}"
+
+          link_re = re.compile(r'\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
+          broken = []
+          for idx in (root / "docs" / "README.md", root / "scripts" / "README.md"):
+              txt = re.sub(r"```.*?```", "", idx.read_text(encoding="utf-8"), flags=re.S)
+              for m in link_re.finditer(txt):
+                  raw = m.group(1)
+                  if raw.startswith(("http://", "https://", "mailto:", "file://", "javascript:", "#")):
+                      continue
+                  part = urllib.parse.unquote(raw.split("#", 1)[0])
+                  if part and not (idx.parent / part).resolve().exists():
+                      broken.append((idx.as_posix(), raw))
+          assert not broken, f"Broken index links: {broken}"
+          print("Layout and index-link hygiene: OK")
+          PY
