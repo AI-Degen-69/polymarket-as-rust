@@ -19,6 +19,7 @@ Frozen pre-registrations live in [experiments/](experiments/). Each one fixes a 
 - [experiments/leg1-constant-notional-sizing-prereg.md](experiments/leg1-constant-notional-sizing-prereg.md) — `$10` vs `$12` Leg-1 notional caps. Protocol stage 1 `NO_GO` (`0/2` arms); family closed.
 - [experiments/2026-12-24-obi3-maker-filter-no-go.md](experiments/2026-12-24-obi3-maker-filter-no-go.md) - OBI3 maker pull/skew `NO_GO` on `1,272w` post-NEX (`pull_60_ac` `-$3.76`, `skew_1t_70` `+$11.18` vs `base` `+$15.55`; blowup `-$19.78` came from a blocked `flatten`, not entry selection).
 - [experiments/2026-12-24-post-nex-1272w-g0p25-l2e40.md](experiments/2026-12-24-post-nex-1272w-g0p25-l2e40.md) - post-NEX `1,272w` (`1,248w` `Fahri-5` `2026-12-18..22` + `24w` native `2026-12-23`) evaluation of `g0p25_l2e40` vs `46-b` (`+$11.44` / `+$15.53` vs `-$219.32` / `-$238.59`, `3/5` days+, `t=+0.36` / `+0.49`, `2/21` full-slice `-$19.78` tails, profitability unproven).
+- [research/2026-12-29-btc-15m-ws-observation/OOS_VERDICT_46W.md](research/2026-12-29-btc-15m-ws-observation/OOS_VERDICT_46W.md) - pre-registered ([PREREG.md](research/2026-12-29-btc-15m-ws-observation/PREREG.md)) `46w` virgin `BTC 15m` passive making evaluation (`0/3` `NO_GO`, `fav_maker_75_92` `-$42.67`, `mid_swing_30_45` `-$26.37`, `cheap_buy_05_24` `-$44.95`; `@mo-money` `-$1,487.96` / `-6.89%` ROI on the same `46` epochs; prior `4w` DEV in [REPORT.md](research/2026-12-29-btc-15m-ws-observation/REPORT.md)).
 
 ## Tournament
 
