@@ -3,7 +3,7 @@ ledger_id: polymarket-as-rust-strategy-findings
 project: polymarket-as-rust
 schema_version: 1.0.0
 created: 2026-12-16
-updated: 2026-12-29
+updated: 2026-12-30
 source_of_truth: tournament/
 ---
 
@@ -21,7 +21,7 @@ source_of_truth: tournament/
 | Track | Question | Last updated |
 |:---|:---|:---|
 | latency | Does delay change net profit and fill quality? | 2026-12-19 |
-| entry-filter | Does the filter improve fills or only cut them? | 2026-12-29 |
+| entry-filter | Does the filter improve fills or only cut them? | 2026-12-30 |
 | sizing | Do Leg-1 caps improve net without breaking the tail? | 2026-12-16 |
 
 ---
@@ -79,6 +79,7 @@ source_of_truth: tournament/
 - Close simple price-rule taker/hybrid pair accumulation (`dip`, `<= 0.48`) for BTC `5m`; every arm lost gross before fees. (entry: 2026-12-22)
 - Close the Binance spot lead-lag chase/exit path for BTC `5m` in the `1¢` regime unless a new independent rationale appears. (entry: 2026-12-22)
 - Treat `288w` and Stage 6 pools as seen development data; any new BTC `5m` hypothesis needs fresh pre-registration and unseen data. (entry: 2026-12-22)
+- Close passive BTC `15m` market making and swing-pairing across `$0.05–$0.24`, `$0.30–$0.45`, and `$0.75–$0.92` at `0%` rebate; adverse-selection stranding destroyed `128%–180%` of merge gains on `46w` virgin OOS (`data/pristine-15m/` is burned for these `3` arms). (entry: 2026-12-29)
 
 ### Run log
 
@@ -87,8 +88,8 @@ source_of_truth: tournament/
 - **Inputs:** Pre-registered ([PREREG.md](../research/2026-12-29-btc-15m-ws-observation/PREREG.md), frozen before `data/pristine-15m/` existed) offline conservative-FIFO evaluation ([sim_15m_fifo.py](../research/2026-12-29-btc-15m-ws-observation/sim_15m_fifo.py), `40 ms` wire delay, `0%` maker rebate, `$0.00` taker fees, mirror-safe `exch_ts_ms` trade deduplication, `20 sh` fixed clip, `reconcile_diff_max = 1.8e-15`) over `46` clean complete `900s` virgin `BTC 15m` windows in `data/pristine-15m/` (`2026-12-29 08:15Z..22:15Z UTC`, `6 × 8 = 48` observed, `2` quarantined for `Disconnected,StaleTimeout`: `1798551900`, `1798570800`; `46/46` `gamma_closed`; `0` overlap with `4w` DEV `00:30Z..01:30Z` `btc-15m-4w.jsonl` `SHA-256 6aa0f444...e65b`), plus live `@mo-money` (`0x32ed2e546b187ca15e2841edc82b22c713cf8ec3`) closed-position cross-check on the exact same `46` epochs.
 - **Result:** `0 / 3` frozen arms passed screening (every arm passed only `active_windows >= 20` and failed `Net > $0`, `ExTop3 > $0`, `t >= +1.5`, and `MaxDD <= 25%` peak): `fav_maker_75_92` (`29` active, `22` paired `75.9%`, `7` stranded, Merge `+$53.39`, Settle `-$96.06` / `179.9%` drag, Net `-$42.67`, ExTop3 `-$56.05`, `-8.84%` ROI, `t=-1.08`, MaxDD `$59.74`); `mid_swing_30_45` (`44` active, `30` paired `68.2%`, `14` stranded, Merge `+$95.43`, Settle `-$121.80` / `127.6%` drag, Net `-$26.37`, ExTop3 `-$54.37`, `-4.21%` ROI, `t=-0.67`, MaxDD `$61.17`); `cheap_buy_05_24` (`45` active, `19` paired `42.2%`, `2` partial, `24` stranded, Merge `+$74.85`, Settle `-$119.80` / `160.1%` drag, Net `-$44.95`, ExTop3 `-$78.20`, `-10.35%` ROI, `t=-1.39`, MaxDD `$55.95`; flipped from `+$3.60` in `4w` DEV smoke to worst OOS arm). On the exact same `46` windows, `@mo-money` lost `-$1,487.96` on `$21,608.51` cost (`42` active, `-6.89%` ROI, `t=-0.95`, ExTop3 `-$2,555.64`, MaxDD `$1,879.71`; red in all `3/3` sessions: EU `-$306.24`, US Open/Mid `-$72.17`, US Close `-$1,109.55`; buckets: `10` balanced `< $1` `+$432.27`, `12` imbalanced `+$721.59`, `11` balanced `>= $1` `-$2,065.49`, `9` 1-leg stranded `-$576.33`). Prior `4w` DEV capture ([REPORT.md](../research/2026-12-29-btc-15m-ws-observation/REPORT.md), `12,056` prints, `$145,017` flow) confirmed `BTC 15m` is `85.0%–92.5%` at `1¢` spread with `0.000%` instantaneous `< $1.00` ask sum and flat-to-negative all-print markout (`0.00¢` at `15s`, `-0.49¢` at `30s`, `-0.15¢` at `60s`).
 - **Evidence:** [OOS_VERDICT_46W.md](../research/2026-12-29-btc-15m-ws-observation/OOS_VERDICT_46W.md) · [PREREG.md](../research/2026-12-29-btc-15m-ws-observation/PREREG.md) · [REPORT.md](../research/2026-12-29-btc-15m-ws-observation/REPORT.md) + pinned JSONs [sim_46w_oos.json](../research/2026-12-29-btc-15m-ws-observation/sim_46w_oos.json) (`SHA-256 4e011e0d...4eda42`), [sim_4w_smoke.json](../research/2026-12-29-btc-15m-ws-observation/sim_4w_smoke.json) (`SHA-256 efffd293...0704337`), [mo_money_46w_oos.json](../research/2026-12-29-btc-15m-ws-observation/mo_money_46w_oos.json) (`SHA-256 c51c7da5...f3ba75`), [analysis.json](../research/2026-12-29-btc-15m-ws-observation/analysis.json) (`SHA-256 317fb14a...4d2f0c`).
-- **Decision:** `pending` - awaiting fresh-context reviewer pass. No `Current best practice` bullet added.
-- **Lesson:** Do not port `lifecycle.rs` (`900s`) for passive `BTC 15m` market making or swing-pairing across `< $0.25`, `$0.30–$0.45`, or `$0.75–$0.92`; adverse-selection stranding destroys `128%–180%` of pair-merge gains at `0%` rebate, matching `BTC 5m`. Reopening `BTC 15m` requires a genuinely new non-passive hypothesis and fresh unseen data (`data/pristine-15m/` `46w` is burned for these 3 arms).
+- **Decision:** `adopted` - reviewer verdict 2026-12-30 (fresh-context, evidence-first pass). All 5 SHA-256 hashes, `data/pristine-15m/manifest.json` (`46` clean `900s` windows, `08:15Z–22:15Z`, `0` overlap with `4w` DEV, `2` missing slot-5 gaps `1798551900`/`1798570800`), `46/46` `gamma_closed` resolutions, `sim_15m_fifo.py` rules vs `PREREG.md`, all 3 arms' recomputed epoch metrics and `1/5` gate counts (`fav` `-$42.67`, `mid` `-$26.37`, `cheap` `-$44.95`; `4w` smoke `+$3.60`), `mo_money_46w_oos.json` (`-$1,487.96`, `42` active, `-6.89%`, `t=-0.948`, `MaxDD $1,879.71`, all 3 sessions and 4 buckets within `$0.01–$0.03` row-rounding), `analysis.json` (`12,056` prints, `$145,017` flow, `85.0%–92.5%` `1¢` spread, `0.000%` `< $1.00`, `15s/30s/60s` markouts), and all `8/8` links match on disk. Minor caveats noted: raw logs were auto-cleaned so the `Disconnected,StaleTimeout` reason string cannot be re-read; `OOS_VERDICT_46W.md` §3 attributes `cheap_buy_05_24`'s total `-$119.80` settle loss to `24` stranded legs (exact split: `-$113.00` stranded + `-$6.80` across `2` partials); `cheap_buy_05_24` tested `$0.05–$0.24` (subset of `< $0.25`).
+- **Lesson:** Do not port `lifecycle.rs` (`900s`) for passive `BTC 15m` market making or swing-pairing across `$0.05–$0.24`, `$0.30–$0.45`, or `$0.75–$0.92`; adverse-selection stranding destroys `128%–180%` of pair-merge gains at `0%` rebate, matching `BTC 5m`. Reopening `BTC 15m` requires a genuinely new non-passive hypothesis and fresh unseen data (`data/pristine-15m/` `46w` is burned for these 3 arms).
 
 #### 2026-12-24 - Stuck-inventory stop-loss, max-hold flatten, and xtick_off close NO_GO
 
