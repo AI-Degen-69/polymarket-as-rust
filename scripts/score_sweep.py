@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Score a `scripts/sweep-params.ps1` output directory with the pre-committed
-100-point balanced score from `docs/boundary-sweep-selection-report.md` §2.
+100-point balanced score from `docs/strategy-research/boundary-sweep-selection-report.md` §2.
 
 The sweep ranks configs by Net PnL only. This scorer rebuilds the four
 dimensions (A profit 25%, B out-of-sample 30%, C risk 25%, D robustness 20%),
@@ -94,7 +94,7 @@ RETAIN_CAP_PCT = 150.0
 # cents, so its win/loss flag and return are noise. Treat it as inactive. The 0.5sh
 # line keeps every window that traded at least one half share. Windows below it
 # held 0.009% of deployed dollars in a 553-window sample, but 35% of the window
-# count (see the win-rate note in docs/strategy-verification-spec.md).
+# count (see the win-rate note in docs/specs/strategy-verification-spec.md).
 ACTIVE_MIN_SHARES = 0.5
 SHARES_MICRO = 1_000_000
 ACTIVE_MIN_SHARES_MICRO = int(ACTIVE_MIN_SHARES * SHARES_MICRO)

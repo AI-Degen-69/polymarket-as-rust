@@ -4,7 +4,7 @@
 Common Stage 1 settings for every block below unless overridden on the row: `-AllCaptures -SampleWindows 300 -SampleSeed 42 -SampleMode stratified -SampleSplit primary -QueueDecay conservative -Workers 8` (all other axes held at [DEFAULTS.json](../../../DEFAULTS.json): `VMax=$50`, `BaseSize=20`, `MaxCombinedBidMicro=980000`, `KellyHardCap=$300`, `KellySliceAlpha=0.20`).
 
 ## Related Documentation & Data Files
-- **Official Parameter Reference:** [docs/sweep-param-reference.md](../../../docs/sweep-param-reference.md) | **Baseline Defaults:** [DEFAULTS.json](../../../DEFAULTS.json) | **Sweep Runner:** [scripts/sweep-params.ps1](../../../scripts/sweep-params.ps1)
+- **Official Parameter Reference:** [docs/operations/sweep-param-reference.md](../../../docs/operations/sweep-param-reference.md) | **Baseline Defaults:** [DEFAULTS.json](../../../DEFAULTS.json) | **Sweep Runner:** [scripts/sweep-params.ps1](../../../scripts/sweep-params.ps1)
 - **Wave 1 Queue & Status:** [stage1-queue-wave1.json](stage1-queue-wave1.json) | [stage1-queue-wave1-status.json](stage1-queue-wave1-status.json)
 - **Wave 2 Queue & Status:** [stage1-queue-wave2.json](stage1-queue-wave2.json) | [stage1-queue-wave2-status.json](stage1-queue-wave2-status.json)
 - **Results & Directional Analysis:** [stage1-directional-ledger.md](stage1-directional-ledger.md) | [stage1-directional-ledger.jsonl](stage1-directional-ledger.jsonl) | [sweep-ledger.json](../sweep-ledger.json)

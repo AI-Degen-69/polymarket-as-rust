@@ -22,13 +22,13 @@ Six ordinal ladders run through this project. Each has its own name. Never write
 | Term | Meaning | Where it appears | Not to be confused with |
 | :--- | :--- | :--- | :--- |
 | **Research track** | A pre-registered campaign line with its own candidate and dataset. | `docs/experiments/`, `PROJECT_STATE.md` | A protocol stage. A track spans many stages. |
-| **Research track 1** | Closed pre-Stage-1 entry-gate line tested at three Leg-1 caps (`$0.45`, `$0.60`, `$0.65`). Its `Dec 07+` OOS prereg was purged as void. | `docs/experiments/mep045-track1-*.md`, [spec §5](docs/strategy-verification-spec.md) | Earlier candidate lines, all closed. Only `max_entry_price` varies inside a track. |
+| **Research track 1** | Closed pre-Stage-1 entry-gate line tested at three Leg-1 caps (`$0.45`, `$0.60`, `$0.65`). Its `Dec 07+` OOS prereg was purged as void. | `docs/experiments/mep045-track1-*.md`, [spec §5](docs/specs/strategy-verification-spec.md) | Earlier candidate lines, all closed. Only `max_entry_price` varies inside a track. |
 | **Protocol stage** | Phase of an experiment protocol. Stage 1 explores and selects, stage 2 runs one shot on untouched data. | `docs/experiments/*.md` §3 | A verification stage. A protocol stage belongs to one pre-registration. |
 | **Protocol gate** | One binding promotion rule in a pre-registration. The current contracts carry five. | `docs/experiments/*.md` §2, §6.1 | A survival gate. A protocol gate promotes, a survival gate measures. |
-| **Verification stage** | One of five steps in the testing sequence of the verification spec. | [strategy-verification-spec.md](docs/strategy-verification-spec.md) | A protocol stage. The spec's stage 1 is a code check, not arm selection. |
-| **Verification filter** | A legacy name for one of five promotion checks, `Filter 1–5`. Each reads one or two canonical gates. | [spec §5](docs/strategy-verification-spec.md), [appendix A.2](docs/strategy-verification-spec.md#a2-legacy-filter-ladder) | A survival gate. One filter maps to up to two gates. |
-| **Verification diagnostic** | A measurement reported beside the filters. It rejects nothing. | [strategy-verification-spec.md](docs/strategy-verification-spec.md) §5 | A verification filter. A diagnostic carries no threshold. |
-| **Survival gate** | One measured pass/fail rule, named by a canonical unit-explicit ID such as `IS_NET_0_USD`. | spec §5, [appendix A](docs/strategy-verification-spec.md#appendix-a--canonical-gate-ids), sweep report | A protocol gate. Different count, different purpose. |
+| **Verification stage** | One of five steps in the testing sequence of the verification spec. | [strategy-verification-spec.md](docs/specs/strategy-verification-spec.md) | A protocol stage. The spec's stage 1 is a code check, not arm selection. |
+| **Verification filter** | A legacy name for one of five promotion checks, `Filter 1–5`. Each reads one or two canonical gates. | [spec §5](docs/specs/strategy-verification-spec.md), [appendix A.2](docs/specs/strategy-verification-spec.md#a2-legacy-filter-ladder) | A survival gate. One filter maps to up to two gates. |
+| **Verification diagnostic** | A measurement reported beside the filters. It rejects nothing. | [strategy-verification-spec.md](docs/specs/strategy-verification-spec.md) §5 | A verification filter. A diagnostic carries no threshold. |
+| **Survival gate** | One measured pass/fail rule, named by a canonical unit-explicit ID such as `IS_NET_0_USD`. | spec §5, [appendix A](docs/specs/strategy-verification-spec.md#appendix-a--canonical-gate-ids), sweep report | A protocol gate. Different count, different purpose. |
 | **Stage-1 gate** | One of five pre-registered rules that advance an arm to stage 2 of its own experiment. | `docs/experiments/*.md` §4, §6.1 | A canonical gate. Measured on the experiment's own arm set. |
 | **Risk tier** | One of four inventory and exposure limits, 1 Normal to 4 HardStop. | `station7_risk.rs` | Live-readiness tier. |
 | **Live-readiness tier** | Tier 1 is offline replay. Tier 2 is live paper plus `exec --mode dry-run`. Tier 3 is gated canary. | spec §5.2 | Risk tier. This is the sharpest collision in the repo. |
@@ -50,8 +50,8 @@ An experiment compares configurations. Four words name them.
 | **Frozen** | Recorded and no longer editable. Changing it needs a new experiment id or a numbered amendment. | `docs/experiments/`, `DEFAULTS.json` notes | Locked. Frozen means recorded, not safe. |
 | **Strategy baseline** | `Config #6/9` from the boundary sweep: `$0.65` entry, `120s` cutoff. | `DEFAULTS.json`, sweep report | The control arm of one experiment. |
 | **Retired baseline engine** | The removed naive engine that produced `Baseline PnL` and `AlphaEdge`. | [project-glossary.html](docs/explanations/project-glossary.html) | The strategy baseline. That engine no longer runs. |
-| **Twin 1** | The removed `NaiveBaselineEngine` that quoted `mid − 1 tick`. Nothing runs it now. | [spec §3.1](docs/strategy-verification-spec.md) | Twin 2. Twin 1 measured `AlphaEdge`. |
-| **Twin 2** | The same strategy replayed at a fixed `--latency-ms` wire delay. | [spec §3.2](docs/strategy-verification-spec.md), `docs/experiments/` | Live latency. Twin 2 is a replay stress, not a connectivity test. |
+| **Twin 1** | The removed `NaiveBaselineEngine` that quoted `mid − 1 tick`. Nothing runs it now. | [spec §3.1](docs/specs/strategy-verification-spec.md) | Twin 2. Twin 1 measured `AlphaEdge`. |
+| **Twin 2** | The same strategy replayed at a fixed `--latency-ms` wire delay. | [spec §3.2](docs/specs/strategy-verification-spec.md), `docs/experiments/` | Live latency. Twin 2 is a replay stress, not a connectivity test. |
 | **Canonical block ID** | Global two-digit block code plus short mnemonic (`NN-mnemonic`, e.g. `62-cap100-anchor`, `53-canary`). | [tournament/README.md](tournament/README.md), all dashboards | Legacy sweep folder names (`S1-*`, `S2-*`, `S4-*`). Always use canonical IDs with the operator. |
 | **Canonical configuration ID** | Block number plus zero-gap order letter (`NN-letter`, e.g. `62-b`, `65-a`). | [tournament/README.md](tournament/README.md), all dashboards | Row indices (`#2/4`) or ad-hoc nicknames. One configuration keeps one canonical ID. |
 
@@ -59,7 +59,7 @@ An experiment compares configurations. Four words name them.
 
 ### Arm identity
 
-One thing often wears several names. Record the chain once, under the document header. Parentage and the full tree live in [docs/arm-lineage.md](docs/arm-lineage.md).
+One thing often wears several names. Record the chain once, under the document header. Parentage and the full tree live in [docs/specs/arm-lineage.md](docs/specs/arm-lineage.md).
 
 | Identity | Also written as | Meaning |
 | :--- | :--- | :--- |
@@ -82,10 +82,10 @@ Terms that say how much a result is worth.
 | **In-sample** | Data used to select the candidate. | sweep report, `Dev-21` | Out-of-sample. Selection data cannot validate. |
 | **Out-of-sample** (`OOS`) | Data not used for selection, read once. | `docs/experiments/` | Forward data. OOS is still historical. |
 | **Forward data** | Windows captured after the candidate froze. | `fwd-20261128-cand_b_v1` | OOS. Forward data is the only untouched evidence left. |
-| **Holdout** | Sealed captures `#22` and `#24–#26`. Unsealed `2026-12-17`; all `60` windows passed checks and entered pristine. | `scripts/holdout_unlock_manifest.json`, [holdout-inspection-ledger.md](docs/holdout-inspection-ledger.md) | Forward data. No sealed Holdout remains. |
+| **Holdout** | Sealed captures `#22` and `#24–#26`. Unsealed `2026-12-17`; all `60` windows passed checks and entered pristine. | `scripts/holdout_unlock_manifest.json`, [holdout-inspection-ledger.md](docs/operations/holdout-inspection-ledger.md) | Forward data. No sealed Holdout remains. |
 | **Pristine** | Gate-verified 300s window, registered in `manifest.json`. | `data/pristine/` | Raw. Pristine has passed the clean gate. |
 | **`Dev-21`** | The 21 development captures, 241 windows, burned for selection. | `docs/experiments/` | Pristine pool. `Dev-21` is a subset of it. |
-| **`H5`** | Hypothesis 5 of seven in the flatten investigation: risk and lifecycle gates suppress passive hedges. | [mandatory-flatten-root-cause-investigation.md](docs/mandatory-flatten-root-cause-investigation.md) §A | `H5:CrossTickCap` is the runner's narrower label for the same gate. |
+| **`H5`** | Hypothesis 5 of seven in the flatten investigation: risk and lifecycle gates suppress passive hedges. | [mandatory-flatten-root-cause-investigation.md](docs/strategy-research/mandatory-flatten-root-cause-investigation.md) §A | `H5:CrossTickCap` is the runner's narrower label for the same gate. |
 
 ### Verdicts
 
@@ -168,7 +168,7 @@ Tournament counting uses six nouns. Verdicts use three labels. Each has one name
 
 ## 7. Gate identifiers
 
-A gate has one name. The name states the unit. The full registry and the legacy mapping live in [spec appendix A](docs/strategy-verification-spec.md#appendix-a--canonical-gate-ids).
+A gate has one name. The name states the unit. The full registry and the legacy mapping live in [spec appendix A](docs/specs/strategy-verification-spec.md#appendix-a--canonical-gate-ids).
 
 | Term | Meaning | Where it appears | Not to be confused with |
 | :--- | :--- | :--- | :--- |

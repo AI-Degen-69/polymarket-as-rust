@@ -4,7 +4,7 @@ Append-only log of `300w` stratified Split A sweeps (`seed=42`, `primary`, chron
 Materiality bar: `>= +$0.03/w` (`~$9.00` on `300w`) unless reducing `G5` Drag/Tail by `>= 5pp` without hurting Net0.
 
 ## Related Files & Parameter References
-- **Official Parameter Reference & Defaults:** [docs/sweep-param-reference.md](../../../docs/sweep-param-reference.md) | [DEFAULTS.json](../../../DEFAULTS.json)
+- **Official Parameter Reference & Defaults:** [docs/operations/sweep-param-reference.md](../../../docs/operations/sweep-param-reference.md) | [DEFAULTS.json](../../../DEFAULTS.json)
 - **Sweep Checklist:** [sweep-roadmap-checklist.md](sweep-roadmap-checklist.md) | **Promotion Checklist:** [promotion-roadmap-checklist.md](../promotion-roadmap-checklist.md)
 - **Staged Queues & Status:** [stage1-queue-wave1.json](stage1-queue-wave1.json) ([status](stage1-queue-wave1-status.json)) | [stage1-queue-wave2.json](stage1-queue-wave2.json) ([status](stage1-queue-wave2-status.json))
 - **Machine-Readable Archives:** [stage1-directional-ledger.jsonl](stage1-directional-ledger.jsonl) | [sweep-ledger.json](../sweep-ledger.json)

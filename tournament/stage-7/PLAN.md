@@ -28,7 +28,7 @@
 
 **[Decision - Lead selection]** Advance **`46-b`** only, on the `20 ms` Ireland arm. `46-b` passed both delay arms and carries the smaller cap (`$100`) and drawdown (`2%`). Do not run live `65-b`: it passed only `20 ms` and a prior `12 h` live-paper run already showed depressed live fills. Do not select candidates on the Stage 6 pool again: those `321` windows stay frozen and enter Stage 7 only as the pre-registered chronological prefix of the pooled confirmation series.
 
-**[Verified Fact - Live-readiness Tier 2 contract]** [`../../docs/strategy-verification-spec.md`](../../docs/strategy-verification-spec.md) requires `poly-as lifecycle --source live` (live paper against real feeds, no order submission) plus `poly-as exec --mode dry-run` (synthetic ephemeral-key signing, no CLOB order endpoints). Wire and cancel latency must measure `<= 100 ms` to the CLOB (the `769`-window stress ceiling). `canary-live` stays hard-gated off.
+**[Verified Fact - Live-readiness Tier 2 contract]** [`../../docs/specs/strategy-verification-spec.md`](../../docs/specs/strategy-verification-spec.md) requires `poly-as lifecycle --source live` (live paper against real feeds, no order submission) plus `poly-as exec --mode dry-run` (synthetic ephemeral-key signing, no CLOB order endpoints). Wire and cancel latency must measure `<= 100 ms` to the CLOB (the `769`-window stress ceiling). `canary-live` stays hard-gated off.
 
 **[Verified Fact - Prior live-paper reference, not gate input]** External `12 h` AWS Ireland `65-b` live-paper run (`aws-server/65b-live-paper-15-12`): `144` complete windows, Net `-$55.13` (`-$0.383/w`), `73` fills (`0.51/w` vs `3.11/w` Stage 5 replay), `37` merges `+$19.74`, settlement `-$74.77`. It is a small, different candidate and is not pooled. It does establish one risk: live fill density can be far below replay, so live PnL can differ sharply from Stage 6 replay economics.
 
@@ -196,7 +196,7 @@ Stage 7 mints no new configuration or block numbers. Per [`../README.md`](../REA
 
 ## 7. Fill-Rate Audit Specification (`[Plan]`)
 
-**Goal:** Compare live maker fills against the paper simulator on the same windows, and classify live fills against recorded tape prints. This follows [`../../docs/paper-fill-print-test.md`](../../docs/paper-fill-print-test.md), which measured `22` captures / `1,778` fills on campaign `fwd-20261128-cand_b_v1`:
+**Goal:** Compare live maker fills against the paper simulator on the same windows, and classify live fills against recorded tape prints. This follows [`../../docs/forward-testing/paper-fill-print-test.md`](../../docs/forward-testing/paper-fill-print-test.md), which measured `22` captures / `1,778` fills on campaign `fwd-20261128-cand_b_v1`:
 - `542` (`30.48%`) at-price fills, `1,236` (`69.52%`) trade-through fills.
 - Among trade-through fills: `726` (`58.74%`) had an earlier print at the exact price, `510` (`41.26%`) had no earlier print at the exact price, `250` (`20.23%`) never printed at the exact price anywhere, `643` (`52.02%`) printed later.
 - Both arms behaved the same (`41.52%` vs `40.97%` no earlier print). That test did not size or sign any bias.

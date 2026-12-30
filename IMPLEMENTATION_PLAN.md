@@ -21,7 +21,7 @@
 
 > **Current Implementation & Live-Execution Boundary:**
 > - **Strategy defaults:** Calibrated non-secret defaults live in [`DEFAULTS.json`](DEFAULTS.json) (embedded into `EngineConfig::default()`), superseding early Phase 0–5 placeholders (such as the initial `2`-tick spread floor).
-> - **Removed baseline twin:** `NaiveBaselineEngine` (null baseline comparison originally specified in Phase 3) was later removed from `paper-sim` (see [docs/strategy-verification-spec.md](docs/strategy-verification-spec.md) §3.1).
+> - **Removed baseline twin:** `NaiveBaselineEngine` (null baseline comparison originally specified in Phase 3) was later removed from `paper-sim` (see [docs/specs/strategy-verification-spec.md](docs/specs/strategy-verification-spec.md) §3.1).
 > - **Mainnet execution boundary:** `poly-as exec --mode canary-live` is hard-gated off in `crates/cli/src/exec_cmd.rs`. `exec` dry-run runs against synthetic books with ephemeral keys, and `RelayerClient::submit_merge` (`crates/execution/src/settlement.rs`) currently posts a `"calldataPreview"` JSON payload rather than ABI-encoded signed relayer transactions.
 
 ---
@@ -373,7 +373,7 @@ polymarket-as-rust/
       2. `(T - t)` skew & spread trajectory snapshots.
       3. **Paired-Fill Latency** ($\Delta t_{\text{pair}}$ between Leg A fill and Leg B completion).
       4. **Fill Ratio** (filled shares / posted shares) and **Adverse Selection Post-Fill Markout** (mid-price move `1s` and `5s` after fill!).
-      5. **Null Baseline Comparison:** Tracks naive static-spread (`mid ± 1 tick`) benchmark PnL alongside adaptive A-S PnL (`binary-spread-capture.md:78`). *(Historical note: `NaiveBaselineEngine` was later removed — see [docs/strategy-verification-spec.md](docs/strategy-verification-spec.md) §3.1.)*
+      5. **Null Baseline Comparison:** Tracks naive static-spread (`mid ± 1 tick`) benchmark PnL alongside adaptive A-S PnL (`binary-spread-capture.md:78`). *(Historical note: `NaiveBaselineEngine` was later removed — see [docs/specs/strategy-verification-spec.md](docs/specs/strategy-verification-spec.md) §3.1.)*
 - **CLI Subcommand (`crates/cli/`):** `poly-as lifecycle --source live|replay [--input <file.jsonl>] --duration 300s --v-max 50 --base-size 20 --latency-ms 40 --jsonl logs/phase3-paper.jsonl`
 
 #### [3.2 VERIFY]
