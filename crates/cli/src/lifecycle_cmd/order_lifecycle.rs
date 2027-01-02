@@ -267,8 +267,6 @@ impl LivePaperSimulator {
                     cancel_ack_at_ms,
                     ..
                 } => {
-                    self.pending_feedback
-                        .push(RiskFeedback::OnCancelAck { outcome });
                     let cancel_lat =
                         cancel_requested_at_ms.map(|req| cancel_ack_at_ms.saturating_sub(req));
                     if let Some(lat) = cancel_lat {
@@ -286,6 +284,15 @@ impl LivePaperSimulator {
                         Some(cancel_ack_at_ms),
                         cancel_lat,
                     )?;
+                    // Flush a held replacement before the risk actor sees the ack:
+                    // its PlaceAck then moves the FSM PendingCancel -> Live, and
+                    // suppressing OnCancelAck here prevents the actor from going
+                    // Idle and emitting a duplicate SubmitNew for the same quote.
+                    let submitted = self.flush_pending_replace(outcome, now_ms, now_ns, jsonl)?;
+                    if submitted != Some(true) {
+                        self.pending_feedback
+                            .push(RiskFeedback::OnCancelAck { outcome });
+                    }
                 }
                 BrokerAckEvent::PlaceAck {
                     outcome,
@@ -562,6 +569,18 @@ impl LivePaperSimulator {
             }
         }
 
+        // Flush after priority/routine drains so a same-tick Cancel, CancelAll,
+        // or flatten command clears the held replacement instead of racing it.
+        // Also recovers legs whose CancelAck event was discarded upstream.
+        for outcome in [Outcome::Up, Outcome::Down] {
+            if self.flush_pending_replace(outcome, now_ms, now_ns, jsonl)? == Some(false) {
+                // Ack event never reached handle_broker_acks, so the risk leg
+                // is still PendingCancel; signal it so the actor can retry.
+                self.pending_feedback
+                    .push(RiskFeedback::OnCancelAck { outcome });
+            }
+        }
+
         self.process_due_pending_flatten(now_ms, now_ns, jsonl)?;
         let _ = self.publish_registry_snapshot();
         Ok(())
@@ -594,6 +613,7 @@ impl LivePaperSimulator {
             jsonl,
         )?;
         for outcome in [Outcome::Up, Outcome::Down] {
+            self.clear_pending_replace(outcome);
             if !self.has_any_active_broker_order(outcome, OrderSide::Buy) {
                 self.pending_feedback
                     .push(RiskFeedback::OnCancelAck { outcome });
@@ -610,6 +630,8 @@ impl LivePaperSimulator {
         now_ns: u64,
         jsonl: &mut JsonlWriter,
     ) -> Result<(), Box<dyn Error>> {
+        // A plain cancel supersedes any replacement queued behind a prior cancel.
+        self.clear_pending_replace(outcome);
         let canceled_now = if self.cancel_leg_order(outcome, order_id, now_ms) {
             self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
             if let Ok(sim_id) = order_id.parse::<u64>() {
@@ -630,6 +652,145 @@ impl LivePaperSimulator {
         Ok(())
     }
 
+    fn pending_replace_slot(&mut self, outcome: Outcome) -> &mut Option<PendingReplace> {
+        match outcome {
+            Outcome::Up => &mut self.pending_replace_up,
+            Outcome::Down => &mut self.pending_replace_dn,
+        }
+    }
+
+    pub(super) fn clear_pending_replace(&mut self, outcome: Outcome) {
+        *self.pending_replace_slot(outcome) = None;
+    }
+
+    /// Drops a held replacement whose superseded order filled. The held quote
+    /// predates the fill; the risk actor must re-decide from Idle instead of
+    /// the simulator flushing a stale price/size onto a clear leg.
+    pub(super) fn clear_pending_replace_for_order(&mut self, outcome: Outcome, sim_id: u64) {
+        let slot = self.pending_replace_slot(outcome);
+        if slot
+            .as_ref()
+            .is_some_and(|p| p.old_order_id.parse::<u64>() == Ok(sim_id))
+        {
+            *slot = None;
+        }
+    }
+
+    /// True when `order_id` no longer keeps the leg occupied: cancelled, filled,
+    /// or unknown with no other active buy order on the leg.
+    fn broker_order_gone(&self, outcome: Outcome, order_id: &str) -> bool {
+        match order_id.parse::<u64>() {
+            Ok(sim_id) => match self.broker.get_order(sim_id) {
+                Some(order) => matches!(
+                    order.status,
+                    SimOrderStatus::Cancelled | SimOrderStatus::Filled
+                ),
+                None => !self.has_any_active_broker_order(outcome, OrderSide::Buy),
+            },
+            Err(_) => !self.has_any_active_broker_order(outcome, OrderSide::Buy),
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn submit_and_record(
+        &mut self,
+        outcome: Outcome,
+        price: MicroUsdc,
+        size: SharesMicro,
+        now_ms: u64,
+        now_ns: u64,
+        is_replace: bool,
+        jsonl: &mut JsonlWriter,
+    ) -> Result<bool, Box<dyn Error>> {
+        let Some((new_id, capped_size)) = self.submit_broker_order(outcome, price, size, now_ms)
+        else {
+            return Ok(false);
+        };
+        if is_replace {
+            self.stats.orders_replaced = self.stats.orders_replaced.saturating_add(1);
+        } else {
+            self.stats.orders_submitted = self.stats.orders_submitted.saturating_add(1);
+        }
+        self.telemetry.record_order_posted(capped_size);
+        self.record_order_lifecycle_for_order(
+            jsonl,
+            now_ms,
+            now_ns,
+            new_id,
+            "submitted",
+            None,
+            None,
+        )?;
+        if self
+            .broker
+            .get_order(new_id)
+            .is_some_and(|o| o.status == SimOrderStatus::Live)
+        {
+            self.record_order_lifecycle_for_order(
+                jsonl,
+                now_ms,
+                now_ns,
+                new_id,
+                "place_ack",
+                None,
+                None,
+            )?;
+            self.pending_feedback.push(RiskFeedback::OnPlaceAck {
+                outcome,
+                order_id: new_id.to_string(),
+                price,
+                size: capped_size,
+            });
+        }
+        Ok(true)
+    }
+
+    /// Submits a held replacement once no buy order remains active on the leg.
+    /// Returns `None` when nothing was attempted (no held quote or leg still
+    /// occupied), `Some(true)` on submit, `Some(false)` on failure. On failure
+    /// the held quote is dropped; the superseded cancel is counted/recorded
+    /// only when the queueing path had not already done so.
+    fn flush_pending_replace(
+        &mut self,
+        outcome: Outcome,
+        now_ms: u64,
+        now_ns: u64,
+        jsonl: &mut JsonlWriter,
+    ) -> Result<Option<bool>, Box<dyn Error>> {
+        if self.has_any_active_broker_order(outcome, OrderSide::Buy) {
+            return Ok(None);
+        }
+        let Some(pending) = self.pending_replace_slot(outcome).take() else {
+            return Ok(None);
+        };
+        let submitted = self.submit_and_record(
+            outcome,
+            pending.price,
+            pending.size,
+            now_ms,
+            now_ns,
+            pending.from_cancel_and_replace,
+            jsonl,
+        )?;
+        if !submitted && !pending.cancel_already_recorded && !pending.old_order_id.is_empty() {
+            self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
+            record_order_action_jsonl(
+                jsonl,
+                now_ms,
+                now_ns,
+                outcome,
+                &OrderAction::Cancel {
+                    outcome,
+                    order_id: pending.old_order_id,
+                    reason: pending.reason,
+                },
+                pending.tau_secs,
+                OrderActionTelemetry::default(),
+            )?;
+        }
+        Ok(Some(submitted))
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn handle_submit_new_command(
         &mut self,
@@ -642,63 +803,52 @@ impl LivePaperSimulator {
         telemetry: OrderActionTelemetry,
         jsonl: &mut JsonlWriter,
     ) -> Result<(), Box<dyn Error>> {
-        if let Some(existing_id) = self
-            .broker
-            .active_order(outcome, OrderSide::Buy)
-            .map(|o| o.sim_id)
-            && self.broker.cancel(existing_id, now_ms).is_ok()
-        {
-            self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
-            self.record_cancel_initiated_lifecycle(existing_id, now_ms, now_ns, jsonl)?;
-            record_order_action_jsonl(
-                jsonl,
-                now_ms,
-                now_ns,
-                outcome,
-                &OrderAction::Cancel {
-                    outcome,
-                    order_id: existing_id.to_string(),
-                    reason: CancelReason::RiskSuppressed,
-                },
-                tau_secs,
-                telemetry,
-            )?;
-        }
-        if let Some((sim_id, capped_size)) = self.submit_broker_order(outcome, price, size, now_ms)
-        {
-            self.stats.orders_submitted = self.stats.orders_submitted.saturating_add(1);
-            self.telemetry.record_order_posted(capped_size);
-            self.record_order_lifecycle_for_order(
-                jsonl,
-                now_ms,
-                now_ns,
-                sim_id,
-                "submitted",
-                None,
-                None,
-            )?;
-            if self
+        if self.has_any_active_broker_order(outcome, OrderSide::Buy) {
+            let existing_id = self
                 .broker
-                .get_order(sim_id)
-                .is_some_and(|o| o.status == SimOrderStatus::Live)
+                .active_order(outcome, OrderSide::Buy)
+                .map(|o| o.sim_id);
+            let mut cancel_recorded = false;
+            if let Some(existing_id) = existing_id
+                && self.broker.cancel(existing_id, now_ms).is_ok()
             {
-                self.record_order_lifecycle_for_order(
+                cancel_recorded = true;
+                self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
+                self.record_cancel_initiated_lifecycle(existing_id, now_ms, now_ns, jsonl)?;
+                record_order_action_jsonl(
                     jsonl,
                     now_ms,
                     now_ns,
-                    sim_id,
-                    "place_ack",
-                    None,
-                    None,
-                )?;
-                self.pending_feedback.push(RiskFeedback::OnPlaceAck {
                     outcome,
-                    order_id: sim_id.to_string(),
-                    price,
-                    size: capped_size,
-                });
+                    &OrderAction::Cancel {
+                        outcome,
+                        order_id: existing_id.to_string(),
+                        reason: CancelReason::RiskSuppressed,
+                    },
+                    tau_secs,
+                    telemetry,
+                )?;
             }
-        } else if !self.has_any_active_broker_order(outcome, OrderSide::Buy) {
+            if self.has_any_active_broker_order(outcome, OrderSide::Buy) {
+                // Old order stays fillable until its cancel confirms; hold the
+                // new quote instead of leaving two live orders on one leg.
+                // (active_order excludes PendingCancel, so gate on any-active.)
+                *self.pending_replace_slot(outcome) = Some(PendingReplace {
+                    price,
+                    size,
+                    from_cancel_and_replace: false,
+                    old_order_id: existing_id.map_or_else(String::new, |id| id.to_string()),
+                    reason: CancelReason::RiskSuppressed,
+                    tau_secs,
+                    cancel_already_recorded: cancel_recorded,
+                });
+                return Ok(());
+            }
+        }
+        self.clear_pending_replace(outcome);
+        if !self.submit_and_record(outcome, price, size, now_ms, now_ns, false, jsonl)?
+            && !self.has_any_active_broker_order(outcome, OrderSide::Buy)
+        {
             self.pending_feedback
                 .push(RiskFeedback::OnCancelAck { outcome });
         }
@@ -724,52 +874,29 @@ impl LivePaperSimulator {
             self.record_cancel_initiated_lifecycle(old_id, now_ms, now_ns, jsonl)?;
         }
         self.telemetry.record_cancel_replace(now_ms);
-        let old_immediately_cancelled = !canceled_old
-            || old_order_id
-                .parse::<u64>()
-                .ok()
-                .and_then(|id| self.broker.get_order(id))
-                .is_some_and(|o| o.status == SimOrderStatus::Cancelled);
-        if old_immediately_cancelled {
-            self.pending_feedback
-                .push(RiskFeedback::OnCancelAck { outcome });
+        let leg_clear = !self.has_any_active_broker_order(outcome, OrderSide::Buy);
+        if !self.broker_order_gone(outcome, &old_order_id) || !leg_clear {
+            // Cancel not yet confirmed (or another order still occupies the leg):
+            // queue the replacement behind the cancel ack. It flushes in
+            // handle_broker_acks on CancelAck, or after the command drains in
+            // execute_commands once the leg is clear.
+            *self.pending_replace_slot(outcome) = Some(PendingReplace {
+                price: new_price,
+                size: new_size,
+                from_cancel_and_replace: true,
+                old_order_id,
+                reason,
+                tau_secs,
+                cancel_already_recorded: false,
+            });
+            return Ok(());
         }
-        if let Some((new_id, capped_size)) =
-            self.submit_broker_order(outcome, new_price, new_size, now_ms)
-        {
-            self.stats.orders_replaced = self.stats.orders_replaced.saturating_add(1);
-            self.telemetry.record_order_posted(capped_size);
-            self.record_order_lifecycle_for_order(
-                jsonl,
-                now_ms,
-                now_ns,
-                new_id,
-                "submitted",
-                None,
-                None,
-            )?;
-            if self
-                .broker
-                .get_order(new_id)
-                .is_some_and(|o| o.status == SimOrderStatus::Live)
-            {
-                self.record_order_lifecycle_for_order(
-                    jsonl,
-                    now_ms,
-                    now_ns,
-                    new_id,
-                    "place_ack",
-                    None,
-                    None,
-                )?;
-                self.pending_feedback.push(RiskFeedback::OnPlaceAck {
-                    outcome,
-                    order_id: new_id.to_string(),
-                    price: new_price,
-                    size: capped_size,
-                });
-            }
-        } else if canceled_old {
+        self.clear_pending_replace(outcome);
+        self.pending_feedback
+            .push(RiskFeedback::OnCancelAck { outcome });
+        let submitted =
+            self.submit_and_record(outcome, new_price, new_size, now_ms, now_ns, true, jsonl)?;
+        if !submitted && canceled_old {
             self.stats.orders_canceled = self.stats.orders_canceled.saturating_add(1);
             record_order_action_jsonl(
                 jsonl,

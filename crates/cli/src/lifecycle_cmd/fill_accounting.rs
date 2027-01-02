@@ -102,6 +102,7 @@ impl LivePaperSimulator {
             order_id: fill.sim_id.to_string(),
             filled_shares: fill.filled_shares,
         });
+        self.clear_pending_replace_for_order(fill.outcome, fill.sim_id);
         if let Some(ord) = self.broker.get_order(fill.sim_id)
             && ord.status == SimOrderStatus::Filled
             && ord.cancel_requested_at_ms.is_some()

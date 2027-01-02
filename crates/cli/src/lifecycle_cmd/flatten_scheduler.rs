@@ -293,6 +293,9 @@ impl LivePaperSimulator {
             jsonl,
         )?;
         for o in [Outcome::Up, Outcome::Down] {
+            // A flatten supersedes any replacement held behind a pending cancel;
+            // flushing it afterwards would rest a fresh quote during the flatten.
+            self.clear_pending_replace(o);
             if !self.has_any_active_broker_order(o, OrderSide::Buy) {
                 self.pending_feedback
                     .push(RiskFeedback::OnCancelAck { outcome: o });

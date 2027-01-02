@@ -1616,6 +1616,24 @@ struct PendingFlattenFak {
     tau_secs_at_submit: u64,
 }
 
+/// Replacement quote held until the prior order's cancel is confirmed.
+/// Polymarket has no amend endpoint, and the old order stays fillable while its
+/// cancel is in flight, so submitting early would leave two live orders on one leg.
+#[derive(Debug, Clone)]
+struct PendingReplace {
+    price: MicroUsdc,
+    size: SharesMicro,
+    /// True when queued by CancelAndReplace (counts as replaced, not submitted).
+    from_cancel_and_replace: bool,
+    /// Superseded order, recorded if the held submit fails at flush time.
+    old_order_id: String,
+    reason: CancelReason,
+    tau_secs: u64,
+    /// SubmitNew path already counted/recorded the cancel at command time;
+    /// a failed flush must not count or record it a second time.
+    cancel_already_recorded: bool,
+}
+
 /// Matches a simulated FAK flatten order against visible L2 levels at or better than `limit_price`.
 fn match_fak_against_book(
     book: &FixedBook<10>,
@@ -1748,6 +1766,8 @@ struct LivePaperSimulator {
     epoch_settled: bool,
     pending_settlement: Option<PendingEpochSettlement>,
     pending_flatten: Option<PendingFlattenFak>,
+    pending_replace_up: Option<PendingReplace>,
+    pending_replace_dn: Option<PendingReplace>,
     live_ordering_stats: LiveEventOrderingStats,
     last_entry_gate_active_up: bool,
     last_entry_gate_active_dn: bool,
@@ -1879,6 +1899,8 @@ impl LivePaperSimulator {
             epoch_settled: false,
             pending_settlement: None,
             pending_flatten: None,
+            pending_replace_up: None,
+            pending_replace_dn: None,
             live_ordering_stats: LiveEventOrderingStats::default(),
             last_entry_gate_active_up: false,
             last_entry_gate_active_dn: false,
@@ -7807,6 +7829,458 @@ mod tests {
             fill_ev["payload"]["volume_ahead_at_submit_micro"],
             5 * ONE_SHARE_MICRO
         );
+    }
+
+    #[tokio::test]
+    async fn cancel_and_replace_waits_for_cancel_ack_before_submitting() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "cancel_replace_confirm",
+            test_market("btc-5m-cancel-confirm", start_ms, expiry_ms),
+            50,
+            20,
+            40,
+        );
+
+        let up_book = test_book(Outcome::Up, 480_000, 510_000, 5, start_ms);
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Up,
+                    book: up_book,
+                    rx_mono_ns: start_ms * 1_000_000,
+                    exch_ts_ms: start_ms,
+                    epoch: 0,
+                },
+                start_ms,
+                start_ms * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        ctx.sim
+            .harness
+            .routine_tx
+            .try_send(ExecutionCommand::SubmitNew {
+                outcome: Outcome::Up,
+                price: MicroUsdc(480_000),
+                size: SharesMicro(20 * ONE_SHARE_MICRO),
+            })
+            .unwrap();
+        ctx.sim
+            .execute_commands(
+                start_ms + 20,
+                (start_ms + 20) * 1_000_000,
+                299,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        ctx.sim
+            .advance_sim_time(start_ms + 65, (start_ms + 65) * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        let old_id = ctx
+            .sim
+            .broker
+            .active_order(Outcome::Up, OrderSide::Buy)
+            .unwrap()
+            .sim_id;
+
+        // Replace at +80ms: cancel latency 40ms -> ack at +120ms.
+        ctx.sim
+            .harness
+            .routine_tx
+            .try_send(ExecutionCommand::CancelAndReplace {
+                outcome: Outcome::Up,
+                old_order_id: old_id.to_string(),
+                new_price: MicroUsdc(490_000),
+                new_size: SharesMicro(20 * ONE_SHARE_MICRO),
+                reason: CancelReason::DeadbandDrift,
+            })
+            .unwrap();
+        ctx.sim
+            .execute_commands(
+                start_ms + 80,
+                (start_ms + 80) * 1_000_000,
+                299,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        // Before the ack the replacement must NOT be submitted: one live-ish
+        // order (the pending-cancel old), queued replacement, no replace counted.
+        let fillable_up_buys = ctx
+            .sim
+            .broker
+            .orders()
+            .values()
+            .filter(|o| {
+                o.outcome == Outcome::Up && o.side == OrderSide::Buy && o.status.is_fillable()
+            })
+            .count();
+        assert_eq!(fillable_up_buys, 1);
+        assert_eq!(ctx.sim.broker.orders().len(), 1);
+        assert!(ctx.sim.pending_replace_up.is_some());
+        assert_eq!(ctx.sim.stats.orders_replaced, 0);
+
+        ctx.sim
+            .advance_sim_time(start_ms + 119, (start_ms + 119) * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        assert_eq!(ctx.sim.broker.orders().len(), 1);
+        assert_eq!(ctx.sim.stats.orders_replaced, 0);
+
+        // At the ack (+120ms) the held replacement flushes exactly once.
+        ctx.sim
+            .advance_sim_time(start_ms + 120, (start_ms + 120) * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        assert!(ctx.sim.pending_replace_up.is_none());
+        assert_eq!(ctx.sim.stats.orders_replaced, 1);
+        assert_eq!(ctx.sim.broker.orders().len(), 2);
+        // The flush suppresses OnCancelAck: the replacement's PlaceAck will move
+        // the risk FSM PendingCancel -> Live. Sending the ack too would drop the
+        // FSM to Idle and emit a duplicate SubmitNew for the same quote.
+        assert!(!ctx.sim.pending_feedback.iter().any(|f| matches!(
+            f,
+            RiskFeedback::OnCancelAck {
+                outcome: Outcome::Up
+            }
+        )));
+        let new_order = ctx
+            .sim
+            .broker
+            .orders()
+            .values()
+            .find(|o| o.sim_id != old_id)
+            .unwrap();
+        assert_eq!(new_order.price, MicroUsdc(490_000));
+        let fillable_up_buys = ctx
+            .sim
+            .broker
+            .orders()
+            .values()
+            .filter(|o| {
+                o.outcome == Outcome::Up && o.side == OrderSide::Buy && o.status.is_fillable()
+            })
+            .count();
+        assert_eq!(fillable_up_buys, 0);
+
+        let _ = ctx.shutdown_and_read_jsonl(start_ms + 200);
+    }
+
+    #[tokio::test]
+    async fn submit_new_during_pending_cancel_queues_behind_ack() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "submit_new_pending_cancel",
+            test_market("btc-5m-submit-pending-cancel", start_ms, expiry_ms),
+            50,
+            20,
+            40,
+        );
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Up,
+                    book: test_book(Outcome::Up, 480_000, 510_000, 5, start_ms),
+                    rx_mono_ns: start_ms * 1_000_000,
+                    exch_ts_ms: start_ms,
+                    epoch: 0,
+                },
+                start_ms,
+                start_ms * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        ctx.sim
+            .harness
+            .routine_tx
+            .try_send(ExecutionCommand::SubmitNew {
+                outcome: Outcome::Up,
+                price: MicroUsdc(480_000),
+                size: SharesMicro(20 * ONE_SHARE_MICRO),
+            })
+            .unwrap();
+        ctx.sim
+            .execute_commands(
+                start_ms + 20,
+                (start_ms + 20) * 1_000_000,
+                299,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        ctx.sim
+            .advance_sim_time(start_ms + 65, (start_ms + 65) * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        let old_id = ctx
+            .sim
+            .broker
+            .active_order(Outcome::Up, OrderSide::Buy)
+            .unwrap()
+            .sim_id;
+
+        // Plain cancel at +80ms -> PendingCancel until +120ms.
+        ctx.sim
+            .harness
+            .routine_tx
+            .try_send(ExecutionCommand::Cancel {
+                outcome: Outcome::Up,
+                order_id: old_id.to_string(),
+                reason: CancelReason::RiskSuppressed,
+            })
+            .unwrap();
+        ctx.sim
+            .execute_commands(
+                start_ms + 80,
+                (start_ms + 80) * 1_000_000,
+                299,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+
+        // SubmitNew at +90ms must queue behind the ack, not overlap the
+        // still-fillable cancelling order.
+        ctx.sim
+            .harness
+            .routine_tx
+            .try_send(ExecutionCommand::SubmitNew {
+                outcome: Outcome::Up,
+                price: MicroUsdc(490_000),
+                size: SharesMicro(20 * ONE_SHARE_MICRO),
+            })
+            .unwrap();
+        ctx.sim
+            .execute_commands(
+                start_ms + 90,
+                (start_ms + 90) * 1_000_000,
+                299,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert_eq!(ctx.sim.broker.orders().len(), 1);
+        assert_eq!(
+            ctx.sim.pending_replace_up.as_ref().map(|p| p.price),
+            Some(MicroUsdc(490_000))
+        );
+        assert_eq!(ctx.sim.stats.orders_submitted, 1);
+
+        ctx.sim
+            .advance_sim_time(start_ms + 120, (start_ms + 120) * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        assert!(ctx.sim.pending_replace_up.is_none());
+        assert_eq!(ctx.sim.broker.orders().len(), 2);
+        assert_eq!(ctx.sim.stats.orders_submitted, 2);
+        assert_eq!(ctx.sim.stats.orders_replaced, 0);
+
+        let _ = ctx.shutdown_and_read_jsonl(start_ms + 200);
+    }
+
+    #[tokio::test]
+    async fn flatten_clears_held_replacement() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "flatten_clears_replace",
+            test_market("btc-5m-flatten-clears-replace", start_ms, expiry_ms),
+            50,
+            20,
+            40,
+        );
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Up,
+                    book: test_book(Outcome::Up, 480_000, 510_000, 5, start_ms),
+                    rx_mono_ns: start_ms * 1_000_000,
+                    exch_ts_ms: start_ms,
+                    epoch: 0,
+                },
+                start_ms,
+                start_ms * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        ctx.sim
+            .harness
+            .routine_tx
+            .try_send(ExecutionCommand::SubmitNew {
+                outcome: Outcome::Up,
+                price: MicroUsdc(480_000),
+                size: SharesMicro(20 * ONE_SHARE_MICRO),
+            })
+            .unwrap();
+        ctx.sim
+            .execute_commands(
+                start_ms + 20,
+                (start_ms + 20) * 1_000_000,
+                299,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        ctx.sim
+            .advance_sim_time(start_ms + 65, (start_ms + 65) * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        let old_id = ctx
+            .sim
+            .broker
+            .active_order(Outcome::Up, OrderSide::Buy)
+            .unwrap()
+            .sim_id;
+        ctx.sim
+            .harness
+            .routine_tx
+            .try_send(ExecutionCommand::CancelAndReplace {
+                outcome: Outcome::Up,
+                old_order_id: old_id.to_string(),
+                new_price: MicroUsdc(490_000),
+                new_size: SharesMicro(20 * ONE_SHARE_MICRO),
+                reason: CancelReason::DeadbandDrift,
+            })
+            .unwrap();
+        ctx.sim
+            .execute_commands(
+                start_ms + 80,
+                (start_ms + 80) * 1_000_000,
+                299,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert!(ctx.sim.pending_replace_up.is_some());
+
+        ctx.sim
+            .harness
+            .priority_tx
+            .try_send(ExecutionCommand::ExecuteFlattenFak {
+                outcome: Outcome::Down,
+                price: MicroUsdc(900_000),
+                size: SharesMicro(20 * ONE_SHARE_MICRO),
+                reason: "flatten clears held replacement test".to_string(),
+            })
+            .unwrap();
+        ctx.sim
+            .execute_commands(
+                start_ms + 90,
+                (start_ms + 90) * 1_000_000,
+                299,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert!(ctx.sim.pending_replace_up.is_none());
+        ctx.sim
+            .advance_sim_time(start_ms + 130, (start_ms + 130) * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        assert_eq!(ctx.sim.stats.orders_replaced, 0);
+        assert_eq!(ctx.sim.broker.orders().len(), 1);
+
+        let _ = ctx.shutdown_and_read_jsonl(start_ms + 200);
+    }
+
+    #[tokio::test]
+    async fn fill_of_superseded_order_clears_held_replacement() {
+        let start_ms = 1_700_000_000_000_u64;
+        let expiry_ms = start_ms + 300_000;
+        let mut ctx = setup_test_actors(
+            "fill_clears_replace",
+            test_market("btc-5m-fill-clears-replace", start_ms, expiry_ms),
+            50,
+            20,
+            40,
+        );
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::BookSnapshot {
+                    outcome: Outcome::Up,
+                    book: test_book(Outcome::Up, 480_000, 510_000, 5, start_ms),
+                    rx_mono_ns: start_ms * 1_000_000,
+                    exch_ts_ms: start_ms,
+                    epoch: 0,
+                },
+                start_ms,
+                start_ms * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        ctx.sim
+            .harness
+            .routine_tx
+            .try_send(ExecutionCommand::SubmitNew {
+                outcome: Outcome::Up,
+                price: MicroUsdc(480_000),
+                size: SharesMicro(20 * ONE_SHARE_MICRO),
+            })
+            .unwrap();
+        ctx.sim
+            .execute_commands(
+                start_ms + 20,
+                (start_ms + 20) * 1_000_000,
+                299,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        ctx.sim
+            .advance_sim_time(start_ms + 65, (start_ms + 65) * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        let old_id = ctx
+            .sim
+            .broker
+            .active_order(Outcome::Up, OrderSide::Buy)
+            .unwrap()
+            .sim_id;
+        ctx.sim
+            .harness
+            .routine_tx
+            .try_send(ExecutionCommand::CancelAndReplace {
+                outcome: Outcome::Up,
+                old_order_id: old_id.to_string(),
+                new_price: MicroUsdc(490_000),
+                new_size: SharesMicro(20 * ONE_SHARE_MICRO),
+                reason: CancelReason::DeadbandDrift,
+            })
+            .unwrap();
+        ctx.sim
+            .execute_commands(
+                start_ms + 80,
+                (start_ms + 80) * 1_000_000,
+                299,
+                None,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert!(ctx.sim.pending_replace_up.is_some());
+
+        // Trade-through fills the cancelling order before its ack lands.
+        ctx.sim
+            .on_poly_event(
+                PolyMarketEvent::LastTrade {
+                    outcome: Outcome::Up,
+                    side: OrderSide::Sell,
+                    price: MicroUsdc(480_000),
+                    size: SharesMicro(25 * ONE_SHARE_MICRO),
+                    rx_mono_ns: (start_ms + 100) * 1_000_000,
+                    exch_ts_ms: start_ms + 100,
+                    epoch: 0,
+                },
+                start_ms + 100,
+                (start_ms + 100) * 1_000_000,
+                &mut ctx.jsonl,
+            )
+            .unwrap();
+        assert!(ctx.sim.pending_replace_up.is_none());
+        ctx.sim
+            .advance_sim_time(start_ms + 130, (start_ms + 130) * 1_000_000, &mut ctx.jsonl)
+            .unwrap();
+        assert_eq!(ctx.sim.stats.orders_replaced, 0);
+        assert_eq!(ctx.sim.broker.orders().len(), 1);
+
+        let _ = ctx.shutdown_and_read_jsonl(start_ms + 200);
     }
 
     #[tokio::test]

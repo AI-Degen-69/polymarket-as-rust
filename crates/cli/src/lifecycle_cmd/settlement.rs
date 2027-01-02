@@ -78,6 +78,8 @@ impl LivePaperSimulator {
             jsonl,
         )?;
         let _ = self.broker.force_cancel_all();
+        self.clear_pending_replace(Outcome::Up);
+        self.clear_pending_replace(Outcome::Down);
         // Snapshot pre-settlement residual leg quantities before settle_epoch zeroes them.
         let residual_q_up_micro = self.ledger.filled_up.0;
         let residual_q_dn_micro = self.ledger.filled_dn.0;
@@ -426,6 +428,8 @@ impl LivePaperSimulator {
             jsonl,
         )?;
         let _ = self.broker.force_cancel_all();
+        self.clear_pending_replace(Outcome::Up);
+        self.clear_pending_replace(Outcome::Down);
         if let Some(pending) = self.pending_settlement.take() {
             print_epoch_rollover(
                 &pending.expired_slug,
